@@ -171,17 +171,59 @@ npm run review:capture        # render the legacy round artefacts to PNG
 The server is review-only, local, and has no authentication. Do not expose it beyond the review
 network.
 
-## Working with a colleague
+## Working with colleagues
 
-- **One owner per layer.** Design/review owns `docs/review/**`; product UI owns `src/**`.
-- **One CSS source.** `src/app/globals.css` is canonical; run `review:sync-css` after product token or
-  component-style changes and never hand-merge the generated review copy.
-- **Branches:** review branch (`review/round-N`) and product branch (`ui/<area>`) merge independently
-  to `main`. Do not merge review HTML into a product branch.
-- **Share through git.** Push the branch; a macOS or Windows colleague pulls it and runs
-  `npm run review:serve` locally. PNGs and the ticket board are the shared visual record; the proxy is
-  optional.
-- **Do not both edit the same ticket.** One AI works a ticket at a time; the ticket directory is the
-  lock. Re-read `ticket.json` and `notes.md` before continuing after someone else's update.
-- Run `npm run review:build-tickets` after ticket changes and `npm run review:check-css` before
-  asking for review.
+The repository is the shared source of truth; `npm run review:serve` is each person's local reader and
+the ticket APIs write only to that local checkout. There is no shared review database. A ticket becomes
+visible to a colleague when the ticket directory and the generated indexes are committed and pushed.
+
+### The everyday loop
+
+1. **Pull and build locally.** `git pull`, then `npm run review:build-tickets` and
+   `npm run review:serve`. Open the source tree, rework space and ticket board from `localhost:4175`.
+2. **One ticket, one owner.** Create the brief in the rework space, then commit and push the new
+   `docs/review/tickets/<id>/` plus the regenerated `tickets/index.json` and
+   `rework/manifest.json`. The ticket directory is the lock: do not edit a ticket another person owns.
+3. **The AI works the proposal.** Give it the copied prompt. It writes only under
+   `docs/review/tickets/<id>/`, registers proposal screens, runs `npm run review:build-tickets`, and
+   reports. The owner commits and pushes the ticket changes.
+4. **Everyone reviews the proposal.** Pull the branch, open the ticket board and the detail page. Ask
+   for iterations by updating the ticket brief/notes or by prompting the AI again; each iteration is a
+   commit on the ticket.
+5. **The reviewer confirms.** Confirmation is a person action on the ticket board. It writes
+   `ticket.json`, `tickets/index.json` and `rework/manifest.json` locally; the confirmer commits and
+   pushes those three changes so everyone's rework space updates. Unconfirmed tickets remain on the
+   board and never enter rework.
+6. **Implementation is separate.** The product owner implements on a `ui/<area>` branch from `main`.
+   After it merges, they refresh the source snapshots, run `review:build-tickets`, and mark the ticket
+   implemented. That is the only path into the source tree.
+
+### Example: three people
+
+- **You (review owner):** create/confirm tickets, keep the ticket briefs precise, decide what is in
+  scope.
+- **Friend A (product UI):** implements confirmed tickets in `src/`, then refreshes the source tree
+  snapshots and marks the ticket implemented.
+- **Friend B (design/tree):** works proposals with an AI on assigned tickets, pushes the proposal
+  commits; you review and confirm.
+
+You can work in parallel on different tickets. Do not run two AIs against the same ticket directory;
+assign ticket ownership in the ticket notes or the issue.
+
+### Branching and generated files
+
+- Use a shared integration branch for the review workflow (for example `review/round-N`), with short
+  branches per ticket if you want isolated review (`ticket/<id>`).
+- `tickets/index.json` and `rework/manifest.json` are generated. If two people change them at once,
+  take either side, run `npm run review:build-tickets`, and commit the regenerated result. Never
+  hand-merge generated JSON.
+- `src/app/globals.css` is the canonical stylesheet. Run `npm run review:sync-css` and commit the
+  generated review CSS separately; do not hand-edit `docs/review/round-1/assets/app.css`.
+- Do not put review HTML into product code. Product changes and review artefacts merge to `main`
+  independently.
+
+### Local/proxy differences
+
+Each colleague can run the server on macOS, Windows or Linux without the proxy. A colleague using the
+code-server proxy and one using `localhost:4175` see the same artefacts because links are relative.
+The proxy only changes the URL, not the workflow or the files.
