@@ -5,24 +5,30 @@ tickets. Nothing in `docs/review/` ships. The artefacts are throwaway: the PNGs 
 evidence, the HTML is the source they were rendered from, and the notes record what each round asks
 the client to decide. Implementation tickets consume the approved decision, not these files.
 
-## Running locally without the proxy (Windows included)
+## Running locally without the proxy (macOS, Windows, Linux)
 
 The review server is a plain Node static server; the VS Code proxy is only one way to reach it.
-Anyone can run the same artefacts locally:
+Node 20+ is the only prerequisite. From the repository root:
 
-```powershell
+```bash
 npm install
 npm run review:serve
-# open http://127.0.0.1:4175/docs/review/
 ```
 
-- Set `REVIEW_PORT` to use another port, and `REVIEW_HOST=127.0.0.1` if the Windows firewall prompt
-  should be avoided.
-- Capture PNGs with `npx playwright install chromium` once, then `npm run review:capture`.
-- `REVIEW_BASE_URL` can point the capture script at another host/port.
-- Review links are relative and the persistent review navigation resolves the `/docs/review/`
-  root from the current URL, so the same pages work under the proxy and on plain
-  `http://localhost:4175`.
+Then open `http://127.0.0.1:4175/docs/review/`.
+
+- **macOS:** `open http://127.0.0.1:4175/docs/review/` (or just paste it into the browser).
+- **Windows PowerShell:** `Start-Process http://127.0.0.1:4175/docs/review/`.
+- **Linux:** `xdg-open http://127.0.0.1:4175/docs/review/`.
+
+The server stays in the terminal; stop it with `Ctrl+C`. Use `REVIEW_PORT` to change the port
+(`REVIEW_PORT=4176 npm run review:serve` on macOS/Linux,
+`$env:REVIEW_PORT=4176; npm run review:serve` in PowerShell). Set `REVIEW_HOST=127.0.0.1` if the OS
+firewall prompts. Capture PNGs with `npx playwright install chromium` once, then
+`npm run review:capture`; `REVIEW_BASE_URL` can point the capture script at another host/port.
+Review links are relative and the persistent review navigation resolves the `/docs/review/` root
+from the current URL, so the same pages work under the proxy and on plain
+`http://localhost:4175`.
 
 ## Reconciling two workstreams
 
