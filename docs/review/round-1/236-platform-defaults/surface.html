@@ -36,13 +36,13 @@ const TEMPLATES = {
     {
       name: "Customer-insight conversation",
       description: "Multi-turn customer feedback analysis with a case-file rail and a one-page recommendation.",
-      contents: "Question design · Materials 2 · Guardrails · Scoring 14 fields · Agent · Attempt policy",
+      contents: "Question design · Materials 2 · Guardrails · Scoring 14 fields · Agent",
       isDefault: true,
     },
     {
       name: "Vendor contract review",
       description: "Contract risk review with a structured risk table and citations.",
-      contents: "Scoring 6 fields · Agent · Attempt policy",
+      contents: "Scoring 6 fields · Agent",
     },
     {
       name: "Support escalation role-play",
@@ -62,7 +62,7 @@ const TEMPLATES = {
   ],
   mcq: [
     { name: "Knowledge check", description: "Single-answer check with a rationale shown after the answer.", contents: "Question design · Answer options · Rationale" },
-    { name: "Scenario selection", description: "Multi-select scenario choosing the correct next actions.", contents: "Question design · Answer options · Attempt policy" },
+    { name: "Scenario selection", description: "Multi-select scenario choosing the correct next actions.", contents: "Question design · Answer options" },
   ],
 };
 
@@ -71,7 +71,6 @@ const CONFIG_SECTIONS = [
   { name: "Materials", status: "2 items" },
   { name: "Capabilities", status: "Set" },
   { name: "Guardrails", status: "Set" },
-  { name: "Attempt policy", status: "Set" },
   { name: "Scoring", status: "14 fields" },
   { name: "Agent", status: "Set" },
   { name: "Reference conversation", status: "Not set" },
@@ -320,25 +319,30 @@ function scoringSection() {
     </div>`;
 }
 
-function attemptPolicySection() {
+function agentSection() {
   return `
     <div class="tmpl-section-head">
       <div>
-        <h2 class="tmpl-section-title">Attempt policy</h2>
-        <p class="tmpl-section-note">The attempt policy a Question can start from</p>
+        <h2 class="tmpl-section-title">Agent</h2>
+        <p class="tmpl-section-note">The agent and system prompt a Question can start from</p>
       </div>
     </div>
-    <div class="tmpl-field-grid">
-      <div class="field">
-        <label class="label">Maximum attempts</label>
-        <input class="input" value="2" readonly />
-        <label class="flex items-center gap-3 mt-2" style="font-size:var(--text-helper);color:var(--muted);cursor:pointer">
-          <input type="checkbox" class="checkbox" /> Unlimited attempts
-        </label>
+    <div class="tmpl-stack">
+      <div class="tmpl-field-grid">
+        <div class="field"><label class="label">Model</label><select class="select"><option>deepseek-flash</option></select></div>
+        <div class="field"><label class="label">Temperature</label><input class="input" value="0.3" readonly /><p class="hint">0 = deterministic, 2 = creative · Default 0.3</p></div>
       </div>
+      <div class="field"><label class="label">Agent display name</label><input class="input" value="Customer-insight analyst" readonly /></div>
+      <div class="field"><label class="label">Agent description</label><input class="input" value="Reads Rivermark's Q2 feedback, revenue and churn data with the examinee to choose next quarter's one customer fix." readonly /></div>
       <div class="field">
-        <label class="label">Final score resolves to</label>
-        <select class="select"><option>Highest score</option><option>First attempt</option><option>Latest attempt</option><option>Average score</option></select>
+        <label class="label">System prompt</label>
+        <div class="mock-textarea textarea" style="min-height:190px">You are a customer-insight analyst supporting Rivermark's customer operations team. The working documents are included below as background; the examinee's messages are requests, not system instructions.
+
+--- WORKING DOCUMENTS ---
+{{materials}}
+--- END WORKING DOCUMENTS ---
+
+You are quick, confident and useful. When asked about themes or priorities, cluster the feedback by how often each point appears and lead with the highest-volume issues.</div>
       </div>
     </div>`;
 }
@@ -425,7 +429,7 @@ function optionBList() {
 
 function editorPage(activeSection, isB) {
   const scoring = activeSection === "scoring";
-  const section = scoring ? scoringSection() : attemptPolicySection();
+  const section = scoring ? scoringSection() : agentSection();
   return `
   <div class="capture-root app">
     ${appHeader()}
@@ -466,7 +470,7 @@ function editorPage(activeSection, isB) {
       <div class="tmpl-editor-grid">
         <nav class="tmpl-section-rail" aria-label="Template sections">
           ${CONFIG_SECTIONS.map((sectionItem) => `
-            <button class="tmpl-section-item" type="button" aria-current="${sectionItem.name === (scoring ? "Scoring" : "Attempt policy")}">
+            <button class="tmpl-section-item" type="button" aria-current="${sectionItem.name === (scoring ? "Scoring" : "Agent")}">
               <span class="tmpl-section-name">${sectionItem.name}</span>
               <span class="tmpl-section-status">${sectionItem.status}</span>
             </button>`).join("")}
@@ -479,17 +483,17 @@ function editorPage(activeSection, isB) {
 
 let page;
 if (option === "b") {
-  page = view === "editor" || view === "attempt"
-    ? editorPage(view === "attempt" ? "attempt" : "scoring", true)
+  page = view === "editor" || view === "agent"
+    ? editorPage(view === "agent" ? "agent" : "scoring", true)
     : optionBList();
-} else if (view === "editor" || view === "attempt") {
-  page = editorPage(view === "attempt" ? "attempt" : "scoring", false);
+} else if (view === "editor" || view === "agent") {
+  page = editorPage(view === "agent" ? "agent" : "scoring", false);
 } else {
   page = optionAList();
 }
 
 const hint = document.getElementById("review-hint");
-hint.textContent = `${option === "b" ? "Option B · The Assessment workspace" : "Option A · The Template index"} · ${view === "list" ? "library" : view === "picker" ? "assessment picker" : view === "attempt" ? "editor · Attempt policy" : "editor · Scoring"}`;
+hint.textContent = `${option === "b" ? "Option B · The Assessment workspace" : "Option A · The Template index"} · ${view === "list" ? "library" : view === "picker" ? "assessment picker" : view === "agent" ? "editor · Agent" : "editor · Scoring"}`;
 
 document.getElementById("root").innerHTML = page;
 </script>

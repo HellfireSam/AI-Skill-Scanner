@@ -59,6 +59,11 @@ in [vocabulary.md](vocabulary.md).
 
 ## Revision after the #236 review
 
+- **Attempt policy is configured here, at assignment time.** It is removed from Question configs and
+  from Configuration templates (#236); this builder's shared attempt-policy section is the only place
+  it is authored. The section stays singular: **Attempt policy**.
+
+
 - **Question ordering uses a drag grip, not up/down arrows.** The builder's ordered Questions now
   carry the same drag affordance as the template library; the app-wide reorder convention is a drag
   grip with a keyboard alternative (ADR draft in #236). The narrow builder shows it. The up/down

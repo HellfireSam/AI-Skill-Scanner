@@ -3,7 +3,7 @@
 **Ticket:** design the portal, revised after the first review. **No implementation.**
 **Files:** `surface.html` · `adr-draft.md` (revision 2) · `vocabulary.md` · PNGs:
 `236-option-a-list-1440.png` · `236-option-a-assessment-picker-1440.png` ·
-`236-option-a-editor-scoring-1440.png` · `236-option-a-editor-attempt-policy-1440.png` ·
+`236-option-a-editor-scoring-1440.png` · `236-option-a-editor-agent-1440.png` ·
 `236-option-a-list-390.png` · `236-option-b-list-1440.png` · `236-option-b-editor-1440.png`
 
 ## What changed from the first direction
@@ -13,7 +13,7 @@ Every comment from the review is reflected:
 | Comment | Change in this revision |
 | --- | --- |
 | Field editor: edit Source, rename to Description, optional | The rubric-field editor now has **Description (Optional)**, prefilled with the provenance (e.g. "Anthropic's 4D Framework · Delegation #9"); the template itself also has an optional Description |
-| Rename `attempt policies` → `attempt policy` | The section and every reference are singular: **Attempt policy** |
+| Attempt policy is removed from the Question config; configure it at assignment time | **Attempt policy** is no longer a template or Question section. It is authored on the Assignment (#242/#245), singular, as the shared policy. The template editor shows **Scoring** and **Agent** states instead. |
 | Drag to reorder everywhere, not up/down arrows | Drag grips appear on the template list; the app-wide convention is recorded in the ADR and applied to the Question order (#242) and Materials (#263) in their artefacts |
 | Assessment → Question type → list narrative | Both options open with the Assessment; then the Question Type; then the ordered, searchable template list |
 | First config selected as default; the default can be modified | The first template is the default; it has **Edit template** and is edited like any other; dragging to the top changes the default |
@@ -40,7 +40,9 @@ Every comment from the review is reflected:
 - **Editor:** the template name is the page title and is directly editable; Description (Optional)
   below; a sticky section rail on the left shows the eight configuration sections and what is set;
   the active section on the right. The shown states are **Scoring** (weights, ruler, Target token
-  usage, rubric fields and the field editor with Description (Optional)) and **Attempt policy**.
+  usage, rubric fields and the field editor with Description (Optional)) and **Agent** (model,
+  temperature, display name, description and system prompt). The template intentionally has **no
+  Attempt policy section**: attempt rules are set on the Assignment.
 - **Character:** calm, precise, register-like. The bold moves are the large assessment band, the
   serif default template, the big editable title and the section rail. It is the safer, more
   operational option.
@@ -84,7 +86,8 @@ list/entry experience alone.
 - **Default template:** the first in the ordered list; drag to the top to promote; it is edited like
   any other.
 - **Consumption:** a new Question can start from the default, another template, or fresh; applying
-  copies the set values into the Question draft, no live link.
+  copies the set values into the Question draft, no live link. The Attempt policy is not part of a
+  template; it is set on the Assignment at assignment time.
 - **No versions/history/authors:** save overwrites; none of those surfaces exist.
 - **Import/export:** template file or the current scope's collection; validated on import.
 - **Ownership:** Organization Admin, in the Assessment's content area (proposed; review point).
@@ -122,8 +125,8 @@ from a one-sided inset stripe to a full inset ring after the design detector fla
 - **Default by order** vs an explicit "Make default" action (the drag convention suggests order).
 - **Import/export scope:** single template files plus a collection for the current scope; is a full
   Assessment export needed?
-- **Attempt policy in templates:** keep the section as a starting value, or drop it once #245 moves
-  the shared policy to the Assignment?
+- **Attempt policy:** confirm it is authored only on the Assignment (#242/#245) and absent from
+  Question configs and templates — this revision implements that.
 - **Search:** one search across the current Question Type's templates (shown). Should it also search
   across types/assessments?
 - **Partial templates:** the section rail shows Set / Not set; is an explicit completeness count

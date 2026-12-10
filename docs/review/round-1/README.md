@@ -35,7 +35,7 @@ adds only the components the proposed surfaces need.
 | Ticket | Kind | Artefact | What approval settles |
 | --- | --- | --- | --- |
 | #228 | PNG | [`228-rubric-rule-row/`](228-rubric-rule-row/) | The rubric rule metadata row: quiet labels, tabular values, one stable rhythm across rule blocks |
-| #236 | Wireframes + ADR + vocabulary | [`236-platform-defaults/`](236-platform-defaults/) | **Configuration templates** portal: two layout options, assessment → question type → partial template library, default-by-order, editable template editor, import/export; revised ADR (no versions/history/authors, Browse defaults retired) |
+| #236 | Wireframes + ADR + vocabulary | [`236-platform-defaults/`](236-platform-defaults/) | **Configuration templates** portal: two layout options, assessment → question type → partial template library, default-by-order, editable template editor, import/export; revised ADR (no versions/history/authors, Browse defaults retired, Attempt policy excluded from templates and authored on the Assignment) |
 | #242 | Wireframes + ADR + taxonomy + vocabulary | [`242-assignment-spike/`](242-assignment-spike/) | Assessment vs assignment, the builder, audience picker, shared attempt policy, report-granularity taxonomy |
 | #263 | PNG | [`263-mcq-workbench/`](263-mcq-workbench/) | The consolidated Multiple Choice workbench: one tab, materials, automatic options, rationale, multi-select placement, ready line |
 | #269 | Clickable prototype + ADR amendment | [`269-guardrails-prototype/`](269-guardrails-prototype/) | Guardrails on Single prompt Questions: block before the agent runs, refusal evidence, Ready/validation consequences |

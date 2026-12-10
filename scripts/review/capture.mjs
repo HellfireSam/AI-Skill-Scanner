@@ -46,7 +46,7 @@ const JOBS = [
   { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", width: 1440, height: 1200, out: "236-platform-defaults/236-option-a-list-1440.png" },
   { ticket: "236", path: "/236-platform-defaults/surface.html", view: "picker", width: 1440, height: 1000, out: "236-platform-defaults/236-option-a-assessment-picker-1440.png" },
   { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", width: 1440, height: 1900, out: "236-platform-defaults/236-option-a-editor-scoring-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "attempt", width: 1440, height: 1100, out: "236-platform-defaults/236-option-a-editor-attempt-policy-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "agent", width: 1440, height: 1300, out: "236-platform-defaults/236-option-a-editor-agent-1440.png" },
   { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", width: 390, height: 844, out: "236-platform-defaults/236-option-a-list-390.png" },
   { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", option: "b", width: 1440, height: 1400, out: "236-platform-defaults/236-option-b-list-1440.png" },
   { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", option: "b", width: 1440, height: 1900, out: "236-platform-defaults/236-option-b-editor-1440.png" },

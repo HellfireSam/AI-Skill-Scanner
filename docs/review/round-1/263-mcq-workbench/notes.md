@@ -63,6 +63,12 @@ option texts and the explanation. The second text material is a placeholder exam
 
 ## Revision after the #236 review
 
+- **Attempt policy is not on this workbench.** Per the assignment-time policy decision, attempt rules
+  are configured when an Assignment is created (#242/#245), not on the Question. The consolidated
+  workbench therefore has no Attempt policy section, and a Configuration template (#236) does not
+  carry one either.
+
+
 - **Materials use a drag grip, not up/down arrows.** The two material items in the workbench carry
   the drag affordance used by the template library; the app-wide reorder convention is a drag grip
   with a keyboard alternative. The move buttons are retired from the design.

@@ -82,7 +82,9 @@ Average attempt**). It applies uniformly to every Question in the Assessment:
 - the Final Score is resolved per Question under the shared aggregation;
 - per-Question policies are retired from authoring (#245); the migration seeds assignment defaults
   from the current Question values so the existing demo Attempts reproduce;
-- the Defaults portal's attempt-policy defaults (#247) seed a new Assignment.
+- attempt policy is authored on the Assignment here; it is not a Question config section and never
+  appears in a Configuration template (#236). Any default policy for new Assignments (#247) belongs
+  to the assignment-time flow, not the template portal.
 
 Per-Question policies inside one Assessment were rejected: the same Assessment would score two
 Questions differently for reasons the employee cannot see.

@@ -50,10 +50,11 @@ _Avoid_: summary, blurb, label
 > template is copied into the Question's draft; the two are not linked, so editing either never
 > changes the other.
 
-**Attempt Policy** — append:
-> A Configuration template may carry an **Attempt policy** section as a starting value for the
-> Question's policy. It is singular and is not a second shared policy; the Assignment's Shared
-> Attempt Policy remains the owner once #245 lands.
+**Attempt Policy** — amend:
+> The Attempt Policy is authored **on the Assignment** as its Shared Attempt Policy (#242/#245). It is
+> not authored on a Question and never appears in a Configuration template; a Question authored from
+> a template receives its attempt rules from the Assignment. The interface label is **Attempt
+> policy**, singular.
 
 **Operator Console** — amend:
 > Configuration templates are Admin-owned content attached to an Assessment; they are not an
@@ -68,8 +69,8 @@ Do not add the first proposal's vocabulary to CONTEXT.md:
 - **Defaults library** — replaced by Template library.
 - **Defaults version** — removed; templates are not versioned.
 - **Rubric-field default** — replaced by a rubric field authored in a template or on a Question.
-- **Default domain** — no longer a separate surface; weights, thresholds, Target token usage and
-  Attempt policy are template sections.
+- **Default domain** — no longer a separate surface; weights, thresholds and Target token usage are
+  template sections; Attempt policy is assignment-time configuration and is not a template section.
 
 ## Wording rules this establishes
 
@@ -81,6 +82,7 @@ Do not add the first proposal's vocabulary to CONTEXT.md:
 - Templates are **partial** and may be incomplete; never call an incomplete template invalid.
 - Say **Description (Optional)** for both a template's description and a rubric field's provenance
   line; the old rubric-field **Source** label is retired.
-- Say **Attempt policy**, singular, for the template section and the Question policy.
+- Say **Attempt policy**, singular, for the Assignment's shared policy only. It is never a Question
+  config section, a template section or "Attempt policies".
 - Ordered lists use a **drag grip** with a keyboard alternative; never describe up/down arrow
   buttons as the reorder control.

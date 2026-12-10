@@ -26,7 +26,7 @@ shape:
 - all configurations must be exportable and importable;
 - **Browse defaults** is removed from the Question config's Scoring tab and rubric fields;
 - a rubric field's **Source** becomes an optional, editable **Description**;
-- `attempt policies` is singular: **Attempt policy**;
+- **Attempt policy is not configured on a Question or a template**; it is configured at assignment time (#242/#245). The singular name stays only for the Assignment's policy.
 - the old default history/versioning/authoring surfaces are removed, not hidden.
 
 This revision records the model those comments imply. The visual direction (two layout options)
@@ -42,7 +42,7 @@ A **Configuration template** is a named, saved, partial question-level configura
   prompt, Conversation).
 - **Name** is required; **Description** is optional.
 - Its body mirrors the Question configuration in sections: **Question design · Materials ·
-  Capabilities · Guardrails · Attempt policy · Scoring · Agent · Reference content**. Every field
+  Capabilities · Guardrails · Scoring · Agent · Reference content**. Every field
   and every section is optional; a template may be incomplete. Saving never requires completeness,
   and the editor says which sections are set and which are not.
 - It is content the Organisation authors for its own Assessment; it is not a deployment setting.
@@ -118,12 +118,13 @@ content attached to an Assessment, so they follow Assessment/Question authoring 
 are not operator-owned deployment settings. The operator console keeps its deployment powers; it
 does not own templates. This is the "who may edit" decision for the ticket and a review point.
 
-### 8. Attempt policy keeps its name, singular
+### 8. Attempt policy is not part of a template
 
-The template has an **Attempt policy** section, not "Attempt policies", as the starting value for
-the Question's attempt policy. When #245 moves the shared Attempt Policy to the Assignment, the
-template section follows that decision; it remains a starting value for question-level policy fields
-and never becomes a second shared policy.
+A Configuration template does not carry an Attempt policy, and neither does the Question config.
+The Assignment owns one **Attempt policy** (the Shared Attempt Policy), authored when the Assignment
+is created (#242/#245). Templates can be created without any attempt settings; a Question authored
+from a template receives its attempt rules from the Assignment it belongs to. The singular
+**Attempt policy** name survives only on the assignment surface.
 
 ## Alternatives rejected
 
@@ -134,6 +135,8 @@ and never becomes a second shared policy.
   content, not a governed configuration record; save overwrites.
 - **A separate required/default flag.** The order already carries the meaning; a second flag can
   disagree with it.
+- **An Attempt policy in the template.** Rejected: attempt rules are assignment-time configuration;
+  a template or Question default would reintroduce the per-Question policy this revision removes.
 - **Live-linked templates.** A template that updates Questions would change authored content and
   scores under the author.
 - **Required completeness.** Templates are starting points; requiring every field would make them
@@ -147,8 +150,9 @@ and never becomes a second shared policy.
 
 - The build tickets need re-scoping: **#237** stores templates rather than deployment defaults;
   **#238** is template CRUD and default ordering; **#239** distributes the template sections
-  (weights, thresholds, Target token usage, Attempt policy) inside the template editor; **#240/#241**
-  Browse defaults are superseded/retired; **#247** becomes the Attempt policy template section.
+  (weights, thresholds, Target token usage) inside the template editor; **#240/#241** Browse defaults
+  are superseded/retired; **#247** must be re-scoped or retired — attempt-policy defaults belong to
+  the assignment-time flow, not the template portal.
 - The Question-creation flow needs the three starts (default template, another template, fresh) and
   the eventual screen is a follow-up design (not in this ticket).
 - The Scoring tab and rubric-field editor lose Browse defaults and gain the optional Description;
@@ -167,6 +171,6 @@ and never becomes a second shared policy.
    versioning or author in the file.
 5. **Navigation placement:** the mock puts the portal under **Assessments**; confirm the primary-nav
    label and whether Assignments and templates share that area (it interacts with #242).
-6. **The template's Attempt policy section** when #245 moves the shared policy to the Assignment —
-   keep it as a starting value, or drop it from templates in #245.
+6. **Attempt policy is excluded from templates and Question configs** — confirm the assignment-time
+   **Attempt policy** editor (#242/#245) is the only place it is authored.
 7. **No versioning/history/authorship** is confirmed; this revision removes it entirely.
