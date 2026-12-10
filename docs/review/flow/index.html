@@ -136,7 +136,9 @@
 const NODES = {
   dashboard: { label: "Dashboard", group: "Overview", src: "screens/dashboard.html", review: null },
   "question-log": { label: "Question log", group: "Content", src: "screens/question-log.html", review: null },
-  "question-config": { label: "Question config", group: "Content", parent: "question-log", src: "../round-1/228-rubric-rule-row/surface.html?view=scoring&chrome=0", review: "../round-1/228-rubric-rule-row/notes.md", reviewLabel: "Review #228 rubric row" },
+  "question-config-mcq": { label: "Question config · Multiple choice", group: "Content", parent: "question-log", src: "../round-1/263-mcq-workbench/surface.html?view=desktop&chrome=0", review: "../round-1/263-mcq-workbench/notes.md", reviewLabel: "Review #263 Multiple choice config" },
+  "question-config-single": { label: "Question config · Single prompt", group: "Content", parent: "question-log", src: "../round-1/269-guardrails-prototype/index.html?chrome=0&controls=0", review: "../round-1/269-guardrails-prototype/notes.md", reviewLabel: "Review #269 Single prompt config" },
+  "question-config-conversation": { label: "Question config · Conversation", group: "Content", parent: "question-log", src: "../round-1/273-material-picker/surface.html?view=prompt-closed&chrome=0", review: "../round-1/273-material-picker/notes.md", reviewLabel: "Review #273 Conversation config" },
   templates: { label: "Configuration templates", group: "Content", parent: "question-log", src: "../round-1/236-platform-defaults/surface.html?chrome=0&controls=0", review: "../round-1/236-platform-defaults/notes.md", reviewLabel: "Review #236 configuration templates" },
   assessments: { label: "Assessments", group: "Assessments", src: "../round-1/242-assignment-spike/surface.html?view=list&chrome=0&controls=0", review: "../round-1/242-assignment-spike/notes.md", reviewLabel: "Review #242 assessments" },
   "assessment-builder": { label: "New assessment", group: "Assessments", parent: "assessments", src: "../round-1/242-assignment-spike/surface.html?view=builder&nav=light&chrome=0&controls=0", review: "../round-1/242-assignment-spike/notes.md", reviewLabel: "Review #242 assessment builder" },
@@ -144,7 +146,9 @@ const NODES = {
   sessions: { label: "Sessions", group: "Assessments", src: "screens/sessions.html", review: null },
   reports: { label: "Reports", group: "Assessments", src: "screens/reports.html", review: null },
   "examinee-home": { label: "Examinee home", group: "Examinee", src: "screens/examinee-home.html", review: null },
-  session: { label: "Session · Multiple choice", group: "Examinee", src: "../round-1/271-single-turn-session-prototype/index.html?view=mcq&chrome=0&controls=0", review: "../round-1/271-single-turn-session-prototype/notes.md", reviewLabel: "Review #271 session" },
+  "session-mcq": { label: "Session · Multiple choice", group: "Examinee", src: "../round-1/271-single-turn-session-prototype/index.html?view=mcq&chrome=0&controls=0", review: "../round-1/271-single-turn-session-prototype/notes.md", reviewLabel: "Review #271 Multiple choice session" },
+  "session-single": { label: "Session · Single prompt", group: "Examinee", src: "../round-1/271-single-turn-session-prototype/index.html?view=single&chrome=0&controls=0", review: "../round-1/271-single-turn-session-prototype/notes.md", reviewLabel: "Review #271 Single prompt session" },
+  "session-conversation": { label: "Session · Conversation", group: "Examinee", src: "screens/session-conversation.html", review: null },
   "session-report": { label: "Session report", group: "Examinee", src: "../round-1/271-single-turn-session-prototype/index.html?view=report&chrome=0&controls=0", review: "../round-1/271-single-turn-session-prototype/notes.md", reviewLabel: "Review #271 report" },
   accounts: { label: "Manage accounts", group: "People", src: "screens/accounts.html", review: null },
   "platform-defaults": { label: "Platform defaults", group: "Operator console", src: "screens/operator-console.html?panel=defaults", review: null },
@@ -155,9 +159,9 @@ const NODES = {
 
 const GROUPS = [
   { label: "Overview", nodes: ["dashboard"] },
-  { label: "Content", nodes: ["question-log", "question-config", "templates"] },
+  { label: "Content", nodes: ["question-log", "question-config-mcq", "question-config-single", "question-config-conversation", "templates"] },
   { label: "Assessments", nodes: ["assessments", "assessment-builder", "report-preview", "sessions", "reports"] },
-  { label: "Examinee", nodes: ["examinee-home", "session", "session-report"] },
+  { label: "Examinee", nodes: ["examinee-home", "session-mcq", "session-single", "session-conversation", "session-report"] },
   { label: "People", nodes: ["accounts"] },
   { label: "Operator console", nodes: ["platform-defaults", "usage-cost", "configuration-register", "platform-record"] },
 ];

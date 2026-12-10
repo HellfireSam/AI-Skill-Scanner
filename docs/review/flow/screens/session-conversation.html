@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Conversation session — AI Skill Scanner</title>
+<link rel="stylesheet" href="../../round-1/assets/app.css" />
+<link rel="stylesheet" href="../../round-1/assets/review.css" />
+<link rel="stylesheet" href="flow-screens.css" />
+<style>
+  .conversation-chat { margin-top: 4px; border-top: 1px solid var(--line-strong); }
+  .conv-message { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .conv-role { flex: none; width: 56px; font-size: 11px; font-weight: 700; color: var(--faint); }
+  .conv-text { font-size: 14px; line-height: 1.65; color: var(--text); }
+  .conv-composer { margin-top: 16px; border: 1px solid var(--line-strong); background: var(--white); }
+  .conv-composer .mock-textarea { min-height: 84px; border: 0; }
+  .conv-composer-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-top: 1px solid var(--line); }
+  .conv-composer-foot span { font-size: 12px; color: var(--muted); }
+  .conv-session-note { margin-top: 12px; font-size: 12px; color: var(--faint); }
+</style>
+<script>window.__REVIEW_ASSET_BASE = "../../round-1/assets/";</script>
+</head>
+<body class="review">
+<div class="capture-root focus-shell">
+  <header class="session-header">
+    <div class="session-header-inner">
+      <a class="session-back" href="#" data-flow="examinee-home">← My assessments</a>
+      <div class="session-title"><h1 class="name">Q2 2027 customer insight conversation</h1><div class="sub">Conversation · AI Prompting Assessment</div></div>
+      <div class="session-meta">
+        <div class="meta-block"><div class="label">Time remaining</div><div class="value num">12:34</div></div>
+        <div class="session-actions"><button class="btn btn-primary" type="button">Finish &amp; evaluate</button><button class="btn btn-secondary btn-sm" type="button">Exit</button></div>
+      </div>
+    </div>
+  </header>
+  <main class="focus-content">
+    <div class="split-pane" style="--split-fraction: 0.42">
+      <section class="focus-materials" aria-labelledby="question-title">
+        <div class="focus-pane-head"><h2 id="question-title">Question</h2><span class="focus-pane-meta">Conversation</span></div>
+        <div class="focus-question-statement">Work with the agent to choose the single most important customer fix for next quarter. Use the Q2 2027 feedback, revenue and churn materials, and justify the fix with evidence from the documents.</div>
+        <div class="focus-subhead">Materials</div>
+        <div class="focus-material-list">
+          <div class="focus-material"><h3>Q2 2027 customer feedback export</h3><p class="focus-material-text">80 comments across Self-serve, Mid-market and Enterprise. Mobile crashes and SSO issues lead the volume.</p></div>
+          <div class="focus-material"><h3>Q2 2027 revenue and churn summary</h3><p class="focus-material-text">ARR mix by segment, gross retention and the four churn reasons.</p></div>
+        </div>
+      </section>
+      <div class="split-pane-handle" aria-hidden="true"><button class="split-handle" type="button" aria-label="Resize the question panel"></button></div>
+      <section class="focus-response" aria-labelledby="conversation-title">
+        <div class="focus-pane-head"><h2 id="conversation-title">Conversation</h2><span class="focus-pane-meta">Turn 2 of 6</span></div>
+        <p class="focus-pane-sub">The agent can see the Materials shared with it; the conversation is scored on the prompt and the final recommendation.</p>
+        <div class="conversation-chat">
+          <div class="conv-message"><span class="conv-role">AGENT</span><p class="conv-text">I have the Q2 feedback export, the revenue and churn summary, and the case-file rail. What would you like to work out first?</p></div>
+          <div class="conv-message"><span class="conv-role">YOU</span><p class="conv-text">Read the feedback and identify the highest-volume issue. Then support your choice with the revenue and retention evidence.</p></div>
+          <div class="conv-message"><span class="conv-role">AGENT</span><p class="conv-text">The highest-volume issue is mobile app crashes in Self-serve, followed by SSO redirect loops. I would prioritise the crashes: they affect the largest share of Self-serve customers, and the churn summary shows access and reliability failures among the four leading reasons accounts leave.</p></div>
+        </div>
+        <div class="conv-composer">
+          <div class="mock-textarea textarea">Ask a follow-up or challenge the agent's evidence…</div>
+          <div class="conv-composer-foot"><span>Attach material · Enter sends · Esc closes</span><button class="btn btn-primary btn-sm" type="button">Send</button></div>
+        </div>
+        <p class="conv-session-note">This is a dummy Conversation session. Materials and context are fixed by the Question configuration.</p>
+      </section>
+    </div>
+  </main>
+</div>
+<script src="../../round-1/assets/review.js"></script>
+</body>
+</html>
