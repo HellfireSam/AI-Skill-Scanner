@@ -23,21 +23,27 @@ with the values bold. Three consequences:
 3. The 12px micro type and the bold values put the metadata row below the 13px helper role while the
    separate `.faint` label and `.ink` value split reads unevenly.
 
-## Proposed treatment
+## Proposed treatment (revised after review)
 
-- **Labels above values, in fixed columns.** `Scoring rule`, `Target`, `Weight` are 12px faint
-  labels; the values are 13px regular ink with tabular figures. The label is a caption, not a bold
-  value; the eye reads the three facts as a small definition list.
-- **The columns do not move.** Scoring rule is the wide column, Target and Weight are right-aligned
-  fixed widths, so every block's numbers share one right edge and one rhythm. A Yes / No rule keeps
-  the Target column and prints `—` (the rule has no target), rather than collapsing the column.
+- **The metadata row spans the full width of the rule block.** The title and its actions sit on the
+  first line; directly beneath, the three facts are distributed across the whole bar — Scoring rule
+  at the left, Target in the middle, Weight at the right — with labels above tabular values. The row
+  no longer sits as a narrow cluster at the right edge.
+- **Labels above values.** `Scoring rule`, `Target`, `Weight` are 12px faint labels; the values are
+  13px regular ink with tabular figures. The label is a caption, not a bold value.
+- **Stable placement between rows.** A Yes / No rule keeps the Target position and prints `—`
+  (the rule has no target), so the row does not collapse or shift between rule shapes.
 - **The actions keep the top-right corner.** Pencil and remove stay 32px icon actions pinned to
   the block's top-right; at narrow widths the title takes the full first row, the actions stay
-  pinned, and the metadata sits under the title in the same three columns.
-- **Nothing else changes.** Title, Assessment criteria, group tabs, Browse defaults, the `+` and the
-  editor card are untouched. The block is still one full-width rule block per field.
+  pinned, and the metadata wraps below the title.
+- **The Assessment criteria uses the same full width**, so the block reads as one bar rather than a
+  text column with a narrow metadata cluster.
 
-At 390px the metadata grid reduces its column gaps and keeps the same label/value shape; it does
+**Browse defaults is removed from this Scoring tab** per the #236 review: rubric fields are now added
+directly (the `+` remains), and configuration templates are the future default-selection path. The
+group tabs and the editor card are otherwise untouched.
+
+At 390px the metadata row wraps with the same label/value shape; it does
 not scroll sideways.
 
 ## Why this fits the block

@@ -1,83 +1,130 @@
-# #236 — Platform defaults portal wireframes
+# #236 — Configuration templates portal (revised direction)
 
-**Ticket:** design the platform defaults portal; wireframes + ADR draft + CONTEXT vocabulary, no
-implementation.
-**Files:** `surface.html` · `adr-draft.md` · `vocabulary.md` · PNGs:
-`236-defaults-rubric-library-1440.png` · `236-defaults-field-editor-1440.png` ·
-`236-defaults-weights-1440.png` · `236-defaults-guardrails-1440.png` ·
-`236-defaults-target-tokens-1440.png` · `236-defaults-attempt-policy-1440.png` ·
-`236-defaults-history-1440.png` · `236-defaults-rubric-library-390.png`
+**Ticket:** design the portal, revised after the first review. **No implementation.**
+**Files:** `surface.html` · `adr-draft.md` (revision 2) · `vocabulary.md` · PNGs:
+`236-option-a-list-1440.png` · `236-option-a-assessment-picker-1440.png` ·
+`236-option-a-editor-scoring-1440.png` · `236-option-a-editor-attempt-policy-1440.png` ·
+`236-option-a-list-390.png` · `236-option-b-list-1440.png` · `236-option-b-editor-1440.png`
 
-## The portal in one paragraph
+## What changed from the first direction
 
-Settings → **Platform defaults** is the Operator's home for the one deployment-wide defaults
-library. The page title, one line of scope ("Starting values for new Questions and Assignments") and
-a version strip answer what the page is and what state it is in; the domain tabs are the five
-default areas; the body is the current domain in the same flat reading language as the workbench.
-**History** and **Save version** are the only page actions. The dialog primitive edits one field or
-shows the version history.
+Every comment from the review is reflected:
 
-## What each wireframe settles
-
-| View | Settles |
+| Comment | Change in this revision |
 | --- | --- |
-| `library` (1440 + 390) | The portal shell, the version strip, the domain switcher, the rubric-field list, the Conversation/Deliverable filter and the reorder/edit/remove actions |
-| `editor` | The field editor: Title, Assessment criteria, Scoring rule, Weight, Dimension and the read-only 4D source; Save appends a defaults version |
-| `weights` | A second domain (dimension weights) reading the existing dimension cards + weight ruler, with the "new Questions only" rule stated |
-| `guardrails` | The guardrail confidence thresholds domain; both guardrails stay always-enforced, so this domain edits only the threshold |
-| `target-tokens` | The Target token usage domain and the one-line scoring rule |
-| `attempt-policy` | The attempt-policy defaults domain (consumed by new Assignments, #247) |
-| `history` | The append-only version list: version, actor, time, change, Restore; the current version is marked |
+| Field editor: edit Source, rename to Description, optional | The rubric-field editor now has **Description (Optional)**, prefilled with the provenance (e.g. "Anthropic's 4D Framework · Delegation #9"); the template itself also has an optional Description |
+| Rename `attempt policies` → `attempt policy` | The section and every reference are singular: **Attempt policy** |
+| Drag to reorder everywhere, not up/down arrows | Drag grips appear on the template list; the app-wide convention is recorded in the ADR and applied to the Question order (#242) and Materials (#263) in their artefacts |
+| Assessment → Question type → list narrative | Both options open with the Assessment; then the Question Type; then the ordered, searchable template list |
+| First config selected as default; the default can be modified | The first template is the default; it has **Edit template** and is edited like any other; dragging to the top changes the default |
+| Create a new raw config and rename it | The editor's title is directly editable (with a rename affordance); a new template starts with no sections set. The list shows partial templates by their set sections |
+| Configs exportable/importable | **Import config** and **Export templates** on the list; **Export template** in the editor; the ADR fixes the file scope |
+| Templates are partial, filled later on the Question | The editor states **Only the name is required; anything unset can be completed on the Question**; the section rail shows Set / items / Not set |
+| Remove Browse defaults from the Scoring tab | Removed in #228's Scoring tab and #273's Assessment criteria; the ADR retires Browse defaults and #240/#241 |
+| Remove history, versioning and authorship | No history, version, saved-by/at, author or restore anywhere in the revision; the ADR records the removal and the superseded build tickets |
+| Too boring; propose bold options | Two layout directions, described below; both keep the PwC-corresponding world (white, serif display, flat hairlines, one orange) and add scale, a warm default surface and a stronger reading rhythm |
 
-## Decisions to approve
+## Two options for the same model
 
-The full record is [the ADR draft](adr-draft.md). In short:
+### Option A — The Template index
 
-1. **Operator-owned, deployment-wide.** One library per deployment, shared by every Organization;
-   Admins consume it through Browse defaults and never edit it. The alternative (Organization-Admin
-   owned) is rejected because the library is framework-derived, not case content.
-2. **A default is not an instrument.** Defaults are consumed as starting values and copied; no
-   runtime scoring path reads them. Existing work never changes when a default changes.
-3. **Append-only versions with an actor.** Save appends a defaults version; History is visible;
-   Restore appends a new version from the old snapshot. It is not part of any Question's
-   configuration hash and never invalidates a Validation certificate.
-4. **Seed migration is byte-identical.** Version 1 is written from today's code constants with the
-   actor **Initial setup**; the constants stay the seed source.
-5. **Five domains in build order:** rubric fields (#238), weights, guardrail thresholds, Target
-   token usage (#239), attempt-policy defaults (#247).
+`?option=a&view=list` · `?option=a&view=picker` · `?option=a&view=editor` · `?option=a&view=attempt`
 
-The vocabulary proposal records the noun ("default", never "template/preset/setting"), the scope
-and the ownership verbs ([vocabulary.md](vocabulary.md)).
+- **Hierarchy:** the page is the template library. The Assessment is a prominent grey context band
+  with a large selector (the picker state shows the assessment menu); the Question Type is a large
+  tab strip; the list follows.
+- **List:** the default template is a large, serif-led block at the top with its description,
+  contents, **Default template** label, note and actions; the other templates are compact rows with
+  drag grips. Search sits in the list head. The page actions carry Import, Export templates and New
+  template.
+- **Editor:** the template name is the page title and is directly editable; Description (Optional)
+  below; a sticky section rail on the left shows the eight configuration sections and what is set;
+  the active section on the right. The shown states are **Scoring** (weights, ruler, Target token
+  usage, rubric fields and the field editor with Description (Optional)) and **Attempt policy**.
+- **Character:** calm, precise, register-like. The bold moves are the large assessment band, the
+  serif default template, the big editable title and the section rail. It is the safer, more
+  operational option.
+- **Risk:** two levels of context (page title + assessment band) and a list that can become text
+  dense when many templates exist.
 
-## Why the portal looks like this
+### Option B — The Assessment workspace
 
-- **No KPI cards, no dashboard.** The library is a list to maintain, not a report; the list is the
-  page. The version strip is the only summary, and it answers the one question an operator has
-  before editing: which version am I changing and who saved it.
-- **The row is the same quiet metadata language as #228.** The header row carries the labels once
-  (Scoring rule / Target / Weight) and the values line up; the title, one-line criteria lead and 4D
-  source make the field identifiable without opening it. At 390 the meta columns collapse into one
-  inline line under the field.
-- **The Conversation/Deliverable filter is a segmented control, not a second tab strip.** It is a
-  view of one library, not another domain; a segmented switch keeps the hierarchy readable.
-- **The editor is the shared dialog primitive.** One field, a 2px black top rule, a secondary
-  Close/Cancel and the primary Save field; no floating panel and no drawer.
-- **History is a plain list, not a diff viewer.** The decision needed is "what changed, when, by
-  whom, and can I go back"; a diff viewer is a follow-up if the audit needs it.
-- **The other domains are deliberately small.** Weights reuse the existing dimension cards and
-  ruler; guardrails show only the two thresholds; Target token usage is one number and its rule;
-  the attempt policy is the two fields an assignment will inherit. Each states when it is consumed
-  and that existing work is untouched.
+`?option=b&view=list` · `?option=b&view=editor`
+
+- **Hierarchy:** the Assessment is the page. A full-width cover carries the assessment name at
+  display scale (56px serif), the template/type counts and the page actions; the question types are
+  three large plates below; the list follows. The Assessment is selected on the Assessments list or
+  via **Change assessment**; the page then behaves as the Assessment's template workspace.
+- **List:** the default template is a full-width warm **cover** with a 44px serif name and the
+  **Default template** note; the other templates are generous editorial rows with drag grips.
+  Search sits at the list head.
+- **Editor:** the template editor is shared with Option A, with a slim **Assessment** context band
+  and **Change assessment** at the top, so the assessment-first hierarchy survives into editing.
+- **Character:** bolder and more editorial: the oversized serif assessment title, the orange rule,
+  the three type plates and the warm default cover give the surface a memorable first viewport
+  while keeping the same type roles and flat material. It matches the Assessment-first narrative
+  more literally.
+- **Risk:** it uses more vertical space above the list; a reviewer who manages many assessments may
+  prefer Option A's compact assessment band. The large serif cover is an intentional display
+  moment; the rest stays quiet.
+
+### Recommendation
+
+**Option B**, if the priority is the visual appeal the review asked for: the Assessment-first page
+and the warm default cover make the portal feel like a designed product rather than a settings
+form, without breaking the world or adding decoration. **Option A** is the safer operational
+fallback if the team prefers the list to be the first thing and the assessment to be a compact
+context control. Both share the same model and the same editor, so the decision can be made on the
+list/entry experience alone.
+
+## The model (summary; full text in the ADR)
+
+- **Configuration template:** one Assessment + one Question Type, name required, optional
+  Description, partial question-level configuration. All sections and fields optional.
+- **Default template:** the first in the ordered list; drag to the top to promote; it is edited like
+  any other.
+- **Consumption:** a new Question can start from the default, another template, or fresh; applying
+  copies the set values into the Question draft, no live link.
+- **No versions/history/authors:** save overwrites; none of those surfaces exist.
+- **Import/export:** template file or the current scope's collection; validated on import.
+- **Ownership:** Organization Admin, in the Assessment's content area (proposed; review point).
+- **Browse defaults retired:** rubric fields are added from the template or the Question; the
+  provenance lives in the optional Description.
+
+## App-wide consequences
+
+- Drag-to-reorder becomes the one reorder pattern across ordered lists (template order, Materials,
+  reference turns, Question order, rubric fields); each needs a keyboard alternative on the grip.
+- `Browse defaults` is removed from the Scoring tab / rubric fields in the Question config and from
+  the Assessment criteria editor in #273's artefact.
+- The old platform-defaults terms, history and versioning are not implemented; #237–#241 and #247
+  are re-scoped or superseded (see the ADR consequences).
+
+## Design-system note
+
+The revision stays inside the PwC-corresponding world (white ground, Charis SIL display, Arimo UI,
+flat hairlines, one orange) but deliberately adds **one display step** for the assessment-first
+hierarchy — the 56px serif assessment title in Option B (and the 30px serif default-template name in
+Option A) — plus the 44px serif default-template cover in B. These are beyond the documented page-title
+role (40px). If a direction is approved, the step should be added to DESIGN.md's type roles rather
+than left as a literal; everything else uses the documented roles. The warm default-template surface
+is the Submit-card warm field's precedent, used once as the default marker; no new colours, radii or
+shadows were introduced. The editor's section rail uses the existing section-title/row-label/helper
+roles and the existing form primitives. A review-state outline on the material picker row was changed
+from a one-sided inset stripe to a full inset ring after the design detector flagged it.
 
 ## Open questions for the client
 
-- **Operator vs Organization Admin:** the recommended owner is the Operator. If the client wants an
-  Organization Admin to be able to extend a framework library for their own tenant, that is a
-  different product decision (per-tenant libraries) and needs a new ADR; the portal as drawn does
-  not support it.
-- **History detail:** is version + actor + time + a one-line change summary enough, or does the
-  reviewer need a field-level diff?
-- **Restore:** the draft allows restoring an old version by appending a new one. If restore should
-  be operator-only beyond the portal role, say so; otherwise it is the same role as editing.
-- **Library size:** the list scrolls; is there a need for search or grouping once the library grows
-  beyond the 15 framework fields? Search is not drawn.
+- **A or B** (or a hybrid): the editor is shared; the choice is the library/entry experience.
+- **Ownership:** Organization Admin (recommended) vs operator.
+- **Navigation:** the mock adds **Assessments** to primary navigation; with Assignments (#242) this
+  needs a final IA decision (Assessments containing Assignments and templates, or two items?).
+- **Default by order** vs an explicit "Make default" action (the drag convention suggests order).
+- **Import/export scope:** single template files plus a collection for the current scope; is a full
+  Assessment export needed?
+- **Attempt policy in templates:** keep the section as a starting value, or drop it once #245 moves
+  the shared policy to the Assignment?
+- **Search:** one search across the current Question Type's templates (shown). Should it also search
+  across types/assessments?
+- **Partial templates:** the section rail shows Set / Not set; is an explicit completeness count
+  needed, or is the list of set sections in each row enough?

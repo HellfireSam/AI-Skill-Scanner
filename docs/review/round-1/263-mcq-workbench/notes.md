@@ -61,6 +61,12 @@ The mock uses the real seeded Question (`it-json-incident-extraction`): the stat
 option texts and the explanation. The second text material is a placeholder example of a file item
 (no seeded Multiple Choice Question has one yet, because Materials for Multiple Choice is #265).
 
+## Revision after the #236 review
+
+- **Materials use a drag grip, not up/down arrows.** The two material items in the workbench carry
+  the drag affordance used by the template library; the app-wide reorder convention is a drag grip
+  with a keyboard alternative. The move buttons are retired from the design.
+
 ## Open questions for the client
 
 - The rationale replacement above.

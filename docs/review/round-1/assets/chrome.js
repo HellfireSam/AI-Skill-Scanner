@@ -45,6 +45,7 @@
     var active = header.dataset.active || "";
     var settingsOpen = header.dataset.settings === "open";
     var withAssignments = header.dataset.nav === "assignments";
+    var withAssessments = header.dataset.nav === "assessments";
     var settingsActive = header.dataset.settingsActive || "";
     var navItem = function (id, label, href) {
       return (
@@ -69,6 +70,7 @@
       navItem("dashboard", "Dashboard", "#") +
       navItem("questions", "Question log", "#") +
       (withAssignments ? navItem("assignments", "Assignments", "#") : "") +
+      (withAssessments ? navItem("assessments", "Assessments", "#") : "") +
       navItem("accounts", "Manage Accounts", "#") +
       "</nav>" +
       '<div class="header-utils">' +

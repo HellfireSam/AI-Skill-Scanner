@@ -58,6 +58,16 @@ the same insertion interaction).
    selected state; Enter inserts and Esc closes (the footer names both). The picker preview is
    focusable and scrollable, as the chip preview is today.
 
+## Revision after the #236 review
+
+- **Browse defaults is removed from the Assessment criteria context's Scoring tab** (and from the
+  Question config's Scoring tab) as part of the #236 configuration-templates revision. The `+` add
+  field action remains; configuration selection moves to the templates portal.
+- **The rubric field editor gains Description (Optional)**: the old read-only `Source` line is now
+  an editable, optional Description, prefilled with the provenance
+  (`Anthropic's 4D Framework · Delegation #9`). The same field appears in the template editor in
+  #236. The screenshot `273-material-picker-criteria-1440.png` shows it.
+
 ## Open questions for the client
 
 - The **Question variables** control: keep it as a separate control (shown) or fold the two

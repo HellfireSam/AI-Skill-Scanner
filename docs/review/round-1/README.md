@@ -35,7 +35,7 @@ adds only the components the proposed surfaces need.
 | Ticket | Kind | Artefact | What approval settles |
 | --- | --- | --- | --- |
 | #228 | PNG | [`228-rubric-rule-row/`](228-rubric-rule-row/) | The rubric rule metadata row: quiet labels, tabular values, one stable rhythm across rule blocks |
-| #236 | Wireframes + ADR + vocabulary | [`236-platform-defaults/`](236-platform-defaults/) | The operator-owned platform defaults portal: shell, library, editor, other domains, versioning, permissions |
+| #236 | Wireframes + ADR + vocabulary | [`236-platform-defaults/`](236-platform-defaults/) | **Configuration templates** portal: two layout options, assessment → question type → partial template library, default-by-order, editable template editor, import/export; revised ADR (no versions/history/authors, Browse defaults retired) |
 | #242 | Wireframes + ADR + taxonomy + vocabulary | [`242-assignment-spike/`](242-assignment-spike/) | Assessment vs assignment, the builder, audience picker, shared attempt policy, report-granularity taxonomy |
 | #263 | PNG | [`263-mcq-workbench/`](263-mcq-workbench/) | The consolidated Multiple Choice workbench: one tab, materials, automatic options, rationale, multi-select placement, ready line |
 | #269 | Clickable prototype + ADR amendment | [`269-guardrails-prototype/`](269-guardrails-prototype/) | Guardrails on Single prompt Questions: block before the agent runs, refusal evidence, Ready/validation consequences |
@@ -44,11 +44,13 @@ adds only the components the proposed surfaces need.
 
 ## What each review asks for
 
-- **#228** — approve the metadata treatment (or annotate the desktop/narrow PNGs). The comparison
-  sheet shows today's bold inline run-on against the proposed labelled columns.
-- **#236** — approve the portal shape and the five decisions in the ADR draft (operator-owned,
-  deployment-wide, versioned with an actor, consumed as starting values only, seeded from the code
-  constants byte-identically).
+- **#228** — approve the metadata treatment: the metadata row now spans the full width of the rule
+  block, with quiet labels and tabular values. Browse defaults has been removed from the Scoring
+  tab per the #236 review. Compare against the comparison sheet.
+- **#236** — choose a layout direction (Option A · Template index, or Option B · Assessment
+  workspace) and approve the revised model: partial configuration templates scoped to Assessment +
+  Question type, default = first by drag order, no versions/history/authors, Admin-owned,
+  import/export, Browse defaults retired, and the optional Description replacing Source.
 - **#242** — approve the container name **Assessment**, the separate **Assignment** entity, the
   audience snapshot rule, the shared attempt policy, and the granularity taxonomy/defaults. These
   names and values are consumed by every later assignment/report ticket.

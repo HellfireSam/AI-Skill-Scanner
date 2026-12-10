@@ -43,7 +43,7 @@
 
   <section>
     <h2><span class="ticket">#228</span>Rubric rule metadata row</h2>
-    <p class="sub">The scoring-rule / target / weight row: quiet labels, tabular values, one rhythm across the rule blocks. Desktop and narrow in context, plus a comparison sheet.</p>
+    <p class="sub">The scoring-rule / target / weight row: quiet labels, tabular values, full-width across the rule block. Desktop and narrow in context, plus a comparison sheet; Browse defaults is removed from the Scoring tab.</p>
     <div class="links">
       <a href="228-rubric-rule-row/surface.html?view=scoring">Desktop &amp; narrow surface <span class="kind">scoring</span></a>
       <a href="228-rubric-rule-row/surface.html?view=anatomy">Comparison <span class="kind">current vs proposed</span></a>
@@ -54,19 +54,25 @@
   </section>
 
   <section>
-    <h2><span class="ticket">#236</span>Platform defaults portal</h2>
-    <p class="sub">The operator-owned defaults library: shell, rubric-field list and editor, weights, guardrail thresholds, Target token usage, attempt policies and version history. Decisions in the ADR draft.</p>
+    <h2><span class="ticket">#236</span>Configuration templates portal (revised direction)</h2>
+    <p class="sub">Two layout options for the same model: Assessment → Question type → a searchable, ordered list of partial question-level configuration templates; the first template is the default; the default can be edited; templates are created raw and renamed, exported and imported; no history, versions or authors; Browse defaults is retired.</p>
     <div class="links">
-      <a href="236-platform-defaults/surface.html?view=library">Library</a>
-      <a href="236-platform-defaults/surface.html?view=editor">Field editor</a>
-      <a href="236-platform-defaults/surface.html?view=weights">Weights</a>
-      <a href="236-platform-defaults/surface.html?view=guardrails">Guardrails</a>
-      <a href="236-platform-defaults/surface.html?view=tokens">Target token usage</a>
-      <a href="236-platform-defaults/surface.html?view=policy">Attempt policies</a>
-      <a href="236-platform-defaults/surface.html?view=history">History</a>
-      <a href="236-platform-defaults/adr-draft.md">ADR draft</a>
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Option A · Template index</strong>
+      <a href="236-platform-defaults/surface.html?option=a&view=list">Library</a>
+      <a href="236-platform-defaults/surface.html?option=a&view=picker">Assessment picker</a>
+      <a href="236-platform-defaults/surface.html?option=a&view=editor">Editor · Scoring</a>
+      <a href="236-platform-defaults/surface.html?option=a&view=attempt">Editor · Attempt policy</a>
+    </div>
+    <div class="links" style="margin-top:8px">
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Option B · Assessment workspace</strong>
+      <a href="236-platform-defaults/surface.html?option=b&view=list">Library</a>
+      <a href="236-platform-defaults/surface.html?option=b&view=editor">Editor</a>
+    </div>
+    <div class="links" style="margin-top:8px">
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Decisions</strong>
+      <a href="236-platform-defaults/adr-draft.md">ADR draft rev. 2</a>
       <a href="236-platform-defaults/vocabulary.md">Vocabulary</a>
-      <a href="236-platform-defaults/notes.md">Notes</a>
+      <a href="236-platform-defaults/notes.md">Notes &amp; option comparison</a>
     </div>
   </section>
 

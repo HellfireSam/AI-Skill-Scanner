@@ -1,79 +1,86 @@
-# #236 — CONTEXT vocabulary proposal: platform defaults
+# #236 — CONTEXT vocabulary proposal: configuration templates
 
-Proposed additions and amendments to `CONTEXT.md`. The ticket requires the vocabulary for
-**default** to be recorded in CONTEXT.md; these entries are the review proposal, to be applied when
-the ADR draft is accepted.
+Proposed additions and amendments to `CONTEXT.md`, revised after the client's review. The first
+proposal (platform defaults, defaults library, defaults version) is superseded and should not be
+added.
 
 ## Additions
 
-**Platform default**:
-A starting value or library entry owned by the deployment Operator for every Organization. A
-default is consumed once, when a Question or an Assignment is created or when an Admin copies a
-library entry into a Question; no scoring, judging or Session-start path reads a default. A default
-has no effect on existing work.
-_Avoid_: template, preset, system setting, global config, master value
+**Configuration template**:
+A named, saved, partial configuration for a Question, belonging to one Assessment and one Question
+Type. A template may set any subset of the Question configuration; unset fields are completed when a
+Question is authored from it. It is content, not a deployment setting: it has no version chain, no
+history and no displayed author, and saving overwrites it.
+_Avoid_: default config, preset, template version, config profile, pack
 
-**Defaults library**:
-The Operator-owned set of platform defaults for the deployment: the rubric-field library, the
-dimension weights, the guardrail confidence thresholds, the Target token usage and the
-attempt-policy defaults. One library exists per deployment and every Organization consumes it.
-_Avoid_: default catalogue, global library, master list
+**Default template**:
+The first Configuration template in the ordered list for one Assessment and Question Type. New
+Questions of that Type start from it unless the Admin picks another template or starts fresh.
+Dragging a template to the top makes it the default; there is no separate default marker in the
+data model.
+_Avoid_: primary config, master template, default settings
 
-**Defaults version**:
-An immutable, numbered snapshot of the Defaults library with its actor, timestamp and change
-summary. Saving appends a version; restoring an old version appends a new one from the old
-snapshot. A Defaults version is not a Question Configuration Version and never invalidates a
-Validation certificate.
-_Avoid_: settings version, config snapshot, release
+**Template library**:
+The ordered, searchable list of an Assessment's Configuration templates for one Question Type, and
+the page that maintains them. It is the only default-authoring surface; Browse defaults is retired.
+_Avoid_: defaults library, template bank, global library
 
-**Rubric-field default**:
-One framework-derived field in the Defaults library. Browse defaults lists it; adding it copies it
-into the Question's authored Rubric Fields as an independent custom field. It is not linked to the
-copied field, so editing the default never changes an authored Question.
-_Avoid_: template field, standard field, stock criterion
-
-**Default domain**:
-One area of the Defaults library with its own validation and its own consumption point: the
-rubric-field library, the dimension weights, the guardrail confidence thresholds, the Target token
-usage or the attempt-policy defaults. A new domain must state its validation, its consumption
-point and whether it seeds from a code constant.
-_Avoid_: settings section, defaults tab
+**Template description**:
+The optional one-line Description of a Configuration template, used to tell templates apart in the
+library. It is editable and not required.
+_Avoid_: summary, blurb, label
 
 ## Amendments to existing entries
 
-**Rubric Field** — append:
-> Browse defaults reads the current **Rubric-field default** library (one deployment-wide library,
-> ADR-00xx); adding a default copies it into the Question's authored revision. The copy is
-> independent: the Question's fields, configuration version and Validation certificate never change
-> when the library changes.
+**Rubric Field** — replace the Browse-defaults sentence with:
+> A framework-derived field may carry its provenance as an optional **Description** on the field
+> (for example "Anthropic's 4D Framework · Delegation #9"). The field editor authors Title,
+> Description (Optional), Assessment criteria, Scoring rule, Target Value and Weight. **Browse
+> defaults is retired**: rubric fields are added from a Configuration template or authored directly
+> on the Question.
 
-**Scoring Dimension weights** — append (where the dimensions/weights are defined in _Scoring
-Dimension_ and the Scoring tab): a new Question starts from the deployment's current dimension-weight
-defaults; an existing Question keeps the weights it saved.
+**Config View** — append/amend:
+> The Scoring tab and the rubric fields no longer offer Browse defaults or any defaults library. A
+> rubric field's provenance line is the optional Description of the field. Configuration templates
+> are chosen when a Question is created (default template, another template, or fresh), not from the
+> Config View.
 
-**Guardrail Policy** — append: a new Question starts from the deployment's current guardrail
-confidence-threshold defaults; an existing Question keeps the thresholds it saved, and a historical
-Session keeps the policy it pinned.
+**Question** — append:
+> A Question may be created from a Configuration template of its Assessment and Question Type. The
+> template is copied into the Question's draft; the two are not linked, so editing either never
+> changes the other.
 
-**Token Efficiency / Target token usage** — append: a new Question starts from the deployment's
-current Target token usage default; the Session token limit still caps the Session, and an existing
-Question keeps the target it recorded.
+**Attempt Policy** — append:
+> A Configuration template may carry an **Attempt policy** section as a starting value for the
+> Question's policy. It is singular and is not a second shared policy; the Assignment's Shared
+> Attempt Policy remains the owner once #245 lands.
 
-**Attempt Policy** — append: the default maximum attempts and aggregation in the Defaults library
-seed a new Assignment (not a Question) from #245 onward; an existing Assignment keeps the policy it
-saved and every Attempt snapshots it.
+**Operator Console** — amend:
+> Configuration templates are Admin-owned content attached to an Assessment; they are not an
+> Operator Console surface. The old platform-defaults proposal (operator-owned, deployment-wide,
+> versioned) is retired and must not be implemented.
 
-**Operator Console** — append: the Operator Console includes the **Platform defaults** portal, one
-deployment-wide defaults library behind the operator flag. Organization Admins read it only through
-Browse defaults.
+## Terms retired by this revision
+
+Do not add the first proposal's vocabulary to CONTEXT.md:
+
+- **Platform default** — replaced by Configuration template / Default template.
+- **Defaults library** — replaced by Template library.
+- **Defaults version** — removed; templates are not versioned.
+- **Rubric-field default** — replaced by a rubric field authored in a template or on a Question.
+- **Default domain** — no longer a separate surface; weights, thresholds, Target token usage and
+  Attempt policy are template sections.
 
 ## Wording rules this establishes
 
-- The noun is **default**, never "template", "preset", "setting" or "global config".
-- The library is **deployment-wide**, not Organization-scoped; say "for every Organization" when the
-  scope needs stating.
-- A default is **consumed** as a starting value and **never read at runtime**; do not write that a
-  Question "uses" a default once it is authored.
-- **Save version** / **Defaults version** name the audit record; "save settings" is not used.
-- The operator **owns** the defaults; an Admin **copies** a default into a Question. Do not write
-  that an Admin "edits" or "owns" a default.
+- Say **Configuration template**, **Default template**, **Template library**; never "default config",
+  "preset", "master template" or "version".
+- Say **start from** a template, and **copy** it into the Question; never "link", "inherit" or
+  "sync".
+- The **first** template is the default; never call the default a separate flag or a role.
+- Templates are **partial** and may be incomplete; never call an incomplete template invalid.
+- Say **Description (Optional)** for both a template's description and a rubric field's provenance
+  line; the old rubric-field **Source** label is retired.
+- Say **Attempt policy**, singular, for the template section and the Question policy.
+- Ordered lists use a **drag grip** with a keyboard alternative; never describe up/down arrow
+  buttons as the reorder control.

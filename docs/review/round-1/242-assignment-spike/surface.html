@@ -160,6 +160,7 @@ function questionsSection() {
             { n: "3", t: "Prioritisation of engineering fixes supported by evidence", s: "Conversation · Business", ok: false, reason: "Needs revalidation — the configured material changed" },
           ].map((q) => `
           <div class="stack-row ${q.ok ? "" : "stack-row--blocked"}">
+            <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder question"><span data-icon="grip" data-icon-class="ri--sm" style="transform:none"></span></span>
             <span class="stack-num">${q.n}</span>
             <div class="stack-main">
               <span class="stack-title">${q.t}</span>
@@ -167,8 +168,6 @@ function questionsSection() {
               ${q.ok ? "" : `<span class="stack-sub" style="color:var(--pending)">${q.reason}</span>`}
             </div>
             <span class="stack-actions">
-              <button class="icon-btn" type="button" aria-label="Move up"><span data-icon="chevronDown" data-icon-class="ri--sm" style="transform:rotate(180deg)"></span></button>
-              <button class="icon-btn" type="button" aria-label="Move down"><span data-icon="chevronDown" data-icon-class="ri--sm"></span></button>
               <button class="remove-icon" type="button" aria-label="Remove"><span data-icon="close" data-icon-class="ri--sm"></span></button>
             </span>
           </div>`).join("")}

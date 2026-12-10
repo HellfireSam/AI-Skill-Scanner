@@ -1,132 +1,172 @@
-# ADR draft — Platform defaults portal
+# ADR draft revision 2 — Configuration templates
 
-**Status:** draft for review (ticket #236). Number to be assigned on acceptance (the next free
-number after ADR-0056). Amends the ownership claim in ADR-0024's operator console and ADR-0052's
-one global rubric library; it does not change the scoring path, the seed data or any stored score.
+**Status:** draft for review (ticket #236). Supersedes the first draft of this ADR (the
+operator-owned, deployment-wide **platform defaults** library) after the client's review of the
+first artefact round. Number to be assigned on acceptance (next free after ADR-0056).
+No product code, schema, seed or stored score is changed by this record.
 
-**Decision in one line:** the deployment operator owns one versioned, deployment-wide set of
-platform defaults; admins consume the current version as starting values when they create or author
-work, and no runtime scoring path ever reads a default.
+**Decision in one line:** a **Configuration template** is a saved, partial, question-level
+configuration attached to one Assessment and one Question Type; the first template in the list is
+the default a new Question can start from; there are no versions, history or authors, and the old
+Browse defaults / platform defaults library is retired.
 
-## Context
+## Why this replaces the first draft
 
-Defaults currently live as code constants scattered across the instrument: the 15-field 4D rubric
-library (`data/instruments/conversation-default.json` filtered to framework provenance, ADR-0052),
-the three scoring-dimension weights (`DEFAULT_WEIGHTS`, ADR-0041), the guardrail confidence
-thresholds (`DEFAULT_GUARDRAIL_POLICY`, ADR-0042), the **Target token usage** resolution
-(ADR-0044) and the Attempt Policy defaults (`DEFAULT_ATTEMPT_POLICY`, ADR-0017). Changing any of
-them is a developer change and a deploy, even though they are content an operator can reason about.
-Browse defaults reads the code-owned 15-field list directly.
+The first draft proposed one deployment-wide, operator-owned defaults library with append-only
+versions, history, an actor and a set of global default domains. The client's review rejected that
+shape:
 
-Tickets #237–#239 move these values into data and build the portal that edits them; #247 adds the
-attempt-policy defaults. This ADR fixes the decisions those tickets implement:
+- the history, versioning and authorship of defaults are unwanted;
+- the portal should be a place to set **configuration templates** for future Questions, not a
+  global settings register;
+- the narrative is **Assessment → Question type → template list**, with the first template as the
+  default, searchable, editable and renameable;
+- templates are **question-level configurations**, may be partially filled, and can be
+  supplemented later when the actual Question is designed;
+- all configurations must be exportable and importable;
+- **Browse defaults** is removed from the Question config's Scoring tab and rubric fields;
+- a rubric field's **Source** becomes an optional, editable **Description**;
+- `attempt policies` is singular: **Attempt policy**;
+- the old default history/versioning/authoring surfaces are removed, not hidden.
 
-- who may edit;
-- what the scope of a default is;
-- how a save is versioned and audited;
-- how authoring consumes a default;
-- how the code constants seed the first version.
+This revision records the model those comments imply. The visual direction (two layout options)
+lives in [notes.md](notes.md); it is not an ADR decision.
 
 ## Decision
 
-1. **Defaults are operator-owned and deployment-wide.** The portal is an operator surface behind the
-   existing operator flag and the Settings menu. One defaults library exists per deployment and is
-   shared by every Organization; there are no per-Organization defaults, no per-Question override
-   and no tenant-editable defaults. A customer-Organization Admin reads the library only through
-   **Browse defaults** and copies a field into the Question they are authoring; they never edit the
-   library.
+### 1. The entity is a Configuration template
 
-   *Why:* the library is framework-derived (ADR-0052), not case content. Per-tenant libraries would
-   let one customer weaken the framework the others are measured against, and would make the same
-   provenance mean different things in different tenants. The operator is already the role that
-   owns the Provider/Model catalog and the deployment configuration (ADR-0024), so it is the
-   natural owner of the framework defaults.
+A **Configuration template** is a named, saved, partial question-level configuration.
 
-2. **Defaults are not instruments.** A default is consumed once, when work is created or when the
-   admin chooses to copy it. Nothing in the scoring, judging or Session-start path reads the
-   defaults library; a stored Attempt keeps the configuration it pinned. Changing a default never
-   changes an existing Question, an existing Assignment, a Session, a Validation certificate or a
-   score.
+- It belongs to exactly one **Assessment** and one **Question Type** (Multiple choice, Single
+  prompt, Conversation).
+- **Name** is required; **Description** is optional.
+- Its body mirrors the Question configuration in sections: **Question design · Materials ·
+  Capabilities · Guardrails · Attempt policy · Scoring · Agent · Reference content**. Every field
+  and every section is optional; a template may be incomplete. Saving never requires completeness,
+  and the editor says which sections are set and which are not.
+- It is content the Organisation authors for its own Assessment; it is not a deployment setting.
+- It has no version chain. Saving overwrites the template. The interface shows no version, history,
+  author, saved-by or saved-at, and there is no restore. (If an operational timestamp is stored for
+  maintenance, it is not product content, vocabulary or UI.)
 
-   *Why:* the governance claim is that a score is traceable to the configuration it was scored
-   under. A live default would be a second, invisible configuration input.
+### 2. The hierarchy is Assessment → Question type → templates
 
-3. **Consumption is by copy, not by reference.**
-   - **Rubric field defaults:** **Browse defaults** lists the current library; adding one appends an
-     independent custom field to the Question's authored rubric (unchanged from ADR-0052 — no
-     linked default, no added state, no duplicate guard).
-   - **Dimension weights, guardrail confidence thresholds and Target token usage defaults:** a new
-     Question starts from the current values. Editing a default does not touch an existing Question.
-   - **Attempt-policy defaults (#247):** a new Assignment starts from the current values. Editing a
-     default does not touch an existing Assignment.
+The first step is choosing the Assessment (**AI Prompting Assessment** in the demo). The second is
+choosing the Question Type. The third is the ordered list of that Assessment's templates for that
+Type, with search. A template is edited on its own page; the list stays the home.
 
-4. **A save appends an immutable defaults version.** The portal always serves the current version.
-   Every save (add, edit, remove, reorder, or a numeric default change) appends a new numbered
-   version with the actor, the timestamp and a summary of what changed. The history is visible in
-   the portal and is read-only. Rollback is not an in-place rewrite: restoring an old version
-   appends a new version from the old snapshot, exactly like a Configuration Version rollback
-   (ADR-0027). The defaults version is **not** part of a Question's configuration hash or version
-   and never invalidates a Validation certificate.
+The portal belongs with the Assessment's content in the Admin View (the mock shows
+**Assessments** active in primary navigation) rather than in the operator console. The exact
+navigation placement is a review point; the hierarchy is not.
 
-5. **The seed migration is byte-identical, and the constant stays the seed source.**
-   - Schema: a versioned defaults table plus the rubric-field rows with their 4D metadata,
-     dimension, scoring rule, target and weight (#237).
-   - Seed: version 1 is written from the current code constants — the same 15 rubric fields, the
-     same weights, the same thresholds, the same Target token usage resolution and the same Attempt
-     Policy defaults — with the actor **Initial setup**. Byte-parity is proven against the current
-     code-owned library before the read service is switched (#237).
-   - After the migration, the read service returns the seeded version; the constants remain the
-     seed source and the fallback for a deployment that has not seeded, never a second editable
-     source.
+### 3. The default is the first template
 
-6. **The domains in scope, in build order:** the rubric-field library (#238), then the dimension
-   weights, the guardrail confidence thresholds, the Target token usage (#239), then the
-   attempt-policy defaults (#247, after #245 moves the policy to the Assignment). The portal's
-   domain switcher is extensible; a new domain must define its validation, its consumption point
-   and whether it seeds from a constant.
+The first template in the ordered list is the **Default template** for new Questions of that
+Assessment and Question Type. There is no separate default flag:
 
-7. **Permissions are one role, checked server-side.** Only the operator may read or write the
-   portal; the customer-Organization Admin role has no write path. The portal is hidden with the
-   rest of the operator surfaces when the operator flag is off. Every write is refused server-side
-   even if the client is tampered with.
+- dragging a template to the top makes it the default;
+- the list names the first entry **Default template** and says what that means;
+- a non-default template can be promoted by reordering, and the default template is edited like any
+  other;
+- the order is per Assessment + Question Type.
+
+The app-wide reorder convention changes with this record: ordered lists use a **drag grip** with a
+keyboard alternative, not up/down arrow buttons. The template order, Materials, reference turns,
+Question order and rubric field order adopt it. Keyboard operation is required: focus the grip and
+use the arrow keys (or the equivalent menu action) so drag is never the only path.
+
+### 4. Consumption is copy-on-apply
+
+When a Question is created, the Admin can:
+
+1. start from the default template,
+2. search the list and start from another template, or
+3. start fresh with no template.
+
+Applying a template **copies** its set values into the new Question's draft. There is no live link:
+editing a template never changes an existing Question, and a Question's later edits never change the
+template. Unset fields stay unset on the Question and are completed there.
+
+### 5. Browse defaults is retired
+
+The Question config's Scoring tab (and every other config tab) no longer offers **Browse defaults**
+or any defaults library. Authors add rubric fields directly on the template or on the Question, and
+a framework-derived field can carry its provenance in the optional **Description** ("Anthropic's 4D
+Framework · Delegation #9"). This supersedes ADR-0052's Browse-defaults surface; the 15 framework
+fields may seed templates, but there is no library browser in authoring. #240/#241 (the Browse
+defaults redesign) are superseded by this ticket's scope.
+
+### 6. Import and export are first-class
+
+Every template can be exported and imported through the interface:
+
+- **Export template** in the editor writes one template file.
+- **Export templates** on the list writes the current Assessment + Question Type's templates.
+- **Import config** reads a template file (or the exported collection) and creates templates in the
+  current Assessment + Question Type, validating the file first and naming a refusal rather than
+  silently overwriting.
+
+The template file carries the name, optional description, Question Type and the partial
+configuration; it carries no version, history or author. The existing Question-config export/import
+(`pfe-question-config/1`) is unchanged and remains a separate user-facing feature.
+
+### 7. Ownership
+
+**The Organization Admin owns the templates of their Assessment.** The templates are question-level
+content attached to an Assessment, so they follow Assessment/Question authoring permissions; they
+are not operator-owned deployment settings. The operator console keeps its deployment powers; it
+does not own templates. This is the "who may edit" decision for the ticket and a review point.
+
+### 8. Attempt policy keeps its name, singular
+
+The template has an **Attempt policy** section, not "Attempt policies", as the starting value for
+the Question's attempt policy. When #245 moves the shared Attempt Policy to the Assignment, the
+template section follows that decision; it remains a starting value for question-level policy fields
+and never becomes a second shared policy.
 
 ## Alternatives rejected
 
-- **Organization-Admin-owned defaults (the ticket's alternative).** The library is framework
-  provenance, not case content; tenant-owned defaults would fragment the framework and make the
-  same 4D field mean different things in two Organizations. It would also give a customer the power
-  to change the measurement's starting instrument, which the governance story explicitly denies.
-- **Per-Question defaults.** ADR-0036 already rejected a per-Question rubric library as a second
-  source of truth; a per-Question default would be the same mistake with a different name.
-- **Linked defaults (a Question tracks the current library entry).** Linked defaults make an
-  existing Question change under the author: the configuration version, the Validation certificate
-  and any attempt evidence would silently disagree with the fields the Question is scored under.
-  Copy-on-add keeps the authored revision independent and auditable.
-- **Editing the code constants only.** That is the current state: a deploy for a content change and
-  no actor or version record. It fails the audit requirement the portal exists to meet.
-- **A floating settings panel or a modal editor for the library.** The portal is a page with a
-  domain switcher, the same flat reading language as the rest of the operator console, and the
-  shared dialog primitive for one field at a time.
+- **One deployment-wide, operator-owned defaults library (the first draft).** It made framework
+  content a global setting, added versioning/history the client does not want, and could not express
+  "Assessment → Question type → template" or partial question-level configuration.
+- **Versioning, history and authorship.** Explicitly rejected by the client: templates are working
+  content, not a governed configuration record; save overwrites.
+- **A separate required/default flag.** The order already carries the meaning; a second flag can
+  disagree with it.
+- **Live-linked templates.** A template that updates Questions would change authored content and
+  scores under the author.
+- **Required completeness.** Templates are starting points; requiring every field would make them
+  mini-Questions and defeat the "someone else supplements it later" use.
+- **Keeping Browse defaults in the Question config alongside templates.** Two default paths with
+  two different sources of truth; the client asked for one.
+- **Per-Organization libraries nested under the operator console.** The Assessment is the natural
+  owner of its templates; deployment-wide libraries were the wrong scope.
 
-## Consequences
+## Consequences and follow-ups
 
-- The defaults become reviewable content: an operator can add a case-specific field to the library,
-  change a starting weight or tune a threshold without a deploy, and the history names who did it
-  and when.
-- Adopting a new default version is never automatic for existing work; Questions and Assignments
-  keep what they copied, so an author who wants the new starting values creates new work.
-- Browse defaults changes from reading a code constant to reading the portal's current library
-  (#238/#240/#241); the dialog's grouping, search and explainer are the separate #240 design.
-- #237 must prove byte-parity before the read seam flips, or the demo's instrument changes under
-  the committed Validation certificates.
-- The seed data, the runtime scoring, the configuration hashes, the Session pinning and the Attempt
-  evidence are unchanged by this ADR.
+- The build tickets need re-scoping: **#237** stores templates rather than deployment defaults;
+  **#238** is template CRUD and default ordering; **#239** distributes the template sections
+  (weights, thresholds, Target token usage, Attempt policy) inside the template editor; **#240/#241**
+  Browse defaults are superseded/retired; **#247** becomes the Attempt policy template section.
+- The Question-creation flow needs the three starts (default template, another template, fresh) and
+  the eventual screen is a follow-up design (not in this ticket).
+- The Scoring tab and rubric-field editor lose Browse defaults and gain the optional Description;
+  #229/#274/#264 and the related config tickets need to reflect it.
+- The app-wide reorder pattern changes from up/down buttons to a drag grip with a keyboard
+  alternative; the implementation tickets that carry ordered lists update with it.
+- Existing Questions, Attempts, scores, Validation certificates and the demo seed are untouched.
 
 ## Review points for the client
 
-1. **Who may edit:** operator-only (recommended) versus Organization Admin.
-2. **Scope:** one deployment-wide library (recommended) versus per-Organization.
-3. **Versioning/audit:** append-only versions with an actor and a visible history; restore appends.
-4. **Consumption:** copy-on-use starting values; defaults are never read at runtime.
-5. **Seed migration:** version 1 written byte-identically from the code constants with the actor
-   **Initial setup**.
+1. **Two layout options** for the same model (Option A · Template index; Option B · Assessment
+   workspace) — see [notes.md](notes.md).
+2. **Ownership:** Organization Admin (recommended) rather than the operator.
+3. **Default by order** (drag to top) rather than an explicit default toggle.
+4. **Import/export shape:** one template file and one collection for the current scope; no
+   versioning or author in the file.
+5. **Navigation placement:** the mock puts the portal under **Assessments**; confirm the primary-nav
+   label and whether Assignments and templates share that area (it interacts with #242).
+6. **The template's Attempt policy section** when #245 moves the shared policy to the Assignment —
+   keep it as a starting value, or drop it from templates in #245.
+7. **No versioning/history/authorship** is confirmed; this revision removes it entirely.

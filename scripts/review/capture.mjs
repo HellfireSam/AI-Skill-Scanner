@@ -42,15 +42,14 @@ const JOBS = [
   { ticket: "273", path: "/273-material-picker/surface.html", view: "empty", width: 1440, height: 760, out: "273-material-picker/273-material-picker-empty-1440.png" },
   { ticket: "273", path: "/273-material-picker/surface.html", view: "prompt-picker", width: 390, height: 844, out: "273-material-picker/273-material-picker-390.png" },
 
-  // #236 — platform defaults portal
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "library", width: 1440, height: 1200, out: "236-platform-defaults/236-defaults-rubric-library-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", width: 1440, height: 1200, out: "236-platform-defaults/236-defaults-field-editor-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "weights", width: 1440, height: 1100, out: "236-platform-defaults/236-defaults-weights-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "policy", width: 1440, height: 1000, out: "236-platform-defaults/236-defaults-attempt-policy-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "guardrails", width: 1440, height: 1000, out: "236-platform-defaults/236-defaults-guardrails-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "tokens", width: 1440, height: 900, out: "236-platform-defaults/236-defaults-target-tokens-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "history", width: 1440, height: 1000, out: "236-platform-defaults/236-defaults-history-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "library", width: 390, height: 844, out: "236-platform-defaults/236-defaults-rubric-library-390.png" },
+  // #236 — configuration templates portal (revised)
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", width: 1440, height: 1200, out: "236-platform-defaults/236-option-a-list-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "picker", width: 1440, height: 1000, out: "236-platform-defaults/236-option-a-assessment-picker-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", width: 1440, height: 1900, out: "236-platform-defaults/236-option-a-editor-scoring-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "attempt", width: 1440, height: 1100, out: "236-platform-defaults/236-option-a-editor-attempt-policy-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", width: 390, height: 844, out: "236-platform-defaults/236-option-a-list-390.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", option: "b", width: 1440, height: 1400, out: "236-platform-defaults/236-option-b-list-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", option: "b", width: 1440, height: 1900, out: "236-platform-defaults/236-option-b-editor-1440.png" },
 
   // #242 — assignment/assessment design spike
   { ticket: "242", path: "/242-assignment-spike/surface.html", view: "list", width: 1440, height: 1100, out: "242-assignment-spike/242-assignments-list-1440.png" },
@@ -104,7 +103,9 @@ async function main() {
         viewport: { width: job.width, height: job.height },
         deviceScaleFactor: 1,
       });
-      const url = `${BASE}${ROUND}${job.path}?view=${encodeURIComponent(job.view)}&chrome=0`;
+      const query = new URLSearchParams({ view: job.view, chrome: "0" });
+      if (job.option) query.set("option", job.option);
+      const url = `${BASE}${ROUND}${job.path}?${query.toString()}`;
       await page.goto(url, { waitUntil: "networkidle" });
       await page.evaluate(() => window.__reviewSettled ?? Promise.resolve());
       await page.waitForTimeout(120);

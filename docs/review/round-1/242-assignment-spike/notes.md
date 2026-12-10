@@ -57,6 +57,13 @@ in [vocabulary.md](vocabulary.md).
 - **The list has no KPI band.** Assignments are a register like the Question log: one table, filters
   in the URL, no summary cards.
 
+## Revision after the #236 review
+
+- **Question ordering uses a drag grip, not up/down arrows.** The builder's ordered Questions now
+  carry the same drag affordance as the template library; the app-wide reorder convention is a drag
+  grip with a keyboard alternative (ADR draft in #236). The narrow builder shows it. The up/down
+  buttons are retired from the design.
+
 ## Open questions for the client
 
 - **Feedback block / Tips defaults.** The Question report default is **Tips per field**, which is
