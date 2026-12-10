@@ -32,6 +32,20 @@
   .flow-top-links { display: flex; align-items: center; gap: 16px; font-size: 12px; }
   .flow-top-links a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
   .flow-top-links span { color: var(--muted); }
+  .flow-panel-toggle {
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--white);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .flow-panel-toggle:hover { border-color: var(--ink); background: var(--grey-50); }
+  body.flow.tree-hidden { grid-template-columns: 0 minmax(0, 1fr); }
+  body.flow.tree-hidden .flow-tree { display: none; }
 
   .flow-tree {
     min-height: 0;
@@ -76,7 +90,7 @@
   .flow-tree-footer a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
   .flow-tree-footer span { color: var(--faint); line-height: 1.5; }
 
-  .flow-stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; }
+  .flow-stage { grid-column: 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; }
   .flow-stage-head {
     display: flex;
     align-items: baseline;
@@ -101,6 +115,7 @@
   }
   @media (max-width: 620px) {
     body.flow { grid-template-columns: 1fr; grid-template-rows: 54px auto minmax(0, 1fr); }
+    .flow-stage { grid-column: 1; }
     .flow-tree { max-height: 220px; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; }
     .flow-tree-footer { display: none; }
   }
@@ -113,13 +128,14 @@
       <span class="flow-top-mode">Application flow · dummy data, no backend</span>
     </div>
     <div class="flow-top-links">
+      <button class="flow-panel-toggle" id="panel-toggle" type="button" aria-expanded="true" aria-controls="flow-tree">Hide panel</button>
       <a href="../">Review home</a>
       <a href="../round-1/">Design revisions</a>
       <a href="../README.md">Workflow</a>
     </div>
   </header>
 
-  <nav class="flow-tree" aria-label="Application flow tree">
+  <nav class="flow-tree" id="flow-tree" aria-label="Application flow tree">
     <label class="tree-filter"><span class="sr-only">Filter pages</span><input class="input" id="tree-filter" placeholder="Filter pages" /></label>
     <div id="tree-body"></div>
   </nav>
@@ -226,6 +242,20 @@ function setNode(id, updateHash = true) {
 
 renderTree();
 setNode(resolveNode(), false);
+
+(function () {
+  var toggle = document.getElementById("panel-toggle");
+  var hidden = localStorage.getItem("flow-tree-hidden") === "1";
+  function setPanelHidden(next) {
+    hidden = next;
+    document.body.classList.toggle("tree-hidden", hidden);
+    toggle.textContent = hidden ? "Show panel" : "Hide panel";
+    toggle.setAttribute("aria-expanded", String(!hidden));
+    localStorage.setItem("flow-tree-hidden", hidden ? "1" : "0");
+  }
+  toggle.addEventListener("click", function () { setPanelHidden(!hidden); });
+  setPanelHidden(hidden);
+})();
 
 document.getElementById("tree-filter").addEventListener("input", (event) => {
   const query = event.target.value.trim().toLowerCase();

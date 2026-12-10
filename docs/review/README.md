@@ -38,8 +38,10 @@ review bar (it is hidden only in captured PNGs, where `chrome=0` hides the revie
   assessment and the assessment report preview; Examinee home, a Session and a Session report; Manage
   accounts; and the operator pages (Platform defaults, Usage & cost, Configuration register, Platform
   record). Similar detail pages are represented by one dummy listed page rather than every row.
-- The tree has its own **Filter pages** field. The Settings menu items in the product header are
-  wired to the operator nodes; the primary-nav buttons are wired to their pages.
+- The tree has its own **Filter pages** field and a **Hide panel / Show panel** toggle. Hiding it
+  lets the framed screen take the full browser width for an authentic webpage view; the preference
+  is kept in local storage. The Settings menu items in the product header are wired to the operator
+  nodes; the primary-nav buttons are wired to their pages.
 - To add a node: add it to `NODES`/`GROUPS`, add or point to its screen, and give its buttons the
   matching `data-flow` value. New screen pages must set
   `window.__REVIEW_ASSET_BASE = "../../round-1/assets/"` before loading `chrome.js`.
