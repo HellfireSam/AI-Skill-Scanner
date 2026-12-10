@@ -78,3 +78,4 @@ body.ticket-body { background: var(--white); font-family: var(--sans); color: va
 .ticket-preflight-check { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 14px; font-size: 12px; line-height: 1.5; color: var(--text); }
 .ticket-preflight-check .checkbox { margin-top: 2px; flex: none; }
 .ticket-publish-command { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ink); color: var(--white); padding: 10px 12px; font-size: 11px; line-height: 1.5; margin: 0 0 14px; }
+.ticket-proposal-head select { font-family: var(--sans); font-size: 12px; height: 28px; border: 1px solid var(--line-strong); background: var(--white); color: var(--ink); padding: 0 6px; }

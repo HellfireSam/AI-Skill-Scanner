@@ -1,0 +1,30 @@
+{
+  "id": "T-R1-228",
+  "title": "Rubric rule row — Direction A metadata and criteria alignment",
+  "status": "consideration",
+  "target": "uiux",
+  "issuedBy": "Review round 1",
+  "nodes": [
+    "question-config-conversation-scoring"
+  ],
+  "brief": "Finalise the rubric rule row: title on the left, Direction A inline metadata, criteria aligned under the title after the grip, drag reorder.",
+  "summary": "Round-1 ticket #228. Direction A is applied; review and confirm before moving to rework.",
+  "createdAt": "2026-12-10T09:30:00.000Z",
+  "updatedAt": "2026-12-10T09:34:35.931Z",
+  "confirmedAt": "2026-12-10T09:34:32.683Z",
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "question-config-conversation-scoring": "round-1/228-rubric-rule-row/surface.html?view=scoring&chrome=0&controls=0"
+    },
+    "nodes": {
+      "question-config-conversation-scoring": {
+        "label": "Question config · Conversation scoring",
+        "group": "Content",
+        "parent": "question-log"
+      }
+    },
+    "groups": null
+  },
+  "notes": "Round-1 review #228. Source: round-1/228-rubric-rule-row/notes.md."
+}

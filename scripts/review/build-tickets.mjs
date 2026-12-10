@@ -82,6 +82,8 @@ export function ticketPrompt(ticket) {
     "add them to ticket.json under proposal.screens keyed by rework node id, and set proposal.nodes or",
     "proposal.groups only when the tree/flow itself changes. Use relative asset paths that work from",
     "both docs/review/tickets/" + ticket.id + "/proposal/ and docs/review/rework/.",
+    "If proposal.screens currently points at a round-1/ artefact, treat it as reference only: create the",
+    "new proposal under this ticket and update proposal.screens to the ticket-relative file.",
     "Do not edit docs/review/src/**, docs/review/rework/**, or src/**.",
     "Do not confirm the ticket yourself; the user confirms it on the ticket board.",
     "When the proposal is ready, run: npm run review:build-tickets",
@@ -180,7 +182,11 @@ function applyProposal(manifest, ticket) {
       if (!manifest.nodes[id]) {
         manifest.nodes[id] = { label: id, group: "Rework" };
       }
-      manifest.nodes[id].src = `../tickets/${ticket.id}/${clean}`;
+      // A round-1 path points at an existing review artefact; all other paths live
+      // inside the ticket directory.
+      manifest.nodes[id].src = clean.startsWith("round-1/")
+        ? `../${clean}`
+        : `../tickets/${ticket.id}/${clean}`;
       manifest.nodes[id].reworkTicket = ticket.id;
     }
   }
@@ -228,6 +234,18 @@ export async function buildTickets(root = process.cwd()) {
     if (ticket.status !== "confirmed" && ticket.status !== "implemented") continue;
     applyProposal(rework, ticket);
     rework.confirmedTickets.push(ticket.id);
+  }
+
+  // Guarantee that every node carrying a group appears in the tree, even when a
+  // ticket only supplies proposal.nodes without replacing the whole groups array.
+  for (const [id, node] of Object.entries(rework.nodes || {})) {
+    if (!node || typeof node !== "object" || !node.group) continue;
+    let group = rework.groups.find((candidate) => candidate.label === node.group);
+    if (!group) {
+      group = { label: node.group, nodes: [] };
+      rework.groups.push(group);
+    }
+    if (!group.nodes.includes(id)) group.nodes.push(id);
   }
 
   const index = tickets.map(({ ticket, directory }) => ticketSummary(ticket, directory));

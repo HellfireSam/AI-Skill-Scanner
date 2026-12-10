@@ -1,0 +1,30 @@
+{
+  "id": "T-R1-273",
+  "title": "Conversation question config — material picker and problem statement",
+  "status": "consideration",
+  "target": "uiux",
+  "issuedBy": "Review round 1",
+  "nodes": [
+    "question-config-conversation"
+  ],
+  "brief": "Keep one Insert control with grouped materials and variables; the problem statement variable renders its content; the Session token hint is an info tooltip.",
+  "summary": "Round-1 ticket #273. Conversation configuration and material picker imported for continued review.",
+  "createdAt": "2026-12-10T09:30:06.000Z",
+  "updatedAt": "2026-12-10T09:30:06.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "question-config-conversation": "round-1/273-material-picker/surface.html?view=prompt-closed&chrome=0&controls=0"
+    },
+    "nodes": {
+      "question-config-conversation": {
+        "label": "Question config · Conversation",
+        "group": "Content",
+        "parent": "question-log"
+      }
+    },
+    "groups": null
+  },
+  "notes": "Round-1 review #273. Source: round-1/273-material-picker/notes.md."
+}

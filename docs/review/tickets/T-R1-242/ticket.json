@@ -1,0 +1,36 @@
+{
+  "id": "T-R1-242",
+  "title": "Assessments — list polish and builder",
+  "status": "consideration",
+  "target": "both",
+  "issuedBy": "Review round 1",
+  "nodes": [
+    "assessments",
+    "assessment-builder"
+  ],
+  "brief": "Assessments list with one separator, edit-icon actions and search; builder with light ruled sections, Publish at the top and compact examinee rows.",
+  "summary": "Round-1 ticket #242. Assessment list and builder imported for continued review.",
+  "createdAt": "2026-12-10T09:30:02.000Z",
+  "updatedAt": "2026-12-10T09:30:02.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "assessments": "round-1/242-assignment-spike/surface.html?view=list&chrome=0&controls=0",
+      "assessment-builder": "round-1/242-assignment-spike/surface.html?view=builder&nav=light&chrome=0&controls=0"
+    },
+    "nodes": {
+      "assessments": {
+        "label": "Assessments",
+        "group": "Assessments"
+      },
+      "assessment-builder": {
+        "label": "New assessment",
+        "group": "Assessments",
+        "parent": "assessments"
+      }
+    },
+    "groups": null
+  },
+  "notes": "Round-1 review #242. Source: round-1/242-assignment-spike/notes.md."
+}

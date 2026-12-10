@@ -12,7 +12,8 @@ The repo now uses a ticket-gated UI rework workflow. The authoritative, AI-reada
 
 - **Source tree** (`docs/review/src/`) — current shipped implementation truth only.
 - **Rework space** (`docs/review/rework/`) — source truth plus **confirmed** tickets only.
-- **Ticket board** (`docs/review/tickets/`) — every proposal, including unconfirmed ones.
+- **Ticket board** (`docs/review/tickets/`) — every proposal, including unconfirmed ones. The legacy
+  round-1 reviews are imported as consideration tickets (`T-R1-228` … `T-R1-273`).
 
 Unconfirmed tickets never enter rework. Confirmed tickets do not enter the source tree until the src
 change is implemented and the source snapshot is refreshed. Every ticket records **Issued by**.

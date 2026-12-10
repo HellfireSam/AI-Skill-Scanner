@@ -26,6 +26,9 @@
     var prefix = markerIndex >= 0 ? location.pathname.slice(0, markerIndex) : "";
     return prefix + "/api/review/" + path;
   }
+  function screenUrl(path) {
+    return path.startsWith("round-1/") ? "../" + path : ticket.id + "/" + path;
+  }
   var statusLabels = { consideration: "In consideration", confirmed: "Confirmed", implemented: "Implemented", rejected: "Rejected" };
   function escapeHtml(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
@@ -54,7 +57,7 @@
     if (!ticket) { root.innerHTML = '<p class="ticket-message" data-tone="error">Ticket not found.</p>'; return; }
     var screenEntries = ticket.proposal && ticket.proposal.screens ? Object.entries(ticket.proposal.screens) : [];
     var proposal = screenEntries.length
-      ? '<div class="ticket-proposal"><div class="ticket-proposal-head"><span>Proposal · ' + escapeHtml(screenEntries[0][0]) + '</span><a href="' + escapeHtml(ticket.id + "/" + screenEntries[0][1]) + '" target="_blank" rel="noopener">Open screen</a></div><iframe title="Ticket proposal" src="' + escapeHtml(ticket.id + "/" + screenEntries[0][1]) + '"></iframe></div>'
+      ? '<div class="ticket-proposal"><div class="ticket-proposal-head"><span>Proposal' + (screenEntries.length > 1 ? ' · ' + escapeHtml(screenEntries[0][0]) : '') + '</span>' + (screenEntries.length > 1 ? '<select id="proposal-screen-select" aria-label="Proposal screen">' + screenEntries.map(function (entry, index) { return '<option value="' + escapeHtml(screenUrl(entry[1])) + '">' + escapeHtml(entry[0]) + '</option>'; }).join('') + '</select>' : '') + '<a id="open-proposal-screen" href="' + escapeHtml(screenUrl(screenEntries[0][1])) + '" target="_blank" rel="noopener">Open screen</a></div><iframe id="proposal-frame" title="Ticket proposal" src="' + escapeHtml(screenUrl(screenEntries[0][1])) + '"></iframe></div>'
       : '<div class="ticket-proposal"><div class="ticket-proposal-head">Proposal</div><div class="ticket-empty" style="padding:40px 20px">No proposal screen yet. The AI updates this ticket under <code>docs/review/tickets/' + escapeHtml(ticket.id) + '/</code>.</div></div>';
     var actionButtons = '';
     if (ticket.status === "consideration") actionButtons = '<button class="btn btn-primary" data-action="confirmed">Confirm ticket</button><button class="btn btn-secondary" data-action="rejected">Reject</button>';
@@ -68,6 +71,13 @@
         '<div class="ticket-card-panel"><h2>Review action</h2><div class="ticket-actions">' + actionButtons + '</div><p class="ticket-message" id="ticket-action-message" role="status" aria-live="polite"></p></div>' +
         '<div class="ticket-card-panel"><h2>Rules</h2><p class="ticket-sub" style="margin:0">Confirming moves the proposal into rework. Marking implemented is only for a rework already merged into src; then refresh the source tree snapshot.</p></div>' +
       '</aside></div>';
+    var screenSelect = document.getElementById("proposal-screen-select");
+    if (screenSelect) {
+      screenSelect.addEventListener("change", function () {
+        document.getElementById("proposal-frame").src = screenSelect.value;
+        document.getElementById("open-proposal-screen").href = screenSelect.value;
+      });
+    }
     var prompt = document.getElementById("ai-prompt");
     prompt.value = promptFor(ticket);
     document.getElementById("copy-ai-prompt").addEventListener("click", async function () {

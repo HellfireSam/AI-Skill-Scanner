@@ -36,6 +36,15 @@ The home page is `docs/review/index.html`. Run the server with `npm run review:s
    `docs/review/tickets/<id>/`. It must not edit `docs/review/rework/**`, `docs/review/src/**` or
    `src/**`.
 
+### Legacy round-1 tickets
+
+The old review round is imported as **consideration** tickets with ids `T-R1-228`, `T-R1-236`, etc.
+They appear on the ticket board with issuer **Review round 1** and point at the existing round-1
+surfaces; they do not enter the rework space until confirmed. To continue work, treat the legacy
+surface as the starting point, create the new proposal under
+`docs/review/tickets/<id>/proposal/`, and update the ticket's `proposal.screens` to the new file.
+Do not edit the legacy `round-1/` artefacts themselves.
+
 ## Ticket lifecycle
 
 ```
@@ -95,7 +104,10 @@ docs/review/
 - `target` is `uiux`, `tree-flow` or `both`.
 - `proposal.screens` maps a **rework node id** to a proposal HTML file relative to the ticket
   directory. The screen is shown in the ticket viewer and, once confirmed, becomes that node's screen
-  in the rework tree.
+  in the rework tree. A value beginning with `round-1/` is an existing legacy review artefact; the
+  ticket viewer and rework manifest resolve it from the review root. Imported round-1 tickets use that
+  form as their starting point; an AI iterating on one should create a new proposal screen under the
+  ticket directory and update `proposal.screens` to point at it.
 - `proposal.nodes` adds or overrides node entries (`label`, `group`, `parent`, `src`, …) for tree-flow
   changes.
 - `proposal.groups` replaces the rework groups array when the tree structure itself changes.
@@ -178,6 +190,7 @@ Only step 2/3 make a change visible in the source tree.
 ```bash
 npm run review:serve          # http://127.0.0.1:4175/docs/review/ (no proxy)
 npm run review:build-tickets  # regenerate ticket index + confirmed-only rework manifest
+npm run review:import-round1  # import legacy round-1 review artefacts as consideration tickets
 npm run review:sync-css       # src/app/globals.css -> review app.css copy
 npm run review:check-css      # fail if the review CSS copy has drifted
 npx playwright install chromium

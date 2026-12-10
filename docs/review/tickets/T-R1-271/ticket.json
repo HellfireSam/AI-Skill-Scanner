@@ -1,0 +1,37 @@
+{
+  "id": "T-R1-271",
+  "title": "Single-turn session views — MCQ and Single prompt",
+  "status": "consideration",
+  "target": "both",
+  "issuedBy": "Review round 1",
+  "nodes": [
+    "session-mcq",
+    "session-single"
+  ],
+  "brief": "Keep the single-turn session views aligned with the conversation session shell; the earlier round-1 focus split is retained for reference and needs rework.",
+  "summary": "Round-1 ticket #271. Session views imported; the conversation-shell rework is still under consideration.",
+  "createdAt": "2026-12-10T09:30:05.000Z",
+  "updatedAt": "2026-12-10T09:30:05.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "session-mcq": "round-1/271-single-turn-session-prototype/index.html?view=mcq&chrome=0&controls=0",
+      "session-single": "round-1/271-single-turn-session-prototype/index.html?view=single&chrome=0&controls=0"
+    },
+    "nodes": {
+      "session-mcq": {
+        "label": "Session · Multiple choice",
+        "group": "Examinee",
+        "parent": "examinee-home"
+      },
+      "session-single": {
+        "label": "Session · Single prompt",
+        "group": "Examinee",
+        "parent": "examinee-home"
+      }
+    },
+    "groups": null
+  },
+  "notes": "Round-1 review #271. Source: round-1/271-single-turn-session-prototype/notes.md."
+}

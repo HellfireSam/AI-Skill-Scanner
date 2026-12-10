@@ -1,4 +1,158 @@
 {
-  "generatedAt": "2026-12-10T09:29:47.896Z",
-  "tickets": []
+  "generatedAt": "2026-12-10T09:34:51.956Z",
+  "tickets": [
+    {
+      "id": "T-R1-228",
+      "title": "Rubric rule row — Direction A metadata and criteria alignment",
+      "status": "consideration",
+      "target": "uiux",
+      "issuedBy": "Review round 1",
+      "nodes": [
+        "question-config-conversation-scoring"
+      ],
+      "summary": "Round-1 ticket #228. Direction A is applied; review and confirm before moving to rework.",
+      "brief": "Finalise the rubric rule row: title on the left, Direction A inline metadata, criteria aligned under the title after the grip, drag reorder.",
+      "createdAt": "2026-12-10T09:30:00.000Z",
+      "updatedAt": "2026-12-10T09:34:35.931Z",
+      "confirmedAt": "2026-12-10T09:34:32.683Z",
+      "implementedAt": null,
+      "proposalScreens": {
+        "question-config-conversation-scoring": "round-1/228-rubric-rule-row/surface.html?view=scoring&chrome=0&controls=0"
+      },
+      "url": "ticket.html?id=T-R1-228",
+      "directory": "tickets/T-R1-228"
+    },
+    {
+      "id": "T-R1-236",
+      "title": "Configuration templates — selected default top and template editor",
+      "status": "consideration",
+      "target": "both",
+      "issuedBy": "Review round 1",
+      "nodes": [
+        "configuration-templates",
+        "template-config-conversation"
+      ],
+      "summary": "Round-1 ticket #236. Library and template editor imported for continued review.",
+      "brief": "Keep the selected default at the top of the library with no promoted indicator; use the one-page template editor with the left navigator and no validation.",
+      "createdAt": "2026-12-10T09:30:01.000Z",
+      "updatedAt": "2026-12-10T09:30:01.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "configuration-templates": "round-1/236-platform-defaults/surface.html?view=list&chrome=0&controls=0",
+        "template-config-conversation": "round-1/236-platform-defaults/surface.html?view=editor&chrome=0&controls=0"
+      },
+      "url": "ticket.html?id=T-R1-236",
+      "directory": "tickets/T-R1-236"
+    },
+    {
+      "id": "T-R1-242",
+      "title": "Assessments — list polish and builder",
+      "status": "consideration",
+      "target": "both",
+      "issuedBy": "Review round 1",
+      "nodes": [
+        "assessments",
+        "assessment-builder"
+      ],
+      "summary": "Round-1 ticket #242. Assessment list and builder imported for continued review.",
+      "brief": "Assessments list with one separator, edit-icon actions and search; builder with light ruled sections, Publish at the top and compact examinee rows.",
+      "createdAt": "2026-12-10T09:30:02.000Z",
+      "updatedAt": "2026-12-10T09:30:02.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "assessments": "round-1/242-assignment-spike/surface.html?view=list&chrome=0&controls=0",
+        "assessment-builder": "round-1/242-assignment-spike/surface.html?view=builder&nav=light&chrome=0&controls=0"
+      },
+      "url": "ticket.html?id=T-R1-242",
+      "directory": "tickets/T-R1-242"
+    },
+    {
+      "id": "T-R1-263",
+      "title": "Multiple choice question config — vertical navigator and rationale",
+      "status": "consideration",
+      "target": "uiux",
+      "issuedBy": "Review round 1",
+      "nodes": [
+        "question-config-mcq"
+      ],
+      "summary": "Round-1 ticket #263. MCQ configuration imported for continued review.",
+      "brief": "Keep the shared vertical navigator and one long page; merge rationale into Answer options; no visibility helper; no Function config.",
+      "createdAt": "2026-12-10T09:30:03.000Z",
+      "updatedAt": "2026-12-10T09:30:03.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "question-config-mcq": "round-1/263-mcq-workbench/surface.html?view=desktop&chrome=0&controls=0"
+      },
+      "url": "ticket.html?id=T-R1-263",
+      "directory": "tickets/T-R1-263"
+    },
+    {
+      "id": "T-R1-269",
+      "title": "Single prompt question config — vertical navigator and validation",
+      "status": "consideration",
+      "target": "both",
+      "issuedBy": "Review round 1",
+      "nodes": [
+        "question-config-single"
+      ],
+      "summary": "Round-1 ticket #269. Single prompt configuration imported for continued review.",
+      "brief": "Use the shared vertical config navigator and one long page; validation is a page section; keep the guardrail and materials design.",
+      "createdAt": "2026-12-10T09:30:04.000Z",
+      "updatedAt": "2026-12-10T09:30:04.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "question-config-single": "round-1/269-guardrails-prototype/index.html?chrome=0&controls=0"
+      },
+      "url": "ticket.html?id=T-R1-269",
+      "directory": "tickets/T-R1-269"
+    },
+    {
+      "id": "T-R1-271",
+      "title": "Single-turn session views — MCQ and Single prompt",
+      "status": "consideration",
+      "target": "both",
+      "issuedBy": "Review round 1",
+      "nodes": [
+        "session-mcq",
+        "session-single"
+      ],
+      "summary": "Round-1 ticket #271. Session views imported; the conversation-shell rework is still under consideration.",
+      "brief": "Keep the single-turn session views aligned with the conversation session shell; the earlier round-1 focus split is retained for reference and needs rework.",
+      "createdAt": "2026-12-10T09:30:05.000Z",
+      "updatedAt": "2026-12-10T09:30:05.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "session-mcq": "round-1/271-single-turn-session-prototype/index.html?view=mcq&chrome=0&controls=0",
+        "session-single": "round-1/271-single-turn-session-prototype/index.html?view=single&chrome=0&controls=0"
+      },
+      "url": "ticket.html?id=T-R1-271",
+      "directory": "tickets/T-R1-271"
+    },
+    {
+      "id": "T-R1-273",
+      "title": "Conversation question config — material picker and problem statement",
+      "status": "consideration",
+      "target": "uiux",
+      "issuedBy": "Review round 1",
+      "nodes": [
+        "question-config-conversation"
+      ],
+      "summary": "Round-1 ticket #273. Conversation configuration and material picker imported for continued review.",
+      "brief": "Keep one Insert control with grouped materials and variables; the problem statement variable renders its content; the Session token hint is an info tooltip.",
+      "createdAt": "2026-12-10T09:30:06.000Z",
+      "updatedAt": "2026-12-10T09:30:06.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "question-config-conversation": "round-1/273-material-picker/surface.html?view=prompt-closed&chrome=0&controls=0"
+      },
+      "url": "ticket.html?id=T-R1-273",
+      "directory": "tickets/T-R1-273"
+    }
+  ]
 }

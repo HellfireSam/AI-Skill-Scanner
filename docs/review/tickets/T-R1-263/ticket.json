@@ -1,0 +1,30 @@
+{
+  "id": "T-R1-263",
+  "title": "Multiple choice question config — vertical navigator and rationale",
+  "status": "consideration",
+  "target": "uiux",
+  "issuedBy": "Review round 1",
+  "nodes": [
+    "question-config-mcq"
+  ],
+  "brief": "Keep the shared vertical navigator and one long page; merge rationale into Answer options; no visibility helper; no Function config.",
+  "summary": "Round-1 ticket #263. MCQ configuration imported for continued review.",
+  "createdAt": "2026-12-10T09:30:03.000Z",
+  "updatedAt": "2026-12-10T09:30:03.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "question-config-mcq": "round-1/263-mcq-workbench/surface.html?view=desktop&chrome=0&controls=0"
+    },
+    "nodes": {
+      "question-config-mcq": {
+        "label": "Question config · Multiple choice",
+        "group": "Content",
+        "parent": "question-log"
+      }
+    },
+    "groups": null
+  },
+  "notes": "Round-1 review #263. Source: round-1/263-mcq-workbench/notes.md."
+}
