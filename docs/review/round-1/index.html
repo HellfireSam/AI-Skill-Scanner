@@ -22,6 +22,7 @@
   .idx a .kind { font-weight: 400; color: var(--muted); }
   .idx .note { margin-top: 12px; font-size: 13px; color: var(--muted); }
   .idx .note b { color: var(--ink); }
+  .idx .inline-link { display: inline; border: 0; padding: 0; font-weight: 400; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 </style>
 </head>
 <body class="review">
@@ -40,10 +41,11 @@
     <span><b>Regenerate PNGs:</b> <code>npm run review:capture</code></span>
     <span><b>Index:</b> <code>README.md</code></span>
   </div>
+  <p class="note"><b>Review workflow:</b> each round offers one safe direction and two bold directions, is reviewed through the proxy server, and becomes implementation tickets only after approval. <a class="inline-link" href="../README.md">How design review rounds work</a>.</p>
 
   <section>
     <h2><span class="ticket">#228</span>Rubric rule metadata row</h2>
-    <p class="sub">The scoring-rule / target / weight row: quiet labels, tabular values, full-width across the rule block. Desktop and narrow in context, plus a comparison sheet; Browse defaults is removed from the Scoring tab.</p>
+    <p class="sub">One row: title left, quiet metadata right-aligned beside the buttons, criteria beneath. Drag grips reorder the rubric fields (keyboard alternative required); Browse defaults is removed from the Scoring tab.</p>
     <div class="links">
       <a href="228-rubric-rule-row/surface.html?view=scoring">Desktop &amp; narrow surface <span class="kind">scoring</span></a>
       <a href="228-rubric-rule-row/surface.html?view=anatomy">Comparison <span class="kind">current vs proposed</span></a>
@@ -54,25 +56,30 @@
   </section>
 
   <section>
-    <h2><span class="ticket">#236</span>Configuration templates portal (revised direction)</h2>
-    <p class="sub">Two layout options for the same model: Assessment → Question type → a searchable, ordered list of partial question-level configuration templates; the first template is the default; the default can be edited; templates are created raw and renamed, exported and imported; no history, versions or authors; Browse defaults is retired.</p>
+    <h2><span class="ticket">#236</span>Configuration templates portal — safe + two bold directions</h2>
+    <p class="sub">Three complete directions for the same model: Assessment → Question type → a searchable library of partial question-level templates. The default is a <b>Default checkbox</b>; checking another template unchecks the previous one and moves it to the top, where it stays. No oversized default block, no history/versions/authors, no Attempt policy (it lives on the Assignment), Browse defaults retired.</p>
     <div class="links">
-      <strong style="align-self:center;font-size:13px;color:var(--muted)">Option A · Template index</strong>
-      <a href="236-platform-defaults/surface.html?option=a&view=list">Library</a>
-      <a href="236-platform-defaults/surface.html?option=a&view=picker">Assessment picker</a>
-      <a href="236-platform-defaults/surface.html?option=a&view=editor">Editor · Scoring</a>
-      <a href="236-platform-defaults/surface.html?option=a&view=agent">Editor · Agent</a>
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Safe · The Register</strong>
+      <a href="236-platform-defaults/surface.html?option=safe&view=list">Library</a>
+      <a href="236-platform-defaults/surface.html?option=safe&view=list&default=2">Default moved</a>
+      <a href="236-platform-defaults/surface.html?option=safe&view=editor">Editor</a>
+      <a href="236-platform-defaults/236-safe-list-390.png">Narrow PNG</a>
     </div>
     <div class="links" style="margin-top:8px">
-      <strong style="align-self:center;font-size:13px;color:var(--muted)">Option B · Assessment workspace</strong>
-      <a href="236-platform-defaults/surface.html?option=b&view=list">Library</a>
-      <a href="236-platform-defaults/surface.html?option=b&view=editor">Editor</a>
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Bold 1 · The Studio</strong>
+      <a href="236-platform-defaults/surface.html?option=studio&view=list">Library</a>
+      <a href="236-platform-defaults/surface.html?option=studio&view=editor">Editor</a>
+    </div>
+    <div class="links" style="margin-top:8px">
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Bold 2 · The Ledger</strong>
+      <a href="236-platform-defaults/surface.html?option=ledger&view=list">Library</a>
+      <a href="236-platform-defaults/surface.html?option=ledger&view=editor">Editor</a>
     </div>
     <div class="links" style="margin-top:8px">
       <strong style="align-self:center;font-size:13px;color:var(--muted)">Decisions</strong>
       <a href="236-platform-defaults/adr-draft.md">ADR draft rev. 2</a>
       <a href="236-platform-defaults/vocabulary.md">Vocabulary</a>
-      <a href="236-platform-defaults/notes.md">Notes &amp; option comparison</a>
+      <a href="236-platform-defaults/notes.md">Notes &amp; direction comparison</a>
     </div>
   </section>
 

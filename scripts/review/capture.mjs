@@ -42,14 +42,15 @@ const JOBS = [
   { ticket: "273", path: "/273-material-picker/surface.html", view: "empty", width: 1440, height: 760, out: "273-material-picker/273-material-picker-empty-1440.png" },
   { ticket: "273", path: "/273-material-picker/surface.html", view: "prompt-picker", width: 390, height: 844, out: "273-material-picker/273-material-picker-390.png" },
 
-  // #236 — configuration templates portal (revised)
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", width: 1440, height: 1200, out: "236-platform-defaults/236-option-a-list-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "picker", width: 1440, height: 1000, out: "236-platform-defaults/236-option-a-assessment-picker-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", width: 1440, height: 1900, out: "236-platform-defaults/236-option-a-editor-scoring-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "agent", width: 1440, height: 1300, out: "236-platform-defaults/236-option-a-editor-agent-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", width: 390, height: 844, out: "236-platform-defaults/236-option-a-list-390.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", option: "b", width: 1440, height: 1400, out: "236-platform-defaults/236-option-b-list-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", option: "b", width: 1440, height: 1900, out: "236-platform-defaults/236-option-b-editor-1440.png" },
+  // #236 — configuration templates portal (revision 3: safe + two bold)
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", option: "safe", width: 1440, height: 1150, out: "236-platform-defaults/236-safe-list-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", option: "safe", defaultIndex: "2", width: 1440, height: 1150, out: "236-platform-defaults/236-safe-default-moved-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", option: "safe", width: 1440, height: 1850, out: "236-platform-defaults/236-safe-editor-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", option: "safe", width: 390, height: 844, out: "236-platform-defaults/236-safe-list-390.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", option: "studio", width: 1440, height: 1100, out: "236-platform-defaults/236-studio-list-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", option: "studio", width: 1440, height: 1800, out: "236-platform-defaults/236-studio-editor-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", option: "ledger", width: 1440, height: 1050, out: "236-platform-defaults/236-ledger-list-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", option: "ledger", width: 1440, height: 1800, out: "236-platform-defaults/236-ledger-editor-1440.png" },
 
   // #242 — assignment/assessment design spike
   { ticket: "242", path: "/242-assignment-spike/surface.html", view: "list", width: 1440, height: 1100, out: "242-assignment-spike/242-assignments-list-1440.png" },
@@ -105,6 +106,7 @@ async function main() {
       });
       const query = new URLSearchParams({ view: job.view, chrome: "0" });
       if (job.option) query.set("option", job.option);
+      if (job.defaultIndex) query.set("default", job.defaultIndex);
       const url = `${BASE}${ROUND}${job.path}?${query.toString()}`;
       await page.goto(url, { waitUntil: "networkidle" });
       await page.evaluate(() => window.__reviewSettled ?? Promise.resolve());

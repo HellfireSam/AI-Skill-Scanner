@@ -13,3 +13,11 @@ Five canonical triage labels, default strings: `needs-triage`, `needs-info`, `re
 ### Domain docs
 
 Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Design review rounds
+
+Design brainstorming lives under `docs/review/` and does not ship. Every round offers one safe
+direction and two bold directions for the same model, is served through the code-server proxy
+(`npm run review:serve`, port 4175), and is reviewed in the GitHub issue. After the client approves
+a direction, post the implementation tickets; never merge the review HTML into product code. See
+`docs/review/README.md` for the workflow.

@@ -14,10 +14,11 @@ history and no displayed author, and saving overwrites it.
 _Avoid_: default config, preset, template version, config profile, pack
 
 **Default template**:
-The first Configuration template in the ordered list for one Assessment and Question Type. New
-Questions of that Type start from it unless the Admin picks another template or starts fresh.
-Dragging a template to the top makes it the default; there is no separate default marker in the
-data model.
+The checked, first Configuration template in the ordered list for one Assessment and Question Type.
+New Questions of that Type start from it unless the Admin picks another template or starts fresh.
+Exactly one template is checked; checking another moves it to the top and unchecks the previous one.
+Dragging a template to the top is the same action and checks it. There is no independent default
+flag that can disagree with the first row.
 _Avoid_: primary config, master template, default settings
 
 **Template library**:
@@ -78,7 +79,8 @@ Do not add the first proposal's vocabulary to CONTEXT.md:
   "preset", "master template" or "version".
 - Say **start from** a template, and **copy** it into the Question; never "link", "inherit" or
   "sync".
-- The **first** template is the default; never call the default a separate flag or a role.
+- The **checked, top** template is the default; checking another moves it to the top. The checkbox
+  and the position are one state, not two.
 - Templates are **partial** and may be incomplete; never call an incomplete template invalid.
 - Say **Description (Optional)** for both a template's description and a rubric field's provenance
   line; the old rubric-field **Source** label is retired.

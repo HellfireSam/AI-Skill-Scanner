@@ -1,133 +1,129 @@
-# #236 — Configuration templates portal (revised direction)
+# #236 — Configuration templates portal, revision 3
 
-**Ticket:** design the portal, revised after the first review. **No implementation.**
-**Files:** `surface.html` · `adr-draft.md` (revision 2) · `vocabulary.md` · PNGs:
-`236-option-a-list-1440.png` · `236-option-a-assessment-picker-1440.png` ·
-`236-option-a-editor-scoring-1440.png` · `236-option-a-editor-agent-1440.png` ·
-`236-option-a-list-390.png` · `236-option-b-list-1440.png` · `236-option-b-editor-1440.png`
+**Ticket:** design the portal. **No implementation.**
+**Approach:** one safe direction and two bold directions, for choosing a direction before build.
 
-## What changed from the first direction
+**Files:** `surface.html` · `adr-draft.md` (revision 2) · `vocabulary.md` · this note.
+**PNGs:** `236-safe-list-1440.png` · `236-safe-default-moved-1440.png` · `236-safe-editor-1440.png` ·
+`236-safe-list-390.png` · `236-studio-list-1440.png` · `236-studio-editor-1440.png` ·
+`236-ledger-list-1440.png` · `236-ledger-editor-1440.png`
 
-Every comment from the review is reflected:
+## What this revision changes
 
-| Comment | Change in this revision |
+| Review comment | Change |
 | --- | --- |
-| Field editor: edit Source, rename to Description, optional | The rubric-field editor now has **Description (Optional)**, prefilled with the provenance (e.g. "Anthropic's 4D Framework · Delegation #9"); the template itself also has an optional Description |
-| Attempt policy is removed from the Question config; configure it at assignment time | **Attempt policy** is no longer a template or Question section. It is authored on the Assignment (#242/#245), singular, as the shared policy. The template editor shows **Scoring** and **Agent** states instead. |
-| Drag to reorder everywhere, not up/down arrows | Drag grips appear on the template list; the app-wide convention is recorded in the ADR and applied to the Question order (#242) and Materials (#263) in their artefacts |
-| Assessment → Question type → list narrative | Both options open with the Assessment; then the Question Type; then the ordered, searchable template list |
-| First config selected as default; the default can be modified | The first template is the default; it has **Edit template** and is edited like any other; dragging to the top changes the default |
-| Create a new raw config and rename it | The editor's title is directly editable (with a rename affordance); a new template starts with no sections set. The list shows partial templates by their set sections |
-| Configs exportable/importable | **Import config** and **Export templates** on the list; **Export template** in the editor; the ADR fixes the file scope |
-| Templates are partial, filled later on the Question | The editor states **Only the name is required; anything unset can be completed on the Question**; the section rail shows Set / items / Not set |
-| Remove Browse defaults from the Scoring tab | Removed in #228's Scoring tab and #273's Assessment criteria; the ADR retires Browse defaults and #240/#241 |
-| Remove history, versioning and authorship | No history, version, saved-by/at, author or restore anywhere in the revision; the ADR records the removal and the superseded build tickets |
-| Too boring; propose bold options | Two layout directions, described below; both keep the PwC-corresponding world (white, serif display, flat hairlines, one orange) and add scale, a warm default surface and a stronger reading rhythm |
+| The selected default config is comically large | The oversized serif/warm "default" block is gone. Every template is a normal row of the same scale, and the default is indicated by a **Default checkbox** in the row. |
+| Use a checkbox; checking a template moves it to the top | The library has a **Default** column. Exactly one template is checked; checking another unchecks the previous one and moves the checked template to the top. `?default=2` shows the state after selecting a different template. |
+| Make a safe version and two bold designs | Three complete directions: **Safe · The Register**, **Bold 1 · The Studio**, **Bold 2 · The Ledger**. They share the same domain model, data, editor semantics and PwC-corresponding tokens. |
+| Attempt policy must not be in the question config | No Attempt policy anywhere in the templates. The template sections are Question design, Materials, Capabilities, Guardrails, Scoring, Agent, Reference conversation; attempt rules are authored on the Assignment (#242/#245). |
+| Browse defaults removed; Description optional; singular Attempt policy; drag reorder | Still applied: no Browse defaults; rubric-field Description (Optional); the Assignment's Attempt policy is singular; every ordered list uses a drag grip with a keyboard alternative. |
 
-## Two options for the same model
+## The selection model
 
-### Option A — The Template index
+- The **checked** template is the default for new Questions of that Assessment + Question type.
+- Checking a template unchecks the previous default and moves the checked template to the top.
+- The default is always the top row. Dragging a template to the top is the same action, so the
+  checkbox follows the position; the checked row cannot be dragged below the top while it is
+  checked. The remaining templates can be reordered with the drag grip (keyboard alternative:
+  arrow keys on the grip).
+- Dragging reorders the fallback order; checking is the explicit way to change the default. The
+  template in the checked row is edited with **Open editor** / the chevron; editing it does not
+  change its default status.
 
-`?option=a&view=list` · `?option=a&view=picker` · `?option=a&view=editor` · `?option=a&view=attempt`
+## The three directions
 
-- **Hierarchy:** the page is the template library. The Assessment is a prominent grey context band
-  with a large selector (the picker state shows the assessment menu); the Question Type is a large
-  tab strip; the list follows.
-- **List:** the default template is a large, serif-led block at the top with its description,
-  contents, **Default template** label, note and actions; the other templates are compact rows with
-  drag grips. Search sits in the list head. The page actions carry Import, Export templates and New
-  template.
-- **Editor:** the template name is the page title and is directly editable; Description (Optional)
-  below; a sticky section rail on the left shows the eight configuration sections and what is set;
-  the active section on the right. The shown states are **Scoring** (weights, ruler, Target token
-  usage, rubric fields and the field editor with Description (Optional)) and **Agent** (model,
-  temperature, display name, description and system prompt). The template intentionally has **no
-  Attempt policy section**: attempt rules are set on the Assignment.
-- **Character:** calm, precise, register-like. The bold moves are the large assessment band, the
-  serif default template, the big editable title and the section rail. It is the safer, more
-  operational option.
-- **Risk:** two levels of context (page title + assessment band) and a list that can become text
-  dense when many templates exist.
+### Safe · The Register
 
-### Option B — The Assessment workspace
+The closest to the current product: the shipped app shell, page title, assessment context band,
+question-type tabs and a clean register table. Columns are **Default** (checkbox), **Template**
+(name + description), **Contents** (what the template sets) and the row chevron; search, Import,
+Export templates and New template keep their familiar places. The editor is the existing
+section-rail pattern, with Scoring active and the rubric-field editor below.
 
-`?option=b&view=list` · `?option=b&view=editor`
+- **Why it is safe:** it adds one column and one interaction to a surface the client already
+  recognises; it does not introduce a new visual system.
+- **Trade-off:** the least distinctive direction; the page is a good settings page, not a memorable
+  one.
+- **PNGs:** `236-safe-list-1440.png`, `236-safe-default-moved-1440.png`, `236-safe-editor-1440.png`,
+  `236-safe-list-390.png`.
 
-- **Hierarchy:** the Assessment is the page. A full-width cover carries the assessment name at
-  display scale (56px serif), the template/type counts and the page actions; the question types are
-  three large plates below; the list follows. The Assessment is selected on the Assessments list or
-  via **Change assessment**; the page then behaves as the Assessment's template workspace.
-- **List:** the default template is a full-width warm **cover** with a 44px serif name and the
-  **Default template** note; the other templates are generous editorial rows with drag grips.
-  Search sits at the list head.
-- **Editor:** the template editor is shared with Option A, with a slim **Assessment** context band
-  and **Change assessment** at the top, so the assessment-first hierarchy survives into editing.
-- **Character:** bolder and more editorial: the oversized serif assessment title, the orange rule,
-  the three type plates and the warm default cover give the surface a memorable first viewport
-  while keeping the same type roles and flat material. It matches the Assessment-first narrative
-  more literally.
-- **Risk:** it uses more vertical space above the list; a reviewer who manages many assessments may
-  prefer Option A's compact assessment band. The large serif cover is an intentional display
-  moment; the rest stays quiet.
+### Bold 1 · The Studio
 
-### Recommendation
+An ink assessment rail on the left carries the Assessment and the three Question types; the main
+surface is white with a display-scale serif title, generous template rows and an orange rule. The
+library is the same checkbox-based register, but the dark rail gives the portal an ownership and
+context that the shipped settings pages lack.
 
-**Option B**, if the priority is the visual appeal the review asked for: the Assessment-first page
-and the warm default cover make the portal feel like a designed product rather than a settings
-form, without breaking the world or adding decoration. **Option A** is the safer operational
-fallback if the team prefers the list to be the first thing and the assessment to be a compact
-context control. Both share the same model and the same editor, so the decision can be made on the
-list/entry experience alone.
+- **The bold move:** a full-height ink rail, not a new colour or card system. The rest stays within
+  the PwC-corresponding world (white, serif display, hairlines, one orange).
+- **Editor:** the rail persists; sections become a horizontal tab strip in the main surface rather
+  than a second vertical rail. The template name, optional Description and Default checkbox stay
+  above the tabs.
+- **Trade-off:** the rail uses width and gives the page a stronger point of view; it is the most
+  brand-forward of the three while remaining conventional enough to ship.
+- **PNGs:** `236-studio-list-1440.png`, `236-studio-editor-1440.png`.
 
-## The model (summary; full text in the ADR)
+### Bold 2 · The Ledger
 
-- **Configuration template:** one Assessment + one Question Type, name required, optional
-  Description, partial question-level configuration. All sections and fields optional.
-- **Default template:** the first in the ordered list; drag to the top to promote; it is edited like
-  any other.
-- **Consumption:** a new Question can start from the default, another template, or fresh; applying
-  copies the set values into the Question draft, no live link. The Attempt policy is not part of a
-  template; it is set on the Assignment at assignment time.
+A compact masthead, a dense full-width table and a right-hand **inspector** for the checked default.
+Columns are **Default**, **Template**, **Description** and **Contents**, so the library can be
+scanned and compared without opening anything. The inspector shows the checked template's name,
+description, section statuses and actions. The editor turns the section list into a full-width
+accordion: the section headers stay visible and Scoring expands inline.
+
+- **The bold move:** dense, comparative information plus an inspector, instead of a settings page
+  with one oversized object. It treats the library as an operational register.
+- **Trade-off:** the most information-dense and the least forgiving at narrow widths; it is the
+  strongest fit for admins who maintain many templates, and the least suitable if the library will
+  usually hold three or four templates.
+- **PNGs:** `236-ledger-list-1440.png`, `236-ledger-editor-1440.png`.
+
+## Recommendation
+
+- **Ship Safe** if the priority is a low-risk extension of the current product.
+- **Develop Bold 1 · The Studio** if the portal should feel owned and designed rather than another
+  settings page. It is the best balance of distinctiveness and the existing world.
+- **Keep Bold 2 · The Ledger** as the direction for a power-user/administrator surface; it is the
+  boldest and the most information-dense.
+
+The three share the same model, the same data and the same editor semantics, so the direction can be
+chosen on the library experience alone.
+
+## Model (full text in the ADR)
+
+- **Configuration template:** one Assessment + one Question type, name required, optional
+  Description, partial question-level configuration. All sections optional.
+- **Default:** the checked template at the top of the list; one checked at a time; checking moves it
+  to the top.
+- **Consumption:** a new Question can start from the default, another template, or fresh; values are
+  copied into the Question draft, never live-linked.
 - **No versions/history/authors:** save overwrites; none of those surfaces exist.
 - **Import/export:** template file or the current scope's collection; validated on import.
 - **Ownership:** Organization Admin, in the Assessment's content area (proposed; review point).
-- **Browse defaults retired:** rubric fields are added from the template or the Question; the
-  provenance lives in the optional Description.
-
-## App-wide consequences
-
-- Drag-to-reorder becomes the one reorder pattern across ordered lists (template order, Materials,
-  reference turns, Question order, rubric fields); each needs a keyboard alternative on the grip.
-- `Browse defaults` is removed from the Scoring tab / rubric fields in the Question config and from
-  the Assessment criteria editor in #273's artefact.
-- The old platform-defaults terms, history and versioning are not implemented; #237–#241 and #247
-  are re-scoped or superseded (see the ADR consequences).
+- **Attempt policy:** excluded from templates and Question configs; authored on the Assignment
+  (#242/#245).
+- **Browse defaults:** retired; rubric fields are added from a template or the Question; the
+  provenance is the optional Description.
 
 ## Design-system note
 
-The revision stays inside the PwC-corresponding world (white ground, Charis SIL display, Arimo UI,
-flat hairlines, one orange) but deliberately adds **one display step** for the assessment-first
-hierarchy — the 56px serif assessment title in Option B (and the 30px serif default-template name in
-Option A) — plus the 44px serif default-template cover in B. These are beyond the documented page-title
-role (40px). If a direction is approved, the step should be added to DESIGN.md's type roles rather
-than left as a literal; everything else uses the documented roles. The warm default-template surface
-is the Submit-card warm field's precedent, used once as the default marker; no new colours, radii or
-shadows were introduced. The editor's section rail uses the existing section-title/row-label/helper
-roles and the existing form primitives. A review-state outline on the material picker row was changed
-from a one-sided inset stripe to a full inset ring after the design detector flagged it.
+Safe uses the documented roles. Studio adds one structural material — the ink rail — using the
+existing ink token and white type, with no new colours, radii or shadows; its 40px serif page title
+is the documented page-title role. Ledger stays inside the same tokens and uses the 15/13/12 type
+roles for its dense table. No gradients, cards, modals or decorative fills were introduced. The
+thumbnail default block in the earlier revision is removed, so there is no oversized display type
+in the library.
 
 ## Open questions for the client
 
-- **A or B** (or a hybrid): the editor is shared; the choice is the library/entry experience.
-- **Ownership:** Organization Admin (recommended) vs operator.
-- **Navigation:** the mock adds **Assessments** to primary navigation; with Assignments (#242) this
-  needs a final IA decision (Assessments containing Assignments and templates, or two items?).
-- **Default by order** vs an explicit "Make default" action (the drag convention suggests order).
-- **Import/export scope:** single template files plus a collection for the current scope; is a full
-  Assessment export needed?
-- **Attempt policy:** confirm it is authored only on the Assignment (#242/#245) and absent from
-  Question configs and templates — this revision implements that.
-- **Search:** one search across the current Question Type's templates (shown). Should it also search
-  across types/assessments?
-- **Partial templates:** the section rail shows Set / Not set; is an explicit completeness count
-  needed, or is the list of set sections in each row enough?
+- **Which direction** (Safe, Studio or Ledger) to develop.
+- **Ownership:** Organization Admin (recommended) rather than operator.
+- **Default interaction:** confirm that the checkbox and the top position are the same state (checking
+  moves the row to the top; dragging to the top checks it), and that the default row stays pinned to
+  the top while the rest reorder.
+- **Navigation:** the mocks put the portal under **Assessments**; confirm the IA with Assignments
+  (#242).
+- **Import/export scope:** one template file plus the current scope's collection; no versions/authors
+  in the file.
+- **Density:** whether the library should show Contents in the row (Safe/Studio) or a comparative
+  Description + Contents table (Ledger) as the standard.

@@ -23,21 +23,21 @@ with the values bold. Three consequences:
 3. The 12px micro type and the bold values put the metadata row below the 13px helper role while the
    separate `.faint` label and `.ink` value split reads unevenly.
 
-## Proposed treatment (revised after review)
+## Proposed treatment (revision 3)
 
-- **The metadata row spans the full width of the rule block.** The title and its actions sit on the
-  first line; directly beneath, the three facts are distributed across the whole bar — Scoring rule
-  at the left, Target in the middle, Weight at the right — with labels above tabular values. The row
-  no longer sits as a narrow cluster at the right edge.
+- **The head is one row: title, metadata, buttons.** The title is at the left; the metadata is a
+  compact group right-aligned beside the pencil and remove at the far right. There is no long empty
+  space between the three facts and no full-width distribution.
 - **Labels above values.** `Scoring rule`, `Target`, `Weight` are 12px faint labels; the values are
   13px regular ink with tabular figures. The label is a caption, not a bold value.
 - **Stable placement between rows.** A Yes / No rule keeps the Target position and prints `—`
-  (the rule has no target), so the row does not collapse or shift between rule shapes.
-- **The actions keep the top-right corner.** Pencil and remove stay 32px icon actions pinned to
-  the block's top-right; at narrow widths the title takes the full first row, the actions stay
-  pinned, and the metadata wraps below the title.
-- **The Assessment criteria uses the same full width**, so the block reads as one bar rather than a
-  text column with a narrow metadata cluster.
+  (the rule has no target), so the group does not collapse or shift between rule shapes.
+- **The row spans the block.** The title flexes to fill the bar, which is why the group sits at the
+  right edge rather than stopping short of it.
+- **The rubric field is reorderable.** A drag grip leads the row; drag to reorder the fields (a
+  keyboard alternative on the grip is required in implementation). The group tabs and the field
+  order share the app-wide drag convention.
+- **The Assessment criteria uses the same full width**, beneath the head.
 
 **Browse defaults is removed from this Scoring tab** per the #236 review: rubric fields are now added
 directly (the `+` remains), and configuration templates are the future default-selection path. The

@@ -29,8 +29,8 @@ shape:
 - **Attempt policy is not configured on a Question or a template**; it is configured at assignment time (#242/#245). The singular name stays only for the Assignment's policy.
 - the old default history/versioning/authoring surfaces are removed, not hidden.
 
-This revision records the model those comments imply. The visual direction (two layout options)
-lives in [notes.md](notes.md); it is not an ADR decision.
+This revision records the model those comments imply. The visual direction (one safe and two bold
+directions) lives in [notes.md](notes.md); it is not an ADR decision.
 
 ## Decision
 
@@ -60,16 +60,21 @@ The portal belongs with the Assessment's content in the Admin View (the mock sho
 **Assessments** active in primary navigation) rather than in the operator console. The exact
 navigation placement is a review point; the hierarchy is not.
 
-### 3. The default is the first template
+### 3. The default is the checked, first template
 
 The first template in the ordered list is the **Default template** for new Questions of that
-Assessment and Question Type. There is no separate default flag:
+Assessment and Question Type. It is marked by the **Default** checkbox in the library:
 
-- dragging a template to the top makes it the default;
-- the list names the first entry **Default template** and says what that means;
-- a non-default template can be promoted by reordering, and the default template is edited like any
-  other;
-- the order is per Assessment + Question Type.
+- exactly one template is checked; checking another unchecks the previous one and moves the checked
+  template to the top;
+- the default is always the top row; dragging a template to the top is the same action, so the
+  checkbox follows the position, and the checked row cannot be dragged below the top while checked;
+- the remaining templates can be reordered below the default with the drag grip (keyboard
+  alternative: arrow keys on the grip);
+- a checked template is edited like any other template; editing it does not change its default
+  status;
+- the order and default are per Assessment + Question Type. The checkbox writes the position; there
+  is no independent "default flag" that can disagree with the first row.
 
 The app-wide reorder convention changes with this record: ordered lists use a **drag grip** with a
 keyboard alternative, not up/down arrow buttons. The template order, Materials, reference turns,
@@ -163,10 +168,11 @@ from a template receives its attempt rules from the Assignment it belongs to. Th
 
 ## Review points for the client
 
-1. **Two layout options** for the same model (Option A · Template index; Option B · Assessment
-   workspace) — see [notes.md](notes.md).
+1. **A layout direction** for the same model — one safe direction and two bold directions
+   (Safe · The Register; Bold 1 · The Studio; Bold 2 · The Ledger) — see [notes.md](notes.md).
 2. **Ownership:** Organization Admin (recommended) rather than the operator.
-3. **Default by order** (drag to top) rather than an explicit default toggle.
+3. **Default by checkbox + top position** (checking moves the template to the top; dragging to the
+   top checks it) rather than a separate default toggle.
 4. **Import/export shape:** one template file and one collection for the current scope; no
    versioning or author in the file.
 5. **Navigation placement:** the mock puts the portal under **Assessments**; confirm the primary-nav
