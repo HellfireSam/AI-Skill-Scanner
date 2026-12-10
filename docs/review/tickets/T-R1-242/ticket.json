@@ -1,6 +1,6 @@
 {
   "id": "T-R1-242",
-  "title": "Assessments — list polish and builder",
+  "title": "Assessments \u2014 list polish and builder",
   "status": "consideration",
   "target": "both",
   "issuedBy": "Review round 1",
@@ -8,16 +8,16 @@
     "assessments",
     "assessment-builder"
   ],
-  "brief": "Assessments list with one separator, edit-icon actions and search; builder with light ruled sections, Publish at the top and compact examinee rows.",
-  "summary": "Round-1 ticket #242. Assessment list and builder imported for continued review.",
+  "brief": "Assessments list keeps one separator, edit-icon actions and search. New assessment builder: replace the one long scrolling page with one section page at a time (selecting Examinees shows only Examinees), keep the builder actions persistent, and propose one safe plus two bold left-panel designs.",
+  "summary": "Builder reworked to one section page at a time; three left-panel directions proposed: Safe \u00b7 The Index (recommended), Bold \u00b7 The Spine and Bold \u00b7 The Dossier.",
   "createdAt": "2026-12-10T09:30:02.000Z",
-  "updatedAt": "2026-12-10T09:30:02.000Z",
+  "updatedAt": "2026-12-10T09:47:43Z",
   "confirmedAt": null,
   "implementedAt": null,
   "proposal": {
     "screens": {
-      "assessments": "round-1/242-assignment-spike/surface.html?view=list&chrome=0&controls=0",
-      "assessment-builder": "round-1/242-assignment-spike/surface.html?view=builder&nav=light&chrome=0&controls=0"
+      "assessment-builder": "proposal/assessment-builder.html",
+      "assessments": "round-1/242-assignment-spike/surface.html?view=list&chrome=0&controls=0"
     },
     "nodes": {
       "assessments": {
@@ -32,5 +32,5 @@
     },
     "groups": null
   },
-  "notes": "Round-1 review #242. Source: round-1/242-assignment-spike/notes.md."
+  "notes": "Round-1 review #242 continued on the ticket board. 2026-12-10: builder reworked from one long page to one section page at a time, with a persistent builder bar; three left-panel directions proposed. See docs/review/tickets/T-R1-242/notes.md. The list screen still points at the round-1 artefact."
 }

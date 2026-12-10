@@ -1,0 +1,1104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-R1-242 — New assessment builder, section pages</title>
+<link rel="stylesheet" href="../../../round-1/assets/app.css" />
+<link rel="stylesheet" href="../../../round-1/assets/review.css" />
+<style>
+  /* ====================================================================
+     T-R1-242 proposal — the builder as section pages.
+     One product surface: persistent builder bar, a left navigator and
+     exactly one section rendered in the content area. The three panel
+     treatments live at the bottom of this block.
+     ==================================================================== */
+
+  .ab-app { min-height: 100vh; background: var(--white); }
+
+  /* ------------------------------------------------------- builder bar */
+  .ab-bar {
+    position: sticky;
+    top: var(--ab-bar-top, 0px);
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-height: 64px;
+    padding: 10px 32px;
+    background: var(--white);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .ab-bar-start { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .ab-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--muted);
+    transition: color 150ms var(--ease);
+  }
+  .ab-back:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .ab-back .ri { width: 15px; height: 15px; }
+  .ab-bar-div { width: 1px; height: 24px; background: var(--line); flex: none; }
+  .ab-bar-title {
+    margin: 0;
+    max-width: 34ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+  .ab-bar-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .ab-bar-status .dot { width: 8px; height: 8px; background: var(--orange); flex: none; }
+  .ab-bar-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; flex: none; }
+  .ab-bar-actions .btn { height: 40px; padding: 0 18px; font-size: 14px; }
+  .ab-bar-hint { display: inline-flex; align-items: center; gap: 8px; margin-right: 4px; font-size: 12px; color: var(--muted); }
+  .ab-bar-hint.is-saved { color: var(--success-text); }
+
+  /* ------------------------------------------------------------ shell */
+  .ab-shell {
+    display: grid;
+    grid-template-columns: var(--ab-panel-w, 288px) minmax(0, 1fr);
+    align-items: start;
+  }
+  .ab-panel {
+    position: sticky;
+    top: calc(var(--ab-bar-top, 0px) + var(--ab-bar-h, 64px));
+    align-self: start;
+    min-height: calc(100vh - var(--ab-bar-h, 64px));
+    display: flex;
+    flex-direction: column;
+  }
+  .ab-main { min-width: 0; padding: 34px 48px 84px; }
+  .ab-page { max-width: 1040px; }
+
+  /* ------------------------------------------------------- section page */
+  .ab-page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px 36px;
+    padding-bottom: 18px;
+    border-bottom: 2px solid var(--orange);
+  }
+  .ab-page-title {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 36px;
+    font-weight: 400;
+    line-height: 1.08;
+    color: var(--ink);
+  }
+  .ab-page-title:focus { outline: none; }
+  .ab-page-title:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+  .ab-page-lede { margin: 10px 0 0; max-width: 74ch; font-size: 14px; line-height: 1.65; color: var(--muted); }
+  .ab-page-actions { display: flex; flex-wrap: wrap; gap: 9px; flex: none; padding-top: 6px; }
+  .ab-page-body { padding-top: 26px; }
+  .ab-foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 20px;
+    margin-top: 52px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-strong);
+  }
+  .ab-foot-link { display: inline-flex; align-items: baseline; gap: 9px; font-size: 13px; color: var(--muted); }
+  .ab-foot-link .dir { font-size: 11px; font-weight: 700; color: var(--faint); }
+  .ab-foot-link b { font-weight: 700; color: var(--ink); }
+  .ab-foot-link:hover b { text-decoration: underline; text-underline-offset: 3px; }
+
+  /* ---------------------------------------------------------- publish */
+  .ab-summary { border-top: 1px solid var(--line-strong); }
+  .ab-summary-row {
+    display: grid;
+    grid-template-columns: 176px minmax(0, 1fr) 148px 52px;
+    gap: 18px;
+    align-items: baseline;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .ab-summary-key { font-size: 13px; font-weight: 700; line-height: 1.5; color: var(--ink); }
+  .ab-summary-value { font-size: 13px; line-height: 1.5; color: var(--text); }
+  .ab-summary-state { font-size: 12px; line-height: 1.5; color: var(--muted); }
+  .ab-summary-row .btn-link { font-size: 12px; justify-self: end; }
+  .ab-callout {
+    margin-top: 24px;
+    padding: 16px 18px 18px;
+    border: 1px solid var(--line-strong);
+    border-top: 2px solid var(--ink);
+    background: var(--grey-50);
+  }
+  .ab-callout-title { display: flex; align-items: center; gap: 8px; }
+  .ab-callout p { margin: 8px 0 0; max-width: 72ch; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .ab-callout .btn-link { margin-top: 10px; }
+  .ab-note { margin: 24px 0 0; max-width: 72ch; font-size: 13px; line-height: 1.6; color: var(--muted); }
+
+  /* ---------------------------------------------------------- details */
+  .ab-form { max-width: 720px; }
+  .ab-form .field + .field { margin-top: 20px; }
+  .ab-file-block {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px 28px;
+    margin-top: 34px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line-strong);
+  }
+  .ab-file-block h3 { margin: 0 0 4px; font-family: var(--sans); font-size: 14px; font-weight: 700; color: var(--ink); }
+  .ab-file-block p { margin: 0; max-width: 60ch; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .ab-file-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+
+  /* -------------------------------------------------------- questions */
+  .ab-questions { border-top: 1px solid var(--line-strong); }
+  .ab-question {
+    display: grid;
+    grid-template-columns: 22px 30px minmax(0, 1fr) 120px;
+    gap: 14px;
+    align-items: start;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .ab-question:hover { background: var(--grey-50); }
+  .ab-grip { display: inline-flex; padding-top: 2px; color: var(--faint); cursor: grab; }
+  .ab-grip .ri { width: 16px; height: 16px; }
+  .ab-q-index { padding-top: 1px; font-size: 13px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .ab-q-title { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+  .ab-q-sub { margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--faint); }
+  .ab-q-state { padding-top: 1px; font-size: 12px; line-height: 1.5; text-align: right; color: var(--muted); }
+  .ab-q-state .not-ready { color: var(--orange-deep); }
+
+  /* -------------------------------------------------------- examinees */
+  .ab-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; padding-bottom: 16px; }
+  .ab-tools .field { margin: 0; }
+  .ab-tools .input,
+  .ab-tools .select { height: 40px; }
+  .ab-tools .search { flex: 1 1 260px; max-width: 340px; }
+  .ab-tools .spacer { flex: 1; }
+  .ab-tools .count { padding-bottom: 11px; font-size: 12px; line-height: 1.4; color: var(--faint); }
+  .ab-table { border-top: 1px solid var(--line-strong); }
+  .ab-x-head,
+  .ab-x-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.7fr) minmax(0, 1.1fr) 96px;
+    gap: 18px;
+    align-items: center;
+  }
+  .ab-x-head {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line-strong);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--faint);
+  }
+  .ab-x-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .ab-x-row:hover { background: var(--grey-50); }
+  .ab-x-name { font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+  .ab-x-sub { font-size: 11.5px; line-height: 1.4; color: var(--faint); }
+  .ab-x-meta { font-size: 12px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+  .ab-x-state { display: flex; justify-content: flex-end; font-size: 12px; line-height: 1.5; color: var(--muted); }
+  .ab-x-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px 20px;
+    padding-top: 12px;
+    font-size: 12px;
+    color: var(--faint);
+  }
+  .ab-empty { padding: 28px 0; font-size: 13px; color: var(--muted); }
+  .ab-empty p { margin: 0 0 8px; }
+
+  /* ----------------------------------------------------------- policy */
+  .ab-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; max-width: 860px; }
+  .ab-field-row .helper { margin: 0; }
+
+  /* ------------------------------------------------------ granularity */
+  .ab-gran { border-top: 1px solid var(--line-strong); }
+  .ab-gran-head,
+  .ab-gran-row { display: grid; grid-template-columns: 176px minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  .ab-gran-head {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line-strong);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--faint);
+  }
+  .ab-gran-row { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .ab-gran-name { font-size: 13px; font-weight: 700; line-height: 1.45; color: var(--ink); }
+  .ab-gran-name small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; line-height: 1.45; color: var(--faint); }
+  .ab-gran-col { display: flex; flex-direction: column; gap: 5px; }
+  .ab-gran-col-label { display: none; font-size: 11px; font-weight: 700; line-height: 1.4; color: var(--faint); }
+  .ab-option { display: flex; align-items: center; gap: 8px; font-size: 12.5px; line-height: 1.4; color: var(--text); cursor: pointer; }
+  .ab-option input { width: 15px; height: 15px; margin: 0; flex: none; accent-color: var(--orange); }
+  .ab-option:has(input:checked) { color: var(--ink); font-weight: 700; }
+
+  /* ---------------------------------------------------------- preview */
+  .ab-preview-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px 28px;
+    padding: 24px 40px 22px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .ab-preview-title { margin: 0; font-family: var(--serif); font-size: 32px; font-weight: 400; line-height: 1.1; color: var(--ink); }
+  .ab-preview-sub { margin: 8px 0 0; max-width: 72ch; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+  .ab-preview-bar .btn { display: inline-flex; align-items: center; gap: 8px; }
+  .ab-preview-body { max-width: 860px; margin: 0 auto; padding: 32px 32px 84px; }
+  .ab-preview-body .report-page { margin: 0; }
+
+  /* ====================================================================
+     PANEL A — SAFE · THE INDEX
+     The shipped light rail, refined: white identity block, grey list,
+     group labels, active row on white with a hairline.
+     ==================================================================== */
+  .abp-index { width: 100%; background: var(--grey-50); border-right: 1px solid var(--line); }
+  .abp-index-head { padding: 20px 22px 18px; background: var(--white); border-bottom: 1px solid var(--line-strong); }
+  .abp-title { margin: 10px 0 0; font-family: var(--serif); font-size: 21px; font-weight: 400; line-height: 1.15; color: var(--ink); }
+  .abp-status { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .abp-status .dot { width: 8px; height: 8px; background: var(--orange); flex: none; }
+  .abp-body { flex: 1 1 auto; padding: 14px 12px 28px; }
+  .abp-group { display: block; margin: 16px 10px 6px; font-size: 11px; font-weight: 700; line-height: 1.4; color: var(--muted); }
+  .abp-group:first-child { margin-top: 2px; }
+  .abp-link {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    border: 1px solid transparent;
+    font-size: 13.5px;
+    line-height: 1.4;
+    color: var(--text);
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+  }
+  .abp-link:hover { background: var(--white); border-color: var(--line); color: var(--ink); }
+  .abp-link[aria-current="page"] { background: var(--white); border-color: var(--line-strong); color: var(--ink); font-weight: 700; }
+  .abp-meta { font-size: 11px; font-weight: 400; line-height: 1.4; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .abp-meta.is-blocked { color: var(--orange-deep); }
+  .abp-index-foot { padding: 14px 22px 18px; border-top: 1px solid var(--line); font-size: 11.5px; line-height: 1.5; color: var(--faint); }
+
+  /* ====================================================================
+     PANEL B — BOLD · THE SPINE
+     A calibrated ink rail: each section is a tick on one vertical line,
+     with a serif number, a state square and an orange current marker.
+     ==================================================================== */
+  .abp-spine { width: 100%; background: var(--ink); border-right: 1px solid var(--ink); color: var(--white); }
+  .abp-spine-head { padding: 20px 20px 18px; border-bottom: 2px solid var(--orange); }
+  .abp-spine-head .ab-back { color: rgba(255, 255, 255, 0.72); }
+  .abp-spine-head .ab-back:hover { color: var(--white); }
+  .abp-spine-title { margin: 9px 0 0; font-family: var(--serif); font-size: 21px; font-weight: 400; line-height: 1.15; color: var(--white); }
+  .abp-spine-status { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; line-height: 1.4; color: rgba(255, 255, 255, 0.68); }
+  .abp-spine-status .dot { width: 8px; height: 8px; background: var(--orange); flex: none; }
+  .abp-spine-body { position: relative; flex: 1 1 auto; padding: 10px 0 20px; }
+  .abp-spine-body::before {
+    content: "";
+    position: absolute;
+    top: 16px;
+    bottom: 20px;
+    left: 31px;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.2);
+  }
+  .abp-spine-link {
+    position: relative;
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: start;
+    padding: 11px 18px 11px 20px;
+    color: rgba(255, 255, 255, 0.72);
+    transition: background-color 150ms var(--ease), color 150ms var(--ease);
+  }
+  .abp-spine-link:hover { background: rgba(255, 255, 255, 0.06); color: var(--white); }
+  .abp-spine-link[aria-current="page"] { background: rgba(255, 255, 255, 0.1); color: var(--white); }
+  .abp-spine-marker { position: relative; height: 100%; min-height: 26px; }
+  .abp-spine-marker::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    width: 9px;
+    height: 9px;
+    margin-left: -4px;
+    background: var(--white);
+  }
+  .abp-spine-link.is-open .abp-spine-marker::before { background: transparent; border: 1px solid rgba(255, 255, 255, 0.45); }
+  .abp-spine-link[aria-current="page"] .abp-spine-marker::before { background: var(--orange); border: 0; }
+  .abp-spine-content { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: baseline; }
+  .abp-spine-num { font-family: var(--serif); font-size: 20px; font-weight: 400; line-height: 1; color: rgba(255, 255, 255, 0.55); font-variant-numeric: tabular-nums; }
+  .abp-spine-link[aria-current="page"] .abp-spine-num { color: var(--orange); }
+  .abp-spine-label { font-size: 13.5px; line-height: 1.4; color: inherit; }
+  .abp-spine-link[aria-current="page"] .abp-spine-label { font-weight: 700; }
+  .abp-spine-meta { grid-column: 2; font-size: 11px; line-height: 1.4; color: rgba(255, 255, 255, 0.58); font-variant-numeric: tabular-nums; }
+  .abp-spine-meta.is-blocked { color: rgba(255, 151, 105, 0.9); }
+  .abp-spine-foot { padding: 16px 20px 20px; border-top: 1px solid rgba(255, 255, 255, 0.16); font-size: 11.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.62); }
+  .abp-spine-foot b { color: var(--white); font-weight: 700; }
+  .abp-progress { display: block; height: 2px; margin-top: 9px; background: rgba(255, 255, 255, 0.2); }
+  .abp-progress span { display: block; height: 2px; background: var(--orange); }
+
+  /* ====================================================================
+     PANEL C — BOLD · THE DOSSIER
+     The builder as the front matter of the assessment document: a black
+     masthead, the name at display scale, then printed contents entries
+     with dot leaders, descriptors and state.
+     ==================================================================== */
+  .abp-dossier { width: 100%; background: var(--white); border-right: 1px solid var(--line-strong); }
+  .abp-dossier-masthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 24px;
+    background: var(--ink);
+    color: var(--white);
+  }
+  .abp-dossier-masthead .ab-back { color: rgba(255, 255, 255, 0.72); }
+  .abp-dossier-masthead .ab-back:hover { color: var(--white); }
+  .abp-dossier-mark { font-size: 11.5px; line-height: 1.4; color: rgba(255, 255, 255, 0.62); }
+  .abp-dossier-draft { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; line-height: 1.4; color: var(--white); }
+  .abp-dossier-draft .dot { width: 7px; height: 7px; background: var(--orange); flex: none; }
+  .abp-dossier-head { padding: 22px 26px 18px; border-bottom: 2px solid var(--ink); }
+  .abp-dossier-title { margin: 0; font-family: var(--serif); font-size: 32px; font-weight: 400; line-height: 1.06; color: var(--ink); }
+  .abp-dossier-status { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .abp-dossier-status .dot { width: 8px; height: 8px; background: var(--orange); flex: none; }
+  .abp-dossier-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 11.5px; line-height: 1.5; color: var(--faint); }
+  .abp-dossier-facts b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .abp-dossier-body { flex: 1 1 auto; padding: 16px 26px 28px; }
+  .abp-dossier-label { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 700; line-height: 1.4; color: var(--faint); }
+  .abp-dossier-group { display: block; margin: 14px 0 2px; font-size: 10.5px; font-weight: 700; line-height: 1.4; color: var(--faint); }
+  .abp-dossier-group:first-of-type { margin-top: 6px; }
+  .abp-dossier-link {
+    display: grid;
+    grid-template-columns: 9px minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: start;
+    margin: 0 -26px;
+    padding: 10px 26px;
+    border-bottom: 1px solid var(--line);
+    color: var(--text);
+    transition: background-color 150ms var(--ease);
+  }
+  .abp-dossier-link:hover { background: var(--grey-50); }
+  .abp-dossier-link[aria-current="page"] { background: var(--orange-wash); border-bottom-color: var(--orange-tint); }
+  .abp-dossier-bullet { width: 7px; height: 7px; margin-top: 8px; background: transparent; border: 1px solid var(--line-strong); }
+  .abp-dossier-link[aria-current="page"] .abp-dossier-bullet { background: var(--orange); border-color: var(--orange); }
+  .abp-dossier-row { display: flex; align-items: baseline; gap: 9px; }
+  .abp-dossier-chapter { font-family: var(--serif); font-size: 19px; font-weight: 400; line-height: 1.2; color: var(--ink); white-space: nowrap; }
+  .abp-dossier-link[aria-current="page"] .abp-dossier-chapter { font-weight: 700; }
+  .abp-dossier-link[aria-current="page"] .abp-dossier-meta { color: var(--muted); }
+  .abp-dossier-leader { flex: 1 1 auto; min-width: 10px; border-bottom: 1px dotted var(--line-strong); transform: translateY(-4px); }
+  .abp-dossier-meta { font-size: 11px; line-height: 1.4; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .abp-dossier-meta.is-blocked { color: var(--orange-deep); }
+  .abp-dossier-desc { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+  .abp-dossier-foot { padding: 14px 26px 18px; border-top: 1px solid var(--line); font-size: 11.5px; line-height: 1.5; color: var(--faint); }
+
+  /* ------------------------------------------------------- responsive */
+  @media (max-width: 1080px) {
+    .ab-shell { display: block; }
+    .ab-panel {
+      position: static;
+      min-height: 0;
+      border-right: 0;
+      border-bottom: 1px solid var(--line-strong);
+    }
+    .ab-main { padding: 26px 28px 64px; }
+    .abp-body,
+    .abp-spine-body,
+    .abp-dossier-body {
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+      overflow-x: auto;
+      padding: 10px 12px;
+      scrollbar-width: none;
+    }
+    .abp-body::-webkit-scrollbar,
+    .abp-spine-body::-webkit-scrollbar,
+    .abp-dossier-body::-webkit-scrollbar { display: none; }
+    .abp-group,
+    .abp-dossier-label,
+    .abp-dossier-group,
+    .abp-dossier-desc,
+    .abp-dossier-leader,
+    .abp-spine-meta,
+    .abp-spine-foot,
+    .abp-index-foot,
+    .abp-dossier-foot { display: none; }
+    .abp-link,
+    .abp-spine-link,
+    .abp-dossier-link {
+      display: inline-flex;
+      align-items: center;
+      flex: none;
+      margin: 0;
+      border: 1px solid transparent;
+      padding: 8px 12px;
+      white-space: nowrap;
+    }
+    .abp-link[aria-current="page"],
+    .abp-spine-link[aria-current="page"],
+    .abp-dossier-link[aria-current="page"] { border-color: var(--line-strong); }
+    .abp-spine-body::before { display: none; }
+    .abp-spine-link { display: inline-flex; gap: 8px; color: rgba(255,255,255,.72); }
+    .abp-spine-marker { min-height: 0; width: 9px; }
+    .abp-spine-marker::before { position: static; display: block; margin: 0; }
+    .abp-spine-content { display: inline-flex; align-items: baseline; gap: 7px; }
+    .abp-spine-link[aria-current="page"] { border-color: rgba(255,255,255,.28); }
+    .abp-index-head,
+    .abp-spine-head,
+    .abp-dossier-head { padding: 14px 16px 12px; }
+    .abp-title,
+    .abp-spine-title { margin-top: 6px; font-size: 18px; }
+    .abp-dossier-masthead { padding: 10px 16px; }
+    .abp-dossier-title { font-size: 22px; }
+    .abp-dossier-facts { display: none; }
+    .abp-dossier-body { padding: 8px 12px; }
+    .abp-dossier-chapter { font-size: 14px; white-space: nowrap; }
+    .abp-dossier-link { display: inline-flex; gap: 8px; align-items: center; }
+    .abp-dossier-row { display: inline-flex; }
+    .abp-dossier-bullet { margin-top: 0; }
+  }
+  @media (max-width: 720px) {
+    .ab-bar { flex-wrap: wrap; gap: 6px 12px; padding: 10px 16px; }
+    .ab-bar-title { font-size: 18px; max-width: 100%; }
+    .ab-bar-div, .ab-bar-status { display: none; }
+    .ab-bar-actions { width: 100%; margin-left: 0; justify-content: flex-end; }
+    .ab-bar-hint { margin-right: auto; }
+    .ab-bar-actions .btn { height: 38px; padding: 0 14px; }
+    .ab-main { padding: 22px 18px 56px; }
+    .ab-page-head { flex-direction: column; gap: 14px; }
+    .ab-page-title { font-size: 28px; }
+    .ab-page-actions { padding-top: 0; }
+    .ab-summary-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 3px; }
+    .ab-summary-key { grid-column: 1; }
+    .ab-summary-row .btn-link { grid-column: 2; grid-row: 1; }
+    .ab-summary-value { grid-column: 1; }
+    .ab-summary-state { grid-column: 1; }
+    .ab-question { grid-template-columns: 18px minmax(0, 1fr); row-gap: 4px; }
+    .ab-q-index { display: none; }
+    .ab-q-state { grid-column: 2; text-align: left; }
+    .ab-x-head { display: none; }
+    .ab-x-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding: 12px 0; }
+    .ab-x-row > :nth-child(2) { grid-column: 1; grid-row: 2; }
+    .ab-x-row > :nth-child(3) { grid-column: 1; grid-row: 3; }
+    .ab-x-state { grid-column: 2; grid-row: 1; }
+    .ab-field-row { grid-template-columns: 1fr; }
+    .ab-gran-head { display: none; }
+    .ab-gran-row { grid-template-columns: 1fr; gap: 10px; }
+    .ab-gran-col-label { display: block; }
+    .ab-file-block { flex-direction: column; }
+    .abp-body,
+    .abp-spine-body,
+    .abp-dossier-body {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      overflow: visible;
+      padding: 8px 12px 10px;
+    }
+    .abp-link,
+    .abp-spine-link,
+    .abp-dossier-link { width: 100%; white-space: normal; font-size: 12.5px; }
+    .abp-spine-link,
+    .abp-dossier-link { padding: 8px 10px; }
+    .abp-dossier-chapter { font-size: 14px; }
+    .abp-meta { font-size: 10.5px; }
+    .ab-preview-bar { padding: 20px 18px; }
+    .ab-preview-title { font-size: 26px; }
+    .ab-preview-body { padding: 22px 14px 64px; }
+  }
+</style>
+</head>
+<body class="review">
+<div class="review-bar">
+  <span class="review-ticket">T-R1-242</span>
+  <span class="review-title">Assessment builder — section pages</span>
+  <span class="review-kind">Proposal · interaction rework and left-panel directions</span>
+  <span class="review-hint" id="review-hint">Publish · Safe · The Index</span>
+</div>
+<div class="design-variants" id="design-variants"></div>
+<div class="review-stage"><div id="root"></div></div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const PANELS = ["index", "spine", "dossier"];
+const PANEL_LABELS = { index: "Safe · The Index (recommended)", spine: "Bold · The Spine", dossier: "Bold · The Dossier" };
+const PANEL_NAMES = { index: "The Index", spine: "The Spine", dossier: "The Dossier" };
+
+const SECTIONS = [
+  {
+    id: "publish", label: "Publish", group: "Overview", meta: "Not ready", blocked: true,
+    lede: "Publishing freezes the Questions and their order, the Examinee snapshot, the Attempt policy and the report granularity. Review each section, then publish from here or from the bar above.",
+    descriptor: "Readiness and publish",
+  },
+  {
+    id: "details", label: "Details", group: "Setup", meta: "Set",
+    lede: "The assessment name and description. Questions, Examinees, the Attempt policy and the report are configured in the sections after this one.",
+    descriptor: "Name and description",
+  },
+  {
+    id: "questions", label: "Questions", group: "Setup", meta: "3",
+    lede: "The Examinee answers these in order. Only Ready Questions can be published.",
+    descriptor: "Order and readiness",
+  },
+  {
+    id: "examinees", label: "Examinees", group: "Delivery", meta: "43",
+    lede: "Functions include everyone at publish; named Examinees are added on top. The list is snapshotted when the Assessment is published.",
+    descriptor: "Functions and named people",
+  },
+  {
+    id: "policy", label: "Attempt policy", group: "Delivery", meta: "Set",
+    lede: "One policy applies to every Question in this Assessment.",
+    descriptor: "One shared policy",
+  },
+  {
+    id: "granularity", label: "Report granularity", group: "Delivery", meta: "Custom",
+    lede: "What the Examinee sees in their report. The admin view always shows every level; preview the Examinee report before publishing.",
+    descriptor: "What the report shows",
+  },
+];
+
+const QUESTIONS = [
+  { title: "JSON incident extraction prompt", type: "Multiple choice · single-select", fn: "IT", ready: true },
+  { title: "Vendor invoice discrepancy audit", type: "Single prompt", fn: "Business", ready: true },
+  { title: "Prioritisation of engineering fixes supported by evidence", type: "Conversation", fn: "Business", ready: false, reason: "Needs revalidation — the configured material changed" },
+];
+
+const EXAMINEES = [
+  { name: "Liam Haddad", title: "Customer operations lead", fn: "Business", email: "liam.haddad@example.com", state: "Included" },
+  { name: "Kelko Duarte", title: "Customer operations specialist", fn: "Business", email: "kelko.duarte@example.com", state: "Included" },
+  { name: "Maya Singh", title: "Customer support manager", fn: "Business", email: "maya.singh@example.com", state: "Included" },
+  { name: "Noah Fischer", title: "Billing operations analyst", fn: "Business", email: "noah.fischer@example.com", state: "Included" },
+  { name: "Sam Okafor", title: "Platform engineer", fn: "IT", email: "sam.okafor@example.com", state: "Included" },
+  { name: "Priya Anand", title: "Assessment admin", fn: "IT", email: "priya.anand@example.com", state: "Added by name" },
+];
+
+const GRANULARITY = [
+  { area: "Score", note: "The measured result", levels: ["Overall score", "Scores by dimension", "Scores by rubric field"], assessment: "Overall score", question: "Scores by dimension" },
+  { area: "Assessor", note: "Why the score is what it is", levels: ["Rationale", "Scoring criteria", "Assessor instructions"], assessment: "Rationale", question: "Rationale" },
+  { area: "Tips", note: "What to do differently", levels: ["No tips", "Overall tip", "Tips per dimension", "Tips per field"], assessment: "Overall tip", question: "Tips per field" },
+  { area: "Courses", note: "Where to learn it", levels: ["No courses", "Course per rubric field", "One overall course"], assessment: "No courses", question: "No courses" },
+  { area: "Peer performance", note: "How the cohort compares", levels: ["No comparison", "Overall", "Per dimension", "Per field"], assessment: "Overall", question: "Overall" },
+];
+
+const draft = {
+  name: "Q2 prompting foundations",
+  description: "A short check of prompt foundations for the customer operations team.",
+  maxAttempts: "2",
+  aggregation: "Highest score",
+  questions: QUESTIONS.map(function (q) { return Object.assign({}, q); }),
+  examinees: EXAMINEES.map(function (e) { return Object.assign({}, e); }),
+  examineeSearch: "",
+  granularity: {},
+};
+GRANULARITY.forEach(function (area) {
+  draft.granularity[area.area] = { assessment: area.assessment, question: area.question };
+});
+
+let panel = PANELS.indexOf(params.get("panel")) >= 0 ? params.get("panel") : "index";
+let view = params.get("view") === "preview" ? "preview" : "builder";
+
+function resolveSection(id) {
+  return SECTIONS.some(function (section) { return section.id === id; }) ? id : "publish";
+}
+let section = resolveSection(params.get("section") || location.hash.replace(/^#/, "") || "publish");
+
+function esc(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function icon(name, cls) {
+  return '<span data-icon="' + name + '" data-icon-class="' + (cls || "ri") + '"></span>';
+}
+function appHeader() {
+  return '<div data-app-header data-active="assessments" data-nav="assessments"></div>';
+}
+const FULL = { examinees: 43, business: 41, it: 2 };
+function totalExaminees() { return FULL.examinees; }
+function metaText(section) {
+  if (section.id === "examinees") return String(totalExaminees());
+  if (section.id === "questions") return String(draft.questions.length);
+  return section.meta;
+}
+function firstOfGroup(group) {
+  return SECTIONS.find(function (item) { return item.group === group; }).id;
+}
+
+/* ------------------------------------------------------------- builder bar */
+function builderBar() {
+  return '<div class="ab-bar" id="ab-bar">' +
+    '<div class="ab-bar-start">' +
+      '<a class="ab-back" href="../../../round-1/242-assignment-spike/surface.html?view=list&nav=light&chrome=0&controls=0">' + icon("chevronLeft") + 'Assessments</a>' +
+      '<span class="ab-bar-div" aria-hidden="true"></span>' +
+      '<h1 class="ab-bar-title" id="ab-bar-title">New assessment</h1>' +
+      '<span class="ab-bar-status"><span class="dot" aria-hidden="true"></span>Draft · not visible to Examinees</span>' +
+    '</div>' +
+    '<div class="ab-bar-actions">' +
+      '<span class="ab-bar-hint" id="ab-save-hint" role="status" aria-live="polite"></span>' +
+      '<span class="status status-blocked">1 Question not ready</span>' +
+      '<button class="btn btn-secondary" type="button" data-save>Save draft</button>' +
+      '<button class="btn btn-primary" type="button" disabled title="Resolve the not-ready Question before publishing">Publish</button>' +
+    '</div>' +
+  '</div>';
+}
+
+/* ----------------------------------------------------------- panel A: index */
+function panelIndex() {
+  const list = SECTIONS.map(function (item) {
+    const group = item.id === firstOfGroup(item.group)
+      ? '<span class="abp-group">' + esc(item.group) + '</span>' : "";
+    const current = item.id === section ? ' aria-current="page"' : "";
+    const meta = item.blocked ? ' class="abp-meta is-blocked"' : ' class="abp-meta"';
+    return group + '<a class="abp-link" href="#' + item.id + '" data-section="' + item.id + '"' + current + '>' +
+      '<span>' + esc(item.label) + '</span><span' + meta + '>' + esc(metaText(item)) + '</span></a>';
+  }).join("");
+  return '<aside class="ab-panel abp-index" aria-label="Builder sections">' +
+    '<div class="abp-index-head">' +
+      '<h2 class="abp-title">' + esc(draft.name) + '</h2>' +
+      '<div class="abp-status"><span class="dot" aria-hidden="true"></span>Draft · not visible to Examinees</div>' +
+    '</div>' +
+    '<nav class="abp-body" aria-label="Sections">' + list + '</nav>' +
+    '<div class="abp-index-foot">One section at a time. Publish stays in the bar above.</div>' +
+  '</aside>';
+}
+
+/* ----------------------------------------------------------- panel B: spine */
+function panelSpine() {
+  const list = SECTIONS.map(function (item, index) {
+    const current = item.id === section ? ' aria-current="page"' : "";
+    const open = item.blocked ? " is-open" : "";
+    const meta = item.blocked ? ' class="abp-spine-meta is-blocked"' : ' class="abp-spine-meta"';
+    return '<a class="abp-spine-link' + open + '" href="#' + item.id + '" data-section="' + item.id + '"' + current + '>' +
+      '<span class="abp-spine-marker" aria-hidden="true"></span>' +
+      '<span class="abp-spine-content">' +
+        '<span class="abp-spine-num">' + String(index + 1).padStart(2, "0") + '</span>' +
+        '<span class="abp-spine-label">' + esc(item.label) + '</span>' +
+        '<span' + meta + '>' + esc(metaText(item)) + '</span>' +
+      '</span>' +
+    '</a>';
+  }).join("");
+  return '<aside class="ab-panel abp-spine" aria-label="Builder sections">' +
+    '<div class="abp-spine-head">' +
+      '<h2 class="abp-spine-title">' + esc(draft.name) + '</h2>' +
+      '<div class="abp-spine-status"><span class="dot" aria-hidden="true"></span>Draft · not visible to Examinees</div>' +
+    '</div>' +
+    '<nav class="abp-spine-body" aria-label="Sections">' + list + '</nav>' +
+    '<div class="abp-spine-foot">' +
+      '<b>2 of 3</b> Questions ready' +
+      '<span class="abp-progress" role="img" aria-label="2 of 3 Questions ready"><span style="width:66.66%"></span></span>' +
+    '</div>' +
+  '</aside>';
+}
+
+/* --------------------------------------------------------- panel C: dossier */
+function panelDossier() {
+  const list = SECTIONS.map(function (item) {
+    const group = item.id === firstOfGroup(item.group)
+      ? '<span class="abp-dossier-group">' + esc(item.group) + '</span>' : "";
+    const current = item.id === section ? ' aria-current="page"' : "";
+    const meta = item.blocked ? ' class="abp-dossier-meta is-blocked"' : ' class="abp-dossier-meta"';
+    return group + '<a class="abp-dossier-link" href="#' + item.id + '" data-section="' + item.id + '"' + current + '>' +
+      '<span class="abp-dossier-bullet" aria-hidden="true"></span>' +
+      '<span class="abp-dossier-text">' +
+        '<span class="abp-dossier-row">' +
+          '<span class="abp-dossier-chapter">' + esc(item.label) + '</span>' +
+          '<span class="abp-dossier-leader" aria-hidden="true"></span>' +
+          '<span' + meta + '>' + esc(metaText(item)) + '</span>' +
+        '</span>' +
+        '<span class="abp-dossier-desc">' + esc(item.descriptor) + '</span>' +
+      '</span>' +
+    '</a>';
+  }).join("");
+  return '<aside class="ab-panel abp-dossier" aria-label="Builder sections">' +
+    '<div class="abp-dossier-masthead">' +
+      '<span class="abp-dossier-mark">Assessment builder</span>' +
+      '<span class="abp-dossier-draft"><span class="dot" aria-hidden="true"></span>Draft</span>' +
+    '</div>' +
+    '<div class="abp-dossier-head">' +
+      '<h2 class="abp-dossier-title">' + esc(draft.name) + '</h2>' +
+      '<div class="abp-dossier-facts"><span><b>3</b> Questions</span><span><b>43</b> Examinees</span><span><b>2</b> attempts</span></div>' +
+    '</div>' +
+    '<nav class="abp-dossier-body" aria-label="Sections">' +
+      '<span class="abp-dossier-label">Contents</span>' + list +
+    '</nav>' +
+    '<div class="abp-dossier-foot">Publishing freezes every section at once.</div>' +
+  '</aside>';
+}
+
+function panelMarkup() {
+  if (panel === "spine") return panelSpine();
+  if (panel === "dossier") return panelDossier();
+  return panelIndex();
+}
+
+/* ------------------------------------------------------------ section pages */
+function pageActions() {
+  if (section === "questions") return '<button class="btn btn-secondary btn-sm" type="button" data-add-question>Add question</button>';
+  if (section === "examinees") return '<button class="btn btn-secondary btn-sm" type="button" data-add-examinee>Add examinee</button>';
+  if (section === "granularity") return '<button class="btn btn-secondary btn-sm" type="button" data-preview>Preview report</button>';
+  return "";
+}
+function pageHead() {
+  const item = SECTIONS.find(function (entry) { return entry.id === section; });
+  const actions = pageActions();
+  return '<header class="ab-page-head">' +
+    '<div>' +
+      '<h2 class="ab-page-title" id="ab-page-title" tabindex="-1">' + esc(item.label) + '</h2>' +
+      '<p class="ab-page-lede">' + esc(item.lede) + '</p>' +
+    '</div>' +
+    (actions ? '<div class="ab-page-actions">' + actions + '</div>' : "") +
+  '</header>';
+}
+function sectionLink(id, label) {
+  return '<button class="btn-link" type="button" data-section="' + id + '">' + esc(label) + '</button>';
+}
+function publishBody() {
+  const notReady = draft.questions.filter(function (question) { return !question.ready; });
+  const ready = draft.questions.length - notReady.length;
+  return '<div class="ab-summary">' +
+    '<div class="ab-summary-row"><span class="ab-summary-key">Details</span><span class="ab-summary-value">' + esc(draft.name) + '</span><span class="ab-summary-state">Set</span>' + sectionLink("details", "Edit") + '</div>' +
+    '<div class="ab-summary-row"><span class="ab-summary-key">Questions</span><span class="ab-summary-value">' + draft.questions.length + ' Questions · ' + ready + ' ready' + (notReady.length ? ', ' + notReady.length + ' not ready' : '') + '</span><span class="ab-summary-state">' + (notReady.length ? "Not ready" : "Ready") + '</span>' + sectionLink("questions", "Review") + '</div>' +
+    '<div class="ab-summary-row"><span class="ab-summary-key">Examinees</span><span class="ab-summary-value">' + FULL.examinees + ' Examinees · ' + FULL.business + ' Business · ' + FULL.it + ' IT' + '</span><span class="ab-summary-state">Included</span>' + sectionLink("examinees", "Review") + '</div>' +
+    '<div class="ab-summary-row"><span class="ab-summary-key">Attempt policy</span><span class="ab-summary-value">' + esc(draft.maxAttempts) + ' attempts · ' + esc(draft.aggregation) + '</span><span class="ab-summary-state">Set</span>' + sectionLink("policy", "Edit") + '</div>' +
+    '<div class="ab-summary-row"><span class="ab-summary-key">Report granularity</span><span class="ab-summary-value">Assessment and Question reports customised</span><span class="ab-summary-state">Custom</span>' + sectionLink("granularity", "Review") + '</div>' +
+  '</div>' +
+  (notReady.length
+    ? '<div class="ab-callout">' +
+        '<div class="ab-callout-title"><span class="status status-blocked">Not ready to publish</span></div>' +
+        '<p>' + esc(notReady[0].title) + ' is not ready — ' + esc(notReady[0].reason) + '. Resolve it before publishing.</p>' +
+        sectionLink("questions", "Review Questions") +
+      '</div>'
+    : '<div class="ab-callout"><div class="ab-callout-title"><span class="status status-ready">Ready to publish</span></div><p>Publishing creates the Examinee snapshot and locks the Builder.</p></div>') +
+  '<p class="ab-note">Publishing creates the Examinee snapshot and locks the Question order, Attempt policy and report granularity. To change any of them afterwards, publish a new Draft.</p>';
+}
+function detailsBody() {
+  return '<div class="ab-form">' +
+    '<div class="field"><label class="label" for="ab-name">Name</label>' +
+      '<input class="input" id="ab-name" data-draft="name" value="' + esc(draft.name) + '" /></div>' +
+    '<div class="field"><label class="label" for="ab-description">Description (Optional)</label>' +
+      '<textarea class="textarea" id="ab-description" data-draft="description" style="min-height:76px">' + esc(draft.description) + '</textarea></div>' +
+  '</div>' +
+  '<div class="ab-file-block">' +
+    '<div><h3>Assessment file</h3><p>The file carries the Assessment content and the report-granularity settings. Delivery data stays with the Assessment.</p></div>' +
+    '<div class="ab-file-actions"><button class="btn btn-secondary" type="button">Import assessment</button><button class="btn btn-secondary" type="button">Export assessment</button></div>' +
+  '</div>';
+}
+function questionsBody() {
+  const rows = draft.questions.map(function (question, index) {
+    return '<div class="ab-question">' +
+      '<span class="ab-grip" role="button" tabindex="0" aria-label="Drag to reorder ' + esc(question.title) + '">' + icon("grip") + '</span>' +
+      '<span class="ab-q-index">' + (index + 1) + '</span>' +
+      '<div><div class="ab-q-title">' + esc(question.title) + '</div><div class="ab-q-sub">' + esc(question.type) + ' · ' + esc(question.fn) + (question.ready ? "" : ' · <span class="not-ready">' + esc(question.reason) + '</span>') + '</div></div>' +
+      '<span class="ab-q-state">' + (question.ready ? "Ready" : '<span class="not-ready">Not ready</span>') + '</span>' +
+    '</div>';
+  }).join("");
+  return '<div class="ab-questions">' + rows + '</div>' +
+    '<p class="ab-note">Drag to reorder. Only Ready Questions can be published — a Question is Ready when its configuration has a settled execution certificate.</p>';
+}
+function examineeRow(examinee) {
+  const haystack = [examinee.name, examinee.title, examinee.fn, examinee.email, examinee.state].join(" ").toLowerCase();
+  return '<div class="ab-x-row" role="row" data-search="' + esc(haystack) + '">' +
+    '<div role="cell"><div class="ab-x-name">' + esc(examinee.name) + '</div><div class="ab-x-sub">' + esc(examinee.title) + '</div></div>' +
+    '<span class="ab-x-meta" role="cell">' + esc(examinee.fn) + '</span>' +
+    '<span class="ab-x-meta" role="cell">' + esc(examinee.email) + '</span>' +
+    '<span class="ab-x-state" role="cell">' + esc(examinee.state) + '</span>' +
+  '</div>';
+}
+function examineesBody() {
+  const rows = draft.examinees.map(examineeRow).join("");
+  return '<div class="ab-tools">' +
+    '<div class="field search"><label class="label" for="ab-examinee-search">Search</label>' +
+      '<input class="input" id="ab-examinee-search" data-examinee-search placeholder="Search Examinees" value="' + esc(draft.examineeSearch) + '" /></div>' +
+    '<div class="field"><label class="label" for="ab-function-filter">Function</label>' +
+      '<select class="select" id="ab-function-filter"><option>All Functions</option><option>Business</option><option>IT</option></select></div>' +
+    '<span class="spacer" aria-hidden="true"></span>' +
+    '<span class="count" id="ab-x-count">Showing ' + draft.examinees.length + ' of ' + totalExaminees() + '</span>' +
+  '</div>' +
+  '<div class="ab-table" role="table" aria-label="Examinees">' +
+    '<div class="ab-x-head" role="row"><span role="columnheader">Examinee</span><span role="columnheader">Function</span><span role="columnheader">Email</span><span role="columnheader" style="text-align:right">State</span></div>' +
+    '<div id="ab-x-rows" role="rowgroup">' + rows + '</div>' +
+    '<div class="ab-empty" id="ab-x-empty" hidden><p>No Examinees match “<span data-term></span>”.</p><button class="btn-link" type="button" data-clear-search>Clear search</button></div>' +
+  '</div>' +
+  '<div class="ab-x-foot"><span>' + FULL.business + ' Business · ' + FULL.it + ' IT · ' + FULL.examinees + ' total</span><button class="btn-link" type="button">Import Examinees</button></div>';
+}
+function policyBody() {
+  return '<div class="ab-field-row">' +
+    '<div class="field"><label class="label" for="ab-attempts">Maximum attempts</label>' +
+      '<input class="input" id="ab-attempts" inputmode="numeric" data-draft="maxAttempts" value="' + esc(draft.maxAttempts) + '" />' +
+      '<p class="helper">The most Attempts one Examinee may finish at any Question.</p></div>' +
+    '<div class="field"><label class="label" for="ab-aggregation">Final score resolves to</label>' +
+      '<select class="select" id="ab-aggregation" data-draft="aggregation">' +
+        ["Highest score", "First attempt", "Latest attempt", "Average score"].map(function (option) {
+          return '<option' + (option === draft.aggregation ? " selected" : "") + '>' + option + '</option>';
+        }).join("") +
+      '</select>' +
+      '<p class="helper">The Attempt that counts as each Question’s Final Score.</p></div>' +
+  '</div>' +
+  '<p class="ab-note">One policy applies to every Question. It is snapshotted onto every Attempt when the Assessment is published.</p>';
+}
+function granularityBody() {
+  const rows = GRANULARITY.map(function (area) {
+    const slug = area.area.toLowerCase().replace(/\s+/g, "-");
+    function options(scope, label) {
+      return '<div class="ab-gran-col"><span class="ab-gran-col-label">' + esc(label) + '</span>' +
+        area.levels.map(function (level) {
+          const checked = draft.granularity[area.area][scope] === level ? " checked" : "";
+          return '<label class="ab-option"><input type="radio" name="gran-' + slug + '-' + scope + '" value="' + esc(level) + '" data-gran-area="' + esc(area.area) + '" data-gran-scope="' + scope + '"' + checked + ' />' + esc(level) + '</label>';
+        }).join("") + '</div>';
+    }
+    return '<div class="ab-gran-row">' +
+      '<div class="ab-gran-name">' + esc(area.area) + '<small>' + esc(area.note) + '</small></div>' +
+      options("assessment", "Assessment report") +
+      options("question", "Question reports") +
+    '</div>';
+  }).join("");
+  return '<div class="ab-gran">' +
+    '<div class="ab-gran-head"><span>Report area</span><span>Assessment report</span><span>Question reports</span></div>' +
+    rows +
+  '</div>' +
+  '<p class="ab-note">The admin view always shows every level. The preview uses dummy data and reflects these levels.</p>';
+}
+function pageBody() {
+  if (section === "details") return detailsBody();
+  if (section === "questions") return questionsBody();
+  if (section === "examinees") return examineesBody();
+  if (section === "policy") return policyBody();
+  if (section === "granularity") return granularityBody();
+  return publishBody();
+}
+function pageFoot() {
+  const index = SECTIONS.findIndex(function (item) { return item.id === section; });
+  const previous = SECTIONS[index - 1];
+  const next = SECTIONS[index + 1];
+  const previousLink = previous
+    ? '<a class="ab-foot-link" href="#' + previous.id + '" data-section="' + previous.id + '"><span class="dir">Previous</span><b>' + esc(previous.label) + '</b></a>'
+    : '<span></span>';
+  const nextLink = next
+    ? '<a class="ab-foot-link" href="#' + next.id + '" data-section="' + next.id + '"><span class="dir">Next</span><b>' + esc(next.label) + '</b></a>'
+    : '<span></span>';
+  return '<nav class="ab-foot" aria-label="Section navigation">' + previousLink + nextLink + '</nav>';
+}
+
+/* ------------------------------------------------------------------- views */
+function builderView() {
+  return '<div class="capture-root app ab-app" id="capture-root">' +
+    appHeader() +
+    builderBar() +
+    '<div class="ab-shell">' +
+      panelMarkup() +
+      '<main class="ab-main"><div class="ab-page">' + pageHead() + '<div class="ab-page-body">' + pageBody() + '</div>' + pageFoot() + '</div></main>' +
+    '</div>' +
+  '</div>';
+}
+function previewView() {
+  return '<div class="capture-root app ab-app" id="capture-root">' +
+    appHeader() +
+    '<div class="ab-preview-bar">' +
+      '<div><h1 class="ab-preview-title">Assessment report preview</h1>' +
+        '<p class="ab-preview-sub">The report an Examinee sees after finishing the Assessment. The admin view is unchanged, and the levels chosen in Report granularity decide what appears here.</p></div>' +
+      '<button class="btn btn-secondary" type="button" data-back-to-builder>' + icon("chevronLeft") + 'Back to builder</button>' +
+    '</div>' +
+    '<div class="ab-preview-body">' +
+      '<article class="report-page">' +
+        '<div class="report-brand">AI Skill Scanner report</div>' +
+        '<h1 class="report-title">' + esc(draft.name) + '</h1>' +
+        '<p class="report-sub">AI Prompting Assessment · Finished 9 Dec 2026 · ' + draft.questions.length + ' Questions</p>' +
+        '<div class="report-score"><b>78</b><span>/ 100</span><span class="report-score-meta">Peer average 72 · +6 points above</span></div>' +
+        '<div class="report-block"><div class="report-block-label">Assessor’s rationale</div><p>The deliverable met four of the five required elements. The funded fix and its evidence were strong; the account message was missing the next step and the owner.</p></div>' +
+        '<div class="report-block"><div class="report-block-label">Prompting tip</div><p>Start every prompt with the outcome you need, then the constraints. The strongest conversations opened with the deliverable and the evidence that had to appear.</p></div>' +
+        '<div class="report-block"><div class="report-block-label">Score by dimension</div>' +
+          '<div class="report-dimensions">' +
+            '<div class="report-dimension"><span>Deliverable</span><b>34 / 45</b></div>' +
+            '<div class="report-dimension"><span>Conversation</span><b>36 / 45</b></div>' +
+            '<div class="report-dimension"><span>Token Efficiency</span><b>8 / 10</b></div>' +
+          '</div>' +
+        '</div>' +
+        '<p class="report-foot">This preview uses dummy data. The report granularity selected in the builder controls what appears here.</p>' +
+      '</article>' +
+    '</div>' +
+  '</div>';
+}
+
+/* -------------------------------------------------------------------- shell */
+function variants() {
+  if (params.get("controls") === "0") return;
+  const target = document.getElementById("design-variants");
+  if (!target) return;
+  const links = PANELS.map(function (id) {
+    return '<a href="?panel=' + id + '&section=' + section + '" aria-current="' + (panel === id) + '">' + PANEL_LABELS[id] + '</a>';
+  }).join("");
+  target.innerHTML = '<span class="dv-group"><span class="dv-label">Left panel</span>' + links + '</span>';
+}
+function updateHint() {
+  const hint = document.getElementById("review-hint");
+  if (!hint) return;
+  hint.textContent = view === "preview" ? "Preview · Assessment report" : SECTIONS.find(function (item) { return item.id === section; }).label + " · " + PANEL_LABELS[panel];
+}
+function measureBar() {
+  const bar = document.getElementById("ab-bar");
+  const reviewBar = document.querySelector(".review-bar");
+  const top = reviewBar && !reviewBar.hidden ? reviewBar.getBoundingClientRect().height : 0;
+  document.documentElement.style.setProperty("--ab-bar-top", top + "px");
+  document.documentElement.style.setProperty("--ab-bar-h", (bar ? bar.offsetHeight : 64) + "px");
+}
+function revealActiveSection() {
+  const scroller = document.querySelector(".abp-body, .abp-spine-body, .abp-dossier-body");
+  if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 1) return;
+  const active = scroller.querySelector('[aria-current="page"]');
+  if (!active) return;
+  scroller.scrollLeft = Math.max(0, active.offsetLeft - (scroller.clientWidth - active.offsetWidth) / 2);
+}
+function applyChrome() {
+  if (typeof window.__applyChrome === "function") window.__applyChrome();
+}
+function go(id) {
+  section = resolveSection(id);
+  view = "builder";
+  try { history.replaceState(null, "", "#" + section); } catch (error) { location.hash = section; }
+  render();
+  const title = document.getElementById("ab-page-title");
+  if (title && typeof title.focus === "function") title.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+function filterExaminees(term) {
+  const query = term.trim().toLowerCase();
+  const rows = Array.prototype.slice.call(document.querySelectorAll(".ab-x-row"));
+  let shown = 0;
+  rows.forEach(function (row) {
+    const match = !query || row.dataset.search.indexOf(query) >= 0;
+    row.hidden = !match;
+    if (match) shown += 1;
+  });
+  const count = document.getElementById("ab-x-count");
+  if (count) count.textContent = "Showing " + shown + " of " + totalExaminees();
+  const empty = document.getElementById("ab-x-empty");
+  if (empty) {
+    empty.hidden = shown !== 0;
+    const termNode = empty.querySelector("[data-term]");
+    if (termNode) termNode.textContent = term.trim();
+  }
+}
+function wire() {
+  Array.prototype.forEach.call(document.querySelectorAll("[data-section]"), function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      go(link.dataset.section);
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-draft]"), function (field) {
+    field.addEventListener("input", function () {
+      draft[field.dataset.draft] = field.value;
+      if (field.dataset.draft === "name") {
+        const panelTitle = document.querySelector(".abp-title, .abp-spine-title, .abp-dossier-title");
+        if (panelTitle) panelTitle.textContent = field.value;
+      }
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-gran-area]"), function (input) {
+    input.addEventListener("change", function () {
+      if (!input.checked) return;
+      draft.granularity[input.dataset.granArea][input.dataset.granScope] = input.value;
+    });
+  });
+  const save = document.querySelector("[data-save]");
+  if (save) save.addEventListener("click", function () {
+    const hint = document.getElementById("ab-save-hint");
+    if (!hint) return;
+    hint.textContent = "Saved just now";
+    hint.classList.add("is-saved");
+    window.setTimeout(function () {
+      if (!document.body.contains(hint)) return;
+      hint.textContent = "";
+      hint.classList.remove("is-saved");
+    }, 3200);
+  });
+  const addQuestion = document.querySelector("[data-add-question]");
+  if (addQuestion) addQuestion.addEventListener("click", function () {
+    draft.questions.push({ title: "New Question", type: "Choose a Question type", fn: "Unassigned", ready: false, reason: "Not configured yet" });
+    render();
+    const title = document.getElementById("ab-page-title");
+    if (title) title.focus({ preventScroll: true });
+  });
+  const addExaminee = document.querySelector("[data-add-examinee]");
+  if (addExaminee) addExaminee.addEventListener("click", function () {
+    draft.examinees.push({ name: "New examinee", title: "Add a person", fn: "Unassigned", email: "—", state: "Added by name" });
+    render();
+    const title = document.getElementById("ab-page-title");
+    if (title) title.focus({ preventScroll: true });
+  });
+  const search = document.querySelector("[data-examinee-search]");
+  if (search) {
+    search.addEventListener("input", function () {
+      draft.examineeSearch = search.value;
+      filterExaminees(search.value);
+    });
+    if (draft.examineeSearch) filterExaminees(draft.examineeSearch);
+  }
+  const clearSearch = document.querySelector("[data-clear-search]");
+  if (clearSearch) clearSearch.addEventListener("click", function () {
+    const input = document.querySelector("[data-examinee-search]");
+    if (input) input.value = "";
+    draft.examineeSearch = "";
+    filterExaminees("");
+    if (input) input.focus();
+  });
+  const preview = document.querySelector("[data-preview]");
+  if (preview) preview.addEventListener("click", function () {
+    view = "preview";
+    render();
+    window.scrollTo(0, 0);
+  });
+  const back = document.querySelector("[data-back-to-builder]");
+  if (back) back.addEventListener("click", function () {
+    view = "builder";
+    section = "granularity";
+    render();
+    window.scrollTo(0, 0);
+    const title = document.getElementById("ab-page-title");
+    if (title) title.focus({ preventScroll: true });
+  });
+}
+function render() {
+  document.getElementById("root").innerHTML = view === "preview" ? previewView() : builderView();
+  applyChrome();
+  measureBar();
+  variants();
+  updateHint();
+  wire();
+  revealActiveSection();
+}
+
+window.addEventListener("resize", function () { measureBar(); revealActiveSection(); });
+window.addEventListener("load", measureBar);
+window.setTimeout(measureBar, 60);
+render();
+</script>
+
+<script>window.__REVIEW_ASSET_BASE = "../../../round-1/assets/";</script>
+<script src="../../../round-1/assets/chrome.js"></script>
+<script src="../../../round-1/assets/review.js"></script>
+</body>
+</html>

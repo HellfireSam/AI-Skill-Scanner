@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T09:34:51.956Z",
+  "generatedAt": "2026-12-10T11:30:37.913Z",
   "tickets": [
     {
       "id": "T-R1-228",
@@ -55,15 +55,15 @@
         "assessments",
         "assessment-builder"
       ],
-      "summary": "Round-1 ticket #242. Assessment list and builder imported for continued review.",
-      "brief": "Assessments list with one separator, edit-icon actions and search; builder with light ruled sections, Publish at the top and compact examinee rows.",
+      "summary": "Builder reworked to one section page at a time; three left-panel directions proposed: Safe · The Index (recommended), Bold · The Spine and Bold · The Dossier.",
+      "brief": "Assessments list keeps one separator, edit-icon actions and search. New assessment builder: replace the one long scrolling page with one section page at a time (selecting Examinees shows only Examinees), keep the builder actions persistent, and propose one safe plus two bold left-panel designs.",
       "createdAt": "2026-12-10T09:30:02.000Z",
-      "updatedAt": "2026-12-10T09:30:02.000Z",
+      "updatedAt": "2026-12-10T09:47:43Z",
       "confirmedAt": null,
       "implementedAt": null,
       "proposalScreens": {
-        "assessments": "round-1/242-assignment-spike/surface.html?view=list&chrome=0&controls=0",
-        "assessment-builder": "round-1/242-assignment-spike/surface.html?view=builder&nav=light&chrome=0&controls=0"
+        "assessment-builder": "proposal/assessment-builder.html",
+        "assessments": "round-1/242-assignment-spike/surface.html?view=list&chrome=0&controls=0"
       },
       "url": "ticket.html?id=T-R1-242",
       "directory": "tickets/T-R1-242"
