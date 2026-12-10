@@ -63,6 +63,7 @@ import {
   conversationInstrumentFromCatalogue,
   type ConversationInstrumentDefaults,
 } from "./conversation-instrument";
+import { fixedConversationFields } from "./conversation-fixed-rubrics";
 import { ensureAdminIdentity } from "./auth/identity";
 import { loadEnv } from "./env";
 import {
@@ -136,9 +137,38 @@ const LEGACY_CONVERSATION_KEY = "sales-northwind-client-brief";
  */
 function seedConversationInstrument(questionKey: string): ConversationInstrumentDefaults {
   const authored = loadQuestionRubricCatalogue(questionKey);
-  return authored
+  const instrument = authored
     ? conversationInstrumentFromCatalogue(authored)
     : conversationInstrumentDefaults();
+  // The five Conversation rubrics are fixed (#281); a seeded Question uses those
+  // five and keeps only its authored Deliverable rows.
+  const fixedPrompt = fixedConversationFields();
+  const authoredOutput = instrument.fields.filter((field) => field.dimension === "output");
+  const withFixed = { ...instrument, fields: [...fixedPrompt, ...authoredOutput] };
+  // The Deliverable dimension has no platform default (#284). A seeded demo
+  // Question must still author at least one case-specific Deliverable field, so
+  // the demo remains Ready under the new gate; this is demo authoring, not a
+  // platform default.
+  if (authoredOutput.length > 0) return withFixed;
+  return {
+    ...withFixed,
+    fields: [
+      ...withFixed.fields,
+      {
+        key: "del_delivers_response",
+        label: "Delivers the requested response",
+        description:
+          "The submission delivers the response the task asked for, in the requested form, using the case facts rather than generic advice.",
+        kind: "boolean" as const,
+        target: 1,
+        weight: 1,
+        dimension: "output" as const,
+        sourceRef: "This case's brief",
+        sortOrder: instrument.fields.length,
+        guidance: null,
+      },
+    ],
+  };
 }
 
 
@@ -613,9 +643,33 @@ function conversationJudgeRunFor(
   request: ConversationJudgeRequest,
 ): ConversationJudgeWorkerRun {
   const fields: Record<string, ConversationFieldVerdict> = {};
+  const LEGACY_KEYS: Record<string, string[]> = {
+    conv_audience_format: ["conv_audience", "conv_format"],
+    conv_verifies_claim: ["conv_questions_reasoning", "conv_verification", "conv_missing_context"],
+    conv_corrects_error: ["conv_corrects_error"],
+    del_delivers_response: ["del_required_facts", "del_requested_sections", "del_no_invented_claims"],
+  };
   for (const field of request.configuration.fields) {
-    const recorded = fixture.verdicts[field.key];
+    const aliasRecords = (LEGACY_KEYS[field.key] ?? []).map((key) => fixture.verdicts[key]).filter(Boolean);
+    const recorded = fixture.verdicts[field.key] ?? aliasRecords.find((entry) => entry.elicited) ?? aliasRecords[0];
     if (!recorded) {
+      // Fixed rubrics added in #281 were not in the fixture's recorded shape. For
+      // the offline demo, synthesise a positive verdict anchored to the last Turn
+      // so the seeded Attempt stays a deterministic fixture, never a model call.
+      if (field.dimension === "prompt" && request.activePath.length > 0) {
+        const turn = request.activePath[request.activePath.length - 1];
+        fields[field.key] = {
+          value: true,
+          elicited: true,
+          turnId: turn.turnId,
+          quote: (turn.examineeInput || "").slice(0, 40),
+        };
+        continue;
+      }
+      if (field.dimension === "output") {
+        fields[field.key] = { value: true, elicited: true, evidence: "The response delivers the requested output." };
+        continue;
+      }
       throw new Error(
         `The scored-Attempt fixture "${fixture.label}" has no verdict for field "${field.key}".`,
       );

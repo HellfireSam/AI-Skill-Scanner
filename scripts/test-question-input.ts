@@ -116,23 +116,37 @@ const conversationFields = parseQuestionBody(
         elicitation: "conditional",
         sourceRef: "Anthropic's 4D Framework · Delegation #9",
       },
-      { label: "Delivers the requested structure", kind: "count_at_least", target: 3, dimension: "output" },
+      { label: "Delivers the requested structure", kind: "count_at_least", target: 3, dimension: "output", sourceRef: "This case's brief" },
     ],
   },
   conversationRecord,
 );
 assert(conversationFields.ok, "a Conversation rubric parses");
 if (conversationFields.ok) {
-  assert(conversationFields.value.fields.length === 2, "both Conversation fields are kept");
+  // Confirmed review ticket T-20261210-002 (#281): the five Conversation rubrics
+  // are fixed; the submitted prompt row is reduced to its guidance and the
+  // authored Deliverable row is kept.
   assert(
-    conversationFields.value.fields[0].sourceRef === "Anthropic's 4D Framework · Delegation #9",
-    "a supplied plain-word source reference is preserved (#166)",
+    conversationFields.value.fields.length === 6,
+    "the five fixed Conversation fields plus the authored Deliverable field are kept",
+  );
+  assert(
+    conversationFields.value.fields.slice(0, 5).every((field) => field.dimension === "prompt"),
+    "the five fixed prompt fields lead the instrument",
+  );
+  assert(
+    conversationFields.value.fields[0].key === "conv_goal_before_work" &&
+      conversationFields.value.fields[0].label === "Clarifies the goal before asking for work",
+    "the fixed title and key win over the submitted prompt row",
+  );
+  assert(
+    conversationFields.value.fields[5].sourceRef === "This case's brief",
+    "a supplied plain-word source reference is preserved on an authored Deliverable field (#166)",
   );
   assert(
     !("elicitation" in conversationFields.value.fields[0]),
     "a supplied Applies-to value is tolerated but never parsed into the field",
   );
-  assert(conversationFields.value.fields[1].sourceRef === null, "an omitted source reference stays null");
 }
 const legacyElicitation = parseQuestionBody(
   {
@@ -165,22 +179,23 @@ const zeroAtTarget = parseQuestionBody(
     type: "conversation",
     dimensionWeights: conversationWeights,
     fields: [
-      { key: "conv_defects", label: "States invented figures", description: "Count invented figures.", kind: "zero_at_target", target: 4, dimension: "prompt" },
+      { key: "del_defects", label: "States invented figures", description: "Count invented figures.", kind: "zero_at_target", target: 4, dimension: "output" },
     ],
   },
   conversationRecord,
 );
 assert(zeroAtTarget.ok, "a Zero at target rubric field parses on save");
 assert(
-  zeroAtTarget.ok && zeroAtTarget.value.fields[0].kind === "zero_at_target" && zeroAtTarget.value.fields[0].target === 4,
-  "the Zero at target rule and its Target Value survive parsing",
+  zeroAtTarget.ok &&
+    zeroAtTarget.value.fields.some((field) => field.key === "del_defects" && field.kind === "zero_at_target" && field.target === 4),
+  "the Zero at target rule and its Target Value survive parsing on a Deliverable field",
 );
 const zeroTargetRefused = parseQuestionBody(
   {
     type: "conversation",
     dimensionWeights: conversationWeights,
     fields: [
-      { key: "conv_defects", label: "States invented figures", description: "Count invented figures.", kind: "zero_at_target", target: 0, dimension: "prompt" },
+      { key: "del_defects", label: "States invented figures", description: "Count invented figures.", kind: "zero_at_target", target: 0, dimension: "output" },
     ],
   },
   conversationRecord,

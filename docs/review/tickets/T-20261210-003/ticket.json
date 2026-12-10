@@ -1,0 +1,34 @@
+{
+  "id": "T-20261210-003",
+  "title": "Three-column Conversation workspace — file-only brief, tabbed material viewer",
+  "status": "confirmed",
+  "target": "both",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "employee-session-conversation",
+    "admin-demo-conversation",
+    "admin-config-conversation-materials"
+  ],
+  "brief": "Redesign the Conversation session into three resizable columns: left brief (problem statement, expected output and materials as file rows only), centre tabbed read-only material viewer (CSV/XLSX grids, Markdown, text, images, PDF extracted text) and the right chatbot. Text materials are authored as real files. Review round 2 widens the brief, collapses to two columns when no material is open, makes tab reorder follow the pointer, replaces the file views with standard viewer chrome and turns chat actions into icons. The materials-as-files model is specified separately in docs/specs/materials-as-files.md.",
+  "summary": "Three-column Conversation session: file-only brief rail, tabbed material viewer, resizable columns; text materials authored as files. Round 5 removes two helper copy lines; TXT, MD, XLSX, CSV and image render, PDF is not rendered for now, the dragged tab takes focus and the two-column chat stays centred at 720px.",
+  "createdAt": "2026-12-10T11:45:00.000Z",
+  "updatedAt": "2026-12-10T19:09:30.254Z",
+  "confirmedAt": "2026-12-10T19:09:30.255Z",
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "employee-session-conversation": "proposal/session-workspace.html?mode=employee",
+      "admin-demo-conversation": "proposal/session-workspace.html?mode=preview",
+      "admin-config-conversation-materials": "proposal/material-authoring.html"
+    },
+    "nodes": {
+      "admin-config-conversation-materials": {
+        "label": "Question config · Conversation materials",
+        "group": "Admin · Question config",
+        "parent": "admin-config-conversation"
+      }
+    },
+    "groups": null
+  },
+  "notes": "Proposal screens: session-workspace.html (employee/preview modes; three columns, pointer-drag tabs, standard viewers, icon actions) and material-authoring.html (text-as-file authoring). Backend decisions: docs/specs/materials-as-files.md. See notes.md."
+}

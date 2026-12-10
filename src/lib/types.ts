@@ -455,6 +455,13 @@ export interface RubricField {
    * when unset.
    */
   sourceRef?: string | null;
+  /**
+   * Optional per-Question note the assessor receives with this rubric field
+   * (confirmed review ticket T-20261210-002). Empty/absent means the assessor sees
+   * only the locked description and the conversation. Included in the
+   * configuration fingerprint so an edit creates a new version.
+   */
+  guidance?: string | null;
   sortOrder: number;
 }
 

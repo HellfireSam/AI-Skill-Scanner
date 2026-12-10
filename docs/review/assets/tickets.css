@@ -15,7 +15,7 @@ body.ticket-body { background: var(--white); font-family: var(--sans); color: va
 .ticket-top a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-size: 12px; }
 .ticket-top-links { display: flex; align-items: center; gap: 16px; }
 .ticket-brand { font-size: 14px; font-weight: 700; }
-.ticket-shell { max-width: 1180px; margin: 0 auto; padding: 36px 24px 80px; }
+.ticket-shell { max-width: 1480px; margin: 0 auto; padding: 36px 24px 80px; }
 .ticket-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding-bottom: 18px; border-bottom: 2px solid var(--ink); }
 .ticket-head h1 { font-family: var(--serif); font-size: 40px; font-weight: 400; margin: 0; line-height: 1.1; }
 .ticket-head .ticket-sub { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--muted); max-width: 70ch; }
@@ -79,3 +79,11 @@ body.ticket-body { background: var(--white); font-family: var(--sans); color: va
 .ticket-preflight-check .checkbox { margin-top: 2px; flex: none; }
 .ticket-publish-command { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ink); color: var(--white); padding: 10px 12px; font-size: 11px; line-height: 1.5; margin: 0 0 14px; }
 .ticket-proposal-head select { font-family: var(--sans); font-size: 12px; height: 28px; border: 1px solid var(--line-strong); background: var(--white); color: var(--ink); padding: 0 6px; }
+
+/* Full-width proposal: the reviewer reads the mock at desktop width, not inside a
+   narrow sidebar column. Details/AI brief/Rules move below the proposal. */
+.ticket-actions-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 18px; }
+.ticket-actions-bar .ticket-message { margin: 0; }
+.ticket-proposal iframe { height: calc(100vh - 210px); min-height: 720px; }
+.ticket-info-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 24px; align-items: start; }
+@media (max-width: 1000px) { .ticket-info-grid { grid-template-columns: 1fr; } }

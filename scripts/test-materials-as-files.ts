@@ -1,0 +1,818 @@
+/**
+ * Text Materials authored as real Question Assets (#285, materials-as-files).
+ *
+ * The focused offline gate for the authored-text path, proving against real
+ * Postgres with an in-memory object store:
+ *
+ * - the shared file-name rules: only `.txt`, `.md` and `.csv`, no path characters,
+ *   no empty stem, and the File type / extension stay in step;
+ * - the route's boundary: authentication, CSRF, JSON parsing, the deployment flag,
+ *   Question type, the upload size limit and the typed validation codes;
+ * - the pipeline: the same malware scan and extraction as an upload, fail closed on
+ *   infected content and on a scanner error, content-addressed bytes in object
+ *   storage, and an immutable `question_assets` row;
+ * - prompt parity: the same bytes authored or uploaded produce the same extracted
+ *   text, the same `--- File: name (mime) ---` block and the same `{{materials}}` /
+ *   `{{<title>}}` values, so the Agent-facing identifier contract is unchanged;
+ * - the editor's Material Item shape: `kind: "file"` with the Asset id and the two
+ *   channels (download always on), never a new Material kind;
+ * - legacy inline text Material Items still load, render and save alongside an
+ *   authored file.
+ *
+ * No provider key, network, token spend or object-store credentials are needed: the
+ * object store is the in-memory adapter. The database is reset with `DROP SCHEMA
+ * public CASCADE`, so the target must end in `_test`.
+ *
+ * Run with: npm run test:materials-files
+ */
+
+import { POST as textMaterialRoute } from "../src/app/api/admin/questions/[key]/materials/text/route";
+import { POST as materialUploadRoute } from "../src/app/api/admin/questions/[key]/materials/assets/route";
+import { PUT as configurationRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
+import { GET as assetDownloadRoute } from "../src/app/api/question-assets/[id]/download/route";
+import { ensureAdminIdentity, type AuthIdentity } from "../src/lib/auth/identity";
+import { createSessionCookie } from "../src/lib/auth/session";
+import { closeDb, getDb } from "../src/lib/db/client";
+import { runMigrations } from "../src/lib/db/migrate";
+import { organizations } from "../src/lib/db/schema";
+import { extractDocument } from "../src/lib/extraction";
+import { sha256Bytes } from "../src/lib/hash";
+import {
+  AUTHORED_TEXT_MATERIAL_FILE_TYPE_OPTIONS,
+  authoredTextMaterialFileType,
+  authoredTextMaterialFilenameError,
+  authoredTextMaterialMimeType,
+  authoredTextMaterialTitleFromFilename,
+  replaceAuthoredTextMaterialExtension,
+} from "../src/lib/material-authoring";
+import {
+  DEFAULT_MATERIAL_DISCLOSURE,
+  agentMaterialBlock,
+  agentMaterialText,
+  conversationTemplateValues,
+  materialTitleError,
+} from "../src/lib/material-items";
+import { defaultWeights } from "../src/lib/question-config";
+import { normaliseMaterialItems } from "../src/lib/question-configuration";
+import { closeQueueClient } from "../src/lib/queue/client";
+import {
+  createQuestion,
+  getQuestionAsset,
+  getQuestionByKey,
+  insertFunction,
+  listQuestionAssets,
+} from "../src/lib/repository";
+import { getObjectStorage, resetObjectStorageForTests } from "../src/lib/storage";
+import {
+  HARNESS_LIMIT_DEFAULTS,
+  type MaterialItem,
+  type QuestionAssetRecord,
+  type QuestionConfigurationDocument,
+  type QuestionRecord,
+} from "../src/lib/types";
+import { resetTestDatabase } from "./test-helpers";
+
+const BASE = "http://127.0.0.1:3100";
+const EVIL_ORIGIN = "https://evil.example";
+const KEY = "operations-fix-prioritisation-evidence";
+const OPEN_ENDED_KEY = "finance-vendor-invoice-audit";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string): void {
+  if (condition) {
+    passed += 1;
+    console.log(`  ✓ ${message}`);
+  } else {
+    failed += 1;
+    console.error(`  ✗ ${message}`);
+  }
+}
+
+function equal(actual: unknown, expected: unknown, message: string): void {
+  const same = JSON.stringify(actual) === JSON.stringify(expected);
+  assert(same, message);
+  if (!same) {
+    console.error(`    expected: ${JSON.stringify(expected)}`);
+    console.error(`    actual:   ${JSON.stringify(actual)}`);
+  }
+}
+
+async function body<T = Record<string, unknown>>(response: Response): Promise<T> {
+  return (await response.json().catch(() => ({}))) as T;
+}
+
+interface TextMaterialPayload {
+  title: string;
+  filename: string;
+  content: string;
+  disclosure?: { shownToExaminee?: boolean; inAgentContext?: boolean };
+}
+
+function textMaterialRequest(
+  cookie: string | null,
+  key: string,
+  payload: TextMaterialPayload | string,
+  options: { origin?: string | null; contentType?: string } = {},
+): Request {
+  const headers: Record<string, string> = {
+    "content-type": options.contentType ?? "application/json",
+  };
+  if (cookie) headers.cookie = cookie;
+  const origin = options.origin === undefined ? BASE : options.origin;
+  if (origin !== null) headers.origin = origin;
+  return new Request(`${BASE}/api/admin/questions/${key}/materials/text`, {
+    method: "POST",
+    headers,
+    body: typeof payload === "string" ? payload : JSON.stringify(payload),
+  });
+}
+
+async function authorTextMaterial(
+  cookie: string | null,
+  key: string,
+  payload: TextMaterialPayload | string,
+  options: { origin?: string | null; contentType?: string } = {},
+): Promise<Response> {
+  return textMaterialRoute(textMaterialRequest(cookie, key, payload, options), {
+    params: Promise.resolve({ key }),
+  });
+}
+
+interface TextMaterialResponse {
+  ok?: boolean;
+  error?: string;
+  code?: string;
+  asset?: QuestionAssetRecord;
+  material?: Pick<MaterialItem, "kind" | "title" | "assetId" | "disclosure">;
+  downloadUrl?: string;
+}
+
+function multipartRequest(cookie: string | null, key: string, filename: string, mimeType: string, bytes: Uint8Array): Request {
+  const form = new FormData();
+  const copy = new Uint8Array(bytes);
+  form.append("file", new File([copy.buffer], filename, { type: mimeType }));
+  return new Request(`${BASE}/api/admin/questions/${key}/materials/assets`, {
+    method: "POST",
+    headers: { origin: BASE, cookie: cookie ?? "" },
+    body: form,
+  });
+}
+
+async function uploadMaterial(
+  cookie: string,
+  key: string,
+  filename: string,
+  mimeType: string,
+  bytes: Uint8Array,
+): Promise<Response> {
+  return materialUploadRoute(multipartRequest(cookie, key, filename, mimeType, bytes), {
+    params: Promise.resolve({ key }),
+  });
+}
+
+function utf8(value: string): Uint8Array {
+  return new TextEncoder().encode(value);
+}
+
+function fileItem(asset: QuestionAssetRecord, title: string, overrides: Partial<MaterialItem> = {}): MaterialItem {
+  return {
+    id: `file-${asset.id}`,
+    kind: "file",
+    title,
+    assetId: asset.id,
+    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
+    ...overrides,
+  };
+}
+
+function testAuthoringRules(): void {
+  console.log("Authored file-name and title rules");
+  equal(authoredTextMaterialFileType("utilisation-brief.md"), "md", "a .md file name declares Markdown");
+  equal(authoredTextMaterialFileType("UTILISATION.CSV"), "csv", "the extension is matched case-insensitively");
+  equal(authoredTextMaterialFileType("utilisation.pdf"), null, "a non-text extension is not an authored file");
+  equal(authoredTextMaterialMimeType("notes.txt"), "text/plain", "TXT maps to text/plain");
+  equal(authoredTextMaterialMimeType("notes.md"), "text/markdown", "MD maps to text/markdown");
+  equal(authoredTextMaterialMimeType("notes.csv"), "text/csv", "CSV maps to text/csv");
+  equal(authoredTextMaterialFilenameError("utilisation-brief.md"), null, "a plain .md name is accepted");
+  assert(
+    (authoredTextMaterialFilenameError("") ?? "").includes("Enter a file name"),
+    "an empty file name is refused",
+  );
+  assert(
+    (authoredTextMaterialFilenameError("brief.pdf") ?? "").includes(".txt, .md or .csv"),
+    "a non-text extension is refused with the accepted extensions",
+  );
+  assert(
+    (authoredTextMaterialFilenameError("../brief.md") ?? "").includes('cannot contain "/"'),
+    "a path separator is refused instead of being silently stripped",
+  );
+  assert(
+    (authoredTextMaterialFilenameError("notes\\brief.md") ?? "").includes('cannot contain "/"'),
+    "a backslash path is refused",
+  );
+  assert(
+    (authoredTextMaterialFilenameError(" brief.md") ?? "").includes("start or end with a space"),
+    "surrounding whitespace is refused because the name is stored verbatim",
+  );
+  assert(
+    (authoredTextMaterialFilenameError(".md") ?? "").includes("before the extension"),
+    "a name with no stem is refused",
+  );
+  assert(
+    (authoredTextMaterialFilenameError("notes.md", "csv") ?? "").includes(".csv"),
+    "a name that disagrees with the File type is refused",
+  );
+  equal(
+    replaceAuthoredTextMaterialExtension("utilisation-brief.md", "csv"),
+    "utilisation-brief.csv",
+    "changing the File type rewrites only the extension",
+  );
+  equal(
+    replaceAuthoredTextMaterialExtension("notes", "md"),
+    "notes.md",
+    "changing the File type adds the extension when the name has none",
+  );
+  equal(
+    authoredTextMaterialTitleFromFilename("utilisation-brief.md"),
+    "Utilisation Brief",
+    "the default Title humanises the file name",
+  );
+  equal(
+    AUTHORED_TEXT_MATERIAL_FILE_TYPE_OPTIONS.map((option) => option.value),
+    ["txt", "md", "csv"],
+    "the File type select offers exactly TXT, MD and CSV",
+  );
+  assert(
+    (materialTitleError([{ title: "materials" }], 0, "The text material") ?? "").includes("reserved"),
+    "a reserved title is refused with the shared identifier rules",
+  );
+  assert(
+    (materialTitleError([{ title: "Brief" }, { title: "Brief" }], 1, "The text material") ?? "").includes(
+      "share the title",
+    ),
+    "two Materials cannot share a title identifier",
+  );
+}
+
+async function testRouteBoundary(
+  organizationId: number,
+  adminCookie: string,
+  question: QuestionRecord,
+): Promise<void> {
+  console.log("Text Material route boundary");
+  const before = await listQuestionAssets(organizationId, question.id);
+
+  const anonymous = await authorTextMaterial(null, KEY, {
+    title: "Anonymous",
+    filename: "anonymous.md",
+    content: "Body",
+  });
+  assert(anonymous.status === 401, "authoring a text material requires an authenticated session");
+
+  const crossSite = await authorTextMaterial(
+    adminCookie,
+    KEY,
+    { title: "Cross site", filename: "cross-site.md", content: "Body" },
+    { origin: EVIL_ORIGIN },
+  );
+  assert(crossSite.status === 403, "authoring a text material refuses a cross-site request (CSRF)");
+
+  const wrongType = await authorTextMaterial(
+    adminCookie,
+    KEY,
+    { title: "Wrong type", filename: "wrong-type.md", content: "Body" },
+    { contentType: "text/plain" },
+  );
+  equal((await body<{ code: string }>(wrongType)).code, "INVALID_INPUT", "a non-JSON request is refused");
+
+  const malformed = await authorTextMaterial(adminCookie, KEY, "{not json");
+  equal((await body<{ code: string }>(malformed)).code, "INVALID_INPUT", "a malformed JSON body is refused");
+
+  const badExtension = await authorTextMaterial(adminCookie, KEY, {
+    title: "Bad extension",
+    filename: "brief.pdf",
+    content: "Body",
+  });
+  const badExtensionBody = await body<TextMaterialResponse>(badExtension);
+  assert(
+    badExtension.status === 422 && badExtensionBody.code === "MATERIAL_FILENAME_INVALID",
+    "a non-text extension is refused by the route",
+  );
+
+  const pathName = await authorTextMaterial(adminCookie, KEY, {
+    title: "Path name",
+    filename: "../brief.md",
+    content: "Body",
+  });
+  equal((await body<TextMaterialResponse>(pathName)).code, "MATERIAL_FILENAME_INVALID", "a path-like name is refused");
+
+  const noTitle = await authorTextMaterial(adminCookie, KEY, { title: "   ", filename: "no-title.md", content: "Body" });
+  equal((await body<TextMaterialResponse>(noTitle)).code, "MATERIAL_TITLE_INVALID", "an empty title is refused");
+
+  const reservedTitle = await authorTextMaterial(adminCookie, KEY, {
+    title: "materials",
+    filename: "reserved.md",
+    content: "Body",
+  });
+  equal(
+    (await body<TextMaterialResponse>(reservedTitle)).code,
+    "MATERIAL_TITLE_INVALID",
+    "a reserved variable title is refused",
+  );
+
+  const emptyContent = await authorTextMaterial(adminCookie, KEY, {
+    title: "Empty content",
+    filename: "empty.md",
+    content: "   \n  ",
+  });
+  equal(
+    (await body<TextMaterialResponse>(emptyContent)).code,
+    "MATERIAL_CONTENT_INVALID",
+    "whitespace-only content is refused",
+  );
+
+  const nulContent = await authorTextMaterial(adminCookie, KEY, {
+    title: "NUL content",
+    filename: "nul.md",
+    content: "before\u0000after",
+  });
+  equal((await body<TextMaterialResponse>(nulContent)).code, "MATERIAL_CONTENT_INVALID", "NUL content is refused");
+
+  const badChannel = await authorTextMaterial(adminCookie, KEY, {
+    title: "Bad channel",
+    filename: "bad-channel.md",
+    content: "Body",
+    disclosure: { shownToExaminee: "yes" as unknown as boolean },
+  });
+  equal((await body<{ code: string }>(badChannel)).code, "INVALID_INPUT", "a non-boolean channel is refused");
+
+  const missingQuestion = await authorTextMaterial(adminCookie, "no-such-question", {
+    title: "Missing",
+    filename: "missing.md",
+    content: "Body",
+  });
+  assert(
+    missingQuestion.status === 404 && (await body<TextMaterialResponse>(missingQuestion)).code === "QUESTION_NOT_FOUND",
+    "an unknown Question is a 404",
+  );
+
+  const openEnded = await authorTextMaterial(adminCookie, OPEN_ENDED_KEY, {
+    title: "Open ended",
+    filename: "open-ended.md",
+    content: "Body",
+  });
+  assert(
+    openEnded.status === 422 && (await body<TextMaterialResponse>(openEnded)).code === "MATERIAL_TYPE_REJECTED",
+    "Materials apply to Conversation Questions only",
+  );
+
+  const maxBytes = question.material?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes;
+  const oversized = await authorTextMaterial(adminCookie, KEY, {
+    title: "Oversized",
+    filename: "oversized.md",
+    content: "a".repeat(maxBytes + 1),
+  });
+  assert(
+    oversized.status === 422 && (await body<TextMaterialResponse>(oversized)).code === "MATERIAL_TOO_LARGE",
+    "the upload route's maxFileBytes limit applies to authored content",
+  );
+
+  await withFileCapabilities("false", async () => {
+    const disabled = await authorTextMaterial(adminCookie, KEY, {
+      title: "Disabled",
+      filename: "disabled.md",
+      content: "Body",
+    });
+    assert(
+      disabled.status === 422 && (await body<TextMaterialResponse>(disabled)).code === "FILE_CAPABILITIES_DISABLED",
+      "the FILE_CAPABILITIES_ENABLED flag gates authored text materials",
+    );
+  });
+
+  const after = await listQuestionAssets(organizationId, question.id);
+  equal(after.length, before.length, "every refusal leaves no Question Asset behind");
+}
+
+async function withFileCapabilities<T>(value: string, run: () => Promise<T>): Promise<T> {
+  const previous = process.env.FILE_CAPABILITIES_ENABLED;
+  process.env.FILE_CAPABILITIES_ENABLED = value;
+  try {
+    return await run();
+  } finally {
+    if (previous === undefined) delete process.env.FILE_CAPABILITIES_ENABLED;
+    else process.env.FILE_CAPABILITIES_ENABLED = previous;
+  }
+}
+
+interface AuthoredMaterial {
+  asset: QuestionAssetRecord;
+  material: Pick<MaterialItem, "kind" | "title" | "assetId" | "disclosure">;
+  downloadUrl: string;
+}
+
+async function authorOrThrow(
+  cookie: string,
+  key: string,
+  payload: TextMaterialPayload,
+  expectedStatus = 201,
+): Promise<AuthoredMaterial> {
+  const response = await authorTextMaterial(cookie, key, payload);
+  const payloadBody = await body<TextMaterialResponse>(response);
+  if (response.status !== expectedStatus || !payloadBody.ok || !payloadBody.asset || !payloadBody.material) {
+    throw new Error(
+      `Authoring "${payload.filename}" failed: ${response.status} ${payloadBody.code ?? ""} ${payloadBody.error ?? ""}`,
+    );
+  }
+  return {
+    asset: payloadBody.asset,
+    material: payloadBody.material,
+    downloadUrl: payloadBody.downloadUrl ?? "",
+  };
+}
+
+async function testAuthoredAsset(
+  organizationId: number,
+  admin: AuthIdentity,
+  adminCookie: string,
+  question: QuestionRecord,
+): Promise<{ markdown: AuthoredMaterial; csv: AuthoredMaterial; text: AuthoredMaterial }> {
+  console.log("A text material becomes an immutable Question Asset");
+  const markdownContent = [
+    "# Utilisation brief",
+    "",
+    "The field team is 82% utilised this quarter, down from 88% in Q1.",
+    "",
+    "- Two engineers are below 70%: J. Chen (64%) and P. Novak (72%).",
+    "- Do not share the internal billing rate with the client.",
+  ].join("\n");
+  const markdown = await authorOrThrow(adminCookie, KEY, {
+    title: "Utilisation Brief",
+    filename: "utilisation-brief.md",
+    content: markdownContent,
+    disclosure: { shownToExaminee: true, inAgentContext: true },
+  });
+  const markdownBytes = utf8(markdownContent);
+  const directExtraction = await extractDocument({
+    bytes: markdownBytes,
+    mimeType: "text/markdown",
+    filename: "utilisation-brief.md",
+  });
+  if (!directExtraction.ok) throw new Error(`fixture extraction failed: ${directExtraction.error}`);
+
+  equal(markdown.asset.filename, "utilisation-brief.md", "the Asset keeps the authored file name");
+  equal(markdown.asset.mimeType, "text/markdown", "the extension decides the stored MIME type");
+  equal(markdown.asset.sizeBytes, markdownBytes.byteLength, "the Asset records the exact UTF-8 byte size");
+  equal(markdown.asset.contentHash, sha256Bytes(markdownBytes), "the Asset is content-addressed by SHA-256");
+  equal(markdown.asset.scanStatus, "clean", "the Asset records a clean scan status");
+  equal(markdown.asset.createdByName, admin.name, "the Asset records who authored it");
+  equal(markdown.asset.extractedText, directExtraction.document.text, "extraction runs through the shared port");
+  equal(markdown.asset.extraction?.extractor, "utf8-passthrough", "the Asset records the passthrough extractor");
+  equal(markdown.asset.extraction?.format, "markdown", "the Asset records the extracted format");
+  assert(
+    (markdown.asset.extractedText ?? "").includes("82% utilised") &&
+      (markdown.asset.extractedText ?? "").startsWith("# Utilisation brief"),
+    "the extracted text is the authored content",
+  );
+  equal(
+    markdown.material,
+    {
+      kind: "file",
+      title: "Utilisation Brief",
+      assetId: markdown.asset.id,
+      disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+    },
+    "the route returns a file Material Item with download always on (no new kind)",
+  );
+  assert(markdown.downloadUrl.includes("/api/question-assets/"), "the response carries a signed Asset link");
+
+  const stored = await getQuestionAsset(organizationId, markdown.asset.id);
+  equal(stored?.contentHash, markdown.asset.contentHash, "the immutable Asset row is readable Organization-scoped");
+  const object = await getObjectStorage().getObject(markdown.asset.storageKey);
+  equal(Array.from(object?.body ?? []), Array.from(markdownBytes), "the object store holds the authored bytes verbatim");
+
+  const download = await assetDownloadRoute(
+    new Request(`${BASE}${markdown.downloadUrl}`, { method: "GET" }),
+    { params: Promise.resolve({ id: String(markdown.asset.id) }) },
+  );
+  equal(Array.from(new Uint8Array(await download.arrayBuffer())), Array.from(markdownBytes), "the signed download returns the authored bytes");
+  assert(
+    download.headers.get("content-disposition")?.includes("utilisation-brief.md") === true,
+    "the download names the authored file",
+  );
+
+  console.log("TXT and CSV authored files");
+  const csvContent = "account,arr,renewal\nCalder Health,1200000,2027-09-30\n";
+  const csv = await authorOrThrow(adminCookie, KEY, {
+    title: "Utilisation Data",
+    filename: "utilisation.csv",
+    content: csvContent,
+  });
+  equal(csv.asset.mimeType, "text/csv", "an authored CSV stores text/csv");
+  equal(csv.asset.extraction?.format, "csv", "an authored CSV extracts as CSV");
+  equal(csv.material.disclosure.shownToExaminee, true, "the default channels are both on");
+  equal(csv.material.disclosure.inAgentContext, true, "the default item joins the Agent context");
+
+  const textContent = "Account notes\n\nThe Calder renewal is verbal, not written.\n";
+  const text = await authorOrThrow(adminCookie, KEY, {
+    title: "Account Notes",
+    filename: "account-notes.txt",
+    content: textContent,
+    disclosure: { shownToExaminee: true, inAgentContext: false },
+  });
+  equal(text.asset.mimeType, "text/plain", "an authored TXT stores text/plain");
+  equal(text.asset.extraction?.format, "text", "an authored TXT extracts as text");
+  equal(text.material.disclosure.inAgentContext, false, "Shared with agent off is kept on the item");
+
+  return { markdown, csv, text };
+}
+
+async function testPromptParity(
+  authored: { markdown: AuthoredMaterial; csv: AuthoredMaterial; text: AuthoredMaterial },
+  adminCookie: string,
+): Promise<void> {
+  console.log("The Agent-facing identifier contract is unchanged");
+  const content = "# Parity brief\n\nSame text, same bytes.\n";
+  const bytes = utf8(content);
+  const viaRoute = await authorOrThrow(adminCookie, KEY, {
+    title: "Parity Brief",
+    filename: "parity-brief.md",
+    content,
+  });
+  const item = fileItem(viaRoute.asset, "Parity Brief");
+  const block = agentMaterialBlock(item, [viaRoute.asset]);
+  equal(
+    block,
+    `--- File: parity-brief.md (text/markdown) ---\n${viaRoute.asset.extractedText}`,
+    "a text-authored file contributes its extracted text under the existing file header",
+  );
+  equal(agentMaterialText([item], [viaRoute.asset]), block, "{{materials}} injects the same block");
+  equal(
+    conversationTemplateValues("Question context", [item], [viaRoute.asset])["Parity Brief"],
+    `--- Parity Brief ---\n${block}`,
+    "{{<title>}} injects one Material under its title header",
+  );
+  equal(agentMaterialText([], []), "", "an empty Material list injects nothing");
+
+  // The same bytes through the upload route resolve to the same immutable Asset,
+  // so an authored file and an uploaded file are the same thing to the Agent.
+  const uploaded = await uploadMaterial(adminCookie, KEY, "parity-brief.md", "text/markdown", bytes);
+  const uploadedBody = await body<{ ok: boolean; asset: QuestionAssetRecord }>(uploaded);
+  equal(uploadedBody.asset.id, viaRoute.asset.id, "the same bytes uploaded reuse the authored immutable Asset");
+  equal(uploadedBody.asset.extractedText, viaRoute.asset.extractedText, "authored and uploaded extraction agree");
+  equal(
+    agentMaterialText([fileItem(uploadedBody.asset, "Parity Brief")], [uploadedBody.asset]),
+    agentMaterialText([item], [viaRoute.asset]),
+    "the authored file and the upload produce byte-identical {{materials}} output",
+  );
+  assert(
+    (authored.markdown.asset.extractedText ?? "").includes("82% utilised") &&
+      (authored.csv.asset.extractedText ?? "").includes("Calder Health") &&
+      (authored.text.asset.extractedText ?? "").includes("verbal, not written"),
+    "all three formats reach the Agent with their text",
+  );
+}
+
+async function testIdempotencyAndCollisions(
+  organizationId: number,
+  question: QuestionRecord,
+  adminCookie: string,
+  markdown: AuthoredMaterial,
+): Promise<void> {
+  console.log("Idempotent re-authoring and file-name collisions");
+  const before = await listQuestionAssets(organizationId, question.id);
+
+  const sameAgain = await authorOrThrow(adminCookie, KEY, {
+    title: "Utilisation Brief",
+    filename: "utilisation-brief.md",
+    content: "# Utilisation brief\n\nThe field team is 82% utilised this quarter, down from 88% in Q1.\n\n- Two engineers are below 70%: J. Chen (64%) and P. Novak (72%).\n- Do not share the internal billing rate with the client.",
+  });
+  equal(sameAgain.asset.id, markdown.asset.id, "the same name and content reuse the immutable Asset");
+  equal(
+    (await listQuestionAssets(organizationId, question.id)).length,
+    before.length,
+    "re-authoring the same file records no duplicate Asset",
+  );
+
+  const collision = await authorTextMaterial(adminCookie, KEY, {
+    title: "Different content",
+    filename: "utilisation-brief.md",
+    content: "A different body under a taken file name.",
+  });
+  const collisionBody = await body<TextMaterialResponse>(collision);
+  assert(
+    collision.status === 409 && collisionBody.code === "MATERIAL_FILENAME_COLLISION",
+    "a taken file name with different content is refused as a collision",
+  );
+
+  const duplicate = await authorTextMaterial(adminCookie, KEY, {
+    title: "Different name",
+    filename: "utilisation-brief-copy.md",
+    content: "# Utilisation brief\n\nThe field team is 82% utilised this quarter, down from 88% in Q1.\n\n- Two engineers are below 70%: J. Chen (64%) and P. Novak (72%).\n- Do not share the internal billing rate with the client.",
+  });
+  const duplicateBody = await body<TextMaterialResponse>(duplicate);
+  assert(
+    duplicate.status === 409 && duplicateBody.code === "MATERIAL_CONTENT_DUPLICATE",
+    "the same content under a new name is refused rather than silently renaming the Asset",
+  );
+
+  const unchanged = await getQuestionAsset(organizationId, markdown.asset.id);
+  equal(unchanged?.contentHash, markdown.asset.contentHash, "the earlier Asset is never rewritten");
+  equal(
+    (await listQuestionAssets(organizationId, question.id)).length,
+    before.length,
+    "refusals never record an Asset",
+  );
+}
+
+async function testScreening(organizationId: number, question: QuestionRecord, adminCookie: string): Promise<void> {
+  console.log("Screening fails closed");
+  const before = await listQuestionAssets(organizationId, question.id);
+
+  const infected = await authorTextMaterial(adminCookie, KEY, {
+    title: "Infected",
+    filename: "infected.md",
+    content: "harmless preamble X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*",
+  });
+  const infectedBody = await body<TextMaterialResponse>(infected);
+  assert(
+    infected.status === 422 && infectedBody.code === "MATERIAL_SCAN_BLOCKED",
+    "infected content is refused before it is stored",
+  );
+
+  const scannerError = await authorTextMaterial(adminCookie, KEY, {
+    title: "Scanner error",
+    filename: "scanner-error.md",
+    content: "Content the deterministic scanner refuses to scan.",
+  });
+  const scannerErrorBody = await body<TextMaterialResponse>(scannerError);
+  assert(
+    scannerError.status === 422 && scannerErrorBody.code === "MATERIAL_SCAN_FAILED",
+    "a scanner error fails closed instead of storing the content",
+  );
+
+  equal(
+    (await listQuestionAssets(organizationId, question.id)).length,
+    before.length,
+    "neither refused file is recorded",
+  );
+}
+
+function configurationOf(question: QuestionRecord): QuestionConfigurationDocument {
+  if (!question.configuration) throw new Error(`Question ${question.key} has no configuration.`);
+  return structuredClone(question.configuration);
+}
+
+function workbenchShell(question: QuestionRecord): Record<string, unknown> {
+  return {
+    functionId: question.functionId,
+    title: question.title,
+    type: question.type,
+    statement: question.statement,
+    desiredAnswer: question.desiredAnswer,
+    timeLimitSeconds: question.timeLimitSeconds,
+    nRuns: question.nRuns,
+    dimensionWeights: question.dimensionWeights,
+    capabilities: question.capabilities,
+    maxAttempts: question.maxAttempts,
+    attemptAggregation: question.attemptAggregation,
+    fields: question.fields,
+    archived: question.archived,
+  };
+}
+
+async function testLegacyAndSave(
+  organizationId: number,
+  question: QuestionRecord,
+  adminCookie: string,
+  markdown: AuthoredMaterial,
+): Promise<void> {
+  console.log("Legacy inline text Materials still load and save");
+  const legacy: MaterialItem = {
+    id: "legacy-brief",
+    kind: "text",
+    title: "Legacy Brief",
+    text: "Legacy inline body with surrounding space kept. ",
+    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
+  };
+  const authoredItem = fileItem(markdown.asset, "Utilisation Brief");
+  const parsed = normaliseMaterialItems([legacy, authoredItem], "conversation");
+  equal(parsed[0]?.kind, "text", "the save contract still reads a legacy inline text item");
+  equal(parsed[0]?.text, legacy.text, "the legacy body is preserved byte-for-byte");
+  equal(parsed[1]?.kind, "file", "an authored text material saves as a file item");
+  equal(parsed[1]?.assetId, markdown.asset.id, "the saved file item references the immutable Asset");
+
+  equal(agentMaterialText([legacy], []), legacy.text ?? "", "a legacy item still renders its inline body");
+  equal(
+    conversationTemplateValues("Question context", [legacy], [])["Legacy Brief"],
+    `--- Legacy Brief ---\n${legacy.text}`,
+    "a legacy item still resolves its {{<title>}} identifier",
+  );
+
+  const request = new Request(`${BASE}/api/admin/questions/${question.key}/configuration`, {
+    method: "PUT",
+    headers: { cookie: adminCookie, origin: BASE, "content-type": "application/json" },
+    body: JSON.stringify({
+      question: workbenchShell(question),
+      configuration: { ...configurationOf(question), materials: [legacy, authoredItem] },
+    }),
+  });
+  const response = await configurationRoute(request, { params: Promise.resolve({ key: question.key }) });
+  const payload = await body<{ ok?: boolean; error?: string }>(response);
+  assert(
+    response.status === 200 && payload.ok === true,
+    `a saved configuration still accepts legacy text and the authored file (${response.status} ${payload.error ?? ""})`,
+  );
+  const saved = await getQuestionByKey(organizationId, question.key);
+  equal(saved?.materials.map((item) => item.kind), ["text", "file"], "the saved version keeps both Material kinds");
+  equal(saved?.materials[0]?.text, legacy.text, "the saved legacy body is unchanged");
+  equal(saved?.materials[1]?.assetId, markdown.asset.id, "the saved file item still references the Asset");
+  assert(
+    saved?.materialAssets.some((asset) => asset.id === markdown.asset.id) === true,
+    "the resolved Question carries the authored Asset the file item references",
+  );
+}
+
+async function main(): Promise<void> {
+  console.log("Text Materials as real Question Assets (#285)\n");
+  process.env.OPERATOR_CONSOLE_ENABLED = "true";
+  process.env.ARTIFACT_URL_SECRET = "materials-as-files-test-secret";
+  // The authored-text path stores bytes through the ObjectStorage port; the memory
+  // adapter keeps the suite offline and independent of the on-disk demo store.
+  process.env.OBJECT_STORAGE = "memory";
+  delete process.env.FILE_CAPABILITIES_ENABLED;
+  resetObjectStorageForTests();
+
+  const { databaseName } = await resetTestDatabase();
+  console.log(`Test database "${databaseName}"\n`);
+  await runMigrations();
+
+  // A minimal fixture, not the demo seed: this suite proves the authored-text path
+  // only, so it creates its own Organization, function, Admin and two Questions
+  // (Conversation and Open-Ended) and never runs a Session or the judge.
+  const [organization] = await getDb()
+    .insert(organizations)
+    .values({
+      slug: "materials-as-files-test",
+      name: "Materials As Files Test",
+      createdAt: new Date().toISOString(),
+    })
+    .returning();
+  const organizationId = organization.id;
+  const functionId = await insertFunction(organizationId, "business", "Business", 1);
+  const admin: AuthIdentity = await ensureAdminIdentity({
+    organizationId,
+    email: "materials-as-files-admin@example.com",
+    name: "Materials Admin",
+    password: "materials-as-files-password-1",
+    demoSeed: true,
+  });
+  const adminCookie = (await createSessionCookie(admin)).header;
+  const question = await createQuestion(organizationId, {
+    key: KEY,
+    functionId,
+    title: "Materials as files probe",
+    type: "conversation",
+    statement: "Author text Materials as files and read them back.",
+    desiredAnswer: "",
+    timeLimitSeconds: 600,
+    nRuns: 1,
+    dimensionWeights: defaultWeights("conversation"),
+    fields: [],
+  });
+  await createQuestion(organizationId, {
+    key: OPEN_ENDED_KEY,
+    functionId,
+    title: "Materials as files open-ended probe",
+    type: "open_ended",
+    statement: "An Open-Ended Prompt carries no Materials.",
+    desiredAnswer: "An answer.",
+    timeLimitSeconds: 600,
+    nRuns: 1,
+    dimensionWeights: defaultWeights("open_ended"),
+    fields: [],
+  });
+
+  testAuthoringRules();
+  await testRouteBoundary(organizationId, adminCookie, question);
+  const authored = await testAuthoredAsset(organizationId, admin, adminCookie, question);
+  await testPromptParity(authored, adminCookie);
+  await testIdempotencyAndCollisions(organizationId, question, adminCookie, authored.markdown);
+  await testScreening(organizationId, question, adminCookie);
+  const current = await getQuestionByKey(organizationId, KEY);
+  if (!current) throw new Error(`Question ${KEY} disappeared.`);
+  await testLegacyAndSave(organizationId, current, adminCookie, authored.markdown);
+
+  await closeQueueClient().catch(() => undefined);
+  await closeDb();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  if (failed > 0) process.exitCode = 1;
+}
+
+main().catch(async (error) => {
+  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
+  await closeQueueClient().catch(() => undefined);
+  await closeDb().catch(() => undefined);
+  process.exit(1);
+});

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T11:31:14.786Z",
+  "generatedAt": "2026-12-10T19:09:30.266Z",
   "tickets": [
     {
       "id": "T-R1-228",
@@ -70,17 +70,17 @@
     },
     {
       "id": "T-R1-263",
-      "title": "Multiple choice question config — vertical navigator and rationale",
+      "title": "Multiple choice question config — workbench, materials, rationale and multi-select",
       "status": "consideration",
       "target": "uiux",
       "issuedBy": "Review round 1",
       "nodes": [
         "question-config-mcq"
       ],
-      "summary": "Round-1 ticket #263. MCQ configuration imported for continued review.",
-      "brief": "Keep the shared vertical navigator and one long page; merge rationale into Answer options; no visibility helper; no Function config.",
+      "summary": "Round-1 ticket #263. Consolidated MCQ workbench: vertical navigator, materials, rationale in Answer options, and multi-select. Covers GitHub #264–#268.",
+      "brief": "Keep the shared vertical navigator and one long page. Materials use the conversation-question card design and are always shown to the examinee. Merge rationale into Answer options; no visibility helper; no Function config. A multi-select control enables automatically when more than one option is correct; settle the multi-select scoring semantics (including single-correct with negative marking) and its examinee behaviour. Covers GitHub #264, #265, #266, #267 and #268.",
       "createdAt": "2026-12-10T09:30:03.000Z",
-      "updatedAt": "2026-12-10T09:30:03.000Z",
+      "updatedAt": "2026-12-10T11:40:57.000Z",
       "confirmedAt": null,
       "implementedAt": null,
       "proposalScreens": {
@@ -98,10 +98,10 @@
       "nodes": [
         "question-config-single"
       ],
-      "summary": "Round-1 ticket #269. Single prompt configuration imported for continued review.",
+      "summary": "Round-1 ticket #269. Single prompt config and guardrail authoring/take/report prototype. Covers GitHub #270 (implementation).",
       "brief": "Use the shared vertical config navigator and one long page; validation is a page section; keep the guardrail and materials design.",
       "createdAt": "2026-12-10T09:30:04.000Z",
-      "updatedAt": "2026-12-10T09:30:04.000Z",
+      "updatedAt": "2026-12-10T11:40:57.000Z",
       "confirmedAt": null,
       "implementedAt": null,
       "proposalScreens": {
@@ -120,10 +120,10 @@
         "session-mcq",
         "session-single"
       ],
-      "summary": "Round-1 ticket #271. Session views imported; the conversation-shell rework is still under consideration.",
+      "summary": "Round-1 ticket #271. Unified single-turn Session prototype for MCQ and Single prompt. Covers GitHub #272 (implementation).",
       "brief": "Keep the single-turn session views aligned with the conversation session shell; the earlier round-1 focus split is retained for reference and needs rework.",
       "createdAt": "2026-12-10T09:30:05.000Z",
-      "updatedAt": "2026-12-10T09:30:05.000Z",
+      "updatedAt": "2026-12-10T11:40:57.000Z",
       "confirmedAt": null,
       "implementedAt": null,
       "proposalScreens": {
@@ -142,10 +142,10 @@
       "nodes": [
         "question-config-conversation"
       ],
-      "summary": "Round-1 ticket #273. Conversation configuration and material picker imported for continued review.",
+      "summary": "Round-1 ticket #273. Conversation and Assessment-criteria material picker. Covers GitHub #274 (implementation).",
       "brief": "Keep one Insert control with grouped materials and variables; the problem statement variable renders its content; the Session token hint is an info tooltip.",
       "createdAt": "2026-12-10T09:30:06.000Z",
-      "updatedAt": "2026-12-10T09:30:06.000Z",
+      "updatedAt": "2026-12-10T11:40:57.000Z",
       "confirmedAt": null,
       "implementedAt": null,
       "proposalScreens": {
@@ -153,6 +153,79 @@
       },
       "url": "ticket.html?id=T-R1-273",
       "directory": "tickets/T-R1-273"
+    },
+    {
+      "id": "T-20261210-001",
+      "title": "Site header — full-bleed, left-aligned",
+      "status": "confirmed",
+      "target": "uiux",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "admin-dashboard",
+        "employee-home",
+        "auth-login"
+      ],
+      "summary": "Direction A · Left cluster selected by the issuer (2026-12-10); proposal still showable against B and C for reference. Awaiting board confirmation.",
+      "brief": "The shared site header currently sits in a 1280px centred container, so on wide screens it reads as centred rather than left-aligned. Make the header bar full-bleed and left-aligned across the admin, employee and signed-out surfaces, keeping the brand lockup, the three-link primary navigation, Settings and the account menu. Propose three directions in one prototype — A Left cluster (recommended), B Spread and C Rail-aligned — for the issuer to choose from. Keep the active-navigation underline, the 72px bar height and the existing narrow-screen wrap.",
+      "createdAt": "2026-12-10T11:45:00.000Z",
+      "updatedAt": "2026-12-10T17:50:04.959Z",
+      "confirmedAt": "2026-12-10T17:50:04.959Z",
+      "implementedAt": null,
+      "proposalScreens": {
+        "admin-dashboard": "proposal/header.html?context=admin&direction=A",
+        "employee-home": "proposal/header.html?context=employee&direction=A",
+        "auth-login": "proposal/header.html?context=login&direction=A"
+      },
+      "url": "ticket.html?id=T-20261210-001",
+      "directory": "tickets/T-20261210-001"
+    },
+    {
+      "id": "T-20261210-002",
+      "title": "Conversation rubric model — five locked binary rubrics and opt-in question context",
+      "status": "confirmed",
+      "target": "both",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "admin-config-conversation",
+        "admin-session-report-conversation"
+      ],
+      "summary": "Five compulsory binary Conversation rubrics with opt-in per-rubric question context; Deliverable authored from blank. Inline ledger rows are read-only by default with a per-row edit action that opens bounded inputs and the Insert toolbar; the Add-field editor is collapsed until requested; Token Efficiency uses the Target token usage + read-only Session token limit control with the formula in a tooltip.",
+      "brief": "Replace the Conversation instrument's default template with five compulsory Yes/No rubrics (weight 1 each) whose titles and descriptions are locked in the UI and data-owned as a versioned platform default, plus an optional per-Question guidance box per rubric. Deliverable keeps no default; the admin authors exact fields per Question and Ready requires at least one. Review round 2 offers three rubric-row designs (adopting the approved #228 rule-row language) and three material-insertion designs (adopting the #273 picker). Backend-shaped decisions are specified separately in docs/specs/assessor-context-gating.md; this ticket reviews the UI surface only.",
+      "createdAt": "2026-12-10T11:45:00.000Z",
+      "updatedAt": "2026-12-10T19:09:30.223Z",
+      "confirmedAt": "2026-12-10T19:09:30.223Z",
+      "implementedAt": null,
+      "proposalScreens": {
+        "admin-config-conversation": "proposal/scoring-config.html",
+        "admin-session-report-conversation": "proposal/session-report-scoring.html"
+      },
+      "url": "ticket.html?id=T-20261210-002",
+      "directory": "tickets/T-20261210-002"
+    },
+    {
+      "id": "T-20261210-003",
+      "title": "Three-column Conversation workspace — file-only brief, tabbed material viewer",
+      "status": "confirmed",
+      "target": "both",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "employee-session-conversation",
+        "admin-demo-conversation",
+        "admin-config-conversation-materials"
+      ],
+      "summary": "Three-column Conversation session: file-only brief rail, tabbed material viewer, resizable columns; text materials authored as files. Round 5 removes two helper copy lines; TXT, MD, XLSX, CSV and image render, PDF is not rendered for now, the dragged tab takes focus and the two-column chat stays centred at 720px.",
+      "brief": "Redesign the Conversation session into three resizable columns: left brief (problem statement, expected output and materials as file rows only), centre tabbed read-only material viewer (CSV/XLSX grids, Markdown, text, images, PDF extracted text) and the right chatbot. Text materials are authored as real files. Review round 2 widens the brief, collapses to two columns when no material is open, makes tab reorder follow the pointer, replaces the file views with standard viewer chrome and turns chat actions into icons. The materials-as-files model is specified separately in docs/specs/materials-as-files.md.",
+      "createdAt": "2026-12-10T11:45:00.000Z",
+      "updatedAt": "2026-12-10T19:09:30.254Z",
+      "confirmedAt": "2026-12-10T19:09:30.255Z",
+      "implementedAt": null,
+      "proposalScreens": {
+        "employee-session-conversation": "proposal/session-workspace.html?mode=employee",
+        "admin-demo-conversation": "proposal/session-workspace.html?mode=preview",
+        "admin-config-conversation-materials": "proposal/material-authoring.html"
+      },
+      "url": "ticket.html?id=T-20261210-003",
+      "directory": "tickets/T-20261210-003"
     }
   ]
 }

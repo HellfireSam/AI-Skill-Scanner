@@ -13,6 +13,12 @@ The repo now uses a ticket-gated UI rework workflow. The authoritative, AI-reada
 - **Source tree** (`docs/review/src/`) — static captures of the current shipped implementation, with
   real visuals and dummy data. See [`SOURCE-CAPTURE.md`](SOURCE-CAPTURE.md).
 - **Rework space** (`docs/review/rework/`) — source truth plus **confirmed** tickets only.
+- **Review kit** (`docs/review/kit/`) — copy-paste proposal components (review bar, header, rubric rows,
+  pickers, session shell, file viewers) so a mock is composed in minutes, not rebuilt from captured pages.
+- **Agent policy** (`docs/review/AGENT-POLICY.md`) — one writer, one decision per sketch, timeboxes, no
+  iframe hacks, no self-QA theatre.
+- **Backend-shaped decisions** (`docs/specs/`) — one-page spec drafts reviewed outside the UIUX loop and
+  linked from the ticket notes.
 - **Ticket board** (`docs/review/tickets/`) — every proposal, including unconfirmed ones. The legacy
   round-1 reviews are imported as consideration tickets (`T-R1-228` … `T-R1-273`).
 

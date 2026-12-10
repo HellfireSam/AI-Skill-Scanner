@@ -151,24 +151,72 @@ everyone else.
 
 ## How an AI agent engages
 
-1. Read `docs/review/WORKFLOW.md` and the ticket's `ticket.json` and `notes.md`.
+Read [`AGENT-POLICY.md`](AGENT-POLICY.md) before starting. Short version: one decision per
+proposal, one writer per file, sketch in ≤20 minutes, candidate in ≤45, no self-QA theatre.
+
+1. Read `docs/review/WORKFLOW.md`, `docs/review/AGENT-POLICY.md`, the ticket's `ticket.json`
+   and `notes.md`, and [`kit/README.md`](kit/README.md).
 2. Load the relevant source screen from `docs/review/src/manifest.json`. The source screen is the
    starting truth; do not restyle it unless the brief asks.
-3. Work only under `docs/review/tickets/<id>/`. Create `proposal/` files. Use the real product copy
-   and components (`docs/review/round-1/assets/app.css`, `review.css`, `review.js`) rather than new
-   design inventions; if a design decision is not in the brief or the current source, ask first.
-4. Register the proposal in `ticket.json`:
+3. Compose the proposal from the **review kit**, not from scratch: link
+   `../../../src/assets/captured.css`, `../../../kit/kit.css` and `../../../kit/kit.js`, and copy
+   the components you need from `docs/review/kit/snippets/`. Use the real product copy. If a
+   component is missing, add it to the kit (snippet + `kit-` styles) before using it. If a design
+   decision is not in the brief or the current source, ask first.
+4. Keep the proposal to **one decision with 2–3 switchable variants** (`data-kit-set` buttons)
+   and wire only the interactions that are the decision.
+5. Register the proposal in `ticket.json` only when it is a candidate or the issuer asks for it:
    - UI/UX or interaction change → `proposal.screens[nodeId] = "proposal/<file>.html"`.
    - Tree/flow change → `proposal.nodes` and/or `proposal.groups`.
    - Update `summary`, `updatedAt` and `notes.md`.
-5. Run `npm run review:build-tickets`. This regenerates `tickets/index.json` and the confirmed-only
+6. Run `npm run review:build-tickets`. This regenerates `tickets/index.json` and the confirmed-only
    `rework/manifest.json`; it does not confirm anything.
-6. Report the ticket URL and what changed. If the user asks for revisions, repeat steps 3–5. Never
+7. Report the ticket URL and what changed. If the user asks for revisions, repeat steps 3–6. Never
    change the ticket status yourself.
-7. After the user confirms, the ticket appears in the rework tree. If the user asks for
+8. After the user confirms, the ticket appears in the rework tree. If the user asks for
    implementation, make the `src/` change on a separate product branch, then update the source tree
    snapshot and ask the user to mark the ticket implemented (or mark it only if explicitly asked and
    the src change has actually merged).
+
+## Review kit — build from components, not from scratch
+
+[`kit/`](kit/) holds the reusable review components: review bar, full-bleed app header, page and
+config shells, rubric field rows (designs A/B/C), material-insert picker, three-column session
+shell, standard file viewers, icon chat actions and annotations. The live gallery is
+`/docs/review/kit/`.
+
+- Every proposal links `../../../src/assets/captured.css`, `../../../kit/kit.css` and
+  `../../../kit/kit.js` and copies its structure from `kit/snippets/`.
+- The kit only grows: if something is missing, add a snippet and its `kit-` styles, and add it to
+  the gallery. Never fork the kit into a ticket.
+- The product chrome is the captured shipped CSS, not a reimplementation.
+
+## Review rendering is full width — do not design for the iframe
+
+The ticket viewer renders a proposal across the full review shell (~1400 px at desktop), and
+`Open screen` opens it 1:1 in a tab. The proposal must be a normal 1440 desktop page:
+
+- **No iframe-specific CSS or JS.** No body zoom, no `in-frame` classes, no breakpoint
+  neutralisers, no scaled screenshots. Those are a maintenance tax and they lie about the layout.
+- Design at 1440 in a real tab; responsive states are checked by resizing the tab.
+- `?chrome=0` hides the review bar for clean captures; it must not change the product layout.
+
+## Backend-shaped decisions live in `docs/specs/`
+
+A UIUX ticket is a visual/interaction proposal. If the decision also defines an assessor
+payload/protocol, a storage model, a migration, validation semantics or a deployment change, that
+part is a **separate one-page spec** under [`docs/specs/`](../specs/README.md):
+
+- Write the spec first (decision, constraints, alternatives, implementation consequences).
+- Link it from the ticket's `notes.md`; the proposal shows the UI surface only.
+- Do not put protocol versions, fixture plans or migration steps in the proposal or its notes as
+  the decision of record — the spec is the record until an ADR supersedes it.
+
+## Agent policy
+
+[`AGENT-POLICY.md`](AGENT-POLICY.md) governs assignment and effort: one writer per file, cold
+context for mocks, 20-minute sketch / 45-minute candidate timeboxes, no evidence or index work in
+exploratory rounds, one final write, and promotion handled by the Lead.
 
 ## Source tree capture
 

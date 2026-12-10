@@ -45,6 +45,8 @@ import { SCORING_COPY } from "@/components/config/scoring/scoring-copy";
 /** The editable shape of one Rubric Field. `sourceRef` is display/legacy only. */
 export interface RubricFieldValue {
   label: string;
+  /** Optional per-Question guidance the assessor receives with the field. */
+  guidance?: string;
   description: string;
   kind: FieldKind;
   target: number;
@@ -64,6 +66,12 @@ interface Props {
   showWeight?: boolean;
   /** The Material-title identifier assist for the Assessment criteria (#216). */
   criteriaTemplate?: CriteriaTemplateAssist;
+  /**
+   * "guidance" renders only the optional question-specific guidance editor (the
+   * five fixed Conversation rubrics cannot be renamed or rescored); "full" is the
+   * normal editor. Defaults to "full".
+   */
+  mode?: "full" | "guidance";
 }
 
 /**
@@ -100,6 +108,7 @@ export function RubricFieldEditor({
   showTarget = true,
   showWeight = true,
   criteriaTemplate,
+  mode = "full",
 }: Props) {
   // Unique per mounted editor: the New Question form's editor and every expanded
   // workbench row can coexist, so the hint ids must not collide.
@@ -110,6 +119,23 @@ export function RubricFieldEditor({
   // The criteria' own caret, so a chip click inserts exactly where the author was
   // writing (the checksum of the system-prompt interaction, #216).
   const criteriaRef = useRef<HTMLTextAreaElement>(null);
+  const guidanceRef = useRef<HTMLTextAreaElement>(null);
+  const guidanceSelection = useRef<{ start: number; end: number } | null>(null);
+  const rememberGuidanceSelection = () => {
+    guidanceSelection.current = captureCaret(guidanceRef.current);
+  };
+  const insertGuidanceIdentifier = (name: string) => {
+    insertTemplateVariableIntoTextarea({
+      textarea: guidanceRef.current,
+      selection: guidanceSelection.current,
+      value: field.guidance ?? "",
+      name,
+      onChange: (value) => onChange({ guidance: value }),
+      onCaret: (selection) => {
+        guidanceSelection.current = selection;
+      },
+    });
+  };
   const criteriaSelection = useRef<{ start: number; end: number } | null>(null);
   const rememberCriteriaSelection = () => {
     criteriaSelection.current = captureCaret(criteriaRef.current);
@@ -132,6 +158,41 @@ export function RubricFieldEditor({
     criteriaTemplate === undefined
       ? null
       : conversationTemplateError(conversationTemplateContract(field.description, criteriaTemplate.context));
+  if (mode === "guidance") {
+    return (
+      <div className="rubric-editor-fields">
+        <div className="field">
+          <label className="label">Question-specific guidance</label>
+          {criteriaTemplate === undefined ? null : (
+            <TemplateVariableChips
+              names={criteriaTemplate.chips}
+              values={criteriaTemplate.values}
+              onInsert={insertGuidanceIdentifier}
+              ariaLabel={`Insert a template identifier into ${ariaPrefix} question-specific guidance`}
+            />
+          )}
+          <AutoGrowTextarea
+            ref={guidanceRef}
+            className="textarea mt-2 min-h-[96px] resize-none"
+            aria-label={`${ariaPrefix} question-specific guidance`}
+            value={field.guidance ?? ""}
+            onValueChange={(value) => {
+              onChange({ guidance: value });
+              rememberGuidanceSelection();
+            }}
+            onSelect={rememberGuidanceSelection}
+            onFocus={rememberGuidanceSelection}
+            onKeyUp={rememberGuidanceSelection}
+            onClick={rememberGuidanceSelection}
+          />
+          <p className="field-note">
+            Leave empty to judge from the conversation alone. Insert a material identifier to share exactly
+            that context with the assessor for this rubric.
+          </p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="rubric-editor-fields">
       <div className="field">

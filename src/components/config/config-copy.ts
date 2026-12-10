@@ -33,10 +33,29 @@ export const CONFIG_COPY = {
     title: "Materials",
     /** The supporting-materials line under the plate head. */
     subtitle: "Supporting materials that examinees and the agent can access while working on this question",
-    addItem: "Add item",
+    addTextMaterial: "Add text material",
     upload: "Upload file or image",
     channels: ["Shown to examinee", "Shared with agent"] as const,
-    empty: "No Material Items yet. Add an item or upload a file or image.",
+    empty: "No materials yet. Add a text material or upload a file or image",
+    /** The New text material form (#285): every text material is a real file. */
+    textForm: {
+      heading: "New text material",
+      draft: "Unsaved draft",
+      filename: "File name",
+      filenameHint: "Letters, digits, dash and underscore, with a .txt, .md or .csv extension",
+      fileType: "File type",
+      title: "Title",
+      titleHint: "Used as the {{<title>}} identifier. Defaults to the file name",
+      content: "Content",
+      contentHint:
+        "Saved verbatim as the file's contents. The agent receives the extracted text through {{materials}}; the examinee can download the file",
+      save: "Save material",
+      saving: "Saving…",
+      cancel: "Cancel",
+      note: "Saving creates an immutable Question Asset. Save the Question to add it to a configuration version",
+    },
+    /** Shown above a pre-#285 inline text item, which keeps reading and saving. */
+    legacyTextHint: "Legacy inline text material. It keeps rendering and saving; new text materials are files",
   },
   capabilities: {
     title: "Capabilities",

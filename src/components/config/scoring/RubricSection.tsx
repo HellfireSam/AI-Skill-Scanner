@@ -137,6 +137,10 @@ export function RubricSection({
       <div className="border border-rule bg-paper">
         {rows.map(({ field, index }, rowIndex) => {
           const isOpen = expanded.includes(index);
+          // The five Conversation rubrics are fixed: only their optional
+          // question-specific guidance is authored, never the title, description,
+          // rule, target or weight (confirmed review ticket T-20261210-002).
+          const locked = type === "conversation" && field.dimension === "prompt";
           const rowTitle = field.label.trim() === "" ? "Untitled field" : field.label.trim();
           const rule = SCORING_RULES[field.kind];
           return (
@@ -169,26 +173,39 @@ export function RubricSection({
                     <button
                       type="button"
                       className="pen-btn"
-                      aria-label={`Edit ${rowTitle}`}
+                      aria-label={locked ? `Edit question-specific guidance for ${rowTitle}` : `Edit ${rowTitle}`}
                       aria-expanded={isOpen}
                       aria-controls={`rubric-field-${index}`}
                       onClick={() => toggleExpanded(index)}
                     >
                       <EditIcon className="icon-sm" />
                     </button>
-                    <button
-                      type="button"
-                      className="remove-icon"
-                      aria-label="Remove rubric field"
-                      title="Remove rubric field"
-                      onClick={() => remove(index)}
-                    >
-                      <CloseIcon className="icon-sm" />
-                    </button>
+                    {locked ? null : (
+                      <button
+                        type="button"
+                        className="remove-icon"
+                        aria-label="Remove rubric field"
+                        title="Remove rubric field"
+                        onClick={() => remove(index)}
+                      >
+                        <CloseIcon className="icon-sm" />
+                      </button>
+                    )}
                   </div>
                 </div>
                 {field.description.trim() !== "" ? (
                   <p className="hint mt-1 whitespace-pre-line break-words">{field.description}</p>
+                ) : null}
+                {locked ? (
+                  (field.guidance ?? "").trim() !== "" ? (
+                    <p className="hint mt-1 whitespace-pre-line break-words">
+                      <span className="faint">Question-specific guidance:</span> {field.guidance}
+                    </p>
+                  ) : (
+                    <p className="hint mt-1 faint">
+                      No question-specific guidance — the assessor sees only this description and the conversation.
+                    </p>
+                  )
                 ) : null}
               </div>
               {isOpen ? (
@@ -204,6 +221,7 @@ export function RubricSection({
                       ariaPrefix={`Rubric field ${index + 1}`}
                       onChange={(patch) => updateField(index, patch)}
                       criteriaTemplate={criteriaTemplate}
+                      mode={locked ? "guidance" : "full"}
                     />
                   </div>
                 </div>
@@ -246,7 +264,7 @@ export function RubricSection({
   return (
     <section className="plate scroll-mt-20" id="rubric">
       <ScoringSectionHead title={SCORING_COPY.rubric.title} subtitle={SCORING_COPY.rubric.subtitle}>
-        {libraryFields.length > 0 ? (
+        {type !== "conversation" && libraryFields.length > 0 ? (
           <button
             ref={libraryTriggerRef}
             type="button"
@@ -258,7 +276,7 @@ export function RubricSection({
         ) : null}
         {/* Icon-only + (#198) to the right of Browse defaults; still offered when
             the Question has no default catalogue. */}
-        {activeDimension !== null ? (
+        {activeDimension !== null && !(type === "conversation" && activeDimension === "prompt") ? (
           <button
             type="button"
             className="btn btn-secondary btn-sm"

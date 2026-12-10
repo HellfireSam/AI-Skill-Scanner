@@ -1,38 +1,38 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ChevronDownIcon, DownloadIcon, FileIcon } from "@/components/icons";
+import { ChevronDownIcon, DownloadIcon } from "@/components/icons";
 import { ChatMarkdown } from "./ChatMarkdown";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { formatBytes } from "@/lib/format";
+import { materialDisplayName, materialExtension } from "@/lib/material-workspace";
 
 /**
- * The case-file rail (spec #63, W2.2, Variant A).
+ * The brief rail (spec #63, W2.2; three-column workspace #286).
  *
- * The Problem statement and its Materials stay available beside the chat on
- * desktop and become a full-screen sheet on narrow screens. Every authored text
- * pane — the Problem statement, Expected output, text Material Items and a
- * Markdown/plain-text file Material's extracted content — renders through the one
- * sanitising markdown pipeline (#177, #211); file Material Items keep their
- * filename/MIME/size row and download action. Forwarding a file Material into a
- * Turn is the only action here besides reading and downloading.
+ * The Problem statement and Expected output stay rendered question copy. Every
+ * Material is a file row only — extension badge, filename, `type · size` and a
+ * download action — and clicking a row opens it in the centre viewer. There is
+ * no inline preview, extracted-text disclosure or forwarding action here: the
+ * viewer owns reading, and forwarding an open file into a Turn lives in its
+ * toolbar. Narrow screens show the rail as a full-screen sheet from the header's
+ * Brief control.
  */
 export function ChatRail({
   statement,
   desiredAnswer,
   materials,
-  forwardable,
-  forwardedIds,
-  onToggleForward,
+  activeMaterialId = null,
+  onOpenMaterial,
   open = false,
   onClose,
 }: {
   statement: string;
   desiredAnswer: string;
   materials: ExamineeMaterialItem[];
-  forwardable: boolean;
-  forwardedIds: string[];
-  onToggleForward: (materialItemId: string) => void;
+  /** The material currently shown in the centre viewer, for `aria-current`. */
+  activeMaterialId?: string | null;
+  onOpenMaterial?: (materialItemId: string) => void;
   /** Narrow screens: the rail is a full-screen sheet opened from the Brief control. */
   open?: boolean;
   onClose?: () => void;
@@ -73,76 +73,42 @@ export function ChatRail({
       <section className="rail-section">
         <h2>Materials</h2>
         {materials.length === 0 ? (
-          <p className="micro muted">No Materials are disclosed to the agent for this Question.</p>
+          <p className="micro muted">No Materials are disclosed for this Question.</p>
         ) : (
-          <div className="materials">
+          <div className="file-rows">
             {materials.map((material) => {
-              if (material.kind === "text") {
-                const text = material.text ?? "";
-                return material.title === "Materials" ? (
-                  // The single fallback material the developer notes provide has no
-                  // own name: show its text under the section instead of a second
-                  // "Materials" disclosure.
-                  <div key={material.id} className="rail-material-text">
-                    <ChatMarkdown>{text}</ChatMarkdown>
-                  </div>
-                ) : (
-                  <details key={material.id} className="rail-material">
-                    <summary className="disclosure">
-                      {material.title}
-                      <ChevronDownIcon aria-hidden="true" />
-                    </summary>
-                    <div className="disclosure-body">
-                      <ChatMarkdown>{text}</ChatMarkdown>
-                    </div>
-                  </details>
-                );
-              }
+              const name = materialDisplayName(material);
+              const active = material.id === activeMaterialId;
               return (
-                <div key={material.id} className="material-item">
-                  {material.previewUrl && (material.mimeType ?? "").startsWith("image/") ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed URL
-                    <img src={material.previewUrl} alt={material.filename ?? material.title} className="material-thumb" />
-                  ) : (
-                    <FileIcon aria-hidden="true" />
-                  )}
-                  <div className="material-body">
-                    <div className="title">{material.title}</div>
-                    <div className="meta">
-                      {[material.filename, material.sizeBytes !== undefined ? formatBytes(material.sizeBytes) : null]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </div>
-                    {/* A Markdown/plain-text file is readable in place; the filename
-                        row and download action above/beside stay unchanged (#211). */}
-                    {material.extractedText ? (
-                      <details className="rail-disclosure">
-                        <summary className="disclosure">
-                          View extracted text
-                          <ChevronDownIcon aria-hidden="true" />
-                        </summary>
-                        <div className="disclosure-body">
-                          <ChatMarkdown>{material.extractedText}</ChatMarkdown>
-                        </div>
-                      </details>
-                    ) : null}
-                    {forwardable && material.downloadUrl ? (
-                      <button
-                        type="button"
-                        className="rail-action"
-                        aria-pressed={forwardedIds.includes(material.id)}
-                        onClick={() => onToggleForward(material.id)}
-                      >
-                        {forwardedIds.includes(material.id) ? "Forwarded to agent" : "Forward into a Turn"}
-                      </button>
-                    ) : null}
-                  </div>
+                <div key={material.id} className={active ? "file-row file-row-active" : "file-row"}>
+                  <button
+                    type="button"
+                    className="file-row-open"
+                    aria-current={active ? "true" : undefined}
+                    onClick={() => onOpenMaterial?.(material.id)}
+                    title={`Open ${name}`}
+                  >
+                    <span className="file-row-ext" aria-hidden="true">
+                      {materialExtension(material)}
+                    </span>
+                    <span className="file-row-main">
+                      <span className="file-row-name">{name}</span>
+                      <span className="file-row-meta">
+                        {[
+                          materialExtension(material),
+                          material.sizeBytes !== undefined ? formatBytes(material.sizeBytes) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                  </button>
                   {material.downloadUrl ? (
                     <a
-                      className="icon-btn material-download"
+                      className="icon-btn file-row-download"
                       href={material.downloadUrl}
-                      title={`Download ${material.filename ?? material.title}`}
-                      aria-label={`Download ${material.filename ?? material.title}`}
+                      title={`Download ${name}`}
+                      aria-label={`Download ${name}`}
                     >
                       <DownloadIcon aria-hidden="true" />
                     </a>

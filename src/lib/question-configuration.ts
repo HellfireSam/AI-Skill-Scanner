@@ -770,6 +770,7 @@ function instrumentShell(type: QuestionType, shell: QuestionInstrumentShell) {
         // read: a historical snapshot that still carries it hashes exactly as if it
         // did not, so the retired concept cannot move a fingerprint.
         ...(field.sourceRef ? { sourceRef: field.sourceRef } : {}),
+        ...(field.guidance ? { guidance: field.guidance } : {}),
       }))
       .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
     options: [...shell.options]

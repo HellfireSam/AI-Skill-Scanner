@@ -143,6 +143,12 @@ export function materialGate(question: QuestionRecord): MaterialGate {
       const instrumentError = conversationInstrumentError(question.fields, question.dimensionWeights);
       if (instrumentError !== null) return { ok: false, reason: instrumentError, material };
     }
+    // Confirmed review ticket T-20261210-002 (#284): the Deliverable dimension has
+    // no default rubric, so the author must add at least one case-specific field
+    // before the Question can be Ready.
+    if (question.fields.length > 0 && question.fields.filter((field) => field.dimension === "output").length === 0) {
+      return { ok: false, reason: "Add at least one Deliverable rubric field before validating.", material };
+    }
     return { ok: true, reason: "Conversation configuration gate passed.", material };
   }
   const outputFields = question.fields.filter((field) => field.dimension === "output");

@@ -15,14 +15,15 @@ import type { DeveloperMaterial, MaterialItem, MaterialView, QuestionAssetRecord
 export type ExamineeMaterialItem = MaterialView;
 
 /**
- * Whether a file item's extracted content is Markdown-compatible and reads as
- * rich text in the rail (#211). Only the plain-text formats qualify;
- * PDF/DOCX/XLSX/CSV/JSON keep their filename-row presentation even though they
- * also carry extracted text.
+ * Whether a file item's extracted content is carried to the Examinee View so a
+ * read-only viewer can render it (#211, #286). Markdown and plain text render as
+ * prose; CSV and XLSX render as client-side data grids from the extraction text.
+ * PDF, DOCX, JSON and HTML stay filename rows (no renderer), so their extraction
+ * text is never shipped to the browser for this surface.
  */
-function isMarkdownCompatibleFormat(mimeType: string): boolean {
+function carriesViewerText(mimeType: string): boolean {
   const format = formatForMimeType(mimeType);
-  return format === "markdown" || format === "text";
+  return format === "markdown" || format === "text" || format === "csv" || format === "xlsx";
 }
 
 /** The examinee-visible Material views for a set of Material Items and Assets. */
@@ -58,9 +59,9 @@ export function materialViews(
               ...(item.disclosure.downloadable && clean
                 ? { downloadUrl: safeQuestionAssetDownloadUrl(asset.id, organizationId) ?? undefined }
                 : {}),
-              // A shown Markdown/plain-text file keeps its extracted content for
-              // the rail's rich reading pane; richer formats stay filename rows.
-              ...(clean && isMarkdownCompatibleFormat(asset.mimeType) && asset.extractedText
+              // A shown Markdown, plain-text, CSV or XLSX file keeps its extracted
+              // content for the centre viewer; richer formats stay filename rows.
+              ...(clean && carriesViewerText(asset.mimeType) && asset.extractedText
                 ? { extractedText: asset.extractedText }
                 : {}),
             }

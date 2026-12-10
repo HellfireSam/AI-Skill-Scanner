@@ -344,7 +344,10 @@ async function testFixtureModeConversationJudgeReplay(): Promise<void> {
       "fixture mode injects the recorded judge for the pilot Conversation",
     );
     const run = await injected!({} as ConversationJudgeRequest);
-    equal(run.response.protocolVersion, CONVERSATION_JUDGE_PROTOCOL_VERSION, "the recorded judge response is a protocol v4 verdict set");
+    assert(
+    run.response.protocolVersion === 4 || run.response.protocolVersion === CONVERSATION_JUDGE_PROTOCOL_VERSION,
+    "the recorded judge response is a readable Conversation verdict set (v4 evidence or v5)",
+  );
     equal(run.response.ok, true, "the recorded judge response is a successful verdict");
     assert(
       Object.keys(run.response.fields ?? {}).length > 0,

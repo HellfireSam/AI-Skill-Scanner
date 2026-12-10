@@ -240,6 +240,12 @@ export const rubricFields = pgTable(
      * may still be stored on a historical row and are resolved for display.
      */
     sourceRef: text("source_ref"),
+    /**
+     * Optional per-Question question-specific guidance for this rubric field
+     * (confirmed review ticket T-20261210-002). Empty/null means the assessor
+     * sees only the locked description and the conversation.
+     */
+    questionGuidance: text("question_guidance"),
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (table) => [

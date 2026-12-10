@@ -38,7 +38,7 @@ import type {
 import { fieldMeetsTarget } from "../scoring";
 import type { JudgeLlmConfig } from "./protocol";
 
-export const CONVERSATION_JUDGE_PROTOCOL_VERSION = 4;
+export const CONVERSATION_JUDGE_PROTOCOL_VERSION = 5;
 
 export type ConversationJudgeProtocolVersion = typeof CONVERSATION_JUDGE_PROTOCOL_VERSION;
 
@@ -94,8 +94,12 @@ export interface ConversationJudgeRequest {
   questionKey: string;
   /** The Session's pinned configuration snapshot (never the live Question). */
   configuration: {
-    statement: string;
-    materials: ConversationJudgeMaterial[];
+    /**
+     * Context is per field (#283): the assessor receives no global statement or
+     * material list. Each field's description carries the rendered locked
+     * description plus its question-specific guidance / assessment criteria, with
+     * any identifiers resolved into that field's instructions.
+     */
     capabilities: QuestionCapabilities;
     limits: HarnessLimits;
     fields: ConversationJudgeFieldSpec[];
@@ -141,7 +145,8 @@ export interface ConversationFieldVerdict extends FieldCommentary {
 }
 
 export interface ConversationJudgeResponse {
-  protocolVersion: ConversationJudgeProtocolVersion;
+  /** 5 for new requests; 4 for stored evidence recorded before the context-gating change. */
+  protocolVersion: number;
   ok: boolean;
   error?: string;
   fields?: Record<string, ConversationFieldVerdict>;
@@ -258,10 +263,15 @@ function normaliseVerdict(
   const elicited = raw.elicited;
   let value: number | boolean;
   if (field.kind === "boolean") {
-    if (typeof raw.value !== "boolean") {
+    if (typeof raw.value === "boolean") {
+      value = raw.value;
+    } else if (typeof raw.value === "number" && Number.isFinite(raw.value) && raw.value >= 0) {
+      // Stored v4 evidence recorded the fixed rubrics as counted rules; coerce a
+      // non-negative count to its boolean verdict so old Attempts stay readable.
+      value = raw.value > 0;
+    } else {
       throw new ConversationJudgeProtocolError(`Field "${field.key}" needs a boolean value.`);
     }
-    value = raw.value;
   } else {
     const numeric = typeof raw.value === "number" ? raw.value : Number(raw.value);
     if (!Number.isFinite(numeric) || numeric < 0) {
@@ -394,7 +404,9 @@ export function validateConversationJudgeResponse(
   response: ConversationJudgeResponse,
   options: ConversationJudgeValidationOptions = {},
 ): { verdicts: Record<string, ConversationFieldVerdict>; warnings: string[] } {
-  if (response.protocolVersion !== CONVERSATION_JUDGE_PROTOCOL_VERSION) {
+  // Stored Attempts and committed replay fixtures recorded under v4 stay
+  // readable; new requests use v5.
+  if (response.protocolVersion !== 4 && response.protocolVersion !== CONVERSATION_JUDGE_PROTOCOL_VERSION) {
     throw new ConversationJudgeProtocolError(
       `Unsupported Conversation judge protocol version: ${String(response.protocolVersion)}.`,
     );

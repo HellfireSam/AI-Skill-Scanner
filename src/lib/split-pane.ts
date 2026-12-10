@@ -12,6 +12,14 @@
 /** Which unit a split value is measured in. */
 export type SplitUnit = "fraction" | "pixels";
 
+/**
+ * Which edge of the container the resizable pane is anchored to. The single-turn
+ * Materials panel and the Conversation brief rail grow from the left; the
+ * Conversation chat column sits on the right and grows leftwards, so its value
+ * is measured from the container's right edge.
+ */
+export type SplitAnchor = "start" | "end";
+
 export interface SplitBounds {
   min: number;
   max: number;
@@ -31,6 +39,8 @@ export function clampSplitValue(value: number, min: number, max: number): number
  * Maps a pointer position to a split value. `grabOffset` is the distance between
  * the pointer and the pane edge when the drag began, so the divider does not jump
  * on pointer-down; it defaults to zero for a plain "follow the pointer" call.
+ * With `anchor: "end"` the measured pane is on the right edge, so the value is
+ * the distance from the pointer to the container's right edge.
  */
 export function splitValueFromPointer(args: {
   pointerX: number;
@@ -40,12 +50,15 @@ export function splitValueFromPointer(args: {
   min: number;
   max: number;
   grabOffset?: number;
+  anchor?: SplitAnchor;
 }): number {
   const edgeX = args.pointerX - (args.grabOffset ?? 0);
-  const raw =
+  const distance =
     args.unit === "fraction"
       ? (edgeX - args.containerLeft) / Math.max(1, args.containerWidth)
       : edgeX - args.containerLeft;
+  const raw =
+    args.anchor === "end" ? (args.unit === "fraction" ? 1 - distance : args.containerWidth - distance) : distance;
   return clampSplitValue(raw, args.min, args.max);
 }
 

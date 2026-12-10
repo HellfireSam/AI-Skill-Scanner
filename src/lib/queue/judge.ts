@@ -244,9 +244,9 @@ export async function registerJudgeHandler(
         const result = await runner(request);
         if (options.onOutcome) await options.onOutcome(metadata, request, result);
         const judgedCount =
-          result.response.protocolVersion === CONVERSATION_JUDGE_PROTOCOL_VERSION
+          "fields" in result.response
             ? Object.keys(result.response.fields ?? {}).length
-            : (result.response.judged?.length ?? 0);
+            : ((result.response as { judged?: unknown[] }).judged?.length ?? 0);
         logger.info("judge job completed", {
           jobId: job.id,
           questionKey: metadata.questionKey,

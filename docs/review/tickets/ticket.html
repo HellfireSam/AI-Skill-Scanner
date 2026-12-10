@@ -47,8 +47,12 @@
       "Work only in docs/review/tickets/" + item.id + "/.",
       "Put proposal screens under that ticket directory and register them in ticket.json under proposal.screens keyed by rework node id.",
       "Use proposal.nodes/proposal.groups only when the tree or flow itself changes.",
-      "Use relative asset paths that work from docs/review/tickets/" + item.id + "/proposal/ and from docs/review/rework/.",
-      "Do not edit docs/review/src/**, docs/review/rework/** or src/**.",
+      "Use relative asset paths that work from docs/review/tickets/" + item.id + "/proposal/.",
+      "Build the proposal from the review kit: read docs/review/kit/README.md, link ../../../kit/kit.css and ../../../kit/kit.js, and copy snippets from docs/review/kit/snippets/. Do not rebuild product chrome.",
+      "The reviewer sees the proposal at full width; do NOT add iframe-specific CSS/JS, body zoom, in-frame classes or breakpoint neutralisers.",
+      "Backend-shaped decisions (judge payload/protocol, storage, migrations, validation semantics) belong in docs/specs/ as a one-page spec linked from notes.md; the proposal shows the UI surface only.",
+      "Keep the proposal to one decision with 2–3 switchable variants.",
+      "Do not edit docs/review/src/**, docs/review/rework/**, docs/review/kit/** or src/**.",
       "Do not confirm the ticket yourself; the user confirms it on this board.",
       "Run npm run review:build-tickets when the proposal is ready.",
     ].join("\n");
@@ -65,12 +69,13 @@
     else if (ticket.status === "implemented") actionButtons = '<span class="ticket-status ticket-status--implemented">Implemented in source</span>';
     else if (ticket.status === "rejected") actionButtons = '<button class="btn btn-secondary" data-action="consideration">Reopen for consideration</button>';
     root.innerHTML = '<div class="ticket-head"><div><h1>' + escapeHtml(ticket.title) + '</h1><p class="ticket-sub">' + escapeHtml(ticket.brief) + '</p><p class="ticket-meta" style="margin-top:10px">' + escapeHtml(ticket.id) + ' · ' + escapeHtml(statusLabels[ticket.status] || ticket.status) + ' · updated ' + escapeHtml(ticket.updatedAt || "—") + '</p></div><span class="ticket-status ticket-status--' + escapeHtml(ticket.status) + '">' + escapeHtml(statusLabels[ticket.status] || ticket.status) + '</span></div>' +
-      '<div class="ticket-detail-grid"><div>' + proposal +
-        '<div class="ticket-card-panel" style="margin-top:20px"><h2>AI brief</h2><div class="ticket-brief"><textarea id="ai-prompt" readonly></textarea></div><div class="ticket-actions" style="margin-top:8px"><button class="btn btn-secondary" id="copy-ai-prompt" type="button">Copy AI prompt</button></div></div>' +
-      '</div><aside><div class="ticket-card-panel"><h2>Details</h2><dl class="ticket-kv"><div><dt>Issued by</dt><dd>' + escapeHtml(ticket.issuedBy || "Unattributed") + '</dd></div><div><dt>Target</dt><dd>' + escapeHtml(ticket.target) + '</dd></div><div><dt>Nodes</dt><dd>' + escapeHtml((ticket.nodes || []).join(", ") || "—") + '</dd></div><div><dt>Created</dt><dd>' + escapeHtml(ticket.createdAt || "—") + '</dd></div><div><dt>Confirmed</dt><dd>' + escapeHtml(ticket.confirmedAt || "—") + '</dd></div></dl></div>' +
-        '<div class="ticket-card-panel"><h2>Review action</h2><div class="ticket-actions">' + actionButtons + '</div><p class="ticket-message" id="ticket-action-message" role="status" aria-live="polite"></p></div>' +
-        '<div class="ticket-card-panel"><h2>Rules</h2><p class="ticket-sub" style="margin:0">Confirming moves the proposal into rework. Marking implemented is only for a rework already merged into src; then refresh the source tree snapshot.</p></div>' +
-      '</aside></div>';
+      '<div class="ticket-actions-bar"><div class="ticket-actions">' + actionButtons + '</div><p class="ticket-message" id="ticket-action-message" role="status" aria-live="polite"></p></div>' +
+      proposal +
+      '<div class="ticket-info-grid">' +
+        '<div class="ticket-card-panel"><h2>Details</h2><dl class="ticket-kv"><div><dt>Issued by</dt><dd>' + escapeHtml(ticket.issuedBy || "Unattributed") + '</dd></div><div><dt>Target</dt><dd>' + escapeHtml(ticket.target) + '</dd></div><div><dt>Nodes</dt><dd>' + escapeHtml((ticket.nodes || []).join(", ") || "—") + '</dd></div><div><dt>Created</dt><dd>' + escapeHtml(ticket.createdAt || "—") + '</dd></div><div><dt>Confirmed</dt><dd>' + escapeHtml(ticket.confirmedAt || "—") + '</dd></div></dl></div>' +
+        '<div class="ticket-card-panel"><h2>AI brief</h2><div class="ticket-brief"><textarea id="ai-prompt" readonly></textarea></div><div class="ticket-actions" style="margin-top:8px"><button class="btn btn-secondary" id="copy-ai-prompt" type="button">Copy AI prompt</button></div></div>' +
+        '<div class="ticket-card-panel"><h2>Rules</h2><p class="ticket-sub" style="margin:0">Confirming moves the proposal into rework. Marking implemented is only for a rework already merged into src; then refresh the source tree snapshot. Proposals render at full width; do not design for the iframe.</p></div>' +
+      '</div>';
     var screenSelect = document.getElementById("proposal-screen-select");
     if (screenSelect) {
       screenSelect.addEventListener("change", function () {

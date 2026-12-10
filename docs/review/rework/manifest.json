@@ -1,7 +1,7 @@
 {
   "title": "Rework space",
   "description": "Confirmed changes only. Unconfirmed tickets are not reflected here.",
-  "updatedAt": "2026-12-10T11:31:14.784Z",
+  "updatedAt": "2026-12-10T19:09:30.265Z",
   "sourceCommit": "1b2c883",
   "capturedFrom": "http://127.0.0.1:3100",
   "defaultNode": "admin-dashboard",
@@ -24,7 +24,8 @@
       "nodes": [
         "admin-config-mcq",
         "admin-config-single",
-        "admin-config-conversation"
+        "admin-config-conversation",
+        "admin-config-conversation-materials"
       ]
     },
     {
@@ -79,22 +80,15 @@
         "employee-session-single",
         "employee-session-conversation"
       ]
-    },
-    {
-      "label": "Template settings · design only (not shipped)",
-      "nodes": [
-        "template-config-mcq",
-        "template-config-single",
-        "template-config-conversation"
-      ]
     }
   ],
   "nodes": {
     "admin-dashboard": {
       "label": "Dashboard",
       "group": "Admin · Overview",
-      "src": "../src/pages/admin-dashboard.html",
-      "path": "/admin/dashboard"
+      "src": "../tickets/T-20261210-001/proposal/header.html?context=admin&direction=A",
+      "path": "/admin/dashboard",
+      "reworkTicket": "T-20261210-001"
     },
     "admin-question-log": {
       "label": "Question log",
@@ -123,8 +117,9 @@
     "admin-config-conversation": {
       "label": "Question config · Conversation",
       "group": "Admin · Question config",
-      "src": "../src/pages/admin-config-conversation.html",
-      "path": "/admin/questions/operations-fix-prioritisation-evidence/config"
+      "src": "../tickets/T-20261210-002/proposal/scoring-config.html",
+      "path": "/admin/questions/operations-fix-prioritisation-evidence/config",
+      "reworkTicket": "T-20261210-002"
     },
     "admin-demo-mcq": {
       "label": "Examinee preview · Multiple choice",
@@ -141,8 +136,9 @@
     "admin-demo-conversation": {
       "label": "Examinee preview · Conversation",
       "group": "Admin · Session demos",
-      "src": "../src/pages/admin-demo-conversation.html",
-      "path": "/admin/questions/operations-fix-prioritisation-evidence/examinee"
+      "src": "../tickets/T-20261210-003/proposal/session-workspace.html?mode=preview",
+      "path": "/admin/questions/operations-fix-prioritisation-evidence/examinee",
+      "reworkTicket": "T-20261210-003"
     },
     "admin-question-sessions-mcq": {
       "label": "Question sessions · Multiple choice",
@@ -177,8 +173,9 @@
     "admin-session-report-conversation": {
       "label": "Session report · Conversation",
       "group": "Admin · Reports",
-      "src": "../src/pages/admin-session-report-conversation.html",
-      "path": "/sessions/8607"
+      "src": "../tickets/T-20261210-002/proposal/session-report-scoring.html",
+      "path": "/sessions/8607",
+      "reworkTicket": "T-20261210-002"
     },
     "admin-accounts": {
       "label": "Manage accounts",
@@ -207,14 +204,16 @@
     "auth-login": {
       "label": "Sign in",
       "group": "Admin · Access",
-      "src": "../src/pages/auth-login.html",
-      "path": "/login"
+      "src": "../tickets/T-20261210-001/proposal/header.html?context=login&direction=A",
+      "path": "/login",
+      "reworkTicket": "T-20261210-001"
     },
     "employee-home": {
       "label": "Employee home",
       "group": "Employee · Home",
-      "src": "../src/pages/employee-home.html",
-      "path": "/employee"
+      "src": "../tickets/T-20261210-001/proposal/header.html?context=employee&direction=A",
+      "path": "/employee",
+      "reworkTicket": "T-20261210-001"
     },
     "employee-session-mcq": {
       "label": "Session · Multiple choice",
@@ -231,28 +230,21 @@
     "employee-session-conversation": {
       "label": "Session · Conversation",
       "group": "Employee · Sessions",
-      "src": "../src/pages/employee-session-conversation.html",
-      "path": "/employee/questions/operations-fix-prioritisation-evidence"
+      "src": "../tickets/T-20261210-003/proposal/session-workspace.html?mode=employee",
+      "path": "/employee/questions/operations-fix-prioritisation-evidence",
+      "reworkTicket": "T-20261210-003"
     },
-    "template-config-mcq": {
-      "label": "Template settings · Multiple choice",
-      "group": "Template settings · design only (not shipped)",
-      "src": "../flow/screens/template-config-mcq.html",
-      "designOnly": true
-    },
-    "template-config-single": {
-      "label": "Template settings · Single prompt",
-      "group": "Template settings · design only (not shipped)",
-      "src": "../flow/screens/template-config-single.html",
-      "designOnly": true
-    },
-    "template-config-conversation": {
-      "label": "Template settings · Conversation",
-      "group": "Template settings · design only (not shipped)",
-      "src": "../flow/screens/template-config-conversation.html",
-      "designOnly": true
+    "admin-config-conversation-materials": {
+      "label": "Question config · Conversation materials",
+      "group": "Admin · Question config",
+      "parent": "admin-config-conversation",
+      "src": "../tickets/T-20261210-003/proposal/material-authoring.html",
+      "reworkTicket": "T-20261210-003"
     }
   },
-  "confirmedTickets": [],
-  "hasDesignOnly": true
+  "confirmedTickets": [
+    "T-20261210-001",
+    "T-20261210-002",
+    "T-20261210-003"
+  ]
 }

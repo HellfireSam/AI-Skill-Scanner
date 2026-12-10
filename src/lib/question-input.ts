@@ -16,6 +16,7 @@ import { validateWeights } from "./scoring";
 import { fieldTargetError, isFieldKind, SCORING_RULES } from "./scoring-rules";
 import { slugify } from "./question-config";
 import { skillWhitelistError } from "./skills/registry";
+import { fixedConversationFields } from "./conversation-fixed-rubrics";
 
 export interface ParsedField {
   key: string;
@@ -27,6 +28,8 @@ export interface ParsedField {
   dimension: FieldDimension;
   /** The field's provenance; null when the author left it blank. */
   sourceRef: string | null;
+  /** Optional per-Question guidance the assessor receives with the field. */
+  guidance: string | null;
 }
 
 export interface ParsedOption {
@@ -120,6 +123,7 @@ function parseFields(
     // The retired Applies-to value (#164) is tolerated on an old save payload and
     // ignored: every configured field is required and it is never stored again.
     const sourceRef = asTrimmed(row.sourceRef);
+    const guidance = asTrimmed(row.guidance);
     fields.push({
       key,
       label,
@@ -129,6 +133,7 @@ function parseFields(
       weight,
       dimension: row.dimension,
       sourceRef: sourceRef && sourceRef !== "" ? sourceRef : null,
+      guidance: guidance && guidance !== "" ? guidance : null,
     });
   }
   return { ok: true, value: fields };
@@ -152,6 +157,10 @@ function parseOptions(raw: unknown): { ok: true; value: ParsedOption[] } | { ok:
   return { ok: true, value: options };
 }
 
+function fixedConvoKeySet(): Set<string> {
+  return new Set(fixedConversationFields().map((field) => field.key));
+}
+
 function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
   return fields.map((field) => ({
     key: field.key,
@@ -162,6 +171,7 @@ function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
     weight: field.weight,
     dimension: field.dimension,
     sourceRef: field.sourceRef ?? null,
+    guidance: field.guidance ?? null,
   }));
 }
 
@@ -215,6 +225,33 @@ export function parseQuestionBody(
     existing?.fields ?? [],
   );
   if (!fieldsResult.ok) return { ok: false, error: fieldsResult.error };
+  // Confirmed review ticket T-20261210-002 (#281): a Conversation Question always
+  // carries exactly the five fixed Conversation rubrics. Submitted prompt rows are
+  // reduced to their per-Question guidance; titles, descriptions, rules and
+  // weights come from the fixed default. Deliverable rows stay authorable.
+  let parsedFields = fieldsResult.value;
+  if (type === "conversation") {
+    const requestedGuidance = new Map(
+      parsedFields
+        .filter((field) => field.dimension === "prompt")
+        .map((field) => [field.key, field.guidance ?? null] as const),
+    );
+    const fixed = fixedConversationFields().map((field) => ({
+      key: field.key,
+      label: field.label,
+      description: field.description,
+      kind: field.kind,
+      target: field.target,
+      weight: field.weight,
+      dimension: field.dimension,
+      sourceRef: field.sourceRef ?? null,
+      guidance: requestedGuidance.get(field.key) ?? null,
+    }));
+    const deliverable = parsedFields.filter(
+      (field) => field.dimension === "output" && !fixedConvoKeySet().has(field.key),
+    );
+    parsedFields = [...fixed, ...deliverable];
+  }
 
   let options: ParsedOption[] | undefined;
   if (type === "multiple_choice") {
@@ -265,7 +302,7 @@ export function parseQuestionBody(
       maxAttempts,
       unlimitedAttempts,
       attemptAggregation,
-      fields: fieldsResult.value,
+      fields: parsedFields,
       options,
       archived,
     },

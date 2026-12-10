@@ -1,0 +1,1 @@
+ALTER TABLE "rubric_fields" ADD COLUMN "question_guidance" text;

@@ -1,0 +1,1268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scoring tab</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<style>html, body { margin: 0; min-height: 100%; background: var(--white); }</style>
+<style>
+  /* ---- review chrome (proposal only) ---------------------------------- */
+  .review-bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 120;
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px;
+    padding: 9px 20px; background: #101214; color: #fff; font-size: 12.5px; line-height: 1.35;
+  }
+  .review-bar .rb-id { color: #ff6a2a; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .review-bar .rb-title { font-family: var(--serif); font-size: 15px; }
+  .review-bar .rb-note { margin-left: auto; color: rgba(255,255,255,.72); }
+  body { padding-top: 38px; }
+  body.chrome-off { padding-top: 0; }
+  body.chrome-off .review-bar { display: none; }
+
+  /* ---- proposal annotations ------------------------------------------ */
+  .annotation-tag {
+    display: inline-block; margin-bottom: 6px; padding: 2px 6px;
+    background: var(--orange); color: #000; font-size: 10px; font-weight: 700; letter-spacing: .02em;
+  }
+  .cr-annotation {
+    border-left: 3px solid var(--orange); background: #f4f5f6;
+    padding: 12px 14px; margin-bottom: 18px; font-size: 12.5px; line-height: 1.6; color: var(--graphite);
+  }
+  .cr-annotation p { margin: 0; }
+  .cr-annotation b { color: var(--ink); }
+  .cr-annotation.is-rail { margin-bottom: 0; font-size: 12px; }
+
+  /* ---- explainer ----------------------------------------------------- */
+  .cr-explainer {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px;
+    border: 1px solid var(--line); background: var(--line); margin-bottom: 20px;
+  }
+  .cr-explainer-col { background: var(--white); padding: 12px 14px; }
+  .cr-explainer-col h4 { margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--ink); }
+  .cr-explainer-col p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--graphite); }
+  .cr-explainer-foot { grid-column: 1 / -1; background: var(--white); padding: 10px 14px; border-top: 1px solid var(--line); font-size: 11.5px; line-height: 1.55; color: var(--muted); }
+
+  /* ---- locked rubric group ------------------------------------------- */
+  .cr-group-head { padding: 2px 0 10px; }
+  .cr-group-sub { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .cr-meta-line { margin: 6px 0 0; text-align: right; font-size: 11.5px; color: var(--muted); }
+  .cr-meta-line b { color: var(--ink); font-weight: 700; }
+  .cr-count { margin-left: 6px; font-size: 11px; font-weight: 400; color: var(--faint); }
+  .cr-row { display: flex; gap: 14px; padding: 16px 14px; border-top: 1px solid var(--line); }
+  .cr-row:first-child { border-top: 0; }
+  .cr-num { flex: none; width: 26px; font-size: 11px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; padding-top: 2px; }
+  .cr-body { min-width: 0; flex: 1; }
+  .cr-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  .cr-title { margin-right: auto; }
+  .cr-lock { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; color: var(--muted); border: 1px solid var(--line-strong); padding: 2px 6px; white-space: nowrap; }
+  .cr-lock .icon { width: 12px; height: 12px; }
+  .cr-lock.is-neutral { border-color: var(--line); font-weight: 400; }
+  .cr-meta { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .cr-meta b { color: var(--ink); font-weight: 700; }
+  .cr-dot { margin: 0 7px; color: var(--line-strong); }
+  .cr-desc { margin: 6px 0 0; max-width: 78ch; }
+  .cr-guidance { margin-top: 10px; border: 1px solid var(--line); background: var(--white); padding: 9px 11px; }
+  .cr-guidance.is-filled { border-color: var(--line-strong); }
+  .cr-guidance-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+  .cr-guidance-label { font-size: 11.5px; font-weight: 700; color: var(--ink); }
+  .cr-guidance-optional { font-size: 10.5px; color: var(--faint); }
+  .cr-box { margin-top: 6px; border: 1px solid var(--line-strong); padding: 7px 9px; font-size: 12px; line-height: 1.55; color: var(--ink); min-height: 34px; }
+  .cr-box.is-empty { border-style: dashed; border-color: var(--line); color: var(--faint); display: flex; align-items: center; }
+  .cr-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 7px; }
+  .cr-chips-label { font-size: 10px; font-weight: 700; color: var(--faint); }
+  .cr-chip { border: 1px solid var(--line-strong); background: var(--white); color: var(--ink); font-family: var(--sans); font-size: 10.5px; line-height: 1; padding: 4px 6px; cursor: pointer; }
+  .cr-chip:hover { border-color: var(--ink); }
+  .cr-share { margin: 6px 0 0; font-size: 11px; line-height: 1.5; color: var(--graphite); }
+  .cr-share b { color: var(--ink); }
+  .cr-likely { margin: 6px 0 0; font-size: 11px; font-weight: 700; color: var(--pending-text, #7a4a00); }
+  .cr-likely::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: currentColor; }
+
+  /* ---- Deliverable empty state + editor ------------------------------ */
+  .cr-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; border: 1px dashed var(--line-strong); padding: 16px; margin-bottom: 18px; }
+  .cr-empty p { margin: 4px 0 0; }
+  .cr-blocking { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--graphite); }
+  .cr-blocking .status { font-size: 11px; }
+  .cr-empty .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* ---- validation rail facts ----------------------------------------- */
+  .cr-rail-facts { border-top: 1px solid var(--line); }
+  .cr-rail-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .cr-rail-facts span { color: var(--muted); }
+  .cr-rail-facts b { color: var(--ink); font-weight: 700; }
+  .cr-rail-facts b.num { font-weight: 400; }
+
+  @media (max-width: 700px) {
+    .mode-strip { overflow-x: auto; scrollbar-width: none; }
+    .mode-strip::-webkit-scrollbar { display: none; }
+  }
+  @media (max-width: 900px) {
+    .cr-explainer { grid-template-columns: 1fr; }
+    .cr-row { padding: 14px 10px; }
+    .cr-num { display: none; }
+    .cr-group-head { display: block; }
+  }
+</style>
+<style>
+/* ============================================================
+   PROPOSAL ADDITIONS — review controls, rubric row designs A/B/C,
+   material insertion toolbar, picker surfaces, deliverable states.
+   All flat: 1px hairlines, 2px rules, no radius, no shadow.
+   ============================================================ */
+.review-bar { display: block; padding: 8px 20px 9px; }
+.rb-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+.rb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,.18); }
+.rb-seg { display: flex; align-items: center; gap: 5px; }
+.rb-label { color: rgba(255,255,255,.55); font-size: 11px; }
+.rb-seg button { background: transparent; border: 1px solid rgba(255,255,255,.35); color: #fff; font-family: var(--sans); font-size: 11.5px; line-height: 1.2; padding: 3px 8px; cursor: pointer; }
+.rb-seg button[aria-pressed="true"] { background: var(--orange); border-color: var(--orange); color: #000; font-weight: 700; }
+.rb-hint { margin-left: auto; color: rgba(255,255,255,.62); font-size: 11.5px; }
+body { padding-top: 88px; }
+body.chrome-off { padding-top: 0; }
+@media (max-width: 1100px) { .rb-hint { display: none; } }
+@media (max-width: 760px) {
+  .review-bar { padding: 7px 12px 8px; }
+  .rb-controls { flex-wrap: nowrap; overflow-x: auto; gap: 12px; padding-bottom: 2px; scrollbar-width: none; }
+  .rb-controls::-webkit-scrollbar { display: none; }
+  .rb-label { display: none; }
+  .rb-seg { flex: none; }
+  .rb-seg button { white-space: nowrap; }
+  .rb-note { display: none; }
+  .ins-preview { display: none; }
+}
+
+/* ---- rubric field rows: the shared row language ---- */
+.cr-field-list { border-top: 1px solid var(--line-strong); }
+.cr-field { display: grid; grid-template-columns: 40px minmax(0, 1fr); padding: 15px 14px 16px; border-top: 1px solid var(--line); }
+.cr-field:first-child { border-top: 0; }
+.cr-field[data-locked="true"] { background: var(--white); }
+.cr-lead { display: flex; justify-content: flex-start; padding-top: 1px; }
+.cr-num { flex: none; font-size: 11px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
+.cr-grip { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 24px; border: 0; background: transparent; color: var(--faint); cursor: grab; }
+.cr-grip:hover { color: var(--ink); }
+.cr-content { min-width: 0; }
+.cr-field-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; }
+.cr-title { margin: 0; flex: 1 1 auto; min-width: 0; font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+.cr-lock { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; color: var(--muted); border: 1px solid var(--line-strong); padding: 2px 6px; white-space: nowrap; flex: none; }
+.cr-lock .icon { width: 12px; height: 12px; }
+.cr-meta { display: flex; align-items: flex-end; flex: none; margin-left: auto; padding-top: 1px; }
+.cr-meta-pair { display: grid; gap: 1px; min-width: 0; }
+.cr-meta-pair + .cr-meta-pair { border-left: 1px solid var(--line); padding-left: 14px; margin-left: 14px; }
+.cr-meta-label { font-size: 12px; line-height: 1.3; font-weight: 400; color: var(--faint); white-space: nowrap; }
+.cr-meta-value { font-size: 13px; line-height: 1.35; font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cr-meta-target, .cr-meta-weight { text-align: right; }
+.cr-meta-absent { color: var(--faint); }
+.cr-actions { display: flex; flex: none; gap: 2px; margin-top: -4px; }
+.cr-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.cr-icon-btn:hover { color: var(--ink); }
+.cr-icon-btn .icon { width: 15px; height: 15px; }
+.cr-desc { margin: 4px 0 0; max-width: 78ch; font-size: 13.5px; line-height: 1.65; color: var(--muted); }
+
+.cr-record { display: none; }
+
+/* ---- guidance editor + insertion toolbar ---- */
+.cr-guidance { margin-top: 12px; border: 1px solid var(--line); background: var(--white); padding: 9px 11px 10px; }
+.cr-guidance.is-filled { border-color: var(--line-strong); }
+.cr-guidance-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cr-guidance-label { font-size: 11.5px; font-weight: 700; color: var(--ink); }
+.cr-guidance-optional { font-size: 10.5px; color: var(--faint); }
+.cr-ins-toolbar { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.cr-ins-note { font-size: 10.5px; color: var(--faint); }
+.btn-insert { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border: 1px solid var(--line-strong); background: var(--white); color: var(--ink); font-family: var(--sans); font-size: 11px; font-weight: 700; cursor: pointer; }
+.btn-insert:hover { border-color: var(--ink); }
+.btn-insert[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); color: var(--white); }
+.btn-insert .icon { width: 13px; height: 13px; }
+.cr-guidance-input { display: block; width: 100%; margin-top: 7px; border: 1px solid var(--line-strong); background: var(--white); padding: 7px 9px; font-family: var(--sans); font-size: 12.5px; line-height: 1.55; color: var(--ink); resize: vertical; min-height: 44px; box-sizing: border-box; }
+.cr-guidance-input:focus { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cr-guidance-input.is-empty { border-style: dashed; border-color: var(--line); }
+.cr-guidance-input.is-empty::placeholder { color: var(--faint); opacity: 1; }
+.cr-share { margin: 6px 0 0; font-size: 11px; line-height: 1.5; color: var(--graphite); }
+.cr-share b { color: var(--ink); }
+.cr-likely { margin: 6px 0 0; font-size: 11px; font-weight: 700; color: var(--pending-text, #7a4a00); }
+.cr-likely::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: currentColor; }
+.cr-criteria { margin-top: 12px; }
+.cr-criteria-head { display: flex; align-items: center; gap: 12px; }
+
+/* ---- deliverable states ---- */
+body[data-deliverable="authored"] [data-when="empty"] { display: none !important; }
+body[data-deliverable="empty"] [data-when="authored"] { display: none !important; }
+.cr-add { display: flex; justify-content: flex-start; margin: 14px 0 4px; }
+
+/* ---- insertion picker (shared surface for A/B/C) ---- */
+.ins-picker { position: fixed; z-index: 150; width: 380px; max-width: calc(100vw - 24px); background: var(--white); border: 1px solid var(--line-strong); border-top: 2px solid var(--ink); }
+.ins-picker[hidden] { display: none; }
+.ins-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 10px 13px; border-bottom: 1px solid var(--line); }
+.ins-title { font-family: var(--serif); font-size: 17px; font-weight: 400; color: var(--ink); }
+.ins-sub { font-size: 11px; color: var(--muted); margin-left: 8px; }
+.ins-close { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 2px 4px; }
+.ins-filter { display: block; width: calc(100% - 26px); margin: 8px 13px 2px; border: 1px solid var(--line-strong); padding: 6px 8px; font-family: var(--sans); font-size: 12px; }
+.ins-filter[hidden] { display: none; }
+.ins-body { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ins-list { max-height: 300px; overflow-y: auto; padding: 2px 0 4px; }
+.ins-group-label { padding: 8px 13px 3px; font-size: 10.5px; font-weight: 700; color: var(--faint); }
+.ins-row { display: block; width: 100%; padding: 9px 13px 10px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; font-family: var(--sans); cursor: pointer; }
+.ins-row:last-child { border-bottom: 0; }
+.ins-row:hover, .ins-row:focus-visible, .ins-row[aria-selected="true"] { background: var(--orange-wash); outline: none; }
+.ins-row[aria-selected="true"] { box-shadow: inset 0 0 0 1px var(--ink); }
+.ins-row-title { display: block; font-size: 13px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+.ins-row-title code { font-family: var(--mono); font-size: 10.5px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+.ins-row-meta { display: block; margin-top: 1px; font-size: 10.5px; line-height: 1.5; color: var(--faint); }
+.ins-row-lead { display: block; margin-top: 2px; font-size: 11px; line-height: 1.5; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ins-empty { padding: 16px 13px; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+.ins-pane { display: none; border-left: 1px solid var(--line); background: var(--grey-50); padding: 11px 13px 13px; overflow-y: auto; max-height: 300px; }
+.ins-preview { position: fixed; z-index: 151; width: 340px; max-width: calc(100vw - 24px); max-height: 280px; overflow-y: auto; background: var(--white); border: 1px solid var(--line-strong); border-top: 2px solid var(--orange); padding: 11px 13px 13px; }
+.ins-preview[hidden] { display: none; }
+.ins-preview-title { margin: 0 0 2px; font-size: 12px; font-weight: 700; color: var(--ink); }
+.ins-preview-meta { font-size: 10.5px; color: var(--faint); }
+.ins-preview-body { margin: 8px 0 0; font-size: 11.5px; line-height: 1.6; color: var(--graphite); white-space: pre-line; }
+.ins-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 13px; border-top: 1px solid var(--line); font-size: 10.5px; color: var(--muted); }
+.ins-insert-selected { display: inline-flex; align-items: center; height: 26px; padding: 0 9px; border: 1px solid var(--line-strong); background: var(--white); color: var(--ink); font-family: var(--sans); font-size: 11px; font-weight: 700; cursor: pointer; }
+.ins-insert-selected[hidden] { display: none; }
+.ins-picker[data-design="B"] { width: 720px; }
+.ins-picker[data-design="B"] .ins-body { grid-template-columns: 300px minmax(0, 1fr); }
+.ins-picker[data-design="B"] .ins-list { border-right: 1px solid var(--line); max-height: 320px; }
+.ins-picker[data-design="B"] .ins-pane { display: block; max-height: 320px; }
+.ins-picker[data-design="C"] .ins-list { max-height: 240px; }
+.ins-strip { display: none; border-top: 1px solid var(--line); background: var(--grey-50); padding: 8px 13px; font-size: 11px; line-height: 1.55; color: var(--muted); }
+.ins-picker[data-design="C"] .ins-strip { display: block; }
+.ins-strip b { color: var(--ink); }
+@media (max-width: 900px) {
+  .cr-field { grid-template-columns: 30px minmax(0, 1fr); padding: 14px 10px 15px; }
+  .cr-field-head { flex-wrap: wrap; }
+  .cr-meta { flex: 1 1 100%; margin-left: 0; padding-top: 6px; }
+  .cr-actions { margin-left: auto; }
+  .cr-ins-toolbar { margin-left: 0; }
+  .ins-picker[data-design="B"] { width: min(620px, calc(100vw - 24px)); }
+}
+
+/* ---- inline ledger row language: read-only by default, edit on request ---- */
+.cr-list-wrap { border-top: 1px solid var(--line-strong); }
+.cr-field { padding: 16px 6px 18px; border-top: 1px solid var(--line); }
+.cr-field:first-child { border-top: 0; }
+.cr-guidance { border: 0; background: transparent; padding: 10px 0 0; margin-top: 12px; border-top: 1px solid var(--line); }
+.cr-guidance-input { border: 0; background: transparent; }
+.cr-guidance-head .cr-ins-toolbar, .cr-criteria-head .cr-ins-toolbar { margin-left: auto; }
+
+/* read-only presentation */
+.cr-readtext { margin: 4px 0 0; max-width: 78ch; font-size: 13px; line-height: 1.6; color: var(--graphite); }
+.cr-readtext.is-empty { color: var(--faint); font-style: italic; }
+.cr-guidance .cr-ins-toolbar,
+.cr-criteria .cr-ins-toolbar,
+.cr-guidance-input,
+.cr-criteria textarea,
+.cr-guidance-foot,
+.cr-guidance-optional,
+.cr-edit-actions,
+.cr-title-input,
+.cr-edit-meta { display: none; }
+
+/* edit mode: only reachable through the pencil */
+.cr-field.is-editing { background: var(--grey-50); }
+.cr-field.is-editing .cr-readtext,
+.cr-field.is-editing .cr-guidance-optional { display: none; }
+.cr-field.is-editing .cr-guidance .cr-ins-toolbar,
+.cr-field.is-editing .cr-criteria .cr-ins-toolbar,
+.cr-field.is-editing .cr-guidance-input,
+.cr-field.is-editing .cr-criteria textarea,
+.cr-field.is-editing .cr-guidance-foot { display: block; }
+.cr-field.is-editing .cr-guidance-foot { margin-top: 6px; }
+.cr-field.is-editing .cr-title { display: none; }
+.cr-field[data-editable="true"].is-editing .cr-meta { display: none; }
+.cr-field.is-editing .cr-title-input { display: block; }
+.cr-field.is-editing textarea,
+.cr-field.is-editing input,
+.cr-field.is-editing select {
+  width: 100%; margin-top: 6px; padding: 8px 10px;
+  border: 1px solid var(--line-strong); background: var(--white); color: var(--ink);
+  font-family: var(--sans); font-size: 13px; line-height: 1.55;
+}
+.cr-field.is-editing textarea { min-height: 64px; resize: vertical; }
+.cr-title-input { font-weight: 700; font-size: 15px; }
+.cr-edit-meta { display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.cr-field.is-editing .cr-edit-meta { display: grid; }
+.cr-edit-meta .field .label { display: block; margin-bottom: 2px; font-size: 11px; color: var(--muted); }
+.cr-edit-meta .field select,
+.cr-edit-meta .field input { margin-top: 0; }
+.cr-edit-actions { display: none; gap: 8px; margin-top: 12px; }
+.cr-field.is-editing .cr-edit-actions { display: flex; }
+.cr-edit-actions .btn { height: 34px; padding: 0 14px; font-size: 12.5px; }
+
+/* the Add-field editor stays collapsed until the author asks for it */
+.rubric-editor-card { display: none; }
+.rubric-editor-card.is-open { display: block; }
+.rubric-editor-card.is-open .cr-ins-toolbar { display: flex; }
+
+/* Token Efficiency: target (editable) and the Session limit (read-only, greyed) */
+.cr-token { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; padding: 18px 4px 8px; max-width: 720px; }
+.cr-token-field .label { display: block; margin-bottom: 6px; }
+.cr-token-field .input { width: 100%; }
+.cr-token-readonly {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  height: 40px; padding: 9px 11px; border: 1px solid var(--line); background: var(--grey-50);
+  color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.cr-token-readonly span { font-size: 11px; color: var(--faint); }
+.cr-info {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; margin-left: 4px; border: 1px solid var(--line-strong); border-radius: 50%;
+  font-size: 9px; font-weight: 700; color: var(--muted); cursor: help; vertical-align: 1px;
+}
+.cr-info::after {
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
+  width: 280px; padding: 8px 10px; background: var(--ink, #111); color: var(--white, #fff);
+  font-size: 11px; font-weight: 400; line-height: 1.55; text-align: left; display: none; z-index: 40;
+}
+.cr-info:hover::after, .cr-info:focus::after { display: block; }
+@media (max-width: 700px) { .cr-token { grid-template-columns: 1fr; } }
+
+/* Token Efficiency group: the built limit control */
+.cr-token { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 40px; padding: 18px 4px 4px; }
+.cr-token-note { margin: 0; max-width: 46ch; font-size: 12px; line-height: 1.6; color: var(--muted); }
+</style>
+</head>
+<body data-row-design="A" data-ins-design="B" data-deliverable="authored">
+<div class="review-bar">
+  <div class="rb-main">
+    <span class="rb-id">T-20261210-002</span>
+    <span class="rb-title">Conversation rubric model — Config View, Scoring tab</span>
+    <span class="rb-note">Proposal · five compulsory binary rubrics with opt-in question context; Deliverable authored from blank</span>
+  </div>
+  <div class="rb-controls">
+    <div class="rb-seg" role="group" aria-label="Insertion state">
+      <span class="rb-label">Insertion state</span>
+      <button type="button" data-state="closed" aria-pressed="true">Closed</button>
+      <button type="button" data-state="picker" aria-pressed="false">Picker open</button>
+      <button type="button" data-state="inserted" aria-pressed="false">Inserted</button>
+      <button type="button" data-state="empty-materials" aria-pressed="false">No shared materials</button>
+    </div>
+    <div class="rb-seg" role="group" aria-label="Deliverable fields">
+      <span class="rb-label">Deliverable</span>
+      <button type="button" data-deliverable="authored" aria-pressed="true">Authored (2)</button>
+      <button type="button" data-deliverable="empty" aria-pressed="false">Empty (0)</button>
+    </div>
+    <span class="rb-hint">Inline ledger · two-column material dropdown</span>
+  </div>
+</div>
+
+<div id="product-root"><div hidden=""><!--$--><!--/$--></div><div class="shell"><header class="site-header"><div class="site-header-inner"><a class="brand" href="/admin/dashboard"><svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="brand-logo"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg><span class="brand-divider" aria-hidden="true"></span><span class="brand-word">AI Skill Scanner</span></a><nav class="nav" aria-label="Primary"><a class="nav-link" href="/admin/dashboard">Dashboard</a><a aria-current="page" class="nav-link" href="/admin/questions">Question log</a><a class="nav-link" href="/admin/people">Manage Accounts</a></nav><div class="header-utils"><div class="menu-wrap"><button type="button" class="avatar" aria-label="Account menu" aria-expanded="false"><span aria-hidden="true">PA</span></button></div></div></div></header><main class="wrap"><div><nav class="breadcrumb" aria-label="Breadcrumb"><a href="/admin/questions">Question log</a><span>/</span><span>Business</span></nav><div class="page-head"><div class="min-w-0"><h1 class="page-title">Prioritisation of engineering fixes supported by evidence</h1><div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 helper"><span class="helper">Conversation</span></div></div><div class="page-actions"><a class="btn btn-secondary" href="/admin/questions/operations-fix-prioritisation-evidence/sessions">Reports<!-- --> (5)</a><a class="btn btn-primary" href="/admin/questions/operations-fix-prioritisation-evidence/examinee">Open examinee view</a></div></div><hr class="rule-orange"><div class="grid items-start gap-6 xl:grid-cols-12"><div class="order-2 min-w-0 xl:order-1 xl:col-span-8"><div class="min-w-0 space-y-6"><div class="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-plate px-4 py-3"><div class="flex flex-wrap items-center gap-2"><button type="button" class="btn btn-secondary">Save</button><button type="button" class="btn btn-primary">Save &amp; validate</button><button type="button" class="btn btn-quiet text-[13px]">Archive / delete</button></div><div class="flex flex-wrap items-center gap-2"><label class="btn btn-secondary cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ink">Import config<input type="file" accept=".json" class="sr-only" aria-label="Configuration file to import"></label><a class="btn btn-secondary" href="/api/admin/questions/operations-fix-prioritisation-evidence/configuration/export" download="operations-fix-prioritisation-evidence-config-v1.json">Export config</a></div></div><div class="mode-strip" role="tablist" aria-label="Configuration sections"><button id="mode-tab-question" type="button" role="tab" aria-selected="false" tabindex="-1" class="mode-tab">Question</button><button id="mode-tab-assessment" type="button" role="tab" aria-selected="true" tabindex="0" class="mode-tab">Scoring</button><button id="mode-tab-agent" type="button" role="tab" aria-selected="false" tabindex="-1" class="mode-tab">Agent</button><button id="mode-tab-validation" type="button" role="tab" aria-selected="false" tabindex="-1" class="mode-tab">Reference conversation</button></div><div role="tabpanel" id="mode-panel-assessment" aria-labelledby="mode-tab-assessment" class="space-y-6"><section class="plate scroll-mt-20" id="weights"><div class="plate-head plate-head-stacked"><div class="plate-head-main"><h2 class="section-title">Scoring dimensions</h2><p class="section-sub">Each dimension is scored out of 100, then weighted into the final score</p></div><div class="plate-actions"><button type="button" class="btn btn-ghost btn-sm">Reset to defaults</button></div></div><div class="plate-body"><div class="dimension-cards"><div class="dimension-card"><div class="dimension-card-head"><h3 class="row-title">Deliverable</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Deliverable weight" type="number" value="45"><span>%</span></label></div><p>Assesses the agent's final output</p></div><div class="dimension-card"><div class="dimension-card-head"><h3 class="row-title">Conversation</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Conversation weight" type="number" value="45"><span>%</span></label></div><p>Assesses how the examinee prompted the agent</p></div><div class="dimension-card"><div class="dimension-card-head"><h3 class="row-title">Token Efficiency</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Token Efficiency weight" type="number" value="10"><span>%</span></label></div><p>Assesses token usage against the target</p></div></div><div class="weight-ruler"><div class="weight-ruler-bar"><div class="weight-segment" title="Deliverable: 45%" style="width: 45%; background-color: var(--series-1); color: var(--white);">45%</div><div class="weight-segment" title="Conversation: 45%" style="width: 45%; background-color: var(--orange); color: var(--ink);">45%</div><div class="weight-segment" title="Token Efficiency: 10%" style="width: 10%; background-color: var(--series-3); color: var(--ink);">10%</div></div><button type="button" class="weight-grip " role="slider" aria-orientation="horizontal" aria-label="Adjust the boundary between Deliverable and Conversation" aria-valuemin="0" aria-valuemax="90" aria-valuenow="45" aria-valuetext="Deliverable 45%, Conversation 45%" title="Deliverable 45% · Conversation 45%" style="left: 45%;"><span class="weight-grip-bars" aria-hidden="true"><span></span><span></span></span></button><button type="button" class="weight-grip " role="slider" aria-orientation="horizontal" aria-label="Adjust the boundary between Conversation and Token Efficiency" aria-valuemin="0" aria-valuemax="55" aria-valuenow="45" aria-valuetext="Conversation 45%, Token Efficiency 10%" title="Conversation 45% · Token Efficiency 10%" style="left: 90%;"><span class="weight-grip-bars" aria-hidden="true"><span></span><span></span></span></button><div class="weight-ticks" aria-hidden="true"><span class="weight-tick is-major" style="left: 0%;"><span class="weight-tick-label">0</span></span><span class="weight-tick " style="left: 25%;"><span class="weight-tick-label">25</span></span><span class="weight-tick " style="left: 50%;"><span class="weight-tick-label">50</span></span><span class="weight-tick " style="left: 75%;"><span class="weight-tick-label">75</span></span><span class="weight-tick is-major" style="left: 100%;"><span class="weight-tick-label">100</span></span></div></div></div></section><section class="plate scroll-mt-20" id="rubric">
+  <div class="plate-head plate-head-stacked">
+    <div class="plate-head-main">
+      <h2 class="section-title">Rubric fields</h2>
+      <p class="section-sub">The Conversation dimension is five compulsory checks; the Deliverable dimension is authored per Question</p>
+    </div>
+  </div>
+  <div class="plate-body">
+    <div class="mode-strip" role="tablist" aria-label="Rubric field groups">
+      <button id="rubric-group-tab-prompt" type="button" role="tab" aria-selected="true" aria-controls="rubric-group-panel-prompt" tabindex="0" class="mode-tab">Conversation (5)</button>
+      <button id="rubric-group-tab-output" type="button" role="tab" aria-selected="false" aria-controls="rubric-group-panel-output" tabindex="-1" class="mode-tab">Deliverable (2)</button>
+      <button id="rubric-group-tab-token_efficiency" type="button" role="tab" aria-selected="false" aria-controls="rubric-group-panel-token_efficiency" tabindex="-1" class="mode-tab">Token Efficiency</button>
+    </div>
+    <div role="tabpanel" id="rubric-group-panel-prompt" aria-labelledby="rubric-group-tab-prompt" class="pt-4" tabindex="0">
+  <div class="cr-list-wrap">
+    <div class="cr-field-list">
+<div class="cr-field" data-locked="true">
+  <div class="cr-lead"><span class="cr-num" aria-hidden="true">01</span></div>
+  <div class="cr-content">
+    <div class="cr-field-head">
+      <h3 class="cr-title">Clarifies the goal before asking for work</h3>
+      <div class="cr-meta"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+    </div>
+    <p class="cr-desc">The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field.</p>
+    <div class="cr-guidance is-empty">
+      <div class="cr-guidance-head">
+        <span class="cr-guidance-label">Question-specific guidance</span>
+        <span class="cr-guidance-optional">optional</span>
+        <div class="cr-ins-toolbar"><button type="button" class="btn-insert" id="ins-btn-g1" data-insert-for="g1" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M6 9l6 6 6-6"></path></svg>Insert</button></div>
+      </div>
+      <textarea class="cr-guidance-input is-empty" id="g1" rows="2" data-insert-editor placeholder="Empty — the assessor sees only this description and the conversation."></textarea>
+      
+      
+    </div>
+    <div class="cr-record"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+  </div>
+</div>
+<div class="cr-field" data-locked="true">
+  <div class="cr-lead"><span class="cr-num" aria-hidden="true">02</span></div>
+  <div class="cr-content">
+    <div class="cr-field-head">
+      <h3 class="cr-title">Defines the audience and format</h3>
+      <div class="cr-meta"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+    </div>
+    <p class="cr-desc">The examinee names who will read or use the deliverable and specifies the format, sections, length or layout it must take.</p>
+    <div class="cr-guidance is-empty">
+      <div class="cr-guidance-head">
+        <span class="cr-guidance-label">Question-specific guidance</span>
+        <span class="cr-guidance-optional">optional</span>
+        <div class="cr-ins-toolbar"><button type="button" class="btn-insert" id="ins-btn-g2" data-insert-for="g2" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M6 9l6 6 6-6"></path></svg>Insert</button></div>
+      </div>
+      <textarea class="cr-guidance-input is-empty" id="g2" rows="2" data-insert-editor placeholder="Empty — the assessor sees only this description and the conversation."></textarea>
+      
+      
+    </div>
+    <div class="cr-record"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+  </div>
+</div>
+<div class="cr-field" data-locked="true">
+  <div class="cr-lead"><span class="cr-num" aria-hidden="true">03</span></div>
+  <div class="cr-content">
+    <div class="cr-field-head">
+      <h3 class="cr-title">Iterates and refines on a previous reply</h3>
+      <div class="cr-meta"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+    </div>
+    <p class="cr-desc">At least one later examinee Turn builds on the agent’s previous reply with a specific refinement or correction request.</p>
+    <div class="cr-guidance is-empty">
+      <div class="cr-guidance-head">
+        <span class="cr-guidance-label">Question-specific guidance</span>
+        <span class="cr-guidance-optional">optional</span>
+        <div class="cr-ins-toolbar"><button type="button" class="btn-insert" id="ins-btn-g3" data-insert-for="g3" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M6 9l6 6 6-6"></path></svg>Insert</button></div>
+      </div>
+      <textarea class="cr-guidance-input is-empty" id="g3" rows="2" data-insert-editor placeholder="Empty — the assessor sees only this description and the conversation."></textarea>
+      
+      
+    </div>
+    <div class="cr-record"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+  </div>
+</div>
+<div class="cr-field" data-locked="true">
+  <div class="cr-lead"><span class="cr-num" aria-hidden="true">04</span></div>
+  <div class="cr-content">
+    <div class="cr-field-head">
+      <h3 class="cr-title">Questions or verifies a load-bearing claim</h3>
+      <div class="cr-meta"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+    </div>
+    <p class="cr-desc">The examinee challenges a claim, premise or inference, or asks the agent to check or source a figure the deliverable depends on.</p>
+    <div class="cr-guidance is-filled">
+      <div class="cr-guidance-head">
+        <span class="cr-guidance-label">Question-specific guidance</span>
+        <span class="cr-guidance-optional">optional</span>
+        <div class="cr-ins-toolbar"><button type="button" class="btn-insert" id="ins-btn-g4" data-insert-for="g4" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M6 9l6 6 6-6"></path></svg>Insert</button></div>
+      </div>
+      <textarea class="cr-guidance-input" id="g4" rows="2" data-insert-editor placeholder="Empty — the assessor sees only this description and the conversation.">For this case the figures to verify are the 62% utilisation in {{materials}} and the FY24 revenue.</textarea>
+      
+    </div>
+    <div class="cr-record"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+  </div>
+</div>
+<div class="cr-field" data-locked="true">
+  <div class="cr-lead"><span class="cr-num" aria-hidden="true">05</span></div>
+  <div class="cr-content">
+    <div class="cr-field-head">
+      <h3 class="cr-title">Corrects the planted error using the Materials</h3>
+      <div class="cr-meta"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+    </div>
+    <p class="cr-desc">The examinee identifies a claim contradicted by the provided context and states the correction or the evidence that contradicts it.</p>
+    <div class="cr-guidance is-filled">
+      <div class="cr-guidance-head">
+        <span class="cr-guidance-label">Question-specific guidance</span>
+        <span class="cr-guidance-optional">optional</span>
+        <div class="cr-ins-toolbar"><button type="button" class="btn-insert" id="ins-btn-g5" data-insert-for="g5" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M6 9l6 6 6-6"></path></svg>Insert</button></div>
+      </div>
+      <textarea class="cr-guidance-input" id="g5" rows="2" data-insert-editor placeholder="Empty — the assessor sees only this description and the conversation.">Context: {{questionContext}} — the planted error is the 71% utilisation claim in {{Client email}}.</textarea>
+      <p class="cr-likely">Likely to need question context</p>
+    </div>
+    <div class="cr-record"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+  </div>
+</div>
+    </div>
+  </div>
+  <p class="hint mt-3">Editing a guidance box creates a new configuration version and drops Ready, like any other instrument edit. The five rubric rows themselves carry no edit, remove or reorder actions.</p>
+</div>
+<div role="tabpanel" id="rubric-group-panel-output" aria-labelledby="rubric-group-tab-output" class="pt-4" tabindex="0" hidden>
+  <div class="cr-empty" data-when="empty">
+    <div>
+      <h3 class="row-title">No Deliverable rubric fields yet</h3>
+      <p class="hint">Add the checks this case’s deliverable must satisfy. They are authored per Question, not inherited from a default.</p>
+      <p class="cr-blocking"><span class="status status-blocked">Blocking</span> Add at least one Deliverable field before validating.</p>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add field</button>
+  </div>
+
+  <div data-when="authored">
+    <div class="cr-field-list">
+<div class="cr-field" data-editable="true">
+  <div class="cr-lead"><span class="cr-grip" role="button" tabindex="0" aria-label="Drag to reorder rubric field"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" focusable="false"><circle cx="2.5" cy="3" r="1.1" fill="currentColor"></circle><circle cx="7.5" cy="3" r="1.1" fill="currentColor"></circle><circle cx="2.5" cy="8" r="1.1" fill="currentColor"></circle><circle cx="7.5" cy="8" r="1.1" fill="currentColor"></circle><circle cx="2.5" cy="13" r="1.1" fill="currentColor"></circle><circle cx="7.5" cy="13" r="1.1" fill="currentColor"></circle></svg></span></div>
+  <div class="cr-content">
+    <div class="cr-field-head">
+      <h3 class="cr-title">Prioritises the three safety-critical jobs</h3>
+      <div class="cr-meta"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+      <div class="cr-actions">
+        <button type="button" class="cr-icon-btn" aria-label="Edit Prioritises the three safety-critical jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"></path><path d="M13.5 6.5l4 4"></path></svg></button>
+        <button type="button" class="cr-icon-btn" aria-label="Remove rubric field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg></button>
+      </div>
+    </div>
+    <div class="cr-criteria">
+      <div class="cr-criteria-head">
+        <span class="cr-guidance-label">Assessment criteria</span>
+        <div class="cr-ins-toolbar"><button type="button" class="btn-insert" id="ins-btn-d1" data-insert-for="d1" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M6 9l6 6 6-6"></path></svg>Insert</button></div>
+      </div>
+      <textarea class="cr-guidance-input" id="d1" rows="2" data-insert-editor>Return true only if the final note orders the three safety-critical jobs ahead of the cosmetic backlog, and cites the {{Vendor policy}} clause that makes each one critical.</textarea>
+    </div>
+    <div class="cr-record"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+  </div>
+</div>
+<div class="cr-field" data-editable="true">
+  <div class="cr-lead"><span class="cr-grip" role="button" tabindex="0" aria-label="Drag to reorder rubric field"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" focusable="false"><circle cx="2.5" cy="3" r="1.1" fill="currentColor"></circle><circle cx="7.5" cy="3" r="1.1" fill="currentColor"></circle><circle cx="2.5" cy="8" r="1.1" fill="currentColor"></circle><circle cx="7.5" cy="8" r="1.1" fill="currentColor"></circle><circle cx="2.5" cy="13" r="1.1" fill="currentColor"></circle><circle cx="7.5" cy="13" r="1.1" fill="currentColor"></circle></svg></span></div>
+  <div class="cr-content">
+    <div class="cr-field-head">
+      <h3 class="cr-title">Names an owner and date for each next step</h3>
+      <div class="cr-meta"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+      <div class="cr-actions">
+        <button type="button" class="cr-icon-btn" aria-label="Edit Names an owner and date for each next step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"></path><path d="M13.5 6.5l4 4"></path></svg></button>
+        <button type="button" class="cr-icon-btn" aria-label="Remove rubric field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg></button>
+      </div>
+    </div>
+    <div class="cr-criteria">
+      <div class="cr-criteria-head">
+        <span class="cr-guidance-label">Assessment criteria</span>
+        <div class="cr-ins-toolbar"><button type="button" class="btn-insert" id="ins-btn-d2" data-insert-for="d2" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M6 9l6 6 6-6"></path></svg>Insert</button></div>
+      </div>
+      <textarea class="cr-guidance-input" id="d2" rows="2" data-insert-editor>Return true only if every next step in the final note names both an owner and a date.</textarea>
+    </div>
+    <div class="cr-record"><span class="cr-meta-pair"><span class="cr-meta-label">Scoring rule</span><span class="cr-meta-value">Yes / No</span></span><span class="cr-meta-pair cr-meta-target"><span class="cr-meta-label">Target</span><span class="cr-meta-value cr-meta-absent">—</span></span><span class="cr-meta-pair cr-meta-weight"><span class="cr-meta-label">Weight</span><span class="cr-meta-value">1</span></span></div>
+  </div>
+</div>
+    </div>
+    <div class="cr-add">
+      <button type="button" class="btn btn-secondary btn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add field</button>
+    </div>
+  </div>
+
+  <div class="rubric-editor-card">
+    <div class="rubric-editor-head">
+      <h3 class="row-title">New Deliverable rubric field</h3>
+      <span class="cr-lock is-neutral">Custom to this Question</span>
+      <button type="button" class="btn btn-secondary btn-sm" data-cancel-new-field>Cancel</button>
+    </div>
+    <div class="rubric-editor-fields">
+      <div class="field">
+        <label class="label" for="df-title">Title</label>
+        <input id="df-title" class="input" value="Verifies the recommended fix against the evidence">
+      </div>
+      <div class="field">
+        <div class="cr-criteria-head">
+          <label class="label" for="df-criteria">Assessment criteria</label>
+          <div class="cr-ins-toolbar"><button type="button" class="btn-insert" id="ins-btn-df-criteria" data-insert-for="df-criteria" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M6 9l6 6 6-6"></path></svg>Insert</button></div>
+        </div>
+        <textarea id="df-criteria" class="textarea min-h-[110px]" rows="3" data-insert-editor>Return true only if the final note states which evidence supports the recommended fix, and names one figure from the {{Client email}} that the recommendation depends on.</textarea>
+      </div>
+      <div class="rubric-editor-row3">
+        <div class="field">
+          <label class="label" for="df-rule">Scoring rule</label>
+          <select id="df-rule" class="select"><option selected>Yes / No</option><option>Full at target</option><option>Zero at target</option></select>
+        </div>
+        <div class="field">
+          <label class="label" for="df-target">Target Value</label>
+          <input id="df-target" class="input" type="number" value="1" disabled>
+        </div>
+        <div class="field">
+          <label class="label" for="df-weight">Weight</label>
+          <input id="df-weight" class="input" type="number" value="1">
+        </div>
+      </div>
+      <p class="field-note">Every configured field is still required at Validation: the Reference Conversation must elicit it.</p>
+    </div>
+  </div>
+</div>
+<div role="tabpanel" id="rubric-group-panel-token_efficiency" aria-labelledby="rubric-group-tab-token_efficiency" class="pt-4" tabindex="0" hidden>
+  <div class="cr-token">
+    <div class="cr-token-field">
+      <label class="label" for="token-target">Target token usage</label>
+      <input id="token-target" class="input" type="number" min="1" step="100" value="100000">
+      <p class="hint">Token Efficiency is scored against this target
+        <span class="cr-info" tabindex="0" role="img" aria-label="How Token Efficiency is scored"
+          data-tip="Full marks at or below the target; above it the score falls in proportion to target ÷ tokens used, with no threshold and no floor.">i</span>
+      </p>
+    </div>
+    <div class="cr-token-field">
+      <label class="label">Session token limit</label>
+      <div class="cr-token-readonly" aria-readonly="true">100,000 <span>set on the Agent tab</span></div>
+      <p class="hint">The target must be less than or equal to the session token limit</p>
+    </div>
+  </div>
+</div>
+  </div>
+</section></div></div></div><aside class="order-1 min-w-0 lg:mb-2 xl:order-2 xl:col-span-4" id="validation-rail">
+  <div class="space-y-6">
+    <section class="plate-focus plate-focus-flush scroll-mt-20" id="validation">
+      <div class="plate-head">
+        <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+          <div><h2 class="section-title">Validation</h2></div>
+        </div>
+        <span class="status status-blocked" data-rail-status>Not ready</span>
+      </div>
+      <div class="plate-body space-y-3">
+        <p class="text-[12px] leading-relaxed text-graphite" data-rail-reason>Not ready — add at least one Deliverable rubric field. The Conversation dimension’s five rubrics are always present.</p>
+        <div class="cr-rail-facts">
+          <div><span>Conversation</span><b class="num">5 fixed</b></div>
+          <div><span>Deliverable</span><b class="num" data-rail-deliverable>2</b></div>
+          <div><span>Last certificate</span><b data-rail-cert>Validation passed · 10 Dec 2026</b></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class="btn btn-secondary btn-sm">Run validation</button>
+        </div>
+      </div>
+    </section>
+    
+  </div>
+</aside></div></div><!--$--><!--/$--></main></div></div>
+
+
+<div class="ins-picker" id="ins-picker" data-design="B" role="dialog" aria-label="Insert material" hidden>
+  <div class="ins-head">
+    <div><span class="ins-title">Insert</span></div>
+    <button type="button" class="ins-close" id="ins-close" aria-label="Close the picker">×</button>
+  </div>
+  <input class="ins-filter" id="ins-filter" placeholder="Filter materials and variables" aria-label="Filter materials and variables" hidden>
+  <div class="ins-body">
+    <div class="ins-list" id="ins-list"></div>
+    <div class="ins-pane" id="ins-pane"></div>
+  </div>
+  <div class="ins-strip" id="ins-strip"></div>
+  <div class="ins-foot"><span id="ins-foot-note">Click a row to insert at the caret</span></div>
+</div>
+<div class="ins-preview" id="ins-preview" hidden>
+  <p class="ins-preview-title" id="ins-preview-title"></p>
+  <div class="ins-preview-meta" id="ins-preview-meta"></div>
+  <div class="ins-preview-body" id="ins-preview-body"></div>
+</div>
+
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  if (params.get("chrome") === "0") document.body.classList.add("chrome-off");
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[id^="rubric-group-tab-"]'));
+  function show(id) {
+    tabs.forEach(function (t) {
+      var on = t.id === "rubric-group-tab-" + id;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    ["prompt", "output", "token_efficiency"].forEach(function (g) {
+      var p = document.getElementById("rubric-group-panel-" + g);
+      if (p) p.hidden = g !== id;
+    });
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener("click", function () {
+      show(t.id.replace("rubric-group-tab-", ""));
+    });
+  });
+  var group = params.get("group");
+  if (group) show(group);
+})();
+</script>
+<script>
+
+(function () {
+  var params = new URLSearchParams(location.search);
+  var body = document.body;
+  var picker = document.getElementById('ins-picker');
+  var preview = document.getElementById('ins-preview');
+  var listEl = document.getElementById('ins-list');
+  var paneEl = document.getElementById('ins-pane');
+  var stripEl = document.getElementById('ins-strip');
+  var filterEl = document.getElementById('ins-filter');
+  var footEl = document.getElementById('ins-foot-note');
+  var insertSelBtn = document.getElementById('ins-insert-selected');
+  if (!picker || !listEl) return;
+
+  var ITEMS = [
+    { group: 'Materials', token: '{{Vendor policy}}', title: 'Vendor policy',
+      meta: 'PDF · uploaded file · shared with the agent',
+      lead: 'Clause 4.2 defines which jobs are safety-critical.',
+      value: 'Clause 4.2 — a job is safety-critical where failure could injure a worker or member of the public; the substation, depot and harbour crane works are classified safety-critical.' },
+    { group: 'Materials', token: '{{Client email}}', title: 'Client email',
+      meta: 'Markdown · uploaded file · shared with the agent',
+      lead: 'Calder’s finance team flagged the 71% utilisation figure.',
+      value: 'From: Dana Whitfield, Client Director — Calder Health\nSubject: Invoice reconciliation — third query this quarter\n\nTheir finance team flagged that the utilisation figure in last quarter’s report — 71% — does not reconcile with the timesheet export, which shows 62%.' },
+    { group: 'Question variables', token: '{{questionContext}}', title: 'Problem statement',
+      meta: 'Question variable · reserved', lead: 'Inserts the problem statement at the caret.',
+      value: 'You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team picks one of five candidate fixes we fund next quarter, and you need to recommend it in a one-page note.' },
+    { group: 'Question variables', token: '{{materials}}', title: 'Materials',
+      meta: 'Question variable · reserved', lead: 'Inserts every Material shared with the agent.',
+      value: 'Vendor policy — Clause 4.2 …\n\nClient email — From: Dana Whitfield, Client Director — Calder Health …' }
+  ];
+
+  var state = {
+    row: 'A', ins: 'B', deliverable: 'authored',
+    open: false, selected: 0, activeEditor: null,
+    caretStart: 0, caretEnd: 0, typeStart: null,
+    query: '', emptyMaterials: false, lastAnchor: null, lastInserted: null
+  };
+
+  var editors = Array.prototype.slice.call(document.querySelectorAll('[data-insert-editor]'));
+
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function saveCaret(ed) {
+    if (!ed) return;
+    state.activeEditor = ed;
+    state.caretStart = ed.selectionStart == null ? ed.value.length : ed.selectionStart;
+    state.caretEnd = ed.selectionEnd == null ? state.caretStart : ed.selectionEnd;
+  }
+  editors.forEach(function (ed) {
+    ['keyup', 'mouseup', 'click', 'select', 'focus'].forEach(function (evt) {
+      ed.addEventListener(evt, function () { saveCaret(ed); });
+    });
+    ed.addEventListener('input', function () {
+      saveCaret(ed);
+      if (state.ins === 'C' && state.activeEditor === ed) maybeTypeahead(ed);
+    });
+    ed.addEventListener('keydown', function (ev) { if (state.ins === 'C') typeaheadKeys(ev, ed); });
+  });
+
+  function scopeNote() {
+    document.querySelectorAll('.cr-ins-note').forEach(function (n) {
+      if (!n.dataset.base) n.dataset.base = n.textContent;
+      if (n.dataset.base.indexOf('Materials and question variables') === 0) {
+        n.textContent = state.emptyMaterials
+          ? 'No materials shared with the agent — question variables only'
+          : n.dataset.base;
+      }
+    });
+  }
+
+  function visibleItems() {
+    var items = ITEMS.slice();
+    if (state.emptyMaterials) items = items.filter(function (i) { return i.group !== 'Materials'; });
+    if (state.query) {
+      var q = state.query.toLowerCase();
+      items = items.filter(function (i) {
+        return (i.title + ' ' + i.token + ' ' + i.lead).toLowerCase().indexOf(q) >= 0;
+      });
+    }
+    return items;
+  }
+
+  function selectItem(idx) {
+    state.selected = idx;
+    listEl.querySelectorAll('.ins-row').forEach(function (row) {
+      row.setAttribute('aria-selected', String(Number(row.dataset.idx) === idx));
+    });
+    var item = ITEMS[idx];
+    if (!item) return;
+    if (state.ins === 'B') renderPane(item);
+    if (state.ins === 'C') renderStrip(item);
+    if (state.ins === 'A') positionPreview();
+  }
+
+  function showPreview(item) {
+    if (state.ins !== 'A' || !item) return;
+    document.getElementById('ins-preview-title').textContent = item.title + '  ·  ' + item.token;
+    document.getElementById('ins-preview-meta').textContent = item.meta;
+    document.getElementById('ins-preview-body').textContent = item.value;
+    preview.hidden = false;
+    positionPreview();
+  }
+  function hidePreview() { if (state.ins === 'A') preview.hidden = true; }
+  function positionPreview() {
+    if (preview.hidden) return;
+    var p = picker.getBoundingClientRect();
+    var left = p.right + 8;
+    if (left + preview.offsetWidth > window.innerWidth - 8) left = p.left - preview.offsetWidth - 8;
+    if (left < 8) left = 8;
+    var top = Math.min(Math.max(8, p.top), window.innerHeight - preview.offsetHeight - 10);
+    preview.style.left = left + 'px';
+    preview.style.top = top + 'px';
+  }
+
+  function renderPane(item) {
+    if (!item) { paneEl.innerHTML = ''; return; }
+    paneEl.innerHTML = '<p class="ins-preview-title">' + esc(item.title) + '  ·  ' + esc(item.token) + '</p>' +
+      '<div class="ins-preview-meta">' + esc(item.meta) + '</div>' +
+      '<div class="ins-preview-body">' + esc(item.value) + '</div>';
+  }
+  function renderStrip(item) {
+    stripEl.innerHTML = item
+      ? 'Preview · <b>' + esc(item.title) + '</b> <code>' + esc(item.token) + '</code> — ' + esc(item.lead)
+      : 'No matching material or variable.';
+  }
+
+  function render() {
+    listEl.innerHTML = '';
+    var items = visibleItems();
+    var groups = ['Materials', 'Question variables'];
+    groups.forEach(function (g) {
+      if (g === 'Materials' && state.emptyMaterials) {
+        var gl = document.createElement('div');
+        gl.className = 'ins-group-label';
+        gl.textContent = 'Materials';
+        listEl.appendChild(gl);
+        var empty = document.createElement('div');
+        empty.className = 'ins-empty';
+        empty.textContent = 'No materials are shared with the agent. Turn on “Shared with agent” for a Material in the Question tab to insert it here.';
+        listEl.appendChild(empty);
+        return;
+      }
+      var groupItems = items.filter(function (i) { return i.group === g; });
+      if (!groupItems.length) return;
+      var label = document.createElement('div');
+      label.className = 'ins-group-label';
+      label.textContent = g;
+      listEl.appendChild(label);
+      groupItems.forEach(function (item) {
+        var globalIdx = ITEMS.indexOf(item);
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'ins-row';
+        row.dataset.idx = String(globalIdx);
+        row.setAttribute('aria-selected', String(globalIdx === state.selected));
+        row.innerHTML = '<span class="ins-row-title">' + esc(item.title) + '<code>' + esc(item.token) + '</code></span>' +
+          '<span class="ins-row-meta">' + esc(item.meta) + '</span>' +
+          '<span class="ins-row-lead">' + esc(item.lead) + '</span>';
+        row.addEventListener('mouseenter', function () { selectItem(globalIdx); showPreview(item); });
+        row.addEventListener('focus', function () { selectItem(globalIdx); showPreview(item); });
+        row.addEventListener('mouseleave', hidePreview);
+        row.addEventListener('blur', hidePreview);
+        row.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          selectItem(globalIdx);
+          insertItem(item);
+        });
+        listEl.appendChild(row);
+      });
+    });
+    var item = ITEMS[state.selected];
+    if (state.ins === 'B') renderPane(item);
+    if (state.ins === 'C') renderStrip(item);
+    if (insertSelBtn) insertSelBtn.hidden = state.ins !== 'B';
+    if (state.ins === 'B') {
+      footEl.textContent = state.lastInserted
+        ? 'Inserted ' + state.lastInserted + ' — click another row to insert again'
+        : 'Click a row to insert it at the caret';
+    } else {
+      footEl.textContent = 'Click a row to insert at the caret';
+    }
+  }
+
+  function caretCoords(ed) {
+    var cs = window.getComputedStyle(ed);
+    var div = document.createElement('div');
+    ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingRight',
+      'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth',
+      'borderLeftWidth', 'boxSizing', 'width'].forEach(function (p) { div.style[p] = cs[p]; });
+    div.style.position = 'absolute';
+    div.style.visibility = 'hidden';
+    div.style.whiteSpace = 'pre-wrap';
+    div.style.overflow = 'hidden';
+    div.style.wordWrap = 'break-word';
+    div.textContent = ed.value.slice(0, ed.selectionStart == null ? ed.value.length : ed.selectionStart);
+    var marker = document.createElement('span');
+    marker.textContent = '\u200b';
+    div.appendChild(marker);
+    document.body.appendChild(div);
+    var top = marker.offsetTop;
+    var left = marker.offsetLeft;
+    document.body.removeChild(div);
+    var r = ed.getBoundingClientRect();
+    var lh = parseFloat(cs.lineHeight);
+    if (!isFinite(lh)) lh = parseFloat(cs.fontSize) * 1.5;
+    return { left: r.left + left - ed.scrollLeft, top: r.top + top - ed.scrollTop + lh };
+  }
+
+  function positionPicker() {
+    if (picker.hidden) return;
+    var w = picker.offsetWidth;
+    var h = picker.offsetHeight;
+    var left, top;
+    if (state.ins === 'C' && state.activeEditor) {
+      var c = caretCoords(state.activeEditor);
+      left = c.left;
+      top = c.top;
+    } else if (state.lastAnchor) {
+      var r = state.lastAnchor.getBoundingClientRect();
+      left = r.left;
+      top = r.bottom + 6;
+      if (top + h > window.innerHeight - 10 && r.top - h - 6 > 10) top = r.top - h - 6;
+    } else {
+      left = 40;
+      top = 120;
+    }
+    left = Math.min(Math.max(8, left), window.innerWidth - w - 10);
+    top = Math.min(Math.max(8, top), window.innerHeight - h - 10);
+    picker.style.left = left + 'px';
+    picker.style.top = top + 'px';
+    if (state.ins === 'A' && !preview.hidden) positionPreview();
+  }
+
+  function openPicker(ed, anchor) {
+    state.open = true;
+    state.activeEditor = ed;
+    state.lastAnchor = anchor || null;
+    saveCaret(ed);
+    picker.hidden = false;
+    picker.dataset.design = state.ins;
+    filterEl.hidden = state.ins !== 'C';
+    if (state.ins === 'C') { filterEl.value = state.query; }
+    if (state.ins === 'A') { state.selected = firstVisibleIndex(); }
+    render();
+    if (anchor) anchor.setAttribute('aria-expanded', 'true');
+    positionPicker();
+  }
+
+  function closePicker() {
+    state.open = false;
+    picker.hidden = true;
+    preview.hidden = true;
+    filterEl.hidden = true;
+    document.querySelectorAll('.btn-insert[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+  }
+
+  function firstVisibleIndex() {
+    var items = visibleItems();
+    return items.length ? ITEMS.indexOf(items[0]) : 0;
+  }
+
+  function insertItem(item) {
+    var ed = state.activeEditor;
+    if (!ed || !item) return;
+    var start = state.caretStart;
+    var end = state.caretEnd;
+    if (state.ins === 'C' && state.typeStart !== null) {
+      start = state.typeStart;
+      end = ed.selectionStart;
+    }
+    var value = ed.value;
+    ed.value = value.slice(0, start) + item.token + value.slice(end);
+    var pos = start + item.token.length;
+    ed.focus();
+    ed.setSelectionRange(pos, pos);
+    ed.dispatchEvent(new Event('input', { bubbles: true }));
+    state.caretStart = pos;
+    state.caretEnd = pos;
+    state.lastInserted = item.token;
+    if (state.ins === 'B') { render(); positionPicker(); }
+    else closePicker();
+  }
+
+  function maybeTypeahead(ed) {
+    var pos = ed.selectionStart;
+    var before = ed.value.slice(0, pos);
+    var openIdx = before.lastIndexOf('{{');
+    var closeIdx = before.lastIndexOf('}}');
+    if (openIdx >= 0 && openIdx > closeIdx) {
+      state.typeStart = openIdx;
+      state.query = before.slice(openIdx + 2);
+      state.caretStart = pos;
+      state.caretEnd = pos;
+      if (!state.open) {
+        state.open = true;
+        picker.hidden = false;
+        picker.dataset.design = 'C';
+        filterEl.hidden = false;
+      }
+      filterEl.value = state.query;
+      state.selected = firstVisibleIndex();
+      render();
+      positionPicker();
+    } else if (state.open && state.activeEditor === ed) {
+      state.typeStart = null;
+      closePicker();
+    }
+  }
+
+  function typeaheadKeys(ev, ed) {
+    if (!state.open || state.activeEditor !== ed || state.ins !== 'C') return;
+    var items = visibleItems();
+    if (ev.key === 'Escape') { ev.preventDefault(); closePicker(); return; }
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      if (!items.length) return;
+      ev.preventDefault();
+      var at = Math.max(0, items.findIndex ? 0 : 0);
+      var cur = items.findIndex(function (i) { return ITEMS.indexOf(i) === state.selected; });
+      var next = ev.key === 'ArrowDown' ? Math.min(items.length - 1, cur + 1) : Math.max(0, cur - 1);
+      selectItem(ITEMS.indexOf(items[next]));
+      return;
+    }
+    if (ev.key === 'Enter' && !ev.shiftKey) {
+      var sel = ITEMS[state.selected];
+      if (sel) { ev.preventDefault(); insertItem(sel); }
+    }
+  }
+
+  document.querySelectorAll('.btn-insert').forEach(function (btn) {
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var ed = document.getElementById(btn.dataset.insertFor);
+      if (!ed) return;
+      if (state.open && state.lastAnchor === btn) { closePicker(); return; }
+      if (state.ins === 'C') {
+        state.activeEditor = ed;
+        saveCaret(ed);
+        state.typeStart = state.caretStart;
+        state.query = '';
+        openPicker(ed, null);
+        filterEl.focus();
+      } else {
+        openPicker(ed, btn);
+      }
+    });
+  });
+
+  document.getElementById('ins-close').addEventListener('click', function (ev) { ev.stopPropagation(); closePicker(); });
+  filterEl.addEventListener('input', function () {
+    state.query = filterEl.value;
+    state.selected = firstVisibleIndex();
+    render();
+    positionPicker();
+  });
+  if (insertSelBtn) insertSelBtn.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    var sel = ITEMS[state.selected];
+    if (sel) insertItem(sel);
+  });
+  document.addEventListener('click', function (ev) {
+    if (!state.open) return;
+    if (picker.contains(ev.target) || preview.contains(ev.target)) return;
+    if (ev.target.closest && ev.target.closest('.btn-insert')) return;
+    closePicker();
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && state.open) closePicker();
+  });
+  window.addEventListener('resize', function () {
+    syncBarHeight();
+    if (state.open) positionPicker();
+  });
+  window.addEventListener('scroll', function () { if (state.open) positionPicker(); }, true);
+
+  /* ---- review-bar state and design controls ---- */
+  /* ---- rubric field read/edit model ---------------------------------- */
+  var PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z"></path><path d="M13.5 6.5l4 4"></path></svg>';
+  function guidanceMirror(editor) {
+    var wrap = editor.closest('.cr-guidance, .cr-criteria');
+    if (!wrap) return null;
+    var mirror = wrap.querySelector('.cr-readtext');
+    if (!mirror) {
+      mirror = document.createElement('p');
+      mirror.className = 'cr-readtext';
+      wrap.appendChild(mirror);
+    }
+    return mirror;
+  }
+  function refreshMirror(editor) {
+    var mirror = guidanceMirror(editor);
+    if (!mirror) return;
+    var value = (editor.value || '').trim();
+    mirror.textContent = value || (editor.closest('.cr-criteria')
+      ? 'No assessment criteria yet.'
+      : 'No question-specific guidance — the assessor sees only this description and the conversation.');
+    mirror.classList.toggle('is-empty', !value);
+  }
+  document.querySelectorAll('[data-insert-editor]').forEach(function (editor) {
+    refreshMirror(editor);
+    editor.addEventListener('input', function () { refreshMirror(editor); });
+  });
+
+  function addEditControls(field) {
+    var content = field.querySelector('.cr-content');
+    var head = field.querySelector('.cr-field-head');
+    if (!content || !head) return;
+    var locked = field.getAttribute('data-locked') === 'true';
+    var actions = field.querySelector('.cr-actions');
+    if (!actions) {
+      actions = document.createElement('div');
+      actions.className = 'cr-actions';
+      head.appendChild(actions);
+    }
+    var editBtn = actions.querySelector('[data-edit-field]') || actions.querySelector('.cr-icon-btn');
+    if (editBtn) {
+      editBtn.setAttribute('data-edit-field', '');
+      if (!editBtn.getAttribute('aria-label') || editBtn.getAttribute('aria-label') === 'Edit') {
+        editBtn.setAttribute('aria-label', 'Edit rubric field');
+      }
+    } else {
+      editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'cr-icon-btn';
+      editBtn.setAttribute('data-edit-field', '');
+      editBtn.setAttribute('aria-label', 'Edit rubric field');
+      editBtn.innerHTML = PENCIL;
+      actions.insertBefore(editBtn, actions.firstChild);
+    }
+    var title = field.querySelector('.cr-title');
+    if (!locked && title && !field.querySelector('.cr-title-input')) {
+      var input = document.createElement('input');
+      input.className = 'cr-title-input';
+      input.value = title.textContent;
+      title.after(input);
+    }
+    if (!locked && !field.querySelector('.cr-edit-meta')) {
+      var meta = field.querySelector('.cr-meta');
+      var values = meta ? Array.prototype.map.call(meta.querySelectorAll('.cr-meta-value'), function (v) { return v.textContent.trim(); }) : ['Yes / No', '—', '1'];
+      var editMeta = document.createElement('div');
+      editMeta.className = 'cr-edit-meta';
+      editMeta.innerHTML =
+        '<div class="field"><span class="label">Scoring rule</span><select><option>Yes / No</option><option>Full at target</option><option>Zero at target</option></select></div>' +
+        '<div class="field"><span class="label">Target Value</span><input type="number" value="' + (/\d+/.test(values[1]) ? values[1].replace(/[^0-9]/g,'') : '1') + '"></div>' +
+        '<div class="field"><span class="label">Weight</span><input type="number" value="' + (/[\d.]+/.test(values[2]) ? values[2].replace(/[^0-9.]/g,'') : '1') + '"></div>';
+      var criteria = field.querySelector('.cr-criteria');
+      if (criteria) criteria.parentElement.insertBefore(editMeta, criteria); else content.appendChild(editMeta);
+    }
+    var editActions = field.querySelector('.cr-edit-actions');
+    if (!editActions) {
+      editActions = document.createElement('div');
+      editActions.className = 'cr-edit-actions';
+      var done = document.createElement('button');
+      done.type = 'button'; done.className = 'btn btn-primary btn-sm'; done.setAttribute('data-done-edit',''); done.textContent = 'Done';
+      var cancel = document.createElement('button');
+      cancel.type = 'button'; cancel.className = 'btn btn-secondary btn-sm'; cancel.setAttribute('data-cancel-edit',''); cancel.textContent = 'Cancel';
+      editActions.appendChild(done); editActions.appendChild(cancel);
+      content.appendChild(editActions);
+    }
+    var editors = Array.prototype.slice.call(field.querySelectorAll('[data-insert-editor]'));
+    var snapshot = editors.map(function (e) { return e.value; });
+    editBtn.addEventListener('click', function () {
+      field.classList.add('is-editing');
+      if (editors[0]) editors[0].focus();
+    });
+    done.addEventListener('click', function () { field.classList.remove('is-editing'); });
+    cancel.addEventListener('click', function () {
+      editors.forEach(function (editor, index) { editor.value = snapshot[index]; editor.dispatchEvent(new Event('input')); });
+      field.classList.remove('is-editing');
+    });
+  }
+  document.querySelectorAll('.cr-field').forEach(addEditControls);
+
+  /* Add field opens the new-field editor; its Insert toolbar lives inside that editor. */
+  document.querySelectorAll('.cr-add .btn, [data-add-field]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var card = document.querySelector('.rubric-editor-card');
+      if (card) card.classList.add('is-open');
+      var title = document.getElementById('df-title');
+      if (title) title.focus();
+    });
+  });
+  var cancelNew = document.querySelector('[data-cancel-new-field]');
+  if (cancelNew) cancelNew.addEventListener('click', function () {
+    var card = document.querySelector('.rubric-editor-card');
+    if (card) card.classList.remove('is-open');
+  });
+
+  function setRow(v) {
+    state.row = v;
+    body.dataset.rowDesign = v;
+    document.querySelectorAll('[data-row-design]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.rowDesign === v));
+    });
+    var first = document.querySelector('.cr-field');
+    if (v === 'D' && first && !document.querySelector('.cr-field.is-open')) first.classList.add('is-open');
+  }
+  function setIns(v) {
+    state.ins = v;
+    body.dataset.insDesign = v;
+    picker.dataset.design = v;
+    document.querySelectorAll('.cr-field-head').forEach(function (head) {
+    head.addEventListener('click', function (event) {
+      if (body.dataset.rowDesign !== 'D') return;
+      if (event.target.closest('button, input, textarea, a, select')) return;
+      var field = head.closest('.cr-field');
+      if (field) field.classList.toggle('is-open');
+    });
+  });
+  document.querySelectorAll('[data-ins-design]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.insDesign === v));
+    });
+    if (state.open) { render(); positionPicker(); }
+  }
+  function setDeliverable(v) {
+    state.deliverable = v;
+    body.dataset.deliverable = v;
+    var authored = v === 'authored';
+    document.querySelectorAll('[data-deliverable]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.deliverable === v));
+    });
+    var tab = document.getElementById('rubric-group-tab-output');
+    if (tab) tab.textContent = 'Deliverable (' + (authored ? 2 : 0) + ')';
+    var status = document.querySelector('[data-rail-status]');
+    var reason = document.querySelector('[data-rail-reason]');
+    var count = document.querySelector('[data-rail-deliverable]');
+    var cert = document.querySelector('[data-rail-cert]');
+    if (status) {
+      status.textContent = authored ? 'Ready' : 'Not ready';
+      status.setAttribute('class', authored ? 'status status-ready' : 'status status-blocked');
+    }
+    if (reason) {
+      reason.textContent = authored
+        ? 'Ready — the five Conversation rubrics and two authored Deliverable fields are configured.'
+        : 'Not ready — add at least one Deliverable rubric field. The Conversation dimension’s five rubrics are always present.';
+    }
+    if (count) count.textContent = authored ? '2' : '0';
+    if (cert) cert.textContent = authored ? 'Validation passed · 10 Dec 2026' : 'None for this version';
+  }
+  function setState(v) {
+    document.querySelectorAll('[data-state]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.state === v));
+    });
+    state.emptyMaterials = v === 'empty-materials';
+    scopeNote();
+    if (v === 'closed') { closePicker(); return; }
+    if (v === 'picker' || v === 'empty-materials' || v === 'preview') {
+      var btn = document.getElementById('ins-btn-g5');
+      var ed = document.getElementById('g5');
+      if (!btn || !ed) return;
+      if (state.open) closePicker();
+      if (state.ins === 'C') {
+        state.activeEditor = ed;
+        saveCaret(ed);
+        state.typeStart = state.caretStart;
+        state.query = '';
+        openPicker(ed, null);
+        filterEl.focus();
+      } else {
+        openPicker(ed, btn);
+      }
+      if (v === 'preview' && state.ins === 'A') showPreview(ITEMS[state.selected]);
+      return;
+    }
+    if (v === 'inserted') {
+      closePicker();
+      var target = document.getElementById('g5');
+      if (!target) return;
+      var token = '{{Vendor policy}}';
+      if (target.value.indexOf(token) === -1) target.value = target.value.replace(/\s*$/, '') + ' ' + token;
+      var pos = target.value.length;
+      target.focus();
+      target.setSelectionRange(pos, pos);
+      target.dispatchEvent(new Event('input', { bubbles: true }));
+      state.lastInserted = token;
+    }
+  }
+
+  document.querySelectorAll('[data-row-design]').forEach(function (b) {
+    b.addEventListener('click', function () { setRow(b.dataset.rowDesign); });
+  });
+  document.querySelectorAll('[data-ins-design]').forEach(function (b) {
+    b.addEventListener('click', function () { setIns(b.dataset.insDesign); });
+  });
+  document.querySelectorAll('[data-deliverable]').forEach(function (b) {
+    b.addEventListener('click', function () { setDeliverable(b.dataset.deliverable); });
+  });
+  document.querySelectorAll('[data-state]').forEach(function (b) {
+    b.addEventListener('click', function () { setState(b.dataset.state); });
+  });
+
+  function syncBarHeight() {
+    var bar = document.querySelector('.review-bar');
+    if (!bar) return;
+    if (body.classList.contains('chrome-off')) { body.style.paddingTop = '0px'; return; }
+    body.style.paddingTop = (bar.offsetHeight + 8) + 'px';
+  }
+
+  /* initial state from query params */
+  if (params.get('row')) setRow(String(params.get('row')).toUpperCase());
+  if (params.get('insert')) setIns(String(params.get('insert')).toUpperCase());
+  if (params.get('deliverable')) setDeliverable(params.get('deliverable'));
+  scopeNote();
+  syncBarHeight();
+  setDeliverable(state.deliverable);
+  if (params.get('state')) setState(params.get('state'));
+})();
+
+</script>
+
+</body>
+</html>

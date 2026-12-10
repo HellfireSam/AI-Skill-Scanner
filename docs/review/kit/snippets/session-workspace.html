@@ -1,0 +1,104 @@
+<!-- Three-column Conversation session. Close all tabs to see the two-column state;
+     [data-kit-toggle-cols] flips it (kit.js), and .kit-cols.is-two animates. -->
+<div class="kit-session">
+  <header class="kit-session-head">
+    <a class="kit-session-back" href="#" onclick="return false;">← Employee home</a>
+    <div class="kit-session-title">
+      <h1>Prioritisation of engineering fixes supported by evidence</h1>
+      <div class="kit-session-sub">Conversation · deepseek-flash</div>
+    </div>
+    <div class="kit-session-meta">
+      <div class="kit-meta-block"><span class="kit-meta-label">Time remaining</span><span class="kit-meta-value">12:41</span></div>
+      <div class="kit-session-actions">
+        <button class="btn btn-primary" type="button">Submit conversation</button>
+        <button class="btn btn-secondary" type="button" data-kit-toggle-cols aria-expanded="true">Materials</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="kit-cols">
+    <aside class="kit-brief" aria-label="Case file">
+      <section class="kit-brief-section">
+        <h3>Problem statement</h3>
+        <div class="kit-brief-prose"><p>You lead customer operations at Rivermark. Pick the one customer fix to fund next quarter and write a one-page note.</p></div>
+      </section>
+      <section class="kit-brief-section">
+        <h3>Expected output</h3>
+        <div class="kit-brief-prose"><p>A one-page recommendation under 450 words with the decision, evidence, what is not funded and one next step with an owner.</p></div>
+      </section>
+      <section class="kit-brief-section">
+        <h3>Materials · 2 files</h3>
+        <ul class="kit-file-list">
+          <li class="kit-file-row"><button type="button" class="kit-file-open" data-kit-tab="viewer-csv" data-kit-open-tab>
+            <span class="kit-file-ext">CSV</span><span class="kit-file-body"><span class="kit-file-name">Utilisation.csv</span><span class="kit-file-meta">CSV · 12 KB</span></span>
+          </button></li>
+          <li class="kit-file-row"><button type="button" class="kit-file-open" data-kit-tab="viewer-doc">
+            <span class="kit-file-ext">MD</span><span class="kit-file-body"><span class="kit-file-name">Client email.md</span><span class="kit-file-meta">MD · 3 KB</span></span>
+          </button></li>
+        </ul>
+      </section>
+    </aside>
+    <div class="kit-handle" role="separator" aria-orientation="vertical" aria-label="Resize brief"></div>
+    <section class="kit-viewer" aria-label="Materials viewer">
+      <div class="kit-tabstrip" data-kit-tabstrip>
+        <button type="button" class="kit-tab" data-kit-tab="viewer-csv" aria-selected="true">
+          <span class="kit-file-ext" style="width:20px;height:20px;font-size:8px">CSV</span>Utilisation.csv
+          <span class="kit-tab-close" data-kit-tab-close data-kit-icon="close" data-size="sm" role="button" aria-label="Close tab"></span>
+        </button>
+        <button type="button" class="kit-tab" data-kit-tab="viewer-doc" aria-selected="false">
+          <span class="kit-file-ext" style="width:20px;height:20px;font-size:8px">MD</span>Client email.md
+          <span class="kit-tab-close" data-kit-tab-close data-kit-icon="close" data-size="sm" role="button" aria-label="Close tab"></span>
+        </button>
+      </div>
+      <div class="kit-viewer-head">
+        <span class="kit-viewer-title">Utilisation.csv</span>
+        <span class="kit-viewer-note">Read-only · select cells to copy as TSV</span>
+        <span class="kit-viewer-tools">
+          <button class="kit-icon-btn" type="button" aria-label="Copy" title="Copy"><span data-kit-icon="copy"></span></button>
+          <button class="kit-icon-btn" type="button" aria-label="Download" title="Download"><span data-kit-icon="download"></span></button>
+        </span>
+      </div>
+      <div class="kit-viewer-body">
+        <div id="viewer-csv" class="kit-sheet">
+          <div class="kit-sheet-scroll">
+            <table class="kit-grid">
+              <thead><tr><th class="is-corner"></th><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">1</th><td>Consultant</td><td>Client</td><td class="is-num">Hours</td><td class="is-num">Utilisation</td></tr>
+                <tr><th scope="row">2</th><td>A. Okafor</td><td>Calder Health</td><td class="is-num">7.5</td><td class="is-num is-active">71%</td></tr>
+                <tr><th scope="row">3</th><td>M. Silva</td><td>Bluepine</td><td class="is-num">6.0</td><td class="is-num">57%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="kit-sheetbar">
+            <button class="kit-sheet-tab" type="button" aria-selected="true">Sheet 1</button>
+            <span class="kit-sheet-status">Sheet 1 of 1 · 42 rows · 3 shown</span>
+          </div>
+        </div>
+        <div id="viewer-doc" hidden>
+          <div class="kit-doc">
+            <div class="kit-doc-kicker">Markdown · rendered · read-only</div>
+            <h2 class="kit-doc-title">Invoice reconciliation — what Calder said</h2>
+            <div class="kit-doc-body"><p>Calder's AP team called again yesterday. The invoice total changed mid-cycle and they cannot tie the seat count back to the contract.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="kit-handle kit-handle-viewer" role="separator" aria-orientation="vertical" aria-label="Resize viewer"></div>
+    <section class="kit-chat" aria-label="Chat">
+      <div class="kit-chat-log">
+        <div class="kit-msg kit-msg--me">I'm the customer ops lead. Which fix should we fund next quarter?</div>
+        <div class="kit-msg kit-msg--agent">
+          <div class="kit-msg-meta">Agent · Turn 1
+            <span class="kit-msg-actions">
+              <button class="kit-icon-btn" type="button" aria-label="Copy reply" title="Copy"><span data-kit-icon="copy"></span></button>
+              <button class="kit-icon-btn" type="button" aria-label="Regenerate reply" title="Regenerate"><span data-kit-icon="refresh"></span></button>
+            </span>
+          </div>
+          Volume alone points at stability, but the money points at invoice clarity.
+        </div>
+      </div>
+      <div class="kit-composer"><textarea rows="1" aria-label="Message" placeholder="Message the agent…"></textarea><button class="btn btn-primary" type="button">Send</button></div>
+    </section>
+  </div>
+</div>

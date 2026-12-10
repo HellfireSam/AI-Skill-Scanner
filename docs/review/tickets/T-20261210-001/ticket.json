@@ -1,0 +1,28 @@
+{
+  "id": "T-20261210-001",
+  "title": "Site header — full-bleed, left-aligned",
+  "status": "confirmed",
+  "target": "uiux",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "admin-dashboard",
+    "employee-home",
+    "auth-login"
+  ],
+  "brief": "The shared site header currently sits in a 1280px centred container, so on wide screens it reads as centred rather than left-aligned. Make the header bar full-bleed and left-aligned across the admin, employee and signed-out surfaces, keeping the brand lockup, the three-link primary navigation, Settings and the account menu. Propose three directions in one prototype — A Left cluster (recommended), B Spread and C Rail-aligned — for the issuer to choose from. Keep the active-navigation underline, the 72px bar height and the existing narrow-screen wrap.",
+  "summary": "Direction A · Left cluster selected by the issuer (2026-12-10); proposal still showable against B and C for reference. Awaiting board confirmation.",
+  "createdAt": "2026-12-10T11:45:00.000Z",
+  "updatedAt": "2026-12-10T17:50:04.959Z",
+  "confirmedAt": "2026-12-10T17:50:04.959Z",
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "admin-dashboard": "proposal/header.html?context=admin&direction=A",
+      "employee-home": "proposal/header.html?context=employee&direction=A",
+      "auth-login": "proposal/header.html?context=login&direction=A"
+    },
+    "nodes": {},
+    "groups": null
+  },
+  "notes": "Issuer selected Direction A (brand + primary nav as one left-aligned cluster, utilities right) on 2026-12-10. The proposal keeps B · Spread and C · Rail-aligned switchable for reference. See docs/review/tickets/T-20261210-001/notes.md."
+}

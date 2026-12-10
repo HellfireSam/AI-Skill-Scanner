@@ -18,6 +18,8 @@ export interface EditableField {
    * author it (#182).
    */
   sourceRef: string;
+  /** Optional per-Question guidance the assessor receives with the field. */
+  guidance?: string;
 }
 
 /** The editable shape of one Multiple Choice answer option. */

@@ -1,0 +1,21 @@
+<!-- Config workbench shell: save bar + four task tabs + Validation rail.
+     Tabs are plain anchors for a static sketch; wire data-kit-tab if needed. -->
+<div class="kit-savebar" style="display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)">
+  <button class="btn btn-secondary" type="button">Save</button>
+  <button class="btn btn-primary" type="button">Save &amp; validate</button>
+  <button class="btn btn-secondary" type="button">Archive / delete</button>
+  <span style="margin-left:auto;display:flex;gap:10px">
+    <button class="btn btn-secondary" type="button">Import config</button>
+    <button class="btn btn-secondary" type="button">Export config</button>
+  </span>
+</div>
+<div class="kit-modetabs" style="display:flex;gap:24px;border-bottom:1px solid var(--line-strong);padding:0 0 0">
+  <a class="nav-link" aria-current="page" href="#" onclick="return false;">Question</a>
+  <a class="nav-link" href="#" onclick="return false;">Scoring</a>
+  <a class="nav-link" href="#" onclick="return false;">Agent</a>
+  <a class="nav-link" href="#" onclick="return false;">Reference conversation</a>
+</div>
+<div class="kit-workbench-body" style="display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:40px;align-items:start;margin-top:26px">
+  <div><!-- tab content goes here --></div>
+  <aside><!-- validation rail: status, Run validation, last certificate --></aside>
+</div>

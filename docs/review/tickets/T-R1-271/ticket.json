@@ -9,9 +9,9 @@
     "session-single"
   ],
   "brief": "Keep the single-turn session views aligned with the conversation session shell; the earlier round-1 focus split is retained for reference and needs rework.",
-  "summary": "Round-1 ticket #271. Session views imported; the conversation-shell rework is still under consideration.",
+  "summary": "Round-1 ticket #271. Unified single-turn Session prototype for MCQ and Single prompt. Covers GitHub #272 (implementation).",
   "createdAt": "2026-12-10T09:30:05.000Z",
-  "updatedAt": "2026-12-10T09:30:05.000Z",
+  "updatedAt": "2026-12-10T11:40:57.000Z",
   "confirmedAt": null,
   "implementedAt": null,
   "proposal": {
@@ -33,5 +33,5 @@
     },
     "groups": null
   },
-  "notes": "Round-1 review #271. Source: round-1/271-single-turn-session-prototype/notes.md."
+  "notes": "Round-1 review #271. Source: round-1/271-single-turn-session-prototype/notes.md. Covers GitHub #272 (implementation) — see notes.md."
 }

@@ -1,0 +1,50 @@
+<!-- Viewer chrome for the standard formats. Each block sits inside .kit-viewer-body. -->
+<section>
+  <h3 class="row-title">Spreadsheet (XLSX / CSV)</h3>
+  <div class="kit-sheet" style="border:1px solid var(--line)">
+    <div class="kit-formula"><span class="kit-formula-ref">A1</span><span class="kit-formula-value">Job ID</span></div>
+    <div class="kit-sheet-scroll">
+      <table class="kit-grid">
+        <thead><tr><th class="is-corner"></th><th>A</th><th>B</th><th>C</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1</th><td>Job ID</td><td>Client</td><td>Status</td></tr>
+          <tr><th scope="row">2</th><td>RM-4021</td><td>Calder Health</td><td>Scheduled</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="kit-sheetbar"><button class="kit-sheet-tab" type="button" aria-selected="true">Job register</button><button class="kit-sheet-tab" type="button">Value by client</button><span class="kit-sheet-status">Sheet 1 of 2 · 148 rows · 2 shown</span></div>
+  </div>
+</section>
+
+<section style="margin-top:24px">
+  <h3 class="row-title">Markdown document</h3>
+  <div class="kit-doc" style="border:1px solid var(--line)">
+    <div class="kit-doc-kicker">Markdown · rendered · read-only</div>
+    <h2 class="kit-doc-title">Document title</h2>
+    <div class="kit-doc-body"><p>Rendered through the product's sanitising markdown renderer.</p></div>
+  </div>
+</section>
+
+<section style="margin-top:24px">
+  <h3 class="row-title">Image</h3>
+  <div class="kit-viewer" style="border:1px solid var(--line);height:320px">
+    <div class="kit-viewer-head"><span class="kit-viewer-title">Site photo.jpg</span><span class="kit-viewer-tools">
+      <button class="kit-icon-btn" type="button" aria-label="Zoom out"><span data-kit-icon="zoomOut"></span></button>
+      <button class="kit-icon-btn" type="button" aria-label="Zoom in"><span data-kit-icon="zoomIn"></span></button>
+      <button class="kit-icon-btn" type="button" aria-label="Fit"><span data-kit-icon="fit"></span></button>
+    </span></div>
+    <div class="kit-viewer-body"><div class="kit-imagebay"><div class="kit-photo"></div></div></div>
+  </div>
+</section>
+
+<section style="margin-top:24px">
+  <h3 class="row-title">PDF (extracted text page view)</h3>
+  <div class="kit-pdf-stage"><div class="kit-pdf-page"><h4>Vendor policy</h4><p>Clause 4.2 — a job is safety-critical where failure could injure a worker or member of the public.</p><p class="kit-pdf-foot">Page 1 of 3</p></div></div>
+</section>
+
+<section style="margin-top:24px">
+  <h3 class="row-title">Plain text</h3>
+  <div class="kit-txt" style="border:1px solid var(--line)"><div class="kit-txt-gutter">1<br />2<br />3</div><pre>Account notes — Calder Health
+Renewal 30 September.
+Do not circulate the 71% figure.</pre></div>
+</section>

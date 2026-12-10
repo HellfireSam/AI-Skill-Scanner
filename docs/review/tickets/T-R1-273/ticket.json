@@ -8,9 +8,9 @@
     "question-config-conversation"
   ],
   "brief": "Keep one Insert control with grouped materials and variables; the problem statement variable renders its content; the Session token hint is an info tooltip.",
-  "summary": "Round-1 ticket #273. Conversation configuration and material picker imported for continued review.",
+  "summary": "Round-1 ticket #273. Conversation and Assessment-criteria material picker. Covers GitHub #274 (implementation).",
   "createdAt": "2026-12-10T09:30:06.000Z",
-  "updatedAt": "2026-12-10T09:30:06.000Z",
+  "updatedAt": "2026-12-10T11:40:57.000Z",
   "confirmedAt": null,
   "implementedAt": null,
   "proposal": {
@@ -26,5 +26,5 @@
     },
     "groups": null
   },
-  "notes": "Round-1 review #273. Source: round-1/273-material-picker/notes.md."
+  "notes": "Round-1 review #273. Source: round-1/273-material-picker/notes.md. Covers GitHub #274 (implementation) — see notes.md."
 }

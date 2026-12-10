@@ -255,6 +255,7 @@ async function insertFields(executor: Executor, questionId: number, fields: Rubr
       // The retired Applies-to column (#164) is legacy history: kept nullable in
       // the schema, never written by a new save.
       sourceRef: field.sourceRef ?? null,
+      questionGuidance: field.guidance ?? null,
       sortOrder: index,
     })),
   );
@@ -482,6 +483,24 @@ export async function getQuestionAssetsByIds(
         inArray(questionAssets.id, ids),
       ),
     );
+  return rows.map(questionAssetRowToRecord);
+}
+
+/**
+ * Every Asset stored for one Question, including an upload no saved configuration
+ * version references yet. The authored-text path needs the whole immutable set to
+ * refuse a file name the Question already holds; the workbench read model keeps
+ * loading only the Assets a version references.
+ */
+export async function listQuestionAssets(
+  organizationId: number,
+  questionId: number,
+): Promise<QuestionAssetRecord[]> {
+  const rows = await getDb()
+    .select()
+    .from(questionAssets)
+    .where(and(eq(questionAssets.organizationId, organizationId), eq(questionAssets.questionId, questionId)))
+    .orderBy(desc(questionAssets.id));
   return rows.map(questionAssetRowToRecord);
 }
 

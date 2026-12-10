@@ -1,16 +1,16 @@
 {
   "id": "T-R1-263",
-  "title": "Multiple choice question config — vertical navigator and rationale",
+  "title": "Multiple choice question config — workbench, materials, rationale and multi-select",
   "status": "consideration",
   "target": "uiux",
   "issuedBy": "Review round 1",
   "nodes": [
     "question-config-mcq"
   ],
-  "brief": "Keep the shared vertical navigator and one long page; merge rationale into Answer options; no visibility helper; no Function config.",
-  "summary": "Round-1 ticket #263. MCQ configuration imported for continued review.",
+  "brief": "Keep the shared vertical navigator and one long page. Materials use the conversation-question card design and are always shown to the examinee. Merge rationale into Answer options; no visibility helper; no Function config. A multi-select control enables automatically when more than one option is correct; settle the multi-select scoring semantics (including single-correct with negative marking) and its examinee behaviour. Covers GitHub #264, #265, #266, #267 and #268.",
+  "summary": "Round-1 ticket #263. Consolidated MCQ workbench: vertical navigator, materials, rationale in Answer options, and multi-select. Covers GitHub #264–#268.",
   "createdAt": "2026-12-10T09:30:03.000Z",
-  "updatedAt": "2026-12-10T09:30:03.000Z",
+  "updatedAt": "2026-12-10T11:40:57.000Z",
   "confirmedAt": null,
   "implementedAt": null,
   "proposal": {
@@ -26,5 +26,5 @@
     },
     "groups": null
   },
-  "notes": "Round-1 review #263. Source: round-1/263-mcq-workbench/notes.md."
+  "notes": "Round-1 review #263. Source: round-1/263-mcq-workbench/notes.md. Covers GitHub #264, #265, #266, #267 and #268 — see notes.md."
 }

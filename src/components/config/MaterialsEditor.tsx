@@ -3,6 +3,14 @@
 import { useState } from "react";
 import type { MaterialItem, QuestionAssetRecord } from "@/lib/types";
 import { DEFAULT_MATERIAL_DISCLOSURE, materialTitleError } from "@/lib/material-items";
+import {
+  AUTHORED_TEXT_MATERIAL_FILE_TYPE_OPTIONS,
+  authoredTextMaterialFileType,
+  authoredTextMaterialFilenameError,
+  authoredTextMaterialTitleFromFilename,
+  replaceAuthoredTextMaterialExtension,
+  type AuthoredTextMaterialFileType,
+} from "@/lib/material-authoring";
 import { isImageMimeType } from "@/lib/extraction/formats";
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon } from "@/components/icons";
 import { Stamp } from "@/components/ui";
@@ -21,6 +29,21 @@ interface Props {
   onError: (message: string) => void;
 }
 
+/** The New text material draft: a file name, a file type, the title and the body. */
+interface TextMaterialDraft {
+  filename: string;
+  fileType: AuthoredTextMaterialFileType;
+  title: string;
+  /** True once the author edits the title, so the file name stops renaming it. */
+  titleTouched: boolean;
+  content: string;
+  shownToExaminee: boolean;
+  inAgentContext: boolean;
+}
+
+/** The file Material Item shape the authoring route returns (no new Material kind). */
+type AuthoredFileMaterial = Pick<MaterialItem, "kind" | "title" | "assetId" | "disclosure">;
+
 /** A default title that is not already a Material title (titles are identifiers). */
 function uniqueDefaultTitle(existing: MaterialItem[], base: string): string {
   const used = new Set(existing.map((item) => item.title.trim()));
@@ -28,6 +51,27 @@ function uniqueDefaultTitle(existing: MaterialItem[], base: string): string {
   let suffix = 2;
   while (used.has(`${base} ${suffix}`)) suffix += 1;
   return `${base} ${suffix}`;
+}
+
+/** A default file name that is not already held by a Material of this Question. */
+function uniqueDefaultFilename(
+  existing: MaterialItem[],
+  assets: QuestionAssetRecord[],
+  stem: string,
+  fileType: AuthoredTextMaterialFileType,
+): string {
+  const used = new Set<string>();
+  for (const item of existing) {
+    const asset = item.assetId !== undefined ? assets.find((candidate) => candidate.id === item.assetId) : undefined;
+    if (asset) used.add(asset.filename.toLowerCase());
+  }
+  let candidate = `${stem}.${fileType}`;
+  let suffix = 2;
+  while (used.has(candidate.toLowerCase())) {
+    candidate = `${stem}-${suffix}.${fileType}`;
+    suffix += 1;
+  }
+  return candidate;
 }
 
 function newId(prefix: string, existing: MaterialItem[]): string {
@@ -70,10 +114,16 @@ function ChannelToggle({
 }
 
 /**
- * The workbench's Materials plate (#181, ADR-0028).
+ * The workbench's Materials plate (#181, ADR-0028, #285).
  *
- * Materials are their own plate with the two head actions (**Add item**,
+ * Materials are their own plate with the two head actions (**Add text material**,
  * **Upload file or image**), the supporting-materials line and cross-icon removal.
+ * A text material is authored as a real file — file name, file type (TXT/MD/CSV),
+ * title and content — and saved as an immutable Question Asset through the same
+ * pipeline as an upload, so the editor appends the same `kind: "file"` Material
+ * Item and no new Material kind exists. Pre-#285 inline text items keep rendering
+ * and saving as they are.
+ *
  * Each item keeps its title and ordered controls, but the two channels are only
  * **Shown to examinee** and **Shared with agent**: download is always allowed and
  * is no longer a per-item choice, the `{{material_N}}` chip and the View/Preview
@@ -91,6 +141,9 @@ export function MaterialsEditor({
 }: Props) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<TextMaterialDraft | null>(null);
+  const [savingText, setSavingText] = useState(false);
+  const [textError, setTextError] = useState<string | null>(null);
   const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
 
   const update = (index: number, patch: Partial<MaterialItem>) => {
@@ -111,17 +164,108 @@ export function MaterialsEditor({
 
   const remove = (index: number) => onChange(items.filter((_item, current) => current !== index));
 
-  const addText = () => {
-    onChange([
-      ...items,
-      {
-        id: newId("text", items),
-        kind: "text",
-        title: uniqueDefaultTitle(items, `Material item ${items.length + 1}`),
-        text: "",
-        disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
-      },
-    ]);
+  const openTextForm = () => {
+    const stem = `material-${items.length + 1}`;
+    const filename = uniqueDefaultFilename(items, assets, stem, "txt");
+    setDraft({
+      filename,
+      fileType: "txt",
+      title: uniqueDefaultTitle(items, authoredTextMaterialTitleFromFilename(filename)),
+      titleTouched: false,
+      content: "",
+      shownToExaminee: true,
+      inAgentContext: true,
+    });
+    setTextError(null);
+  };
+
+  const cancelTextForm = () => {
+    setDraft(null);
+    setTextError(null);
+  };
+
+  const updateDraft = (patch: Partial<TextMaterialDraft>) => {
+    setDraft((current) => (current === null ? current : { ...current, ...patch }));
+  };
+
+  /** The File type select steers the extension, and the untouched title follows. */
+  const changeFileType = (fileType: AuthoredTextMaterialFileType) => {
+    setDraft((current) => {
+      if (current === null) return current;
+      const filename = replaceAuthoredTextMaterialExtension(current.filename, fileType);
+      return {
+        ...current,
+        fileType,
+        filename,
+        title: current.titleTouched
+          ? current.title
+          : uniqueDefaultTitle(items, authoredTextMaterialTitleFromFilename(filename)),
+      };
+    });
+  };
+
+  /** A typed extension updates the File type select, so the two cannot disagree. */
+  const changeFilename = (filename: string) => {
+    setDraft((current) => {
+      if (current === null) return current;
+      const detected = authoredTextMaterialFileType(filename);
+      return {
+        ...current,
+        filename,
+        fileType: detected ?? current.fileType,
+        title: current.titleTouched
+          ? current.title
+          : uniqueDefaultTitle(items, authoredTextMaterialTitleFromFilename(filename)),
+      };
+    });
+  };
+
+  const filenameError = draft === null ? null : authoredTextMaterialFilenameError(draft.filename, draft.fileType);
+  const draftTitleError =
+    draft === null ? null : materialTitleError([...items, { title: draft.title }], items.length, "The text material");
+  const contentError = draft !== null && draft.content.trim() === "" ? "Enter the content for the text material." : null;
+
+  const saveTextMaterial = async () => {
+    if (draft === null || savingText) return;
+    if (draftTitleError !== null || filenameError !== null || contentError !== null) {
+      setTextError(draftTitleError ?? filenameError ?? contentError);
+      return;
+    }
+    setSavingText(true);
+    setTextError(null);
+    try {
+      const response = await fetch(`/api/admin/questions/${encodeURIComponent(questionKey)}/materials/text`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title: draft.title.trim(),
+          filename: draft.filename,
+          content: draft.content,
+          disclosure: { shownToExaminee: draft.shownToExaminee, inAgentContext: draft.inAgentContext },
+        }),
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        asset?: QuestionAssetRecord;
+        material?: AuthoredFileMaterial;
+        downloadUrl?: string;
+      };
+      if (!response.ok || !body.ok || !body.asset || !body.material) {
+        throw new Error(body.error ?? "The text material could not be saved.");
+      }
+      // The route may idempotently reuse an existing Asset; do not list it twice.
+      if (!assets.some((asset) => asset.id === body.asset?.id)) {
+        onAssetUploaded(body.asset, body.downloadUrl);
+      }
+      onChange([...items, { id: newId("file", items), ...body.material }]);
+      setDraft(null);
+    } catch (error) {
+      setTextError((error as Error).message);
+      onError((error as Error).message);
+    } finally {
+      setSavingText(false);
+    }
   };
 
   const uploadFile = async (file: File) => {
@@ -175,8 +319,17 @@ export function MaterialsEditor({
           <p className="section-sub">{CONFIG_COPY.materials.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={addText}>
-            {CONFIG_COPY.materials.addItem}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-expanded={draft !== null}
+            aria-controls="text-material-form"
+            disabled={!fileCapabilitiesEnabled || savingText}
+            onClick={() => {
+              if (draft === null) openTextForm();
+            }}
+          >
+            {CONFIG_COPY.materials.addTextMaterial}
           </button>
           <label
             className={`btn btn-secondary btn-sm cursor-pointer ${fileCapabilitiesEnabled ? "" : "cursor-not-allowed opacity-60"}`}
@@ -202,6 +355,142 @@ export function MaterialsEditor({
       </div>
 
       <div className="plate-body space-y-3">
+        {draft === null ? null : (
+          <form
+            id="text-material-form"
+            className="border border-rule bg-paper"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveTextMaterial();
+            }}
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule px-3 py-2">
+              <h3 className="text-[12.5px] font-medium text-ink">{CONFIG_COPY.materials.textForm.heading}</h3>
+              <span className="text-[10.5px] text-faint">{CONFIG_COPY.materials.textForm.draft}</span>
+            </div>
+            <div className="space-y-3 px-3 py-3">
+              <div>
+                <label className="label" htmlFor="text-material-filename">
+                  {CONFIG_COPY.materials.textForm.filename}
+                </label>
+                <input
+                  id="text-material-filename"
+                  className="input"
+                  value={draft.filename}
+                  aria-invalid={filenameError !== null}
+                  aria-describedby={
+                    filenameError === null ? "text-material-filename-hint" : "text-material-filename-hint text-material-filename-error"
+                  }
+                  onChange={(event) => changeFilename(event.target.value)}
+                />
+                <p id="text-material-filename-hint" className="hint mt-1">
+                  {CONFIG_COPY.materials.textForm.filenameHint}
+                </p>
+                {filenameError === null ? null : (
+                  <p id="text-material-filename-error" role="alert" className="mt-1 text-[12px] text-signal">
+                    {filenameError}
+                  </p>
+                )}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="text-material-type">
+                    {CONFIG_COPY.materials.textForm.fileType}
+                  </label>
+                  <select
+                    id="text-material-type"
+                    className="select"
+                    value={draft.fileType}
+                    onChange={(event) => changeFileType(event.target.value as AuthoredTextMaterialFileType)}
+                  >
+                    {AUTHORED_TEXT_MATERIAL_FILE_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor="text-material-title">
+                    {CONFIG_COPY.materials.textForm.title}
+                  </label>
+                  <input
+                    id="text-material-title"
+                    className="input"
+                    value={draft.title}
+                    aria-invalid={draftTitleError !== null}
+                    aria-describedby={
+                      draftTitleError === null ? "text-material-title-hint" : "text-material-title-hint text-material-title-error"
+                    }
+                    onChange={(event) =>
+                      setDraft((current) =>
+                        current === null ? current : { ...current, title: event.target.value, titleTouched: true },
+                      )
+                    }
+                  />
+                  <p id="text-material-title-hint" className="hint mt-1">
+                    {CONFIG_COPY.materials.textForm.titleHint}
+                  </p>
+                  {draftTitleError === null ? null : (
+                    <p id="text-material-title-error" role="alert" className="mt-1 text-[12px] text-signal">
+                      {draftTitleError}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div>
+                <label className="label" htmlFor="text-material-content">
+                  {CONFIG_COPY.materials.textForm.content}
+                </label>
+                <textarea
+                  id="text-material-content"
+                  className="textarea min-h-[160px] text-[12px]"
+                  value={draft.content}
+                  aria-invalid={contentError !== null}
+                  aria-describedby={
+                    contentError === null ? "text-material-content-hint" : "text-material-content-hint text-material-content-error"
+                  }
+                  onChange={(event) => updateDraft({ content: event.target.value })}
+                />
+                <p id="text-material-content-hint" className="hint mt-1">
+                  {CONFIG_COPY.materials.textForm.contentHint}
+                </p>
+                {contentError === null ? null : (
+                  <p id="text-material-content-error" role="alert" className="mt-1 text-[12px] text-signal">
+                    {contentError}
+                  </p>
+                )}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <ChannelToggle
+                  label={CONFIG_COPY.materials.channels[0]}
+                  checked={draft.shownToExaminee}
+                  onChange={(value) => updateDraft({ shownToExaminee: value })}
+                />
+                <ChannelToggle
+                  label={CONFIG_COPY.materials.channels[1]}
+                  checked={draft.inAgentContext}
+                  onChange={(value) => updateDraft({ inAgentContext: value })}
+                />
+              </div>
+              {textError === null ? null : (
+                <p role="alert" className="note note-danger micro">
+                  {textError}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={cancelTextForm} disabled={savingText}>
+                  {CONFIG_COPY.materials.textForm.cancel}
+                </button>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={savingText}>
+                  {savingText ? CONFIG_COPY.materials.textForm.saving : CONFIG_COPY.materials.textForm.save}
+                </button>
+                <span className="text-[11px] text-muted">{CONFIG_COPY.materials.textForm.note}</span>
+              </div>
+            </div>
+          </form>
+        )}
+
         {items.length === 0 ? (
           <p className="border border-dashed border-rule px-3 py-4 text-[12px] text-muted">
             {CONFIG_COPY.materials.empty}
@@ -271,12 +560,15 @@ export function MaterialsEditor({
               )}
               <div className="space-y-3 px-3 py-3">
                 {item.kind === "text" ? (
-                  <textarea
-                    className="textarea min-h-[120px] text-[12px]"
-                    aria-label={`Material item ${index + 1} text`}
-                    value={item.text ?? ""}
-                    onChange={(event) => update(index, { text: event.target.value })}
-                  />
+                  <>
+                    <p className="hint">{CONFIG_COPY.materials.legacyTextHint}</p>
+                    <textarea
+                      className="textarea min-h-[120px] text-[12px]"
+                      aria-label={`Material item ${index + 1} text`}
+                      value={item.text ?? ""}
+                      onChange={(event) => update(index, { text: event.target.value })}
+                    />
+                  </>
                 ) : asset ? (
                   <div className="text-[12px] text-graphite">
                     <div className="flex flex-wrap items-center gap-2">

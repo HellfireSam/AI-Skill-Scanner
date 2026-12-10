@@ -234,7 +234,7 @@ function fixtureQuestion(): QuestionRecord {
     functionName: "Sales",
     title: "Northwind renewal client brief",
     type: "conversation",
-    statement: fixture.payload.configuration.statement,
+    statement: "Northwind renewal client brief",
     materials: [],
     materialAssets: [],
     desiredAnswer: "",
@@ -273,7 +273,7 @@ function fixtureQuestion(): QuestionRecord {
           id: "material-1",
           kind: "text",
           title: "Northwind Traders — renewal account notes",
-          text: fixture.payload.configuration.materials[0].text,
+          text: ((fixture.payload.configuration as unknown as { materials?: { text?: string }[] }).materials?.[0]?.text ?? ""),
           disclosure: {
             shownToExaminee: true,
             inAgentContext: true,
@@ -346,7 +346,10 @@ async function testPayloadBuilder(): Promise<void> {
     fixture.payload.configuration.fields.every((field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? "")),
     "the committed fixture stores plain-word provenance (#166)",
   );
-  assert(payload.configuration.materials[0].text.includes("Renewal deadline is 31 January"), "the pinned Materials enter as context");
+  assert(
+    !("statement" in payload.configuration) && !("materials" in payload.configuration),
+    "global statement and materials no longer enter the judge payload (#283)",
+  );
   equal(payload.submission.text, fixture.payload.submission.text, "the confirmed final response enters as the deliverable");
   // #145: the committed payload fixture's Submission is the recorded Active
   // Path's own composed deliverable — the final Agent reply — never an authored
@@ -426,10 +429,9 @@ async function testPayloadBuilder(): Promise<void> {
     "Use {{Not a material}}.",
     "an unresolvable criteria token is left untouched rather than fabricated",
   );
-  equal(
-    referencedCriteria?.configuration.materials,
-    payload.configuration.materials,
-    "the judge payload shape and the Materials context are unchanged by criteria references",
+  assert(
+    !("materials" in (referencedCriteria?.configuration ?? {})),
+    "criteria references resolve into the field instructions, not a global Materials context",
   );
 
   const noFields = prepareConversationJudgePayload({

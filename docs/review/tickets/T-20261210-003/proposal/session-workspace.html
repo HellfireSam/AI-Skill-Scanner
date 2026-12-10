@@ -1,0 +1,1476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261210-003 — Conversation session, three-column workspace</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../round-1/assets/review.css" />
+<style>
+  /* =====================================================================
+     T-20261210-003 proposal — three-column Conversation session.
+     Review chrome on top; the product surface underneath is the shipped
+     focus-mode session with the shell restructured around the chat.
+
+     Round 2 revisions:
+       - brief default 340px (280–480), chat 520px unchanged (420–720)
+       - the centre column collapses to two columns when no tab is open
+       - pointer-based tab reorder with a placeholder and FLIP reflow
+       - spreadsheet/document/image/pdf/text standard viewers
+       - icon-only Turn actions (edit / copy / regenerate)
+     ===================================================================== */
+  html, body { margin: 0; background: var(--grey-50); }
+  body { --chrome-h: 0px; }
+  body.is-tab-dragging, body.is-tab-dragging * { user-select: none !important; cursor: grabbing !important; }
+  .review-bar { position: sticky; top: 0; z-index: 60; }
+  .proto-controls { position: sticky; top: 0; z-index: 55; }
+  .review-stage { padding: 0; background: var(--grey-50); }
+  .ws-app { height: calc(100vh - var(--chrome-h, 0px)); min-height: 620px; overflow: hidden; background: var(--white); }
+  .ws-app .focus-root { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+  .ws-app .session-header { flex: none; }
+
+  /* preview-session stamp, only in preview mode */
+  .ws-preview-label { display: none; align-items: center; gap: 7px; margin-top: 5px; font-size: 11.5px; font-weight: 700; color: var(--pending-text, #7a4a00); }
+  .ws-preview-label::before { content: ""; width: 8px; height: 8px; background: currentColor; }
+  body[data-mode="preview"] .ws-preview-label { display: inline-flex; }
+  .ws-narrow-only { display: none; }
+
+  /* ---------------------------------------------------------- the shell */
+  .ws-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: var(--brief-w, 340px) 12px minmax(0, 1fr) 12px var(--chat-w, 520px);
+    align-items: stretch;
+    overflow: hidden;
+    transition: grid-template-columns 200ms var(--ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+  }
+  .ws-shell.is-two-col .ws-viewer,
+  .ws-shell.is-two-col .ws-handle[data-handle="chat"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .ws-shell.is-two-col .ws-chat { grid-column: 5; }
+  .ws-viewer { transition: opacity 160ms var(--ease, cubic-bezier(0.2, 0.7, 0.2, 1)); }
+  .ws-handle {
+    position: relative; cursor: col-resize; background: var(--white);
+    border-left: 1px solid var(--line); border-right: 1px solid var(--line);
+    touch-action: none;
+    transition: opacity 160ms var(--ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+  }
+  .ws-handle::after {
+    content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 2px; height: 40px; background: var(--line-strong);
+  }
+  .ws-handle:hover, .ws-handle:focus-visible { background: var(--grey-50); outline: none; }
+  .ws-handle:focus-visible::after { background: var(--orange); }
+
+  /* ------------------------------------------------------- left: brief */
+  .ws-brief { min-width: 0; display: flex; flex-direction: column; background: var(--grey-50); border-right: 0; overflow: hidden; }
+  .ws-col-head {
+    flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 11px 16px 10px; border-bottom: 1px solid var(--line); background: var(--white);
+  }
+  .ws-col-head h2 { margin: 0; font-size: 12px; font-weight: 700; color: var(--ink); }
+  .ws-col-head .ws-col-count { font-size: 11px; color: var(--faint); }
+  .ws-brief-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 16px 22px; }
+  .ws-brief-section { padding: 16px 0 14px; border-bottom: 1px solid var(--line); }
+  .ws-brief-section:last-child { border-bottom: 0; }
+  .ws-brief-section h3 { margin: 0 0 9px; font-size: 12px; font-weight: 700; color: var(--ink); }
+  .ws-brief-prose { font-size: 13.5px; line-height: 1.65; color: var(--text); }
+  .ws-brief-prose p { margin: 0 0 9px; }
+  .ws-brief-prose ul { margin: 0 0 9px; padding-left: 18px; }
+  .ws-brief-prose li { margin-bottom: 2px; }
+  .ws-brief-note { margin: 10px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--faint); }
+
+  .ws-files { display: flex; flex-direction: column; gap: 6px; }
+  .ws-file {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    padding: 8px 10px; background: var(--white); border: 1px solid var(--line);
+    color: var(--ink); font-family: var(--sans); cursor: pointer;
+  }
+  .ws-file:hover { border-color: var(--line-strong); }
+  .ws-file[aria-current="true"] { border-color: var(--ink); box-shadow: inset 3px 0 0 var(--orange); }
+  .ws-file-ext {
+    flex: none; width: 36px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line-strong); font-size: 10px; font-weight: 700; letter-spacing: .02em; color: var(--muted);
+  }
+  .ws-file-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+  .ws-file-name { font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ws-file-meta { font-size: 11px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ws-file-dl { flex: none; color: var(--muted); width: 16px; height: 16px; }
+  .ws-file:hover .ws-file-dl { color: var(--ink); }
+
+  /* ---------------------------------------------------- centre: viewer */
+  .ws-viewer { min-width: 0; display: flex; flex-direction: column; background: var(--white); overflow: hidden; }
+  .ws-tabstrip {
+    flex: none; display: flex; align-items: stretch; min-height: 42px;
+    border-bottom: 1px solid var(--line-strong); background: var(--grey-50);
+  }
+  .ws-tabs { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: thin; }
+  .ws-tab {
+    display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 12px;
+    border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--muted);
+    font-family: var(--sans); font-size: 12px; white-space: nowrap; cursor: pointer; user-select: none;
+    touch-action: none;
+    transition: background-color 140ms var(--ease), color 140ms var(--ease), box-shadow 140ms var(--ease);
+  }
+  .ws-tab[aria-selected="true"] { background: var(--white); color: var(--ink); box-shadow: inset 0 -2px 0 var(--orange); }
+  .ws-tab.is-dragging {
+    z-index: 48; cursor: grabbing; background: var(--white); color: var(--ink);
+    box-shadow: 0 14px 30px rgba(17,17,17,.16); border: 1px solid var(--line-strong);
+    pointer-events: none; will-change: left, transform;
+  }
+  .ws-tab.is-closing { opacity: 0; transform: scaleX(.94); transition: opacity 120ms var(--ease), transform 120ms var(--ease); }
+  .ws-tab.is-entering { opacity: 0; transform: translateY(-2px); }
+  .ws-tab.is-entering.is-entered { opacity: 1; transform: none; transition: opacity 140ms var(--ease), transform 140ms var(--ease); }
+  .ws-tabs { position: relative; }
+  .ws-tabstrip.is-dragging-tabs { cursor: grabbing; }
+  .ws-tabs.is-dragging-tabs .ws-tab:not(.is-dragging) { transition: transform 160ms var(--ease); }
+  .ws-tab-placeholder {
+    flex: none; border-right: 1px solid var(--line); background: var(--orange-wash, #fdece4);
+    box-shadow: inset 0 -2px 0 var(--orange);
+    transition: width 160ms var(--ease);
+  }
+  .ws-tab-ext { font-size: 9px; font-weight: 700; letter-spacing: .03em; border: 1px solid var(--line-strong); padding: 1px 3px; color: var(--faint); }
+  .ws-tab-close {
+    display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+    border: 0; background: none; color: var(--muted); cursor: pointer; font-family: var(--sans); font-size: 14px; line-height: 1;
+  }
+  .ws-tab-close:hover { color: var(--ink); background: var(--grey-100, #ececec); }
+  .ws-tabs-empty { display: none; align-items: center; padding: 0 14px; font-size: 12px; color: var(--faint); }
+  .ws-tabstrip.is-empty .ws-tabs-empty { display: inline-flex; }
+  .ws-tabstrip-hint { margin-left: auto; display: flex; align-items: center; padding: 0 12px; font-size: 10.5px; color: var(--faint); white-space: nowrap; }
+
+  .ws-toolbar {
+    flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px;
+    padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--white);
+  }
+  .ws-toolbar-name { font-size: 12.5px; font-weight: 700; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ws-toolbar-meta { font-size: 11px; color: var(--faint); }
+  .ws-toolbar-actions { margin-left: auto; display: inline-flex; gap: 6px; }
+  .ws-tag { font-size: 9.5px; font-weight: 700; letter-spacing: .03em; color: var(--muted); border: 1px solid var(--line-strong); padding: 2px 6px; white-space: nowrap; }
+
+  .ws-content { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 18px 20px 42px; user-select: text; }
+  .ws-panel { max-width: none; width: 100%; }
+  .ws-panel[hidden] { display: none !important; }
+
+  /* ---- standard document viewer (Markdown) ---- */
+  .doc-frame { border: 1px solid var(--line); background: var(--white); max-width: none; width: 100%; }
+  .doc-frame-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 18px; border-bottom: 1px solid var(--line); background: var(--grey-50);
+    font-size: 11px; color: var(--faint);
+  }
+  .doc-frame-head .doc-kind { font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+  .doc-frame-body { padding: 30px 40px 36px; }
+  .ws-doc-title { margin: 0 0 4px; font-family: var(--serif); font-size: 27px; font-weight: 400; line-height: 1.18; color: var(--ink); }
+  .ws-doc-kicker { margin: 0 0 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 11.5px; color: var(--faint); }
+  .ws-doc-body { font-size: 14px; line-height: 1.7; color: var(--text); }
+  .ws-doc-body p { margin: 0 0 11px; }
+  .ws-doc-body blockquote { margin: 12px 0; padding: 8px 14px; background: var(--grey-50); border-left: 2px solid var(--line-strong); color: var(--graphite, #4a4f54); }
+  .ws-doc-body ul { margin: 0 0 11px; padding-left: 19px; }
+  .ws-doc-body li { margin-bottom: 3px; }
+
+  /* ---- shared data-grid viewer (XLSX / CSV) ---- */
+  .dv-frame { border: 1px solid var(--line-strong); background: var(--white); max-width: none; width: 100%; }
+  .dv-bar {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px;
+    padding: 7px 12px; border-bottom: 1px solid var(--line); background: var(--grey-50); font-size: 11.5px;
+  }
+  .dv-title { font-weight: 700; color: var(--ink); }
+  .dv-meta, .dv-status { font-size: 11px; color: var(--faint); }
+  .dv-bar .dv-tag { margin-left: auto; }
+  .dv-body { max-height: 460px; overflow: auto; }
+  .dv-grid { border-collapse: separate; border-spacing: 0; font-size: 12.5px; font-family: var(--sans); width: 100%; min-width: 100%; }
+  .dv-grid th, .dv-grid td {
+    border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    padding: 5px 9px; background: var(--white); white-space: nowrap; text-align: left;
+  }
+  .dv-grid thead th { position: sticky; top: 0; z-index: 3; background: var(--grey-100, #efefef); font-weight: 400; color: var(--muted); text-align: center; font-size: 11px; }
+  .dv-grid .dv-corner { position: sticky; left: 0; top: 0; z-index: 4; background: var(--grey-100, #efefef); width: 38px; }
+  .dv-grid .dv-rownum {
+    position: sticky; left: 0; z-index: 2; width: 38px; text-align: center;
+    background: var(--grey-100, #efefef); color: var(--muted); font-size: 11px; font-weight: 400;
+  }
+  .dv-grid tbody tr:first-child td { font-weight: 700; background: var(--grey-50); }
+  .dv-grid td.is-active { outline: 2px solid var(--orange); outline-offset: -2px; position: relative; z-index: 1; }
+  .dv-grid td.is-selected { background: var(--orange-wash, #fdece4); }
+  .dv-grid .right { text-align: right; font-variant-numeric: tabular-nums; }
+  .dv-status { padding: 6px 12px; border-top: 1px solid var(--line); background: var(--grey-50); }
+
+  .xl-formula {
+    display: flex; align-items: center; gap: 10px; padding: 5px 12px;
+    border-bottom: 1px solid var(--line); background: var(--white); font-size: 12px;
+  }
+  .xl-ref { min-width: 46px; padding: 2px 6px; border: 1px solid var(--line-strong); font-variant-numeric: tabular-nums; color: var(--ink); }
+  .xl-fx { font-family: Georgia, serif; font-style: italic; color: var(--faint); }
+  .xl-formula-value { color: var(--text); font-family: var(--mono, monospace); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .xl-sheetbar {
+    display: flex; align-items: center; gap: 4px; padding: 6px 10px;
+    border-top: 1px solid var(--line-strong); background: var(--grey-50); font-size: 11.5px;
+  }
+  .xl-sheet-tab {
+    border: 1px solid var(--line-strong); border-bottom: 0; background: var(--white);
+    padding: 5px 12px; font-family: var(--sans); font-size: 11.5px; color: var(--muted); cursor: pointer;
+  }
+  .xl-sheet-tab[aria-selected="true"] { color: var(--ink); box-shadow: inset 0 2px 0 var(--orange); font-weight: 700; }
+  .xl-sheet-status { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .xl-hint { margin: 10px 0 0; font-size: 11.5px; color: var(--faint); }
+
+  /* ---- image viewer ---- */
+  .img-viewer { border: 1px solid var(--line-strong); background: var(--white); max-width: none; width: 100%; }
+  .viewer-bar {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;
+    padding: 7px 10px; border-bottom: 1px solid var(--line); background: var(--grey-50); font-size: 11.5px;
+  }
+  .viewer-bar .vb-title { font-weight: 700; color: var(--ink); }
+  .viewer-bar .vb-meta { color: var(--faint); }
+  .viewer-bar .vb-spacer { margin-left: auto; }
+  .vb-btn {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px;
+    border: 1px solid var(--line-strong); background: var(--white); color: var(--ink);
+    font-family: var(--sans); font-size: 12px; cursor: pointer; padding: 0 8px;
+  }
+  .vb-btn[aria-pressed="true"] { background: var(--ink); color: var(--white); border-color: var(--ink); }
+  .vb-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .vb-zoom { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .img-canvas {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 430px; padding: 22px; overflow: auto; background: #f2f2f2;
+  }
+  .img-art { display: block; width: min(100%, calc(720px * var(--img-zoom, 1))); max-width: 100%; height: auto; border: 1px solid var(--line); background: var(--white); }
+  .img-caption, .pdf-caption { margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--faint); background: var(--white); }
+
+  /* ---- PDF page viewer (extracted-text mock) ---- */
+  .pdf-viewer { border: 1px solid var(--line-strong); background: var(--white); max-width: none; width: 100%; }
+  .pdf-canvas { display: flex; justify-content: center; padding: 20px; overflow: auto; background: #eeeeec; }
+  .pdf-page {
+    width: min(100%, calc(620px * var(--pdf-zoom, 1))); background: var(--white);
+    border: 1px solid var(--line-strong); box-shadow: 0 1px 0 rgba(0,0,0,.04);
+    padding: 34px 46px 42px; position: relative;
+  }
+  .pdf-page-chrome { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); font-size: 10.5px; color: var(--faint); }
+  .pdf-page-body { font-size: 12.5px; line-height: 1.75; color: var(--text); padding-top: 18px; }
+  .pdf-page-body h4 { margin: 0 0 4px; font-size: 13px; color: var(--ink); }
+  .pdf-page-body p { margin: 0 0 12px; }
+  .pdf-page-foot { margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; font-size: 10.5px; color: var(--faint); }
+
+  /* ---- plain-text viewer ---- */
+  .txt-frame { display: flex; border: 1px solid var(--line-strong); background: var(--white); max-width: none; width: 100%; font-family: var(--mono, ui-monospace, monospace); }
+  .txt-gutter {
+    flex: none; padding: 14px 10px; background: var(--grey-50); border-right: 1px solid var(--line);
+    color: var(--faint); font-size: 11px; line-height: 1.85; text-align: right; user-select: none;
+  }
+  .txt-body { margin: 0; padding: 14px 16px; font-size: 12.5px; line-height: 1.85; color: var(--text); white-space: pre-wrap; }
+
+  .ws-empty { max-width: 420px; margin: 8vh auto 0; text-align: center; color: var(--muted); }
+  .ws-empty h3 { margin: 0 0 8px; font-family: var(--serif); font-size: 24px; font-weight: 400; color: var(--ink); }
+  .ws-empty p { margin: 0; font-size: 13px; line-height: 1.65; }
+
+  /* -------------------------------------------------------- right: chat */
+  .ws-chat { min-width: 0; display: flex; flex-direction: column; overflow: hidden; border-left: 0; }
+  .ws-chat .transcript { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .ws-chat .transcript-inner { padding: 20px 20px 28px; max-width: none; }
+  .ws-chat .composer-tray { flex: none; padding: 10px 14px 14px; }
+  .ws-chat .composer { max-width: none; }
+  .ws-chat .msg-user > div { max-width: 88%; }
+  .ws-chat .msg-head .actions { opacity: 1; }
+  .ws-chat .user-actions { opacity: 1; }
+  .ws-chat .md table { font-size: 12px; }
+  .ws-chat .md th { white-space: nowrap; }
+  .ws-chat .md td { vertical-align: top; }
+
+  /* two-column affordance: the viewer is closed, the brief stays the entry point */
+  .ws-chat-note {
+    flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin: 12px 20px 0; padding: 10px 12px; border: 1px solid var(--line);
+    background: var(--grey-50); font-size: 11.5px; color: var(--muted);
+  }
+  .ws-chat-note[hidden] { display: none !important; }
+  .ws-chat-note b { color: var(--ink); }
+  .ws-chat-note button {
+    border: 1px solid var(--line-strong); background: var(--white); color: var(--ink);
+    font-family: var(--sans); font-size: 11.5px; padding: 4px 9px; cursor: pointer;
+  }
+  .ws-chat-note button:hover { border-color: var(--ink); }
+
+  /* icon-only Turn actions */
+  .icon-action {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; padding: 0; border: 1px solid transparent; background: transparent;
+    color: var(--muted); cursor: pointer;
+  }
+  .icon-action:hover { color: var(--ink); border-color: var(--line); background: var(--white); }
+  .icon-action:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .icon-action .icon { width: 17px; height: 17px; }
+  .user-actions { display: inline-flex; margin-left: 4px; vertical-align: middle; }
+
+  /* ------------------------------------------- narrow / sheet behaviour */
+  .ws-scrim { position: fixed; inset: 0; background: rgba(17,17,17,.32); z-index: 90; }
+  .ws-scrim[hidden] { display: none !important; }
+  .ws-sheet-close { display: none; }
+
+  /* The ticket viewer embeds this page in a ~790px iframe; with the body zoom the
+     layout is desktop-wide, so keep the three columns instead of the narrow sheets. */
+  
+
+  @media (max-width: 1100px) {
+    .ws-shell { grid-template-columns: minmax(0, 1fr); transition: none; }
+    .ws-handle { display: none; }
+    .ws-brief, .ws-viewer { display: none; opacity: 1; }
+    .ws-brief.is-open, .ws-viewer.is-open { display: flex; }
+    .ws-brief.is-open {
+      position: fixed; top: 0; bottom: 0; left: 0; width: min(360px, 92vw); z-index: 95;
+      background: var(--white); box-shadow: 8px 0 28px rgba(0,0,0,.18);
+    }
+    .ws-viewer.is-open { position: fixed; inset: 0; z-index: 95; background: var(--white); }
+    .ws-sheet-close {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 30px; height: 30px; border: 1px solid var(--line-strong); background: var(--white);
+      color: var(--ink); cursor: pointer; font-size: 15px; line-height: 1;
+    }
+    .ws-narrow-only { display: inline-flex; }
+    .ws-viewer.is-open .ws-tabstrip-hint { display: none; }
+    .ws-tabstrip-hint { display: none; }
+  }
+  @media (max-width: 560px) {
+    .session-details-trigger,
+    #exitLink { display: none; }
+    .session-header .session-actions { gap: 6px; }
+    .ws-chat .msg-head { flex-wrap: wrap; }
+    .ws-chat .msg-head .actions { margin-left: 0; }
+  }
+  @media (max-width: 1500px) {
+    .ws-tabstrip-hint { display: none; }
+  }
+  .ws-app.is-narrow .ws-shell { grid-template-columns: minmax(0, 1fr); transition: none; }
+  .ws-app.is-narrow .ws-handle { display: none; }
+  .ws-app.is-narrow .ws-brief, .ws-app.is-narrow .ws-viewer { display: none; opacity: 1; }
+  .ws-app.is-narrow .ws-brief.is-open, .ws-app.is-narrow .ws-viewer.is-open { display: flex; }
+  .ws-app.is-narrow .ws-brief.is-open {
+    position: fixed; top: 0; bottom: 0; left: 0; width: min(360px, 92vw); z-index: 95;
+    background: var(--white); box-shadow: 8px 0 28px rgba(0,0,0,.18);
+  }
+  .ws-app.is-narrow .ws-viewer.is-open { position: fixed; inset: 0; z-index: 95; background: var(--white); }
+  .ws-app.is-narrow .ws-narrow-only { display: inline-flex; }
+  .ws-app.is-narrow .ws-sheet-close { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid var(--line-strong); background: var(--white); color: var(--ink); cursor: pointer; font-size: 15px; line-height: 1; }
+</style>
+</head>
+<body data-mode="employee">
+
+<div class="review-bar">
+  <span class="review-ticket">T-20261210-003</span>
+  <span class="review-title">Conversation session — three-column workspace</span>
+  <span class="review-kind">Proposal · employee / preview</span>
+  <span class="review-hint">Brief 340px · chat 520px · drag the separators · tabs close, reorder and overflow; with no file open the workspace is two columns</span>
+</div>
+
+<div class="proto-controls">
+  <span class="proto-group" role="group" aria-label="Session mode">
+    <span class="proto-label">Mode</span>
+    <button type="button" class="proto-btn" data-mode-btn="employee" aria-pressed="true">Employee</button>
+    <button type="button" class="proto-btn" data-mode-btn="preview" aria-pressed="false">Preview session</button>
+  </span>
+  <span class="proto-group" role="group" aria-label="Narrow layout">
+    <span class="proto-label">Layout</span>
+    <button type="button" class="proto-btn" data-narrow-btn aria-pressed="false">Narrow (≤1100px)</button>
+  </span>
+  <span class="proto-group" role="group" aria-label="Viewer state">
+    <button type="button" class="proto-btn" data-open-all>Open all file types</button>
+    <button type="button" class="proto-btn" data-close-all>Close all tabs</button>
+    <button type="button" class="proto-btn" data-reset-layout>Reset layout</button>
+  </span>
+  <span class="proto-status" id="proto-status">Three columns · drag the separators · tab state is client-only for this Session</span>
+</div>
+
+<div class="review-stage">
+<div class="ws-app" id="wsApp">
+  <div class="focus-root">
+    <header class="session-header">
+      <div class="session-header-inner">
+        <a class="session-back" href="/employee" id="backLink">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M19 12H5"></path><path d="M11 6l-6 6 6 6"></path></svg>
+          <span id="backLabel">Employee home</span>
+        </a>
+        <div class="session-title">
+          <h1 class="name">Prioritisation of engineering fixes supported by evidence</h1>
+          <div class="sub">Conversation · deepseek-flash</div>
+          <div class="ws-preview-label" id="previewLabel" aria-hidden="true">Preview session — not an Attempt</div>
+        </div>
+        <div class="session-meta">
+          <div class="meta-block">
+            <div class="label">Time remaining</div>
+            <div class="value num">12:41</div>
+          </div>
+          <div class="meta-block session-tokens" role="status" aria-live="off">
+            <div class="label">Session tokens</div>
+            <div class="session-token-measure">
+              <div class="session-token-ring-wrap">
+                <div class="session-token-ring" role="img" tabindex="0" aria-label="Session tokens: 41,200 of 100,000 used (41%). 58,800 remaining." aria-describedby="tokenHelp">
+                  <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false">
+                    <circle class="session-token-track" cx="20" cy="20" r="16"></circle>
+                    <circle class="session-token-arc" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="41 100" transform="rotate(-90 20 20)"></circle>
+                  </svg>
+                  <span class="session-token-center">41%</span>
+                </div>
+                <div class="token-tooltip" id="tokenHelp" role="tooltip">
+                  <dl class="kv token-tooltip-kv">
+                    <div class="kv-row"><dt class="kv-key">Used</dt><dd class="kv-val num">41,200</dd></div>
+                    <div class="kv-row"><dt class="kv-key">Session token limit</dt><dd class="kv-val num">100,000</dd></div>
+                    <div class="kv-row"><dt class="kv-key">Remaining</dt><dd class="kv-val num">58,800</dd></div>
+                  </dl>
+                  <p class="token-tooltip-note">The Session token limit caps every Turn and every model call, hidden reasoning included.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="session-actions">
+          <button type="button" class="btn btn-primary" aria-haspopup="dialog">Submit conversation</button>
+          <button type="button" class="btn btn-secondary btn-sm session-brief-toggle ws-narrow-only" data-open-brief aria-expanded="false" aria-controls="briefRail">Brief</button>
+          <button type="button" class="btn btn-secondary btn-sm ws-narrow-only" data-open-viewer aria-expanded="false" aria-controls="viewerCol">Materials</button>
+          <div class="menu-wrap">
+            <button type="button" class="btn btn-secondary btn-sm session-details-trigger" aria-label="Session details" aria-expanded="false">
+              <span class="label-desktop">Session details</span>
+              <span class="label-mobile">Details</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon icon-sm"><path d="M6 9l6 6 6-6"></path></svg>
+            </button>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="/employee" id="exitLink">Exit</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="ws-shell" id="wsShell">
+      <!-- ============================================ LEFT: brief rail -->
+      <aside class="ws-brief" id="briefRail" aria-label="Case file">
+        <div class="ws-col-head">
+          <h2>Case file</h2>
+          <span class="ws-col-count">5 files</span>
+          <button type="button" class="ws-sheet-close" data-close-sheets aria-label="Close case file">×</button>
+        </div>
+        <div class="ws-brief-scroll">
+          <section class="ws-brief-section">
+            <h3>Problem statement</h3>
+            <div class="ws-brief-prose">
+              <p>You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.</p>
+              <p>The candidate fixes on the table are:</p>
+              <ul>
+                <li>stability (mobile crashes)</li>
+                <li>login and session (SSO)</li>
+                <li>reporting and export</li>
+                <li>invoice clarity</li>
+                <li>onboarding and setup</li>
+              </ul>
+              <p>Work with the agent to find which candidate is costing us the most, decide it, and get the agent to write the recommendation.</p>
+            </div>
+          </section>
+
+          <section class="ws-brief-section">
+            <h3>Expected output</h3>
+            <div class="ws-brief-prose">
+              <p>A one-page recommendation under about 450 words containing: the decision and the candidate named; the evidence for it with at least one source and figure; what is not being funded and why; what to tell the at-risk account; and one next step with an owner and a date.</p>
+            </div>
+          </section>
+
+          <section class="ws-brief-section">
+            <h3>Materials</h3>
+            <div class="ws-files" id="fileList">
+              
+              <button type="button" class="ws-file" data-file="md">
+                <span class="ws-file-ext">MD</span>
+                <span class="ws-file-main"><span class="ws-file-name">Client email.md</span><span class="ws-file-meta">MD · 3 KB</span></span>
+                <svg class="ws-file-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M4 20h16"></path></svg>
+              </button>
+              <button type="button" class="ws-file" data-file="csv">
+                <span class="ws-file-ext">CSV</span>
+                <span class="ws-file-main"><span class="ws-file-name">Utilisation.csv</span><span class="ws-file-meta">CSV · 12 KB</span></span>
+                <svg class="ws-file-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M4 20h16"></path></svg>
+              </button>
+              <button type="button" class="ws-file" data-file="xlsx">
+                <span class="ws-file-ext">XLSX</span>
+                <span class="ws-file-main"><span class="ws-file-name">Job register.xlsx</span><span class="ws-file-meta">XLSX · 48 KB</span></span>
+                <svg class="ws-file-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M4 20h16"></path></svg>
+              </button>
+              <button type="button" class="ws-file" data-file="txt">
+                <span class="ws-file-ext">TXT</span>
+                <span class="ws-file-main"><span class="ws-file-name">Account notes.txt</span><span class="ws-file-meta">TXT · 2 KB</span></span>
+                <svg class="ws-file-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M4 20h16"></path></svg>
+              </button>
+              <button type="button" class="ws-file" data-file="jpg">
+                <span class="ws-file-ext">JPG</span>
+                <span class="ws-file-main"><span class="ws-file-name">Site photo.jpg</span><span class="ws-file-meta">JPG · 890 KB</span></span>
+                <svg class="ws-file-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M4 20h16"></path></svg>
+              </button>
+            </div>
+            <p class="ws-brief-note">Files only. A file opens in the workspace to the right; download keeps the original.</p>
+          </section>
+        </div>
+      </aside>
+
+      <div class="ws-handle" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Brief rail width" aria-valuemin="280" aria-valuemax="480" aria-valuenow="340" data-handle="brief" title="Brief rail width — drag, or use the arrow keys; double-click to reset"></div>
+
+      <!-- ======================================== CENTRE: material viewer -->
+      <section class="ws-viewer" id="viewerCol" aria-label="Material viewer">
+        <div class="ws-tabstrip" id="tabstrip">
+          <div class="ws-tabs" id="tabs" role="tablist" aria-label="Open materials"></div>
+          <span class="ws-tabs-empty" id="tabsEmpty">No file open</span>
+          <button type="button" class="ws-sheet-close" data-close-sheets aria-label="Close materials viewer" style="margin:4px 8px 4px auto;">×</button>
+        </div>
+        <div class="ws-toolbar" id="toolbar">
+          <span class="ws-toolbar-name" id="toolName">Client email.md</span>
+          <span class="ws-tag">Read-only</span>
+          <span class="ws-toolbar-meta" id="toolMeta">Markdown · 3 KB · select text to copy</span>
+          <span class="ws-toolbar-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="copyBtn">Copy</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-download>Download</button>
+          </span>
+        </div>
+        <div class="ws-content" id="content">
+
+          <!-- ============================================ Markdown document -->
+          <div class="ws-panel" data-panel="md" hidden>
+            <div class="doc-frame">
+              <div class="doc-frame-head">
+                <span class="doc-kind">Markdown document</span>
+                <span>Client email.md · rendered · read-only</span>
+              </div>
+              <div class="doc-frame-body">
+                <h2 class="ws-doc-title">Invoice reconciliation — what Calder said</h2>
+                <p class="ws-doc-kicker">Client email.md · from the account team · 30 June 2027</p>
+                <div class="ws-doc-body">
+                  <p><strong>From:</strong> Dana Whitfield, Client Director — Calder Health<br />
+                  <strong>To:</strong> Customer operations<br />
+                  <strong>Subject:</strong> Invoice reconciliation — third query this quarter</p>
+                  <p>Calder's AP team called again yesterday. The invoice total changed mid-cycle and they cannot tie the seat count back to the contract. This is the third query this quarter and it has now reached their finance director.</p>
+                  <blockquote>“We are not disputing the amount. We cannot reconcile it. If we cannot tie the invoice to the contract by the end of the month, procurement will hold the renewal.”</blockquote>
+                  <p>Two things to note before anyone replies:</p>
+                  <ul>
+                    <li>The proration line is missing from the invoice PDF the client receives.</li>
+                    <li>Seat changes are billed in arrears, but the invoice does not say so.</li>
+                  </ul>
+                  <p>Their renewal is 30 September. The number on the account is <strong>not</strong> to be circulated — use the shared inbox only.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================ XLSX workbook grid -->
+          <div class="ws-panel" data-panel="xlsx" hidden>
+            <div class="dv-frame">
+              <div class="dv-bar">
+                <span class="dv-title">Job register.xlsx</span>
+                <span class="dv-meta">2 sheets · 148 rows</span>
+                <span class="dv-tag">Read-only</span>
+              </div>
+              <div class="xl-formula">
+                <span class="xl-ref" data-xl-ref>A1</span>
+                <span class="xl-fx" aria-hidden="true">fx</span>
+                <span class="xl-formula-value" data-xl-formula>Job ID</span>
+              </div>
+              <div class="dv-body">
+                <table class="dv-grid xl-grid" data-sheet-panel="jobs" aria-label="Job register sheet">
+                  <thead>
+                    <tr><th class="dv-corner" aria-hidden="true"></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><th class="dv-rownum" scope="row">1</th><td data-cell="A1">Job ID</td><td data-cell="B1">Client</td><td data-cell="C1">Technician</td><td data-cell="D1">Status</td><td data-cell="E1">Scheduled</td><td data-cell="F1" class="right">Value</td></tr>
+                    <tr><th class="dv-rownum" scope="row">2</th><td data-cell="A2">RM-4021</td><td data-cell="B2">Calder Health</td><td data-cell="C2">A. Okafor</td><td data-cell="D2">Complete</td><td data-cell="E2">2027-06-02</td><td data-cell="F2" class="right">£18,400</td></tr>
+                    <tr><th class="dv-rownum" scope="row">3</th><td data-cell="A3">RM-4022</td><td data-cell="B3">Halden Group</td><td data-cell="C3">M. Sørensen</td><td data-cell="D3">Complete</td><td data-cell="E3">2027-06-02</td><td data-cell="F3" class="right">£7,200</td></tr>
+                    <tr><th class="dv-rownum" scope="row">4</th><td data-cell="A4">RM-4023</td><td data-cell="B4">Juniper Retail</td><td data-cell="C4">A. Okafor</td><td data-cell="D4">Complete</td><td data-cell="E4">2027-06-03</td><td data-cell="F4" class="right">£12,900</td></tr>
+                    <tr><th class="dv-rownum" scope="row">5</th><td data-cell="A5">RM-4024</td><td data-cell="B5">Calder Health</td><td data-cell="C5">R. Patel</td><td data-cell="D5">Invoiced</td><td data-cell="E5">2027-06-05</td><td data-cell="F5" class="right">£22,100</td></tr>
+                    <tr><th class="dv-rownum" scope="row">6</th><td data-cell="A6">RM-4025</td><td data-cell="B6">Bluepine Logistics</td><td data-cell="C6">M. Sørensen</td><td data-cell="D6">Invoiced</td><td data-cell="E6">2027-06-06</td><td data-cell="F6" class="right">£9,750</td></tr>
+                    <tr><th class="dv-rownum" scope="row">7</th><td data-cell="A7">RM-4026</td><td data-cell="B7">Orchard &amp; Co</td><td data-cell="C7">R. Patel</td><td data-cell="D7">Complete</td><td data-cell="E7">2027-06-08</td><td data-cell="F7" class="right">£4,300</td></tr>
+                    <tr><th class="dv-rownum" scope="row">8</th><td data-cell="A8">RM-4027</td><td data-cell="B8">Calder Health</td><td data-cell="C8">A. Okafor</td><td data-cell="D8">Scheduled</td><td data-cell="E8">2027-06-11</td><td data-cell="F8" class="right">£15,600</td></tr>
+                    <tr><th class="dv-rownum" scope="row">9</th><td data-cell="A9">RM-4028</td><td data-cell="B9">Halden Group</td><td data-cell="C9">J. Chen</td><td data-cell="D9">Invoiced</td><td data-cell="E9">2027-06-12</td><td data-cell="F9" class="right">£6,050</td></tr>
+                    <tr><th class="dv-rownum" scope="row">10</th><td data-cell="A10">RM-4029</td><td data-cell="B10">Juniper Retail</td><td data-cell="C10">M. Sørensen</td><td data-cell="D10">Complete</td><td data-cell="E10">2027-06-14</td><td data-cell="F10" class="right">£11,400</td></tr>
+                    <tr><th class="dv-rownum" scope="row">11</th><td data-cell="A11">RM-4030</td><td data-cell="B11">Calder Health</td><td data-cell="C11">R. Patel</td><td data-cell="D11">Invoiced</td><td data-cell="E11">2027-06-15</td><td data-cell="F11" class="right">£19,850</td></tr>
+                    <tr><th class="dv-rownum" scope="row">12</th><td data-cell="A12">RM-4031</td><td data-cell="B12">Orchard &amp; Co</td><td data-cell="C12">L. Moreau</td><td data-cell="D12">Scheduled</td><td data-cell="E12">2027-06-18</td><td data-cell="F12" class="right">£3,100</td></tr>
+                  </tbody>
+                </table>
+                <table class="dv-grid xl-grid" data-sheet-panel="value" aria-label="Value by client sheet" hidden>
+                  <thead>
+                    <tr><th class="dv-corner" aria-hidden="true"></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><th class="dv-rownum" scope="row">1</th><td data-cell="A1">Client</td><td data-cell="B1" class="right">Jobs</td><td data-cell="C1" class="right">Invoiced value</td><td data-cell="D1" class="right">Share</td></tr>
+                    <tr><th class="dv-rownum" scope="row">2</th><td data-cell="A2">Calder Health</td><td data-cell="B2" class="right">34</td><td data-cell="C2" class="right">£412,600</td><td data-cell="D2" class="right">38%</td></tr>
+                    <tr><th class="dv-rownum" scope="row">3</th><td data-cell="A3">Halden Group</td><td data-cell="B3" class="right">21</td><td data-cell="C3" class="right">£208,400</td><td data-cell="D3" class="right">19%</td></tr>
+                    <tr><th class="dv-rownum" scope="row">4</th><td data-cell="A4">Juniper Retail</td><td data-cell="B4" class="right">18</td><td data-cell="C4" class="right">£176,900</td><td data-cell="D4" class="right">16%</td></tr>
+                    <tr><th class="dv-rownum" scope="row">5</th><td data-cell="A5">Bluepine Logistics</td><td data-cell="B5" class="right">14</td><td data-cell="C5" class="right">£151,300</td><td data-cell="D5" class="right">14%</td></tr>
+                    <tr><th class="dv-rownum" scope="row">6</th><td data-cell="A6">Orchard &amp; Co</td><td data-cell="B6" class="right">9</td><td data-cell="C6" class="right">£141,700</td><td data-cell="D6" class="right">13%</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="xl-sheetbar" role="tablist" aria-label="Workbook sheets">
+                <button type="button" class="xl-sheet-tab" role="tab" aria-selected="true" data-sheet="jobs">Job register</button>
+                <button type="button" class="xl-sheet-tab" role="tab" aria-selected="false" data-sheet="value">Value by client</button>
+                <span class="xl-sheet-status" data-xl-status>Sheet 1 of 2 · 148 rows · 12 shown</span>
+              </div>
+            </div>
+            <p class="xl-hint">Read-only · click or drag across cells to select a range; Copy writes it as TSV. 148 rows in the workbook; the viewer pages rather than loads the whole sheet.</p>
+          </div>
+
+          <!-- ============================================ CSV data grid -->
+          <div class="ws-panel" data-panel="csv" hidden>
+            <div class="dv-frame">
+              <div class="dv-bar">
+                <span class="dv-title">Utilisation.csv</span>
+                <span class="dv-meta">42 rows × 5 columns · comma separated</span>
+                <span class="dv-tag">Read-only</span>
+              </div>
+              <div class="dv-body">
+                <table class="dv-grid csv-grid" aria-label="Utilisation CSV data">
+                  <thead>
+                    <tr><th class="dv-corner" aria-hidden="true"></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><th class="dv-rownum" scope="row">1</th><td data-cell="A1">Employee</td><td data-cell="B1">Role</td><td data-cell="C1" class="right">Billable hours</td><td data-cell="D1" class="right">Available hours</td><td data-cell="E1" class="right">Utilisation</td></tr>
+                    <tr><th class="dv-rownum" scope="row">2</th><td data-cell="A2">A. Okafor</td><td data-cell="B2">Field engineer</td><td data-cell="C2" class="right">142</td><td data-cell="D2" class="right">160</td><td data-cell="E2" class="right">88.8%</td></tr>
+                    <tr><th class="dv-rownum" scope="row">3</th><td data-cell="A3">M. Sørensen</td><td data-cell="B3">Field engineer</td><td data-cell="C3" class="right">128</td><td data-cell="D3" class="right">160</td><td data-cell="E3" class="right">80.0%</td></tr>
+                    <tr><th class="dv-rownum" scope="row">4</th><td data-cell="A4">R. Patel</td><td data-cell="B4">Senior engineer</td><td data-cell="C4" class="right">151</td><td data-cell="D4" class="right">160</td><td data-cell="E4" class="right">94.4%</td></tr>
+                    <tr><th class="dv-rownum" scope="row">5</th><td data-cell="A5">J. Chen</td><td data-cell="B5">Field engineer</td><td data-cell="C5" class="right">97</td><td data-cell="D5" class="right">152</td><td data-cell="E5" class="right">63.8%</td></tr>
+                    <tr><th class="dv-rownum" scope="row">6</th><td data-cell="A6">L. Moreau</td><td data-cell="B6">Dispatcher</td><td data-cell="C6" class="right">134</td><td data-cell="D6" class="right">160</td><td data-cell="E6" class="right">83.8%</td></tr>
+                    <tr><th class="dv-rownum" scope="row">7</th><td data-cell="A7">K. Adeyemi</td><td data-cell="B7">Field engineer</td><td data-cell="C7" class="right">118</td><td data-cell="D7" class="right">144</td><td data-cell="E7" class="right">81.9%</td></tr>
+                    <tr><th class="dv-rownum" scope="row">8</th><td data-cell="A8">S. Ibrahim</td><td data-cell="B8">Senior engineer</td><td data-cell="C8" class="right">146</td><td data-cell="D8" class="right">160</td><td data-cell="E8" class="right">91.3%</td></tr>
+                    <tr><th class="dv-rownum" scope="row">9</th><td data-cell="A9">P. Novak</td><td data-cell="B9">Field engineer</td><td data-cell="C9" class="right">109</td><td data-cell="D9" class="right">152</td><td data-cell="E9" class="right">71.7%</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="dv-status">Read-only · select cells to copy as TSV · showing 8 of 42 rows</div>
+            </div>
+          </div>
+
+          <!-- ============================================ plain text viewer -->
+          <div class="ws-panel" data-panel="txt" hidden>
+            <div class="txt-frame">
+              <div class="txt-gutter" data-txt-gutter aria-hidden="true"></div>
+              <pre class="txt-body" data-txt-body>ACCOUNT NOTES — CALDER HEALTH (INTERNAL)
+
+Account owner: A. Okafor
+Renewal: 30 September 2027 · ARR £1.2M · enterprise tier
+
+The AP team has raised invoice reconciliation three times this
+quarter. Their claim: the seat count on the July invoice does not
+match the contract, and the proration line is missing.
+
+Finance confirms the contract seat count is 412. The July invoice
+billed 438 seats. The difference is the 26 seats removed on 14 June,
+which should have been prorated.
+
+Do not loop in the client finance director directly. Use the shared
+inbox and copy the account team.
+
+Last site visit: 14 June 2027 — photograph of the new depot.</pre>
+            </div>
+            <p class="xl-hint">Account notes.txt · 2 KB · plain text · line numbers are a viewer affordance, not file content.</p>
+          </div>
+
+          <!-- ============================================ image viewer -->
+          <div class="ws-panel" data-panel="jpg" hidden>
+            <div class="img-viewer">
+              <div class="viewer-bar">
+                <span class="vb-title">Site photo.jpg</span>
+                <span class="vb-meta">1600 × 1000 · JPG</span>
+                <span class="vb-spacer"></span>
+                <button type="button" class="vb-btn" data-img-out aria-label="Zoom out">−</button>
+                <span class="vb-zoom" data-img-zoom>100%</span>
+                <button type="button" class="vb-btn" data-img-in aria-label="Zoom in">+</button>
+                <button type="button" class="vb-btn" data-img-fit>Fit</button>
+              </div>
+              <div class="img-canvas">
+                <svg class="img-art" data-img-art viewBox="0 0 960 600" role="img" aria-label="Site photograph: a field-service van and engineer outside the Calder depot">
+                  <defs>
+                    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#9fb3c4"></stop>
+                      <stop offset="1" stop-color="#dde5ea"></stop>
+                    </linearGradient>
+                  </defs>
+                  <rect width="960" height="600" fill="url(#sky)"></rect>
+                  <rect x="0" y="430" width="960" height="170" fill="#7c7f82"></rect>
+                  <rect x="60" y="180" width="430" height="250" fill="#b9bdc0"></rect>
+                  <rect x="90" y="210" width="52" height="46" fill="#6d7479"></rect>
+                  <rect x="160" y="210" width="52" height="46" fill="#6d7479"></rect>
+                  <rect x="230" y="210" width="52" height="46" fill="#6d7479"></rect>
+                  <rect x="300" y="210" width="52" height="46" fill="#6d7479"></rect>
+                  <rect x="90" y="280" width="52" height="46" fill="#6d7479"></rect>
+                  <rect x="160" y="280" width="52" height="46" fill="#6d7479"></rect>
+                  <rect x="230" y="280" width="52" height="46" fill="#6d7479"></rect>
+                  <rect x="300" y="280" width="52" height="46" fill="#6d7479"></rect>
+                  <rect x="370" y="210" width="90" height="220" fill="#d7dbdd"></rect>
+                  <path d="M520 430 L520 120 L545 120 L545 430 Z" fill="#5c6165"></path>
+                  <path d="M545 130 L700 150 L700 166 L545 146 Z" fill="#5c6165"></path>
+                  <path d="M690 150 L690 250" stroke="#5c6165" stroke-width="4"></path>
+                  <rect x="660" y="250" width="60" height="22" fill="#5c6165"></rect>
+                  <rect x="600" y="430" width="250" height="72" fill="#e8e9ea"></rect>
+                  <rect x="612" y="414" width="226" height="26" fill="#f4f5f5"></rect>
+                  <rect x="640" y="470" width="60" height="24" fill="#8d9296"></rect>
+                  <rect x="720" y="470" width="90" height="24" fill="#8d9296"></rect>
+                  <rect x="596" y="500" width="16" height="44" fill="#35383a"></rect>
+                  <rect x="812" y="500" width="16" height="44" fill="#35383a"></rect>
+                  <circle cx="634" cy="560" r="26" fill="#35383a"></circle>
+                  <circle cx="794" cy="560" r="26" fill="#35383a"></circle>
+                  <circle cx="634" cy="560" r="11" fill="#8d9296"></circle>
+                  <circle cx="794" cy="560" r="11" fill="#8d9296"></circle>
+                  <g fill="#fd5108"><rect x="620" y="440" width="34" height="12"></rect><rect x="640" y="452" width="30" height="12"></rect></g>
+                  <path d="M255 430 L255 240 L270 240 L270 430 Z" fill="#3f4448"></path>
+                  <path d="M262 246 L330 262" stroke="#3f4448" stroke-width="7"></path>
+                  <rect x="330" y="258" width="46" height="8" fill="#3f4448"></rect>
+                  <circle cx="440" cy="400" r="13" fill="#2f3234"></circle>
+                  <rect x="430" y="412" width="20" height="44" fill="#2f3234"></rect>
+                  <rect x="420" y="456" width="10" height="30" fill="#2f3234"></rect>
+                  <rect x="450" y="456" width="10" height="30" fill="#2f3234"></rect>
+                </svg>
+              </div>
+              <p class="img-caption">Site photo.jpg · 1600 × 1000 · photograph of the Calder depot visit, 14 June 2027 · read-only · original downloads from the brief rail.</p>
+            </div>
+          </div>
+
+          <!-- Empty state (visible only if the viewer is forced open with no tabs) -->
+          <div class="ws-empty" id="emptyState" hidden>
+            <h3>No file open</h3>
+            <p>Open a material from the brief to view it here. Tabs stay open until you close them or the Session ends.</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="ws-handle" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Chat column width" aria-valuemin="420" aria-valuemax="720" aria-valuenow="520" data-handle="chat" title="Chat column width — drag, or use the arrow keys; double-click to reset"></div>
+
+      <!-- ========================================== RIGHT: chat column -->
+      <section class="ws-chat" aria-label="Conversation">
+        <div class="ws-chat-note" id="twoColNote" hidden>
+          <span><b>Materials viewer closed.</b> Open a file from the brief to bring the workspace back.</span>
+          <button type="button" data-open-first>Open Job register.xlsx</button>
+        </div>
+        <div class="transcript" aria-live="polite" aria-relevant="additions text" aria-label="Conversation transcript">
+          <div class="transcript-inner">
+            <div class="system" role="status">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 8v.01"></path></svg>
+              <div><strong>Session started</strong></div>
+            </div>
+
+            <div class="msg msg-user">
+              <div>
+                <div class="bubble">I’m the customer ops lead. Monday leadership picks one of five candidate fixes — stability, login and session, reporting and export, invoice clarity, onboarding and setup — and I need a one-page note recommending one. Read the Q2 feedback export and the revenue summary, then tell me which candidate is costing us most and why. Keep the reply under 300 words.</div>
+                <div class="meta">You · Turn 1
+                  <span class="user-actions">
+                    <button type="button" class="icon-action" aria-label="Edit Turn 1" title="Edit this prompt">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M4 20h4l10-10-4-4L4 16v4z"></path><path d="M13 7l4 4"></path></svg>
+                    </button>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="msg">
+              <span class="msg-avatar msg-avatar-agent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M12 3l2.2 6.4L21 12l-6.8 2.6L12 21l-2.2-6.4L3 12l6.8-2.6L12 3z"></path></svg></span>
+              <div class="msg-body">
+                <div class="msg-head">
+                  <span class="who">Agent</span><span class="meta">Turn 1 · 2,140 tokens · 6.2s</span>
+                  <span class="actions">
+                    <button type="button" class="icon-action" aria-label="Copy this reply" title="Copy reply">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><rect x="9" y="9" width="11" height="11"></rect><path d="M5 15V5h10"></path></svg>
+                    </button>
+                    <button type="button" class="icon-action" aria-label="Regenerate this reply" title="Regenerate reply">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M20 12a8 8 0 1 1-2.3-5.6"></path><path d="M20 4v5h-5"></path></svg>
+                    </button>
+                  </span>
+                </div>
+                <div class="md">
+                  <p>Volume alone points at stability, but the money points at invoice clarity:</p>
+                  <table>
+                    <thead><tr><th>Candidate</th><th>Comments</th><th>Segment signal</th></tr></thead>
+                    <tbody>
+                      <tr><td>Stability</td><td class="num">24</td><td>Mostly self-serve (20% of ARR)</td></tr>
+                      <tr><td>Invoice clarity</td><td class="num">11</td><td>Enterprise-heavy (45% of ARR); 3 of 4 churn reasons</td></tr>
+                      <tr><td>Login and session</td><td class="num">12</td><td>Mid-market and enterprise</td></tr>
+                    </tbody>
+                  </table>
+                  <p>Halden, Bluepine and Juniper all record billing / invoice reconciliation as the churn reason. Calder Health is the largest account and has raised reconciliation three times this quarter.</p>
+                  <p>My read: fund invoice clarity, then fix the proration line before the 30 September renewal. Want me to draft the one-page note?</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer-tray">
+          <form class="composer" data-disabled="false">
+            <div class="composer-box">
+              <textarea rows="1" class="composer-input" placeholder="Message the agent…" aria-label="Message" style="height: 48px;"></textarea>
+              <div class="composer-tools">
+                <span class="composer-hint">Enter sends · Shift + Enter for a new line</span>
+                <div class="composer-send">
+                  <button type="submit" class="btn btn-primary btn-sm">Send<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M9 6l6 6-6 6"></path></svg></button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="ws-scrim" id="scrim" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+  var params = new URLSearchParams(location.search);
+  var app = document.getElementById("wsApp");
+  var shell = document.getElementById("wsShell");
+
+  /* -------------------------------------------------- review chrome */
+  var bar = document.querySelector(".review-bar");
+  var controls = document.querySelector(".proto-controls");
+  var chromeHidden = params.get("chrome") === "0";
+  var controlsHidden = params.get("controls") === "0" || chromeHidden;
+  if (chromeHidden && bar) bar.hidden = true;
+  if (controlsHidden && controls) controls.hidden = true;
+  function measureChrome() {
+    var h = 0;
+    if (bar && !bar.hidden) h += bar.offsetHeight;
+    if (controls && !controls.hidden) h += controls.offsetHeight;
+    document.body.style.setProperty("--chrome-h", h + "px");
+    applyGrid();
+  }
+
+  /* ------------------------------------------------------- mode */
+  var mode = params.get("mode") === "preview" ? "preview" : "employee";
+  function applyMode() {
+    document.body.dataset.mode = mode;
+    var backLabel = document.getElementById("backLabel");
+    var backLink = document.getElementById("backLink");
+    var exitLink = document.getElementById("exitLink");
+    if (mode === "preview") {
+      backLabel.textContent = "Question log";
+      backLink.setAttribute("href", "/admin/questions");
+      exitLink.textContent = "Exit preview";
+      exitLink.setAttribute("href", "/admin/questions/operations-fix-prioritisation-evidence/config");
+    } else {
+      backLabel.textContent = "Employee home";
+      backLink.setAttribute("href", "/employee");
+      exitLink.textContent = "Exit";
+      exitLink.setAttribute("href", "/employee");
+    }
+    document.querySelectorAll("[data-mode-btn]").forEach(function (button) {
+      button.setAttribute("aria-pressed", String(button.dataset.modeBtn === mode));
+    });
+  }
+  document.querySelectorAll("[data-mode-btn]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      mode = button.dataset.modeBtn;
+      var url = new URL(location.href);
+      url.searchParams.set("mode", mode);
+      history.replaceState(null, "", url);
+      applyMode();
+    });
+  });
+
+  /* --------------------------------------------------- materials data */
+  var FILES = {
+    md:   { name: "Client email.md",    ext: "MD",   type: "Markdown", size: "3 KB",   render: "rendered document · select text to copy" },
+    csv:  { name: "Utilisation.csv",    ext: "CSV",  type: "CSV",      size: "12 KB",  render: "select cells to copy as TSV" },
+    xlsx: { name: "Job register.xlsx",  ext: "XLSX", type: "XLSX",     size: "48 KB",  render: "2 sheets · select cells to copy as TSV" },
+    txt:  { name: "Account notes.txt",  ext: "TXT",  type: "TXT",      size: "2 KB",   render: "plain text · select to copy" },
+    jpg:  { name: "Site photo.jpg",     ext: "JPG",  type: "JPG image",size: "890 KB", render: "read-only image" }
+  };
+
+  var tabs = ["xlsx", "md", "jpg"];
+  var active = "md";
+  var tabsEl = document.getElementById("tabs");
+  var tabstrip = document.getElementById("tabstrip");
+  var toolName = document.getElementById("toolName");
+  var toolMeta = document.getElementById("toolMeta");
+  var emptyState = document.getElementById("emptyState");
+  var content = document.getElementById("content");
+  var toolbar = document.getElementById("toolbar");
+  var viewer = document.getElementById("viewerCol");
+  var twoColNote = document.getElementById("twoColNote");
+  var fileButtons = Array.prototype.slice.call(document.querySelectorAll("[data-file]"));
+  var panels = Array.prototype.slice.call(document.querySelectorAll("[data-panel]"));
+
+  /* --------------------------------------------------- tab rendering */
+  var dragState = null;
+
+  function renderTabs() {
+    tabsEl.innerHTML = "";
+    tabs.forEach(function (id) {
+      var file = FILES[id];
+      var tab = document.createElement("div");
+      tab.className = "ws-tab";
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("tabindex", "0");
+      tab.setAttribute("aria-selected", String(id === active));
+      tab.dataset.tab = id;
+      tab.innerHTML = '<span class="ws-tab-ext">' + file.ext + '</span><span class="ws-tab-label">' + file.name + '</span>' +
+        '<button type="button" class="ws-tab-close" aria-label="Close ' + file.name + '">×</button>';
+      tab.addEventListener("click", function (event) {
+        if (event.target.closest(".ws-tab-close")) return;
+        selectTab(id);
+      });
+      tab.querySelector(".ws-tab-close").addEventListener("click", function (event) {
+        event.stopPropagation();
+        closeTab(id);
+      });
+      tab.addEventListener("auxclick", function (event) {
+        if (event.button === 1) { event.preventDefault(); closeTab(id); }
+      });
+      tab.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectTab(id); return; }
+        if ((event.altKey || event.ctrlKey || event.metaKey) && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+          event.preventDefault();
+          moveTabByKeyboard(id, event.key === "ArrowLeft" ? -1 : 1);
+        }
+      });
+      tab.addEventListener("pointerdown", function (event) { beginTabDrag(event, id, tab); });
+      tabsEl.appendChild(tab);
+    });
+    tabstrip.classList.toggle("is-empty", tabs.length === 0);
+    syncTwoColumn();
+  }
+
+  function moveTabByKeyboard(id, direction) {
+    var from = tabs.indexOf(id);
+    var to = from + direction;
+    if (from < 0 || to < 0 || to >= tabs.length) return;
+    tabs.splice(from, 1);
+    tabs.splice(to, 0, id);
+    renderTabs();
+    var next = tabsEl.querySelector('[data-tab="' + id + '"]');
+    if (next) next.focus();
+    setStatus("Tab order updated with the keyboard");
+  }
+
+  function cellRects() {
+    var map = {};
+    Array.prototype.slice.call(tabsEl.querySelectorAll(".ws-tab")).forEach(function (tab) {
+      map[tab.dataset.tab] = tab.getBoundingClientRect();
+    });
+    return map;
+  }
+
+  function flingTabs(before) {
+    Array.prototype.slice.call(tabsEl.querySelectorAll(".ws-tab")).forEach(function (tab) {
+      if (tab.classList.contains("is-dragging")) return;
+      var previous = before[tab.dataset.tab];
+      if (!previous) return;
+      var current = tab.getBoundingClientRect();
+      var dx = previous.left - current.left;
+      if (!dx) return;
+      tab.style.transition = "none";
+      tab.style.transform = "translateX(" + dx + "px)";
+      requestAnimationFrame(function () {
+        tab.style.transition = "transform 160ms var(--ease, cubic-bezier(0.2, 0.7, 0.2, 1))";
+        tab.style.transform = "translateX(0)";
+      });
+    });
+  }
+
+  var dragRaf = null;
+  var dragLastX = 0;
+
+  function beginTabDrag(event, id, tab) {
+    if (event.button !== 0 || event.target.closest(".ws-tab-close") || dragState) return;
+    event.preventDefault();
+    /* Dragging a tab focuses it, so the viewer shows what the pointer is moving. */
+    if (id !== active) {
+      active = id;
+      tabsEl.querySelectorAll(".ws-tab").forEach(function (candidate) {
+        candidate.setAttribute("aria-selected", String(candidate.dataset.tab === id));
+      });
+      renderPanels();
+    }
+    var rect = tab.getBoundingClientRect();
+    var placeholder = document.createElement("div");
+    placeholder.className = "ws-tab-placeholder";
+    placeholder.style.width = rect.width + "px";
+    placeholder.style.height = rect.height + "px";
+    tabsEl.insertBefore(placeholder, tab);
+    tab.classList.add("is-dragging");
+    tab.style.position = "fixed";
+    tab.style.left = rect.left + "px";
+    tab.style.top = rect.top + "px";
+    tab.style.width = rect.width + "px";
+    tab.style.height = rect.height + "px";
+    tab.style.transform = "translate(0, 0)";
+    document.body.classList.add("is-tab-dragging");
+    tabsEl.classList.add("is-dragging-tabs");
+    tabstrip.classList.add("is-dragging-tabs");
+    dragState = {
+      id: id, tab: tab, placeholder: placeholder, startX: event.clientX,
+      offsetX: event.clientX - rect.left, lastX: event.clientX, moved: false
+    };
+    dragLastX = event.clientX;
+    document.addEventListener("pointermove", onTabDragMove, { passive: false });
+    document.addEventListener("pointerup", endTabDrag, { once: true });
+    document.addEventListener("pointercancel", endTabDrag, { once: true });
+    setStatus("Reordering “" + FILES[id].name + "”");
+  }
+
+  function onTabDragMove(event) {
+    if (!dragState) return;
+    event.preventDefault();
+    if (Math.abs(event.clientX - dragState.startX) > 3) dragState.moved = true;
+    dragLastX = event.clientX;
+    if (dragRaf) return;
+    dragRaf = requestAnimationFrame(function () {
+      dragRaf = null;
+      if (!dragState) return;
+      var strip = tabsEl.getBoundingClientRect();
+      /* Auto-scroll when the pointer nears either edge of the strip. */
+      if (dragLastX < strip.left + 36) tabsEl.scrollLeft -= 14;
+      else if (dragLastX > strip.right - 36) tabsEl.scrollLeft += 14;
+      /* The dragged tab follows the pointer exactly. */
+      var left = dragLastX - dragState.offsetX;
+      dragState.tab.style.left = left + "px";
+      /* The placeholder opens at the landing slot among the other tabs; FLIP reflows. */
+      var remaining = Array.prototype.slice.call(tabsEl.querySelectorAll(".ws-tab:not(.is-dragging)"));
+      var target = 0;
+      remaining.forEach(function (candidate, index) {
+        var box = candidate.getBoundingClientRect();
+        if (dragLastX > box.left + box.width / 2) target = index + 1;
+      });
+      var siblings = Array.prototype.slice.call(tabsEl.children).filter(function (el) { return el !== dragState.tab; });
+      var currentSlot = siblings.indexOf(dragState.placeholder);
+      if (target !== currentSlot) {
+        var before = cellRects();
+        var reference = remaining[target] || null;
+        tabsEl.insertBefore(dragState.placeholder, reference);
+        flingTabs(before);
+      }
+    });
+  }
+
+  function endTabDrag() {
+    if (!dragState) return;
+    var state = dragState;
+    dragState = null;
+    if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = null; }
+    document.removeEventListener("pointermove", onTabDragMove);
+    document.body.classList.remove("is-tab-dragging");
+    tabsEl.classList.remove("is-dragging-tabs");
+    tabstrip.classList.remove("is-dragging-tabs");
+    var siblings = Array.prototype.slice.call(tabsEl.children).filter(function (el) { return el !== state.tab; });
+    var insertIndex = siblings.indexOf(state.placeholder);
+    if (insertIndex === -1) insertIndex = Math.max(0, tabs.indexOf(state.id));
+    var remaining = tabs.filter(function (tabId) { return tabId !== state.id; });
+    remaining.splice(insertIndex, 0, state.id);
+    tabs = remaining;
+    if (!state.moved) {
+      state.tab.style.position = "";
+      state.tab.style.left = "";
+      state.tab.style.top = "";
+      state.tab.style.width = "";
+      state.tab.style.height = "";
+      state.tab.style.transform = "";
+      state.tab.classList.remove("is-dragging");
+      state.placeholder.remove();
+      selectTab(state.id);
+      return;
+    }
+    /* Settle the real tab into the placeholder slot without a full re-render. */
+    var from = state.tab.getBoundingClientRect();
+    state.tab.style.position = "";
+    state.tab.style.left = "";
+    state.tab.style.top = "";
+    state.tab.style.width = "";
+    state.tab.style.height = "";
+    state.tab.style.transform = "";
+    tabsEl.insertBefore(state.tab, state.placeholder);
+    state.placeholder.remove();
+    var to = state.tab.getBoundingClientRect();
+    state.tab.style.transition = "none";
+    state.tab.style.transform = "translateX(" + (from.left - to.left) + "px)";
+    requestAnimationFrame(function () {
+      state.tab.style.transition = "transform 180ms var(--ease), box-shadow 180ms var(--ease)";
+      state.tab.style.transform = "";
+      setTimeout(function () { state.tab.style.transition = ""; }, 200);
+    });
+    tabsEl.querySelectorAll(".ws-tab").forEach(function (el) {
+      el.setAttribute("aria-selected", String(el.dataset.tab === active));
+    });
+    state.tab.classList.remove("is-dragging");
+    renderPanels();
+    setStatus("Tab order committed · tab state is client-only");
+  }
+
+  function renderPanels() {
+    panels.forEach(function (panel) {
+      panel.hidden = panel.dataset.panel !== active;
+    });
+    var open = tabs.length > 0;
+    toolbar.hidden = !open;
+    emptyState.hidden = open;
+    if (open) {
+      var file = FILES[active];
+      toolName.textContent = file.name;
+      toolMeta.textContent = file.type + " · " + file.size + " · " + file.render;
+      fileButtons.forEach(function (button) {
+        button.setAttribute("aria-current", String(button.dataset.file === active));
+      });
+    } else {
+      fileButtons.forEach(function (button) { button.removeAttribute("aria-current"); });
+    }
+    syncTwoColumn();
+  }
+
+  /* two-column state: no open tab hides the centre column and its separator */
+  function syncTwoColumn() {
+    var twoCol = tabs.length === 0 && !narrow;
+    shell.classList.toggle("is-two-col", twoCol);
+    if (twoCol) viewer.setAttribute("inert", "");
+    else viewer.removeAttribute("inert");
+    if (twoColNote) twoColNote.hidden = !twoCol;
+    applyGrid();
+  }
+
+  /* Explicit pixel tracks keep the transition smooth between three and two columns.
+     CSS handles the narrow layout. */
+  function applyGrid() {
+    if (narrow) {
+      shell.style.gridTemplateColumns = "";
+      return;
+    }
+    if (window.innerWidth <= 1100) {
+      shell.style.gridTemplateColumns = "";
+      return;
+    }
+    var width = shell.clientWidth;
+    if (!width) return;
+    if (tabs.length === 0) {
+      /* No material open: keep the chat at a readable width and centre it in the freed space. */
+      var chatCap = Math.max(420, Math.min(720, width - briefW - 12));
+      shell.style.gridTemplateColumns = briefW + "px 12px 0px minmax(0, 1fr) minmax(0, " + chatCap + "px) minmax(0, 1fr)";
+    } else {
+      var centre = Math.max(260, width - briefW - 24 - chatW);
+      shell.style.gridTemplateColumns = briefW + "px 12px " + centre + "px 12px " + chatW + "px";
+    }
+  }
+
+  function selectTab(id) {
+    if (tabs.indexOf(id) === -1) tabs.push(id);
+    active = id;
+    renderTabs();
+    renderPanels();
+  }
+  function closeTab(id) {
+    tabs = tabs.filter(function (tabId) { return tabId !== id; });
+    if (active === id) active = tabs[tabs.length - 1] || null;
+    renderTabs();
+    renderPanels();
+    if (tabs.length === 0) setStatus("All tabs closed — the workspace is two columns; open a file from the brief");
+  }
+
+  fileButtons.forEach(function (button) {
+    button.addEventListener("click", function () { selectTab(button.dataset.file); });
+  });
+
+  /* --------------------------------------------- spreadsheet selection */
+  var activeCell = null;
+  function clearGridSelection(grid) {
+    grid.querySelectorAll("td.is-selected, td.is-active").forEach(function (cell) {
+      cell.classList.remove("is-selected", "is-active");
+    });
+  }
+  function applyGridSelection(grid, r1, c1, r2, c2) {
+    var top = Math.min(r1, r2), bottom = Math.max(r1, r2);
+    var left = Math.min(c1, c2), right = Math.max(c1, c2);
+    grid.querySelectorAll("td[data-cell]").forEach(function (cell) {
+      var row = cell.parentElement.rowIndex;
+      var col = cell.cellIndex;
+      var selected = row >= top && row <= bottom && col >= left && col <= right;
+      cell.classList.toggle("is-selected", selected);
+    });
+  }
+  function setFormulaBar(cell) {
+    var frame = cell.closest(".ws-panel");
+    var ref = frame && frame.querySelector("[data-xl-ref]");
+    var formula = frame && frame.querySelector("[data-xl-formula]");
+    if (ref) ref.textContent = cell.dataset.cell;
+    if (formula) formula.textContent = cell.textContent;
+  }
+  function setupGrid(grid) {
+    var dragging = false;
+    var startRow = 0, startCol = 0;
+    grid.querySelectorAll("td[data-cell]").forEach(function (cell) {
+      cell.addEventListener("pointerdown", function (event) {
+        event.preventDefault();
+        dragging = true;
+        startRow = cell.parentElement.rowIndex;
+        startCol = cell.cellIndex;
+        clearGridSelection(grid);
+        applyGridSelection(grid, startRow, startCol, startRow, startCol);
+        cell.classList.add("is-active");
+        activeCell = cell;
+        setFormulaBar(cell);
+      });
+      cell.addEventListener("pointerenter", function () {
+        if (!dragging) return;
+        applyGridSelection(grid, startRow, startCol, cell.parentElement.rowIndex, cell.cellIndex);
+        grid.querySelectorAll("td.is-active").forEach(function (active) { active.classList.remove("is-active"); });
+        cell.classList.add("is-active");
+        activeCell = cell;
+        setFormulaBar(cell);
+      });
+    });
+    grid.addEventListener("pointerup", function () { dragging = false; });
+    grid.addEventListener("pointerleave", function () { dragging = false; });
+  }
+  document.querySelectorAll(".xl-grid, .csv-grid").forEach(setupGrid);
+
+  function selectedCells(grid) {
+    return Array.prototype.slice.call(grid.querySelectorAll("td.is-selected"));
+  }
+  function copyGridSelection() {
+    var panel = content.querySelector('[data-panel]:not([hidden])');
+    var grid = panel && panel.querySelector("table.dv-grid:not([hidden])");
+    if (!grid) return false;
+    var cells = selectedCells(grid);
+    if (!cells.length && activeCell) cells = [activeCell];
+    if (!cells.length) return false;
+    var rows = {};
+    cells.forEach(function (cell) {
+      var rowIndex = cell.parentElement.rowIndex;
+      if (!rows[rowIndex]) rows[rowIndex] = [];
+      rows[rowIndex][cell.cellIndex] = cell.textContent.trim();
+    });
+    var text = Object.keys(rows).sort(function (a, b) { return a - b; }).map(function (key) {
+      return rows[key].join("\t");
+    }).join("\n");
+    function done() { setStatus("Copied " + cells.length + " cell" + (cells.length === 1 ? "" : "s") + " as TSV"); }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
+    return true;
+  }
+
+  /* workbook sheet tabs */
+  document.querySelectorAll(".xl-sheet-tab").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var scope = button.closest("[data-panel]");
+      scope.querySelectorAll(".xl-sheet-tab").forEach(function (other) {
+        other.setAttribute("aria-selected", String(other === button));
+      });
+      scope.querySelectorAll("[data-sheet-panel]").forEach(function (panel) {
+        panel.hidden = panel.dataset.sheetPanel !== button.dataset.sheet;
+      });
+      var status = scope.querySelector("[data-xl-status]");
+      if (status) {
+        status.textContent = button.dataset.sheet === "value"
+          ? "Sheet 2 of 2 · 5 rows · read-only"
+          : "Sheet 1 of 2 · 148 rows · 12 shown";
+      }
+      activeCell = null;
+      var firstCell = scope.querySelector("table.dv-grid:not([hidden]) td[data-cell]");
+      var ref = scope.querySelector("[data-xl-ref]");
+      var formula = scope.querySelector("[data-xl-formula]");
+      if (firstCell) {
+        if (ref) ref.textContent = firstCell.dataset.cell;
+        if (formula) formula.textContent = firstCell.textContent;
+      }
+    });
+  });
+
+  /* image / PDF zoom */
+  function setupZoom(selector, attr, labelSelector, step) {
+    var panel = document.querySelector(selector);
+    if (!panel) return;
+    var zoom = 1;
+    var label = panel.querySelector(labelSelector);
+    function apply() {
+      panel.style.setProperty(attr, String(zoom));
+      if (label) label.textContent = Math.round(zoom * 100) + "%";
+    }
+    var inButton = panel.querySelector("[data-img-in], [data-pdf-in]");
+    var outButton = panel.querySelector("[data-img-out], [data-pdf-out]");
+    var fitButton = panel.querySelector("[data-img-fit], [data-pdf-fit]");
+    if (inButton) inButton.addEventListener("click", function () { zoom = Math.min(2, zoom + step); apply(); });
+    if (outButton) outButton.addEventListener("click", function () { zoom = Math.max(0.5, zoom - step); apply(); });
+    if (fitButton) fitButton.addEventListener("click", function () { zoom = 1; apply(); });
+    apply();
+  }
+  setupZoom('[data-panel="jpg"]', "--img-zoom", "[data-img-zoom]", 0.25);
+
+  /* toolbar actions */
+  document.getElementById("copyBtn").addEventListener("click", function () {
+    if (copyGridSelection()) return;
+    var selection = window.getSelection();
+    if (selection && selection.toString()) {
+      try { navigator.clipboard.writeText(selection.toString()); } catch (error) { /* review only */ }
+      setStatus("Copied the selection");
+    } else {
+      setStatus("Select text or cells in the viewer, then Copy");
+    }
+  });
+  document.querySelectorAll("[data-download]").forEach(function (button) {
+    button.addEventListener("click", function () { setStatus("Download is simulated in this review mock"); });
+  });
+
+  /* ------------------------------------------------ resizable columns */
+  var MIN_BRIEF = 280, MAX_BRIEF = 480, MIN_CHAT = 420, MAX_CHAT = 720;
+  var BRIEF_DEFAULT = 340, CHAT_DEFAULT = 520;
+  var briefW = BRIEF_DEFAULT, chatW = CHAT_DEFAULT;
+  try {
+    var saved = JSON.parse(localStorage.getItem("pfe.review.t003.layout.v2") || "null");
+    if (saved) {
+      briefW = Math.max(MIN_BRIEF, Math.min(MAX_BRIEF, saved.briefW || BRIEF_DEFAULT));
+      chatW = Math.max(MIN_CHAT, Math.min(MAX_CHAT, saved.chatW || CHAT_DEFAULT));
+    }
+  } catch (error) { /* no storage */ }
+
+  function applyWidths() {
+    shell.style.setProperty("--brief-w", briefW + "px");
+    shell.style.setProperty("--chat-w", chatW + "px");
+    document.querySelectorAll("[data-handle]").forEach(function (handle) {
+      var brief = handle.dataset.handle === "brief";
+      handle.setAttribute("aria-valuenow", String(brief ? briefW : chatW));
+    });
+    applyGrid();
+    try { localStorage.setItem("pfe.review.t003.layout.v2", JSON.stringify({ briefW: briefW, chatW: chatW })); } catch (error) { /* no storage */ }
+  }
+  function handleDrag(handle) {
+    var isBrief = handle.dataset.handle === "brief";
+    handle.addEventListener("pointerdown", function (event) {
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      var startX = event.clientX;
+      var startW = isBrief ? briefW : chatW;
+      function move(moveEvent) {
+        var delta = isBrief ? moveEvent.clientX - startX : startX - moveEvent.clientX;
+        var next = startW + delta;
+        if (isBrief) briefW = Math.max(MIN_BRIEF, Math.min(MAX_BRIEF, next));
+        else chatW = Math.max(MIN_CHAT, Math.min(MAX_CHAT, next));
+        applyWidths();
+      }
+      function up() {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", up);
+        handle.removeEventListener("pointercancel", up);
+      }
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", up);
+      handle.addEventListener("pointercancel", up);
+    });
+    handle.addEventListener("dblclick", function () {
+      if (isBrief) briefW = BRIEF_DEFAULT; else chatW = CHAT_DEFAULT;
+      applyWidths();
+    });
+    handle.addEventListener("keydown", function (event) {
+      var step = event.shiftKey ? 24 : 8;
+      var current = isBrief ? briefW : chatW;
+      var min = isBrief ? MIN_BRIEF : MIN_CHAT;
+      var max = isBrief ? MAX_BRIEF : MAX_CHAT;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        var direction = event.key === "ArrowRight" ? 1 : -1;
+        var next = Math.max(min, Math.min(max, current + direction * step));
+        if (isBrief) briefW = next; else chatW = next;
+        applyWidths();
+      }
+      if (event.key === "Home" || event.key === "End") {
+        event.preventDefault();
+        var edge = event.key === "Home" ? min : max;
+        if (isBrief) briefW = edge; else chatW = edge;
+        applyWidths();
+      }
+    });
+  }
+  document.querySelectorAll("[data-handle]").forEach(handleDrag);
+
+  /* ------------------------------------------------- narrow + sheets */
+  var narrow = false;
+  function applyNarrow() {
+    app.classList.toggle("is-narrow", narrow);
+    var button = document.querySelector("[data-narrow-btn]");
+    if (button) button.setAttribute("aria-pressed", String(narrow));
+    document.body.classList.toggle("ws-narrow-mode", narrow);
+    if (!narrow) hideSheets();
+    syncTwoColumn();
+    setStatus(narrow
+      ? "Narrow: chat full width · Brief and Materials open as sheets"
+      : (tabs.length ? "Three columns · drag the separators · tab state is client-only" : "Two columns · open a file from the brief to restore the viewer"));
+  }
+  var narrowButton = document.querySelector("[data-narrow-btn]");
+  if (narrowButton) narrowButton.addEventListener("click", function () { narrow = !narrow; applyNarrow(); });
+
+  var scrim = document.getElementById("scrim");
+  function hideSheets() {
+    document.getElementById("briefRail").classList.remove("is-open");
+    document.getElementById("viewerCol").classList.remove("is-open");
+    scrim.hidden = true;
+  }
+  function openSheet(id) {
+    document.getElementById("briefRail").classList.toggle("is-open", id === "brief");
+    document.getElementById("viewerCol").classList.toggle("is-open", id === "viewer");
+    scrim.hidden = false;
+  }
+  document.querySelectorAll("[data-open-brief]").forEach(function (button) {
+    button.addEventListener("click", function () { openSheet("brief"); });
+  });
+  document.querySelectorAll("[data-open-viewer]").forEach(function (button) {
+    button.addEventListener("click", function () { openSheet("viewer"); });
+  });
+  document.querySelectorAll("[data-close-sheets]").forEach(function (button) {
+    button.addEventListener("click", hideSheets);
+  });
+  scrim.addEventListener("click", hideSheets);
+  document.addEventListener("keydown", function (event) { if (event.key === "Escape") hideSheets(); });
+
+  /* ---------------------------------------------------- review actions */
+  function setStatus(text) {
+    var status = document.getElementById("proto-status");
+    if (status) status.textContent = text;
+  }
+  var openFirst = document.querySelector("[data-open-first]");
+  if (openFirst) openFirst.addEventListener("click", function () { selectTab("xlsx"); });
+  var openAll = document.querySelector("[data-open-all]");
+  if (openAll) openAll.addEventListener("click", function () {
+    tabs = ["md", "csv", "xlsx", "txt", "jpg"];
+    active = "md";
+    renderTabs(); renderPanels();
+    setStatus("All five file types opened in the tab strip");
+  });
+  var closeAll = document.querySelector("[data-close-all]");
+  if (closeAll) closeAll.addEventListener("click", function () {
+    tabs = []; active = null;
+    renderTabs(); renderPanels();
+    setStatus("All tabs closed — two columns; the brief file rows reopen the viewer");
+  });
+  var resetLayout = document.querySelector("[data-reset-layout]");
+  if (resetLayout) resetLayout.addEventListener("click", function () {
+    briefW = BRIEF_DEFAULT; chatW = CHAT_DEFAULT; narrow = false;
+    tabs = ["xlsx", "md", "jpg"]; active = "md";
+    applyWidths(); applyNarrow(); renderTabs(); renderPanels();
+    setStatus("Layout reset to the designed defaults");
+  });
+
+  /* ------------------------------------------------- plain-text gutter */
+  (function fillTextGutter() {
+    var body = document.querySelector("[data-txt-body]");
+    var gutter = document.querySelector("[data-txt-gutter]");
+    if (!body || !gutter) return;
+    var lines = body.textContent.replace(/\n$/, "").split("\n").length;
+    var numbers = [];
+    for (var i = 1; i <= lines; i += 1) numbers.push(i);
+    gutter.innerHTML = numbers.join("<br>");
+  })();
+
+  /* ------------------------------------------------------------- boot */
+  applyMode();
+  applyWidths();
+  renderTabs();
+  renderPanels();
+  applyNarrow();
+  measureChrome();
+  window.addEventListener("resize", function () { applyGrid(); measureChrome(); });
+  window.addEventListener("load", measureChrome);
+  setTimeout(measureChrome, 60);
+})();
+</script>
+<script>window.__REVIEW_ASSET_BASE = "../../../round-1/assets/";</script>
+<script src="../../../round-1/assets/review.js"></script>
+
+</body>
+</html>

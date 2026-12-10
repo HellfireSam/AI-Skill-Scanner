@@ -183,6 +183,13 @@
       "when": 1796796293342,
       "tag": "0025_zero_at_target_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796930415621,
+      "tag": "0026_lovely_rockslide",
+      "breakpoints": true
     }
   ]
 }

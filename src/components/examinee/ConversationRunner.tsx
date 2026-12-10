@@ -1,17 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChatComposer } from "./ChatComposer";
 import { ChatRail } from "./ChatRail";
 import { ChatSessionHeader } from "./ChatSessionHeader";
 import { ChatTranscript } from "./ChatTranscript";
+import { MaterialViewer } from "./MaterialViewer";
 import { SubmitConversationCard } from "./SubmitConversationCard";
 import { SplitterHandle, useResizableSplit } from "@/components/SplitPane";
 import { AlertIcon, InfoIcon } from "@/components/icons";
 import { requestJson } from "@/lib/client-http";
 import { chatHasTurns, projectChat } from "@/lib/chat-view-model";
+import {
+  BRIEF_DEFAULT_WIDTH,
+  BRIEF_MAX_WIDTH,
+  BRIEF_MIN_WIDTH,
+  CHAT_DEFAULT_WIDTH,
+  CHAT_MAX_WIDTH,
+  CHAT_MIN_WIDTH,
+  activateMaterialTab,
+  closeMaterialTab,
+  initialMaterialTabState,
+  materialDisplayName,
+  moveMaterialTab,
+  openMaterialTab,
+  workspaceColumns,
+  type MaterialTabState,
+} from "@/lib/material-workspace";
 import {
   CONVERSATION_STREAM_EVENT_KINDS,
   activeTranscript,
@@ -101,17 +118,38 @@ export function ConversationRunner({
   const [starting, setStarting] = useState(true);
   const [startError, setStartError] = useState<string | null>(null);
   const [railOpen, setRailOpen] = useState(false);
-  // The case-file rail is a reading preference measured in pixels: 336px is the
-  // designed default, and the width is restored per surface on reload.
-  const railSplit = useResizableSplit({
-    storageKey: "pfe.split.conversation-rail",
-    defaultValue: 336,
-    min: 240,
-    max: 480,
+  // Narrow screens: the materials viewer becomes a full-screen sheet (#286).
+  const [viewerOpen, setViewerOpen] = useState(false);
+  // The open material tabs are a client-only Session preference: the workspace
+  // starts with the first shown material open and never writes this anywhere.
+  const [tabState, setTabState] = useState<MaterialTabState>(() => initialMaterialTabState(materialItems));
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const [shellWidth, setShellWidth] = useState(0);
+  const [narrow, setNarrow] = useState(false);
+  // Two reading widths, both persisted per browser: the brief is 340px (280–480)
+  // and the chat 520px (420–720). The chat grows leftwards from the right edge.
+  const briefSplit = useResizableSplit({
+    storageKey: "pfe.split.conversation-brief-v2",
+    defaultValue: BRIEF_DEFAULT_WIDTH,
+    min: BRIEF_MIN_WIDTH,
+    max: BRIEF_MAX_WIDTH,
     unit: "pixels",
-    step: 16,
-    label: "Case-file rail width",
+    step: 8,
+    label: "Brief rail width",
     cssVariable: "--rail-width",
+    containerRef: shellRef,
+  });
+  const chatSplit = useResizableSplit({
+    storageKey: "pfe.split.conversation-chat-v2",
+    defaultValue: CHAT_DEFAULT_WIDTH,
+    min: CHAT_MIN_WIDTH,
+    max: CHAT_MAX_WIDTH,
+    unit: "pixels",
+    step: 8,
+    label: "Chat column width",
+    cssVariable: "--chat-width",
+    anchor: "end",
+    containerRef: shellRef,
   });
   const [finishError, setFinishError] = useState<string | null>(null);
   const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
@@ -128,6 +166,69 @@ export function ConversationRunner({
   const startedAtRef = useRef<number>(Date.now());
   const statusRef = useRef<string>("active");
   statusRef.current = state.status;
+
+  // At ≤1100px the chat owns the width and the brief/viewer are sheets, so the
+  // desktop grid columns must not be applied inline. A layout effect so a narrow
+  // first paint never flashes the desktop grid.
+  useLayoutEffect(() => {
+    const query = window.matchMedia("(max-width: 1100px)");
+    const update = (): void => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  // The workspace's seven grid tracks are explicit pixel lengths so the 200ms
+  // three-to-two-column collapse is one animatable grid transition. Measure the
+  // shell once it exists and whenever the viewport (or a stored width) changes.
+  useLayoutEffect(() => {
+    const element = shellRef.current;
+    if (!element) return;
+    const measure = (): void => setShellWidth(element.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [narrow]);
+
+  const materialIds = useMemo(() => new Set(materialItems.map((material) => material.id)), [materialItems]);
+  const firstMaterial = materialItems[0];
+  const openTabs = useMemo(
+    () => tabState.tabs.filter((id) => materialIds.has(id)),
+    [materialIds, tabState.tabs],
+  );
+  const activeMaterialId =
+    tabState.activeId !== null && openTabs.includes(tabState.activeId) ? tabState.activeId : (openTabs[0] ?? null);
+  // No material open: the centre column and its separator collapse and the chat
+  // is capped at 720px and centred in the freed width.
+  const twoColumn = !narrow && openTabs.length === 0;
+  const gridColumns =
+    !narrow && shellWidth > 0
+      ? workspaceColumns({
+          containerWidth: shellWidth,
+          briefWidth: briefSplit.value,
+          chatWidth: chatSplit.value,
+          twoColumn,
+        })
+      : undefined;
+
+  const openMaterial = useCallback((materialItemId: string) => {
+    setTabState((current) => openMaterialTab(current, materialItemId));
+    setViewerOpen(true);
+    // On a narrow screen the brief is a sheet: opening a file replaces it with
+    // the viewer sheet rather than leaving both stacked.
+    setRailOpen(false);
+  }, []);
+  const activateMaterial = useCallback((materialItemId: string) => {
+    setTabState((current) => activateMaterialTab(current, materialItemId));
+  }, []);
+  const closeMaterial = useCallback((materialItemId: string) => {
+    setTabState((current) => closeMaterialTab(current, materialItemId));
+  }, []);
+  const reorderMaterial = useCallback((materialItemId: string, toIndex: number) => {
+    setTabState((current) => moveMaterialTab(current, materialItemId, toIndex));
+  }, []);
 
   const transcriptLength = activeTranscript(state).length;
   const streaming = state.streaming;
@@ -356,15 +457,17 @@ export function ConversationRunner({
     }
   }, [router, state.sessionId, state.status]);
 
-  // Close the mobile brief sheet with Escape, like any other disclosure.
+  // Close either narrow sheet with Escape, like any other disclosure.
   useEffect(() => {
-    if (!railOpen) return;
+    if (!railOpen && !viewerOpen) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") setRailOpen(false);
+      if (event.key !== "Escape") return;
+      setRailOpen(false);
+      setViewerOpen(false);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [railOpen]);
+  }, [railOpen, viewerOpen]);
 
   const sendTurn = useCallback(
     async (mode: PendingTurnMode, targetTurnId: number | null) => {
@@ -564,6 +667,8 @@ export function ConversationRunner({
         exitHref={exitHref ?? backHref}
         onOpenRail={() => setRailOpen(true)}
         railOpen={railOpen}
+        materialsOpen={viewerOpen}
+        onOpenMaterials={materialItems.length > 0 ? () => setViewerOpen(true) : undefined}
         submitAction={
           state.sessionId !== null && state.status === "active" ? (
             <SubmitConversationCard
@@ -578,21 +683,67 @@ export function ConversationRunner({
         }
       />
 
-      <div className="chat-shell" {...railSplit.containerProps}>
+      <div
+        ref={shellRef}
+        className={[
+          "chat-shell",
+          twoColumn ? "is-two-col" : "",
+          briefSplit.isDragging || chatSplit.isDragging ? "is-resizing" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        style={{
+          ...briefSplit.containerProps.style,
+          ...chatSplit.containerProps.style,
+          ...(gridColumns ? { gridTemplateColumns: gridColumns } : {}),
+        }}
+      >
         <ChatRail
           statement={question.statement}
           desiredAnswer={question.desiredAnswer}
           materials={materialItems}
-          forwardable={filesIn}
-          forwardedIds={forwardedIds}
-          onToggleForward={toggleForwarded}
+          activeMaterialId={activeMaterialId}
+          onOpenMaterial={openMaterial}
           open={railOpen}
           onClose={() => setRailOpen(false)}
         />
 
-        <SplitterHandle split={railSplit} className="chat-rail-handle" />
+        <SplitterHandle split={briefSplit} className="chat-rail-handle" />
+
+        <MaterialViewer
+          materials={materialItems}
+          tabs={openTabs}
+          activeId={activeMaterialId}
+          onActivate={activateMaterial}
+          onClose={closeMaterial}
+          onReorder={reorderMaterial}
+          forwardable={filesIn}
+          forwardedIds={forwardedIds}
+          onToggleForward={toggleForwarded}
+          open={viewerOpen}
+          onCloseSheet={() => setViewerOpen(false)}
+          collapsed={twoColumn}
+        />
+
+        <SplitterHandle split={chatSplit} className="chat-viewer-handle" />
 
         <div className="chat-main">
+          {twoColumn && materialItems.length > 0 ? (
+            <div className="viewer-closed-note">
+              <span>
+                <strong>Materials viewer closed.</strong> Open a file from the brief to bring the workspace back.
+              </span>
+              {firstMaterial ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => openMaterial(firstMaterial.id)}
+                >
+                  Open {materialDisplayName(firstMaterial)}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           {starting ? (
             <div className="transcript">
               <div className="transcript-inner">

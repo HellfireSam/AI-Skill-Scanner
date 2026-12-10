@@ -104,6 +104,8 @@ export function ChatSessionHeader({
   exitHref,
   railOpen,
   onOpenRail,
+  materialsOpen = false,
+  onOpenMaterials,
   submitAction,
 }: {
   title: string;
@@ -117,6 +119,10 @@ export function ChatSessionHeader({
   exitHref: string;
   railOpen: boolean;
   onOpenRail: () => void;
+  /** Narrow screens: the materials viewer sheet is open (#286). */
+  materialsOpen?: boolean;
+  /** Narrow screens: open the materials viewer as a full-screen sheet (#286). */
+  onOpenMaterials?: () => void;
   /** The Submit conversation action + its confirmation dialog, beside Session details. */
   submitAction?: ReactNode;
 }) {
@@ -150,6 +156,17 @@ export function ChatSessionHeader({
             >
               Brief
             </button>
+            {onOpenMaterials ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm session-materials-toggle"
+                onClick={onOpenMaterials}
+                aria-expanded={materialsOpen}
+                aria-controls="material-viewer"
+              >
+                Materials
+              </button>
+            ) : null}
             <Menu
               label="Session details"
               triggerClassName="btn btn-secondary btn-sm session-details-trigger"
@@ -185,7 +202,7 @@ export function ChatSessionHeader({
                 </div>
               </dl>
             </Menu>
-            <Link className="btn btn-secondary btn-sm" href={exitHref}>
+            <Link className="btn btn-secondary btn-sm session-exit" href={exitHref}>
               Exit
             </Link>
           </div>

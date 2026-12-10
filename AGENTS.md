@@ -17,7 +17,11 @@ Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/
 ### Design review rounds
 
 Design rework lives under `docs/review/` and does not ship. The authoritative workflow is
-`docs/review/WORKFLOW.md`; read it before creating, editing or confirming a review artefact. The
+`docs/review/WORKFLOW.md`; read it, `docs/review/AGENT-POLICY.md` and `docs/review/kit/README.md`
+before creating, editing or confirming a review artefact. Build proposals from the review kit, not
+from scratch; the ticket viewer renders proposals at full width, so never add iframe-specific CSS/JS.
+Backend-shaped decisions (assessor protocol, storage, migrations, validation semantics) go to a
+one-page spec in `docs/specs/`, linked from the ticket notes — not into the UIUX mock. The
 current surfaces are the **source tree** (`docs/review/src/`, shipped truth only), the **rework
 space** (`docs/review/rework/`, confirmed tickets only) and the **ticket board**
 (`docs/review/tickets/`, every proposal). A proposal is a ticket; unconfirmed tickets never enter

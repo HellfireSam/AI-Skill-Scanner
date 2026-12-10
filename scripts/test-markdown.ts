@@ -92,16 +92,13 @@ function main(): void {
   const htmlAnchor = render('<a href="javascript:alert(1)">raw anchor</a>');
   assert(!htmlAnchor.includes("javascript:"), "raw HTML anchors cannot smuggle a javascript: URL");
 
-  console.log("The Conversation case-file rail renders Materials as sanitised Markdown (#211)");
+  console.log("The Conversation brief rail lists Materials as file rows (#286)");
   const renderRail = (materials: ExamineeMaterialItem[]): string =>
     renderToStaticMarkup(
       createElement(ChatRail, {
         statement: "Read the case file.",
         desiredAnswer: "",
         materials,
-        forwardable: false,
-        forwardedIds: [],
-        onToggleForward: () => undefined,
       }),
     );
 
@@ -123,24 +120,25 @@ function main(): void {
       ].join("\n"),
     },
   ]);
-  assert(textRail.includes("<h2>Renewal terms</h2>"), "a text Material Item renders markdown headings, not raw source");
-  assert(textRail.includes("<strong>registration</strong>"), "a text Material Item renders markdown emphasis");
-  assert(textRail.includes("<table>") && textRail.includes("<th>Step</th>"), "a text Material Item renders GFM tables");
-  assert(textRail.includes("<code>create_document</code>"), "a text Material Item renders inline code");
-  assert(!textRail.includes("## Renewal terms"), "the markdown source does not leak through");
+  assert(textRail.includes("Vendor policy"), "a legacy text Material is listed by its title");
+  assert(textRail.includes("TXT"), "a legacy text Material gets a file-type badge");
+  assert(!textRail.includes("<h2>Renewal terms</h2>"), "the brief rail no longer inlines Material Markdown");
+  assert(!textRail.includes("## Renewal terms"), "the Material source never leaks through the rail");
+  assert(!textRail.includes("<table>"), "the rail no longer renders Material tables");
 
+  const untrustedMaterialText =
+    '<script>window.__pwned = true;</script>\n\nSee [the brief](javascript:alert(1)).\n\n### Safe heading';
   const untrustedMaterial = renderRail([
-    {
-      id: "material-2",
-      title: "Untrusted notes",
-      kind: "text",
-      text: '<script>window.__pwned = true;</script>\n\nSee [the brief](javascript:alert(1)).\n\n### Safe heading',
-    },
+    { id: "material-2", title: "Untrusted notes", kind: "text", text: untrustedMaterialText },
   ]);
-  assert(!untrustedMaterial.includes("<script"), "raw HTML in Material content never reaches the DOM");
-  assert(!untrustedMaterial.includes("window.__pwned"), "a Material script body never reaches the document");
-  assert(!untrustedMaterial.includes("javascript:"), "an unsafe URL in Material content is dropped");
-  assert(untrustedMaterial.includes("<h3>Safe heading</h3>"), "the safe markdown around raw HTML still renders");
+  assert(!untrustedMaterial.includes("<script"), "raw HTML in Material content never enters the rail");
+  assert(!untrustedMaterial.includes("window.__pwned"), "a Material script body never reaches the rail");
+  assert(!untrustedMaterial.includes("javascript:"), "an unsafe URL in Material content never enters the rail");
+  // The centre viewer still renders that body through the one sanitising pipeline.
+  const untrustedMaterialBody = render(untrustedMaterialText);
+  assert(!untrustedMaterialBody.includes("<script"), "the viewer's Markdown renderer drops raw HTML");
+  assert(!untrustedMaterialBody.includes("javascript:"), "the viewer's Markdown renderer drops unsafe URLs");
+  assert(untrustedMaterialBody.includes("<h3>Safe heading</h3>"), "the safe Markdown around raw HTML still renders");
 
   const markdownFileRail = renderRail([
     {
@@ -154,11 +152,11 @@ function main(): void {
       extractedText: "# Policy pack\n\n- **Register** the renewal\n- Cite the source",
     },
   ]);
-  assert(markdownFileRail.includes("View extracted text"), "a Markdown file Material offers its extracted content");
-  assert(markdownFileRail.includes("<h1>Policy pack</h1>"), "the extracted content renders as markdown headings");
-  assert(markdownFileRail.includes("<strong>Register</strong>"), "the extracted content renders markdown emphasis");
-  assert(markdownFileRail.includes("policy.md"), "the filename row stays unchanged");
-  assert(markdownFileRail.includes("Download policy.md"), "the download action stays unchanged");
+  assert(!markdownFileRail.includes("View extracted text"), "the old extracted-text disclosure is removed");
+  assert(!markdownFileRail.includes("<h1>Policy pack</h1>"), "the rail does not render the file body inline");
+  assert(markdownFileRail.includes("policy.md"), "the file row shows the filename");
+  assert(markdownFileRail.includes("Download policy.md"), "the file row keeps its download action");
+  assert(markdownFileRail.includes("MD"), "the file row carries the extension badge");
 
   const pdfRail = renderRail([
     {
@@ -172,7 +170,8 @@ function main(): void {
     },
   ]);
   assert(!pdfRail.includes("View extracted text"), "a PDF Material keeps its filename-row presentation");
-  assert(pdfRail.includes("contract.pdf"), "the PDF filename row is unchanged");
+  assert(pdfRail.includes("contract.pdf"), "the PDF filename row is listed");
+  assert(pdfRail.includes("PDF"), "the PDF row carries its extension badge");
 
   const imageRail = renderRail([
     {
@@ -185,10 +184,11 @@ function main(): void {
       previewUrl: "https://example.com/floor.png",
     },
   ]);
-  assert(imageRail.includes("<img") && imageRail.includes('alt="floor.png"'), "an image Material keeps its thumbnail");
-  assert(!imageRail.includes("View extracted text"), "an image Material gains no extracted-text disclosure");
+  assert(!imageRail.includes("<img"), "an image Material is a file row, not an inline thumbnail");
+  assert(imageRail.includes("floor.png"), "the image row shows its filename");
+  assert(imageRail.includes("PNG"), "the image row carries its extension badge");
 
-  console.log("The examinee view carries only Markdown/plain-text extracted content (#211)");
+  console.log("The examinee view carries the extracted content each viewer renders (#211, #286)");
   const asset = (overrides: Partial<QuestionAssetRecord>): QuestionAssetRecord =>
     ({
       id: 1,
@@ -215,17 +215,37 @@ function main(): void {
     disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: true },
   });
   const views = materialViews(
-    [fileMaterial("markdown", 1), fileMaterial("pdf", 2), fileMaterial("infected", 3)],
+    [
+      fileMaterial("markdown", 1),
+      fileMaterial("pdf", 2),
+      fileMaterial("infected", 3),
+      fileMaterial("csv", 4),
+      fileMaterial("xlsx", 5),
+    ],
     [
       asset({ id: 1, mimeType: "text/markdown", extractedText: "# Extracted markdown" }),
       asset({ id: 2, mimeType: "application/pdf", extractedText: "PDF text" }),
       asset({ id: 3, mimeType: "text/plain", extractedText: "Infected text", scanStatus: "infected" }),
+      asset({ id: 4, mimeType: "text/csv", extractedText: "Client,Value\nCalder,412600" }),
+      asset({
+        id: 5,
+        mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        extractedText: "--- Sheet: Jobs ---\nJob ID\tClient\nRM-1\tCalder",
+      }),
     ],
     1,
   );
   assert(views[0]?.extractedText === "# Extracted markdown", "a clean Markdown file carries its extracted text");
-  assert(views[1]?.extractedText === undefined, "a PDF file carries no rail extracted text");
+  assert(views[1]?.extractedText === undefined, "a PDF file carries no viewer extracted text");
   assert(views[2]?.extractedText === undefined, "a non-clean file carries no extracted text");
+  assert(
+    views[3]?.extractedText?.startsWith("Client,Value") === true,
+    "a CSV file carries its extracted text for the data grid",
+  );
+  assert(
+    views[4]?.extractedText?.includes("--- Sheet: Jobs ---") === true,
+    "an XLSX file carries its sheet extraction text",
+  );
 
   console.log("Assessment-criteria identifier chips and warning render (#216)");
   const rubricField = {

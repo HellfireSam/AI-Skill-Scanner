@@ -10,6 +10,7 @@
  * numbers. The Agent limits' own goal input is removed by #183.
  */
 
+import { InfoIcon } from "@/components/icons";
 import { SCORING_COPY } from "./scoring-copy";
 import type { TokenEfficiencyProps } from "./types";
 
@@ -31,8 +32,22 @@ export function TokenEfficiencyPanel({ goalTokens, sessionTokenLimit, onGoalChan
             value={goalTokens}
             onChange={(event) => onGoalChange(event.target.value)}
           />
-          <p className="hint">{SCORING_COPY.tokenEfficiency.goalHint}</p>
-          <p className="hint">{SCORING_COPY.tokenEfficiency.algorithmHint}</p>
+          <p className="hint">
+            {SCORING_COPY.tokenEfficiency.goalHint}
+            <span className="field-info">
+              <button
+                type="button"
+                className="field-info-btn"
+                aria-label="How Token Efficiency is scored"
+                aria-describedby="token-efficiency-formula"
+              >
+                <InfoIcon className="icon-sm" />
+              </button>
+              <span role="tooltip" id="token-efficiency-formula" className="field-info-tip">
+                {SCORING_COPY.tokenEfficiency.algorithmHint}
+              </span>
+            </span>
+          </p>
         </div>
         <div className="field">
           <span className="label">{SCORING_COPY.tokenEfficiency.sessionLimitLabel}</span>

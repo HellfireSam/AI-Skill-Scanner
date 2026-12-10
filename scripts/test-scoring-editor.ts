@@ -241,9 +241,9 @@ type CatalogueRow = {
   template?: boolean;
 };
 const catalogueFields = conversationCatalogue.fields as CatalogueRow[];
-equal(catalogueFields.length, 21, "the seed catalogue totals 21 documented fields");
-equal(catalogueFields.filter((field) => field.template === true).length, 13, "13 are the constant template");
-equal(catalogueFields.filter((field) => field.dimension === "output").length, 5, "5 template fields score the Deliverable");
+equal(catalogueFields.length, 5, "the fixed Conversation catalogue totals five documented fields");
+equal(catalogueFields.filter((field) => field.template === true).length, 5, "the five fixed rubrics are the constant template");
+equal(catalogueFields.filter((field) => field.dimension === "output").length, 0, "the template declares no Deliverable fields");
 assert(
   catalogueFields.every((field) => field.description.trim() !== ""),
   "every default carries its description",
@@ -262,17 +262,17 @@ const libraryRows = libraryFields.map((field) => ({
   dimension: field.dimension,
   sourceRef: field.sourceRef ?? "",
 }));
-equal(libraryRows.length, 15, "the global library totals the 15 framework-derived process fields");
+equal(libraryRows.length, 5, "the fixed Conversation rubrics are the documented library fields");
 const libraryGroups = groupFourDLibraryFields(libraryRows);
 equal(
   libraryGroups.map((group) => group.competency),
-  ["Delegation", "Description", "Discernment", "Diligence"],
-  "Browse defaults reads the fields as the four 4D competency tabs",
+  ["Delegation", "Description", "Discernment"],
+  "Browse defaults reads the fields as the 4D competency tabs that have fixed entries",
 );
 equal(
   libraryGroups.map((group) => group.fields.length),
-  [3, 6, 4, 2],
-  "the tabs count Delegation 3, Description 6, Discernment 4, Diligence 2",
+  [1, 2, 2],
+  "the tabs count Delegation 1, Description 2, Discernment 2",
 );
 assert(
   libraryRows.every((field) => field.sourceRef.startsWith("Anthropic's 4D Framework")),
@@ -283,32 +283,23 @@ assert(
   "no Deliverable (output-dimension) field enters the library",
 );
 assert(
-  !libraryRows.some((field) => field.key === "conv_corrects_error"),
-  "the self-designed conv_corrects_error composite stays out",
-);
-assert(
   !libraryRows.some((field) => field.key.startsWith("del_")),
   "no case-specific Deliverable field enters the library",
 );
 equal(
   libraryGroups[0].fields.map((field) => field.key),
-  ["conv_goal_before_work", "conv_consult_approach", "conv_split_work"],
-  "Delegation lists its fields by indicator #9, #10, #15",
+  ["conv_goal_before_work"],
+  "Delegation lists the fixed goal rubric",
 );
 equal(
   libraryGroups[1].fields.map((field) => field.key),
-  ["conv_audience", "conv_format", "conv_sequence", "conv_iterates", "conv_example", "conv_interaction_mode"],
-  "Description lists its fields by indicator, not by the catalogue's sort order",
+  ["conv_audience_format", "conv_iterates"],
+  "Description lists the fixed audience/format and iteration rubrics",
 );
 equal(
   libraryGroups[2].fields.map((field) => field.key),
-  ["conv_verification", "conv_questions_reasoning", "conv_missing_context", "conv_progress_check"],
-  "Discernment lists its fields by indicator #16, #17, #18, #19",
-);
-equal(
-  libraryGroups[3].fields.map((field) => field.key),
-  ["conv_sensitive_data", "conv_final_check"],
-  "Diligence lists its fields by indicator #21, #23",
+  ["conv_corrects_error", "conv_verifies_claim"],
+  "Discernment lists the fixed error-correction and claim-verification rubrics",
 );
 
 console.log("every + adds an independent custom field (#182)");
@@ -931,7 +922,13 @@ equal(
   "Supporting materials that examinees and the agent can access while working on this question",
   "the Materials plate carries the supporting-materials line",
 );
-equal(CONFIG_COPY.materials.addItem, "Add item", "the text action reads Add item");
+equal(
+  CONFIG_COPY.materials.addTextMaterial,
+  "Add text material",
+  "the text action authors a file and reads Add text material",
+);
+equal(CONFIG_COPY.materials.textForm.save, "Save material", "the inline form action reads Save material");
+equal(CONFIG_COPY.materials.textForm.fileType, "File type", "the inline form labels the file type");
 equal(CONFIG_COPY.materials.upload, "Upload file or image", "the upload action reads Upload file or image");
 equal(
   [...CONFIG_COPY.materials.channels],

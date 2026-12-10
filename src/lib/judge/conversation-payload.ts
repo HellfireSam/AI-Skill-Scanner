@@ -20,7 +20,6 @@ import { conversationTemplateValues } from "../material-items";
 import type {
   ConversationJudgeAttachment,
   ConversationJudgeEvidence,
-  ConversationJudgeMaterial,
   ConversationJudgeRequest,
   ConversationJudgeTurn,
 } from "./protocol-v4";
@@ -76,33 +75,6 @@ export type PreparedConversationJudgePayload = Omit<
   ConversationJudgeRequest,
   "protocolVersion" | "llm" | "passes"
 >;
-
-function materialTexts(
-  question: QuestionRecord,
-): ConversationJudgeMaterial[] {
-  const assets = new Map(question.materialAssets.map((asset) => [asset.id, asset]));
-  return question.configuration?.materials.map((item) => {
-    const asset: QuestionAssetRecord | undefined =
-      item.kind === "file" && typeof item.assetId === "number" ? assets.get(item.assetId) : undefined;
-    let text = "";
-    if (item.kind === "text") {
-      text = item.text ?? "";
-    } else if (asset) {
-      text =
-        asset.extractedText && asset.extractedText.trim() !== ""
-          ? asset.extractedText
-          : `[file "${asset.filename}" (${asset.mimeType}) — no extracted text]`;
-    }
-    return {
-      id: item.id,
-      kind: item.kind,
-      title: item.title,
-      text,
-      deliveredToExaminee: item.disclosure.shownToExaminee,
-      deliveredToAgent: item.disclosure.inAgentContext,
-    };
-  }) ?? [];
-}
 
 function attachmentLabel(artifact: PinnedArtifact): string {
   return `${artifact.filename} (${artifact.mimeType})`;
@@ -174,10 +146,20 @@ export function prepareConversationJudgePayload(
     configuration.materials,
     question.materialAssets,
   );
-  const judgedFields = question.fields.map((field) => ({
-    ...field,
-    description: renderConversationTemplate(field.description, templateValues),
-  }));
+  // Per-field context (#283): the locked description plus the author's optional
+  // Question-specific guidance (Conversation) / Assessment criteria (Deliverable),
+  // with material identifiers resolved into that field's instructions. No global
+  // statement or Material list enters the payload.
+  const judgedFields = question.fields.map((field) => {
+    const guidance = (field.guidance ?? "").trim();
+    const instructions = guidance === ""
+      ? field.description
+      : `${field.description}\n\nQuestion-specific guidance for this question:\n${guidance}`;
+    return {
+      ...field,
+      description: renderConversationTemplate(instructions, templateValues),
+    };
+  });
   const evidence: ConversationJudgeEvidence = {
     tokens,
     timeSpentMs: args.timeSpentMs ?? wallClockMs,
@@ -189,8 +171,6 @@ export function prepareConversationJudgePayload(
   return {
     questionKey: question.key,
     configuration: {
-      statement: question.statement,
-      materials: materialTexts(question),
       capabilities: question.capabilities,
       limits: configuration.harness.limits,
       fields: conversationFieldSpecs(judgedFields),

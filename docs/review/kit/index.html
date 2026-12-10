@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Review kit — UIUX proposal building blocks</title>
+<link rel="stylesheet" href="../src/assets/captured.css" />
+<link rel="stylesheet" href="kit.css" />
+<style>
+  html, body { margin: 0; background: var(--white); }
+  .kit-doc-shell { max-width: 1280px; margin: 0 auto; padding: 32px 40px 100px; }
+  .kit-doc-shell > header h1 { margin: 0 0 6px; font-family: var(--serif); font-size: 40px; font-weight: 400; }
+  .kit-doc-shell > header p { max-width: 72ch; margin: 0 0 24px; font-size: 14px; line-height: 1.7; color: var(--muted); }
+  .kit-demo { margin: 0 0 44px; }
+  .kit-demo > h2 { margin: 0 0 4px; font-family: var(--serif); font-size: 22px; font-weight: 400; }
+  .kit-demo > p.kit-demo-hint { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+  .kit-demo-stage { border: 1px solid var(--line-strong); background: var(--white); }
+  .kit-demo-stage.is-session { height: 680px; overflow: hidden; }
+  .kit-demo-stage.is-session .kit-session { height: 680px; }
+  .kit-demo-stage.is-page { padding-bottom: 30px; }
+  .kit-demo-stage.is-bar { border: 0; }
+  .kit-demo-stage.is-header { border: 0; border-bottom: 1px solid var(--line); }
+  code { font-family: var(--mono); font-size: 12px; background: var(--grey-50); padding: 1px 4px; }
+</style>
+</head>
+<body>
+<div class="kit-doc-shell">
+  <header>
+    <h1>Review kit</h1>
+    <p>Copy-paste building blocks for UIUX proposal mocks. The product chrome comes from
+      <code>docs/review/src/assets/captured.css</code>; this kit adds the review-only components the product does not
+      ship. See <a href="README.md">README.md</a> for the 10-minute recipe. The snippets below are live: every
+      block is the file in <code>snippets/</code>, fetched into this page and wired by <code>kit.js</code>.</p>
+  </header>
+
+  <section class="kit-demo" id="demo-review-bar">
+    <h2>Review bar</h2>
+    <p class="kit-demo-hint">One per proposal. Variant buttons use <code>data-kit-set="group:value"</code>; <code>?chrome=0</code> hides the bar.</p>
+    <div class="kit-demo-stage is-bar" data-snippet="review-bar.html"></div>
+  </section>
+
+  <section class="kit-demo" id="demo-app-header">
+    <h2>App header — full-bleed, left-aligned</h2>
+    <p class="kit-demo-hint">Direction A (chosen): brand + nav left cluster, utilities right, page content stays on the 1280 container.</p>
+    <div class="kit-demo-stage is-header" data-snippet="app-header.html"></div>
+  </section>
+
+  <section class="kit-demo" id="demo-page-shell">
+    <h2>Page shell</h2>
+    <p class="kit-demo-hint">Product page head, section and a proposal annotation strip.</p>
+    <div class="kit-demo-stage is-page" data-snippet="page-shell.html"></div>
+  </section>
+
+  <section class="kit-demo" id="demo-config">
+    <h2>Config workbench shell</h2>
+    <p class="kit-demo-hint">Save bar, four task tabs and a Validation rail column.</p>
+    <div class="kit-demo-stage is-page" data-snippet="config-workbench.html"></div>
+  </section>
+
+  <section class="kit-demo" id="demo-rubrics">
+    <h2>Rubric field rows</h2>
+    <p class="kit-demo-hint">Switch designs with the buttons below (row designs A / B / C). Locked rows keep the description and guidance box.</p>
+    <div class="kit-seg" style="margin:0 0 10px">
+      <span class="kit-seg-label">Row design</span>
+      <button type="button" data-kit-set="design:A" aria-pressed="true">A · Inline ledger</button>
+      <button type="button" data-kit-set="design:B" aria-pressed="false">B · Metric stack</button>
+      <button type="button" data-kit-set="design:C" aria-pressed="false">C · Record line</button>
+    </div>
+    <div class="kit-demo-stage is-page" data-snippet="rubric-rows.html" data-demo-design></div>
+  </section>
+
+  <section class="kit-demo" id="demo-picker">
+    <h2>Material insertion</h2>
+    <p class="kit-demo-hint">Toolbar + floating picker + hover content preview. Click <b>Insert</b>, hover a row to preview, click a row to insert at the caret.</p>
+    <div class="kit-demo-stage is-page" data-snippet="material-picker.html"></div>
+  </section>
+
+  <section class="kit-demo" id="demo-session">
+    <h2>Three-column Conversation session</h2>
+    <p class="kit-demo-hint">Brief · tabbed material viewer · chat. Close both tabs to see the two-column empty state; the Materials button toggles it.</p>
+    <div class="kit-demo-stage is-session" data-snippet="session-workspace.html"></div>
+  </section>
+
+  <section class="kit-demo" id="demo-viewers">
+    <h2>File viewers</h2>
+    <p class="kit-demo-hint">Standard chrome for spreadsheet, Markdown, image, PDF-extracted-text and plain text.</p>
+    <div class="kit-demo-stage is-page" data-snippet="viewers.html" style="padding:24px"></div>
+  </section>
+
+  <section class="kit-demo" id="demo-chat">
+    <h2>Chat actions (icons)</h2>
+    <p class="kit-demo-hint">Pencil = edit previous prompt; copy + refresh on the agent reply. Accessible names on every icon.</p>
+    <div class="kit-demo-stage is-page" data-snippet="chat-actions.html" style="padding:24px"></div>
+  </section>
+
+  <section class="kit-demo" id="demo-annotations">
+    <h2>Annotations</h2>
+    <p class="kit-demo-hint">Review-only notes and hints; never product copy.</p>
+    <div class="kit-demo-stage is-page" data-snippet="annotations.html" style="padding:24px"></div>
+  </section>
+
+  <section class="kit-demo" id="demo-icons">
+    <h2>Icons</h2>
+    <p class="kit-demo-hint">Hydrated from <code>data-kit-icon</code>; 24px grid, 1.75 stroke, currentColor.</p>
+    <div class="kit-demo-stage is-page" data-snippet="icons.html" style="padding:24px"></div>
+  </section>
+</div>
+<script src="kit.js"></script>
+<script>
+(function () {
+  var jobs = Array.prototype.map.call(document.querySelectorAll("[data-snippet]"), function (stage) {
+    var file = stage.getAttribute("data-snippet");
+    return fetch("snippets/" + file, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(file + " " + r.status); return r.text(); })
+      .then(function (html) {
+        stage.innerHTML = html;
+        // The rubric-row demo needs its own design switch independent of the gallery body.
+        if (stage.hasAttribute("data-demo-design")) {
+          var buttons = stage.parentElement.querySelectorAll("[data-kit-set^='design:']");
+          buttons.forEach(function (b) {
+            b.addEventListener("click", function () {
+              var value = b.getAttribute("data-kit-set").split(":")[1];
+              stage.querySelectorAll(".kit-rubric").forEach(function (row) { row.setAttribute("data-design", value); });
+            });
+          });
+        }
+      })
+      .catch(function (error) { stage.innerHTML = '<p class="kit-hint is-warning">' + error.message + "</p>"; });
+  });
+  Promise.all(jobs).then(function () { KIT.init(); });
+})();
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import {
   splitAriaPercent,
   splitValueFromPointer,
   stepSplitValue,
+  type SplitAnchor,
   type SplitBounds,
   type SplitUnit,
 } from "@/lib/split-pane";
@@ -33,9 +34,21 @@ export interface ResizableSplitOptions extends SplitBounds {
   label: string;
   /** CSS custom property the layout reads (e.g. `--split-fraction`). */
   cssVariable: string;
+  /**
+   * Which container edge the pane grows from. The Conversation's chat column is
+   * right-anchored, so dragging its separator left makes it wider.
+   */
+  anchor?: SplitAnchor;
+  /**
+   * A container element shared with another split. The Conversation has two
+   * separators inside one grid, so both hooks measure the same element.
+   */
+  containerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 export interface ResizableSplit {
+  /** The current split value in the configured unit (pixels or fraction). */
+  value: number;
   isDragging: boolean;
   /** Spread onto the layout container: owns the measurement ref and the CSS variable. */
   containerProps: {
@@ -66,10 +79,22 @@ function storeValue(storageKey: string, value: number): void {
 }
 
 export function useResizableSplit(options: ResizableSplitOptions): ResizableSplit {
-  const { storageKey, unit, step, label, cssVariable, min, max, defaultValue } = options;
+  const {
+    storageKey,
+    unit,
+    step,
+    label,
+    cssVariable,
+    min,
+    max,
+    defaultValue,
+    anchor = "start",
+    containerRef: sharedContainerRef,
+  } = options;
   const [value, setValueState] = useState(() => clampSplitValue(defaultValue, min, max));
   const [isDragging, setIsDragging] = useState(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const ownedContainerRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = sharedContainerRef ?? ownedContainerRef;
   const valueRef = useRef(value);
   const dragOffsetRef = useRef(0);
   valueRef.current = value;
@@ -101,13 +126,20 @@ export function useResizableSplit(options: ResizableSplitOptions): ResizableSpli
       const rect = container.getBoundingClientRect();
       // Remember where inside the divider the pointer grabbed it, so the pane edge
       // does not jump to the pointer when the drag starts.
-      const edge = unit === "fraction" ? rect.left + valueRef.current * rect.width : rect.left + valueRef.current;
-      dragOffsetRef.current = event.clientX - edge;
+      const paneEdge =
+        anchor === "end"
+          ? unit === "fraction"
+            ? rect.left + (1 - valueRef.current) * rect.width
+            : rect.left + rect.width - valueRef.current
+          : unit === "fraction"
+            ? rect.left + valueRef.current * rect.width
+            : rect.left + valueRef.current;
+      dragOffsetRef.current = event.clientX - paneEdge;
       event.currentTarget.setPointerCapture(event.pointerId);
       setIsDragging(true);
       event.preventDefault();
     },
-    [unit],
+    [anchor, unit, containerRef],
   );
 
   const onPointerMove = useCallback(
@@ -125,11 +157,12 @@ export function useResizableSplit(options: ResizableSplitOptions): ResizableSpli
           min,
           max,
           grabOffset: dragOffsetRef.current,
+          anchor,
         }),
         false,
       );
     },
-    [isDragging, unit, min, max, setValue],
+    [isDragging, unit, min, max, anchor, setValue, containerRef],
   );
 
   const finishDrag = useCallback(() => {
@@ -146,15 +179,18 @@ export function useResizableSplit(options: ResizableSplitOptions): ResizableSpli
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       let next: number | null = null;
-      if (event.key === "ArrowLeft") next = stepSplitValue(valueRef.current, -1, step, min, max);
-      else if (event.key === "ArrowRight") next = stepSplitValue(valueRef.current, 1, step, min, max);
+      // A right-anchored pane grows as its divider moves left.
+      const arrowLeft: -1 | 1 = anchor === "end" ? 1 : -1;
+      const arrowRight: -1 | 1 = anchor === "end" ? -1 : 1;
+      if (event.key === "ArrowLeft") next = stepSplitValue(valueRef.current, arrowLeft, step, min, max);
+      else if (event.key === "ArrowRight") next = stepSplitValue(valueRef.current, arrowRight, step, min, max);
       else if (event.key === "Home") next = min;
       else if (event.key === "End") next = max;
       if (next === null) return;
       event.preventDefault();
       setValue(next, true);
     },
-    [step, min, max, setValue],
+    [step, min, max, anchor, setValue],
   );
 
   const onDoubleClick = useCallback(() => {
@@ -167,6 +203,7 @@ export function useResizableSplit(options: ResizableSplitOptions): ResizableSpli
   } as React.CSSProperties;
 
   return {
+    value,
     isDragging,
     containerProps: { ref: containerRef, style: containerStyle },
     handleProps: {

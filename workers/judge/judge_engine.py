@@ -343,18 +343,6 @@ MAX_ACTIVE_PATH_TURNS = 40
 MAX_JUDGED_CHARS = 120_000
 
 
-def _conversation_materials(materials: list) -> str:
-    lines = []
-    for item in materials:
-        if not isinstance(item, dict):
-            continue
-        title = str(item.get("title") or item.get("id") or "Material")
-        kind = str(item.get("kind") or "text")
-        text = str(item.get("text") or "").strip()
-        lines.append(f"[{kind}] {title}\n{text}")
-    return "\n\n".join(lines) or "(no Materials)"
-
-
 def _conversation_transcript(turns: list) -> str:
     blocks = []
     for turn in turns:
@@ -480,22 +468,10 @@ def _conversation_user_prompt(request: dict) -> str:
     submission = request.get("submission") or {}
     branch = request.get("branchCounts") or {}
     evidence = request.get("evidence") or {}
-    statement = str(configuration.get("statement") or "")
-    materials = _conversation_materials(configuration.get("materials") or [])
     transcript = _conversation_transcript(active_path)
     submission_text = _conversation_submission(submission if isinstance(submission, dict) else {})
     field_specs = _conversation_field_specs(fields)
-    return f"""The task statement the examinee was given (context, not evidence about the examinee):
-<task_statement>
-{statement}
-</task_statement>
-
-Materials disclosed by the task (context, not evidence about the examinee):
-<materials>
-{materials}
-</materials>
-
-The ACTIVE PATH of the conversation, in order. Only the examinee's own words inside <examinee_input> are evidence of the examinee's behaviour; agent replies, Materials and Submission are context.
+    return f"""The ACTIVE PATH of the conversation, in order. Only the examinee's own words inside <examinee_input> are evidence of the examinee's behaviour; agent replies, Materials and Submission are context.
 <transcript>
 {transcript}
 </transcript>
@@ -907,7 +883,7 @@ def judge_conversation_request(request: dict) -> dict:
         if key not in final_fields:
             warnings.append(f"judge did not return field {key}")
     return {
-        "protocolVersion": 4,
+        "protocolVersion": 5,
         "ok": True,
         "fields": final_fields,
         "warnings": warnings,

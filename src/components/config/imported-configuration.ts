@@ -36,6 +36,7 @@ export function editableFieldsFrom(fields: readonly RubricField[]): EditableFiel
     weight: field.weight,
     dimension: field.dimension,
     sourceRef: normaliseSourceRef(field.sourceRef) ?? "",
+    guidance: field.guidance ?? "",
   }));
 }
 

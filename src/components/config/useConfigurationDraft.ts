@@ -399,6 +399,7 @@ export function useConfigurationDraft({
         weight: 1,
         dimension,
         sourceRef: "",
+        guidance: "",
       },
     ]);
   };
@@ -636,6 +637,7 @@ export function useConfigurationDraft({
             // The retired Applies-to declaration (#164) is never authored: every
             // configured field is required, and only the provenance remains.
             sourceRef: type === "conversation" && field.sourceRef.trim() !== "" ? field.sourceRef.trim() : null,
+            guidance: type === "conversation" && (field.guidance ?? "").trim() !== "" ? (field.guidance ?? "").trim() : null,
           }))
         : [],
     options:

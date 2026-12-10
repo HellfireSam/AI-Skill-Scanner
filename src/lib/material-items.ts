@@ -136,24 +136,31 @@ export const RESERVED_MATERIAL_TITLES: readonly string[] = [...CONVERSATION_RESE
  * words, so the authoring surface and the server cannot disagree (#215). A title
  * must be non-empty, brace-free, unique across the Question's items, and must not
  * collide with a reserved variable or the legacy alias form.
+ *
+ * `label` names the subject in the message (default: `Material Item <n>`), so the
+ * New text material form can report the same rules without renaming itself.
  */
-export function materialTitleError(materials: readonly { title: string }[], index: number): string | null {
+export function materialTitleError(
+  materials: readonly { title: string }[],
+  index: number,
+  label?: string,
+): string | null {
   const item = materials[index];
   if (!item) return null;
-  const label = `Material Item ${index + 1}`;
+  const subject = label ?? `Material Item ${index + 1}`;
   const title = item.title.trim();
   if (title === "") {
-    return `${label} needs a title so its identifier can be inserted.`;
+    return `${subject} needs a title so its identifier can be inserted.`;
   }
   if (title.includes("{") || title.includes("}")) {
-    return `${label}'s title cannot contain "{" or "}" because the title is a template identifier.`;
+    return `${subject}'s title cannot contain "{" or "}" because the title is a template identifier.`;
   }
   if (RESERVED_MATERIAL_TITLES.includes(title) || isLegacyMaterialVariable(title)) {
-    return `${label}'s title "${title}" is reserved for a built-in template variable; choose a different title.`;
+    return `${subject}'s title "${title}" is reserved for a built-in template variable; choose a different title.`;
   }
   const clash = materials.findIndex((other, otherIndex) => otherIndex !== index && other.title.trim() === title);
   if (clash !== -1) {
-    return `${label} and Material Item ${clash + 1} share the title "${title}"; Material titles must be unique because each is a template identifier.`;
+    return `${subject} and Material Item ${clash + 1} share the title "${title}"; Material titles must be unique because each is a template identifier.`;
   }
   return null;
 }
@@ -257,7 +264,7 @@ export function conversationTemplateValues(
  * (#216); the field label names which criterion is wrong.
  */
 export function conversationFieldsTemplateError(
-  fields: readonly { label: string; description: string }[],
+  fields: readonly { label: string; description: string; guidance?: string | null }[],
   materials: readonly MaterialItem[],
 ): string | null {
   const context = materialIdentifierContext(materials);
@@ -265,6 +272,14 @@ export function conversationFieldsTemplateError(
     const error = conversationTemplateError(conversationTemplateContract(field.description, context));
     if (error !== null) {
       return `Assessment criteria for Rubric field "${field.label.trim() || "Untitled field"}": ${error}`;
+    }
+    // Question-specific guidance may reference the same identifiers; an
+    // unresolvable token fails Ready/save with the same wording.
+    if (field.guidance && field.guidance.trim() !== "") {
+      const guidanceError = conversationTemplateError(conversationTemplateContract(field.guidance, context));
+      if (guidanceError !== null) {
+        return `Question-specific guidance for Rubric field "${field.label.trim() || "Untitled field"}": ${guidanceError}`;
+      }
     }
   }
   return null;

@@ -1,0 +1,42 @@
+# Specs — backend-shaped decisions, reviewed outside the UIUX loop
+
+`docs/specs/` holds one-page decision drafts for work that is **not** a UI/interaction
+question: judge payload and protocol changes, storage and migration, validation semantics,
+models and limits. They are shipped documentation, not review artefacts.
+
+## Why this exists
+
+The UIUX rework tickets are fast only while they stay visual. When a mock also has to
+define an assessor payload, a protocol version, a fixture regeneration plan or a data
+migration, the loop turns into a backend design review and the iteration time multiplies.
+Backend-shaped decisions therefore get their own short spec, reviewed on its own, and the
+UIUX ticket links to it and shows only the surface.
+
+## Lifecycle
+
+```
+draft ──(reviewed and agreed)──▶ accepted ──(implemented)──▶ captured in an ADR
+  │                                   │
+  └──(rejected)──▶ kept as history    └── the implementing change carries the spec link
+```
+
+- **draft** — being reviewed; do not implement against it.
+- **accepted** — agreed direction; implementation tickets may cite it.
+- **implemented** — the behaviour shipped; the durable decision moves to `docs/adr/`.
+  The spec stays as the working description and is linked from the ADR.
+
+## Writing one
+
+- One page, plain Markdown, no UI mock-up. State the decision, the constraints, the
+  alternatives rejected and the implementation consequences.
+- Name the UIUX ticket it belongs to, if any, and the implementation issue that will carry
+  it (raised only after the design is confirmed).
+- Keep UI copy and visual questions in the ticket; keep protocol, storage, migration and
+  validation rules here.
+
+## Index
+
+| Spec | Status | Related UIUX ticket |
+| --- | --- | --- |
+| [Assessor context gating](assessor-context-gating.md) | draft | T-20261210-002 (Conversation rubric model) |
+| [Materials as files](materials-as-files.md) | draft | T-20261210-003 (three-column workspace) |

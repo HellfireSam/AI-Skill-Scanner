@@ -81,11 +81,11 @@ def main() -> int:
         fail("The request must be a JSON object.")
         return 0
     protocol_version = request.get("protocolVersion")
-    if protocol_version not in (2, 4):
-        fail(f"Unsupported protocol version: {protocol_version!r}; this worker speaks versions 2 and 4.")
+    if protocol_version not in (2, 4, 5):
+        fail(f"Unsupported protocol version: {protocol_version!r}; this worker speaks versions 2, 4 and 5.")
         return 0
     try:
-        if protocol_version == 4:
+        if protocol_version in (4, 5):
             # Conversation assessment (ADR-0036, #176): the shared generic engine
             # judges the pinned Active Path and Submission and returns the
             # per-field commentary the Session report renders. A per-Question
