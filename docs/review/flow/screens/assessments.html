@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Assessments — AI Skill Scanner</title>
+<link rel="stylesheet" href="../../round-1/assets/app.css" />
+<link rel="stylesheet" href="../../round-1/assets/review.css" />
+<link rel="stylesheet" href="flow-screens.css" />
+<script>window.__REVIEW_ASSET_BASE = "../../round-1/assets/";</script>
+</head>
+<body class="review">
+<div class="capture-root app">
+  <div data-app-header data-active="assessments" data-nav="assessments"></div>
+  <main class="r-page flow-page">
+    <div class="page-head">
+      <div class="min-w-0">
+        <h1 class="page-title">Assessments</h1>
+        <p class="page-lede">The containers that group Questions into Assignments and define what a score means.</p>
+      </div>
+      <div class="flow-actions"><button class="btn btn-primary" type="button">New assessment</button></div>
+    </div>
+    <hr class="rule-orange" />
+
+    <div class="flow-table" style="margin-top:22px">
+      <div class="flow-table-head" style="grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr) minmax(0,.8fr) 110px;">
+        <span class="flow-col-label">Assessment</span><span class="flow-col-label">Questions</span><span class="flow-col-label">Assignments</span><span></span>
+      </div>
+      <div class="flow-table-row" style="grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr) minmax(0,.8fr) 110px;">
+        <div><div class="flow-row-title">AI Prompting Assessment</div><div class="flow-row-sub">The core prompt-writing assessment · 3 question types</div></div>
+        <span class="flow-row-text">9 Questions</span><span class="flow-row-text">3 assignments</span>
+        <span class="flow-row-end"><a class="btn btn-secondary btn-sm" href="#" data-flow="assignments">Assignments</a></span>
+      </div>
+      <div class="flow-table-row" style="grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr) minmax(0,.8fr) 110px;">
+        <div><div class="flow-row-title">AI Fluency Baseline</div><div class="flow-row-sub">The short baseline every new employee takes first</div></div>
+        <span class="flow-row-text">4 Questions</span><span class="flow-row-text">1 assignment</span>
+        <span class="flow-row-end"><a class="btn btn-secondary btn-sm" href="#" data-flow="assignments">Assignments</a></span>
+      </div>
+      <div class="flow-table-row" style="grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr) minmax(0,.8fr) 110px;">
+        <div><div class="flow-row-title">Engineering Enablement</div><div class="flow-row-sub">Function-specific questions for the engineering team</div></div>
+        <span class="flow-row-text">2 Questions</span><span class="flow-row-text">1 assignment</span>
+        <span class="flow-row-end"><a class="btn btn-secondary btn-sm" href="#" data-flow="assignments">Assignments</a></span>
+      </div>
+    </div>
+    <p class="flow-empty-note">Configuration templates are maintained from the Question log, not from an Assessment. Open the Question log tab for them.</p>
+  </main>
+</div>
+<script src="../../round-1/assets/chrome.js"></script>
+<script src="../../round-1/assets/review.js"></script>
+</body>
+</html>

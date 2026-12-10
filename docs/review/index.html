@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Review home — AI Skill Scanner</title>
+<link rel="stylesheet" href="round-1/assets/app.css" />
+<link rel="stylesheet" href="round-1/assets/review.css" />
+<style>
+  .hub { max-width: 1040px; margin: 0 auto; padding: 56px 32px 80px; }
+  .hub-kicker { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .hub h1 { font-family: var(--serif); font-size: 48px; font-weight: 400; line-height: 1.08; margin: 8px 0 12px; color: var(--ink); }
+  .hub .lede { max-width: 68ch; margin: 0 0 34px; font-size: 15px; line-height: 1.7; color: var(--text); }
+  .hub .features { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .hub .feature { border: 1px solid var(--line-strong); padding: 24px 24px 22px; display: flex; flex-direction: column; min-height: 260px; }
+  .hub .feature-label { font-size: 12px; font-weight: 700; color: var(--orange-deep); }
+  .hub .feature h2 { font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.15; margin: 6px 0 8px; color: var(--ink); }
+  .hub .feature p { margin: 0 0 18px; font-size: 14px; line-height: 1.65; color: var(--muted); }
+  .hub .feature .btn { align-self: flex-start; margin-top: auto; }
+  .hub .secondary { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .hub .secondary a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 760px) { .hub { padding: 34px 20px 60px; } .hub h1 { font-size: 36px; } .hub .features { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body class="review">
+<main class="hub">
+  <p class="hub-kicker">Design review · review round 1</p>
+  <h1>Review the application, node by node.</h1>
+  <p class="lede">Two ways to review the work: walk the whole application as a clickable flow with dummy data, or look at the design revision for the screens currently under focus. Both run on the same static proxy server; nothing here is a backend or production code.</p>
+
+  <div class="features">
+    <section class="feature">
+      <span class="feature-label">Feature 1 · Flow</span>
+      <h2>Application flow</h2>
+      <p>Select a node in the tree to open the corresponding screen with dummy data. Redirect buttons inside the screen move you to the matching node, so the platform's flow can be walked and annotated end to end. The tree is grouped by area; the review link for the current screen sits above the frame.</p>
+      <a class="btn btn-primary" href="flow/">Open the application flow →</a>
+    </section>
+
+    <section class="feature">
+      <span class="feature-label">Feature 2 · Design revisions</span>
+      <h2>Design revisions for the nodes under focus</h2>
+      <p>The current design round: #228 rubric row, #236 configuration templates (chosen Bold 2 direction), #242 assignment builder, #263 MCQ workbench, #269 guardrails, #271 single-turn session and #273 material picker. Each folder holds the surface, the PNGs and the notes that say what to approve.</p>
+      <a class="btn btn-primary" href="round-1/">Open the design revisions →</a>
+    </section>
+  </div>
+
+  <div class="secondary">
+    <a href="README.md">Design-review workflow</a>
+    <a href="round-1/README.md">Round 1 index</a>
+    <span>Serve with <code>npm run review:serve</code>; proxy path <code>/proxy/4175/docs/review/</code>.</span>
+  </div>
+</main>
+</body>
+</html>

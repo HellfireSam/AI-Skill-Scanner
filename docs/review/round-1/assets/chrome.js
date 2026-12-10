@@ -9,6 +9,7 @@
       '<path d="M4 7h10"/><path d="M18 7h2"/><path d="M4 17h4"/><path d="M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     chevronDown: '<path d="M6 9l6 6 6-6"/>',
     chevronRight: '<path d="M9 6l6 6-6 6"/>',
+    chevronLeft: '<path d="M15 6l-6 6 6 6"/>',
     close: '<path d="M5 5l14 14"/><path d="M19 5L5 19"/>',
     edit: '<path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 7l4 4"/>',
     plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
@@ -47,11 +48,13 @@
     var withAssignments = header.dataset.nav === "assignments";
     var withAssessments = header.dataset.nav === "assessments";
     var settingsActive = header.dataset.settingsActive || "";
+    var flowTargets = { dashboard: "dashboard", questions: "question-log", assessments: "assessments", assignments: "assignments", accounts: "accounts" };
     var navItem = function (id, label, href) {
       return (
-        '<a class="nav-link" href="' + href + '"' + (active === id ? ' aria-current="page"' : "") + ">" + label + "</a>"
+        '<a class="nav-link" href="' + href + '" data-flow="' + (flowTargets[id] || id) + '"' + (active === id ? ' aria-current="page"' : "") + ">" + label + "</a>"
       );
     };
+    var assetBase = window.__REVIEW_ASSET_BASE || "../assets/";
     var settingsItem = function (id, label) {
       return (
         '<a href="#" role="menuitem"' + (settingsActive === id ? ' aria-current="page"' : "") + ">" + label +
@@ -61,8 +64,8 @@
     header.outerHTML =
       '<header class="site-header">' +
       '<div class="site-header-inner">' +
-      '<a class="brand" href="#" aria-label="AI Skill Scanner home">' +
-      '<img class="brand-logo" src="../assets/pwc-logo.svg" alt="" aria-hidden="true" />' +
+      '<a class="brand" href="#" data-flow="dashboard" aria-label="AI Skill Scanner home">' +
+      '<img class="brand-logo" src="' + assetBase + 'pwc-logo.svg" alt="" aria-hidden="true" />' +
       '<span class="brand-divider" aria-hidden="true"></span>' +
       '<span class="brand-word">AI Skill Scanner</span>' +
       "</a>" +

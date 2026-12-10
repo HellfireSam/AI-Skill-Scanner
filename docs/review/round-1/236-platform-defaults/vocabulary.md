@@ -14,16 +14,18 @@ history and no displayed author, and saving overwrites it.
 _Avoid_: default config, preset, template version, config profile, pack
 
 **Default template**:
-The checked, first Configuration template in the ordered list for one Assessment and Question Type.
+The selected, first Configuration template in the ordered list for one Assessment and Question Type.
 New Questions of that Type start from it unless the Admin picks another template or starts fresh.
-Exactly one template is checked; checking another moves it to the top and unchecks the previous one.
-Dragging a template to the top is the same action and checks it. There is no independent default
-flag that can disagree with the first row.
+Exactly one template is selected; selecting another moves it to the top. Dragging a template to the
+top is the same action and selects it. The control may be a single-select radio column or a Default
+tag with a Make default action; the model is the same. There is no independent default flag that can
+disagree with the first row.
 _Avoid_: primary config, master template, default settings
 
 **Template library**:
 The ordered, searchable list of an Assessment's Configuration templates for one Question Type, and
-the page that maintains them. It is the only default-authoring surface; Browse defaults is retired.
+the page that maintains them. It is reached from the **Question log**, not from an Assessment page.
+It is the only default-authoring surface; Browse defaults is retired.
 _Avoid_: defaults library, template bank, global library
 
 **Template description**:
@@ -79,8 +81,8 @@ Do not add the first proposal's vocabulary to CONTEXT.md:
   "preset", "master template" or "version".
 - Say **start from** a template, and **copy** it into the Question; never "link", "inherit" or
   "sync".
-- The **checked, top** template is the default; checking another moves it to the top. The checkbox
-  and the position are one state, not two.
+- The **selected, top** template is the default; selecting another moves it to the top. The control
+  (radio or Make default action) and the position are one state, not two.
 - Templates are **partial** and may be incomplete; never call an incomplete template invalid.
 - Say **Description (Optional)** for both a template's description and a rubric field's provenance
   line; the old rubric-field **Source** label is retired.

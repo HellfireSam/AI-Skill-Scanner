@@ -33,6 +33,17 @@
         document.documentElement.dataset.fontsReady = "1";
       })
     : Promise.resolve();
+  // Inside the application-flow frame, links marked data-flow ask the flow shell
+  // to render the corresponding screen. Review pages opened directly are unchanged.
+  if (window.parent !== window) {
+    document.addEventListener("click", function (event) {
+      var link = event.target.closest("[data-flow]");
+      if (!link) return;
+      event.preventDefault();
+      window.parent.postMessage({ type: "flow:navigate", node: link.dataset.flow }, "*");
+    });
+  }
+
   // A capture also waits one painted frame after the fonts settle.
   window.__reviewSettled = window.__reviewReady.then(function () {
     return new Promise(function (resolve) {

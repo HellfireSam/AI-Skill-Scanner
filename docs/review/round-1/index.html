@@ -41,7 +41,7 @@
     <span><b>Regenerate PNGs:</b> <code>npm run review:capture</code></span>
     <span><b>Index:</b> <code>README.md</code></span>
   </div>
-  <p class="note"><b>Review workflow:</b> each round offers one safe direction and two bold directions, is reviewed through the proxy server, and becomes implementation tickets only after approval. <a class="inline-link" href="../README.md">How design review rounds work</a>.</p>
+  <p class="note"><b>Review home:</b> <a class="inline-link" href="../">Flow + Design revisions</a> · <a class="inline-link" href="../flow/">Application flow</a> · <b>Workflow:</b> each round offers one safe direction and two bold directions, is reviewed through the proxy server, and becomes implementation tickets only after approval. <a class="inline-link" href="../README.md">How design review rounds work</a>.</p>
 
   <section>
     <h2><span class="ticket">#228</span>Rubric rule metadata row</h2>
@@ -56,43 +56,41 @@
   </section>
 
   <section>
-    <h2><span class="ticket">#236</span>Configuration templates portal — safe + two bold directions</h2>
-    <p class="sub">Three complete directions for the same model: Assessment → Question type → a searchable library of partial question-level templates. The default is a <b>Default checkbox</b>; checking another template unchecks the previous one and moves it to the top, where it stays. No oversized default block, no history/versions/authors, no Attempt policy (it lives on the Assignment), Browse defaults retired.</p>
+    <h2><span class="ticket">#236</span>Configuration templates — chosen direction: Bold 2 · The Ledger</h2>
+    <p class="sub">The chosen direction, refined. Reached from the <b>Question log</b>, not Assessments. The Contents column and the helper sentence are gone. Two choices each for the two points that felt wrong: <b>how the default is selected</b> (single-select radio, or a “Make default” action) and <b>where search sits</b> (beside the filters, or a full-width bar). The default is still one template and checking it moves it to the top; no oversized default block; no Attempt policy; no history/versions/authors.</p>
     <div class="links">
-      <strong style="align-self:center;font-size:13px;color:var(--muted)">Safe · The Register</strong>
-      <a href="236-platform-defaults/surface.html?option=safe&view=list">Library</a>
-      <a href="236-platform-defaults/surface.html?option=safe&view=list&default=2">Default moved</a>
-      <a href="236-platform-defaults/surface.html?option=safe&view=editor">Editor</a>
-      <a href="236-platform-defaults/236-safe-list-390.png">Narrow PNG</a>
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Default selection</strong>
+      <a href="236-platform-defaults/surface.html?style=radio&search=inline">Radio column</a>
+      <a href="236-platform-defaults/surface.html?style=radio&search=inline&default=2">Radio — promoted</a>
+      <a href="236-platform-defaults/surface.html?style=action&search=inline">Make default action</a>
     </div>
     <div class="links" style="margin-top:8px">
-      <strong style="align-self:center;font-size:13px;color:var(--muted)">Bold 1 · The Studio</strong>
-      <a href="236-platform-defaults/surface.html?option=studio&view=list">Library</a>
-      <a href="236-platform-defaults/surface.html?option=studio&view=editor">Editor</a>
-    </div>
-    <div class="links" style="margin-top:8px">
-      <strong style="align-self:center;font-size:13px;color:var(--muted)">Bold 2 · The Ledger</strong>
-      <a href="236-platform-defaults/surface.html?option=ledger&view=list">Library</a>
-      <a href="236-platform-defaults/surface.html?option=ledger&view=editor">Editor</a>
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Search placement</strong>
+      <a href="236-platform-defaults/surface.html?style=radio&search=inline">Beside the filters</a>
+      <a href="236-platform-defaults/surface.html?style=radio&search=full">Full-width bar</a>
+      <a href="236-platform-defaults/surface.html?view=editor&style=radio&search=inline">Editor</a>
+      <a href="236-platform-defaults/236-templates-radio-390.png">Narrow PNG</a>
     </div>
     <div class="links" style="margin-top:8px">
       <strong style="align-self:center;font-size:13px;color:var(--muted)">Decisions</strong>
       <a href="236-platform-defaults/adr-draft.md">ADR draft rev. 2</a>
       <a href="236-platform-defaults/vocabulary.md">Vocabulary</a>
-      <a href="236-platform-defaults/notes.md">Notes &amp; direction comparison</a>
+      <a href="236-platform-defaults/notes.md">Notes &amp; the two choices</a>
     </div>
   </section>
 
   <section>
-    <h2><span class="ticket">#242</span>Assignments, assessment and report granularity</h2>
-    <p class="sub">Assignment list, the builder with its publish rail, the Question and audience pickers, the shared attempt policy and the report-granularity matrix. Decisions in the ADR draft and taxonomy.</p>
+    <h2><span class="ticket">#242</span>Assignments, Examinees and the report preview</h2>
+    <p class="sub">Renamed <b>Audience → Examinee</b> throughout. One builder page with a sticky left navigator (two treatments: light / ink), compact Examinee rows with title, Function, email and state, an assignment-level Attempt policy, the granularity matrix with a full <b>Preview report</b>, and Assessment import/export. The standalone Report granularity page and the miniature Employee view box are removed.</p>
     <div class="links">
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Navigator</strong>
+      <a href="242-assignment-spike/surface.html?view=builder&nav=light">Light builder</a>
+      <a href="242-assignment-spike/surface.html?view=builder&nav=ink">Ink builder</a>
+      <a href="242-assignment-spike/surface.html?view=preview&nav=light">Report preview</a>
+    </div>
+    <div class="links" style="margin-top:8px">
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Flow</strong>
       <a href="242-assignment-spike/surface.html?view=list">Assignment list</a>
-      <a href="242-assignment-spike/surface.html?view=builder">Builder</a>
-      <a href="242-assignment-spike/surface.html?view=questions">Question picker</a>
-      <a href="242-assignment-spike/surface.html?view=audience">Audience picker</a>
-      <a href="242-assignment-spike/surface.html?view=audience-employees">Audience picker · employees</a>
-      <a href="242-assignment-spike/surface.html?view=granularity">Granularity editor</a>
       <a href="242-assignment-spike/adr-draft.md">ADR draft</a>
       <a href="242-assignment-spike/taxonomy.md">Taxonomy</a>
       <a href="242-assignment-spike/vocabulary.md">Vocabulary</a>

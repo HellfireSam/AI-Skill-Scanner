@@ -3,121 +3,192 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>#236 — Configuration templates, three directions</title>
+<title>#236 — Configuration templates, chosen direction</title>
 <link rel="stylesheet" href="../assets/app.css" />
 <link rel="stylesheet" href="../assets/review.css" />
-<style>.proto-stage { padding: 0; background: #ffffff; }</style>
+<style>
+  .proto-stage { padding: 0; background: #ffffff; }
+  .design-variants .dv-sep { color: var(--line-strong); }
+</style>
 </head>
 <body class="review">
 <div class="review-bar">
   <span class="review-ticket">#236</span>
-  <span class="review-title">Configuration templates</span>
-  <span class="review-kind">One safe direction + two bold directions</span>
-  <span class="review-hint" id="review-hint">Safe · The Register</span>
+  <span class="review-title">Configuration templates — chosen direction: Bold 2 · The Ledger</span>
+  <span class="review-kind">Two choices each for the default selection and the search placement</span>
+  <span class="review-hint" id="review-hint">Ledger · radio · inline search</span>
 </div>
 
+<div class="design-variants" id="design-variants"></div>
 <div class="proto-stage"><div id="root"></div></div>
 
 <script>
-const ASSESSMENTS = [
-  { name: "AI Prompting Assessment", templates: 9 },
-  { name: "AI Fluency Baseline", templates: 4 },
-  { name: "Engineering Enablement", templates: 2 },
-];
-
-const TYPES = [
-  { id: "mcq", name: "Multiple choice", count: 2 },
-  { id: "single", name: "Single prompt", count: 3 },
-  { id: "conversation", name: "Conversation", count: 4 },
-];
-
 const TEMPLATES = [
   {
     name: "Customer-insight conversation",
     description: "Multi-turn customer feedback analysis with a case-file rail and a one-page recommendation.",
-    contents: "Question design · Materials 2 · Guardrails · Scoring 14 fields · Agent",
+    sections: [
+      ["Question design", "Set"], ["Materials", "2 items"], ["Capabilities", "Set"],
+      ["Guardrails", "Set"], ["Scoring", "14 fields"], ["Agent", "Set"], ["Reference conversation", "Not set"],
+    ],
   },
   {
     name: "Vendor contract review",
     description: "Contract risk review with a structured risk table and citations.",
-    contents: "Scoring 6 fields · Agent",
+    sections: [
+      ["Question design", "Set"], ["Materials", "1 item"], ["Scoring", "6 fields"], ["Agent", "Set"],
+      ["Reference conversation", "Not set"],
+    ],
   },
   {
     name: "Support escalation role-play",
     description: "Support escalation with a written customer update and a next-step plan.",
-    contents: "Question design · Scoring 4 fields · Guardrails",
+    sections: [
+      ["Question design", "Set"], ["Capabilities", "Set"], ["Guardrails", "Set"],
+      ["Scoring", "4 fields"], ["Agent", "Set"],
+    ],
   },
   {
     name: "Research synthesis",
     description: "Synthesis of interview notes into a decision brief.",
-    contents: "Agent · Scoring 9 fields",
+    sections: [
+      ["Question design", "Set"], ["Materials", "3 items"], ["Scoring", "9 fields"],
+      ["Agent", "Set"], ["Reference conversation", "Set"],
+    ],
   },
 ];
 
-const SECTIONS = [
-  { name: "Question design", status: "Set" },
-  { name: "Materials", status: "2 items" },
-  { name: "Capabilities", status: "Set" },
-  { name: "Guardrails", status: "Set" },
-  { name: "Scoring", status: "14 fields" },
-  { name: "Agent", status: "Set" },
-  { name: "Reference conversation", status: "Not set" },
+const TYPES = [
+  { name: "Multiple choice", count: 2 },
+  { name: "Single prompt", count: 3 },
+  { name: "Conversation", count: 4 },
 ];
 
 const params = new URLSearchParams(location.search);
-const option = ["safe", "studio", "ledger"].includes(params.get("option")) ? params.get("option") : "safe";
+const defaultStyle = params.get("style") === "action" ? "action" : "radio";
+const search = params.get("search") === "full" ? "full" : "inline";
 const view = params.get("view") === "editor" ? "editor" : "list";
 let defaultIndex = Number.parseInt(params.get("default") || "0", 10);
 if (!Number.isInteger(defaultIndex) || defaultIndex < 0 || defaultIndex >= TEMPLATES.length) defaultIndex = 0;
-
-function orderedTemplates() {
-  const chosen = TEMPLATES[defaultIndex];
-  const rest = TEMPLATES.filter((_, index) => index !== defaultIndex);
-  return [chosen, ...rest].map((template) => ({
-    ...template,
-    originalIndex: TEMPLATES.indexOf(template),
-  }));
-}
 
 function icon(name, cls = "ri") {
   return `<span data-icon="${name}" data-icon-class="${cls}"></span>`;
 }
 
 function appHeader() {
-  return `<div data-app-header data-active="assessments" data-nav="assessments"></div>`;
+  return `<div data-app-header data-active="questions" data-nav="assessments"></div>`;
 }
 
-function dragGrip(label) {
-  return `<span class="drag-grip" role="button" tabindex="0" aria-label="${label}">${icon("grip", "ri--sm")}</span>`;
+function breadcrumb(trailing) {
+  return `<nav class="breadcrumb" aria-label="Breadcrumb" style="margin-top:18px; margin-bottom:0;">
+    <a href="#" data-flow="question-log">Question log</a><span>/</span><span>Configuration templates</span>
+    ${trailing ? `<span>/</span><span>${trailing}</span>` : ""}
+  </nav>`;
 }
 
-function defaultCheck(template, position) {
-  return `<label class="tpl-check" title="Use ${template.name} as the default template">
-    <input type="checkbox" class="checkbox" ${position === 0 ? "checked" : ""} data-default-index="${template.originalIndex}" aria-label="Use ${template.name} as the default template" />
-  </label>`;
+function ordered() {
+  const chosen = TEMPLATES[defaultIndex];
+  const rest = TEMPLATES.filter((_, index) => index !== defaultIndex);
+  return [chosen, ...rest].map((template) => ({ ...template, originalIndex: TEMPLATES.indexOf(template) }));
 }
 
-const LIST_NOTE = "The checked template is the default for new Conversation Questions; checking another moves it to the top";
-
-function actions() {
-  return `<div class="page-actions">
+function pageActions() {
+  return `<div class="studio-actions">
     <button class="btn btn-secondary" type="button">Import config</button>
     <button class="btn btn-secondary" type="button">Export templates</button>
     <button class="btn btn-primary" type="button">New template</button>
   </div>`;
 }
 
-function breadcrumb() {
-  return `<nav class="breadcrumb" aria-label="Breadcrumb" style="margin-top:18px; margin-bottom:0;">
-    <a href="#">Assessments</a><span>/</span><span>AI Prompting Assessment</span><span>/</span><span>Configuration templates</span>
-  </nav>`;
+function searchBox(extraClass = "") {
+  return `<label class="ledger-search ${extraClass}"><span class="sr-only">Search templates</span><input class="input" placeholder="Search templates" /></label>`;
 }
 
-function searchField() {
-  return `<label class="tmpl-search"><span class="sr-only">Search templates</span><input class="input" placeholder="Search templates" /></label>`;
+function typeSwitch() {
+  return `<div class="ledger-type-switch" role="tablist" aria-label="Question type">
+    ${TYPES.map((type) => `<button class="ledger-type" type="button" role="tab" aria-selected="${type.name === "Conversation"}">${type.name}<span class="n">${type.count}</span></button>`).join("")}
+  </div>`;
 }
 
-/* ------------------------------------------------------------- scorings */
+function defaultControl(template, position) {
+  if (defaultStyle === "radio") {
+    return `<label class="tpl-check" title="Make ${template.name} the default template">
+      <input type="radio" class="tpl-radio" name="default-template" ${position === 0 ? "checked" : ""} data-default-index="${template.originalIndex}" aria-label="Make ${template.name} the default template" />
+    </label>`;
+  }
+  return "";
+}
+
+function rowEnd(template, position) {
+  if (defaultStyle === "action" && position !== 0) {
+    return `<div class="ledger-row-end"><button class="make-default" type="button" data-default-index="${template.originalIndex}" aria-label="Make ${template.name} the default template">Make default</button>${icon("chevronRight", "ri--sm")}</div>`;
+  }
+  return `<div class="ledger-row-end">${icon("chevronRight", "ri--sm")}</div>`;
+}
+
+function inspector(rows) {
+  return `<aside class="ledger-inspector">
+    <span class="ledger-inspector-label">Default template</span>
+    <h2 class="ledger-inspector-name">${rows[0].name}</h2>
+    <p class="ledger-inspector-desc">${rows[0].description}</p>
+    <div class="ledger-inspector-sections">
+      ${rows[0].sections.map(([name, status]) => `<div class="ledger-inspector-row"><span>${name}</span><b>${status}</b></div>`).join("")}
+    </div>
+    <div class="ledger-inspector-actions">
+      <button class="btn btn-secondary btn-sm" type="button">Export</button>
+      <a class="btn btn-primary btn-sm" href="?view=editor&style=${defaultStyle}&search=${search}">Open editor</a>
+    </div>
+  </aside>`;
+}
+
+function listPage() {
+  const rows = ordered();
+  const tableClass = defaultStyle === "radio" ? "ledger-table--radio" : "ledger-table--action";
+  const head = defaultStyle === "radio"
+    ? `<div class="ledger-head">
+        <span></span><span class="tpl-col-head">Default</span><span class="tpl-col-head">Template</span><span class="tpl-col-head">Description</span><span></span>
+      </div>`
+    : `<div class="ledger-head">
+        <span></span><span class="tpl-col-head">Template</span><span class="tpl-col-head">Description</span><span class="tpl-col-head ledger-action-head">Default</span>
+      </div>`;
+  const bodyRows = rows.map((template, position) => `
+    <div class="ledger-row tpl-row-static">
+      <span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder ${template.name}">${icon("grip", "ri--sm")}</span>
+      ${defaultStyle === "radio" ? defaultControl(template, position) : ""}
+      <div>
+        <span class="ledger-name">${template.name}${defaultStyle === "action" && position === 0 ? '<span class="default-tag">Default</span>' : ""}</span>
+      </div>
+      <span class="ledger-desc">${template.description}</span>
+      ${rowEnd(template, position)}
+    </div>`).join("");
+  return `
+  <div class="capture-root app">
+    ${appHeader()}
+    <main class="r-page">
+      ${breadcrumb()}
+      <div class="ledger-masthead">
+        <div>
+          <h1 class="ledger-title">Configuration templates</h1>
+          <p class="ledger-sub">AI Prompting Assessment · 4 templates</p>
+        </div>
+        ${pageActions()}
+      </div>
+      <hr class="rule-orange" />
+      ${search === "full"
+        ? `<div class="ledger-search-full">${searchBox()}<span class="ledger-count">4 templates</span></div>
+           <div class="ledger-tools">${typeSwitch()}</div>`
+        : `<div class="ledger-tools ledger-tools--inline">${typeSwitch()}${searchBox()}<span class="ledger-count">4 templates</span></div>`}
+      <div class="ledger-layout">
+        <div class="ledger-list">
+          <div class="ledger-table ${tableClass}">${head}${bodyRows}</div>
+        </div>
+        ${inspector(rows)}
+      </div>
+    </main>
+  </div>`;
+}
+
+/* ------------------------------------------------------------------ editor */
 
 function scoringBody() {
   return `
@@ -136,7 +207,6 @@ function scoringBody() {
           <p>Assesses token usage against the target</p>
         </div>
       </div>
-
       <div class="weight-ruler">
         <div class="weight-ruler-bar">
           <div class="weight-segment" style="width:45%;background:var(--series-1);color:var(--white)">45%</div>
@@ -153,13 +223,11 @@ function scoringBody() {
           <span class="weight-tick is-major" style="left:100%"><span class="weight-tick-label">100</span></span>
         </div>
       </div>
-
       <div class="field" style="max-width:340px">
-        <label class="label" for="target-tokens-${option}">Target token usage</label>
-        <input class="input" id="target-tokens-${option}" value="100000" readonly />
+        <label class="label" for="target-tokens">Target token usage</label>
+        <input class="input" id="target-tokens" value="100000" readonly />
         <p class="hint">Full marks at or below the target; above it the score falls proportionally</p>
       </div>
-
       <div>
         <div class="rule-block">
           <div class="rule-block-head">
@@ -193,22 +261,12 @@ function scoringBody() {
           </div>
           <p class="rule-criteria">Return true if the Submission distinguishes what the Materials establish from what the examinee has inferred or recommended.</p>
         </div>
-
         <div class="rubric-editor-card" style="margin-top:16px">
           <div class="rubric-editor-head"><h3 class="sub-title">Edit field</h3></div>
           <div class="rubric-editor-fields">
-            <div class="field">
-              <label class="label">Title</label>
-              <input class="input" value="States the required facts and figures" readonly />
-            </div>
-            <div class="field">
-              <label class="label">Description (Optional)</label>
-              <input class="input" value="Anthropic's 4D Framework · Delegation #9" readonly />
-            </div>
-            <div class="field">
-              <label class="label">Assessment criteria</label>
-              <div class="mock-textarea textarea" style="min-height:96px">Count how many of these four fact clusters the final reply states correctly: the funded fix, the evidence behind it, the trade-off, and the account fact that confirms it.</div>
-            </div>
+            <div class="field"><label class="label">Title</label><input class="input" value="States the required facts and figures" readonly /></div>
+            <div class="field"><label class="label">Description (Optional)</label><input class="input" value="Anthropic's 4D Framework · Delegation #9" readonly /></div>
+            <div class="field"><label class="label">Assessment criteria</label><div class="mock-textarea textarea" style="min-height:96px">Count how many of these four fact clusters the final reply states correctly: the funded fix, the evidence behind it, the trade-off, and the account fact that confirms it.</div></div>
             <div class="rubric-editor-row3">
               <div class="field"><label class="label">Scoring rule</label><select class="select"><option>Full at target</option></select></div>
               <div class="field"><label class="label">Target Value</label><input class="input" value="4" readonly /></div>
@@ -220,295 +278,44 @@ function scoringBody() {
     </div>`;
 }
 
-/* ----------------------------------------------------------- editor head */
-
-function editorHead() {
-  return `
-    <div class="tmpl-editor-head">
-      <div class="min-w-0">
-        <div class="tmpl-title-wrap">
-          <input class="tmpl-title-input" value="Customer-insight conversation" aria-label="Template name" />
-          <button class="icon-btn tmpl-title-edit" type="button" aria-label="Rename template">${icon("edit", "ri--sm")}</button>
-        </div>
-        <div class="tmpl-desc-field">
-          <label class="label" for="template-description-${option}">Description (Optional)</label>
-          <textarea class="textarea" id="template-description-${option}" style="min-height:64px">Multi-turn customer feedback analysis with a case-file rail and a one-page recommendation.</textarea>
-        </div>
-        <p class="tmpl-contract">Only the name is required; anything unset can be completed on the Question</p>
-        <label class="tpl-default-toggle"><input type="checkbox" class="checkbox" checked data-default-index="0" />Default template<span class="tpl-default-note">New Conversation Questions start with this template</span></label>
-      </div>
-      <div class="tmpl-editor-actions">
-        <span class="tmpl-save-state">Saved</span>
-        <button class="btn btn-secondary" type="button">Export template</button>
-        <button class="btn btn-primary" type="button">Save</button>
-      </div>
-    </div>
-    <hr class="rule-orange" style="margin-top:4px" />`;
-}
-
-/* -------------------------------------------------------------- safe list */
-
-function safeList() {
-  const rows = orderedTemplates();
+function editorPage() {
   return `
   <div class="capture-root app">
     ${appHeader()}
     <main class="r-page">
-      ${breadcrumb()}
-      <div class="page-head">
+      ${breadcrumb("Customer-insight conversation")}
+      <div class="tmpl-editor-head">
         <div class="min-w-0">
-          <h1 class="page-title">Configuration templates</h1>
-          <p class="page-lede">Reusable question configurations for future Questions</p>
-        </div>
-        ${actions()}
-      </div>
-      <hr class="rule-orange" />
-      <div class="tmpl-assess-band">
-        <div class="tmpl-assess-inner">
-          <div class="tmpl-assess-main">
-            <span class="tmpl-assess-label">Assessment</span>
-            <button class="tmpl-assess-select" type="button">AI Prompting Assessment ${icon("chevronDown", "ri--sm")}</button>
+          <div class="tmpl-title-wrap">
+            <input class="tmpl-title-input" value="Customer-insight conversation" aria-label="Template name" />
+            <button class="icon-btn tmpl-title-edit" type="button" aria-label="Rename template">${icon("edit", "ri--sm")}</button>
           </div>
-          <div class="tmpl-assess-meta"><span><b>9</b> templates</span><span><b>3</b> question types</span></div>
-        </div>
-      </div>
-      <div class="tmpl-type-tabs" role="tablist" aria-label="Question type">
-        ${TYPES.map((type) => `<button class="tmpl-type-tab" type="button" role="tab" aria-selected="${type.id === "conversation"}">${type.name}<span class="tmpl-count">${type.count}</span></button>`).join("")}
-      </div>
-      <div class="tmpl-list-head">
-        <div>
-          <h2 class="tmpl-list-title">Conversation templates</h2>
-          <p class="tmpl-list-note">${LIST_NOTE}</p>
-        </div>
-        <div class="tmpl-list-tools">${searchField()}</div>
-      </div>
-      <div class="tpl-register">
-        <div class="tpl-register-head">
-          <span></span>
-          <span class="tpl-col-head">Default</span>
-          <span class="tpl-col-head">Template</span>
-          <span class="tpl-col-head tpl-col-contents">Contents</span>
-          <span></span>
-        </div>
-        ${rows.map((template, index) => `
-          <div class="tpl-register-row tpl-row-static">
-            ${dragGrip(`Drag to reorder ${template.name}`)}
-            ${defaultCheck(template, index)}
-            <div class="tpl-row-main">
-              <span class="tpl-name">${template.name}</span>
-              <span class="tpl-desc">${template.description}</span>
-            </div>
-            <div class="tpl-col-contents"><span class="tpl-contents">${template.contents}</span></div>
-            <div class="tpl-row-end">${icon("chevronRight", "ri--sm")}</div>
-          </div>`).join("")}
-      </div>
-    </main>
-  </div>`;
-}
-
-/* ------------------------------------------------------------ studio list */
-
-function studioRail() {
-  return `
-    <aside class="studio-rail">
-      <span class="studio-rail-label">Assessment</span>
-      <h1 class="studio-assess-name">AI Prompting Assessment</h1>
-      <a class="studio-rail-link" href="#">Change assessment</a>
-      <div class="studio-assess-list">
-        ${ASSESSMENTS.slice(1).map((assessment) => `<a class="studio-assess-item" href="#">${assessment.name}<span class="n">${assessment.templates}</span></a>`).join("")}
-      </div>
-      <div class="studio-rail-section">
-        <span class="studio-rail-label">Question type</span>
-        <div class="studio-type-list">
-          ${TYPES.map((type) => `<button class="studio-type-item" type="button" role="tab" aria-selected="${type.id === "conversation"}">${type.name}<span class="n">${type.count}</span></button>`).join("")}
-        </div>
-      </div>
-    </aside>`;
-}
-
-function studioList() {
-  const rows = orderedTemplates();
-  return `
-  <div class="capture-root app">
-    ${appHeader()}
-    <div class="studio-shell">
-      ${studioRail()}
-      <main class="studio-main">
-        <div class="studio-page-head">
-          <div>
-            <h1 class="studio-title">Conversation templates</h1>
-            <p class="studio-sub">AI Prompting Assessment · 4 templates</p>
+          <div class="tmpl-desc-field">
+            <label class="label" for="template-description">Description (Optional)</label>
+            <textarea class="textarea" id="template-description" style="min-height:64px">Multi-turn customer feedback analysis with a case-file rail and a one-page recommendation.</textarea>
           </div>
-          ${actions().replace('class="page-actions"', 'class="studio-actions"')}
+          <p class="tmpl-contract">Only the name is required; anything unset can be completed on the Question</p>
+          <div class="tpl-editor-default-line"><span class="default-tag">Default</span><b>Default template</b> · New Conversation Questions start with this template</div>
         </div>
-        <div class="studio-list-head">
-          <p class="studio-list-note">${LIST_NOTE}</p>
-          ${searchField()}
-        </div>
-        <div class="studio-register">
-          <div class="studio-register-head">
-            <span></span>
-            <span class="tpl-col-head">Default</span>
-            <span class="tpl-col-head">Template</span>
-            <span class="tpl-col-head tpl-col-contents">Contents</span>
-            <span></span>
-          </div>
-          ${rows.map((template, index) => `
-            <div class="studio-register-row tpl-row-static">
-              ${dragGrip(`Drag to reorder ${template.name}`)}
-              ${defaultCheck(template, index)}
-              <div class="tpl-row-main">
-                <span class="tpl-name">${template.name}</span>
-                <span class="tpl-desc">${template.description}</span>
-              </div>
-              <div class="tpl-col-contents"><span class="tpl-contents">${template.contents}</span></div>
-              <div class="tpl-row-end">${icon("chevronRight", "ri--sm")}</div>
-            </div>`).join("")}
-        </div>
-      </main>
-    </div>
-  </div>`;
-}
-
-/* ------------------------------------------------------------ ledger list */
-
-function ledgerInspector(rows) {
-  return `
-    <aside class="ledger-inspector">
-      <span class="ledger-inspector-label">Default template</span>
-      <h2 class="ledger-inspector-name">${rows[0].name}</h2>
-      <p class="ledger-inspector-desc">${rows[0].description}</p>
-      <div class="ledger-inspector-sections">
-        ${SECTIONS.map((section) => `<div class="ledger-inspector-row"><span>${section.name}</span><b>${section.status}</b></div>`).join("")}
-      </div>
-      <div class="ledger-inspector-actions">
-        <button class="btn btn-secondary btn-sm" type="button">Export</button>
-        <a class="btn btn-primary btn-sm" href="?option=ledger&view=editor">Open editor</a>
-      </div>
-    </aside>`;
-}
-
-function ledgerList() {
-  const rows = orderedTemplates();
-  return `
-  <div class="capture-root app">
-    ${appHeader()}
-    <main class="r-page">
-      <div class="ledger-masthead">
-        <div>
-          <h1 class="ledger-title">AI Prompting Assessment</h1>
-          <p class="ledger-sub">Configuration templates · 4 Conversation templates</p>
-        </div>
-        ${actions().replace('class="page-actions"', 'class="studio-actions"')}
-      </div>
-      <hr class="rule-orange" />
-      <div class="ledger-tools">
-        <div class="ledger-type-switch" role="tablist" aria-label="Question type">
-          ${TYPES.map((type) => `<button class="ledger-type" type="button" role="tab" aria-selected="${type.id === "conversation"}">${type.name}<span class="n">${type.count}</span></button>`).join("")}
-        </div>
-        <label class="ledger-search"><span class="sr-only">Search templates</span><input class="input" placeholder="Search templates" /></label>
-      </div>
-      <div class="ledger-layout">
-        <div class="ledger-list">
-          <p class="tpl-list-note" style="margin:12px 0 10px">${LIST_NOTE}</p>
-          <div class="ledger-table">
-            <div class="ledger-head">
-              <span></span>
-              <span class="tpl-col-head">Default</span>
-              <span class="tpl-col-head">Template</span>
-              <span class="tpl-col-head">Description</span>
-              <span class="tpl-col-head">Contents</span>
-              <span></span>
-            </div>
-            ${rows.map((template, index) => `
-              <div class="ledger-row tpl-row-static">
-                ${dragGrip(`Drag to reorder ${template.name}`)}
-                ${defaultCheck(template, index)}
-                <span class="ledger-name">${template.name}</span>
-                <span class="ledger-desc">${template.description}</span>
-                <span class="ledger-sections">${template.contents}</span>
-                <div class="tpl-row-end">${icon("chevronRight", "ri--sm")}</div>
-              </div>`).join("")}
-          </div>
-        </div>
-        ${ledgerInspector(rows)}
-      </div>
-    </main>
-  </div>`;
-}
-
-/* --------------------------------------------------------------- editors */
-
-function safeEditor() {
-  return `
-  <div class="capture-root app">
-    ${appHeader()}
-    <main class="r-page">
-      ${breadcrumb()}
-      ${editorHead()}
-      <div class="tmpl-editor-grid">
-        <nav class="tmpl-section-rail" aria-label="Template sections">
-          ${SECTIONS.map((section) => `<button class="tmpl-section-item" type="button" aria-current="${section.name === "Scoring"}"><span class="tmpl-section-name">${section.name}</span><span class="tmpl-section-status">${section.status}</span></button>`).join("")}
-        </nav>
-        <div class="tmpl-section-body">
-          <div class="tmpl-section-head">
-            <div><h2 class="tmpl-section-title">Scoring</h2><p class="tmpl-section-note">The rubric and weights a Question can start from</p></div>
-            <div class="tmpl-section-actions"><button class="btn btn-secondary btn-sm" type="button">Add field</button></div>
-          </div>
-          ${scoringBody()}
+        <div class="tmpl-editor-actions">
+          <span class="tmpl-save-state">Saved</span>
+          <button class="btn btn-secondary" type="button">Export template</button>
+          <button class="btn btn-primary" type="button">Save</button>
         </div>
       </div>
-    </main>
-  </div>`;
-}
-
-function studioEditor() {
-  return `
-  <div class="capture-root app">
-    ${appHeader()}
-    <div class="studio-shell">
-      ${studioRail()}
-      <main class="studio-main">
-        ${breadcrumb().replace('style="margin-top:18px; margin-bottom:0;"', 'style="margin-top:0; margin-bottom:0;"')}
-        ${editorHead()}
-        <div class="studio-editor-tabs" role="tablist" aria-label="Template sections">
-          ${SECTIONS.map((section) => `<button class="studio-editor-tab" type="button" role="tab" aria-selected="${section.name === "Scoring"}">${section.name}</button>`).join("")}
-        </div>
-        <div class="studio-editor-body">
-          <div class="tmpl-section-head">
-            <div><h2 class="tmpl-section-title">Scoring</h2><p class="tmpl-section-note">The rubric and weights a Question can start from</p></div>
-            <div class="tmpl-section-actions"><button class="btn btn-secondary btn-sm" type="button">Add field</button></div>
-          </div>
-          ${scoringBody()}
-        </div>
-      </main>
-    </div>
-  </div>`;
-}
-
-function ledgerEditor() {
-  return `
-  <div class="capture-root app">
-    ${appHeader()}
-    <main class="r-page">
-      ${breadcrumb()}
-      ${editorHead()}
+      <hr class="rule-orange" style="margin-top:4px" />
       <div class="ledger-editor">
         <div class="ledger-accordion">
-          ${SECTIONS.map((section) => `
+          ${["Question design", "Materials", "Capabilities", "Guardrails", "Scoring", "Agent", "Reference conversation"].map((name) => `
             <div class="ledger-accordion-item">
-              <button class="ledger-accordion-head" type="button" aria-expanded="${section.name === "Scoring"}">
-                <span class="ledger-accordion-title">${section.name}</span>
-                <span class="ledger-accordion-status">${section.status}</span>
+              <button class="ledger-accordion-head" type="button" aria-expanded="${name === "Scoring"}">
+                <span class="ledger-accordion-title">${name}</span>
+                <span class="ledger-accordion-status">${name === "Materials" ? "2 items" : name === "Reference conversation" ? "Not set" : name === "Scoring" ? "14 fields" : "Set"}</span>
               </button>
-              ${section.name === "Scoring" ? `
-                <div class="ledger-accordion-body">
-                  <div class="tmpl-section-head">
-                    <div><p class="tmpl-section-note">The rubric and weights a Question can start from</p></div>
-                    <div class="tmpl-section-actions"><button class="btn btn-secondary btn-sm" type="button">Add field</button></div>
-                  </div>
-                  ${scoringBody()}
-                </div>` : ""}
+              ${name === "Scoring" ? `<div class="ledger-accordion-body">
+                <div class="tmpl-section-head"><div><p class="tmpl-section-note">The rubric and weights a Question can start from</p></div><div class="tmpl-section-actions"><button class="btn btn-secondary btn-sm" type="button">Add field</button></div></div>
+                ${scoringBody()}
+              </div>` : ""}
             </div>`).join("")}
         </div>
       </div>
@@ -516,28 +323,45 @@ function ledgerEditor() {
   </div>`;
 }
 
-/* ---------------------------------------------------------------- render */
-
-let page;
-if (view === "editor") {
-  page = option === "studio" ? studioEditor() : option === "ledger" ? ledgerEditor() : safeEditor();
-} else {
-  page = option === "studio" ? studioList() : option === "ledger" ? ledgerList() : safeList();
+function variants() {
+  if (params.get("controls") === "0") return;
+  const base = new URLSearchParams({ view, search });
+  const link = (nextStyle, nextSearch, label, active) => {
+    const q = new URLSearchParams(base);
+    q.set("style", nextStyle);
+    q.set("search", nextSearch);
+    return `<a href="?${q.toString()}" aria-current="${active ? "true" : "false"}">${label}</a>`;
+  };
+  const bar = document.getElementById("design-variants");
+  bar.innerHTML =
+    `<span class="dv-group"><span class="dv-label">Default selection</span>${link("radio", search, "Radio", defaultStyle === "radio")}${link("action", search, "Make default action", defaultStyle === "action")}</span>` +
+    `<span class="dv-sep">|</span>` +
+    `<span class="dv-group"><span class="dv-label">Search placement</span>${link(defaultStyle, "inline", "Beside the filters", search === "inline")}${link(defaultStyle, "full", "Full-width bar", search === "full")}</span>` +
+    `<span class="dv-sep">|</span>` +
+    `<span class="dv-group"><a href="?view=list&style=${defaultStyle}&search=${search}&default=2">Show a promoted template</a></span>`;
 }
 
-const optionNames = { safe: "Safe · The Register", studio: "Bold 1 · The Studio", ledger: "Bold 2 · The Ledger" };
-document.getElementById("review-hint").textContent = `${optionNames[option]} · ${view === "editor" ? "editor" : "library"}`;
-document.getElementById("root").innerHTML = page;
-if (window.__applyChrome) window.__applyChrome();
+function render() {
+  const page = view === "editor" ? editorPage() : listPage();
+  document.getElementById("review-hint").textContent = `Ledger · ${view === "editor" ? "editor" : defaultStyle + " default · " + search + " search"}`;
+  document.getElementById("root").innerHTML = page;
+  if (window.__applyChrome) window.__applyChrome();
+}
+
+variants();
+render();
 
 document.getElementById("root").addEventListener("change", (event) => {
-  const checkbox = event.target.closest("[data-default-index]");
-  if (!checkbox) return;
-  defaultIndex = Number(checkbox.dataset.defaultIndex);
-  document.getElementById("root").innerHTML = page = view === "editor"
-    ? (option === "studio" ? studioEditor() : option === "ledger" ? ledgerEditor() : safeEditor())
-    : (option === "studio" ? studioList() : option === "ledger" ? ledgerList() : safeList());
-  if (window.__applyChrome) window.__applyChrome();
+  const radio = event.target.closest("[data-default-index]");
+  if (!radio) return;
+  defaultIndex = Number(radio.dataset.defaultIndex);
+  render();
+});
+document.getElementById("root").addEventListener("click", (event) => {
+  const action = event.target.closest(".make-default");
+  if (!action) return;
+  defaultIndex = Number(action.dataset.defaultIndex);
+  render();
 });
 </script>
 

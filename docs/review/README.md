@@ -5,6 +5,35 @@ tickets. Nothing in `docs/review/` ships. The artefacts are throwaway: the PNGs 
 evidence, the HTML is the source they were rendered from, and the notes record what each round asks
 the client to decide. Implementation tickets consume the approved decision, not these files.
 
+## The two review surfaces
+
+The review server has two features, both under `docs/review/`:
+
+1. **Flow — `docs/review/flow/`.** A tree of application nodes with dummy data and no backend. The
+   tree selects a screen; buttons and links inside the screen follow the same flow, so the platform
+   can be walked end to end. The flow tree is review chrome, not a product design. Each node can
+   carry a link to the design revision for that screen.
+2. **Design revisions — `docs/review/round-N/`.** The individual designs under focus for this round:
+   the surface HTML, the rendered PNGs and the notes/ADR that say what to approve.
+
+`docs/review/index.html` is the home for both. Through the proxy, open
+`/proxy/4175/docs/review/` and choose either feature.
+
+### How the flow is wired
+
+- `docs/review/flow/index.html` holds the tree (`NODES`, `GROUPS`), the frame and the hash router.
+- A designed screen is the actual review surface, framed with `?chrome=0&controls=0` (no review
+  chrome, no design-choice bar). A simple screen is a page under `flow/screens/` using the same
+  app.css/chrome.js/review.js and a shared `flow-screens.css`.
+- A link navigates the flow by carrying `data-flow="<node>"`. The shared `chrome.js` marks the app
+  header links; `review.js` catches `data-flow` clicks inside the frame and posts
+  `{ type: "flow:navigate", node }` to the shell. The shell changes the node and the active tree
+  item.
+- To add a node: add it to `NODES`/`GROUPS`, add or point to its screen, and give its buttons the
+  matching `data-flow` value. New screen pages must set
+  `window.__REVIEW_ASSET_BASE = "../../round-1/assets/"` before loading `chrome.js`.
+- The flow is dummy-data only. No server state, no database, no backend.
+
 ## The loop
 
 1. **Frame the ticket.** Read the issue and the domain docs (`CONTEXT.md`, `docs/adr/`,
@@ -33,10 +62,12 @@ the client to decide. Implementation tickets consume the approved decision, not 
    contrast, focus states, keyboard paths, and mobile wrapping. Capture with `chrome=0` and hide the
    review bar; PNGs show only the product surface.
 5. **Host it through the proxy.** Start the review server (`npm run review:serve`) — it binds every
-   interface and serves `docs/review/round-N/` on port 4175 — then open it through the code-server /
-   VS Code web proxy:
-   `http://<the-host-you-use-for-vscode-web>:8080/proxy/4175/docs/review/round-N/`.
-   The index links each artefact; a folder's `README.md`/`notes.md` says what to approve.
+   interface and serves `docs/review/` on port 4175 — then open the review home through the
+   code-server / VS Code web proxy:
+   `http://<the-host-you-use-for-vscode-web>:8080/proxy/4175/docs/review/`.
+   Choose **Application flow** to walk the platform or **Design revisions** to review the current
+   round. The flow's tree selects nodes; each node links to its design revision. A round folder's
+   `README.md`/`notes.md` says what to approve.
 6. **Post the round to the ticket.** Put the options, the recommendation and the raw PNG links in the
    GitHub issue, and link the ADR draft / vocabulary / notes. Say explicitly what is being asked
    (choose a direction, approve a model, confirm a copy line). The comment is the durable review
@@ -72,16 +103,22 @@ the client to decide. Implementation tickets consume the approved decision, not 
 ## Round index template
 
 ```
-docs/review/round-N/
-  README.md              # index: tickets, links, what each round asks
-  index.html             # clickable index served through the proxy
-  assets/                # app.css copy, fonts, chrome.js, review.js, review.css
-  <ticket>-<slug>/
-    surface.html         # reviewable mock (+ ?view= / ?option= states)
-    notes.md             # what is asked, options, recommendation, open questions
-    adr-draft.md         # when the ticket needs a decision record
-    vocabulary.md        # when the ticket introduces or amends domain terms
-    <ticket>-<state>-1440.png / -390.png
+docs/review/
+  README.md              # this workflow
+  index.html             # review home: Flow + Design revisions
+  flow/
+    index.html           # the application flow tree + frame
+    screens/             # dummy-data screens that are not a design revision
+  round-N/
+    README.md            # index: tickets, links, what each round asks
+    index.html           # clickable round index
+    assets/              # app.css copy, fonts, chrome.js, review.js, review.css
+    <ticket>-<slug>/
+      surface.html       # reviewable mock (+ ?view= / ?option= / variant states)
+      notes.md           # what is asked, options, recommendation, open questions
+      adr-draft.md       # when the ticket needs a decision record
+      vocabulary.md      # when the ticket introduces or amends domain terms
+      <ticket>-<state>-1440.png / -390.png
 ```
 
 See `docs/review/round-1/` for the first round and `docs/review/round-1/README.md` for its index.

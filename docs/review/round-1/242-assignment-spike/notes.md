@@ -1,91 +1,99 @@
-# #242 — Assignment, assessment and granularity design spike
+# #242 — Assignment builder, Examinees and report preview (revision 2)
 
-**Ticket:** design spike for assigning work; wireframes + ADR + taxonomy + vocabulary, no
-implementation.
-**Files:** `surface.html` · `adr-draft.md` · `taxonomy.md` · `vocabulary.md` · PNGs:
-`242-assignments-list-1440.png` · `242-assignment-builder-1440.png` ·
-`242-question-picker-1440.png` · `242-audience-picker-1440.png` ·
-`242-audience-picker-employees-1440.png` · `242-granularity-editor-1440.png` ·
-`242-assignment-builder-390.png`
+**Ticket:** the assessment/assignment design spike, revised after review. **No implementation.**
+**Files:** `surface.html` · `adr-draft.md` · `taxonomy.md` · `vocabulary.md` · this note.
+**PNGs:** `242-assignments-list-1440.png` · `242-builder-light-1440.png` ·
+`242-builder-ink-1440.png` · `242-report-preview-1440.png`
 
-## The decisions this spike settles
+## What changed from the first spike
 
-1. **The container is an Assessment.** The existing **Assessment** noun (the judged Conversation
-   result) is renamed **Assessor judgement** to free it. The delivery is an **Assignment**: one
-   Assessment, one Audience, one Shared Attempt Policy. This is the name every later ticket uses.
-2. **The audience is snapshotted at publish.** Targets are Functions and/or employees; a Function
-   expands to its employees at publish. Later joiners are not silently added; a new Assignment is
-   needed.
-3. **One Shared Attempt Policy per Assignment.** Maximum attempts + aggregation, uniform across
-   every Question. The per-Question policy is retired from authoring (#245).
-4. **The Assessment score** is the unweighted mean of the Question Final Scores, shown only when
-   every Question has one; otherwise **In progress**.
-5. **Published assignments are immutable** (name and Closed status only); duplicate to change.
-6. **The report-granularity taxonomy** (five areas, ordered levels) and its defaults are frozen in
-   [taxonomy.md](taxonomy.md), with two scopes: the Assessment report and each Question report.
-
-The full reasoning and alternatives are in [the ADR draft](adr-draft.md); the exact vocabulary is
-in [vocabulary.md](vocabulary.md).
-
-## What each wireframe settles
-
-| View | Settles |
+| Review comment | Change |
 | --- | --- |
-| `list` | Where assignments live: **Assignments** enters the primary navigation between Question log and Manage Accounts. A flush list of Assignment · Reaches · Questions · Started · Status · actions, with status and Function filters. An Assessment can appear more than once (different audiences), which is why the row title is the assessment and the sub-line the audience |
-| `builder` | One creation page with the summary rail: Assessment name, ordered Questions with per-Question Ready state and the not-ready reason, Audience chips, shared Attempt policy, report granularity. The rail shows publish state, reach, Questions/Ready/Not ready, attempts and aggregation; **Publish** is disabled while one Question is not Ready and the rail says why |
-| `questions` | The **Add Questions** picker: search, Function filter, only Ready Questions addable, every not-ready Question showing its reason |
-| `audience` / `audience-employees` | The **Add audience** picker with Functions and Employees tabs; functions include their employees at publish, named employees are added on top; the reach count and selected count are stated |
-| `granularity` | The granularity editor as a detail view: the five areas × the Assessment report and each Question report, with the employee-view preview beside it updating to show what the chosen levels disclose |
-| narrow (390) | The list and builder stack; the granularity columns keep their **Assessment report / Question reports** labels |
+| Rename `Audience` to `Examinee` | Every interface label, column, sentence and domain term now says **Examinee** / **Examinees** / **Examinee snapshot**. There is no Audience control, tab, picker or copy left. |
+| Add a left navigator rail so long sections can be reached | The builder has a sticky left navigator: two groups of sections, the current section tracked by scroll position, and anchor links that scroll smoothly. The full page is still one builder. |
+| Make the Examinee list compact rows with Function and other metadata | The section is a compact table — **Examinee** (name plus title), **Function**, **Email**, **State** — with search, a Function filter and the 43-person count. Titles are already in the row as the future metadata slot. |
+| Preview what Examinees see instead of the small Employee view box | The matrix is no longer accompanied by a miniature card. **Preview report** opens a full report page at the selected granularity, with a **Back to builder** action. |
+| Remove the standalone Report granularity page | The standalone view is deleted. Granularity is a builder section and the preview is a state of the builder's report. |
+| Allow import and export for the Assessment | **Import assessment** and **Export assessment** sit in the builder's action bar (and on the assignment list). The file carries the Assessment and its report-granularity settings; the Assignment's delivery data (Examinees, policy, publish state) stays with the Assignment. |
+| Use a similar vertical left panel in the builder | Two navigator treatments are proposed below; both remove the previous "Change assessment" affordance. |
 
-## Why the design looks like this
+## The two left-navigator choices
 
-- **The rail is the builder's accountability.** The page's one question is "who does this reach and
-  can I publish it"; the rail answers both while the admin edits, without a separate review step.
-  The reach bar is split by Function (charcoal/orange, labelled with counts), and the not-ready
-  warning names the blocking Question from the list rather than repeating a generic error.
-- **Ready-only is visible, not hidden.** The picker disables Add on a not-ready Question and shows
-  its reason; the builder keeps a not-ready Question visible with its reason rather than silently
-  dropping it. That is the same governance language as the Question log.
-- **One policy, stated once.** The shared attempt policy is a two-field section with the line that
-  it applies to every Question; the rail repeats it as a fact ("Attempts per employee · Final
-  score") rather than as a second control.
-- **Granularity is a matrix, not five separate forms.** The two report scopes sit side by side so
-  the admin can see that the consolidated report is a summary while the per-Question report is the
-  deep record. The employee-view preview is the honesty check: a level that is off simply is not in
-  the preview.
-- **The list has no KPI band.** Assignments are a register like the Question log: one table, filters
-  in the URL, no summary cards.
+Both have a clear **header** (back link, assignment name, Draft status, context) separated from the
+**section navigation** content; neither uses the old "Change assessment" control.
 
-## Revision after the #236 review
+### Choice 1 · Light navigator
 
-- **Attempt policy is configured here, at assignment time.** It is removed from Question configs and
-  from Configuration templates (#236); this builder's shared attempt-policy section is the only place
-  it is authored. The section stays singular: **Attempt policy**.
+A white header block sits above a grey-50 navigation area, with a full-width divider between them.
+The header contains `‹ Assignments`, **New assignment**, **Draft · not visible to Examinees** and the
+Assessment as plain context (`AI Prompting Assessment · set in Details`). Changing the Assessment is
+an edit in the **Details** section — it is not a navigation control, because the Assessment is a field
+of the Assignment.
 
+- **Good for:** the ordinary authoring flow; the rail reads as a table of contents, not a second
+  form.
+- **PNG:** `242-builder-light-1440.png`.
 
-- **Question ordering uses a drag grip, not up/down arrows.** The builder's ordered Questions now
-  carry the same drag affordance as the template library; the app-wide reorder convention is a drag
-  grip with a keyboard alternative (ADR draft in #236). The narrow builder shows it. The up/down
-  buttons are retired from the design.
+### Choice 2 · Ink navigator
+
+The rail is ink; the header is separated by a 2px orange rule and carries a breadcrumb
+`‹ Assignments / AI Prompting Assessment`, so the Assessment context is a navigable parent rather than a
+"Change" action. Section labels sit below on ink with the active section marked by a full-width
+highlight and white text.
+
+- **Good for:** a stronger sense of place across the platform and a clearer parent/child navigation.
+- **Trade-off:** the dark rail is a bigger visual move in an otherwise white builder; it works best if
+  the rest of the admin surface adopts the same navigator.
+- **PNG:** `242-builder-ink-1440.png`.
+
+**Recommendation:** **Light navigator** as the default, with the Assessment edited in **Details**.
+It is the most literal answer to the review — no change-assessment control, a clear header/content
+split, and a navigator that stays subordinate to the form. The ink variant is the direction if the
+platform wants a stronger left-panel identity.
+
+## The builder
+
+One page, read top to bottom; the left navigator tracks the section:
+
+1. **Details** — Assignment name, Assessment (the field that changes the context), optional
+   description.
+2. **Questions** — the ordered Questions with drag grips, type/Function, Ready / Not ready and the
+   not-ready reason.
+3. **Examinees** — the compact rows described above, with search, Function filter, count, Add
+   examinee and Import Examinees. The list is snapshotted at publish; Functions expand to their
+   Examinees at that moment.
+4. **Attempt policy** — one policy for the whole Assignment: maximum attempts and final-score
+   resolution.
+5. **Report granularity** — the five-area matrix, plus **Preview report**. The old miniature
+   Employee view is gone.
+6. **Publish** — the readiness summary, Save draft and Publish (disabled while one Question is not
+   ready).
+
+The top bar keeps **Import assessment**, **Export assessment** and **Save draft**; the left
+navigator means long Question and Examinee lists do not push the publish controls out of reach.
+
+## Report preview
+
+`242-report-preview-1440.png` is the full Examinee report: score and peer comparison, Assessor's
+rationale, prompting tip and score by dimension — exactly the levels selected in the matrix. A
+**Back to builder** action returns to the builder without losing the draft. The preview is a state of
+the builder, not another settings page.
+
+## Renaming notes
+
+- **Examinee** is the person; **Examinee snapshot** is the resolved set at publish; **targets** are
+  the Functions and named Examinees chosen.
+- The old word **Audience** is retired everywhere — interface, ADR, vocabulary and notes.
+- **Attempt policy** stays singular and lives on the Assignment; it is not a template or Question
+  section (#236).
 
 ## Open questions for the client
 
-- **Feedback block / Tips defaults.** The Question report default is **Tips per field**, which is
-  today's Feedback block; the Assessment report default is **Overall tip**. If the client wants
-  either off by default, it is a one-line change in the defaults table.
-- **Assessment report access before completion.** The draft shows **In progress** until every
-  Question has a Final Score. Should the employee be able to read a partial consolidated report
-  (with no score) earlier? The recommendation is no, or the consolidated report would become a
-  different report before and after completion.
-- **Function membership at publish** — confirm the snapshot rule; the alternative (dynamic
-  membership) is rejected in the ADR but changes the employee experience for new joiners.
-- **Audience additions after publish.** The draft requires a new Assignment (duplicate). If a
-  "add people" action is wanted after publish, it becomes a new status transition and a new audit
-  event; not in this spike.
-- **Attempt scoping.** The design counts attempts per Question under the shared policy. If the
-  client expects one attempt at the whole Assessment (all Questions in one sitting), that is a
-  different Session model and must be decided now; the ADR assumes attempts remain per Question.
-- **Where Assignments live.** The mock adds **Assignments** to primary navigation (four items). The
-  alternative is under the dashboard or behind the Question log; the ticket's "admin assignment
-  interface" should settle it before #244.
+- **Light or ink navigator** (or light now, ink when the platform-wide navigator lands).
+- Whether the **title** belongs in the Examinee row as the future metadata, or in its own column.
+- **Import/export scope**: the Assessment content and granularity settings; delivery data stays with
+  the Assignment. Confirm.
+- Whether the **report preview** should offer a device frame/toggle or remain a clean full-width
+  report page.
+- The remaining ADR review points (container names, shared policy, Assessment score, granularity
+  taxonomy) are unchanged; see [adr-draft.md](adr-draft.md).

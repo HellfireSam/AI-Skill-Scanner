@@ -1,7 +1,7 @@
 /**
  * Static server for the review artifacts. No dependency, no build step:
  *
- *   npm run review:serve   ->  http://127.0.0.1:4175/docs/review/round-1/
+ *   npm run review:serve   ->  http://127.0.0.1:4175/docs/review/
  *
  * Review material only; not part of the application.
  */
@@ -37,9 +37,9 @@ const server = createServer((request, response) => {
     if (pathname.endsWith("/")) pathname += "index.html";
     const filePath = normalize(join(ROOT, pathname));
     if (!filePath.startsWith(ROOT) || !existsSync(filePath) || !statSync(filePath).isFile()) {
-      // Convenience: the artifact root redirects to the round index.
+      // Convenience: the artifact root redirects to the review home.
       if (pathname === "/" || pathname === "/index.html") {
-        response.writeHead(302, { location: "docs/review/round-1/" });
+        response.writeHead(302, { location: "docs/review/" });
         response.end();
         return;
       }
@@ -59,6 +59,7 @@ const server = createServer((request, response) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Review artifacts: http://127.0.0.1:${PORT}/docs/review/round-1/`);
-  console.log(`Under the code-server proxy: http://127.0.0.1:8080/proxy/${PORT}/docs/review/round-1/`);
+  console.log(`Review home: http://127.0.0.1:${PORT}/docs/review/`);
+  console.log(`Flow:         http://127.0.0.1:${PORT}/docs/review/flow/`);
+  console.log(`Under the code-server proxy: http://127.0.0.1:8080/proxy/${PORT}/docs/review/`);
 });

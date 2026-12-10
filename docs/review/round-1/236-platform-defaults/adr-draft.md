@@ -56,25 +56,28 @@ The first step is choosing the Assessment (**AI Prompting Assessment** in the de
 choosing the Question Type. The third is the ordered list of that Assessment's templates for that
 Type, with search. A template is edited on its own page; the list stays the home.
 
-The portal belongs with the Assessment's content in the Admin View (the mock shows
-**Assessments** active in primary navigation) rather than in the operator console. The exact
-navigation placement is a review point; the hierarchy is not.
+The portal is reached from the **Question log** in the Admin View; the Assessment remains context
+(the page subtitle), not the entry point. It is not an Assessment page and not the operator console.
+The exact navigation placement is a review point; the hierarchy is not.
 
-### 3. The default is the checked, first template
+### 3. The default is the selected, first template
 
 The first template in the ordered list is the **Default template** for new Questions of that
-Assessment and Question Type. It is marked by the **Default** checkbox in the library:
+Assessment and Question Type. Exactly one template is selected:
 
-- exactly one template is checked; checking another unchecks the previous one and moves the checked
-  template to the top;
+- selecting another template makes it the default and moves it to the top;
 - the default is always the top row; dragging a template to the top is the same action, so the
-  checkbox follows the position, and the checked row cannot be dragged below the top while checked;
+  control follows the position, and the selected row cannot be dragged below the top while selected;
 - the remaining templates can be reordered below the default with the drag grip (keyboard
   alternative: arrow keys on the grip);
-- a checked template is edited like any other template; editing it does not change its default
+- a selected template is edited like any other template; editing it does not change its default
   status;
-- the order and default are per Assessment + Question Type. The checkbox writes the position; there
+- the order and default are per Assessment + Question Type. The selection writes the position; there
   is no independent "default flag" that can disagree with the first row.
+
+The **control that expresses the selection** is a UI choice: a single-select **radio column** or a
+**Default tag with a Make default action** (two alternatives in the review artefact). The model is
+the same either way.
 
 The app-wide reorder convention changes with this record: ordered lists use a **drag grip** with a
 keyboard alternative, not up/down arrow buttons. The template order, Materials, reference turns,
@@ -171,12 +174,13 @@ from a template receives its attempt rules from the Assignment it belongs to. Th
 1. **A layout direction** for the same model — one safe direction and two bold directions
    (Safe · The Register; Bold 1 · The Studio; Bold 2 · The Ledger) — see [notes.md](notes.md).
 2. **Ownership:** Organization Admin (recommended) rather than the operator.
-3. **Default by checkbox + top position** (checking moves the template to the top; dragging to the
-   top checks it) rather than a separate default toggle.
+3. **Default by selection + top position** (selecting moves the template to the top; dragging to the
+   top selects it) rather than a separate default toggle, with the radio or Make default action as
+   the expression.
 4. **Import/export shape:** one template file and one collection for the current scope; no
    versioning or author in the file.
-5. **Navigation placement:** the mock puts the portal under **Assessments**; confirm the primary-nav
-   label and whether Assignments and templates share that area (it interacts with #242).
+5. **Navigation placement:** the mock reaches the portal from the **Question log**; confirm that
+   entry and the primary-nav label (it interacts with #242).
 6. **Attempt policy is excluded from templates and Question configs** — confirm the assignment-time
    **Attempt policy** editor (#242/#245) is the only place it is authored.
 7. **No versioning/history/authorship** is confirmed; this revision removes it entirely.
