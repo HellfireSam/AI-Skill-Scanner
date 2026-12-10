@@ -5,6 +5,61 @@ tickets. Nothing in `docs/review/` ships. The artefacts are throwaway: the PNGs 
 evidence, the HTML is the source they were rendered from, and the notes record what each round asks
 the client to decide. Implementation tickets consume the approved decision, not these files.
 
+## Running locally without the proxy (Windows included)
+
+The review server is a plain Node static server; the VS Code proxy is only one way to reach it.
+Anyone can run the same artefacts locally:
+
+```powershell
+npm install
+npm run review:serve
+# open http://127.0.0.1:4175/docs/review/
+```
+
+- Set `REVIEW_PORT` to use another port, and `REVIEW_HOST=127.0.0.1` if the Windows firewall prompt
+  should be avoided.
+- Capture PNGs with `npx playwright install chromium` once, then `npm run review:capture`.
+- `REVIEW_BASE_URL` can point the capture script at another host/port.
+- Review links are relative and the persistent review navigation resolves the `/docs/review/`
+  root from the current URL, so the same pages work under the proxy and on plain
+  `http://localhost:4175`.
+
+## Reconciling two workstreams
+
+Use one owner per layer, and keep the seam explicit:
+
+| Workstream | Owns | Does not edit |
+| --- | --- | --- |
+| Review/design | `docs/review/**` — surfaces, notes, ADRs, PNGs | `src/**` |
+| Product UI | `src/**` — components, pages, design tokens | `docs/review/**` |
+
+The seam is the stylesheet: `src/app/globals.css` is canonical. The review copy at
+`docs/review/round-1/assets/app.css` is generated from it:
+
+```powershell
+npm run review:sync-css    # product globals.css -> review asset copy
+npm run review:check-css   # fail if the copy has drifted
+```
+
+Rules that keep the two branches mergeable:
+
+- **Do not hand-edit the generated review CSS.** Change `src/app/globals.css`, run
+  `review:sync-css`, recapture the affected surfaces, and commit the review asset separately.
+- **Do not merge `docs/review/**` into a product implementation branch.** Review artefacts are
+  throwaway; the approved decision goes into the issue, then into implementation tickets.
+- **Split branches by layer, not by ticket.** A review branch (`review/round-N`) and a product-UI
+  branch (`ui/<area>`) can both merge to `main` independently. If a design changes while the product
+  branch is open, land the review change first, capture it, and point the product owner at the new
+  note/PNGs; rebase the product branch on `main` rather than copying review HTML.
+- **Keep one ticket's files in one owner's hands.** If both people need to touch the same surface,
+  the review owner writes the mock and the product owner implements from the approved note; they do
+  not both edit the same HTML.
+- **Share through git, not the proxy.** Push the branch; the Windows reviewer pulls and runs
+  `npm run review:serve`. PNGs in the ticket are the visual evidence, so the other person does not
+  need the same host or proxy prefix.
+- **Before requesting review**, run `npm run review:check-css`; path/line-ending issues are already
+  normalised by `.gitattributes` (`eol=lf`).
+
 ## The two review surfaces
 
 The review server has two features, both under `docs/review/`:
