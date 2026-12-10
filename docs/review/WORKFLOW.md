@@ -170,6 +170,14 @@ everyone else.
    snapshot and ask the user to mark the ticket implemented (or mark it only if explicitly asked and
    the src change has actually merged).
 
+## Source tree capture
+
+The source tree is a static capture of the shipped UI, not a live application. The capture requires
+the app and seeded login only at refresh time; reviewing it requires neither. See
+[`SOURCE-CAPTURE.md`](SOURCE-CAPTURE.md) for credentials, the command, the Admin/Employee split and
+the interaction adapter. Template settings are design-only and live in the rework space, not the
+source tree.
+
 ## Source tree refresh (after implementation)
 
 The source tree is not generated from rework. Once a confirmed rework has been implemented in `src/`
@@ -189,6 +197,9 @@ Only step 2/3 make a change visible in the source tree.
 
 ```bash
 npm run review:serve          # http://127.0.0.1:4175/docs/review/ (no proxy)
+npm run review:capture-src     # refresh the static source tree from the running app
+npm run review:test-src        # smoke-test the captured source tree and interactions
+npm run review:reset-src-demo  # reset the two demo employees before recapturing sessions
 npm run review:build-tickets  # regenerate ticket index + confirmed-only rework manifest
 npm run review:import-round1  # import legacy round-1 review artefacts as consideration tickets
 npm run review:sync-css       # src/app/globals.css -> review app.css copy

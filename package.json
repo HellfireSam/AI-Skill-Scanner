@@ -88,7 +88,10 @@
     "review:import-round1": "node scripts/review/import-round1.mjs",
     "review:sync-css": "node scripts/review/sync-css.mjs",
     "review:check-css": "node scripts/review/sync-css.mjs --check",
-    "review:capture": "node scripts/review/capture.mjs"
+    "review:capture": "node scripts/review/capture.mjs",
+    "review:capture-src": "node scripts/review/capture-src.mjs",
+    "review:reset-src-demo": "node scripts/review/reset-src-demo.mjs",
+    "review:test-src": "node scripts/review/test-source-tree.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

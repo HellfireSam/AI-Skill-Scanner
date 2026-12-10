@@ -17,6 +17,7 @@ const TICKETS = "docs/review/tickets";
 const SRC_MANIFEST = "docs/review/src/manifest.json";
 const REWORK_MANIFEST = "docs/review/rework/manifest.json";
 const TICKET_INDEX = "docs/review/tickets/index.json";
+const DESIGN_ONLY = "docs/review/rework/design-only.json";
 
 export const TICKET_STATUSES = ["consideration", "confirmed", "implemented", "rejected"];
 export const TICKET_TARGETS = ["uiux", "tree-flow", "both"];
@@ -234,6 +235,28 @@ export async function buildTickets(root = process.cwd()) {
     if (ticket.status !== "confirmed" && ticket.status !== "implemented") continue;
     applyProposal(rework, ticket);
     rework.confirmedTickets.push(ticket.id);
+  }
+
+  // Reviewed design-only pages live in the rework space but not in the source
+  // tree. This is the home for the template settings until they ship in src.
+  try {
+    const designOnly = await readJson(join(root, DESIGN_ONLY));
+    if (designOnly && designOnly.nodes && typeof designOnly.nodes === "object") {
+      const label = designOnly.label || "Design only (not shipped)";
+      let group = rework.groups.find((candidate) => candidate.label === label);
+      if (!group) {
+        group = { label, nodes: [] };
+        rework.groups.push(group);
+      }
+      for (const [id, node] of Object.entries(designOnly.nodes)) {
+        if (!node || typeof node !== "object") continue;
+        rework.nodes[id] = { ...node, group: label, designOnly: true };
+        if (!group.nodes.includes(id)) group.nodes.push(id);
+      }
+      rework.hasDesignOnly = true;
+    }
+  } catch {
+    // The design-only file is optional.
   }
 
   // Guarantee that every node carrying a group appears in the tree, even when a

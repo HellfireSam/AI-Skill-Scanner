@@ -11,7 +11,7 @@
   <header class="ts-top">
     <div class="ts-top-left">
       <span class="ts-brand">AI Skill Scanner</span>
-      <span class="ts-mode">Source tree · current implementation only</span>
+      <span class="ts-mode">Source tree · captured from the shipped app</span>
     </div>
     <div class="ts-links">
       <button class="ts-button" id="panel-toggle" type="button" aria-expanded="true" aria-controls="tree">Hide panel</button>
@@ -31,6 +31,6 @@
     <iframe class="ts-frame" id="stage-frame" title="Source screen"></iframe>
   </main>
   <script src="../assets/tree-shell.js"></script>
-  <script>ReviewTree.mount({ manifestUrl: "manifest.json", mode: "src", footer: "Current shipped screen only. Refresh this tree after implementation lands." });</script>
+  <script>ReviewTree.mount({ manifestUrl: "manifest.json", mode: "src", footer: "Static captures of the shipped app with seeded dummy data. Refresh with npm run review:capture-src after src changes." });</script>
 </body>
 </html>

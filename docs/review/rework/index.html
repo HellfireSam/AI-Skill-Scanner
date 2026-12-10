@@ -12,7 +12,7 @@
   <header class="ts-top">
     <div class="ts-top-left">
       <span class="ts-brand">AI Skill Scanner</span>
-      <span class="ts-mode">Rework space · confirmed changes only</span>
+      <span class="ts-mode">Rework space · confirmed changes + reviewed design-only pages</span>
     </div>
     <div class="ts-links">
       <button class="ts-button" id="panel-toggle" type="button" aria-expanded="true" aria-controls="tree">Hide panel</button>
@@ -58,7 +58,7 @@
 
   <script src="../assets/tree-shell.js"></script>
   <script>
-    ReviewTree.mount({ manifestUrl: "manifest.json", mode: "rework", footer: "Only confirmed tickets are reflected here. Unconfirmed proposals live on the ticket board." });
+    ReviewTree.mount({ manifestUrl: "manifest.json", mode: "rework", footer: "Confirmed tickets are reflected here; reviewed design-only pages (template settings) are marked in the tree. Unconfirmed proposals stay on the ticket board." });
 
     function apiPath(path) {
       var marker = "/docs/review/";

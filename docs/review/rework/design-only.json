@@ -1,0 +1,20 @@
+{
+  "label": "Template settings · design only (not shipped)",
+  "nodes": {
+    "template-config-mcq": {
+      "label": "Template settings · Multiple choice",
+      "group": "Template settings · design only (not shipped)",
+      "src": "../flow/screens/template-config-mcq.html"
+    },
+    "template-config-single": {
+      "label": "Template settings · Single prompt",
+      "group": "Template settings · design only (not shipped)",
+      "src": "../flow/screens/template-config-single.html"
+    },
+    "template-config-conversation": {
+      "label": "Template settings · Conversation",
+      "group": "Template settings · design only (not shipped)",
+      "src": "../flow/screens/template-config-conversation.html"
+    }
+  }
+}

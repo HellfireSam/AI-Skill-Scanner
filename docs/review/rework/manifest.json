@@ -1,108 +1,258 @@
 {
   "title": "Rework space",
   "description": "Confirmed changes only. Unconfirmed tickets are not reflected here.",
-  "updatedAt": "2026-12-10T09:34:51.953Z",
-  "sourceCommit": "3c0b64f",
-  "defaultNode": "dashboard",
+  "updatedAt": "2026-12-10T11:14:49.777Z",
+  "sourceCommit": "05f6f40",
+  "capturedFrom": "http://127.0.0.1:3100",
+  "defaultNode": "admin-dashboard",
   "groups": [
     {
-      "label": "Overview",
+      "label": "Admin · Overview",
       "nodes": [
-        "dashboard"
+        "admin-dashboard"
       ]
     },
     {
-      "label": "Content",
+      "label": "Admin · Content",
       "nodes": [
-        "question-log"
+        "admin-question-log",
+        "admin-new-question"
       ]
     },
     {
-      "label": "Assessments",
+      "label": "Admin · Question config",
       "nodes": [
-        "sessions",
-        "reports"
+        "admin-config-mcq",
+        "admin-config-single",
+        "admin-config-conversation"
       ]
     },
     {
-      "label": "Examinee",
+      "label": "Admin · Session demos",
       "nodes": [
-        "examinee-home",
-        "session-conversation"
+        "admin-demo-mcq",
+        "admin-demo-single",
+        "admin-demo-conversation"
       ]
     },
     {
-      "label": "People",
+      "label": "Admin · Reports",
       "nodes": [
-        "accounts"
+        "admin-question-sessions-mcq",
+        "admin-question-sessions-single",
+        "admin-question-sessions-conversation",
+        "admin-session-report-mcq",
+        "admin-session-report-single",
+        "admin-session-report-conversation"
       ]
     },
     {
-      "label": "Operator console",
+      "label": "Admin · People",
       "nodes": [
-        "platform-defaults",
-        "usage-cost",
-        "configuration-register",
-        "platform-record"
+        "admin-accounts"
+      ]
+    },
+    {
+      "label": "Admin · Operator console",
+      "nodes": [
+        "admin-usage-cost",
+        "admin-configuration-register",
+        "admin-platform-record"
+      ]
+    },
+    {
+      "label": "Admin · Access",
+      "nodes": [
+        "auth-login"
+      ]
+    },
+    {
+      "label": "Employee · Home",
+      "nodes": [
+        "employee-home"
+      ]
+    },
+    {
+      "label": "Employee · Sessions",
+      "nodes": [
+        "employee-session-mcq",
+        "employee-session-single",
+        "employee-session-conversation"
+      ]
+    },
+    {
+      "label": "Template settings · design only (not shipped)",
+      "nodes": [
+        "template-config-mcq",
+        "template-config-single",
+        "template-config-conversation"
       ]
     }
   ],
   "nodes": {
-    "dashboard": {
+    "admin-dashboard": {
       "label": "Dashboard",
-      "group": "Overview",
-      "src": "../flow/screens/dashboard.html"
+      "group": "Admin · Overview",
+      "src": "../src/pages/admin-dashboard.html",
+      "path": "/admin/dashboard"
     },
-    "question-log": {
+    "admin-question-log": {
       "label": "Question log",
-      "group": "Content",
-      "src": "../flow/screens/question-log.html"
+      "group": "Admin · Content",
+      "src": "../src/pages/admin-question-log.html",
+      "path": "/admin/questions"
     },
-    "sessions": {
-      "label": "Sessions",
-      "group": "Assessments",
-      "src": "../flow/screens/sessions.html"
+    "admin-new-question": {
+      "label": "New question",
+      "group": "Admin · Content",
+      "src": "../src/pages/admin-new-question.html",
+      "path": "/admin/questions/new"
     },
-    "reports": {
-      "label": "Reports",
-      "group": "Assessments",
-      "src": "../flow/screens/reports.html"
+    "admin-config-mcq": {
+      "label": "Question config · Multiple choice",
+      "group": "Admin · Question config",
+      "src": "../src/pages/admin-config-mcq.html",
+      "path": "/admin/questions/it-json-incident-extraction/config"
     },
-    "examinee-home": {
-      "label": "Examinee home",
-      "group": "Examinee",
-      "src": "../flow/screens/examinee-home.html"
+    "admin-config-single": {
+      "label": "Question config · Single prompt",
+      "group": "Admin · Question config",
+      "src": "../src/pages/admin-config-single.html",
+      "path": "/admin/questions/finance-vendor-invoice-audit/config"
     },
-    "session-conversation": {
-      "label": "Session · Conversation",
-      "group": "Examinee",
-      "src": "../flow/screens/session-conversation.html"
+    "admin-config-conversation": {
+      "label": "Question config · Conversation",
+      "group": "Admin · Question config",
+      "src": "../src/pages/admin-config-conversation.html",
+      "path": "/admin/questions/operations-fix-prioritisation-evidence/config"
     },
-    "accounts": {
+    "admin-demo-mcq": {
+      "label": "Examinee preview · Multiple choice",
+      "group": "Admin · Session demos",
+      "src": "../src/pages/admin-demo-mcq.html",
+      "path": "/admin/questions/it-json-incident-extraction/examinee"
+    },
+    "admin-demo-single": {
+      "label": "Examinee preview · Single prompt",
+      "group": "Admin · Session demos",
+      "src": "../src/pages/admin-demo-single.html",
+      "path": "/admin/questions/finance-vendor-invoice-audit/examinee"
+    },
+    "admin-demo-conversation": {
+      "label": "Examinee preview · Conversation",
+      "group": "Admin · Session demos",
+      "src": "../src/pages/admin-demo-conversation.html",
+      "path": "/admin/questions/operations-fix-prioritisation-evidence/examinee"
+    },
+    "admin-question-sessions-mcq": {
+      "label": "Question sessions · Multiple choice",
+      "group": "Admin · Reports",
+      "src": "../src/pages/admin-question-sessions-mcq.html",
+      "path": "/admin/questions/it-json-incident-extraction/sessions"
+    },
+    "admin-question-sessions-single": {
+      "label": "Question sessions · Single prompt",
+      "group": "Admin · Reports",
+      "src": "../src/pages/admin-question-sessions-single.html",
+      "path": "/admin/questions/finance-vendor-invoice-audit/sessions"
+    },
+    "admin-question-sessions-conversation": {
+      "label": "Question sessions · Conversation",
+      "group": "Admin · Reports",
+      "src": "../src/pages/admin-question-sessions-conversation.html",
+      "path": "/admin/questions/operations-fix-prioritisation-evidence/sessions"
+    },
+    "admin-session-report-mcq": {
+      "label": "Session report · Multiple choice",
+      "group": "Admin · Reports",
+      "src": "../src/pages/admin-session-report-mcq.html",
+      "path": "/sessions/8587"
+    },
+    "admin-session-report-single": {
+      "label": "Session report · Single prompt",
+      "group": "Admin · Reports",
+      "src": "../src/pages/admin-session-report-single.html",
+      "path": "/sessions/8541"
+    },
+    "admin-session-report-conversation": {
+      "label": "Session report · Conversation",
+      "group": "Admin · Reports",
+      "src": "../src/pages/admin-session-report-conversation.html",
+      "path": "/sessions/8607"
+    },
+    "admin-accounts": {
       "label": "Manage accounts",
-      "group": "People",
-      "src": "../flow/screens/accounts.html"
+      "group": "Admin · People",
+      "src": "../src/pages/admin-accounts.html",
+      "path": "/admin/people"
     },
-    "platform-defaults": {
-      "label": "Platform defaults",
-      "group": "Operator console",
-      "src": "../flow/screens/operator-console.html?panel=defaults"
-    },
-    "usage-cost": {
+    "admin-usage-cost": {
       "label": "Usage & cost",
-      "group": "Operator console",
-      "src": "../flow/screens/operator-console.html?panel=cost"
+      "group": "Admin · Operator console",
+      "src": "../src/pages/admin-usage-cost.html",
+      "path": "/admin/cost"
     },
-    "configuration-register": {
+    "admin-configuration-register": {
       "label": "Configuration register",
-      "group": "Operator console",
-      "src": "../flow/screens/operator-console.html?panel=register"
+      "group": "Admin · Operator console",
+      "src": "../src/pages/admin-configuration-register.html",
+      "path": "/admin/configuration"
     },
-    "platform-record": {
+    "admin-platform-record": {
       "label": "Platform record",
-      "group": "Operator console",
-      "src": "../flow/screens/operator-console.html?panel=platform"
+      "group": "Admin · Operator console",
+      "src": "../src/pages/admin-platform-record.html",
+      "path": "/admin/platform"
+    },
+    "auth-login": {
+      "label": "Sign in",
+      "group": "Admin · Access",
+      "src": "../src/pages/auth-login.html",
+      "path": "/login"
+    },
+    "employee-home": {
+      "label": "Employee home",
+      "group": "Employee · Home",
+      "src": "../src/pages/employee-home.html",
+      "path": "/employee"
+    },
+    "employee-session-mcq": {
+      "label": "Session · Multiple choice",
+      "group": "Employee · Sessions",
+      "src": "../src/pages/employee-session-mcq.html",
+      "path": "/employee/questions/it-json-incident-extraction"
+    },
+    "employee-session-single": {
+      "label": "Session · Single prompt",
+      "group": "Employee · Sessions",
+      "src": "../src/pages/employee-session-single.html",
+      "path": "/employee/questions/finance-vendor-invoice-audit"
+    },
+    "employee-session-conversation": {
+      "label": "Session · Conversation",
+      "group": "Employee · Sessions",
+      "src": "../src/pages/employee-session-conversation.html",
+      "path": "/employee/questions/operations-fix-prioritisation-evidence"
+    },
+    "template-config-mcq": {
+      "label": "Template settings · Multiple choice",
+      "group": "Template settings · design only (not shipped)",
+      "src": "../flow/screens/template-config-mcq.html",
+      "designOnly": true
+    },
+    "template-config-single": {
+      "label": "Template settings · Single prompt",
+      "group": "Template settings · design only (not shipped)",
+      "src": "../flow/screens/template-config-single.html",
+      "designOnly": true
+    },
+    "template-config-conversation": {
+      "label": "Template settings · Conversation",
+      "group": "Template settings · design only (not shipped)",
+      "src": "../flow/screens/template-config-conversation.html",
+      "designOnly": true
     }
   },
-  "confirmedTickets": []
+  "confirmedTickets": [],
+  "hasDesignOnly": true
 }

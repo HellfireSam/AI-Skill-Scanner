@@ -111,8 +111,19 @@
 
     window.addEventListener("hashchange", function () { setNode(resolveNode(), false); });
     window.addEventListener("message", function (event) {
-      if (!event.data || event.data.type !== "flow:navigate") return;
-      if (typeof event.data.node === "string" && nodes[event.data.node]) setNode(event.data.node);
+      if (!event.data) return;
+      if (event.data.type === "flow:navigate") {
+        if (typeof event.data.node === "string" && nodes[event.data.node]) setNode(event.data.node);
+        return;
+      }
+      if (event.data.type === "source:navigate" && typeof event.data.path === "string") {
+        var wanted = event.data.path.split("#")[0];
+        var match = Object.keys(nodes).find(function (id) {
+          var nodePath = (nodes[id].path || "").split("#")[0];
+          return nodePath === wanted;
+        });
+        if (match) setNode(match);
+      }
     });
   }
 

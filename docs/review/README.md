@@ -10,7 +10,8 @@ the client to decide. Implementation tickets consume the approved decision, not 
 The repo now uses a ticket-gated UI rework workflow. The authoritative, AI-readable contract is
 [`WORKFLOW.md`](WORKFLOW.md); read it before touching anything under `docs/review/`.
 
-- **Source tree** (`docs/review/src/`) — current shipped implementation truth only.
+- **Source tree** (`docs/review/src/`) — static captures of the current shipped implementation, with
+  real visuals and dummy data. See [`SOURCE-CAPTURE.md`](SOURCE-CAPTURE.md).
 - **Rework space** (`docs/review/rework/`) — source truth plus **confirmed** tickets only.
 - **Ticket board** (`docs/review/tickets/`) — every proposal, including unconfirmed ones. The legacy
   round-1 reviews are imported as consideration tickets (`T-R1-228` … `T-R1-273`).
