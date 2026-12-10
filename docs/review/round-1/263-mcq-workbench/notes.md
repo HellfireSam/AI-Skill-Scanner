@@ -77,6 +77,18 @@ option texts and the explanation. The second text material is a placeholder exam
 - **`Enable multiple selection`** replaces the old two-part label and state line.
 - **The answer-options explanatory line is removed.**
 
+## Revision after the review
+
+- **The workbench uses the #242 vertical left panel**: a sticky section navigator (Question design,
+  Materials, Answer options) with scrollspy on the same long page. This pattern is the shared
+  question-config navigation.
+- **Rationale is merged into Answer options.** The separate Why this is correct plate is gone; the
+  rationale field sits at the bottom of Answer options as **Rationale (Optional)**.
+- **The visibility helper is removed** — whether the rationale is shown is subject to the assessment
+  configuration, not stated here.
+- The Function config remains removed, Materials use the conversation card design, and Materials /
+  options are draggable.
+
 ## Open questions for the client
 
 - The rationale replacement above.

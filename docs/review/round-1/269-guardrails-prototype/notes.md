@@ -77,6 +77,17 @@ screen (Question and Materials on the left, prompt on the right), and the Sessio
   Question at the top of the left panel with Materials below it, and the prompt/answer pane on the
   right. The old in-page title block and nested run-page are gone.
 
+## Revision after the review
+
+- **The authoring page now uses the #263/#242 vertical left panel**, with sections Question design,
+  Materials, Guardrails, Scoring, Agent, Reference prompt and Validation on one long page.
+- **The right-hand Validation column is gone.** Validation is a full-width section at the end of the
+  page (with the status, result, replay and Run validation). The editor uses the same plate/field
+  language as the question-config pages.
+- The save bar stays above the page; the tab strip is removed in favour of the one-page section
+  navigation.
+- The Take screen is synced to the conversation-question reading order.
+
 ## The wording that needs a signature
 
 - **Message blocked** — the notice title, shared with the Conversation surface.

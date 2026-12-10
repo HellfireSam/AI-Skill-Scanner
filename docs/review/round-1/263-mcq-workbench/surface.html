@@ -54,10 +54,19 @@
           </div>
         </div>
 
+        <div class="config-layout">
+          <aside class="config-nav" aria-label="Question sections">
+            <span class="config-nav-label">Question sections</span>
+            <span class="config-nav-group-label">Question</span>
+            <a class="config-nav-link" href="#section-question-design" data-config-target="section-question-design"><span>Question design</span><span class="n">Set</span></a>
+            <a class="config-nav-link" href="#section-materials" data-config-target="section-materials"><span>Materials</span><span class="n">2 items</span></a>
+            <a class="config-nav-link" href="#section-answer-options" data-config-target="section-answer-options"><span>Answer options</span><span class="n">4</span></a>
+          </aside>
+          <div class="config-main">
         <div class="config-body">
 
           <!-- Question design -->
-          <section class="plate" aria-labelledby="design-title">
+          <section class="plate" id="section-question-design" aria-labelledby="design-title">
             <div class="plate-head plate-head-stacked">
               <div class="plate-head-main">
                 <h2 class="section-title" id="design-title">Question design</h2>
@@ -92,7 +101,7 @@ Which prompt is most likely to make the agent return valid JSON that always cont
           </section>
 
           <!-- Materials -->
-          <section class="plate" aria-labelledby="materials-title">
+          <section class="plate" id="section-materials" aria-labelledby="materials-title">
             <div class="plate-head plate-head-stacked">
               <div class="plate-head-main">
                 <h2 class="section-title" id="materials-title">Materials</h2>
@@ -140,7 +149,7 @@ Which prompt is most likely to make the agent return valid JSON that always cont
           </section>
 
           <!-- Answer options -->
-          <section class="plate" aria-labelledby="options-title">
+          <section class="plate" id="section-answer-options" aria-labelledby="options-title">
             <div class="plate-head plate-head-stacked">
               <div class="plate-head-main">
                 <h2 class="section-title" id="options-title">Answer options</h2>
@@ -186,27 +195,22 @@ Which prompt is most likely to make the agent return valid JSON that always cont
                   <label class="option-correct"><input type="checkbox" class="checkbox" /> Correct</label>
                   <button class="option-remove" type="button" aria-label="Remove option D"><span data-icon="close" data-icon-class="ri--sm"></span></button>
                 </div>
-              </div>
-            </div>
-          </section>
 
-          <!-- Rationale -->
-          <section class="plate" aria-labelledby="rationale-title">
-            <div class="plate-head plate-head-stacked">
-              <div class="plate-head-main">
-                <h2 class="section-title" id="rationale-title">Why this is correct</h2>
-                <p class="section-sub">Optional — shown to the examinee after they answer</p>
-              </div>
-            </div>
-            <div class="plate-body">
-              <div class="field">
-                <label class="label" for="q-rationale">Rationale</label>
-                <div class="textarea mock-textarea" id="q-rationale" readonly style="min-height:120px;">Option B is correct. It assigns a role, supplies the exact field names and types, constrains the severity enum, bounds the summary length, handles the null owner case, and forbids markdown or commentary so the response can be parsed directly.
+              <div class="rationale-inline">
+                <h3 class="sub-title">Why this is correct</h3>
+                <div class="field">
+                  <label class="label" for="q-rationale">Rationale (Optional)</label>
+                  <div class="textarea mock-textarea" id="q-rationale" readonly style="min-height:120px;">Option B is correct. It assigns a role, supplies the exact field names and types, constrains the severity enum, bounds the summary length, handles the null owner case, and forbids markdown or commentary so the response can be parsed directly.
 
 Option A is too vague about structure. Option C invites commentary after the JSON, breaking parsing. Option D contradicts the required field types and enum values.</div>
+                </div>
+              </div>
               </div>
             </div>
           </section>
+
+        </div>
+          </div>
         </div>
       </main>
     </div>
@@ -393,6 +397,31 @@ Option A is too vague about structure. Option C invites commentary after the JSO
 
 </div>
 
+
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll(".config-nav-link[data-config-target]"));
+  if (!links.length) return;
+  links.forEach(function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      var target = document.getElementById(link.dataset.configTarget);
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+  var sections = links.map(function (link) { return document.getElementById(link.dataset.configTarget); }).filter(Boolean);
+  function update() {
+    var current = sections[0] && sections[0].id;
+    sections.forEach(function (section) { if (section.getBoundingClientRect().top <= 160) current = section.id; });
+    links.forEach(function (link) {
+      if (link.dataset.configTarget === current) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    });
+  }
+  window.addEventListener("scroll", update, { passive: true });
+  update();
+})();
+</script>
 <script src="../assets/chrome.js"></script>
 <script src="../assets/review.js"></script>
 </body>

@@ -114,7 +114,7 @@ function listPage() {
           <a class="filter-link filter-link-active" href="#">All</a><a class="filter-link" href="#">Published</a><a class="filter-link" href="#">Draft</a><a class="filter-link" href="#">Closed</a>
         </div>
       </div>
-      <div class="assign-list" style="margin-top:6px">
+      <div class="assign-list assign-list--flush" style="margin-top:6px">
         <div class="assign-row assign-row--head">
           <span class="assign-cell">Assessment</span><span class="assign-cell">Examinees</span><span class="assign-cell">Questions</span><span class="assign-cell">Started</span><span class="assign-cell">Status</span><span class="assign-cell"></span>
         </div>
@@ -124,7 +124,7 @@ function listPage() {
           <span class="assign-cell">${assignment.questions}</span>
           <span class="assign-cell">${assignment.started}</span>
           <span class="assign-cell"><span class="status status-${assignment.status === "Published" ? "ready" : "pending"}">${assignment.status}</span></span>
-          <span class="assign-actions"><a href="?view=builder&nav=light" data-flow="assessment-builder">${assignment.status === "Draft" ? "Continue" : "Open"}</a></span>
+          <span class="assign-actions"><a class="row-edit-btn" href="?view=builder&nav=light" data-flow="assessment-builder" aria-label="Edit ${assignment.name}" title="Edit ${assignment.name}">${icon("edit", "ri--sm")}</a></span>
         </div>`).join("")}
       </div>
     </main>
@@ -133,12 +133,12 @@ function listPage() {
 
 function navItems() {
   return [
+    { group: "Overview", id: "publish", label: "Publish", meta: "Not ready", target: "section-publish" },
     { group: "Setup", id: "details", label: "Details", meta: "Set", target: "section-details" },
     { id: "questions", label: "Questions", meta: "3", target: "section-questions" },
     { group: "Delivery", id: "examinees", label: "Examinees", meta: "43", target: "section-examinees" },
     { id: "policy", label: "Attempt policy", meta: "Set", target: "section-policy" },
     { id: "report", label: "Report granularity", meta: "Custom", target: "section-report" },
-    { group: "Finish", id: "publish", label: "Publish", meta: "Not ready", target: "section-publish" },
   ];
 }
 
@@ -240,12 +240,12 @@ function builderPage() {
           <div><h1 class="builder-top-title">New assessment</h1><p class="builder-top-sub">Draft</p></div>
           <div class="builder-top-actions"><button class="btn btn-secondary" type="button">Import assessment</button><button class="btn btn-secondary" type="button">Export assessment</button><button class="btn btn-secondary" type="button">Save draft</button></div>
         </div>
+        ${publishSection()}
         ${detailsSection()}
         ${questionsSection()}
         ${examineesSection()}
         ${policySection()}
         ${reportSection()}
-        ${publishSection()}
       </main>
     </div>
   </div>`;

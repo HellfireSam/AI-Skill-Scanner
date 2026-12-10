@@ -62,13 +62,14 @@ The exact navigation placement is a review point; the hierarchy is not.
 
 ### 3. The default is the selected, first template
 
-Templates are ordered **alphabetically by name**; drag reordering is disabled in this library.
-The **Default template** for new Questions of that Assessment and Question Type is selected with the
-**Make default** action on any non-default row:
+The **selected default is the first row**; the remaining templates are ordered alphabetically by
+name. Drag reordering is disabled in this library. The **Default template** for new Questions of
+that Assessment and Question Type is selected with the **Make default** action on any non-default
+row:
 
-- exactly one template is the default; the row does not move when it becomes the default;
-- a quiet default line above the list names the default; there is no per-row tag and no Default
-  column or right-hand inspector;
+- Make default moves the selected template to the top; there is no promoted indicator, per-row tag,
+  Default column, default line or right-hand inspector;
+- the first row is the default by position;
 - the default template is edited like any other template; editing it does not change its default
   status;
 - the default is per Assessment + Question Type. Make default writes the selection; there is no
@@ -166,12 +167,12 @@ from a template receives its attempt rules from the Assignment it belongs to. Th
 
 ## Review points for the client
 
-1. **The chosen layout direction** is **Bold 2 · The Ledger**, final: alphabetical ordering, no drag,
-   Make default action with a single default line, pull search under the type tabs, full-width rows
-   with Edit/Export/Remove — see [notes.md](notes.md).
+1. **The chosen layout direction** is **Bold 2 · The Ledger**, final: selected default at the top,
+   no drag, no promoted default indicator, search under the type tabs, full-width rows with
+   Edit/Export/Remove — see [notes.md](notes.md).
 2. **Ownership:** Organization Admin (recommended) rather than the operator.
-3. **Default by the Make default action** with a single named default line; alphabetical ordering,
-   no drag, no default tag/column/inspector.
+3. **Default by Make default moving the selected template to the top**; no promoted indicator/tag,
+   no drag, no default column/inspector.
 4. **Import/export shape:** one template file and one collection for the current scope; no
    versioning or author in the file.
 5. **Navigation placement:** the mock reaches the portal from the **Question log**; confirm that

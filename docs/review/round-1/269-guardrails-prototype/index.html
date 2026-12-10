@@ -162,7 +162,21 @@ function authorScreen() {
         <div class="page-actions"><a class="btn btn-secondary" href="#">Reports (46)</a>${state.validated ? '<a class="btn btn-primary" href="#">Open examinee view</a>' : ""}</div>
       </div>
       <hr class="rule-orange" />
-      <div class="workbench" style="margin-top:24px">
+      <div class="config-layout" style="margin-top:24px">
+        <aside class="config-nav" aria-label="Question sections">
+          <span class="config-nav-label">Question sections</span>
+          <span class="config-nav-group-label">Question</span>
+          <a class="config-nav-link" href="#section-question-design" data-config-target="section-question-design"><span>Question design</span><span class="n">Set</span></a>
+          <a class="config-nav-link" href="#section-materials" data-config-target="section-materials"><span>Materials</span><span class="n">2 items</span></a>
+          <a class="config-nav-link" href="#section-guardrails" data-config-target="section-guardrails"><span>Guardrails</span><span class="n">Set</span></a>
+          <span class="config-nav-group-label">Scoring &amp; agent</span>
+          <a class="config-nav-link" href="#section-scoring" data-config-target="section-scoring"><span>Scoring</span><span class="n">Set</span></a>
+          <a class="config-nav-link" href="#section-agent" data-config-target="section-agent"><span>Agent</span><span class="n">Set</span></a>
+          <a class="config-nav-link" href="#section-reference" data-config-target="section-reference"><span>Reference prompt</span><span class="n">Set</span></a>
+          <span class="config-nav-group-label">Quality</span>
+          <a class="config-nav-link" href="#section-validation" data-config-target="section-validation"><span>Validation</span><span class="n">Ready</span></a>
+        </aside>
+        <div class="config-main">
         <div class="workbench-main min-w-0">
           <div class="save-bar">
             <div class="save-bar-actions">
@@ -176,14 +190,9 @@ function authorScreen() {
               <button class="btn btn-secondary" type="button">Export config</button>
             </div>
           </div>
-          <div class="mode-strip config-tabs" role="tablist" aria-label="Question configuration">
-            <button class="mode-tab" type="button" role="tab" aria-selected="true">Question</button>
-            <button class="mode-tab" type="button" role="tab" aria-selected="false">Scoring</button>
-            <button class="mode-tab" type="button" role="tab" aria-selected="false">Agent</button>
-            <button class="mode-tab" type="button" role="tab" aria-selected="false">Reference Prompt</button>
-          </div>
+
           <div class="config-body">
-            <section class="plate">
+            <section class="plate" id="section-question-design">
               <div class="plate-head plate-head-stacked">
                 <div class="plate-head-main"><h2 class="section-title">Question design</h2><p class="section-sub">What the examinee sees, and how long they have</p></div>
               </div>
@@ -195,7 +204,7 @@ function authorScreen() {
               </div>
             </section>
 
-            <section class="plate" aria-labelledby="materials-title">
+            <section class="plate" id="section-materials" aria-labelledby="materials-title">
               <div class="plate-head plate-head-stacked">
                 <div class="plate-head-main">
                   <h2 class="section-title" id="materials-title">Materials</h2>
@@ -253,7 +262,7 @@ Annual discount applied: 12%</div>
               </div>
             </section>
 
-            <section class="plate" aria-labelledby="guardrails-title">
+            <section class="plate" id="section-guardrails" aria-labelledby="guardrails-title">
               <div class="plate-head plate-head-stacked">
                 <div class="plate-head-main">
                   <h2 class="section-title" id="guardrails-title">Guardrails</h2>
@@ -288,25 +297,54 @@ Annual discount applied: 12%</div>
             </section>
 
 
+            <section class="plate" id="section-scoring">
+              <div class="plate-head plate-head-stacked">
+                <div class="plate-head-main"><h2 class="section-title">Scoring</h2><p class="section-sub">How the agent's output and the examinee's prompt are scored</p></div>
+              </div>
+              <div class="plate-body">
+                <div class="field-stack">
+                  <div class="field-inline-two">
+                    <div class="field"><label class="label">Output Scoring weight</label><input class="input" value="50" readonly /></div>
+                    <div class="field"><label class="label">Prompt Scoring weight</label><input class="input" value="35" readonly /></div>
+                  </div>
+                  <div class="field-inline-two">
+                    <div class="field"><label class="label">Token Efficiency weight</label><input class="input" value="15" readonly /></div>
+                    <div class="field"><label class="label">Target token usage</label><input class="input" value="100000" readonly /></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="plate" id="section-agent">
+              <div class="plate-head plate-head-stacked"><div class="plate-head-main"><h2 class="section-title">Agent</h2><p class="section-sub">The model and settings the agent runs with</p></div></div>
+              <div class="plate-body">
+                <div class="field-stack">
+                  <div class="field-inline-two"><div class="field"><label class="label">Model</label><select class="select"><option>deepseek-flash</option></select></div><div class="field"><label class="label">Temperature</label><input class="input" value="0.3" readonly /></div></div>
+                  <div class="field"><label class="label">Agent display name</label><input class="input" value="Vendor audit analyst" readonly /></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="plate" id="section-reference">
+              <div class="plate-head plate-head-stacked"><div class="plate-head-main"><h2 class="section-title">Reference prompt</h2><p class="section-sub">The accepted prompt validation replays against the guardrails</p></div></div>
+              <div class="plate-body"><div class="field"><label class="label">Reference prompt</label><div class="mock-textarea textarea" style="min-height:110px">Audit the AI-drafted vendor summary against the invoice line items in the pack. Report every discrepancy as DISCREPANCY: &lt;what is wrong&gt; | EXPECTED: &lt;value from the invoice lines&gt; | FOUND: &lt;value stated in the summary&gt;, and list any line you could not verify.</div></div></div>
+            </section>
+
+            <section class="plate" id="section-validation">
+              <div class="plate-head"><div class="plate-head-main"><h2 class="section-title">Validation</h2><p class="section-sub">Validation replays every Reference Answer through both guardrails</p></div>${state.validationBlocked ? stamp("pending", "Not ready") : state.validated ? stamp("ready", "Ready") : stamp("pending", "Not ready")}</div>
+              <div class="plate-body">
+                <p class="support-line">${state.validationBlocked ? "Needs revalidation — the Reference Answer is blocked" : state.validated ? "Ready — last validated 09 Dec, 01:00" : "Needs validation — run it against the current configuration"}</p>
+                <button class="btn btn-secondary btn-sm" type="button" data-action="run-validation" style="margin-top:12px">Run validation</button>
+                ${railResult}
+                <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--line)">
+                  <div class="flex items-baseline justify-between gap-4"><span class="row-title">Replay</span></div>
+                  <p class="support-line" style="margin-top:4px">Validation replays every Reference Answer through both guardrails</p>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
-        <aside class="workbench-aside">
-          <section class="plate-focus plate-focus-flush">
-            <div class="plate-head">
-              <div class="plate-head-main"><h2 class="section-title">Validation</h2></div>
-              ${state.validationBlocked ? stamp("pending", "Not ready") : state.validated ? stamp("ready", "Ready") : stamp("pending", "Not ready")}
-            </div>
-            <div class="plate-body">
-              <p class="support-line">${state.validationBlocked ? "Needs revalidation — the Reference Answer is blocked" : state.validated ? "Ready — last validated 09 Dec, 01:00" : "Needs validation — run it against the current configuration"}</p>
-              <button class="btn btn-secondary btn-sm" type="button" data-action="run-validation" style="margin-top:12px">Run validation</button>
-              ${railResult}
-              <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--line)">
-                <div class="flex items-baseline justify-between gap-4"><span class="row-title">Replay</span></div>
-                <p class="support-line" style="margin-top:4px">Validation replays every Reference Answer through both guardrails</p>
-              </div>
-            </div>
-          </section>
-        </aside>
+        </div>
       </div>
     </main>
   </div>`;
@@ -632,6 +670,31 @@ applyInitialView();
 render();
 </script>
 
+
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll(".config-nav-link[data-config-target]"));
+  if (!links.length) return;
+  links.forEach(function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      var target = document.getElementById(link.dataset.configTarget);
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+  function update() {
+    var sections = links.map(function (link) { return document.getElementById(link.dataset.configTarget); }).filter(Boolean);
+    var current = sections[0] && sections[0].id;
+    sections.forEach(function (section) { if (section.getBoundingClientRect().top <= 160) current = section.id; });
+    links.forEach(function (link) {
+      if (link.dataset.configTarget === current) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    });
+  }
+  window.addEventListener("scroll", update, { passive: true });
+  update();
+})();
+</script>
 <script src="../assets/chrome.js"></script>
 <script src="../assets/review.js"></script>
 </body>

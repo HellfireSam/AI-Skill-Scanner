@@ -32,7 +32,9 @@ const JOBS = [
   // #236 — chosen Ledger direction, final alphabetical library
   { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", width: 1440, height: 900, out: "236-platform-defaults/236-templates-list-1440.png" },
   { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", defaultIndex: "2", width: 1440, height: 900, out: "236-platform-defaults/236-templates-default-promoted-1440.png" },
-  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", width: 1440, height: 1750, out: "236-platform-defaults/236-templates-editor-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", validation: "end", width: 1440, height: 1750, out: "236-platform-defaults/236-templates-editor-validation-end-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", validation: "top", width: 1440, height: 1750, out: "236-platform-defaults/236-templates-editor-validation-top-1440.png" },
+  { ticket: "236", path: "/236-platform-defaults/surface.html", view: "editor", validation: "header", width: 1440, height: 1750, out: "236-platform-defaults/236-templates-editor-validation-header-1440.png" },
   { ticket: "236", path: "/236-platform-defaults/surface.html", view: "list", width: 390, height: 844, out: "236-platform-defaults/236-templates-list-390.png" },
 
   // #242 — assignment list, vertical-navigator builder and examinee report preview
@@ -104,6 +106,7 @@ async function main() {
       if (job.search) query.set("search", job.search);
       if (job.defaultIndex) query.set("default", job.defaultIndex);
       if (job.nav) query.set("nav", job.nav);
+      if (job.validation) query.set("validation", job.validation);
       query.set("controls", "0");
       const url = `${BASE}${ROUND}${job.path}?${query.toString()}`;
       await page.goto(url, { waitUntil: "networkidle" });

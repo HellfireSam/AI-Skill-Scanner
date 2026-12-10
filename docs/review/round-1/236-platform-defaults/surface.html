@@ -18,6 +18,7 @@
   <span class="review-hint" id="review-hint">Ledger · template library</span>
 </div>
 
+<div class="design-variants" id="design-variants" hidden></div>
 <div class="proto-stage"><div id="root"></div></div>
 
 <script>
@@ -64,6 +65,7 @@ const TYPES = [
 
 const params = new URLSearchParams(location.search);
 const view = params.get("view") === "editor" ? "editor" : "list";
+const validation = ["top", "header"].includes(params.get("validation")) ? params.get("validation") : "end";
 let defaultIndex = Number.parseInt(params.get("default") || "0", 10);
 if (!Number.isInteger(defaultIndex) || defaultIndex < 0 || defaultIndex >= TEMPLATES.length) defaultIndex = 0;
 
@@ -83,8 +85,10 @@ function breadcrumb(trailing) {
 }
 
 function sortedTemplates() {
-  return TEMPLATES.map((template, index) => ({ ...template, originalIndex: index }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const rows = TEMPLATES.map((template, index) => ({ ...template, originalIndex: index }));
+  const defaultTemplate = rows[defaultIndex];
+  const rest = rows.filter((template) => template.originalIndex !== defaultIndex).sort((a, b) => a.name.localeCompare(b.name));
+  return [defaultTemplate, ...rest];
 }
 
 function pageActions() {
@@ -107,7 +111,6 @@ function typeSwitch() {
 
 function listPage() {
   const rows = sortedTemplates();
-  const defaultTemplate = TEMPLATES[defaultIndex];
   const bodyRows = rows.map((template) => `
     <div class="tpl-row">
       <div class="tpl-row-main">
@@ -137,7 +140,6 @@ function listPage() {
       <hr class="rule-orange" />
       <div class="template-type-tabs">${typeSwitch()}</div>
       <div class="template-search-row">${searchBox()}<span class="ledger-count">4 templates</span></div>
-      <div class="template-default-line"><span class="state-square" aria-hidden="true"></span><span>Default template</span><strong>${defaultTemplate.name}</strong></div>
       <div class="tpl-list">${bodyRows}</div>
     </main>
   </div>`;
@@ -233,56 +235,180 @@ function scoringBody() {
     </div>`;
 }
 
+function editorVariants() {
+  const bar = document.getElementById("design-variants");
+  if (!bar) return;
+  if (view !== "editor" || params.get("controls") === "0") { bar.hidden = true; return; }
+  const link = (value, label) => `<a href="?view=editor&validation=${value}" aria-current="${validation === value}">${label}</a>`;
+  bar.hidden = false;
+  bar.innerHTML = `<span class="dv-group"><span class="dv-label">Validation design &amp; position</span>${link("end", "End section")}${link("top", "Top section")}${link("header", "Header strip")}</span>`;
+}
+
+function validationStrip() {
+  return `<div class="editor-validation-strip">
+    <div class="editor-validation-state"><span class="status status-ready">Ready</span><span>Last validated 09 Dec 2026, 01:00</span></div>
+    <div class="editor-validation-actions"><button class="btn btn-secondary btn-sm" type="button">Run validation</button><button class="btn btn-secondary btn-sm" type="button">View replay log</button></div>
+  </div>`;
+}
+
+function validationPlate() {
+  return `<section class="plate editor-section" id="section-validation">
+    <div class="plate-head">
+      <div class="plate-head-main"><h2 class="section-title">Validation</h2><p class="section-sub">The Reference Answer is replayed through both guardrails before the template is used.</p></div>
+      <span class="status status-ready">Ready</span>
+    </div>
+    <div class="plate-body">
+      <p class="support-line">Ready — last validated 09 Dec 2026, 01:00</p>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+        <div class="flex items-baseline justify-between gap-4"><span class="row-title">Result</span><span class="status status-ready">Executed</span></div>
+        <div class="kv" style="margin-top:10px">
+          <div class="kv-row"><span class="kv-key">Issued</span><span class="kv-val num">9 Dec 2026, 01:00</span></div>
+          <div class="kv-row"><span class="kv-key">Assessor model</span><span class="kv-val">deepseek-flash</span></div>
+          <div class="kv-row"><span class="kv-key">Reference score</span><span class="kv-val num">100</span></div>
+        </div>
+        <div class="flex flex-wrap gap-2" style="margin-top:14px"><button class="btn btn-secondary btn-sm" type="button">Run validation</button><button class="btn btn-secondary btn-sm" type="button">View replay log</button></div>
+      </div>
+    </div>
+  </section>`;
+}
+
+function editorPlate(id, title, note, body, actions = "") {
+  return `<section class="plate editor-section" id="${id}">
+    <div class="plate-head plate-head-stacked">
+      <div class="plate-head-main"><h2 class="section-title">${title}</h2><p class="section-sub">${note}</p></div>
+      ${actions ? `<div class="plate-actions">${actions}</div>` : ""}
+    </div>
+    <div class="plate-body">${body}</div>
+  </section>`;
+}
+
+function editorSections() {
+  const question = editorPlate("section-question-design", "Question design", "What the examinee sees, and how long they have", `
+    <div class="field-stack">
+      <div class="field" style="max-width:260px"><label class="label">Time limit (minutes)</label><input class="input" value="10" readonly /></div>
+      <div class="field"><label class="label">Problem statement</label><div class="mock-textarea textarea" style="min-height:112px">Use the Q2 2027 customer feedback, revenue and churn data to recommend the single most important customer fix for next quarter, and justify it with evidence from the materials.</div></div>
+    </div>`);
+
+  const materials = editorPlate("section-materials", "Materials", "Supporting materials that examinees and the agent can access while working on this question", `
+    <div class="mat-list">
+      <div class="mat-item">
+        <div class="mat-head"><span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder material">${icon("grip", "ri--sm")}</span><span class="mat-index">01 · text</span><div class="mat-title"><input class="input" value="Q2 2027 customer feedback export" readonly /></div><div class="mat-head-actions"><button class="remove-icon" type="button" aria-label="Remove material">${icon("close", "ri--sm")}</button></div></div>
+        <div class="mat-body"><div class="field"><label class="label">Text</label><div class="mock-textarea textarea" style="min-height:84px">80 comments across Self-serve, Mid-market and Enterprise; mobile crashes and SSO issues lead the volume.</div></div><div class="mat-channels"><label class="channel-toggle"><input type="checkbox" class="checkbox" checked />Shown to examinee</label><label class="channel-toggle"><input type="checkbox" class="checkbox" checked />Shared with agent</label></div></div>
+      </div>
+      <div class="mat-item">
+        <div class="mat-head"><span class="drag-grip" role="button" tabindex="0" aria-label="Drag to reorder material">${icon("grip", "ri--sm")}</span><span class="mat-index">02 · text</span><div class="mat-title"><input class="input" value="Q2 2027 revenue and churn summary" readonly /></div><div class="mat-head-actions"><button class="remove-icon" type="button" aria-label="Remove material">${icon("close", "ri--sm")}</button></div></div>
+        <div class="mat-body"><div class="field"><label class="label">Text</label><div class="mock-textarea textarea" style="min-height:84px">ARR mix, gross retention by segment, and the four Q2 churn reasons.</div></div><div class="mat-channels"><label class="channel-toggle"><input type="checkbox" class="checkbox" checked />Shown to examinee</label><label class="channel-toggle"><input type="checkbox" class="checkbox" checked />Shared with agent</label></div></div>
+      </div>
+    </div>`, `<button class="btn btn-secondary btn-sm" type="button">Add item</button><button class="btn btn-secondary btn-sm" type="button">Upload file or image</button>`);
+
+  const capabilities = editorPlate("section-capabilities", "Capabilities", "What the agent is allowed to do while answering", `
+    <div class="field-stack">
+      <label class="flex items-center gap-3" style="font-size:var(--text-helper);cursor:pointer"><input type="checkbox" class="checkbox" checked />Read the Materials shared with the agent</label>
+      <label class="flex items-center gap-3" style="font-size:var(--text-helper);cursor:pointer"><input type="checkbox" class="checkbox" />File upload in the conversation</label>
+      <label class="flex items-center gap-3" style="font-size:var(--text-helper);cursor:pointer"><input type="checkbox" class="checkbox" />Image input in the conversation</label>
+    </div>`);
+
+  const guardrails = editorPlate("section-guardrails", "Guardrails", "Checked before the agent runs the prompt", `
+    <div class="field-inline-two">
+      <div class="field"><label class="label">Prompt injection threshold</label><input class="input" value="0.7" readonly /><p class="hint">0 = lenient, 1 = strict · Default 0.7</p></div>
+      <div class="field"><label class="label">Relevance threshold</label><input class="input" value="0.7" readonly /><p class="hint">0 = lenient, 1 = strict · Default 0.7</p></div>
+    </div>
+    <div class="field" style="margin-top:16px"><label class="label">What counts as task-relevant for this question?</label><div class="mock-textarea textarea" style="min-height:84px">The prompt must ask the agent to cluster the feedback, identify the highest-volume customer issue and justify the fix with revenue and churn evidence.</div></div>`);
+
+  const scoring = editorPlate("section-scoring", "Scoring", "The rubric and weights a Question can start from", scoringBody(), `<button class="btn btn-secondary btn-sm" type="button">Add field</button>`);
+
+  const agent = editorPlate("section-agent", "Agent", "The agent and system prompt a Question can start from", `
+    <div class="field-inline-two" style="max-width:720px"><div class="field"><label class="label">Model</label><select class="select"><option>deepseek-flash</option></select></div><div class="field"><label class="label">Temperature</label><input class="input" value="0.3" readonly /></div></div>
+    <div class="field" style="margin-top:16px"><label class="label">Agent display name</label><input class="input" value="Customer-insight analyst" readonly /></div>
+    <div class="field" style="margin-top:16px"><label class="label">System prompt</label><div class="mock-textarea textarea" style="min-height:120px">You are a customer-insight analyst supporting Rivermark's customer operations team. Use the working documents as background; cluster the feedback and lead with the highest-volume issue.</div></div>`);
+
+  const reference = editorPlate("section-reference", "Reference conversation", "A worked reference the template can start from", `
+    <div class="field"><label class="label">Reference answer</label><div class="mock-textarea textarea" style="min-height:120px">The highest-volume issue is mobile app crashes, followed by SSO redirect loops. I would fix the crashes first because they affect the largest share of Self-serve customers and the churn analysis shows billing and access failures as the main reasons accounts leave.</div></div>`);
+
+  return question + materials + capabilities + guardrails + scoring + agent + reference;
+}
+
+function editorNav() {
+  const groups = [];
+  if (validation === "top") groups.push({ label: "Quality", items: [{ id: "section-validation", label: "Validation", meta: "Ready" }] });
+  groups.push({ label: "Content", items: [
+    { id: "section-question-design", label: "Question design", meta: "Set" },
+    { id: "section-materials", label: "Materials", meta: "2 items" },
+    { id: "section-capabilities", label: "Capabilities", meta: "Set" },
+    { id: "section-guardrails", label: "Guardrails", meta: "Set" },
+    { id: "section-scoring", label: "Scoring", meta: "14 fields" },
+  ]});
+  groups.push({ label: "Agent", items: [
+    { id: "section-agent", label: "Agent", meta: "Set" },
+    { id: "section-reference", label: "Reference conversation", meta: "Not set" },
+  ]});
+  if (validation === "end") groups.push({ label: "Quality", items: [{ id: "section-validation", label: "Validation", meta: "Ready" }] });
+  return `<aside class="builder-nav builder-nav--light">
+    <div class="builder-nav-head">
+      <a class="builder-nav-back" href="?view=list" data-flow="templates">${icon("chevronLeft", "ri--sm")} Configuration templates</a>
+      <h1 class="builder-nav-title">Customer-insight conversation</h1>
+      <div class="builder-nav-status"><span class="state-square" style="width:9px;height:9px;background:var(--orange)"></span>Template · saved</div>
+      <p class="builder-nav-context">Conversation template</p>
+    </div>
+    <div class="builder-nav-body">
+      ${groups.map((group) => `<span class="builder-nav-group-label">${group.label}</span>${group.items.map((item) => `<a class="builder-nav-link" href="#${item.id}" data-editor-target="${item.id}"><span>${item.label}</span><span class="n">${item.meta}</span></a>`).join("")}`).join("")}
+    </div>
+  </aside>`;
+}
+
 function editorPage() {
   return `
   <div class="capture-root app">
     ${appHeader()}
-    <main class="r-page">
-      ${breadcrumb("Customer-insight conversation")}
-      <div class="tmpl-editor-head">
-        <div class="min-w-0">
-          <div class="tmpl-title-wrap">
-            <input class="tmpl-title-input" value="Customer-insight conversation" aria-label="Template name" />
-            <button class="icon-btn tmpl-title-edit" type="button" aria-label="Rename template">${icon("edit", "ri--sm")}</button>
+    <div class="builder-shell builder-shell--light">
+      ${editorNav()}
+      <main class="builder-main editor-main">
+        ${breadcrumb("Customer-insight conversation")}
+        <div class="tmpl-editor-head editor-head">
+          <div class="min-w-0">
+            <div class="tmpl-title-wrap"><input class="tmpl-title-input" value="Customer-insight conversation" aria-label="Template name" /><button class="icon-btn tmpl-title-edit" type="button" aria-label="Rename template">${icon("edit", "ri--sm")}</button></div>
+            <div class="tmpl-desc-field"><label class="label" for="template-description">Description (Optional)</label><textarea class="textarea" id="template-description" style="min-height:64px">Multi-turn customer feedback analysis with a case-file rail and a one-page recommendation.</textarea></div>
+            <p class="tmpl-contract">Only the name is required; anything unset can be completed on the Question</p>
           </div>
-          <div class="tmpl-desc-field">
-            <label class="label" for="template-description">Description (Optional)</label>
-            <textarea class="textarea" id="template-description" style="min-height:64px">Multi-turn customer feedback analysis with a case-file rail and a one-page recommendation.</textarea>
-          </div>
-          <p class="tmpl-contract">Only the name is required; anything unset can be completed on the Question</p>
-          <div class="tpl-editor-default-line"><span class="state-square" aria-hidden="true"></span><b>Default template</b><span> · New Conversation Questions start with this template</span></div>
+          <div class="tmpl-editor-actions"><span class="tmpl-save-state">Saved</span><button class="btn btn-secondary" type="button">Export template</button><button class="btn btn-primary" type="button">Save</button></div>
         </div>
-        <div class="tmpl-editor-actions">
-          <span class="tmpl-save-state">Saved</span>
-          <button class="btn btn-secondary" type="button">Export template</button>
-          <button class="btn btn-primary" type="button">Save</button>
-        </div>
-      </div>
-      <hr class="rule-orange" style="margin-top:4px" />
-      <div class="ledger-editor">
-        <div class="ledger-accordion">
-          ${["Question design", "Materials", "Capabilities", "Guardrails", "Scoring", "Agent", "Reference conversation"].map((name) => `
-            <div class="ledger-accordion-item">
-              <button class="ledger-accordion-head" type="button" aria-expanded="${name === "Scoring"}">
-                <span class="ledger-accordion-title">${name}</span>
-                <span class="ledger-accordion-status">${name === "Materials" ? "2 items" : name === "Reference conversation" ? "Not set" : name === "Scoring" ? "14 fields" : "Set"}</span>
-              </button>
-              ${name === "Scoring" ? `<div class="ledger-accordion-body">
-                <div class="tmpl-section-head"><div><p class="tmpl-section-note">The rubric and weights a Question can start from</p></div><div class="tmpl-section-actions"><button class="btn btn-secondary btn-sm" type="button">Add field</button></div></div>
-                ${scoringBody()}
-              </div>` : ""}
-            </div>`).join("")}
-        </div>
-      </div>
-    </main>
+        <hr class="rule-orange" style="margin-top:4px" />
+        ${validation === "top" ? validationPlate() : ""}
+        ${validation === "header" ? validationStrip() : ""}
+        <div class="editor-sections">${editorSections()}</div>
+        ${validation === "end" ? validationPlate() : ""}
+      </main>
+    </div>
   </div>`;
 }
 
 function render() {
   const page = view === "editor" ? editorPage() : listPage();
-  document.getElementById("review-hint").textContent = `Ledger · ${view === "editor" ? "editor" : "template library"}`;
+  document.getElementById("review-hint").textContent = `Ledger · ${view === "editor" ? "editor · validation " + validation : "template library"}`;
   document.getElementById("root").innerHTML = page;
   if (window.__applyChrome) window.__applyChrome();
+  editorVariants();
+  if (view === "editor") wireEditor();
+}
+
+function wireEditor() {
+  const links = Array.from(document.querySelectorAll("[data-editor-target]"));
+  links.forEach((link) => link.addEventListener("click", (event) => {
+    event.preventDefault();
+    const target = document.getElementById(link.dataset.editorTarget);
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+  const sections = Array.from(document.querySelectorAll(".editor-section"));
+  const update = () => {
+    let current = sections[0] && sections[0].id;
+    for (const section of sections) if (section.getBoundingClientRect().top <= 180) current = section.id;
+    links.forEach((link) => {
+      if (link.dataset.editorTarget === current) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    });
+  };
+  window.addEventListener("scroll", update, { passive: true });
+  update();
 }
 
 render();

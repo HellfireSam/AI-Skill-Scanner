@@ -1,50 +1,67 @@
-# #236 — Configuration templates, final Ledger library
+# #236 — Configuration templates, final Ledger library + revamped editor
 
-**Ticket:** the configuration-templates portal. **Direction:** Bold 2 · The Ledger, final.
+**Ticket:** the configuration-templates portal. **Direction:** Bold 2 · The Ledger.
 **No implementation.**
 **Files:** `surface.html` · `adr-draft.md` (revision 2) · `vocabulary.md` · this note.
-**PNGs:** `236-templates-list-1440.png` · `236-templates-default-promoted-1440.png` ·
-`236-templates-editor-1440.png` · `236-templates-list-390.png`
 
-## The final interaction
+## Library
 
-- **Reached from the Question log**, never from an Assessment page: primary navigation highlights
-  Question log; the breadcrumb is `Question log / Configuration templates`; the flow's Question log
-  screen carries a Configuration templates tab.
-- **Alphabetical ordering by template name.** Drag reordering is disabled in this library. (The
-  app-wide drag convention still applies to other ordered lists.)
-- **Default is changed with the Make default action** on any non-default row. The default row shows
-  the action's absence; one quiet line above the list names it: `■ Default template — <name>`.
-  There is no `Default` tag, no Default column and no right-hand inspector.
-- **Rows span the full width.** Each row has the name, description and sections-set line, plus
-  **Make default** (non-default only), **Edit**, **Export** and a remove icon. There is no
-  right-hand column.
-- **Search sits directly under the Question-type tabs**, before the default line. It is not
-  right-aligned and there is no helper sentence.
-- **No Attempt policy**, no versions/history/authors, no Browse defaults. Every template is a
-  partial question-level configuration; only the name is required.
-- **Editor:** editable title, Description (Optional), the contract line, a quiet `■ Default template`
-  line (no tag/checkbox), Export template / Save, and the section accordion with Scoring open.
-- **Import/export:** Import config / Export templates at the library level; Export template in the
-  editor.
+- **Reached from the Question log**, not an Assessment page.
+- **The selected default sits at the top of the list.** The rest of the templates are alphabetical.
+  **Make default** moves a row to the top; there is no promoted indicator, no Default tag, no Default
+  column, no default line and no right-hand inspector. The first row is the default by position.
+- **Drag reordering is disabled** in this library.
+- **Rows span the full width** with **Make default** (non-default only), **Edit**, **Export** and
+  **Remove**. No right column.
+- **Search sits directly under the Question-type tabs**, left-aligned; no helper sentence.
+- No Attempt policy, no versions/history/authors, no Browse defaults. Templates are partial; only
+  the name is required.
 
-## The left panel and "Change assessment"
+PNGs: `236-templates-list-1440.png` · `236-templates-default-promoted-1440.png` ·
+`236-templates-list-390.png`
 
-The Ledger has no left bar. That critique is carried to the vertical panel where it is used — the
-**#242 assessment builder** — with two light treatments:
+## Editor
 
-- **Ruled sections** (recommended): white header block with a 2px rule, then grouped sections
-  separated by 2px section rules.
-- **Serif chapter heads**: the same light rail but group headings in the display serif, with 1px
-  breaks.
+The editor is revamped to the same pattern as the question config pages:
 
-Neither has a "Change assessment" control; the builder is the assessment, and the back link goes to
-**Assessments**.
+- **Left navigator**, light ruled sections, grouped as **Content · Agent · Quality**, with
+  scrollspy and smooth scroll; the page is **one long page** of plates.
+- **Elements are the question-config elements**: plate heads/bodies, field stacks, material cards,
+  guard cards, scoring rubric fields, form controls. This is the same visual language as #263/#269.
+- **No default tag/line** in the editor; the default is a list-position state.
+- Sections: Question design · Materials · Capabilities · Guardrails · Scoring · Agent · Reference
+  conversation · Validation.
 
-## Open questions for the client
+### Validation design & position — 3 options
 
-- Confirm the **Make default** action + single default line (no tag/column/inspector).
-- Confirm alphabetical ordering and that drag is disabled only in this library.
-- Confirm the **Question log** entry point.
-- The remaining model points in the ADR: Admin ownership, import/export scope, no
-  versions/history/authors, and Attempt policy on the Assessment rather than in templates.
+The old right-hand validation column is gone. Validation is now a page section; three options are
+available:
+
+1. **End section** — full-width Validation plate after Reference conversation; nav item last.
+   `236-templates-editor-validation-end-1440.png`
+2. **Top section** — full-width Validation plate directly after the editor header; nav item first.
+   `236-templates-editor-validation-top-1440.png`
+3. **Header strip** — compact Validation status + actions in the editor header; no separate section
+   or nav item. `236-templates-editor-validation-header-1440.png`
+
+**Recommendation:** **End section** — validation is a consequence of the configuration, not the
+first thing to read; keeping it after the sections preserves the authoring flow. The header strip is
+the option if validation must always be visible.
+
+The same pattern is applied to the question config pages (#263, #269): vertical left panel, one long
+page, validation moved into a section.
+
+## Left panel / other pages
+
+The #236 editor uses the same light left navigator pattern as #242. #263 and #269 now use the same
+vertical-panel pattern. The #242 builder keeps the light · ruled sections treatment.
+
+## Open questions
+
+- Confirm **selected default at the top** with no promoted indicator (shown), and Make default
+  moving the row to the top.
+- Choose one **validation design & position**: end section (recommended), top section or header
+  strip.
+- Confirm alphabetical order for the non-default templates.
+- The remaining model points in the ADR: admin ownership, import/export scope, no
+  versions/history/authors, Attempt policy on the Assessment.

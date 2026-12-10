@@ -32,20 +32,21 @@ Both use the light theme, a white header block and a grey navigation area; both 
    Delivery and Finish; active item on a white row with a hairline. Clear, compact, closest to the
    shipped product.
 2. **Light · serif chapter heads** — group headings in the display serif at 16px with 1px rules;
-   the same section list. More editorial and more obviously separated; a bigger visual move.
+   the same section list (alternative, not chosen).
 
-**Recommendation:** **Light · ruled sections**; it improves the header/content distinction without
-introducing a second display voice into a utility rail.
+**Chosen: Light · ruled sections.** It improves the header/content distinction without introducing
+a second display voice into a utility rail.
 
 | Treatment | PNG |
 | --- | --- |
-| Light · ruled sections | `242-builder-light-1440.png` |
-| Light · serif chapter heads | `242-builder-serif-1440.png` |
+| Light · ruled sections (chosen) | `242-builder-light-1440.png` |
+| Light · serif chapter heads (alternative) | `242-builder-serif-1440.png` |
 
 ## The builder
 
-One page with a sticky navigator and scrollspy. Sections: **Details · Questions · Examinees ·
-Attempt policy · Report granularity · Publish**. Details is the assessment Name + Description; the
+One page with a sticky navigator and scrollspy. **Publish is the first section at the top**; then
+**Details · Questions · Examinees · Attempt policy · Report granularity**. The list has one separator
+under the filter row, and each row uses an **edit icon** instead of Open/Continue. Details is the assessment Name + Description; the
 previous Assessment select is gone because the builder is the assessment. Questions reorder by drag;
 Examinees are compact rows; Attempt policy is assessment-level (one policy for the assessment);
 Report granularity carries the full Preview action; Publish is disabled while a Question is not
@@ -63,7 +64,9 @@ this revision only establishes the placement, the full-page treatment and the Ba
 
 ## Open questions for the client
 
-- **Light · ruled sections or Light · serif chapter heads** for the navigator.
+- Confirm **Light · ruled sections** as the navigator.
+- Confirm **Publish at the top** and the edit icon in the Assessments list.
+- The Assessments list has a single separator under the filter row.
 - Whether the model is **one Assessment entity** (the UI direction) or keeps an internal delivery
   entity called Assignment.
 - Examinee metadata set: name, title, Function, email, state (current) — anything else required?

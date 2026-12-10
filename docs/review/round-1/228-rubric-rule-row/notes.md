@@ -31,7 +31,7 @@ difference is visible.
 
 ## Metadata directions to choose from
 
-The current label-above-value group still reads oddly. Two bolder presentations are proposed in
+The current label-above-value group still reads oddly. Direction A was chosen; the two directions in
 `?view=directions` (PNG: `228-metadata-directions-1440.png`):
 
 - **Direction A · the inline ledger.** One baseline at the right: `Scoring rule Full at target |
@@ -41,8 +41,8 @@ The current label-above-value group still reads oddly. Two bolder presentations 
   at the right edge. More emphatic and easier to scan as a scorecard; the rule and larger numbers
   give the metadata a distinct block.
 
-Recommendation: **A** for a calmer rule list, **B** if the metadata should be the visual anchor of
-the row. Neither changes the data or the row's one-line title/metadata/buttons structure.
+**Chosen: Direction A · the inline ledger.** It is applied to the live row in `?view=scoring` and
+the comparison. Direction B remains shown for reference only.
 
 ## Proposed treatment (revision 3)
 

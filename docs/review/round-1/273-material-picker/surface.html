@@ -116,9 +116,8 @@ You are quick, confident and useful. When asked about themes or priorities, clus
                 <div class="plate-body">
                   <div class="field-row">
                     <div class="field">
-                      <label class="label" for="l1">Session token limit</label>
+                      <label class="label" for="l1">Session token limit <span class="info-tip" tabindex="0" aria-label="Caps the whole Session, hidden reasoning included" data-tip="Caps the whole Session, hidden reasoning included">i</span></label>
                       <input class="input" id="l1" value="100000" readonly />
-                      <p class="hint">Caps the whole Session, hidden reasoning included</p>
                     </div>
                     <div class="field"><label class="label" for="l2">Output characters</label><input class="input" id="l2" value="6000" readonly /></div>
                     <div class="field"><label class="label" for="l3">Turn input characters</label><input class="input" id="l3" value="8000" readonly /></div>
@@ -235,9 +234,9 @@ You are quick, confident and useful. When asked about themes or priorities, clus
 
                             <div class="picker-group-label">Question variables</div>
                             <button class="picker-row picker-row--variable" type="button">
-                              <span class="picker-row-title">{{questionContext}}</span>
+                              <span class="picker-row-title">{{problemStatement}}</span>
                               <span class="picker-row-meta">Question variable · reserved</span>
-                              <span class="picker-row-lead">Inserts the current question context at the caret</span>
+                              <span class="picker-row-lead">Inserts the problem statement at the caret</span>
                             </button>
                             <button class="picker-row picker-row--variable" type="button">
                               <span class="picker-row-title">{{materials}}</span>
@@ -517,9 +516,9 @@ You are quick, confident and useful. When asked about themes or priorities, clus
 
                             <div class="picker-group-label">Question variables</div>
                             <button class="picker-row picker-row--variable" type="button">
-                              <span class="picker-row-title">{{questionContext}}</span>
+                              <span class="picker-row-title">{{problemStatement}}</span>
                               <span class="picker-row-meta">Question variable · reserved</span>
-                              <span class="picker-row-lead">Inserts the current question context at the caret</span>
+                              <span class="picker-row-lead">Inserts the problem statement at the caret</span>
                             </button>
                             <button class="picker-row picker-row--variable" type="button">
                               <span class="picker-row-title">{{materials}}</span>
@@ -679,8 +678,8 @@ You are quick, confident and useful. Answer the question you were asked, and giv
     var title = preview.querySelector(".material-picker-preview-title");
     if (title) previews[title.textContent.trim()] = preview.innerHTML;
   });
-  previews["{{questionContext}}"] = '<div class="material-picker-preview-head"><span class="material-picker-preview-title">{{questionContext}}</span><span class="material-picker-preview-meta">Question variable</span></div><div class="material-picker-preview-body"><pre class="mono-block">{{questionContext}}</pre><p>Inserts the current question context at the caret. Reserved variable, not a Material.</p></div>';
-  previews["{{materials}}"] = '<div class="material-picker-preview-head"><span class="material-picker-preview-title">{{materials}}</span><span class="material-picker-preview-meta">Question variable</span></div><div class="material-picker-preview-body"><pre class="mono-block">{{materials}}</pre><p>Inserts every Material shared with the agent. Reserved variable, not a Material.</p></div>';
+  previews["{{problemStatement}}"] = '<div class="material-picker-preview-head"><span class="material-picker-preview-title">Problem statement</span><span class="material-picker-preview-meta">Question variable</span></div><div class="material-picker-preview-body"><p>Decide which customer issue Rivermark should fix next quarter. Use the Q2 2027 feedback, revenue and churn materials to choose the single most important fix and justify it with evidence from the materials.</p><p>The problem statement is inserted at the caret; the examiner and the agent see the same problem.</p></div>';
+  previews["{{materials}}"] = '<div class="material-picker-preview-head"><span class="material-picker-preview-title">Materials shared with the agent</span><span class="material-picker-preview-meta">Question variable</span></div><div class="material-picker-preview-body"><p>All Materials enabled for the agent are inserted together at the caret. The agent sees their titles and stored content in the same order as the Materials section.</p><pre class="mono-block"># Q2 2027 customer feedback export — Rivermark&#10;80 comments across Self-serve / Mid-market / Enterprise.&#10;&#10;# Revenue and churn summary — Q2 2027&#10;ARR by segment; four churn reasons including billing reconciliation.</pre></div>';
   document.querySelectorAll(".material-picker").forEach(function (picker) {
     var preview = picker.querySelector(".material-picker-preview");
     if (!preview) return;

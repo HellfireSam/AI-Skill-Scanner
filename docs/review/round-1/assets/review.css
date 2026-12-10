@@ -2680,3 +2680,157 @@
 .review-bar .review-nav a { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
 .review-bar .review-nav .rv-sep { color: rgba(255,255,255,.35); }
 .review-bar .review-hint { margin-left: 18px; }
+
+/* ---- #228 chosen direction A — inline ledger metadata ---- */
+.rule-meta-grid {
+  align-items: baseline;
+  gap: 0;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.rule-meta-grid > .rule-meta-pair {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 12px;
+  border-right: 1px solid var(--line-strong);
+}
+.rule-meta-grid > .rule-meta-pair:first-child { padding-left: 0; }
+.rule-meta-grid > .rule-meta-pair:last-child { padding-right: 0; border-right: 0; }
+.rule-meta-label { font-size: 11px; color: var(--faint); }
+.rule-meta-value { font-size: 13px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .rule-meta-grid > .rule-meta-pair { padding: 0 8px 0 0; border-right: 0; }
+}
+
+/* ---- #236 editor revamp — left navigator, one long page, validation options ---- */
+.editor-main { padding: 24px 40px 70px; }
+.editor-head { padding-top: 16px; }
+.editor-sections { margin-top: 6px; }
+.editor-sections > .plate { margin-top: 22px; }
+.editor-section { scroll-margin-top: 18px; }
+.editor-validation-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+}
+.editor-validation-state { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; font-size: 12px; color: var(--muted); }
+.editor-validation-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.editor-main .plate { margin-bottom: 0; }
+.editor-main .plate-body { padding-top: 10px; }
+@media (max-width: 1080px) {
+  .builder-shell { grid-template-columns: 1fr; }
+  .builder-nav { position: static; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  .builder-nav-body { display: flex; flex-wrap: wrap; gap: 0 6px; padding-bottom: 14px; }
+  .builder-nav-group-label { width: 100%; }
+  .editor-main { padding: 22px 24px 50px; }
+}
+@media (max-width: 760px) {
+  .editor-main { padding: 18px 16px 44px; }
+}
+
+/* ---- #263 revision — vertical question navigator and inline rationale ---- */
+.config-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 36px; align-items: start; }
+.config-nav {
+  position: sticky;
+  top: 18px;
+  border-top: 2px solid var(--ink);
+  padding-top: 12px;
+}
+.config-nav-label { display: block; margin-bottom: 8px; font-size: 10.5px; line-height: 1.4; font-weight: 700; color: var(--faint); }
+.config-nav-link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 8px;
+  margin: 1px 0;
+  border: 1px solid transparent;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  text-decoration: none;
+}
+.config-nav-link:hover { background: var(--white); border-color: var(--line); color: var(--ink); }
+.config-nav-link[aria-current="true"] { background: var(--white); border-color: var(--line-strong); color: var(--ink); font-weight: 700; }
+.config-nav-link .n { font-size: 11px; font-weight: 400; color: var(--faint); }
+.config-main { min-width: 0; }
+.rationale-inline { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line-strong); }
+.rationale-inline .sub-title { margin: 0 0 10px; }
+@media (max-width: 900px) {
+  .config-layout { grid-template-columns: 1fr; gap: 20px; }
+  .config-nav { position: static; display: flex; flex-wrap: wrap; gap: 0 18px; border-top: 0; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .config-nav-label { width: 100%; }
+}
+
+/* ---- #242 revision 4 — one separator, edit icon, publish first ---- */
+.assign-list--flush { border-top: 0; }
+.row-edit-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  background: var(--white);
+  color: var(--ink);
+  text-decoration: none;
+}
+.row-edit-btn:hover { border-color: var(--ink); background: var(--grey-50); }
+.row-edit-btn .ri { width: 15px; height: 15px; }
+
+/* ---- #273 revision 3 — problem statement wording and info tooltips ---- */
+.info-tip {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  border: 1px solid var(--line-strong);
+  font-size: 9px;
+  line-height: 1;
+  color: var(--muted);
+  font-family: var(--sans);
+  cursor: help;
+  position: relative;
+  vertical-align: 1px;
+}
+.info-tip::after {
+  content: attr(data-tip);
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 7px);
+  transform: translateX(-50%);
+  width: 240px;
+  padding: 8px 10px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 11px;
+  line-height: 1.45;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  z-index: 50;
+}
+.info-tip:hover::after,
+.info-tip:focus-visible::after { display: block; }
+
+/* Section groups in the config navigator, matching the #242 light rail. */
+.config-nav-group-label {
+  display: block;
+  margin: 14px 8px 4px;
+  padding-top: 10px;
+  border-top: 2px solid var(--line-strong);
+  font-size: 10.5px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--faint);
+}
+.config-nav-group-label:first-of-type { margin-top: 6px; padding-top: 0; border-top: 0; }

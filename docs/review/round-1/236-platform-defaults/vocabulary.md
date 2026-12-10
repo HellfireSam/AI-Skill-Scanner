@@ -16,10 +16,10 @@ _Avoid_: default config, preset, template version, config profile, pack
 **Default template**:
 The Configuration template selected as the default for new Questions of one Assessment and Question
 Type. New Questions of that Type start from it unless the Admin picks another template or starts
-fresh. Exactly one template is the default; the **Make default** action selects it without moving the
-row, and a single default line names it. Templates are ordered alphabetically by name; drag
-reordering is not part of this library. There is no per-row Default tag, Default column or right-hand
-inspector.
+fresh. Exactly one template is the default. The selected default sits at the **top of the list**; the
+remaining templates are alphabetical. **Make default** moves the selected template to the top. There
+is no promoted indicator, per-row Default tag, Default column or right-hand inspector. Drag
+reordering is not part of this library.
 _Avoid_: primary config, master template, default settings
 
 **Template library**:
@@ -81,8 +81,8 @@ Do not add the first proposal's vocabulary to CONTEXT.md:
   "preset", "master template" or "version".
 - Say **start from** a template, and **copy** it into the Question; never "link", "inherit" or
   "sync".
-- The **Make default** template is the default; the default line names it. The action does not reorder
-  the alphabetical library.
+- The **Make default** template is the default and sits at the top; the action moves it there. The
+  other templates stay alphabetical. No promoted indicator.
 - Templates are **partial** and may be incomplete; never call an incomplete template invalid.
 - Say **Description (Optional)** for both a template's description and a rubric field's provenance
   line; the old rubric-field **Source** label is retired.

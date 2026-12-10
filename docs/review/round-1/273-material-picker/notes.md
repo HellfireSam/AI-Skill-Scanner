@@ -45,8 +45,11 @@ the same insertion interaction).
    scope for #274.)
 7. **One Insert control, with the two kinds grouped inside the floating window.** The toolbar has a
    single **Insert** button. Its window has a **Materials** group and a **Question variables** group
-   (`{{questionContext}}` and `{{materials}}`), each row labelled so the difference is visible
-   before inserting. There is no second Question variables button.
+   (**Problem statement** as `{{problemStatement}}`, renamed from question context, and
+   **Materials** as `{{materials}}`), each row labelled so the difference is visible before
+   inserting. There is no second Question variables button. The right-hand content window renders
+   the problem statement text and the full Material content the agent would see, not just the
+   token.
 8. **No insertable material is a state, not an empty dialog.** When no Material is shared with the
    agent, Insert still opens the window with the empty Materials group and the Question variables
    group; the line under the toolbar names the empty state.
@@ -71,5 +74,7 @@ the same insertion interaction).
 - Search inside the picker: not shown. The seeded Question has two insertable Materials; the
   library could grow, in which case a search field should be added when the list exceeds a screen.
 - Whether the picker should open on the last-used material.
+- The Session token limit hint is hidden behind the info tooltip (`Caps the whole Session, hidden
+  reasoning included`).
 - Whether the content window should follow the pointer or stay anchored beside the picker (the
   prototype anchors it beside the list).

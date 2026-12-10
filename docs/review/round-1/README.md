@@ -40,46 +40,42 @@ adds only the components the proposed surfaces need.
 
 | Ticket | Kind | Artefact | What approval settles |
 | --- | --- | --- | --- |
-| #228 | PNG | [`228-rubric-rule-row/`](228-rubric-rule-row/) | The rubric rule row: title left, metadata right, criteria aligned under the title, plus two bold metadata directions (inline ledger / metric stack) to choose from; drag reorder |
-| #236 | Wireframes + ADR + vocabulary | [`236-platform-defaults/`](236-platform-defaults/) | **Configuration templates** portal — final Ledger library, reached from the Question log: alphabetical ordering, drag disabled, **Make default** action with a single default line (no tag/column/inspector), full-width rows with Edit/Export/Remove, search under the type tabs; editable editor; import/export; ADR (no versions/history/authors, Browse defaults retired, Attempt policy excluded from templates) |
-| #242 | Wireframes + ADR + taxonomy + vocabulary | [`242-assignment-spike/`](242-assignment-spike/) | The delivered item is called **Assessment** (searchable Assessments list, New assessment builder); light navigator in two treatments (ruled sections / serif chapter heads); compact Examinee rows; assessment-level Attempt policy; full **Preview report** (static representative, not yet granularity-driven); Assessment import/export; no standalone granularity page |
-| #263 | PNG | [`263-mcq-workbench/`](263-mcq-workbench/) | The consolidated Multiple Choice workbench: one tab, product-style draggable Materials with no Shown-to-examinee control, draggable options, no Function config, **Enable multiple selection**, rationale and ready line |
-| #269 | Clickable prototype + ADR amendment | [`269-guardrails-prototype/`](269-guardrails-prototype/) | Guardrails on Single prompt Questions: block before the agent runs, refusal evidence, Ready/validation consequences, the Materials plate with Shown to examinee / Shared with agent, and the full-screen conversation-style Take screen |
+| #228 | PNG | [`228-rubric-rule-row/`](228-rubric-rule-row/) | The rubric rule row: title left, **Direction A inline metadata** right, criteria aligned under the title; drag reorder |
+| #236 | Wireframes + ADR + vocabulary | [`236-platform-defaults/`](236-platform-defaults/) | **Configuration templates** portal — selected default at the top, rest alphabetical, drag disabled, Make default moves the row top (no promoted indicator/tag/column/inspector); full-width rows with Edit/Export/Remove; search under the type tabs. Editor revamped to the question-config pattern: left navigator, one long page, validation moved into a page section with end/top/header options; import/export |
+| #242 | Wireframes + ADR + taxonomy + vocabulary | [`242-assignment-spike/`](242-assignment-spike/) | The delivered item is called **Assessment** (searchable list, edit-icon actions, one separator under the filter row, New assessment builder); **Light · ruled sections** chosen; **Publish at the top**; compact Examinee rows; assessment-level Attempt policy; full static **Preview report** (not yet granularity-driven); Assessment import/export |
+| #263 | PNG | [`263-mcq-workbench/`](263-mcq-workbench/) | Multiple Choice question config with the shared vertical left panel: one long page; product-style draggable Materials (no Shown-to-examinee control); draggable options; no Function config; **Enable multiple selection**; rationale merged into Answer options (no visibility helper) |
+| #269 | Clickable prototype + ADR amendment | [`269-guardrails-prototype/`](269-guardrails-prototype/) | Guardrails on Single prompt Questions: shared vertical config navigator and one long page; Materials with Shown to examinee / Shared with agent; Validation moved into a page section; full-screen conversation-style Take screen |
 | #271 | Clickable prototype | [`271-single-turn-session-prototype/`](271-single-turn-session-prototype/) | The unified single-turn session using the whole screen: Question with Materials below it on the left, the answer surface on the right, focus-mode header, one submit action, direct finish to the report |
-| #273 | PNG | [`273-material-picker/`](273-material-picker/) | One floating Insert control for the system prompt and Assessment criteria: Materials and Question variables grouped in the window, hover content window, click-to-insert |
+| #273 | PNG | [`273-material-picker/`](273-material-picker/) | One floating Insert control: Materials and Question variables grouped in the window; the problem statement variable shows the problem statement content and `{{materials}}` shows the full Material content; click-to-insert; session-token hint hidden as a tooltip |
 
 ## What each review asks for
 
-- **#228** — approve the row structure (title left, metadata right, criteria aligned after the grip,
-  drag reorder) and choose one of the two bold metadata directions: **A inline ledger** or **B metric
-  stack**. Browse defaults has been removed from the Scoring tab per the #236 review.
-- **#236** — final direction: alphabetical template library reached from the **Question log**;
-  drag disabled; Make default action with a single default line (no tag, column or inspector);
-  full-width rows with Edit/Export/Remove; search under the type tabs. Confirm the default line and
-  the removal of the right-hand inspector.
-- **#242** — the interface now uses **Assessment** for the delivered item; confirm whether the model
-  also collapses to one Assessment entity or keeps an internal Assignment term. Choose **light · ruled
-  sections** or **light · serif chapter heads** for the navigator. Confirm the searchable Assessments
-  list, compact Examinee rows, the fact that the preview is static/incomplete for now, and the
-  Assessment import/export scope.
-- **#263** — approve the single-tab arrangement and the placement decisions, with the review
-  changes: Materials use the conversation-question configuration cards (no Shown-to-examinee
-  control), Materials and options drag to reorder, the per-Question Function config is removed, the
-  answer-options helper line is removed, and the control is renamed **Enable multiple selection**.
-  The optional **Why this is correct** rationale replaces Expected output.
-- **#269** — run the prototype: authoring cards → blocked submission → safe submission → report
-  evidence. Approve **block before the agent executes** and the consequences in the amendment draft.
-  The authoring page has Materials with **Shown to examinee** and **Shared with agent**; the Take
-  screen is the full-screen conversation layout with Question and Materials on the left.
+- **#228** — approve the row structure with **Direction A inline metadata** (chosen), criteria aligned
+  after the grip, and drag reorder. Browse defaults has been removed from the Scoring tab.
+- **#236** — selected default at the top, rest alphabetical; Make default moves the row; no promoted
+  indicator/tag/column/inspector; full-width rows with Edit/Export/Remove; search under the type tabs.
+  The editor uses a left navigator and one long page; choose the validation **end section**
+  (recommended), **top section** or **header strip**.
+- **#242** — the interface uses **Assessment** for the delivered item; confirm whether the model also
+  collapses to one Assessment entity or keeps an internal Assignment term. **Light · ruled sections**
+  is chosen; Publish is at the top; the list has one separator and edit-icon actions. Confirm the
+  static preview caveat and import/export scope.
+- **#263** — approve the shared vertical left-panel layout and one long page. Materials use the
+  conversation cards (no Shown-to-examinee control), Materials and options drag to reorder, the
+  Function config is removed, **Enable multiple selection** is the control, and the rationale is
+  merged into Answer options with no visibility helper.
+- **#269** — run the prototype: authoring with the shared vertical navigator and one long page
+  (Validation moved to a page section) → blocked submission → safe submission → report evidence.
+  Approve **block before the agent executes** and the amendment consequences.
 - **#271** — run both Question types in preview and employee modes on the full screen: Question with
   Materials below it on the left, the answer surface on the right, select or write, submit through
   the shared confirmation, land directly on the report; then try **Time is up**. Approve the
   focus-mode shell and the retirement of the inline result view and its New attempt / View report
   pair.
-- **#273** — approve the single **Insert** button and its **floating picker**: the window groups
-  Materials and Question variables, overlays the editor rather than taking layout space, and moving
-  over a Material opens a floating content window. Rows are clicked to insert; no Enter/Esc
-  requirement.
+- **#273** — approve the single **Insert** button and floating picker. The window groups Materials and
+  Question variables; the **problem statement** content window shows the statement, `{{materials}}`
+  shows the full Material content the agent sees. Click a row to insert; no Enter/Esc. The Session
+  token hint is an info tooltip.
 
 ## Conventions
 
