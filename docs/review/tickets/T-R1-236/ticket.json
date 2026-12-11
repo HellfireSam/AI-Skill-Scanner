@@ -1,7 +1,7 @@
 {
   "id": "T-R1-236",
   "title": "Configuration templates — selected default top and template editor",
-  "status": "consideration",
+  "status": "rejected",
   "target": "both",
   "issuedBy": "Review round 1",
   "nodes": [
@@ -11,7 +11,7 @@
   "brief": "Keep the selected default at the top of the library with no promoted indicator; use the one-page template editor with the left navigator and no validation.",
   "summary": "Round-1 ticket #236. Library and template editor imported for continued review.",
   "createdAt": "2026-12-10T09:30:01.000Z",
-  "updatedAt": "2026-12-10T09:30:01.000Z",
+  "updatedAt": "2026-12-11T02:02:51.086Z",
   "confirmedAt": null,
   "implementedAt": null,
   "proposal": {

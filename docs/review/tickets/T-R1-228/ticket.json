@@ -1,7 +1,7 @@
 {
   "id": "T-R1-228",
   "title": "Rubric rule row — Direction A metadata and criteria alignment",
-  "status": "consideration",
+  "status": "rejected",
   "target": "uiux",
   "issuedBy": "Review round 1",
   "nodes": [
@@ -10,7 +10,7 @@
   "brief": "Finalise the rubric rule row: title on the left, Direction A inline metadata, criteria aligned under the title after the grip, drag reorder.",
   "summary": "Round-1 ticket #228. Direction A is applied; review and confirm before moving to rework.",
   "createdAt": "2026-12-10T09:30:00.000Z",
-  "updatedAt": "2026-12-10T09:34:35.931Z",
+  "updatedAt": "2026-12-11T01:58:16.766Z",
   "confirmedAt": "2026-12-10T09:34:32.683Z",
   "implementedAt": null,
   "proposal": {

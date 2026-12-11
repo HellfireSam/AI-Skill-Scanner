@@ -1,7 +1,7 @@
 {
   "title": "Rework space",
   "description": "Confirmed changes only. Unconfirmed tickets are not reflected here.",
-  "updatedAt": "2026-12-10T19:09:30.265Z",
+  "updatedAt": "2026-12-11T02:14:34.707Z",
   "sourceCommit": "1b2c883",
   "capturedFrom": "http://127.0.0.1:3100",
   "defaultNode": "admin-dashboard",
@@ -79,6 +79,14 @@
         "employee-session-mcq",
         "employee-session-single",
         "employee-session-conversation"
+      ]
+    },
+    {
+      "label": "Template settings · design only (not shipped)",
+      "nodes": [
+        "template-config-mcq",
+        "template-config-single",
+        "template-config-conversation"
       ]
     }
   ],
@@ -240,11 +248,30 @@
       "parent": "admin-config-conversation",
       "src": "../tickets/T-20261210-003/proposal/material-authoring.html",
       "reworkTicket": "T-20261210-003"
+    },
+    "template-config-mcq": {
+      "label": "Template settings · Multiple choice",
+      "group": "Template settings · design only (not shipped)",
+      "src": "../flow/screens/template-config-mcq.html",
+      "designOnly": true
+    },
+    "template-config-single": {
+      "label": "Template settings · Single prompt",
+      "group": "Template settings · design only (not shipped)",
+      "src": "../flow/screens/template-config-single.html",
+      "designOnly": true
+    },
+    "template-config-conversation": {
+      "label": "Template settings · Conversation",
+      "group": "Template settings · design only (not shipped)",
+      "src": "../flow/screens/template-config-conversation.html",
+      "designOnly": true
     }
   },
   "confirmedTickets": [
     "T-20261210-001",
     "T-20261210-002",
     "T-20261210-003"
-  ]
+  ],
+  "hasDesignOnly": true
 }
