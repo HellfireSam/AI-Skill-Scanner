@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Review kit — UIUX proposal building blocks</title>
+<title>Review kit — Wireframe Reworker</title>
 <link rel="stylesheet" href="../src/assets/captured.css" />
 <link rel="stylesheet" href="kit.css" />
 <style>
@@ -27,7 +27,7 @@
 <div class="kit-doc-shell">
   <header>
     <h1>Review kit</h1>
-    <p>Copy-paste building blocks for UIUX proposal mocks. The product chrome comes from
+    <p>Copy-paste building blocks for <strong>Wireframe Reworker</strong> proposal mocks. The product chrome comes from
       <code>docs/review/src/assets/captured.css</code>; this kit adds the review-only components the product does not
       ship. See <a href="README.md">README.md</a> for the 10-minute recipe. The snippets below are live: every
       block is the file in <code>snippets/</code>, fetched into this page and wired by <code>kit.js</code>.</p>
@@ -91,6 +91,12 @@
     <h2>Chat actions (icons)</h2>
     <p class="kit-demo-hint">Pencil = edit previous prompt; copy + refresh on the agent reply. Accessible names on every icon.</p>
     <div class="kit-demo-stage is-page" data-snippet="chat-actions.html" style="padding:24px"></div>
+  </section>
+
+  <section class="kit-demo" id="demo-info-tip">
+    <h2>Info hint</h2>
+    <p class="kit-demo-hint">The shipped <code>FieldInfo</code> hint: a focusable (i) button whose tooltip opens on hover and focus. Reuse it for defaults and formulas instead of a permanent helper line.</p>
+    <div class="kit-demo-stage" data-snippet="info-tip.html" style="padding:24px"></div>
   </section>
 
   <section class="kit-demo" id="demo-annotations">

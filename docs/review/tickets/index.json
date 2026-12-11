@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T10:00:37.396Z",
+  "generatedAt": "2026-12-11T16:21:07.044Z",
   "tickets": [
     {
       "id": "T-R1-228",
@@ -135,7 +135,7 @@
     },
     {
       "id": "T-R1-273",
-      "title": "Question configuration — three config views with assessment-owned scoring and attempts",
+      "title": "Question configuration — three config views with materials, guardrails and system prompts",
       "status": "consideration",
       "target": "uiux",
       "issuedBy": "Review round 1",
@@ -144,10 +144,10 @@
         "admin-config-single",
         "admin-config-conversation"
       ],
-      "summary": "One Insert control across the token-bearing fields of the three config views, inside a two-level vertical Index that opens one section at a time. Question configs no longer carry scoring weights or an Attempt policy — both live on the Assessment (T-R1-242). The five locked Prompting rubrics keep the only per-Question guidance; authored Deliverable and Single prompt fields carry Assessment criteria only. Counted rules carry partial credit; the scoring-rule select offers only the canonical rules. Covers GitHub #274 (implementation).",
-      "brief": "The three config views (Conversation / Single prompt / Multiple choice) sit on the shipped panel, one section per page. One Insert control replaces the shipped permanent chip row on every token-bearing field: the Guardrails relevance scope (Question), the Assessment criteria of the authored Deliverable fields and the Question-specific guidance of the five locked Prompting rubrics (Scoring), and the system prompt (Agent); Single prompt carries it on its rubric criteria only and Multiple choice has no assessor-authored prose. Round 5 (2026-12-11): scoring weights and the Attempt policy are removed from every Question config — the Assessment owns them (T-R1-242) — and the rubric model follows the shipped five locked Prompting rubrics plus authored Deliverable fields. The two judged dimensions are named Deliverable and Prompting. Covers GitHub #274 (implementation).",
+      "summary": "The three config views (Conversation / Single prompt / Multiple choice) on one section-per-page shell. Round 7: the labelled-blocks Prompting anatomy is locked in; the page head and the full-height grey Index column are redesigned (three switchable head designs); config actions are export-only with a download icon (three switchable placements) and the Import config action is removed from this page — it belongs on New question (noted gap); the Single prompt system prompt is an always-visible optional field (empty means none) for both weighted types; the agent file-creation capability has three professional design options; Questions are Function-agnostic; Materials, rubric bodies, identifiers, guardrails, info hints and reorder from round 6 remain. Question configs still carry no scoring weights or Attempt policy — the Assessment owns both. Gap: the session UI must show that the agent can create files and list them as deliverable attachments — a separate session-UI ticket.",
+      "brief": "The three config views (Conversation / Single prompt / Multiple choice) sit on the shipped panel, one section per page. One Insert control serves the token-bearing fields (guardrails relevance scope, authored Deliverable criteria, locked Prompting-rubric guidance, and the optional system prompt). Round 6 added the Materials section, function-agnostic Question design, the {{problemStatement}}/{{materials}} identifiers, optional system prompts, Single-prompt guardrails, info-hint tooltips and reorder. Round 7 (2026-12-11): locks the labelled-blocks Prompting anatomy; replaces the page head with a compact design (plus two alternatives) and makes the Index column grey for the full page height; makes the config actions export-only, using a download icon, with three switchable placements, and removes Import config from this page — Import belongs on the New question page (gap for that page); makes the system prompt an always-visible optional field on Single prompt and Conversation (empty = no system prompt); and offers three professional designs for the agent file-creation capability that puts CSV/TXT/MD/XLSX files into the deliverable. Gap for a follow-up session-UI ticket: the session surfaces must tell the examinee the agent can create files and list the created files in the deliverable/submission. Covers GitHub #274.",
       "createdAt": "2026-12-10T09:30:06.000Z",
-      "updatedAt": "2026-12-11T09:54:00.000Z",
+      "updatedAt": "2026-12-11T15:45:00.000Z",
       "confirmedAt": null,
       "implementedAt": null,
       "proposalScreens": {

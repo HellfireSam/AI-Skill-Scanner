@@ -1,0 +1,9 @@
+<!-- Info hint (i): a focusable/hoverable button with the shipped FieldInfo tooltip.
+     The .field-info* styles ship in captured.css, so link the product stylesheet too.
+     Give each tip a unique id and point the button's aria-describedby at it. -->
+<span class="field-info">
+  <button type="button" class="field-info-btn" aria-label="About the temperature" aria-describedby="kit-info-temperature">
+    <span data-kit-icon="info" data-size="sm"></span>
+  </button>
+  <span role="tooltip" id="kit-info-temperature" class="field-info-tip">0 = deterministic, 2 = creative · Default 0.7</span>
+</span>

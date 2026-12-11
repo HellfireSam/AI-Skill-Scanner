@@ -1,6 +1,7 @@
 # Review kit — build a UIUX proposal in ~10 minutes
 
-The kit is the fast path for proposal mocks. It gives you the product's real chrome
+The kit is part of **Wireframe Reworker** ([bootup guide](../BOOTUP.md), [workflow](../WORKFLOW.md)).
+It is the fast path for proposal mocks. It gives you the product's real chrome
 (from the captured source) plus the review-only components the product does not ship
 (review bar, rubric rows, material picker, three-column session shell, file viewers,
 icon actions). Compose from the kit instead of rebuilding a 130 KB captured page.
@@ -60,7 +61,8 @@ Those happen at promotion.
 | `snippets/viewers.html` | Spreadsheet grid, Markdown document, image, PDF page, plain-text gutter. |
 | `snippets/chat-actions.html` | Icon-only chat actions: edit previous prompt, copy, regenerate. |
 | `snippets/annotations.html` | Proposal annotation strip and quiet helper/hint lines. |
-| `snippets/icons.html` | Icon reference (hydrated from `data-kit-icon`). |
+| `snippets/info-tip.html` | Info hint `(i)`: the shipped FieldInfo switch, for defaults and formulas shown on hover/focus. |
+| `snippets/icons.html` | Icon reference (hydrated from `data-kit-icon`; includes `info`). |
 
 ### Variant switching
 

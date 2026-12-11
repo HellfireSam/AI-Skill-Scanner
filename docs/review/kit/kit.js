@@ -30,6 +30,7 @@
     zoomOut: SVG('<circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5M8 11h6"></path>'),
     fit: SVG('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path>'),
     search: SVG('<circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path>'),
+    info: SVG('<circle cx="12" cy="12" r="8.5"></circle><path d="M12 11v5"></path><path d="M12 7.6v.9"></path>'),
     grip: SVG('<path d="M9 6v12M15 6v12"></path>')
   };
 
@@ -102,7 +103,6 @@
       });
       scope.querySelectorAll("[data-kit-pick]").forEach(function (row) {
         var name = row.getAttribute("data-kit-pick");
-        var previewBody = row.getAttribute("data-preview") || "";
         row.addEventListener("mouseenter", function () { showPreview(row); });
         row.addEventListener("focus", function () { showPreview(row); });
         row.addEventListener("click", function () {
@@ -123,7 +123,7 @@
           var meta = row.getAttribute("data-preview-meta") || "";
           preview.querySelector("[data-kit-preview-title]").textContent = title;
           preview.querySelector("[data-kit-preview-meta]").textContent = meta;
-          preview.querySelector("[data-kit-preview-body]").textContent = previewBody;
+          preview.querySelector("[data-kit-preview-body]").textContent = row.getAttribute("data-preview") || "";
           preview.hidden = false;
         }
       });

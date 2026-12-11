@@ -1,4 +1,4 @@
-# T-R1-273 — Question configuration: three config views with assessment-owned scoring and attempts
+# T-R1-273 — Question configuration: materials, guardrails, system prompts and rubric display
 
 Round-1 review #273, reproposed from the review kit as **one interactive page** instead of the
 frozen static sections. Imported as a **consideration** ticket: it does not enter the rework space
@@ -123,6 +123,159 @@ shipped five-rubric Conversation instrument. It supersedes the rounds above wher
 The data model, publish snapshot and migration consequences are specified in
 [`docs/specs/assessment-owned-scoring-and-attempt-policy.md`](../../../specs/assessment-owned-scoring-and-attempt-policy.md).
 
+## Round 6 scope change (2026-12-11, issuer review) — the configuration surfaces
+
+A large refinement round on the three config views. It supersedes the earlier surfaces where they
+conflict; the ticket scope (the three config views, one Insert control, assessment-owned scoring and
+attempts) is unchanged.
+
+### Materials and identifiers
+
+1. **The Materials section returns** to Question design for Conversation and Single prompt: authored
+   and uploaded files, each with its type, provenance ("Authored in the app" / "Uploaded file"),
+   disclosure and an agent-sharing checkbox. Materials can be reordered by dragging the grip,
+   removed, and added inline. Multiple choice keeps no Materials (no agent, no materials).
+2. **Reserved titles are enforced in the mock.** A Material title cannot be `questionContext`,
+   `problemStatement` or `materials` (reserved template variables), contain braces, or repeat another
+   Material's title; the add form reports the same rule the shipped save path uses. The rule is
+   recorded for implementation in the round-6 spec.
+3. **One canonical identifier set.** The Insert control now emits `{{problemStatement}}` (the shipped
+   `questionContext` name is retired from the picker) and `{{materials}}`. The two question-variable
+   rows read **Problem statement** and **Materials** — no identifier suffix on the row title.
+4. **`{{materials}}` previews its resolved text**: the preview shows each shared Material's extracted
+   text under `--- File: name (mime) ---` headers (and the native-image note for image files), built
+   from the Materials list, not from prose about it. It updates when Materials are added, removed or
+   unshared.
+5. **The preview hints are gone.** The *Scroll for the full material* / *End of material* footer and
+   its fade were removed; the preview body simply scrolls. While the picker preview is open the
+   selected row keeps an `is-active` highlight (also while the reviewer scrolls the preview), so the
+   reviewer can tell which Material the content belongs to.
+
+### Rubric display
+
+6. **The rubric body is the authored criteria**, at full row width, and preserves authored line
+   breaks (`white-space: pre-wrap`). The old truncated preview string and its `82ch` cap are gone; an
+   authored criteria edit is reflected in the row live.
+7. **The Locked indicator is removed.** The five Prompting rubrics remain platform-owned in behaviour
+   (no remove, no add in the group) but carry no `Locked` badge; their guidance-only editor copy is
+   explanatory, not a badge.
+8. **Authored Deliverable rows can be reordered by dragging** the grip (the Prompting rubrics stay in
+   their fixed order).
+9. **Prompting rubric anatomy — three switchable designs** (review bar *Prompting anatomy*):
+   - **A · Labelled blocks (recommended, default).** The fixed criteria sit under a small-caps
+     *Criteria* label; the per-Question guidance is a separate labelled block under a hairline. The
+     cleanest read and the one closest to the shipped rubric language.
+   - **B · Two-column.** On wide screens the criteria take the main column and the guidance becomes a
+     tinted right-hand rail with a dividing rule; stacks on narrow screens. Makes fixed-vs-variable
+     structurally obvious at a glance.
+   - **C · Annotation.** The criteria read as the main paragraph with no label; guidance becomes a
+     left-ruled annotation block labelled in the orange accent, like an examiner's note. The most
+     editorial, least UI-like treatment.
+10. **Drag reorder for the Materials rows and the authored Deliverable rows** is real HTML5 drag with
+    a grab handle, a drop indicator and an opacity change; the list order follows the drop.
+
+### Agent, guardrails, limits
+
+11. **The system prompt is optional on both question types**, behind a *Send a system prompt to the
+    agent (optional)* checkbox. Conversation defaults to on; Single prompt defaults to off with an
+    empty field. Unchecked hides the field and states that the agent runs with its own default
+    behaviour. The Insert control is available whenever the field is on.
+12. **Single prompt gains Guardrails.** It has the same Prompt injection and Relevance check panels
+    as Conversation, including the token-bearing relevance scope, plus the session mechanism: the
+    submitted prompt is checked first; a failed check rejects the submission and keeps the prompt in
+    the editor for the examinee to revise, and nothing reaches the agent until a submission passes.
+13. **Visible helper lines become info hints (`i`)** — hover/focus tooltips using the shipped
+    `FieldInfo` chrome: temperature, both guardrail confidence thresholds, and the Token Efficiency
+    target. The Token Efficiency hint states the formula: score = 100 × target ÷ tokens spent,
+    capped at 100 (at/under target = 100; twice the target = 50). The *target must be less than or
+    equal to the session token limit* line is removed with the visible hint.
+14. **The Import / Export / Archive utilities move out of the Index foot.** Three switchable designs
+    (review bar *Config file*):
+    - **A · Design footer (recommended, default).** A *Configuration file* plate at the end of
+      Question design: Import / Export as secondary buttons, Archive as a quiet danger action.
+    - **B · Page menu.** A *More* disclosure in the page actions holding Import / Export / Archive,
+      keeping the section pages untouched.
+    - **C · Validation rail.** A quiet Import · Export · Archive row under the Save actions in
+      Validation, next to the actions that commit the configuration.
+
+### Explainer copy
+
+15. **The per-config note is product help copy**, now full content width and rewritten for admins:
+    Conversation (multi-turn chat + deliverable; scores deliverable, prompting, tokens), Single
+    prompt (one prompt, guardrail check, agent run, output; scores output, prompt quality, tokens),
+    Multiple choice (deterministic answer key; no agent/materials/weights).
+16. **Review callouts are review-only.** The `kit-note` blocks (e.g. the removed Single prompt "no
+    system prompt" callout) do not ship; they exist to frame the review and are dropped by the
+    implementation ticket. The MCQ rationale/expected-output note remains as a review question.
+
+### Round 6 follow-up (2026-12-11) — Function-free design and agent-created files
+
+17. **The per-Question Function selector is removed.** A Question is not designed for one Function:
+    the same Problem statement, materials, agent, rubric and limits are used to assess every Function
+    the Question is assigned to, and a Question may assess several Functions at once. The Time limit
+    stays (one setting for every Function the Question is used in). Nothing else in the config is
+    Function-scoped; Function membership lives with the Assessment's Examinees, not the Question.
+18. **The Agent can be allowed to create deliverable files.** Agent configuration gains an optional
+    *Files in the deliverable* capability: an enable switch and format choices for **CSV, TXT, MD and
+    XLSX**. Created files are attached to the deliverable and assessed with it, like an uploaded
+    file; turning the capability off means the final reply is the whole deliverable. The control
+    warns when no format is chosen.
+19. **Gap: the session UI is not designed here.** The Question config only declares the capability.
+    The session surfaces still need to tell the examinee that the agent may create files and to show
+    the files it created as part of the deliverable/submission (transcript file cards, a deliverable
+    files list before submit, report listing). That is a **separate session-UI ticket**; this ticket
+    records the gap in its brief and summary so it is not lost.
+20. **Spec:** the capability, the agent tool, the submission/assessor contract and the session-UI
+    consequence are in [`docs/specs/agent-created-deliverable-files.md`](../../../specs/agent-created-deliverable-files.md).
+
+### Backend-shaped consequences (spec)
+
+The identifier rename, the reserved titles, the optional system prompt, the Single prompt guardrail
+mechanism and the `{{materials}}` multi-format contract are recorded in
+[`docs/specs/question-config-v2-variables-and-guardrails.md`](../../../specs/question-config-v2-variables-and-guardrails.md).
+The scoring weights / attempt policy remain in
+[`docs/specs/assessment-owned-scoring-and-attempt-policy.md`](../../../specs/assessment-owned-scoring-and-attempt-policy.md).
+
+## Round 7 scope change (2026-12-11, issuer review) — head, config actions, capability designs
+
+Supersedes the corresponding round-6 items.
+
+1. **Prompting anatomy is locked to A · Labelled blocks.** The B/C variants and the review-bar switch are
+   removed; the criteria sit under the small-caps *Criteria* label and the guidance under its own
+   labelled block. The design is settled for implementation.
+2. **Page head redesigned (three switchable designs).** The old page head had a large empty gap and a
+   wide one-line explainer. The variants are:
+   - **A · Compact (recommended, default)** — breadcrumb, type chip and title, the explainer as a
+     normal-width lede, actions inline; tighter vertical rhythm.
+   - **B · At a glance** — title and lede on the left, a bordered right rail with the actions and an
+     at-a-glance list (Type, Time limit, Functions, Scoring).
+   - **C · Band** — a full-bleed grey band with the type chip, title and actions in one row, and the
+     explainer folded into an *About this question type* disclosure so it no longer sits wide under the title.
+3. **The Index column is grey for the full page height**, not only for its content: a column background
+   runs from the top of the shell to its bottom, while the sticky Index floats above it.
+4. **Config actions are export-only and use a download icon.** Import config is removed from this page —
+   importing configuration belongs on the **New question** page (gap recorded for that page). Three
+   placements are proposed for the export action:
+   - **A · Design footer (recommended, default)** — Export config (download icon) in the Configuration
+     plate at the end of Question design, with Archive / delete.
+   - **B · Page-head icon** — an icon-only export button in the page actions (tooltip “Export configuration”),
+     with Archive / delete staying in the Configuration plate.
+   - **C · Validation rail** — a quiet Export config action under Save / Save & validate, next to the
+     actions that commit the configuration.
+5. **The system prompt is now always visible and optional.** The hidden toggle from round 6 was the wrong
+   read of “optional”: both Conversation and Single prompt now show the System prompt field in Agent
+   configuration with an *optional* marker and a placeholder explaining that an empty field means no system
+   prompt is sent. The field no longer disappears; Single prompt starts empty, Conversation keeps its copy.
+6. **The files capability got three professional designs** (review bar *Files capability*):
+   - **A · Settings row (recommended, default)** — file icon, title + description and an allow control on
+     one row, format chips beneath, quiet summary line.
+   - **B · Definition rows** — a labelled two-column layout (*Files* / *Formats*) matching the rest of the
+     configuration field rows.
+   - **C · Inset tile** — a bordered, tinted panel with the allow control, segmented format chips and the
+     summary inside.
+   The behaviour is unchanged: CSV/TXT/MD/XLSX, created files are part of the deliverable, and the
+   session UI for showing created files remains the round-6 gap for a separate ticket.
+
 ## Round 2 scope change (2026-12-11)
 
 1. **The invented `Partial credit` option is removed.** It was never a product scoring rule. The
@@ -201,26 +354,26 @@ implements the surface).
   `../../../src/assets/captured.css`, `../../../kit/kit.css`, `../../../kit/kit.js` + `KIT.init()`;
   proposal-local CSS and a small local script live in the file. **No kit file, captured file, src
   file, round-1 file or other ticket was touched.**
-- `ticket.json` — title, summary, brief and notes updated; `proposal.screens` now registers
-  `admin-config-conversation`, `admin-config-single` and `admin-config-mcq`; the `question-config-*`
-  node overrides are removed; status unchanged (`consideration`).
+- `ticket.json` — title, summary, brief and notes updated; `proposal.screens` registers
+  `admin-config-conversation`, `admin-config-single` and `admin-config-mcq`; status unchanged
+  (`consideration`).
 - `notes.md` — this file.
-- `proposal/captures/config-index-1440.png` — round-5 evidence: the Index with no *Scoring
-  dimensions* / *Attempt policy* rows; the Conversation config loaded.
-- `proposal/captures/rubric-editor-1440.png` — round-5 evidence: an authored Deliverable field
-  editor — Title, Assessment criteria (with Insert), Scoring rule / Target / Weight and no
-  Question-specific guidance box.
-- `proposal/captures/locked-guidance-1440.png` — round-5 evidence: the five locked Prompting
-  rubrics with their LOCKED marker, a guidance-only editor (with Insert) and the guidance line.
-- `proposal/captures/config-single-1440.png` — round-5 evidence: Single prompt carries its own
-  seeded question and Deliverable (4) / Prompting (4) groups, with no guidance control.
-- `proposal/captures/answer-options-1440.png` — round-4 evidence: the T-R1-263 answer options list
-  in Multiple choice, with the optional Rationale (Optional) field.
-- `proposal/captures/scoring-rule-1440.png` — round-5 evidence: the canonical Scoring rule select
-  with no Partial credit.
-- `proposal/captures/validation-actions-1440.png` — round-3 evidence: the Validation panel with
-  *Save* and *Save & validate* (unchanged in round 5).
-  with no Partial credit.
+- `proposal/captures/config-index-1440.png` — round-7 evidence: compact page head (A), full-height grey
+  Index column, Function-free Question design.
+- `proposal/captures/head-b-1440.png` / `head-c-1440.png` — the at-a-glance and band page-head designs.
+- `proposal/captures/config-actions-a-1440.png`, `config-actions-b-1440.png`, `config-actions-c-1440.png` —
+  the three export-action placements (design footer, page-head icon, Validation rail), Export only.
+- `proposal/captures/files-a-1440.png`, `files-b-1440.png`, `files-c-1440.png` — the three agent
+  file-creation capability designs.
+- `proposal/captures/locked-guidance-1440.png` — the locked labelled-blocks Prompting anatomy.
+- `proposal/captures/system-prompt-single-1440.png` — Single prompt Agent configuration with the
+  always-visible optional system prompt and the files capability.
+- `proposal/captures/materials-1440.png` — the restored Materials section.
+- `proposal/captures/picker-materials-1440.png` — the Insert picker and the resolved `{{materials}}` preview.
+- `proposal/captures/rubric-editor-1440.png`, `scoring-rule-1440.png` — the authored Deliverable editor.
+- `proposal/captures/config-single-1440.png` — Single prompt Guardrails and the submission mechanism.
+- `proposal/captures/answer-options-1440.png` — Multiple choice answer options.
+- `proposal/captures/validation-actions-1440.png` — the Validation panel with the export action in design C.
 
 ## How to review
 
