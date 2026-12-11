@@ -172,18 +172,15 @@
   .t273-scroll-end { display: none; color: var(--faint); }
   .t273-preview.is-scrollable.is-end .t273-scroll-end { display: inline; color: var(--muted); }
 
-  /* --- per-config shell states -------------------------------------- */
+  /* --- per-config shell states --------------------------------------
+     Which sections a config has is decided by the Index node lists in the
+     script; these rules only cover content differences inside a section. */
   .t273-panel[hidden] { display: none !important; }
-  body[data-config="single"] .t273-guardrails,
-  body[data-config="mcq"] .t273-guardrails { display: none; }
+  /* The Single prompt and MCQ configs have no system prompt field. */
   body[data-config="single"] .t273-sysprompt,
   body[data-config="mcq"] .t273-sysprompt { display: none; }
-  body[data-config="single"] .t273-nosys,
-  body[data-config="mcq"] .t273-nosys { display: block; }
   .t273-nosys { display: none; margin: 0; }
-  body[data-config="mcq"] .t273-rubric { display: none; }
-  .t273-answerkey { display: none; }
-  body[data-config="mcq"] .t273-answerkey { display: block; }
+  body[data-config="single"] .t273-nosys { display: block; }
   body[data-config="mcq"] .t273-dims-judged { display: none; }
   .t273-dims-single { display: none; }
   body[data-config="single"] .t273-dims-judged { display: none; }
@@ -191,9 +188,11 @@
   .t273-dims-answerkey { display: none; }
   body[data-config="mcq"] .t273-dims-answerkey { display: block; }
   body[data-config="single"] .t273-group-conversation { display: none; }
-  .t273-ref-prompt { display: none; }
-  body[data-config="single"] .t273-ref-conversation { display: none; }
-  body[data-config="single"] .t273-ref-prompt { display: block; }
+  /* Validation: replay configs carry a certificate; MCQ has an answer key. */
+  .t273-valid-answerkey { display: none; }
+  body[data-config="mcq"] .t273-valid-answerkey { display: block; }
+  body[data-config="mcq"] .t273-valid-replay { display: none; }
+  body[data-config="mcq"] .t273-valid-certificate { display: none; }
 
   /* The rubric card the Scoring tab opens, matching the shipped expanded row. */
   .t273-rubric-card { border: 1px solid var(--line); background: var(--white); }
@@ -221,8 +220,9 @@
 
   /* =====================================================================
      Round 2 — the vertical config panel (the Index shell from T-R1-242).
-     Question / Scoring / Agent / Reference conversation switch in a left
-     panel instead of the shipped horizontal mode strip. Label-only rows.
+     Round 3 — the panel is a two-level index: the page's own sections
+     (Question, Scoring, Agent, Reference, Review) and, under each, the
+     sections it contains. One entry opens one section at a time.
      ===================================================================== */
   :root { --t273-bar: 44px; }
   body.kit-chrome-off { --t273-bar: 0px; }
@@ -234,35 +234,64 @@
     max-height: calc(100vh - var(--t273-bar) - 20px);
     background: var(--grey-50); border-right: 1px solid var(--line);
   }
-  .t273-index .abp-body { overflow-y: auto; }
+  .t273-index .abp-body { flex: 1 1 auto; padding: 20px 10px 16px; overflow-y: auto; }
   .t273-index-link {
     width: 100%; text-align: left; background: transparent;
     font-family: var(--sans); cursor: pointer;
   }
-  .t273-index-link[hidden] { display: none; }
+  .t273-index .abp-link[hidden], .t273-index .abp-group[hidden] { display: none !important; }
   .t273-index-link[aria-selected="true"] {
     background: var(--white); border-color: var(--line-strong);
     color: var(--ink); font-weight: 700;
   }
   .t273-config-main { min-width: 0; padding: 0 28px 56px; }
-  .t273-rail { min-width: 0; padding: 0 0 56px 24px; border-left: 1px solid var(--line); }
+  /* The rail holds the page's Save actions, so it stays in view while the
+     reviewer scrolls a long section. */
+  .t273-rail {
+    position: sticky; top: calc(var(--t273-bar) + 10px); align-self: start;
+    max-height: calc(100vh - var(--t273-bar) - 20px); overflow-y: auto;
+    min-width: 0; padding: 0 0 56px 24px; border-left: 1px solid var(--line);
+  }
 
-  /* The Index — copied from T-R1-242 (label-only rows, no state in the panel) */
-  .t273-index .abp-index-head { padding: 18px 20px 16px; background: var(--white); border-bottom: 1px solid var(--line-strong); }
-  .t273-index .abp-kicker { margin: 0; font-size: 10.5px; font-weight: 700; line-height: 1.4; color: var(--faint); }
-  .t273-index .abp-title { margin: 8px 0 0; font-family: var(--serif); font-size: 18px; font-weight: 400; line-height: 1.2; color: var(--ink); }
-  .t273-index .abp-status { display: flex; align-items: center; gap: 8px; margin-top: 7px; font-size: 12px; line-height: 1.4; color: var(--muted); }
-  .t273-index .abp-status .dot { width: 8px; height: 8px; background: var(--orange); flex: none; }
-  .t273-index .abp-status .dot.is-ready { background: var(--success); }
-  .t273-index .abp-body { flex: 1 1 auto; padding: 12px 10px 20px; }
-  .t273-index .abp-group { display: block; margin: 9px 10px 5px; font-size: 11px; font-weight: 700; line-height: 1.4; color: var(--muted); }
+  /* The Index — label-only rows grouped by the page's own sections. */
+  .t273-index .abp-group {
+    display: block; margin: 13px 10px 4px;
+    font-size: 10px; font-weight: 700; line-height: 1.4;
+    letter-spacing: 0.07em; text-transform: uppercase; color: var(--faint);
+  }
   .t273-index .abp-group:first-child { margin-top: 2px; }
-  .t273-index .abp-link { display: block; padding: 9px 12px; border: 1px solid transparent; font-size: 13.5px; line-height: 1.4; color: var(--text); }
+  .t273-index .abp-link {
+    display: block; padding: 7px 12px 7px 20px;
+    border: 1px solid transparent; font-size: 13px; line-height: 1.4;
+    color: var(--text);
+  }
   .t273-index .abp-link:hover { background: var(--white); border-color: var(--line); color: var(--ink); }
-  .t273-index .abp-index-foot { padding: 12px 20px 16px; border-top: 1px solid var(--line); font-size: 11.5px; line-height: 1.5; color: var(--faint); }
+  .t273-index .abp-index-foot {
+    padding: 12px 16px 16px; border-top: 1px solid var(--line);
+    font-size: 11.5px; line-height: 1.5; color: var(--faint);
+  }
+  .t273-index-foot-note { margin: 0; }
+  .t273-utils { display: flex; flex-wrap: wrap; gap: 1px 12px; margin-top: 9px; }
+  .t273-utils .btn-link { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .t273-utils .btn-link:hover { color: var(--ink); }
+  .t273-utils .btn-link.t273-danger { color: var(--signal); }
+  .t273-utils .btn-link.t273-danger:hover { color: var(--error); }
+  .t273-utils label.btn-link { cursor: pointer; }
+  .t273-utils label.btn-link:focus-within { text-decoration: underline; text-underline-offset: 4px; }
+
+  /* Save actions moved into the Validation panel, beside the certificate. */
+  .t273-save-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .t273-valid-line { margin: 0; font-size: 12px; line-height: 1.55; color: var(--graphite); }
+  .t273-valid-note { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--faint); }
+  .t273-valid-certificate { margin-top: 2px; }
+  /* The replay note names the config's own reference material. */
+  .t273-note-single { display: none; }
+  body[data-config="single"] .t273-note-single { display: block; }
+  body[data-config="single"] .t273-note-conversation { display: none; }
+
   @media (max-width: 1280px) {
     .t273-shell { grid-template-columns: 236px minmax(0, 1fr); }
-    .t273-rail { grid-column: 1 / -1; border-left: 0; padding: 8px 0 48px; }
+    .t273-rail { position: static; max-height: none; overflow: visible; grid-column: 1 / -1; border-left: 0; padding: 8px 0 48px; }
   }
   @media (max-width: 1023px) {
     .t273-wrap { padding-left: 20px; padding-right: 20px; }
@@ -270,7 +299,7 @@
     .t273-index { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line-strong); }
     .t273-index .abp-body { display: flex; align-items: stretch; gap: 4px; overflow-x: auto; padding: 8px 10px; }
     .t273-index .abp-group, .t273-index .abp-index-foot { display: none; }
-    .t273-index .abp-link { display: inline-flex; flex: none; white-space: nowrap; }
+    .t273-index .abp-link { display: inline-flex; flex: none; width: auto; white-space: nowrap; padding: 7px 10px; }
     .t273-config-main { padding: 20px 0 48px; }
   }
 </style>
@@ -345,41 +374,42 @@
 
   <hr class="rule-orange" />
 
-  <!-- ============================================== save bar -->
-  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-plate px-4 py-3">
-    <div class="flex flex-wrap items-center gap-2">
-      <button type="button" class="btn btn-secondary">Save</button>
-      <button type="button" class="btn btn-primary">Save &amp; validate</button>
-      <button type="button" class="btn btn-quiet text-[13px]">Archive / delete</button>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <label class="btn btn-secondary cursor-pointer">Import config<input type="file" accept=".json" class="sr-only" aria-label="Configuration file to import" /></label>
-      <a class="btn btn-secondary" href="#" onclick="return false;">Export config</a>
-    </div>
-  </div>
-
   <!-- ============================ the Index panel: one section at a time -->
   <div class="t273-shell">
     <aside class="t273-index abp-index" aria-label="Question configuration sections">
-      <div class="abp-index-head">
-        <p class="abp-kicker">Question config</p>
-        <h2 class="abp-title abp-title--record" id="t273-index-title">Prioritisation of engineering fixes supported by evidence</h2>
-        <div class="abp-status"><span class="dot is-ready" aria-hidden="true"></span><span id="t273-index-status">Conversation · Ready</span></div>
-      </div>
       <nav class="abp-body" role="tablist" aria-orientation="vertical" aria-label="Configuration sections" id="t273-modestrip">
-        <span class="abp-group">Sections</span>
-        <button type="button" role="tab" id="mode-tab-question" aria-controls="mode-panel-question" aria-selected="true" tabindex="0" class="abp-link t273-index-link" data-t273-tab="question">Question</button>
-        <button type="button" role="tab" id="mode-tab-scoring" aria-controls="mode-panel-scoring" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-tab="scoring">Scoring</button>
-        <button type="button" role="tab" id="mode-tab-agent" aria-controls="mode-panel-agent" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-tab="agent">Agent</button>
-        <button type="button" role="tab" id="mode-tab-reference" aria-controls="mode-panel-reference" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-tab="reference">Reference conversation</button>
+        <span class="abp-group" data-t273-group-label="question">Question</span>
+        <button type="button" role="tab" id="node-tab-question-design" aria-controls="node-panel-question-design" aria-selected="true" tabindex="0" class="abp-link t273-index-link" data-t273-node="question-design" data-t273-group="question">Question design</button>
+        <button type="button" role="tab" id="node-tab-guardrails" aria-controls="node-panel-guardrails" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="guardrails" data-t273-group="question">Guardrails</button>
+        <button type="button" role="tab" id="node-tab-attempt-policy" aria-controls="node-panel-attempt-policy" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="attempt-policy" data-t273-group="question">Attempt policy</button>
+
+        <span class="abp-group" data-t273-group-label="scoring">Scoring</span>
+        <button type="button" role="tab" id="node-tab-scoring-dimensions" aria-controls="node-panel-scoring-dimensions" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="scoring-dimensions" data-t273-group="scoring">Scoring dimensions</button>
+        <button type="button" role="tab" id="node-tab-rubric-fields" aria-controls="node-panel-rubric-fields" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="rubric-fields" data-t273-group="scoring">Rubric fields</button>
+        <button type="button" role="tab" id="node-tab-answer-options" aria-controls="node-panel-answer-options" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="answer-options" data-t273-group="scoring">Answer options</button>
+
+        <span class="abp-group" data-t273-group-label="agent">Agent</span>
+        <button type="button" role="tab" id="node-tab-agent-configuration" aria-controls="node-panel-agent-configuration" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="agent-configuration" data-t273-group="agent">Agent configuration</button>
+        <button type="button" role="tab" id="node-tab-limits" aria-controls="node-panel-limits" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="limits" data-t273-group="agent">Limits</button>
+
+        <span class="abp-group" data-t273-group-label="reference">Reference</span>
+        <button type="button" role="tab" id="node-tab-reference-conversation" aria-controls="node-panel-reference-conversation" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="reference-conversation" data-t273-group="reference">Reference conversation</button>
+        <button type="button" role="tab" id="node-tab-reference-prompt" aria-controls="node-panel-reference-prompt" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="reference-prompt" data-t273-group="reference">Reference Prompt</button>
       </nav>
-      <div class="abp-index-foot">One section at a time. Save &amp; validate stays in the bar above.</div>
+      <div class="abp-index-foot">
+        <p class="t273-index-foot-note">One section at a time. Save &amp; validate lives in Validation.</p>
+        <div class="t273-utils">
+          <label class="btn-link">Import config<input type="file" accept=".json" class="sr-only" aria-label="Configuration file to import" /></label>
+          <a class="btn-link" href="#" onclick="return false;">Export config</a>
+          <button type="button" class="btn-link t273-danger">Archive / delete</button>
+        </div>
+      </div>
     </aside>
     <div class="t273-config-main">
       <div class="min-w-0 space-y-6">
 
-        <!-- ================================= Question tab panel ==== -->
-        <div role="tabpanel" id="mode-panel-question" aria-labelledby="mode-tab-question" tabindex="0" class="space-y-6 t273-panel">
+        <!-- Question · Question design -->
+        <div role="tabpanel" id="node-panel-question-design" aria-labelledby="node-tab-question-design" tabindex="0" class="t273-panel">
 
           <section class="plate">
             <div class="plate-head plate-head-stacked">
@@ -435,8 +465,12 @@ When the final reply is the note you want, use **Submit for evaluation** to fini
               </div>
             </div>
           </section>
+        </div>
 
-          <section class="plate t273-guardrails">
+        <!-- Question · Guardrails -->
+        <div role="tabpanel" id="node-panel-guardrails" aria-labelledby="node-tab-guardrails" tabindex="0" class="t273-panel" hidden>
+
+          <section class="plate">
             <div class="plate-head plate-head-stacked">
               <div class="plate-head-main">
                 <h2 class="section-title">Guardrails</h2>
@@ -484,6 +518,10 @@ Source material: {{Q2 2027 customer feedback export}}; {{Q2 2027 revenue and chu
               </div>
             </div>
           </section>
+        </div>
+
+        <!-- Question · Attempt policy -->
+        <div role="tabpanel" id="node-panel-attempt-policy" aria-labelledby="node-tab-attempt-policy" tabindex="0" class="t273-panel" hidden>
 
           <section class="plate">
             <div class="plate-head">
@@ -511,8 +549,8 @@ Source material: {{Q2 2027 customer feedback export}}; {{Q2 2027 revenue and chu
           </section>
         </div>
 
-        <!-- ================================= Scoring tab panel ===== -->
-        <div role="tabpanel" id="mode-panel-scoring" aria-labelledby="mode-tab-scoring" tabindex="0" class="space-y-6 t273-panel" hidden>
+        <!-- Scoring · Scoring dimensions -->
+        <div role="tabpanel" id="node-panel-scoring-dimensions" aria-labelledby="node-tab-scoring-dimensions" tabindex="0" class="t273-panel" hidden>
 
           <section class="plate">
             <div class="plate-head">
@@ -581,9 +619,12 @@ Source material: {{Q2 2027 customer feedback export}}; {{Q2 2027 revenue and chu
               </div>
             </div>
           </section>
+        </div>
 
-          <!-- The rubric field editor: the two Scoring-tab fields --------- -->
-          <section class="plate t273-rubric">
+        <!-- Scoring · Rubric fields (the two Scoring-tab Insert fields) ---- -->
+        <div role="tabpanel" id="node-panel-rubric-fields" aria-labelledby="node-tab-rubric-fields" tabindex="0" class="t273-panel" hidden>
+
+          <section class="plate">
             <div class="plate-head plate-head-stacked">
               <div class="plate-head-main">
                 <h2 class="section-title">Rubric fields</h2>
@@ -701,9 +742,12 @@ Source material: {{Q2 2027 customer feedback export}}; {{Q2 2027 revenue and chu
               </div>
             </div>
           </section>
+        </div>
 
-          <!-- Multiple choice: the closest field, and the gap ------------- -->
-          <section class="plate t273-answerkey">
+        <!-- Scoring · Answer options (Multiple choice only) ---------------- -->
+        <div role="tabpanel" id="node-panel-answer-options" aria-labelledby="node-tab-answer-options" tabindex="0" class="t273-panel" hidden>
+
+          <section class="plate">
             <div class="plate-head plate-head-inline">
               <div class="plate-head-main">
                 <h2 class="section-title">Answer options</h2>
@@ -757,8 +801,8 @@ Source material: {{Q2 2027 customer feedback export}}; {{Q2 2027 revenue and chu
           </section>
         </div>
 
-        <!-- =================================== Agent tab panel ===== -->
-        <div role="tabpanel" id="mode-panel-agent" aria-labelledby="mode-tab-agent" tabindex="0" class="space-y-6 t273-panel" hidden>
+        <!-- Agent · Agent configuration (holds the system prompt field) ---- -->
+        <div role="tabpanel" id="node-panel-agent-configuration" aria-labelledby="node-tab-agent-configuration" tabindex="0" class="t273-panel" hidden>
 
           <section class="plate">
             <div class="plate-head">
@@ -823,6 +867,10 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
             <span><b>No system prompt in this config.</b> The shipped Single prompt view has no system prompt and no
             Guardrails, so the Insert control lives on the two rubric fields in the Scoring tab.</span>
           </p>
+        </div>
+
+        <!-- Agent · Limits ------------------------------------------------- -->
+        <div role="tabpanel" id="node-panel-limits" aria-labelledby="node-tab-limits" tabindex="0" class="t273-panel" hidden>
 
           <section class="plate">
             <div class="plate-head">
@@ -851,9 +899,9 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
           </section>
         </div>
 
-        <!-- ============================== Reference tab panel ====== -->
-        <div role="tabpanel" id="mode-panel-reference" aria-labelledby="mode-tab-reference" tabindex="0" class="space-y-6 t273-panel" hidden>
-          <section class="plate t273-ref-conversation">
+        <!-- Reference · Reference conversation (Conversation only) --------- -->
+        <div role="tabpanel" id="node-panel-reference-conversation" aria-labelledby="node-tab-reference-conversation" tabindex="0" class="t273-panel" hidden>
+          <section class="plate">
             <div class="plate-head">
               <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
                 <div>
@@ -884,8 +932,12 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
               </div>
             </div>
           </section>
+        </div>
 
-          <section class="plate t273-ref-prompt">
+        <!-- Reference · Reference Prompt (Single prompt only) ---------------- -->
+        <div role="tabpanel" id="node-panel-reference-prompt" aria-labelledby="node-tab-reference-prompt" tabindex="0" class="t273-panel" hidden>
+
+          <section class="plate">
             <div class="plate-head">
               <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
                 <div>
@@ -917,12 +969,17 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
             <span class="status status-ready" title="Ready — last validated 10 Dec, 02:06.">Ready</span>
           </div>
           <div class="plate-body space-y-3">
-            <p class="text-[12px] leading-relaxed text-graphite">Ready — last validated 10 Dec, 02:06.</p>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" class="btn btn-secondary btn-sm">Run validation</button>
+            <p class="t273-valid-line t273-valid-replay">Ready — last validated 10 Dec, 02:06.</p>
+            <p class="t273-valid-line t273-valid-answerkey">Ready — deterministic answer key.</p>
+            <div class="t273-save-actions">
+              <button type="button" class="btn btn-secondary">Save</button>
+              <button type="button" class="btn btn-primary">Save &amp; validate</button>
             </div>
+            <p class="t273-valid-note t273-valid-replay t273-note-conversation">Save &amp; validate stores the configuration, then replays the reference conversation against the rubric. Save stores it without running Validation.</p>
+            <p class="t273-valid-note t273-valid-replay t273-note-single">Save &amp; validate stores the configuration, then replays the Reference Prompt against the rubric. Save stores it without running Validation.</p>
+            <p class="t273-valid-note t273-valid-answerkey">Save &amp; validate stores the configuration and checks the answer key. Answer-key questions do not run a replay pipeline.</p>
           </div>
-          <div class="border-t border-rule">
+          <div class="border-t border-rule t273-valid-certificate">
             <div class="rail-result-head">
               <span class="text-[13px] font-bold text-ink">Result</span>
               <span class="status status-ready">Executed</span>
@@ -1025,9 +1082,9 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
   "use strict";
 
   /* ---------------------------------------------------------------------
-     Config → page head copy. The three shipped configuration views, with
-     the words the captures carry. Only the head, the mode strip and the
-     applicable panels change; the shell frame is the shipped one.
+     The three shipped configuration views. Round 3: the Index is a
+     two-level list — a page section (Question, Scoring, Agent, Reference)
+     and the sections inside it — and one entry opens one section.
      ------------------------------------------------------------------- */
   var CONFIG = {
     conversation: {
@@ -1035,34 +1092,32 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       helper: "Conversation",
       reports: "5",
       note: "<b>Conversation.</b> The one Insert control sits above three fields in this config: the Guardrails relevance scope (Question), Assessment criteria and Question-specific guidance (Scoring), and the system prompt (Agent). There is no permanent chip row anywhere.",
-      defaultTab: "question",
-      controlTabs: ["question", "scoring", "agent"],
-      tabs: [["question", "Question"], ["scoring", "Scoring"], ["agent", "Agent"], ["reference", "Reference conversation"]]
+      landing: "question-design",
+      nodes: ["question-design", "guardrails", "attempt-policy", "scoring-dimensions", "rubric-fields", "agent-configuration", "limits", "reference-conversation"]
     },
     single: {
       title: "Vendor invoice discrepancy audit",
       helper: "Single prompt",
       reports: "45",
       note: "<b>Single prompt.</b> The same control sits on the two rubric fields in the Scoring tab. The shipped Single prompt view has no Guardrails scope and no system prompt, so those two panels carry none.",
-      defaultTab: "question",
-      controlTabs: ["scoring"],
-      tabs: [["question", "Question"], ["scoring", "Scoring"], ["agent", "Agent"], ["reference", "Reference Prompt"]]
+      landing: "rubric-fields",
+      nodes: ["question-design", "attempt-policy", "scoring-dimensions", "rubric-fields", "agent-configuration", "limits", "reference-prompt"]
     },
     mcq: {
       title: "JSON incident extraction prompt",
       helper: "Multiple choice · single-select",
       reports: "19",
       note: "<b>Multiple choice.</b> The answer key replaces the rubric and nothing else is assessor-authored, so <span class=\"t273-gap\">no Insert control appears here</span> rather than a field being invented for it.",
-      defaultTab: "scoring",
-      controlTabs: [],
-      tabs: [["question", "Question"], ["scoring", "Scoring"]]
+      landing: "answer-options",
+      nodes: ["question-design", "attempt-policy", "scoring-dimensions", "answer-options"]
     }
   };
 
   var body = document.body;
   var fields = Array.prototype.slice.call(document.querySelectorAll(".t273-field-tools"));
   var strip = document.getElementById("t273-modestrip");
-  var stripButtons = Array.prototype.slice.call(strip.querySelectorAll("[data-t273-tab]"));
+  var nodeButtons = Array.prototype.slice.call(strip.querySelectorAll("[data-t273-node]"));
+  var groupLabels = Array.prototype.slice.call(strip.querySelectorAll("[data-t273-group-label]"));
 
   /* 1 — clone the one picker into every Insert toolbar (before KIT.init, so
          the kit hydrates the icons and binds both the toggles and the rows). */
@@ -1188,27 +1243,31 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
     if (closed) event.preventDefault();
   });
 
-  /* 4 — the vertical Index panel, wired in one page. */
-  function activateTab(id) {
-    stripButtons.forEach(function (button) {
-      var selected = button.getAttribute("data-t273-tab") === id;
+  /* 4 — the two-level Index: one section open at a time. */
+  function activateNode(id) {
+    nodeButtons.forEach(function (button) {
+      var selected = button.getAttribute("data-t273-node") === id;
       button.setAttribute("aria-selected", String(selected));
       button.setAttribute("tabindex", selected ? "0" : "-1");
-      var panel = document.getElementById("mode-panel-" + button.getAttribute("data-t273-tab"));
+      var panel = document.getElementById("node-panel-" + button.getAttribute("data-t273-node"));
       if (panel) panel.hidden = !selected;
     });
   }
 
-  stripButtons.forEach(function (button) {
+  function visibleNodeButtons() {
+    return nodeButtons.filter(function (button) { return !button.hidden; });
+  }
+
+  nodeButtons.forEach(function (button) {
     button.addEventListener("click", function () {
-      activateTab(button.getAttribute("data-t273-tab"));
+      activateNode(button.getAttribute("data-t273-node"));
     });
     button.addEventListener("keydown", function (event) {
-      var visible = stripButtons.filter(function (candidate) { return !candidate.hidden; });
+      var visible = visibleNodeButtons();
       if (event.key === "Home" || event.key === "End") {
         event.preventDefault();
         var edge = visible[event.key === "Home" ? 0 : visible.length - 1];
-        if (edge) { edge.focus(); activateTab(edge.getAttribute("data-t273-tab")); }
+        if (edge) { edge.focus(); activateNode(edge.getAttribute("data-t273-node")); }
         return;
       }
       var step = (event.key === "ArrowDown" || event.key === "ArrowRight") ? 1
@@ -1218,50 +1277,47 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       var index = visible.indexOf(button);
       var next = visible[(index + step + visible.length) % visible.length];
       next.focus();
-      activateTab(next.getAttribute("data-t273-tab"));
+      activateNode(next.getAttribute("data-t273-node"));
     });
   });
 
-  /* 5 — config switcher: one shell, three shipped views. */
+  /* 5 — config switcher: one shell, three shipped views. Each view lists only
+         the sections it has and opens on the section that carries its control. */
   function applyConfig(value, isInit) {
     var config = CONFIG[value] || CONFIG.conversation;
     document.getElementById("t273-page-title").textContent = config.title;
     document.getElementById("t273-page-helper").textContent = config.helper;
     document.getElementById("t273-reports").textContent = "Reports (" + config.reports + ")";
     document.getElementById("t273-config-note").innerHTML = config.note;
-    var indexTitle = document.getElementById("t273-index-title");
-    if (indexTitle) indexTitle.textContent = config.title;
-    var indexStatus = document.getElementById("t273-index-status");
-    if (indexStatus) indexStatus.textContent = config.helper + " · Ready";
+
+    var wanted = {};
+    config.nodes.forEach(function (node) { wanted[node] = true; });
 
     var current = null;
-    stripButtons.forEach(function (button) {
-      if (button.getAttribute("aria-selected") === "true") current = button.getAttribute("data-t273-tab");
+    nodeButtons.forEach(function (button) {
+      if (button.getAttribute("aria-selected") === "true") current = button.getAttribute("data-t273-node");
+      var show = Boolean(wanted[button.getAttribute("data-t273-node")]);
+      button.hidden = !show;
+      if (!show) button.setAttribute("aria-selected", "false");
     });
-    stripButtons.forEach(function (button) { button.hidden = true; });
-    config.tabs.forEach(function (pair) {
-      var button = stripButtons.filter(function (candidate) {
-        return candidate.getAttribute("data-t273-tab") === pair[0];
-      })[0];
-      if (!button) return;
-      button.hidden = false;
-      button.textContent = pair[1];
+
+    groupLabels.forEach(function (label) {
+      var group = label.getAttribute("data-t273-group-label");
+      var any = nodeButtons.some(function (button) {
+        return !button.hidden && button.getAttribute("data-t273-group") === group;
+      });
+      label.hidden = !any;
     });
-    var stillThere = config.tabs.some(function (pair) { return pair[0] === current; });
-    /* Land on a tab that actually carries the control, so switching config never
-       shows an empty-looking panel: Single prompt opens Scoring, Multiple choice
-       opens the answer key where the gap is called out. */
+
     var target;
     if (isInit) {
-      target = config.controlTabs[0] || config.defaultTab;
-    } else if (config.controlTabs.length === 0) {
-      target = stillThere ? current : config.defaultTab;
-    } else if (stillThere && config.controlTabs.indexOf(current) !== -1) {
+      target = config.landing;
+    } else if (current && wanted[current]) {
       target = current;
     } else {
-      target = config.controlTabs[0];
+      target = config.landing;
     }
-    activateTab(target);
+    activateNode(target);
   }
 
   document.querySelectorAll('[data-kit-set^="config:"]').forEach(function (button) {
@@ -1274,15 +1330,33 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
 
   /* 6 — kit first (it applies ?config= and ?sharing=), then sync the shell. */
   KIT.init();
+
+  /* The review bar wraps at some widths; keep the sticky Index and Validation
+     panel clear of it by measuring the bar instead of assuming its height. */
+  function syncBar() {
+    var bar = document.querySelector(".kit-rb");
+    var height = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().height : 0;
+    document.documentElement.style.setProperty("--t273-bar", height + "px");
+  }
+  syncBar();
+  window.addEventListener("resize", syncBar);
+
   applyConfig(body.getAttribute("data-config") || "conversation", true);
 
-  /* Deep links: ?tab=scoring opens the Scoring panel directly. */
-  var requestedTab = new URLSearchParams(window.location.search).get("tab");
-  if (requestedTab) {
-    var button = stripButtons.filter(function (candidate) {
-      return candidate.getAttribute("data-t273-tab") === requestedTab;
+  /* Deep links: ?node=guardrails opens that section; ?tab=scoring keeps the
+     round-2 links working by opening the first section of that group. */
+  var requestedNode = new URLSearchParams(window.location.search).get("node");
+  var requestedGroup = new URLSearchParams(window.location.search).get("tab");
+  if (requestedNode) {
+    var button = nodeButtons.filter(function (candidate) {
+      return candidate.getAttribute("data-t273-node") === requestedNode;
     })[0];
-    if (button && !button.hidden) activateTab(requestedTab);
+    if (button && !button.hidden) activateNode(requestedNode);
+  } else if (requestedGroup) {
+    var first = nodeButtons.filter(function (candidate) {
+      return !candidate.hidden && candidate.getAttribute("data-t273-group") === requestedGroup;
+    })[0];
+    if (first) activateNode(first.getAttribute("data-t273-node"));
   }
 })();
 </script>
