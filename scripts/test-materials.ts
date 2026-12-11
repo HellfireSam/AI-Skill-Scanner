@@ -26,7 +26,6 @@
  *
  * Run with: npm run test:materials
  */
-
 import fs from "node:fs";
 import path from "node:path";
 import { closeDb, getDb } from "../src/lib/db/client";
@@ -99,33 +98,14 @@ import {
 } from "../src/lib/repository";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { DEFAULT_WEIGHTS, type MaterialItem, type QuestionConfigurationDocument, type QuestionRecord } from "../src/lib/types";
-import { prepareTestDatabase, withEnv, withEnvAsync } from "./test-helpers";
 import { sha256Bytes } from "../src/lib/hash";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { questionAssets } from "../src/lib/db/schema";
 import { createQuestionAssetDownloadUrl } from "../src/lib/artifact-url";
+import { suite, assert, equal, database, withEnv, withEnvAsync } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("materials", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 const BASE = "http://127.0.0.1:3100";
 const EVIL_ORIGIN = "https://evil.example";
@@ -1472,7 +1452,7 @@ async function main(): Promise<void> {
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
   process.env.ARTIFACT_URL_SECRET = "materials-test-signing-secret";
   delete process.env.FILE_CAPABILITIES_ENABLED;
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Test database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
@@ -1494,13 +1474,7 @@ async function main(): Promise<void> {
   // starts it before the transaction); drain it or the suite's process never exits.
   await closeQueueClient().catch(() => undefined);
   await closeDb();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch(async (error) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-  await closeQueueClient().catch(() => undefined);
-  await closeDb().catch(() => undefined);
-  process.exit(1);
+await main();
 });

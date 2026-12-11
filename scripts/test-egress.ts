@@ -33,7 +33,6 @@
  *
  * Run with: npm run test:egress
  */
-
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -86,7 +85,6 @@ import { getQuestionByKey, listEmployees, listUsageRecords, updateQuestion } fro
 import { ConfigurationSaveError, saveQuestionConfiguration } from "../src/lib/configuration-service";
 import { buildCostReport } from "../src/lib/cost-report";
 import { initialTranscriptState, reduceTranscript } from "../src/lib/conversation-transcript";
-import { prepareTestDatabase, withEnvAsync } from "./test-helpers";
 import type { EgressPolicy, GuardrailPolicy, ScreeningCategoryConfidence, ScreeningPolicy } from "../src/lib/types";
 import {
   SkillInvocationError,
@@ -100,28 +98,10 @@ import {
 } from "../src/lib/skills";
 import type { SkillPackage, SkillToolContext } from "../src/lib/skills";
 import { webResearchSkill } from "../src/lib/skills/web-research";
+import { suite, assert, equal, database, withEnvAsync } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("egress", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 async function throwsEgress(
   run: () => Promise<unknown>,
@@ -1652,7 +1632,7 @@ async function databaseTests(): Promise<void> {
   let demoOrganizationId = 0;
   try {
     await withEnvAsync(env, async () => {
-      const { databaseName, summary } = await prepareTestDatabase("full");
+      const { databaseName, summary } = await database("full");
       console.log(`Test database "${databaseName}"`);
       const organizationId = summary.organization.id;
       demoOrganizationId = organizationId;
@@ -2338,11 +2318,7 @@ async function main(): Promise<void> {
   await configTests();
   await skillTests();
   await databaseTests();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
+await main();
 });

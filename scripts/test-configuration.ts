@@ -25,7 +25,6 @@
  *
  * Run with: npm run test:configuration
  */
-
 import { closeDb } from "../src/lib/db/client";
 import { GET as workbenchGetRoute, PUT as workbenchPutRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
 import { GET as exportConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/export/route";
@@ -109,29 +108,10 @@ import type {
 } from "../src/lib/types";
 import { DEFAULT_CAPABILITIES, type RubricField } from "../src/lib/types";
 import { desc, eq } from "drizzle-orm";
-import { prepareTestDatabase } from "./test-helpers";
+import { suite, assert, equal, database } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("configuration", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 const BASE = "http://127.0.0.1:3100";
 
@@ -2003,7 +1983,7 @@ async function main(): Promise<void> {
   console.log("Database-backed question configuration test (ticket #27, Phase 3)\n");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
   testTemplateContract();
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Test database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
@@ -2018,12 +1998,7 @@ async function main(): Promise<void> {
   await testConstantConversationDefault();
   await testReferenceConversationAuthoring(organizationId, admin);
   await closeDb();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch(async (error) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-  await closeDb().catch(() => undefined);
-  process.exit(1);
+await main();
 });

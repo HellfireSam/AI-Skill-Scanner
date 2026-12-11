@@ -27,7 +27,6 @@
  *
  * Run with: npm run test:conversation
  */
-
 import { closeDb, getDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
 import type { JudgeDispatcher } from "../src/lib/engine/ports";
@@ -74,7 +73,6 @@ import { checkReadiness } from "../src/lib/readiness";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { evaluateConversationGoldenScript } from "../src/lib/conversation-validation";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { prepareTestDatabase } from "./test-helpers";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -82,37 +80,10 @@ import { renderHarnessSystemPrompt } from "../src/lib/harness";
 import type { ConversationJudgeRequest } from "../src/lib/judge";
 import { requestKey } from "../src/lib/provider";
 import type { FixtureBundle } from "../src/lib/provider";
+import { suite, assert, equal, database, makeClock } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("conversation", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
-
-function makeClock(startIso: string) {
-  let current = new Date(startIso).getTime();
-  return {
-    clock: (): string => new Date(current).toISOString(),
-    advance(ms: number): void {
-      current += ms;
-    },
-  };
-}
 
 async function expectEngineError(
   code: SessionEngineError["code"],
@@ -304,7 +275,7 @@ function installConversationProviderFixture(args: {
 }
 
 async function main(): Promise<void> {
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Conversation engine test against database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
   const adminIdentity = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
@@ -1453,8 +1424,6 @@ async function main(): Promise<void> {
   // The HTTP finish route uses the producer-side queue client for the same-
   // transaction enqueue; drain it so the process can exit.
   await closeQueueClient();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
 async function createFunction(organizationId: number, slug: string): Promise<number> {
@@ -1465,11 +1434,5 @@ async function createFunction(organizationId: number, slug: string): Promise<num
   return row.id;
 }
 
-main()
-  .catch((error) => {
-    console.error(`\n✗ ${error instanceof Error ? error.stack ?? error.message : error}`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeDb();
-  });
+await main();
+});

@@ -26,7 +26,6 @@
  *
  * Run with: npm run test:session-report
  */
-
 import { closeDb, getDb } from "../src/lib/db/client";
 import { attempts } from "../src/lib/db/schema";
 import { eq } from "drizzle-orm";
@@ -63,38 +62,10 @@ import {
 import { saveQuestionConfiguration } from "../src/lib/configuration-service";
 import { ATTEMPT_AGGREGATION_LABELS, type QuestionRecord } from "../src/lib/types";
 import type { AuthIdentity } from "../src/lib/auth/identity";
-import { prepareTestDatabase } from "./test-helpers";
+import { suite, assert, equal, database, makeClock } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("session-report", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
-
-function makeClock(startIso: string) {
-  let current = new Date(startIso).getTime();
-  return {
-    clock: (): string => new Date(current).toISOString(),
-    advance(ms: number): void {
-      current += ms;
-    },
-  };
-}
 
 function fakeRunner(
   reply: (turnIndex: number) => string,
@@ -135,7 +106,7 @@ function identity(role: "admin" | "employee", organizationId: number, employeeId
 
 async function main(): Promise<void> {
   console.log("Session report read model test");
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Test database "${databaseName}"\n`);
   process.env.ARTIFACT_URL_SECRET = "evidence-suite-artifact-secret";
   const organizationId = summary.organization.id;
@@ -957,17 +928,5 @@ async function main(): Promise<void> {
   );
 }
 
-main()
-  .then(async () => {
-    await closeDb();
-    console.log(`\n${passed} passed, ${failed} failed`);
-    if (failed > 0) process.exitCode = 1;
-  })
-  .catch(async (error) => {
-    console.error(error);
-    await closeDb();
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeQueueClient().catch(() => undefined);
-  });
+await main();
+});

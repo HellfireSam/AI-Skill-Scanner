@@ -86,7 +86,7 @@ export function throws(run: () => unknown, message: string, check?: (error: unkn
 
 /** Asserts an async function rejects; `check` narrows the expected error. */
 export async function rejects(
-  run: () => Promise<unknown>,
+  run: () => unknown | Promise<unknown>,
   message: string,
   check?: (error: unknown) => boolean,
 ): Promise<unknown> {

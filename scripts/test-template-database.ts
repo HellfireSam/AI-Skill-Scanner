@@ -17,7 +17,6 @@
  *
  * Run with: npm run test:template-db
  */
-
 import fs from "node:fs";
 import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
@@ -30,28 +29,10 @@ import {
   templateObjectStoreDir,
 } from "./test-db-template";
 import type { SeedProfile } from "./test-db-template";
+import { suite, assert, equal } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("template-db", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 function withDatabaseUrl<T>(databaseUrl: string, run: () => T): T {
   const previous = process.env.TEST_DATABASE_URL;
@@ -147,12 +128,7 @@ async function main(): Promise<void> {
   testResolver();
   testIdentity();
   await testClone();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch(async (error) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-  await closeDb().catch(() => undefined);
-  process.exitCode = 1;
+await main();
 });

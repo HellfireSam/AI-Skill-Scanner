@@ -24,7 +24,6 @@
  *
  * Run with: npm run test:conversation-assessment
  */
-
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -51,37 +50,46 @@ import { closeDb } from "../src/lib/db/client";
 import { prepareConversationJudgePayload } from "../src/lib/judge/conversation-payload";
 import { buildPlatformRecord } from "../src/lib/platform-record";
 import type { QuestionRecord } from "../src/lib/types";
+import { and, eq } from "drizzle-orm";
+import { getDb } from "../src/lib/db/client";
+import { usageRecords } from "../src/lib/db/schema";
+import {
+  applyJudgeFailure,
+  applyJudgeOutcome,
+  beginJudging,
+  finishSession,
+  getSession,
+  getSessionEvents,
+  getSessionProjectionSnapshot,
+  rebuildSessionProjections,
+  startSession,
+  submitTurn,
+  sweepStaleJudging,
+  type JudgeDispatcher,
+} from "../src/lib/engine";
+import { conversationJudgeUsageModelId } from "../src/lib/cost";
+import { getLatestValidation, getQuestionByKey, listEmployees } from "../src/lib/repository";
+import { saveQuestionConfiguration } from "../src/lib/configuration-service";
+import { getSessionReport } from "../src/lib/engine";
+import { buildDashboard } from "../src/lib/analytics";
+import { loadConversationAssessmentFixtures, loadConversationReplays, type ConversationReplayFixture } from "../src/lib/fixtures";
+import { recordedConversationJudgeRun } from "../src/lib/fixture-replay";
+import { evaluateQuestionPipeline, type ValidationRunOptions } from "../src/lib/validation";
+import { checkReadiness } from "../src/lib/readiness";
+import { conversationJudgeIdentity } from "../src/lib/question-configuration";
+import type { ConversationAgentRunner } from "../src/lib/engine";
+import {
+  calibrationDecision,
+  cohensKappa,
+  fieldAgreementAcrossPasses,
+  KAPPA_THRESHOLD,
+  worksheetCsv,
+} from "../src/lib/calibration";
+import { prepareTestDatabase } from "./test-helpers";
+import { suite, assert, equal, database, rejects } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("conversation-assessment", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
-
-async function rejects(fn: () => unknown | Promise<unknown>, message: string): Promise<void> {
-  try {
-    await fn();
-    assert(false, message);
-  } catch {
-    assert(true, message);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // The committed fixture
@@ -1395,55 +1403,13 @@ async function main(): Promise<void> {
   testCalibrationArithmetic();
   await partB();
   await closeDb();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch((error) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-  process.exit(1);
-});
 
 // ---------------------------------------------------------------------------
 // Part B: the engine scoring path (real Postgres, offline)
 // ---------------------------------------------------------------------------
 
-import { and, eq } from "drizzle-orm";
-import { getDb } from "../src/lib/db/client";
-import { usageRecords } from "../src/lib/db/schema";
-import {
-  applyJudgeFailure,
-  applyJudgeOutcome,
-  beginJudging,
-  finishSession,
-  getSession,
-  getSessionEvents,
-  getSessionProjectionSnapshot,
-  rebuildSessionProjections,
-  startSession,
-  submitTurn,
-  sweepStaleJudging,
-  type JudgeDispatcher,
-} from "../src/lib/engine";
-import { conversationJudgeUsageModelId } from "../src/lib/cost";
-import { getLatestValidation, getQuestionByKey, listEmployees } from "../src/lib/repository";
-import { saveQuestionConfiguration } from "../src/lib/configuration-service";
-import { getSessionReport } from "../src/lib/engine";
-import { buildDashboard } from "../src/lib/analytics";
-import { loadConversationAssessmentFixtures, loadConversationReplays, type ConversationReplayFixture } from "../src/lib/fixtures";
-import { recordedConversationJudgeRun } from "../src/lib/fixture-replay";
-import { evaluateQuestionPipeline, type ValidationRunOptions } from "../src/lib/validation";
-import { checkReadiness } from "../src/lib/readiness";
-import { conversationJudgeIdentity } from "../src/lib/question-configuration";
-import type { ConversationAgentRunner } from "../src/lib/engine";
-import {
-  calibrationDecision,
-  cohensKappa,
-  fieldAgreementAcrossPasses,
-  KAPPA_THRESHOLD,
-  worksheetCsv,
-} from "../src/lib/calibration";
-import { prepareTestDatabase } from "./test-helpers";
 
 function scriptedClock(start: number): { clock: () => string; advance: (ms: number) => void } {
   let current = start;
@@ -2032,7 +1998,7 @@ function testCalibrationArithmetic(): void {
 
 async function partB(): Promise<void> {
   console.log("\nConversation scoring path (real Postgres)");
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Assessment test against database "${databaseName}"`);
   const organizationId = summary.organization.id;
   const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
@@ -2468,3 +2434,6 @@ async function partB(): Promise<void> {
   );
 }
 
+
+await main();
+});
