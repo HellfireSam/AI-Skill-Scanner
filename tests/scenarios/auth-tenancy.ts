@@ -17,27 +17,27 @@
  * The database is reset with `DROP SCHEMA public CASCADE`, so the target database
  * name must end in `_test`. No provider key, network or Python is needed.
  *
- * Run with: npm run test:auth
+ * Called by the security suite (the standalone test:auth suite was consolidated into it).
  */
 
 import { eq } from "drizzle-orm";
-import { assert, database, jsonBody, request, sessionCookie, suite } from "../tests/harness/index";
-import { getDb } from "../src/lib/db/client";
-import { functions, organizations } from "../src/lib/db/schema";
-import { GET as sessionRoute } from "../src/app/api/session/route";
-import { POST as createQuestionRoute } from "../src/app/api/questions/route";
-import { DELETE as deleteQuestionRoute, PATCH as patchQuestionRoute } from "../src/app/api/questions/[key]/route";
-import { POST as createEmployeeRoute } from "../src/app/api/admin/employees/route";
-import { POST as exchangeInviteRoute } from "../src/app/api/invite/[token]/route";
-import { POST as validateRoute } from "../src/app/api/questions/[key]/validate/route";
-import { GET as healthRoute } from "../src/app/api/health/route";
-import { authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
-import { createSessionCookie, getSessionFromRequest } from "../src/lib/auth/session";
-import { sessionCookieName } from "../src/lib/db/config";
-import { defaultPromptFields, defaultWeights } from "../src/lib/question-config";
-import { createQuestion } from "../src/lib/repository";
-import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
+import { assert, jsonBody, request, sessionCookie } from "../harness/index";
+import { getDb } from "../../src/lib/db/client";
+import { functions, organizations } from "../../src/lib/db/schema";
+import { GET as sessionRoute } from "../../src/app/api/session/route";
+import { POST as createQuestionRoute } from "../../src/app/api/questions/route";
+import { DELETE as deleteQuestionRoute, PATCH as patchQuestionRoute } from "../../src/app/api/questions/[key]/route";
+import { POST as createEmployeeRoute } from "../../src/app/api/admin/employees/route";
+import { POST as exchangeInviteRoute } from "../../src/app/api/invite/[token]/route";
+import { POST as validateRoute } from "../../src/app/api/questions/[key]/validate/route";
+import { GET as healthRoute } from "../../src/app/api/health/route";
+import { authenticateUser, type AuthIdentity } from "../../src/lib/auth/identity";
+import { createSessionCookie, getSessionFromRequest } from "../../src/lib/auth/session";
+import { sessionCookieName } from "../../src/lib/db/config";
+import { defaultPromptFields, defaultWeights } from "../../src/lib/question-config";
+import { createQuestion } from "../../src/lib/repository";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../../src/lib/seed";
+import { DEMO_ORGANIZATION_SLUG } from "../../src/lib/tenancy";
 
 /** The route-handler adapters treat the path as cosmetic; every call targets one handler. */
 function jsonRequest(cookie: string | null, payload: unknown): Request {
@@ -58,10 +58,14 @@ function questionBody(functionId: number, title: string): Record<string, unknown
   };
 }
 
-async function main(): Promise<void> {
-  const { databaseName, summary } = await database("full");
-  console.log(`Auth seam test against database "${databaseName}"\n`);
-  const organizationId = summary.organization.id;
+/**
+ * Auth and tenancy at the HTTP seam (formerly the standalone `test:auth` suite).
+ *
+ * Runs on the caller's already-seeded database — the security suite owns the
+ * lease and calls this after its own scenario, so one seed covers both — and
+ * keeps every assertion the standalone suite made.
+ */
+export async function runAuthTenancyScenario(organizationId: number): Promise<void> {
 
   console.log("seeded credentials and session cookie");
   const adminIdentity = await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD);
@@ -298,4 +302,3 @@ async function otherTenantFunction(organizationId: number): Promise<number> {
   return fn.id;
 }
 
-suite("auth", main);

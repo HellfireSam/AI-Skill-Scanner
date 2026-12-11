@@ -64,6 +64,7 @@ import { createQuestion, getQuestionByKey, listFunctions } from "../src/lib/repo
 import { defaultWeights } from "../src/lib/question-config";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { suite, assert, equal, database } from "../tests/harness/index";
+import { runAuthTenancyScenario } from "../tests/scenarios/auth-tenancy";
 
 suite("security", async () => {
 
@@ -857,6 +858,8 @@ async function main(): Promise<void> {
   process.env.RATE_LIMIT_MUTATIONS_PER_MINUTE = "10000";
   resetRateLimitBuckets();
 
+  console.log("\nAuth and tenancy at the HTTP seam");
+  await runAuthTenancyScenario(organizationId);
 }
 
 async function createOtherTenant(): Promise<number> {

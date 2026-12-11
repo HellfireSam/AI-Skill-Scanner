@@ -7,9 +7,9 @@ This repository runs the Session Engine; the legacy single-turn path is deleted 
 | Gate | What it proves | Status |
 |---|---|---|
 | **G1 — unit baseline** | `test:scoring`, `test:questions`, `test:scoring-editor`, `test:rubric-display` and `test:split-pane` pass unchanged. `test:scoring-editor` also pins the Scoring-tab ruler/library, the rubric group counts, the new-Question Temperature default, the title-identifier chips and the Scoring-tab criteria warning, and the two-token-number Limits form helpers (#144/#183, #210, #212, #215/#216); `test:rubric-display` pins the Scoring rule words and the Related course map. | Built; runs in CI |
-| **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine-parity` replays all 12 Attempt fixtures and both Validation fixtures through the engine |
-| **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Single prompt and Conversation** (`test:engine`, `test:engine-parity`, `test:conversation`) |
-| **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/report/admin route; `test:auth` covers login, invites and route-level tenancy |
+| **G2 — fixture parity** | The legacy oracle is frozen, and the engine reproduces it byte-for-byte. | **Built** — frozen oracle + Multiple Choice cases, and `test:engine` replays all 12 Attempt fixtures and both Validation fixtures through the engine (the replay is its first scenario) |
+| **G3 — rebuildability** | Projections can be dropped and rebuilt from the Event log to identical state. | **Built for Multiple Choice, judged Single prompt and Conversation** (`test:engine`, `test:conversation`) |
+| **G4 — isolation** | HTTP tests prove Organization scoping, roles, CSRF and rate limits. | **Built** — `test:security` proves CSRF, per-user rate limiting, authentication, roles, ownership and cross-tenant 404s on every session/upload/report/admin route, and covers login, invites and route-level tenancy (the former `test:auth` suite was consolidated into it) |
 | **G5 — end-to-end** | Playwright journey over the compose stack in fixture mode, seeded with the **pilot** profile: admin preview, Ready-drop/restore, and the retained Conversation taken by an employee from streamed replies through the top-bar Submit directly to its Session report (Scoring default, no Overview). | **Built** — `test:e2e` journey plus the `test:acceptance-fixtures` contract; runs as its own CI job (retargeted to the refreshed UI by #186) |
 | **G6 — no legacy path** | The legacy route, interactive runner, protocol v1, SQLite and local-disk artifacts stay deleted; a guard runs before every build. | **Built** — `test:legacy` + `prebuild` guard (#15); extended to fail if a process spawn/sandbox appears in the file/Tool path (#33) |
 | **G7 — file pipeline** | Disclosed Materials and Question Assets (text, documents, PNG/JPEG images), signed downloads, Ready invalidation/vision gating and Session pinning; Files In/Images In Turn inputs; forwarded image Materials; Files Out; seed/fixture compatibility. | **Built** — `test:materials` (#34/#43/#44), `test:files` (#35/#45) and `test:tools` (#33) |
@@ -26,7 +26,7 @@ Every non-e2e suite is a scenario under one harness (`tests/harness`: assertions
 | Command | Lane | What it runs |
 |---|---|---|
 | `npm test` | fast | every pure suite under `node:test` — no database, network, Python or subprocess (about 6 s with four workers on the development host) |
-| `npm run test:integration` | integration | every database/service suite against cloned template databases (about 80 s with four workers) |
+| `npm run test:integration` | integration | every database/service suite against cloned template databases (about 75 s with four workers) |
 | `npm run test:all` | both | every non-e2e suite (about 2.5 min serially) |
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
@@ -45,7 +45,7 @@ The seeded Postgres suites that exercise the demo dataset prepare their database
 - The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
 - `TEST_DB_TEMPLATE=0` forces the old per-suite path; `TEST_DB_OBJECT_STORAGE=0` leaves a suite's own object-store setup in place. `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand; it takes the same advisory lock as a suite, so a manual rebuild waits for a running clone instead of dropping the template underneath it.
 - Suites that deliberately test the seed itself (the persistence suite keeps one real reseed for idempotency) and the storage suite, which owns its object-store setup, keep explicit seeding where they need it. The remaining seeded Postgres suites clone the template.
-- Measured after adoption: `npm run test:all` (every non-e2e suite, including one real full reseed, the Python judge suite and the template-database contract) runs **56/56 suites green in about 150 s serially** and the integration lane runs **31/31 in about 80 s across four workers**, down from **508 s** (about 8.5 minutes) before adoption. The browser acceptance journey stays a separate ship-gate/nightly lane.
+- Measured after adoption: `npm run test:all` (every non-e2e suite, including one real full reseed, the Python judge suite and the template-database contract) runs **54/54 suites green in about 150 s serially** and the integration lane runs **29/29 in about 75 s across four workers**, down from **508 s** (about 8.5 minutes) before adoption. The browser acceptance journey stays a separate ship-gate/nightly lane.
 
 ## G1 — unit baseline
 
@@ -106,7 +106,7 @@ A scoring-rule migration that is provably score-identical (for example Count at 
 ## G2 — Session Engine fixture parity
 
 ```bash
-npm run test:engine-parity
+npm run test:engine   # the frozen-oracle replay is the engine suite's first scenario
 ```
 
 Replays the whole committed fixture bundle through the Session Engine and asserts
@@ -574,7 +574,6 @@ It asserts that `next start` becomes healthy (`GET /api/health` returns 200 with
 
 ```bash
 npm run test:queue
-npm run test:auth
 npm run test:judge
 ```
 
@@ -1048,8 +1047,11 @@ demo Attempts. The design and judging limits are in
 ## Auth and tenancy seam
 
 ```bash
-npm run test:auth
+npm run test:security   # the tenancy seam scenario runs after the G4 checks
 ```
+
+This scenario was the standalone `test:auth` suite; it now runs inside `test:security` on the
+same seeded database, so the two tenancy contracts share one seed and one CI surface.
 
 Resets a `_test` database, applies migrations, seeds the demo dataset and invokes the
 real route handlers in-process with a **real signed Auth.js session cookie**:
@@ -1277,25 +1279,26 @@ See [deployment.md](./deployment.md) for the stack, health checks and secrets.
 
 ## CI
 
-CI (`.github/workflows/ci.yml`) runs three jobs.
+CI (`.github/workflows/ci.yml`) runs four jobs.
 
-**Quality** — against a Postgres 16 service container:
+**Quality** — against a Postgres 16 service container: types, lint, one production build, the
+build-dependent boot smoke test and the fast lane:
 
 ```
-npm ci → typecheck → lint → G6 test:legacy → G1 test:scoring → G1 test:questions → G1 test:scoring-editor
-      → test:rubric-display → G1 test:split-pane → G2 test:parity → test:config → test:question-bank
-      → test:session-limits → test:harness → test:provider → test:extraction
-      → G7 test:materials → test:files → test:tools → G8 test:skills → test:egress → G9 test:screening
-      → test:cost → G5 test:acceptance-fixtures
-      → build → db:migrate → test:boot → test:db → test:persistence
-      → test:operator-console → test:question-log → test:configuration
-      → G3 test:engine → test:engine-parity → test:conversation → test:storage
-      → test:transcript → test:chat-view-model → test:vocabulary → test:markdown
-      → test:submission → test:policy → test:analytics
-      → test:session-report → test:peer-comparison + test:peer-comparison-seam → test:refused-attempts
-      → test:validation → test:queue → test:auth → test:workspace
-      → G4 test:security → test:judge → G11 test:conversation-assessment
+npm ci → typecheck → lint → build → db:migrate → test:boot → npm test
 ```
+
+The G6 guard runs once per push through `prebuild`; `pretypecheck`/`prelint` no longer repeat it.
+
+**Integration** — a four-shard matrix, each shard against its own Postgres 16 service container:
+
+```
+npm ci → npm run test:integration -- --shard i/4 --exclude boot --workers 2
+```
+
+Every worker clones its own working database from the one migrated-and-seeded template, and the
+serial-only suites (queue, judge, template-database contract) run alone within their shard. The
+shards are independent (`fail-fast: false`), so one red shard does not hide the other three.
 
 **Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the
 whole stack up with `docker compose up -d --build`, waits for the web and worker health
@@ -1307,9 +1310,9 @@ profile** (`docker compose --profile demo run --rm seed`), runs `npm run test:e2
 failure traces
 and tears the stack down.
 
-No provider key or live model call is involved anywhere: G1–G11 all run in CI. See the plan
-for what each gate proves. `npm run guard:legacy` also runs before `typecheck`, `lint` and
-`build`; the UI-refresh pure suites (`test:vocabulary`, `test:rubric-display`,
+No provider key or live model call is involved anywhere: G1–G12 all run in CI. See the plan
+for what each gate proves. `npm run guard:legacy` runs once per push through `prebuild`; the
+UI-refresh pure suites (`test:vocabulary`, `test:rubric-display`,
 `test:peer-comparison`, `test:session-limits`, `test:scoring-editor`) and the refreshed
 `test:session-report`/`test:refused-attempts` expectations pin the surfaces this branch
 changed.

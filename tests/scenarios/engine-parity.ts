@@ -25,8 +25,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
-import { closeDb, getDb } from "../src/lib/db/client";
-import { organizations, sessions } from "../src/lib/db/schema";
+import { closeDb, getDb } from "../../src/lib/db/client";
+import { organizations, sessions } from "../../src/lib/db/schema";
 import {
   applyJudgeOutcome,
   beginJudging,
@@ -38,22 +38,19 @@ import {
   startSession,
   submitTurn,
   verifyEventChain,
-} from "../src/lib/engine";
-import type { AgentRunner, JudgeDispatcher } from "../src/lib/engine";
-import type { JudgeWorkerRequest } from "../src/lib/judge/protocol";
-import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "../src/lib/engine/open-ended-scoring";
-import { allFieldsFullMarks } from "../src/lib/scoring";
-import type { JudgeJobData } from "../src/lib/queue/judge";
-import { recordedAgentRunner, recordedJudgeRun } from "../src/lib/fixture-replay";
-import { getQuestionByKey, listEmployees, updateQuestion } from "../src/lib/repository";
-import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
-import { fieldResultsFor } from "../src/lib/scoring";
-import type { AttemptRunResult, FieldJudgement, FieldResult, QuestionRecord, ValidationCaseResult } from "../src/lib/types";
-import { repoPath } from "./parity/paths";
-import { suite, assert, database } from "../tests/harness/index";
-
-suite("engine-parity", async () => {
-
+} from "../../src/lib/engine";
+import type { AgentRunner, JudgeDispatcher } from "../../src/lib/engine";
+import type { JudgeWorkerRequest } from "../../src/lib/judge/protocol";
+import { aggregateOpenEndedJudgements, scoreOpenEndedAttempt } from "../../src/lib/engine/open-ended-scoring";
+import { allFieldsFullMarks } from "../../src/lib/scoring";
+import type { JudgeJobData } from "../../src/lib/queue/judge";
+import { recordedAgentRunner, recordedJudgeRun } from "../../src/lib/fixture-replay";
+import { getQuestionByKey, listEmployees, updateQuestion } from "../../src/lib/repository";
+import { DEMO_ORGANIZATION_SLUG } from "../../src/lib/tenancy";
+import { fieldResultsFor } from "../../src/lib/scoring";
+import type { AttemptRunResult, FieldJudgement, FieldResult, QuestionRecord, ValidationCaseResult } from "../../src/lib/types";
+import { repoPath } from "../../scripts/parity/paths";
+import { assert, equal } from "../harness/index";
 
 function equalJson(actual: unknown, expected: unknown, message: string): void {
   const actualJson = JSON.stringify(actual);
@@ -169,19 +166,32 @@ function trackingRecordedAgentRunner(fixture: AttemptFixture, callLog: { count: 
   };
 }
 
-async function main(): Promise<void> {
-  // Offline guarantees: no provider key, no Python, no network from this suite.
-  delete process.env.LLM_API_KEY;
-  delete process.env.PFE_PROVIDER_MODE;
-  const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), "pfe-parity-empty-path-"));
-  process.env.PATH = emptyPath;
-  globalThis.fetch = (() => {
-    throw new Error("The engine parity replay must not use the network.");
-  }) as unknown as typeof fetch;
+/**
+ * G2 frozen-oracle replay (formerly the standalone `test:engine-parity` suite).
+ *
+ * Runs on the caller's already-seeded database — the engine suite owns the lease
+ * and calls this first, so one seed covers the replay and the engine scenario —
+ * and keeps every replayed case and oracle comparison. The offline guarantees are
+ * installed for the duration of the replay and restored afterwards.
+ */
+export async function runEngineParityScenario(organizationId: number): Promise<void> {
+  const previous = {
+    path: process.env.PATH,
+    apiKey: process.env.LLM_API_KEY,
+    providerMode: process.env.PFE_PROVIDER_MODE,
+    fetch: globalThis.fetch,
+  };
+  try {
+    // Offline guarantees: no provider key, no Python and no network for this replay.
+    delete process.env.LLM_API_KEY;
+    delete process.env.PFE_PROVIDER_MODE;
+    const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), "pfe-parity-empty-path-"));
+    process.env.PATH = emptyPath;
+    globalThis.fetch = (() => {
+      throw new Error("The engine parity replay must not use the network.");
+    }) as unknown as typeof fetch;
 
-  const { databaseName, summary } = await database("full");
-  console.log(`G2 engine parity against database "${databaseName}"\n`);
-  const organizationId = summary.organization.id;
+    console.log("G2 engine parity replay (offline)\n");
 
   const oracle = readJson<Oracle>("data/parity/oracle.json");
   const fixtures = readJson<{
@@ -344,7 +354,7 @@ async function main(): Promise<void> {
     (fixture) => fixture.questionKey === "sales-northwind-risk-register" && fixture.variantId === "sales-decent",
   );
   if (!edgeQuestion || !edgeFixture) throw new Error("The scoring-edge replay needs the sales-decent fixture.");
-  const edgeMaterial = (await import("../src/lib/developer-material")).loadDeveloperMaterial(edgeQuestion.key).material;
+  const edgeMaterial = (await import("../../src/lib/developer-material")).loadDeveloperMaterial(edgeQuestion.key).material;
   if (!edgeMaterial) throw new Error("The scoring-edge replay needs the developer material.");
   const scoringEdges = readJson<{ scoringEdges: { id: string; warnings: string[]; dimensions: unknown; weightedTotal: number | null; fieldResults: unknown; promptFieldResults: unknown }[] }>(
     "data/parity/oracle.json",
@@ -447,8 +457,13 @@ async function main(): Promise<void> {
   assert(otherSessions.length === 0, "another Organization's Session rows are invisible");
   const demo = await db.select().from(organizations).where(eq(organizations.slug, DEMO_ORGANIZATION_SLUG)).limit(1);
   assert(demo.length === 1, "the demo Organization exists after the replay");
-
+  } finally {
+    if (previous.path === undefined) delete process.env.PATH;
+    else process.env.PATH = previous.path;
+    if (previous.apiKey === undefined) delete process.env.LLM_API_KEY;
+    else process.env.LLM_API_KEY = previous.apiKey;
+    if (previous.providerMode === undefined) delete process.env.PFE_PROVIDER_MODE;
+    else process.env.PFE_PROVIDER_MODE = previous.providerMode;
+    globalThis.fetch = previous.fetch;
+  }
 }
-
-await main();
-});

@@ -11,19 +11,23 @@ import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import type { SeedSummary } from "../src/lib/seed";
 import type { SeedProfile } from "../src/lib/seed-content";
 import { resetObjectStorageForTests } from "../src/lib/storage";
-import { resolveWorkingTestTarget } from "./test-db-template";
+import { ensureTestDatabaseExists, resolveWorkingTestTarget } from "./test-db-template";
 
 /** The one working-test-database resolver, shared with the template module. */
 export const resolveTestDatabaseUrl = resolveWorkingTestTarget;
 
 /** Points the process at the test database and drops the app's schemas. */
 export async function resetTestDatabase(): Promise<{ databaseUrl: string; databaseName: string }> {
-  const { databaseUrl, databaseName } = resolveTestDatabaseUrl();
+  const target = resolveTestDatabaseUrl();
+  const { databaseUrl, databaseName } = target;
   if (!databaseName.endsWith("_test")) {
     throw new Error(
       `Refusing to reset "${databaseName}": the test database name must end in "_test" (set TEST_DATABASE_URL).`,
     );
   }
+  // A sharded worker's database may not exist yet; a schema reset is also the first
+  // caller when no template clone ran. Provisioning here keeps both paths working.
+  await ensureTestDatabaseExists(target);
   process.env.DATABASE_URL = databaseUrl;
   await getPool().query("DROP SCHEMA IF EXISTS public CASCADE");
   await getPool().query("DROP SCHEMA IF EXISTS drizzle CASCADE");

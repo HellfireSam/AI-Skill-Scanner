@@ -72,6 +72,7 @@ import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/li
 import { MULTIPLE_CHOICE_CASES_RELATIVE_PATH, repoPath } from "./parity/paths";
 import type { MultipleChoiceCaseFile } from "./parity/multiple-choice";
 import { suite, assert, equal, database, makeClock } from "../tests/harness/index";
+import { runEngineParityScenario } from "../tests/scenarios/engine-parity";
 
 suite("engine", async () => {
 
@@ -112,6 +113,9 @@ async function main(): Promise<void> {
   console.log(`Session Engine test against database "${databaseName}"\n`);
   const db = getDb();
   const organizationId = summary.organization.id;
+  // G2: the frozen-oracle fixture replay runs first, on the freshly seeded
+  // database, before this scenario's own Sessions (it no longer has its own seed).
+  await runEngineParityScenario(organizationId);
   const adminIdentity = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   const adminCookie = (await createSessionCookie(adminIdentity)).header;
   const itQuestion = await getQuestionByKey(organizationId, "it-json-incident-extraction");

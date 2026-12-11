@@ -194,6 +194,20 @@ async function createDatabase(admin: Client, name: string, template?: string): P
   );
 }
 
+/**
+ * Provisions the working test database if it does not exist yet.
+ *
+ * Schema-only suites reset the database without cloning a template, and a sharded
+ * worker gets a database name that a fresh Postgres has never seen. Creating it
+ * here makes the reset seam self-sufficient; the seeded path still clones over it.
+ */
+export async function ensureTestDatabaseExists(target: TestDatabaseTarget = resolveWorkingTestTarget()): Promise<void> {
+  await withAdmin(target, async (admin) => {
+    if (await databaseExists(admin, target.databaseName)) return;
+    await createDatabase(admin, target.databaseName);
+  });
+}
+
 function readTemplateMeta(metaPath: string): TemplateMetaFile | null {
   try {
     return JSON.parse(fs.readFileSync(metaPath, "utf8")) as TemplateMetaFile;

@@ -52,7 +52,7 @@ A per-Organization operator capability (the deployment flag is the seam), a cust
 
 | Risk | Mitigation |
 |---|---|
-| Fixture/parity drift from the seed migration | Land the seed byte-identical first; run `test:parity`, `test:engine-parity` and the G5 journey before deleting the runtime directories |
+| Fixture/parity drift from the seed migration | Land the seed byte-identical first; run `test:parity`, `test:engine` and the G5 journey before deleting the runtime directories |
 | Readiness refactor regresses the gate | Phase 2 changes the pass rule on the old model first, so Ready's new meaning is tested before storage changes |
 | Two sources of truth during migration | Repository material is removed from runtime in the same release that seeds the database; no permanent override layer |
 | Self-certification weakens governance | Execution certificate, drift flag, immutable versions, actor, rollback and the read-only Platform page carry the governance claim the full-marks gate used to carry |

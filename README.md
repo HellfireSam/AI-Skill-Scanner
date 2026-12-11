@@ -243,8 +243,7 @@ npm run test:db            # Postgres migrations, schema behaviour and health en
 npm run test:persistence   # offline demo seed, Organization scoping, admin reads (needs Postgres)
 npm run test:operator-console # deployment flag, masked Platform record, Organization-scoped Config Register (needs Postgres)
 npm run test:configuration # versioned save, actor, type change, rollback and DB-resolved configuration (needs Postgres)
-npm run test:engine        # Session Engine lifecycle, Event log hash chain, G3 rebuild, Multiple Choice parity, Single prompt async judging, session HTTP seam (needs Postgres)
-npm run test:engine-parity # G2: replay the Attempt/Validation fixtures, warning edges and Repeat Count cases through the engine against the frozen oracle, offline
+npm run test:engine        # G2 frozen-oracle replay, Session Engine lifecycle, Event log hash chain, G3 rebuild, Multiple Choice parity, Single prompt async judging, session HTTP seam (needs Postgres)
 npm run test:conversation # Conversation branching tree, guardrail caps, Submission engine, unscored evidence Attempts and SSE API (needs Postgres)
 npm run test:storage       # upload validation, scanning, content addressing, signed links and G3 Artifact rebuild (needs Postgres)
 npm run test:transcript    # pure Conversation transcript reducer (no browser or database)
@@ -260,7 +259,6 @@ npm run test:legacy       # G6: the deleted legacy route/runner/protocol v1/SQLi
 npm run guard:legacy      # the same guard that `prebuild` runs before every production build
 npm run test:validation  # Ready derivation, queued Validation through the worker, route guards and archive behaviour (needs Postgres)
 npm run test:queue         # pg-boss enqueue/consume/retry/dead-letter + structured logs (needs Postgres)
-npm run test:auth          # Auth.js login, invite exchange, roles and cross-tenant isolation at the HTTP seam (needs Postgres)
 npm run test:judge         # judge-only protocol v2 (real Python worker, local stub) + judging queue, retries, dead letter and replay
 npm run test:acceptance-fixtures # G5: the committed acceptance provider fixtures cover every journey Turn (offline)
 npm run test:e2e           # G5: Playwright acceptance journey against the fixture-mode stack (see below)

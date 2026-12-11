@@ -77,9 +77,11 @@ suite("runner", async () => {
   assert(ids(fast).includes("scoring"), "the fast lane carries the scoring suite");
   assert(ids(fast).includes("split-pane"), "the fast lane carries the split-pane suite");
   assert(!ids(integration).includes("scoring"), "the scoring suite is not also integration");
-  for (const id of ["db", "engine", "security", "auth", "judge", "egress"]) {
+  for (const id of ["db", "engine", "security", "judge", "egress", "conversation-assessment"]) {
     assert(ids(integration).includes(id), `the ${id} suite is tagged integration`);
   }
+  assert(!ids(integration).includes("auth"), "the auth suite was consolidated into the security suite");
+  assert(!ids(integration).includes("engine-parity"), "the engine-parity suite was consolidated into the engine suite");
   assert(
     SUITES.filter((entry) => entry.serial).length > 0,
     "at least one suite is marked serial (the queue/judge/worker suites share process-level state)",
