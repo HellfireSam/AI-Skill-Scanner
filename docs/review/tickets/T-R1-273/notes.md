@@ -42,6 +42,50 @@ The Validation panel also becomes config-aware: replay configs show the last cer
 Multiple choice says `Ready — deterministic answer key` and hides the certificate, because
 answer-key questions do not run a replay pipeline.
 
+## Round 4 scope change (2026-12-11, issuer review)
+
+The issuer asked to make the mock genuinely tryable across the three question types, and to rebuild
+Multiple choice's answer key from the rejected T-R1-263 (whose answer-options UI was satisfactory),
+adding an optional Rationale field.
+
+1. **The three question types are live.** Switching type now loads that type's own seeded content:
+   title, function, time limit, problem statement, expected output, agent name/description and
+   rubric set. Conversation shows the Rivermark evidence question; Single prompt shows the vendor
+   invoice audit; Multiple choice shows the JSON incident extraction question. A type switch
+   discards in-progress edits (mock convenience, not product behaviour).
+2. **Rubric fields are editable in place.** The group tabs switch (Conversation: Deliverable (5) ·
+   Conversation (9) · Token Efficiency; Single prompt: Output (4) · Prompt (4) · Token Efficiency —
+   the shipped single-prompt groups, captured from `admin-config-single`). The pen opens that
+   field's editor under the row; the editor carries the field's Assessment criteria and
+   Question-specific guidance with a working Insert control, Scoring rule, Target Value and Weight.
+   Rule/target/weight/title edits update the collapsed row; Target Value hides for `Yes / No`; Add
+   field appends to the open group; remove deletes; an empty group shows the product's empty line
+   ("No Deliverable fields yet. Add one to score this dimension"); the Token Efficiency group
+   authors Target token usage against the read-only Session token limit, with the shipped copy.
+3. **Multiple choice answer options rebuilt from T-R1-263** (see
+   `round-1/263-mcq-workbench/surface.html`): *Enable multiple selection*, a hairline option list with
+   the letter square filling black for a correct option, Correct checkboxes, Add option, per-row
+   remove, and the optional **Rationale (Optional)** field under the list. Per the issuer, the
+   "Why this is correct" sub-heading is gone; only the Rationale label remains. The Rationale is
+   examinee-facing (shown after answering), and its hint says it is not scored.
+   - The header stamp follows the key: `single-select` or `multi-select · N correct`; multiple
+     selection turns on automatically, checked and locked, at two or more correct options.
+   - Removing options re-letters the list; remove is disabled at two options.
+   - A blank key (no correct option) puts Validation at **Not ready** with the blocking reason and
+     shows the red inline warning; ticking a correct option returns it to Ready.
+4. **Reference conversation is editable.** Add turn appends a turn; each turn moves up/down and can
+   be removed; turns renumber and the move buttons disable at the ends.
+5. **Save and Save & validate report what they did.** Save shows *Saved just now*. Save & validate
+   updates the certificate's Issued time and the last-validated line on Conversation/Single prompt;
+   on Multiple choice it refuses an empty key, then reports the validated answer key. The Validation
+   status follows the answer key automatically and returns to Ready when switching back to a replay
+   type.
+
+**Terminology note:** the mock has no section called *Answer dimensions*; the answer-key plate is
+called **Answer options** in the shipped product and in T-R1-263, so that is the name it keeps. The
+only naming edit carried over from the issuer's comment is dropping the *Why this is correct*
+sub-heading so the field reads **Rationale (Optional)**.
+
 ## Round 2 scope change (2026-12-11)
 
 1. **The invented `Partial credit` option is removed.** It was never a product scoring rule. The
@@ -90,6 +134,9 @@ answer-key questions do not run a replay pipeline.
 7. **Page actions live with Validation.** *Save* and *Save & validate* are in the Validation panel;
    the config utilities are in the Index foot. The page head keeps the shipped Reports and Open
    examinee view actions only.
+8. **The configuration is live** (round 4): section content, rubric field editing (including the
+   Insert control in every field editor), answer-key editing with the Rationale, reference turns,
+   and the Save/validate seam all respond, so the three types can be tried like the shipped product.
 
 Out of scope: the judge payload and the template contract (no backend-shaped decision here; #274
 implements the surface).
@@ -115,11 +162,15 @@ implements the surface).
 - `ticket.json` — `proposal.screens.question-config-conversation` unchanged; summary, brief,
   `updatedAt` updated; `proposal.nodes` kept; status unchanged (`consideration`).
 - `notes.md` — this file.
-- `proposal/captures/config-index-1440.png` — round-3 evidence: the two-level Index, no duplicated
-  heading, no save bar, no doubled rule under the orange line, and the Save actions in the
-  Validation panel.
-- `proposal/captures/config-single-1440.png` — round-3 evidence: Single prompt exposes no Answer
-  options section and no Guardrails (Reference Prompt instead of Reference conversation).
+- `proposal/captures/config-index-1440.png` — round-4 evidence: the two-level Index, no duplicated
+  heading, no save bar, no doubled rule under the orange line, Save in the Validation panel, and the
+  Conversation question loaded.
+- `proposal/captures/config-single-1440.png` — round-4 evidence: Single prompt carries its own seeded
+  question (vendor invoice audit) and has no Answer options / Guardrails.
+- `proposal/captures/answer-options-1440.png` — round-4 evidence: the T-R1-263 answer options list
+  in Multiple choice, with the optional Rationale (Optional) field.
+- `proposal/captures/rubric-editor-1440.png` — round-4 evidence: a rubric field editor open in
+  place, with the Scoring-tab Insert control on Assessment criteria.
 - `proposal/captures/validation-actions-1440.png` — round-3 evidence: the Validation panel with
   *Save* and *Save & validate*.
 - `proposal/captures/scoring-rule-1440.png` — round-2 evidence: the canonical Scoring rule select
@@ -130,29 +181,50 @@ implements the surface).
 Open the ticket viewer (`http://127.0.0.1:4175/docs/review/tickets/ticket.html?id=T-R1-273`) or the
 proposal directly at 1440.
 
-- **Config switcher** — review bar, *Config*: Conversation / Single prompt / Multiple choice. It
-  swaps the page head and the section list. Switching keeps the section you are on when the new
-  config has it; otherwise it lands on the section that carries that config's control. First load
-  opens Question design (Conversation), Rubric fields (Single prompt) and Answer options (Multiple
-  choice). `?config=single` and `?config=mcq` are linkable.
+- **Config switcher** — review bar, *Config*: Conversation / Single prompt / Multiple choice. It loads
+  that type's seeded question content (title, function, time limit, statement, expected output,
+  agent copy, rubric set), swaps the page head and the section list. Switching keeps the section you
+  are on when the new config has it; otherwise it lands on the section that carries that config's
+  control. First load opens Question design (Conversation), Rubric fields (Single prompt) and Answer
+  options (Multiple choice). `?config=single` and `?config=mcq` are linkable. A switch resets
+  in-progress edits (mock convenience).
 - **The Index** — left panel, two levels. Question / Scoring / Agent / Reference are group labels;
   the rows under them open one section each. Arrow keys, Home/End move between rows; the current
   section is highlighted and the group stays visible.
 - **Deep links** — `?node=guardrails`, `?node=rubric-fields`, `?node=agent-configuration`, … open a
   section directly; `?tab=scoring` still works and opens the first row of that group.
-- **Save & validate** — review bar / Validation panel, right: *Save* and *Save & validate* above the
-  certificate. The panel is sticky, so the actions stay visible while a long section scrolls.
-  **Import config / Export config / Archive / delete** are in the foot of the Index panel. All are
-  static in this mock; the ticket's decision is the Insert control and its navigation.
+- **Rubric fields are live** — group tabs (Deliverable / Conversation / Token Efficiency for
+  Conversation; Output / Prompt / Token Efficiency for Single prompt) switch the list. The pen opens
+  that field's editor in place: Title, Assessment criteria and Question-specific guidance (each with
+  a working Insert control), Scoring rule, Target Value (hidden for `Yes / No`) and Weight. Edits
+  sync the collapsed row; Add field appends to the open group; remove deletes; removing every field
+  shows the product's empty line; the Token Efficiency group authors Target token usage against the
+  read-only Session token limit. Editors close when another opens.
+- **Answer options (Multiple choice) are live** — rebuilt from T-R1-263: *Enable multiple
+  selection*, the option list with the letter square filling for a correct option, Correct
+  checkboxes, Add option and per-row remove; the header stamp reads `single-select` or
+  `multi-select · N correct`. Two or more correct options auto-enable (and lock) multiple
+  selection. Remove is disabled at two options; removing re-letters the list. A key with no correct
+  option puts Validation at *Not ready* with the blocking reason. The optional **Rationale
+  (Optional)** field sits under the list; T-R1-263's *Why this is correct* sub-heading is gone.
+- **Reference conversation is live** — Add turn appends a turn; each turn moves up/down and can be
+  removed; turns renumber and the move buttons disable at the ends.
+- **Save / Save & validate** — right-hand Validation panel, sticky. *Save* shows *Saved just now*.
+  *Save & validate* updates the certificate's Issued time and last-validated line on Conversation /
+  Single prompt, and on Multiple choice refuses an empty key then reports the validated answer key.
+  **Import config / Export config / Archive / delete** are in the foot of the Index panel and stay
+  static.
 - **Empty state** — review bar, *Materials*: 2 shared / None shared. `?sharing=none` is linkable.
-- **The control** — on each field the compact **Insert ⌄** button sits above the textarea, right
-  aligned. Click it, hover a row (preview appears beside the picker and scrolls), click a row
-  (token inserted at the caret, picker and preview close, focus returns). Esc or a click elsewhere
-  closes. Near the bottom of a long form the popover flips above the toolbar instead of running off
-  the viewport.
-- **What to look at (one sentence):** the same Insert button, the same picker and the same scrollable
-  preview are identical on all four fields and on all three config views — the only thing that
-  changes is which section owns them.
+- **The Insert control** — on each field the compact **Insert ⌄** button sits above the textarea,
+  right aligned. On the Guardrails relevance scope and the Agent system prompt it is visible in the
+  section; on Assessment criteria and Question-specific guidance it is inside a rubric field editor,
+  so click a field's pen first. Click Insert, hover a row (preview appears beside the picker and
+  scrolls), click a row (token inserted at the caret, picker and preview close, focus returns). Esc
+  or a click elsewhere closes. Near the bottom of a long form the popover flips above the toolbar
+  instead of running off the viewport.
+- **What to look at (one sentence):** the three question types are now tryable configuration
+  surfaces — switch type, move between sections, open a rubric field and use Insert, re-key the
+  Multiple choice answer options, add a reference turn, then Save & validate.
 
 ## Design decisions taken (issuer did not specify)
 
@@ -172,6 +244,27 @@ proposal directly at 1440.
   on their own (Question design is a legitimate landing for every config). When the new config lacks
   the current section, the switch lands on the control section so the review is never stranded:
   Rubric fields for the token fields, Answer options for the Multiple choice gap.
+- **Each type carries its own content.** Question design, agent copy and the rubric set come from
+  the shipped capture/seed for that type (Conversation from
+  `questions/operations-fix-prioritisation-evidence/rubric.json`; Single prompt's Output (4) /
+  Prompt (4) group labels and Output field titles from `admin-config-single`; Multiple choice from
+  `admin-config-mcq`). The Single prompt Prompt-group rule wording is review copy (the seed has no
+  prompt rubric in the repo) — a content job, not this decision. Switching type resets in-progress
+  edits; the draft lives in memory only.
+- **Rubric editors open one at a time, in the row.** This matches the shipped interaction: the
+  collapsed row shows the rule/target/weight, and the pen reveals the field editor with the Insert
+  control. Target Value is hidden for `Yes / No`; the Token Efficiency group uses the shipped
+  target-token-usage copy and the read-only Session token limit.
+- **The Multiple choice answer options are T-R1-263's UI.** The plate is titled **Answer options**
+  (sentence case, as shipped; there is no *Answer dimensions* section), the list replaces the old
+  four boxed forms, and the optional field is labelled exactly **Rationale (Optional)** — the
+  *Why this is correct* sub-heading is dropped per the issuer. Multiple selection follows the key
+  (auto-checked and locked at two or more correct), and the `single-select` / `multi-select · N
+  correct` stamp is the header state.
+- **Rationale and Expected output both stay for now.** The Rationale (from T-R1-263) is examinee-
+  facing after answering; the shipped Expected output is still in Multiple choice Question design,
+  so the page carries an inline review note flagging the overlap — T-R1-263 retired Expected output
+  for Multiple choice in favour of the Rationale. Say which one should stay.
 - **Preview placement:** beside the picker, keeping the round-1 decision that the picker floats over
   the editor and never takes layout space. While the picker is open the preview covers much of the
   field; Esc or a click elsewhere dismisses it before editing.
@@ -217,14 +310,25 @@ proposal directly at 1440.
    today (only the system prompt, Assessment criteria and Question-specific guidance do). This
    proposal adds the control there because the issuer's scope names it; confirm the runtime resolves
    `{{…}}` in that field before implementation.
-8. **Rubric field copy** — the Single prompt view reuses the Conversation seed's rubric card
-   (*States the required facts and figures*) so one component drives both configs; the real
-   vendor-invoice rubric wording is a later content job, not this decision.
+8. **Rubric copy per type.** Conversation uses the seeded rubric
+   (`questions/operations-fix-prioritisation-evidence/rubric.json`, 5 Deliverable + 9 Conversation
+   fields). Single prompt's groups and Output titles come from the captured view; its Prompt-group
+   rule wording is review copy because the repo has no seeded single-prompt rubric. Confirm the
+   vendor-invoice wording before implementation — a content job, not this decision.
+9. **Multiple choice now carries both Rationale and Expected output.** The Rationale (T-R1-263's
+   optional field, examinee-facing after answering) repeats the shipped Expected output in Question
+   design; T-R1-263 retired Expected output for Multiple choice in favour of the Rationale. The
+   proposal keeps both and flags the overlap inline — say which one should stay.
+10. **Is any interaction still missing?** The three types are editable (rubric fields, answer key,
+   reference turns, save/validate). Persistence, actual validation runs and real import/export are
+   out of the mock: Save and Save & validate only report the seam. Name the next interaction to
+   demo if one matters.
 
 ## Verification
 
 Playwright, headless Chromium, against the proposal directly at 1440 × 1000 and against
-`tickets/ticket.html?id=T-R1-273` (1390 px iframe): 50 assertions, zero console/page errors. Covered:
+`tickets/ticket.html?id=T-R1-273` (1390 px iframe): 97 assertions across the core, interaction and
+editor passes, zero console/page errors. Covered:
 
 - the page loads with no errors in a tab and in the ticket viewer, no horizontal overflow at 1440,
   1280 or 1024;
@@ -232,12 +336,22 @@ Playwright, headless Chromium, against the proposal directly at 1440 × 1000 and
   selection in step; Conversation and Single prompt have no Answer options row (Multiple choice
   does), including with scripting disabled;
 - the active section has no top border, so no black rule draws under the page's orange line;
-- the config switcher keeps the current section when present and otherwise lands on the control
-  section;
-- the four token-bearing fields (Guardrails relevance, Assessment criteria, Question-specific
-  guidance, system prompt) each open the same picker, show the preview, insert at the caret, close
-  and return focus; the preview body is capped at 232 px with `overflow-y: auto`; Esc closes;
-- the empty state (`?sharing=none`) keeps the question variables insertable;
+- the config switcher keeps the current section when present, otherwise lands on the control
+  section, and loads the type's own title/function/time/statement/expected/agent copy and rubric
+  set (Conversation vs Single prompt vs Multiple choice);
+- rubric fields: group tabs switch; the pen opens/closes a field editor and closes the previous one;
+  its two Insert controls open the picker, preview on hover and insert at the caret; rule/title/
+  target/weight edits sync the collapsed row; Target Value hides for `Yes / No`; Add field appends
+  and opens its editor; remove deletes; removing all fields shows the empty line and `(0)`; the
+  Token Efficiency group shows the goal input and read-only session limit and hides Add field;
+- the four token-bearing fields all use the same picker with the capped scrolling preview; Esc and
+  outside click close it; the empty state (`?sharing=none`) keeps the question variables insertable;
+- Multiple choice: add option (lettered E), remove (disabled at two, list re-letters), Correct
+  toggling fills the letter square, two-or-more correct auto-checks and locks multiple selection and
+  updates the stamp, zero correct puts Validation at Not ready and shows the warning, Save & validate
+  refuses an empty key and reports a valid one;
+- Reference conversation: add turn, move up/down reorder, remove, renumber, end buttons disabled;
+- Save shows *Saved just now*; Save & validate updates the replay certificate time/line;
 - arrow-key / Home / End navigation moves between the visible Index rows;
 - the sticky Validation panel keeps the Save actions in view while the main column scrolls.
 
@@ -250,5 +364,10 @@ Screenshots are in `proposal/captures/`.
   preview into the same popover — a one-line design change, not a rebuild.
 - The popover flip above the toolbar is an addition beyond the brief; it only triggers near the
   viewport bottom.
-- The Save / Import / Export / Archive controls are static in this mock: this ticket decides the
-  Insert control and the navigation, not the persistence plumbing.
+- Import / Export / Archive stay static, and Save / Save & validate only simulate the seam — this
+  ticket decides the Insert control, the navigation and the editing surface, not persistence or the
+  real validation pipeline.
+- Draft edits live in memory: moving between sections keeps them, switching question type resets the
+  seeds. That is a mock convenience, not product behaviour.
+- Removing every rubric field in a group keeps the Add field action in the plate head (and the Index
+  count updates), so the group is recoverable.
