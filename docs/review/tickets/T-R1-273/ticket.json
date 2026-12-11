@@ -1,30 +1,28 @@
 {
   "id": "T-R1-273",
-  "title": "Conversation question config — the one Insert control for Materials and question variables",
+  "title": "Question configuration — three config views with assessment-owned scoring and attempts",
   "status": "consideration",
   "target": "uiux",
   "issuedBy": "Review round 1",
   "nodes": [
-    "question-config-conversation"
+    "admin-config-mcq",
+    "admin-config-single",
+    "admin-config-conversation"
   ],
-  "brief": "Replace the shipped chip row with one Insert control, and make the Question configuration page the vertical Index panel. One Insert control on every field that takes a Material or question-variable token: the Conversation relevance scope (Question), Assessment criteria and Question-specific guidance (Scoring), the system prompt (Agent), and the same control on the Single prompt rubric fields. The page is one interactive file: Insert opens a floating picker (Materials + question variables), a row click inserts {{Material title}} or {{questionContext}} at the caret, outside click and Esc close, and the hover preview is capped and scrolls. Round 2 (2026-12-11): the issuer adopted T-R1-242's vertical left panel (Safe · The Index) for this page, replacing the horizontal mode strip, and removed the invented 'Partial credit' scoring-rule option — the select offers only the canonical Yes / No, Full at target and Zero at target. T-R1-242 keeps the Assessments list, builder and panel design; the config page and its navigation are owned here. Round 3 (2026-12-11, issuer review): the full-width Save bar is removed — Save and Save & validate move into the Validation panel; the duplicated panel heading (question title + status) is deleted; and the Index lists each section's own sections (Question design, Guardrails, Attempt policy; Scoring dimensions, Rubric fields; Agent configuration, Limits; Reference conversation / Reference Prompt), opening one at a time. Round 3 follow-up: the plate's doubled black rule under the page's orange line is removed, and Answer options is Multiple choice only — Conversation and Single prompt have no Answer options section. Round 4 (2026-12-11, issuer review): the three question types are now live configuration surfaces — switching type loads that type's seeded question/agent/rubric content; rubric group tabs switch and the pen opens each field's editor in place with a working Insert control; the Multiple choice answer key is rebuilt from T-R1-263's satisfactory answer-options UI, adds the optional Rationale (Optional) field (no 'Why this is correct' heading), and drives Validation Ready / Not ready; reference conversation turns add, move and remove; Save and Save & validate report what they did.",
-  "summary": "One Insert control across the four token-bearing fields on the three config views, inside a two-level vertical Index; the three question types are now tryable end to end (rubric group editing with working Insert, T-R1-263's answer options with Rationale, reference turns, Save/Save & validate feedback) and Save lives in the Validation panel. Covers GitHub #274 (implementation).",
+  "brief": "The three config views (Conversation / Single prompt / Multiple choice) sit on the shipped panel, one section per page. One Insert control replaces the shipped permanent chip row on every token-bearing field: the Guardrails relevance scope (Question), the Assessment criteria of the authored Deliverable fields and the Question-specific guidance of the five locked Prompting rubrics (Scoring), and the system prompt (Agent); Single prompt carries it on its rubric criteria only and Multiple choice has no assessor-authored prose. Round 5 (2026-12-11): scoring weights and the Attempt policy are removed from every Question config — the Assessment owns them (T-R1-242) — and the rubric model follows the shipped five locked Prompting rubrics plus authored Deliverable fields. The two judged dimensions are named Deliverable and Prompting. Covers GitHub #274 (implementation).",
+  "summary": "One Insert control across the token-bearing fields of the three config views, inside a two-level vertical Index that opens one section at a time. Question configs no longer carry scoring weights or an Attempt policy — both live on the Assessment (T-R1-242). The five locked Prompting rubrics keep the only per-Question guidance; authored Deliverable and Single prompt fields carry Assessment criteria only. Counted rules carry partial credit; the scoring-rule select offers only the canonical rules. Covers GitHub #274 (implementation).",
   "createdAt": "2026-12-10T09:30:06.000Z",
-  "updatedAt": "2026-12-11T08:31:27.000Z",
+  "updatedAt": "2026-12-11T09:54:00.000Z",
   "confirmedAt": null,
   "implementedAt": null,
   "proposal": {
     "screens": {
-      "question-config-conversation": "proposal/material-picker.html?config=conversation"
+      "admin-config-conversation": "proposal/material-picker.html?config=conversation",
+      "admin-config-single": "proposal/material-picker.html?config=single",
+      "admin-config-mcq": "proposal/material-picker.html?config=mcq"
     },
-    "nodes": {
-      "question-config-conversation": {
-        "label": "Question config · Conversation",
-        "group": "Content",
-        "parent": "question-log"
-      }
-    },
+    "nodes": {},
     "groups": null
   },
-  "notes": "Round-1 review #273, reproposed from the review kit. One page, three config views, four fields with the Insert control. Round 2: vertical Index panel adopted from T-R1-242 (config page scope moved here) and the invented Partial credit option removed. Round 3: save actions moved into the Validation panel, the duplicated panel heading removed, and the Index split into section-level rows. Covers GitHub #274 (implementation) — see notes.md. Round 4: live three-type configuration, T-R1-263 answer options with Rationale (Optional), editable rubric fields and reference turns, Save/validate feedback."
+  "notes": "Round 5 (2026-12-11): scoring weights and Attempt policy moved out to the Assessment (T-R1-242); Question-specific guidance is now only on the five locked Prompting rubrics; the mock is aligned to the shipped Deliverable (5) / Prompting (5) model; the two judged dimensions are Deliverable and Prompting; all three config views are registered on the source node ids admin-config-conversation / admin-config-single / admin-config-mcq. Backend decisions: docs/specs/assessment-owned-scoring-and-attempt-policy.md. See notes.md."
 }

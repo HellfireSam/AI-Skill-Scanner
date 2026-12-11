@@ -1,8 +1,8 @@
-# T-R1-242 — Assessments builder and Question config: one settled panel
+# T-R1-242 — Assessments builder: assessment-wide scoring and attempt policy
 
 **Ticket:** T-R1-242 · consideration · target `both` · issued by Review round 1.
-**Surface:** [`proposal/assessment-builder.html`](proposal/assessment-builder.html) — one file, four screens and two
-content layouts.
+**Surface:** [`proposal/assessment-builder.html`](proposal/assessment-builder.html) — one file, the assessment
+builder only, with two content layouts.
 **Open it:** `npm run review:serve`, then Ticket board → T-R1-242, or
 `http://127.0.0.1:4175/docs/review/tickets/T-R1-242/proposal/assessment-builder.html`.
 Add `?chrome=0` to see the product surface without the review bar.
@@ -15,9 +15,10 @@ The issuer split the two tickets to stop them claiming the same rework node:
   settled contribution here.
 - **The Question configuration page, and the vertical Index panel as its navigation, moved to
   T-R1-273.** This ticket no longer claims `question-config-conversation` in
-  `proposal.screens`; the three config screens still in `proposal/assessment-builder.html` are a
-  **reference implementation of the panel**, not this ticket's deliverable. T-R1-273 owns the config
-  page's field surfaces, its Insert control and its navigation.
+  `proposal.screens`; the three config screens that were then still in
+  `proposal/assessment-builder.html` were a **reference implementation of the panel**, not this
+  ticket's deliverable, and round 3 removed them. T-R1-273 owns the config page's field surfaces,
+  its Insert control and its navigation.
 - Reason: the rest of the config UI in this file is not refreshed, so only the vertical panel feature
   is taken from here. T-R1-273 already has the current field surfaces and the Insert work.
 
@@ -41,6 +42,33 @@ Three changes since the previous round:
    destination and its content renders in the main area instead of a right-hand rail.
 3. **The content area has two layouts.** A · Expanded and B · Centred, switchable at any time; only the main
    column changes, never the panel.
+
+## Round 3 scope change (2026-12-11) — the Assessment owns scoring and attempts
+
+The issuer moved two authored settings out of every Question config into the Assessment. This
+supersedes round 2 wherever it reaches the Question config views.
+
+1. **New Scoring section in the builder.** The Index gains **Scoring** after Questions: one
+   Deliverable / Prompting / Token Efficiency split (45 / 45 / 10 default, whole percentages,
+   must total 100) that every Single prompt and Conversation Question in the Assessment is scored
+   with. It reuses the shipped Scoring-dimensions plate: three dimension cards with their own %
+   input, the allocation ruler, and Reset to defaults. The Publish summary gains a Scoring row and
+   the publish copy now names the weights in the freeze list.
+2. **Multiple choice takes no weight.** The Scoring section hides when the Assessment has no
+   weighted Questions (review-bar toggle **Weighted / MCQ only** demonstrates the empty state), and
+   one line of copy says Multiple choice Questions are scored by their answer key.
+3. **Attempt policy stays here, and only here.** The builder's existing Attempt policy section
+   (maximum attempts + final-score aggregation) is now the only home; T-R1-273 removes the
+   per-Question section. The asymmetry flagged in the previous round is resolved in favour of the
+   Assessment.
+4. **The embedded Question config screens were removed.** They were a round-2 reference copy; with
+   the config views changing in the same wave they would drift, and T-R1-273 owns them. This
+   proposal is now the builder only (the review bar has no screen switcher).
+5. **The dimension vocabulary is Deliverable / Prompting / Token Efficiency**, shared with
+   T-R1-273. The report preview uses it too.
+
+The data model, publish snapshot, validation semantics and migration consequences are specified in
+[`docs/specs/assessment-owned-scoring-and-attempt-policy.md`](../../../specs/assessment-owned-scoring-and-attempt-policy.md).
 
 ## Decision 1 — Content layout A · Expanded vs B · Centred
 
@@ -91,9 +119,11 @@ reference design:
 
 ## What is wired
 
-- **Screen switcher** in the review bar: **Builder only** (round-2 scope). The three config screens stay
-  reachable by URL (`?screen=config-conversation|config-single|config-mcq`) as the panel reference for
-  T-R1-273; they are no longer this ticket's deliverable.
+- **No screen switcher** (round 3): the proposal is the builder only. Question configuration lives in
+  T-R1-273, keyed on the source nodes `admin-config-*`.
+- **Scoring section**: dimension inputs, allocation ruler and Reset to defaults respond; the Publish
+  summary and the status line follow the split; the **Weighted / MCQ only** review-bar toggle hides
+  the section and its Index row to show the no-weighted-Questions state.
 - **Content layout** switch: A · Expanded / B · Centred (`data-kit-set="content:…"`, reflected as
   `body[data-content]`, `?content=…`).
 - **Sections** in the left panel (and Previous/Next, and in-page links): one section page at a time, no
@@ -111,11 +141,11 @@ reference design:
 1. **Builder → Publish**, then switch A → B: the rule, the summary and the callout move from filling the width
    to a centred 900 px column; the panel does not move.
 2. **Builder → Examinees** in both layouts: the table is the clearest test of A vs B.
-3. **(Reference only, owned by T-R1-273)** `?screen=config-conversation`: the same panel, now Question /
-   Scoring / Agent / Reference conversation, with Validation under Review; select **Validation** and confirm it
-   renders in the main area. T-R1-273's proposal is the surface to review for that page.
-4. **(Reference only)** `?screen=config-mcq`: the panel drops Agent and Reference and keeps Question ·
-   Scoring · Validation; the Validation page is the answer-key case, not a replay certificate.
+3. **Scoring** in both layouts: Publish → Scoring in the Index; the three weights, the ruler and Reset;
+   then check the Publish summary row. Switch the review bar to **MCQ only** and confirm the section and
+   its row disappear.
+4. **Attempt policy**: still one section on the builder (maximum attempts + final-score aggregation) —
+   the only home for it.
 5. **The panel rows**: labels only. `document.querySelectorAll('.abp-meta').length` is `0`; no state text is
    left in the panel.
 
@@ -133,8 +163,9 @@ reference design:
    show the last replay's pass/fail detail, or stay a one-line status plus the log?
 5. **Config bar actions:** Import config / Export config now live on the Question section. Keep that, or return
    them to the bar (it crowds the bar at 1440)?
-6. **Attempt policy placement:** the builder keeps it as its own section; the Question config keeps it on the
-   Question page (as shipped). Is that asymmetry correct for a Question inside an Assessment?
+6. **Attempt policy placement:** resolved in round 3 — assessment-level only; the Question config no longer
+   carries it. The open part is the data model in the spec (per-Question Final Score under the Assessment
+   policy).
 7. **Reference turns:** the conversation reference is rendered as read-only rows for compactness. Should the
    product keep editable turn inputs?
 8. **Section model (unchanged from the previous round):** one page per panel item rather than one page per
@@ -142,15 +173,22 @@ reference design:
 
 ## Ownership note
 
-`question-config-conversation` is **no longer registered by this ticket** (round 2 scope change).
-T-R1-273 owns the Question configuration page, the vertical panel as its navigation and the field surfaces.
-This ticket owns the Assessments list, the builder and the Index panel design, and does not change any file
-outside `docs/review/tickets/T-R1-242/`. The config screens in `proposal/assessment-builder.html` remain as
-the reference for the panel until T-R1-273's proposal supersedes them.
+`question-config-*` is **not registered by this ticket** (round 2 scope change); round 3 also removes the
+embedded reference screens. T-R1-273 owns the Question configuration page, the vertical panel as its
+navigation, the field surfaces and the Insert control. This ticket owns the Assessments list, the builder and
+the Index panel design, and does not change any file outside `docs/review/tickets/T-R1-242/`.
 
 ## Files
 
-- `proposal/assessment-builder.html` — the proposal: builder + three config screens + both content layouts.
+- `proposal/assessment-builder.html` — the proposal: the builder (Details · Questions · Scoring · Examinees ·
+  Attempt policy · Report granularity · Publish) + both content layouts.
+- `proposal/captures/assessment-scoring-1440.png` — round-3 evidence: the assessment-wide Scoring
+  section (Deliverable 45 / Prompting 45 / Token Efficiency 10, the allocation ruler, Reset and the
+  "applies to every weighted Question" copy), clean chrome.
+- `proposal/captures/assessment-publish-1440.png` — round-3 evidence: the Publish summary with the
+  Scoring row and the freeze note.
+- `proposal/captures/assessment-scoring-mcq-only-1440.png` — round-3 evidence: the **MCQ only** state,
+  where the Scoring section and its Index row are absent.
 - `proposal/archive/T-R1-242-panel-*-1440.png`, `...-390.png` — the previous round's Index / Spine / Dossier
   captures. Superseded; kept for history only.
 

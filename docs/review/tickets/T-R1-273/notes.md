@@ -1,11 +1,12 @@
-# T-R1-273 — The one Insert control for Materials and question variables
+# T-R1-273 — Question configuration: three config views with assessment-owned scoring and attempts
 
 Round-1 review #273, reproposed from the review kit as **one interactive page** instead of the
 frozen static sections. Imported as a **consideration** ticket: it does not enter the rework space
 until confirmed.
 
-Proposal: [`proposal/material-picker.html`](proposal/material-picker.html) — registered as the
-`question-config-conversation` screen with `?config=conversation`.
+Proposal: three proposal screens on [`proposal/material-picker.html`](proposal/material-picker.html),
+registered on the source-tree node ids — `admin-config-conversation` (`?config=conversation`),
+`admin-config-single` (`?config=single`) and `admin-config-mcq` (`?config=mcq`).
 
 Covers GitHub **#274 Implement the Material picker for template insertion**.
 
@@ -86,6 +87,42 @@ called **Answer options** in the shipped product and in T-R1-263, so that is the
 only naming edit carried over from the issuer's comment is dropping the *Why this is correct*
 sub-heading so the field reads **Rationale (Optional)**.
 
+## Round 5 scope change (2026-12-11, issuer review) — assessment-owned scoring and attempts
+
+This round moves two settings out of the Question config and aligns the rubric model with the
+shipped five-rubric Conversation instrument. It supersedes the rounds above wherever they conflict.
+
+1. **Scoring weights are set once on the Assessment, not per Question.** The *Scoring dimensions*
+   section and its Index row are removed from all three config views. The assessment-wide
+   Deliverable / Prompting / Token Efficiency split now lives in T-R1-242's builder. A Question
+   takes no weight of its own. The two judged dimensions are named **Deliverable** and
+   **Prompting** (previously Output / Conversation); Token Efficiency is the engine's computed
+   measurement. Multiple choice is deterministic — its answer key decides the score, so it carries
+   no weights UI anywhere.
+2. **The Attempt policy is set once on the Assessment.** The *Attempt policy* section and its Index
+   row are removed from all three config views; the builder's Attempt policy section (maximum
+   attempts + final-score aggregation) is the only home. No read-only pointer is left behind in the
+   config surfaces.
+3. **Question-specific guidance exists only on the five locked Prompting rubrics.** The five
+   Conversation rubrics are the shipped locked set — Prompt Clarity, Context Sufficiency,
+   Instruction Structure, AI Output Validation, Audience Defined — Yes / No, weight 1, with their
+   titles, descriptions, rule and weight platform-owned. Their editor exposes only the optional
+   Question-specific guidance (with Insert). Authored Deliverable and Single prompt rubric fields
+   keep **Title + Assessment criteria + Scoring rule / Target Value / Weight**; they no longer carry
+   a guidance box. The mock is aligned to the shipped capture (`Deliverable (5) · Prompting (5)`),
+   replacing the earlier 5 + 9 authored seed.
+4. **The Insert control still serves every token-bearing field.** Conversation: Guardrails relevance
+   scope, the Assessment criteria of the authored Deliverable fields, the Question-specific guidance
+   of the five locked Prompting rubrics, and the system prompt. Single prompt: the Assessment
+   criteria of its rubric fields only. Multiple choice: none (no assessor-authored prose).
+5. **Registration.** The ticket now registers all three config views on the source-tree node ids —
+   `admin-config-conversation`, `admin-config-single`, `admin-config-mcq` — so a confirmed proposal
+   replaces the shipped screens in the rework tree instead of adding duplicate nodes. The previous
+   `question-config-*` proposal nodes are gone.
+
+The data model, publish snapshot and migration consequences are specified in
+[`docs/specs/assessment-owned-scoring-and-attempt-policy.md`](../../../specs/assessment-owned-scoring-and-attempt-policy.md).
+
 ## Round 2 scope change (2026-12-11)
 
 1. **The invented `Partial credit` option is removed.** It was never a product scoring rule. The
@@ -111,11 +148,13 @@ sub-heading so the field reads **Rationale (Optional)**.
    | --- | --- | --- | --- |
    | Conversation | Question → Guardrails | *What counts as task-relevant for this question?* | `data-t273-field="relevance"` |
    | Conversation + Single prompt | Scoring → Rubric fields | **Assessment criteria** | `data-t273-field="criteria"` |
-   | Conversation + Single prompt | Scoring → Rubric fields | **Question-specific guidance** | `data-t273-field="guidance"` |
+   | Conversation (five locked Prompting rubrics only) | Scoring → Rubric fields | **Question-specific guidance** | `data-t273-field="guidance"` |
    | Conversation | Agent → Agent configuration | **System prompt** | `data-t273-field="system-prompt"` |
 
-   The shipped Single prompt view has no Guardrails scope and no system prompt, so those two panels
-   carry no control there and say so on the page.
+   Authored fields carry only Assessment criteria: the guidance control exists for the five locked
+   Prompting rubrics, which are the only rubric fields with per-Question guidance. The shipped
+   Single prompt view has no Guardrails scope and no system prompt, so those two panels carry no
+   control there and say so on the page.
 3. **The interaction is live, in one page.** Insert opens a floating picker; a row click inserts
    `{{Material title}}` or `{{questionContext}}` / `{{materials}}` at the caret of that field, closes
    the picker, returns focus and leaves the caret after the token; outside click and **Esc** close
@@ -128,15 +167,18 @@ sub-heading so the field reads **Rationale (Optional)**.
    picker still opens: the Materials rows are replaced by a line naming the empty state, the question
    variables stay insertable, and the field itself carries the reason under the toolbar.
 6. **The Index is the page's navigator.** A two-level list; every entry is label-only and opens one
-   section at a time. Groups and entries are filtered per config: Conversation has Guardrails and the
-   Reference conversation; Single prompt has neither and has Reference Prompt instead; Multiple
-   choice has Question design / Attempt policy / Scoring dimensions / Answer options only.
+   section at a time. Groups and entries are filtered per config: Conversation has Question design /
+   Guardrails / Rubric fields / Agent / Reference conversation; Single prompt has Question design /
+   Rubric fields / Agent / Reference Prompt; Multiple choice has Question design / Answer options
+   only. Scoring dimensions and Attempt policy are no longer sections in any config — they live on
+   the Assessment (T-R1-242).
 7. **Page actions live with Validation.** *Save* and *Save & validate* are in the Validation panel;
    the config utilities are in the Index foot. The page head keeps the shipped Reports and Open
    examinee view actions only.
-8. **The configuration is live** (round 4): section content, rubric field editing (including the
-   Insert control in every field editor), answer-key editing with the Rationale, reference turns,
-   and the Save/validate seam all respond, so the three types can be tried like the shipped product.
+8. **The configuration is live** (round 4): section content, rubric field editing (Insert on the
+   authored Assessment criteria and on the locked Prompting rubrics' guidance), answer-key editing
+   with the Rationale, reference turns, and the Save/validate seam all respond, so the three types
+   can be tried like the shipped product.
 
 Out of scope: the judge payload and the template contract (no backend-shaped decision here; #274
 implements the surface).
@@ -159,21 +201,25 @@ implements the surface).
   `../../../src/assets/captured.css`, `../../../kit/kit.css`, `../../../kit/kit.js` + `KIT.init()`;
   proposal-local CSS and a small local script live in the file. **No kit file, captured file, src
   file, round-1 file or other ticket was touched.**
-- `ticket.json` — `proposal.screens.question-config-conversation` unchanged; summary, brief,
-  `updatedAt` updated; `proposal.nodes` kept; status unchanged (`consideration`).
+- `ticket.json` — title, summary, brief and notes updated; `proposal.screens` now registers
+  `admin-config-conversation`, `admin-config-single` and `admin-config-mcq`; the `question-config-*`
+  node overrides are removed; status unchanged (`consideration`).
 - `notes.md` — this file.
-- `proposal/captures/config-index-1440.png` — round-4 evidence: the two-level Index, no duplicated
-  heading, no save bar, no doubled rule under the orange line, Save in the Validation panel, and the
-  Conversation question loaded.
-- `proposal/captures/config-single-1440.png` — round-4 evidence: Single prompt carries its own seeded
-  question (vendor invoice audit) and has no Answer options / Guardrails.
+- `proposal/captures/config-index-1440.png` — round-5 evidence: the Index with no *Scoring
+  dimensions* / *Attempt policy* rows; the Conversation config loaded.
+- `proposal/captures/rubric-editor-1440.png` — round-5 evidence: an authored Deliverable field
+  editor — Title, Assessment criteria (with Insert), Scoring rule / Target / Weight and no
+  Question-specific guidance box.
+- `proposal/captures/locked-guidance-1440.png` — round-5 evidence: the five locked Prompting
+  rubrics with their LOCKED marker, a guidance-only editor (with Insert) and the guidance line.
+- `proposal/captures/config-single-1440.png` — round-5 evidence: Single prompt carries its own
+  seeded question and Deliverable (4) / Prompting (4) groups, with no guidance control.
 - `proposal/captures/answer-options-1440.png` — round-4 evidence: the T-R1-263 answer options list
   in Multiple choice, with the optional Rationale (Optional) field.
-- `proposal/captures/rubric-editor-1440.png` — round-4 evidence: a rubric field editor open in
-  place, with the Scoring-tab Insert control on Assessment criteria.
+- `proposal/captures/scoring-rule-1440.png` — round-5 evidence: the canonical Scoring rule select
+  with no Partial credit.
 - `proposal/captures/validation-actions-1440.png` — round-3 evidence: the Validation panel with
-  *Save* and *Save & validate*.
-- `proposal/captures/scoring-rule-1440.png` — round-2 evidence: the canonical Scoring rule select
+  *Save* and *Save & validate* (unchanged in round 5).
   with no Partial credit.
 
 ## How to review
@@ -193,13 +239,15 @@ proposal directly at 1440.
   section is highlighted and the group stays visible.
 - **Deep links** — `?node=guardrails`, `?node=rubric-fields`, `?node=agent-configuration`, … open a
   section directly; `?tab=scoring` still works and opens the first row of that group.
-- **Rubric fields are live** — group tabs (Deliverable / Conversation / Token Efficiency for
-  Conversation; Output / Prompt / Token Efficiency for Single prompt) switch the list. The pen opens
-  that field's editor in place: Title, Assessment criteria and Question-specific guidance (each with
-  a working Insert control), Scoring rule, Target Value (hidden for `Yes / No`) and Weight. Edits
-  sync the collapsed row; Add field appends to the open group; remove deletes; removing every field
-  shows the product's empty line; the Token Efficiency group authors Target token usage against the
-  read-only Session token limit. Editors close when another opens.
+- **Rubric fields are live** — group tabs (Deliverable / Prompting / Token Efficiency for
+  Conversation; Deliverable / Prompting / Token Efficiency for Single prompt) switch the list. The
+  pen opens that field's editor in place. Authored fields: Title, Assessment criteria (with the
+  Insert control), Scoring rule, Target Value (hidden for `Yes / No`) and Weight; edits sync the
+  collapsed row; Add field appends; remove deletes. The five locked Prompting rubrics carry a Locked
+  marker and a guidance-only editor (with the Insert control); they have no Remove action and their
+  group has no Add field. Removing every authored field shows the product's empty line; the Token
+  Efficiency group authors Target token usage against the read-only Session token limit. Editors
+  close when another opens.
 - **Answer options (Multiple choice) are live** — rebuilt from T-R1-263: *Enable multiple
   selection*, the option list with the letter square filling for a correct option, Correct
   checkboxes, Add option and per-row remove; the header stamp reads `single-select` or
@@ -244,17 +292,20 @@ proposal directly at 1440.
   on their own (Question design is a legitimate landing for every config). When the new config lacks
   the current section, the switch lands on the control section so the review is never stranded:
   Rubric fields for the token fields, Answer options for the Multiple choice gap.
-- **Each type carries its own content.** Question design, agent copy and the rubric set come from
-  the shipped capture/seed for that type (Conversation from
-  `questions/operations-fix-prioritisation-evidence/rubric.json`; Single prompt's Output (4) /
-  Prompt (4) group labels and Output field titles from `admin-config-single`; Multiple choice from
-  `admin-config-mcq`). The Single prompt Prompt-group rule wording is review copy (the seed has no
-  prompt rubric in the repo) — a content job, not this decision. Switching type resets in-progress
-  edits; the draft lives in memory only.
-- **Rubric editors open one at a time, in the row.** This matches the shipped interaction: the
-  collapsed row shows the rule/target/weight, and the pen reveals the field editor with the Insert
-  control. Target Value is hidden for `Yes / No`; the Token Efficiency group uses the shipped
-  target-token-usage copy and the read-only Session token limit.
+- **Each type carries its own content.** Question design and agent copy come from the shipped
+  capture/seed for that type. Conversation's rubric model follows the shipped capture: five locked
+  Prompting rubrics from `src/lib/conversation-fixed-rubrics.ts` (Prompt Clarity, Context
+  Sufficiency, Instruction Structure, AI Output Validation, Audience Defined) plus five authored
+  Deliverable fields. Single prompt's groups are renamed **Deliverable (4) / Prompting (4)**; its
+  titles come from `admin-config-single` and its Prompting-group rule wording is review copy (the
+  repo has no seeded single-prompt rubric) — a content job, not this decision. Multiple choice comes
+  from `admin-config-mcq`. Switching type resets in-progress edits; the draft lives in memory only.
+- **Rubric editors open one at a time, in the row.** The collapsed row shows the rule/target/weight;
+  the pen reveals the editor. Authored fields get Title + Assessment criteria + rule/target/weight
+  (with Insert on the criteria); the five locked Prompting rubrics get a guidance-only editor (with
+  Insert) and show a Locked marker, no Remove action and no Add field in their group. Target Value
+  is hidden for `Yes / No`; the Token Efficiency group uses the shipped target-token-usage copy and
+  the read-only Session token limit.
 - **The Multiple choice answer options are T-R1-263's UI.** The plate is titled **Answer options**
   (sentence case, as shipped; there is no *Answer dimensions* section), the list replaces the old
   four boxed forms, and the optional field is labelled exactly **Rationale (Optional)** — the
@@ -283,9 +334,10 @@ proposal directly at 1440.
 - **New product copy added for review** (wording is a design call, not from src): the quiet line
   under each field, the picker footer, the per-config annotation under the page head, and the
   Validation panel's save note.
-- **The scoring dimensions plates follow the captures**: Conversation shows Deliverable 45 /
-  Conversation 45 / Token Efficiency 10; Single prompt shows Output Scoring 50 / Prompt Scoring 35 /
-  Token Efficiency 15; Multiple choice shows Output 100.
+- **No scoring plate in the config views.** The per-Question scoring dimensions plates are removed;
+  the assessment-wide Deliverable / Prompting / Token Efficiency split (45 / 45 / 10 default) is
+  owned by T-R1-242 and specified in `docs/specs/assessment-owned-scoring-and-attempt-policy.md`.
+  Multiple choice's fixed Output 100 card goes with it.
 
 ## Open questions for the issuer
 
@@ -310,11 +362,12 @@ proposal directly at 1440.
    today (only the system prompt, Assessment criteria and Question-specific guidance do). This
    proposal adds the control there because the issuer's scope names it; confirm the runtime resolves
    `{{…}}` in that field before implementation.
-8. **Rubric copy per type.** Conversation uses the seeded rubric
-   (`questions/operations-fix-prioritisation-evidence/rubric.json`, 5 Deliverable + 9 Conversation
-   fields). Single prompt's groups and Output titles come from the captured view; its Prompt-group
-   rule wording is review copy because the repo has no seeded single-prompt rubric. Confirm the
-   vendor-invoice wording before implementation — a content job, not this decision.
+8. **Rubric copy per type.** Conversation now follows the shipped locked five (Prompt Clarity,
+   Context Sufficiency, Instruction Structure, AI Output Validation, Audience Defined) plus five
+   authored Deliverable fields. Single prompt's groups are Deliverable / Prompting with titles from
+   the captured view; its Prompting-group rule wording is review copy because the repo has no seeded
+   single-prompt rubric. Confirm the vendor-invoice wording before implementation — a content job,
+   not this decision.
 9. **Multiple choice now carries both Rationale and Expected output.** The Rationale (T-R1-263's
    optional field, examinee-facing after answering) repeats the shipped Expected output in Question
    design; T-R1-263 retired Expected output for Multiple choice in favour of the Rationale. The
@@ -340,12 +393,15 @@ editor passes, zero console/page errors. Covered:
   section, and loads the type's own title/function/time/statement/expected/agent copy and rubric
   set (Conversation vs Single prompt vs Multiple choice);
 - rubric fields: group tabs switch; the pen opens/closes a field editor and closes the previous one;
-  its two Insert controls open the picker, preview on hover and insert at the caret; rule/title/
-  target/weight edits sync the collapsed row; Target Value hides for `Yes / No`; Add field appends
-  and opens its editor; remove deletes; removing all fields shows the empty line and `(0)`; the
-  Token Efficiency group shows the goal input and read-only session limit and hides Add field;
-- the four token-bearing fields all use the same picker with the capped scrolling preview; Esc and
-  outside click close it; the empty state (`?sharing=none`) keeps the question variables insertable;
+  the authored editor's Assessment-criteria Insert and the locked editor's guidance Insert open the
+  picker, preview on hover and insert at the caret; rule/title/target/weight edits sync the collapsed
+  row for authored fields; Target Value hides for `Yes / No`; Add field appends to authored groups;
+  remove deletes authored fields; the locked Prompting rows have no remove and their group no add;
+  the Token Efficiency group shows the goal input and read-only session limit and hides Add field;
+- the token-bearing fields all use the same picker with the capped scrolling preview — Guardrails
+  relevance scope, authored Assessment criteria, locked-rubric Question-specific guidance and the
+  system prompt in Conversation; Assessment criteria only in Single prompt; Esc and outside click
+  close it; the empty state (`?sharing=none`) keeps the question variables insertable;
 - Multiple choice: add option (lettered E), remove (disabled at two, list re-letters), Correct
   toggling fills the letter square, two-or-more correct auto-checks and locks multiple selection and
   updates the stamp, zero correct puts Validation at Not ready and shows the warning, Save & validate
@@ -359,6 +415,10 @@ Screenshots are in `proposal/captures/`.
 
 ## Unresolved / caveats
 
+- Round 5 moves scoring weights and Attempt policy to the Assessment (T-R1-242). The data-model
+  consequences — storage, defaults, publish snapshot, migration of the existing per-Question
+  weights/policy — are recorded in `docs/specs/assessment-owned-scoring-and-attempt-policy.md`;
+  nothing in this mock defines them.
 - The preview floats over the field while open (round-1 decision 2). If the issuer reads that as
   hiding the caret, the alternative is a two-column picker (`data-design="B"`) that pushes the
   preview into the same popover — a one-line design change, not a rebuild.

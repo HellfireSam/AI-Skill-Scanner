@@ -1,6 +1,6 @@
 {
   "id": "T-R1-242",
-  "title": "Assessments — list polish and builder",
+  "title": "Assessments — list, builder, assessment-wide scoring and attempt policy",
   "status": "consideration",
   "target": "both",
   "issuedBy": "Review round 1",
@@ -8,10 +8,10 @@
     "assessments",
     "assessment-builder"
   ],
-  "brief": "Assessments list keeps one separator, edit-icon actions and search. The builder keeps its one-section-page interaction, persistent builder bar, search and add-row behaviours. Safe · The Index is the settled left panel, label-only (no state or meta spans in the rows). Round 2 (2026-12-11): the Question configuration page and its vertical panel navigation moved to T-R1-273, so this ticket keeps the Assessments list, the builder and the panel design; the three config screens in the proposal are reference only. The right content area has two switchable layouts: A · Expanded and B · Centred.",
-  "summary": "The Index panel is the shell for the builder (label-only rows; Validation stays on the builder surface); content layout A · Expanded (recommended) and B · Centred switch in the review bar. Question configuration and its vertical panel navigation are owned by T-R1-273.",
+  "brief": "Assessments list keeps one separator, edit-icon actions and search. The builder keeps its one-section-page interaction, persistent builder bar, search and add-row behaviours. Safe · The Index is the settled left panel, label-only (no state or meta spans in the rows). Round 3 (2026-12-11): the Assessment owns scoring — the new Scoring section sets one Deliverable / Prompting / Token Efficiency weighting for every Single prompt and Conversation Question in the Assessment (Multiple choice Questions are scored by their answer key and take no weight), and the Attempt policy stays assessment-level. The Question configuration views are owned by T-R1-273 and are no longer embedded here. The right content area has two switchable layouts: A · Expanded and B · Centred.",
+  "summary": "New assessment as one section page: the Index carries Details, Questions, Scoring, Examinees, Attempt policy, Report granularity and Publish. The assessment-wide Scoring weights (Deliverable / Prompting / Token Efficiency, 45/45/10 default) apply to every weighted Question; Attempt policy stays here. Content layout A · Expanded (recommended) and B · Centred switch in the review bar.",
   "createdAt": "2026-12-10T09:30:02.000Z",
-  "updatedAt": "2026-12-11T07:11:56.000Z",
+  "updatedAt": "2026-12-11T09:54:00.000Z",
   "confirmedAt": null,
   "implementedAt": null,
   "proposal": {
@@ -32,5 +32,5 @@
     },
     "groups": null
   },
-  "notes": "Round-1 review #242 continued on the ticket board; 2026-12-11: The Index is the settled left panel, label-only. Round 2 scope split: the Question configuration page and its vertical panel navigation moved to T-R1-273; this ticket keeps the Assessments list, builder and panel design, and no longer registers question-config-conversation. See notes.md."
+  "notes": "Round 3 (2026-12-11): the per-Question scoring weights moved from each Question config into this builder (T-R1-273 drops them); Attempt policy stays assessment-level only and is likewise removed from the Question configs; Multiple choice takes no weight and the Scoring section hides when there are no weighted Questions. The embedded Question config reference screens were removed — T-R1-273 owns them and shows all three config views. See notes.md and docs/specs/assessment-owned-scoring-and-attempt-policy.md."
 }

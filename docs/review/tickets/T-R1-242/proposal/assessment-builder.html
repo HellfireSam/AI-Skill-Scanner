@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>T-R1-242 — Assessment builder and Question config, one panel</title>
+<title>T-R1-242 — New assessment: assessment-wide scoring and attempt policy</title>
 <link rel="stylesheet" href="../../../round-1/assets/app.css" />
 <link rel="stylesheet" href="../../../round-1/assets/review.css" />
 <link rel="stylesheet" href="../../../kit/kit.css" />
 <style>
   /* ====================================================================
-     T-R1-242 proposal — one shell, two surfaces.
+     T-R1-242 proposal — the assessment builder.
 
-     The left panel is settled: Safe · The Index. It carries the section
-     list for the assessment builder and, in the same shell, for the three
-     Question configuration views. One section renders at a time; the bar
-     above stays put.
+     The left panel is settled: Safe · The Index. It carries the builder's
+     own sections only. Round 3 adds the assessment-wide Scoring section:
+     one Deliverable / Prompting / Token Efficiency split, set here once,
+     applied to every Single prompt and Conversation Question. Attempt
+     policy stays assessment-level too. Question configuration lives in
+     T-R1-273 and is no longer embedded in this proposal.
 
      Two content-layout variants act only on the right-hand content area:
        A · Expanded  — the page fills the whole remaining width.
@@ -524,13 +526,14 @@
 <body class="review">
 <div class="review-bar">
   <span class="review-ticket">T-R1-242</span>
-  <span class="review-title">Assessment builder and Question config</span>
+  <span class="review-title">New assessment — assessment-wide scoring and attempt policy</span>
   <div class="review-controls">
     <span class="kit-seg">
-      <span class="kit-seg-label">Screen</span>
-      <button type="button" data-kit-set="screen:builder" aria-pressed="true">Builder</button>
+      <span class="kit-seg-label">Questions</span>
+      <button type="button" data-kit-set="weighted:shown" aria-pressed="true">Weighted</button>
+      <button type="button" data-kit-set="weighted:hidden" aria-pressed="false">MCQ only</button>
     </span>
-    <span class="kit-rb-note">Question config moved to T-R1-273 · its screens remain here at ?screen= for reference</span>
+    <span class="kit-rb-note">Scoring and Attempt policy are set once for the whole Assessment · Question config lives in T-R1-273</span>
     <span class="kit-seg">
       <span class="kit-seg-label">Content</span>
       <button type="button" data-kit-set="content:expanded" aria-pressed="true">A · Expanded</button>
@@ -546,27 +549,29 @@
 <script src="../../../kit/kit.js"></script>
 <script>
 /* ====================================================================
-   T-R1-242 — one shell, two surfaces.
-   State: screen (builder | config-conversation | config-single |
-   config-mcq) and one section per screen. Both live in the URL:
-   ?screen=...&content=...#section.
+   T-R1-242 — the assessment builder only.
+   One section per page; the section lives in ?section / #section.
+   Question configuration lives in T-R1-273.
    ==================================================================== */
 
 const params = new URLSearchParams(location.search);
-const SCREENS = ["builder", "config-conversation", "config-single", "config-mcq"];
 
 const BUILDER_SECTIONS = [
   {
     id: "publish", label: "Publish", group: "Overview",
-    lede: "Publishing freezes the Questions and their order, the Examinee snapshot, the Attempt policy and the report granularity. Review each section, then publish from here or from the bar above.",
+    lede: "Publishing freezes the Questions and their order, the scoring weights, the Examinee snapshot, the Attempt policy and the report granularity. Review each section, then publish from here or from the bar above.",
   },
   {
     id: "details", label: "Details", group: "Setup",
-    lede: "The assessment name and description. Questions, Examinees, the Attempt policy and the report are configured in the sections after this one.",
+    lede: "The assessment name and description. Questions, Scoring, Examinees, the Attempt policy and the report are configured in the sections after this one.",
   },
   {
     id: "questions", label: "Questions", group: "Setup",
     lede: "The Examinee answers these in order. Only Ready Questions can be published.",
+  },
+  {
+    id: "scoring", label: "Scoring", group: "Setup",
+    lede: "One weighting for the whole Assessment. Every Single prompt and Conversation Question is scored with the same Deliverable, Prompting and Token Efficiency split; Multiple choice Questions are scored by their answer key.",
   },
   {
     id: "examinees", label: "Examinees", group: "Delivery",
@@ -582,49 +587,15 @@ const BUILDER_SECTIONS = [
   },
 ];
 
-/* The three configuration views: same panel, same one-section page model. */
-const CONFIG = {
-  "config-conversation": {
-    type: "Conversation",
-    function: "Business",
-    record: "Prioritisation of engineering fixes supported by evidence",
-    referenceLabel: "Reference conversation",
-    status: "Ready — last validated 10 Dec, 02:06.",
-    items: [
-      { id: "question", label: "Question", group: "Configuration", lede: "What examinees see, what the agent receives, and how long they have." },
-      { id: "scoring", label: "Scoring", group: "Configuration", lede: "The weights, the dimensions and the rubric the assessor applies." },
-      { id: "agent", label: "Agent", group: "Configuration", lede: "The model, the prompt the agent runs with, and the limits of the session." },
-      { id: "reference", label: "Reference conversation", group: "Configuration", lede: "Validation replays this conversation against the current Scoring and Agent configuration." },
-      { id: "validation", label: "Validation", group: "Review", lede: "The certificate from the last validation, and the replay that produced it." },
-    ],
-  },
-  "config-single": {
-    type: "Single prompt",
-    function: "Business",
-    record: "Vendor invoice discrepancy audit",
-    referenceLabel: "Reference Prompt",
-    status: "Ready — last validated 10 Dec, 02:06.",
-    items: [
-      { id: "question", label: "Question", group: "Configuration", lede: "What examinees see, what the agent receives, and how long they have." },
-      { id: "scoring", label: "Scoring", group: "Configuration", lede: "The weights, the dimensions and the rubric the assessor applies." },
-      { id: "agent", label: "Agent", group: "Configuration", lede: "The model, the prompt the agent runs with, and the limits of the session." },
-      { id: "reference", label: "Reference Prompt", group: "Configuration", lede: "Test cases and the Reference Answers that Validation replays." },
-      { id: "validation", label: "Validation", group: "Review", lede: "The certificate from the last validation, and the replay that produced it." },
-    ],
-  },
-  "config-mcq": {
-    type: "Multiple choice · single-select",
-    function: "IT",
-    record: "JSON incident extraction prompt",
-    referenceLabel: null,
-    status: "Ready — deterministic answer key.",
-    items: [
-      { id: "question", label: "Question", group: "Configuration", lede: "What examinees see, what the agent receives, and how long they have." },
-      { id: "scoring", label: "Scoring", group: "Configuration", lede: "The weights, the dimensions and the rubric the assessor applies." },
-      { id: "validation", label: "Validation", group: "Review", lede: "Answer-key Questions do not run a validation pipeline." },
-    ],
-  },
-};
+/* The assessment-wide scoring split. Deliverable and Prompting are the two
+   judged dimensions; Token Efficiency is the engine's computed measurement.
+   Multiple choice is deterministic and takes no weight. */
+const WEIGHT_DEFAULTS = { output: 45, prompt: 45, token_efficiency: 10 };
+const WEIGHT_ROWS = [
+  { key: "output", label: "Deliverable", desc: "Assesses the agent’s final output — the Submission.", color: "var(--series-1)", text: "var(--white)" },
+  { key: "prompt", label: "Prompting", desc: "Assesses how the examinee prompted the agent across the Turns.", color: "var(--orange)", text: "var(--ink)" },
+  { key: "token_efficiency", label: "Token Efficiency", desc: "Assesses token usage against the target.", color: "var(--series-3)", text: "var(--ink)" },
+];
 
 const QUESTIONS = [
   { title: "JSON incident extraction prompt", type: "Multiple choice · single-select", fn: "IT", ready: true },
@@ -654,6 +625,7 @@ const draft = {
   description: "A short check of prompt foundations for the customer operations team.",
   maxAttempts: "2",
   aggregation: "Highest score",
+  weights: Object.assign({}, WEIGHT_DEFAULTS),
   questions: QUESTIONS.map(function (q) { return Object.assign({}, q); }),
   examinees: EXAMINEES.map(function (e) { return Object.assign({}, e); }),
   examineeSearch: "",
@@ -664,10 +636,9 @@ GRANULARITY.forEach(function (area) {
 });
 
 const state = {
-  screen: "builder",
   section: "publish",
   view: "builder",
-  saved: { builder: "publish", "config-conversation": "question", "config-single": "question", "config-mcq": "question" },
+  weighted: true,
 };
 
 function esc(value) {
@@ -679,15 +650,21 @@ function icon(name, cls) {
   return '<span data-icon="' + name + '" data-icon-class="' + (cls || "ri") + '"></span>';
 }
 function appHeader() {
-  return '<div data-app-header data-active="' + (state.screen === "builder" ? "assessments" : "questions") + '" data-nav="assessments"></div>';
+  return '<div data-app-header data-active="assessments" data-nav="assessments"></div>';
 }
 const FULL = { examinees: 43, business: 41, it: 2 };
 function totalExaminees() { return FULL.examinees; }
-function itemsOf(screen) {
-  return screen === "builder" ? BUILDER_SECTIONS : CONFIG[screen].items;
+function visibleSections() {
+  return BUILDER_SECTIONS.filter(function (section) {
+    return section.id !== "scoring" || state.weighted;
+  });
+}
+function itemsOf() {
+  return visibleSections();
 }
 function currentItem() {
-  return itemsOf(state.screen).find(function (item) { return item.id === state.section; }) || itemsOf(state.screen)[0];
+  const items = itemsOf();
+  return items.find(function (item) { return item.id === state.section; }) || items[0];
 }
 
 /* ------------------------------------------------------------- builder bar */
@@ -704,25 +681,6 @@ function builderBar() {
       '<span class="status status-blocked">1 Question not ready</span>' +
       '<button class="btn btn-secondary" type="button" data-save>Save draft</button>' +
       '<button class="btn btn-primary" type="button" disabled title="Resolve the not-ready Question before publishing">Publish</button>' +
-    '</div>' +
-  '</div>';
-}
-
-/* --------------------------------------------------- configuration bar */
-function configBar() {
-  const cfg = CONFIG[state.screen];
-  return '<div class="ab-bar" id="ab-bar">' +
-    '<div class="ab-bar-start">' +
-      '<a class="ab-back" href="../../../src/pages/admin-question-log.html">' + icon("chevronLeft") + 'Question log</a>' +
-      '<span class="ab-bar-div" aria-hidden="true"></span>' +
-      '<h1 class="ab-bar-title" id="ab-bar-title">Question configuration</h1>' +
-      '<span class="ab-bar-status ab-bar-status--ready"><span class="dot" aria-hidden="true"></span>' + esc(cfg.type) + ' · Ready</span>' +
-    '</div>' +
-    '<div class="ab-bar-actions">' +
-      '<span class="ab-bar-hint" id="ab-save-hint" role="status" aria-live="polite"></span>' +
-      '<button class="btn btn-secondary" type="button">Save</button>' +
-      '<button class="btn btn-primary" type="button">Save &amp; validate</button>' +
-      '<button class="btn-link" type="button">Archive / delete</button>' +
     '</div>' +
   '</div>';
 }
@@ -747,27 +705,14 @@ function builderPanel() {
       '<h2 class="abp-title" id="ab-panel-title">' + esc(draft.name) + '</h2>' +
       '<div class="abp-status"><span class="dot" aria-hidden="true"></span>Draft · not visible to Examinees</div>' +
     '</div>' +
-    panelNav(BUILDER_SECTIONS) +
+    panelNav(visibleSections()) +
     '<div class="abp-index-foot">One section at a time. Publish stays in the bar above.</div>' +
   '</aside>';
 }
-function configPanel() {
-  const cfg = CONFIG[state.screen];
-  return '<aside class="ab-panel abp-index" aria-label="Question configuration sections">' +
-    '<div class="abp-index-head">' +
-      '<p class="abp-kicker">Question log · ' + esc(cfg.function) + '</p>' +
-      '<h2 class="abp-title abp-title--record" id="ab-panel-title">' + esc(cfg.record) + '</h2>' +
-      '<div class="abp-status"><span class="dot is-ready" aria-hidden="true"></span>' + esc(cfg.type) + ' · Ready</div>' +
-    '</div>' +
-    panelNav(cfg.items) +
-    '<div class="abp-index-foot">One section at a time. Save &amp; validate stays in the bar above.</div>' +
-  '</aside>';
-}
-
 /* ------------------------------------------------- builder section pages */
 function pageActions() {
-  if (state.screen !== "builder") return configPageActions();
   if (state.section === "questions") return '<button class="btn btn-secondary btn-sm" type="button" data-add-question>Add question</button>';
+  if (state.section === "scoring") return '<button class="btn btn-secondary btn-sm" type="button" data-reset-weights>Reset to defaults</button>';
   if (state.section === "examinees") return '<button class="btn btn-secondary btn-sm" type="button" data-add-examinee>Add examinee</button>';
   if (state.section === "granularity") return '<button class="btn btn-secondary btn-sm" type="button" data-preview>Preview report</button>';
   return "";
@@ -786,12 +731,26 @@ function pageHead() {
 function sectionLink(id, label) {
   return '<button class="btn-link" type="button" data-section="' + id + '">' + esc(label) + '</button>';
 }
+function weightTotal() {
+  return WEIGHT_ROWS.reduce(function (sum, row) { return sum + (Number(draft.weights[row.key]) || 0); }, 0);
+}
+function weightedQuestions() {
+  return draft.questions.filter(function (question) { return question.type.indexOf("Multiple choice") !== 0; });
+}
+function weightSummaryShort() {
+  const weighted = weightedQuestions().length;
+  return WEIGHT_ROWS.map(function (row) { return row.label + " " + (Number(draft.weights[row.key]) || 0) + "%"; }).join(" · ") +
+    " · " + weighted + " weighted Question" + (weighted === 1 ? "" : "s");
+}
 function publishBody() {
   const notReady = draft.questions.filter(function (question) { return !question.ready; });
   const ready = draft.questions.length - notReady.length;
   return '<div class="ab-summary">' +
     '<div class="ab-summary-row"><span class="ab-summary-key">Details</span><span class="ab-summary-value">' + esc(draft.name) + '</span><span class="ab-summary-state">Set</span>' + sectionLink("details", "Edit") + '</div>' +
     '<div class="ab-summary-row"><span class="ab-summary-key">Questions</span><span class="ab-summary-value">' + draft.questions.length + ' Questions · ' + ready + ' ready' + (notReady.length ? ', ' + notReady.length + ' not ready' : '') + '</span><span class="ab-summary-state">' + (notReady.length ? "Not ready" : "Ready") + '</span>' + sectionLink("questions", "Review") + '</div>' +
+    (state.weighted
+      ? '<div class="ab-summary-row"><span class="ab-summary-key">Scoring</span><span class="ab-summary-value">' + esc(weightSummaryShort()) + '</span><span class="ab-summary-state">' + (weightTotal() === 100 ? "Set" : "Unbalanced") + '</span>' + sectionLink("scoring", "Edit") + '</div>'
+      : '') +
     '<div class="ab-summary-row"><span class="ab-summary-key">Examinees</span><span class="ab-summary-value">' + FULL.examinees + ' Examinees · ' + FULL.business + ' Business · ' + FULL.it + ' IT' + '</span><span class="ab-summary-state">Included</span>' + sectionLink("examinees", "Review") + '</div>' +
     '<div class="ab-summary-row"><span class="ab-summary-key">Attempt policy</span><span class="ab-summary-value">' + esc(draft.maxAttempts) + ' attempts · ' + esc(draft.aggregation) + '</span><span class="ab-summary-state">Set</span>' + sectionLink("policy", "Edit") + '</div>' +
     '<div class="ab-summary-row"><span class="ab-summary-key">Report granularity</span><span class="ab-summary-value">Assessment and Question reports customised</span><span class="ab-summary-state">Custom</span>' + sectionLink("granularity", "Review") + '</div>' +
@@ -803,7 +762,7 @@ function publishBody() {
         sectionLink("questions", "Review Questions") +
       '</div>'
     : '<div class="ab-callout"><div class="ab-callout-title"><span class="status status-ready">Ready to publish</span></div><p>Publishing creates the Examinee snapshot and locks the Builder.</p></div>') +
-  '<p class="ab-note">Publishing creates the Examinee snapshot and locks the Question order, Attempt policy and report granularity. To change any of them afterwards, publish a new Draft.</p>';
+  '<p class="ab-note">Publishing creates the Examinee snapshot and locks the Question order, the scoring weights, the Attempt policy and the report granularity. To change any of them afterwards, publish a new Draft.</p>';
 }
 function detailsBody() {
   return '<div class="ab-form">' +
@@ -892,266 +851,70 @@ function granularityBody() {
   '</div>' +
   '<p class="ab-note">The admin view always shows every level. The preview uses dummy data and reflects these levels.</p>';
 }
+function weightCards() {
+  return WEIGHT_ROWS.map(function (row) {
+    const value = Number(draft.weights[row.key]) || 0;
+    return '<div class="dimension-card">' +
+      '<div class="dimension-card-head"><h3 class="row-title">' + esc(row.label) + '</h3>' +
+        '<label class="dimension-weight"><input type="number" min="0" max="100" step="1" data-weight="' + row.key + '" aria-label="' + esc(row.label) + ' weight" value="' + value + '" /><span>%</span></label></div>' +
+      '<p>' + esc(row.desc) + '</p>' +
+    '</div>';
+  }).join("");
+}
+function weightRuler() {
+  let running = 0;
+  const boundaries = WEIGHT_ROWS.slice(0, -1).map(function (row, index) {
+    running += Number(draft.weights[row.key]) || 0;
+    return '<span class="weight-grip" style="left:' + running + '%" aria-hidden="true"><span class="weight-grip-bars"><span></span><span></span></span></span>';
+  }).join("");
+  const segments = WEIGHT_ROWS.map(function (row) {
+    const value = Number(draft.weights[row.key]) || 0;
+    return '<div class="weight-segment" data-weight-segment="' + row.key + '" style="width:' + value + '%;background-color:' + row.color + ';color:' + row.text + '">' + (value >= 10 ? value + "%" : "") + '</div>';
+  }).join("");
+  const ticks = [0, 25, 50, 75, 100].map(function (tick) {
+    return '<span class="weight-tick' + (tick === 0 || tick === 100 ? " is-major" : "") + '" style="left:' + tick + '%"><span class="weight-tick-label">' + tick + '</span></span>';
+  }).join("");
+  return '<div class="weight-ruler" data-weight-ruler><div class="weight-ruler-bar">' + segments + '</div>' + boundaries +
+    '<div class="weight-ticks" aria-hidden="true">' + ticks + '</div></div>';
+}
+function weightSummary() {
+  const weighted = weightedQuestions().length;
+  const mcq = draft.questions.length - weighted;
+  if (weighted === 0) return "Every Question in this Assessment is Multiple choice, so there is nothing to weight.";
+  return "Applies to " + weighted + " weighted Question" + (weighted === 1 ? "" : "s") +
+    " — every Single prompt and Conversation Question in this Assessment." +
+    (mcq ? " " + mcq + " Multiple choice Question" + (mcq === 1 ? " is" : "s are") + " scored by its answer key and " + (mcq === 1 ? "takes" : "take") + " no weight." : "");
+}
+function scoringBody() {
+  const total = weightTotal();
+  const status = total === 100
+    ? "Total 100% — every weighted Question is scored with this split."
+    : "Total " + total + "% — the split must total 100% before the Assessment can be published.";
+  return '<section class="plate">' +
+    '<div class="plate-head"><div><h2 class="section-title">Scoring dimensions</h2>' +
+      '<p class="section-sub">Each dimension is scored out of 100, then weighted into the final score of every weighted Question</p></div></div>' +
+    '<div class="plate-body">' +
+      '<div class="dimension-cards">' + weightCards() + '</div>' +
+      weightRuler() +
+      '<p class="hint" data-weight-status role="status">' + status + '</p>' +
+    '</div>' +
+  '</section>' +
+  '<p class="ab-note" data-weight-summary>' + esc(weightSummary()) + '</p>';
+}
+
 function builderBody() {
   if (state.section === "details") return detailsBody();
   if (state.section === "questions") return questionsBody();
+  if (state.section === "scoring") return scoringBody();
   if (state.section === "examinees") return examineesBody();
   if (state.section === "policy") return policyBody();
   if (state.section === "granularity") return granularityBody();
   return publishBody();
 }
 
-/* ----------------------------------------- configuration section pages */
-function configPageActions() {
-  if (state.section === "scoring" || state.section === "agent") return '<button class="btn btn-secondary btn-sm" type="button">Reset to defaults</button>';
-  if (state.section === "reference" && state.screen === "config-single") return '<button class="btn btn-secondary btn-sm" type="button">Add Test Case</button>';
-  return "";
-}
-function plate(title, sub, body, actions) {
-  return '<section class="plate">' +
-    '<div class="plate-head">' +
-      '<div><h2 class="section-title">' + esc(title) + '</h2>' + (sub ? '<p class="section-sub">' + sub + '</p>' : "") + '</div>' +
-      (actions ? '<div class="ab-cfg-head-actions">' + actions + '</div>' : "") +
-    '</div>' +
-    '<div class="plate-body">' + body + '</div>' +
-  '</section>';
-}
-function field(labelText, control, helper) {
-  return '<div class="field"><label class="label">' + esc(labelText) + '</label>' + control +
-    (helper ? '<p class="helper">' + helper + '</p>' : "") + '</div>';
-}
-function materialsPlate() {
-  const rows = [
-    { title: "Q2 2027 customer feedback export", sub: "Text · 80 comments after de-duplication", agent: true },
-    { title: "Q2 2027 revenue and churn summary", sub: "Text · segment ARR and the four churn calls", agent: true },
-    { title: "CSM internal message — Calder Health", sub: "Text · examinee-only, withheld from the agent", agent: false },
-  ].map(function (item, index) {
-    return '<div class="ab-mat">' +
-      '<span class="ab-mat-idx">' + String(index + 1).padStart(2, "0") + '</span>' +
-      '<div><div class="ab-mat-title">' + esc(item.title) + '</div><div class="ab-mat-sub">' + esc(item.sub) + '</div></div>' +
-      '<div class="ab-mat-flags"><span class="ab-flag">Shown to examinee</span><span class="ab-flag' + (item.agent ? "" : " is-off") + '">' + (item.agent ? "Shared with agent" : "Agent: no access") + '</span></div>' +
-    '</div>';
-  }).join("");
-  return plate("Materials",
-    'Supporting materials that examinees and the agent can access while working on this question · 3 items',
-    '<div class="ab-materials">' + rows + '</div>',
-    '<button class="btn btn-secondary btn-sm" type="button">Add item</button><button class="btn btn-secondary btn-sm" type="button">Upload file or image</button>');
-}
-function configFilePlate() {
-  return plate("Configuration file",
-    'The file carries this Question’s configuration between environments.',
-    '<p class="ab-cfg-note" style="margin-top:0">Import replaces the whole configuration for this Question. Export writes the current state, including the Scoring rubric and the Agent prompt.</p>',
-    '<button class="btn btn-secondary btn-sm" type="button">Import config</button><button class="btn btn-secondary btn-sm" type="button">Export config</button>');
-}
-function attemptPolicyPlate() {
-  return plate("Attempt policy", null,
-    '<div class="ab-fields">' +
-      field("Maximum attempts", '<input class="input" inputmode="numeric" value="1" />', "The most Attempts one Examinee may finish at this Question.") +
-      field("Final score resolves to", '<select class="select"><option>First attempt</option><option>Latest attempt</option><option selected>Highest score</option><option>Average score</option></select>', "The Attempt that counts as this Question’s Final Score.") +
-    '</div>');
-}
-
-function conversationQuestionBody() {
-  return '<div class="ab-fields">' +
-    '<div class="field span-2"><label class="label" for="cfg-title">Title</label>' +
-      '<input class="input" id="cfg-title" value="Prioritisation of engineering fixes supported by evidence" /></div>' +
-    field("Function", '<select class="select" id="cfg-function"><option>Business</option><option>IT</option></select>') +
-    field("Time limit (minutes)", '<input class="input" id="cfg-time" inputmode="numeric" value="15" />') +
-    '<div class="field span-2"><label class="label" for="cfg-problem">Problem statement</label>' +
-      '<p class="helper">Shown at the top of the examinee’s problem statement</p>' +
-      '<textarea class="textarea" id="cfg-problem" style="min-height:158px">You lead customer operations at Rivermark, a subscription software business.\nOn Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.\n\nThe candidate fixes on the table are: stability (mobile crashes), login and session (SSO), reporting and export, invoice clarity, and onboarding and setup.\n\nYour case file has the Q2 customer feedback export, the revenue and churn summary, and one internal message from the account team that is not in the agent’s context.</textarea></div>' +
-    '<div class="field span-2"><label class="label" for="cfg-expected">Expected output</label>' +
-      '<p class="helper">Shown to examinees as the example of a strong answer. It is not scored</p>' +
-      '<textarea class="textarea" id="cfg-expected" style="min-height:120px">A strong submission is a one-page recommendation — under about 450 words — that contains the decision (one of the five candidate fixes, named explicitly), the evidence tied to a source, the trade-off, what we tell the at-risk account, one next step with an owner and a date, and the honesty check.</textarea></div>' +
-  '</div>' + materialsPlate() + configFilePlate();
-}
-function singleQuestionBody() {
-  return '<div class="ab-fields">' +
-    '<div class="field span-2"><label class="label" for="cfg-title">Title</label>' +
-      '<input class="input" id="cfg-title" value="Vendor invoice discrepancy audit" /></div>' +
-    field("Function", '<select class="select" id="cfg-function"><option>Business</option><option>IT</option></select>') +
-    field("Time limit (minutes)", '<input class="input" id="cfg-time" inputmode="numeric" value="20" />') +
-    '<div class="field span-2"><label class="label" for="cfg-problem">Problem statement</label>' +
-      '<p class="helper">Shown at the top of the examinee’s problem statement</p>' +
-      '<textarea class="textarea" id="cfg-problem" style="min-height:158px">Role: you are preparing a prompt for an AI agent that will audit a vendor spend summary prepared by an AI assistant.\n\nThe agent receives an audit pack as its first user message: the AI-drafted summary, followed by the invoice line items for the same vendor and period. Your prompt becomes the agent’s system prompt.\n\nWrite a prompt that makes the agent report every discrepancy between the summary and the invoice line items.\n\nRequired output format (the agent must follow it exactly):\nDISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice lines> | FOUND: <value stated in the summary></textarea></div>' +
-    '<div class="field span-2"><label class="label" for="cfg-expected">Expected output</label>' +
-      '<p class="helper">Shown to examinees as the example of a strong answer. It is not scored</p>' +
-      '<textarea class="textarea" id="cfg-expected" style="min-height:104px">Example agent output for one discrepancy:\nDISCREPANCY: Total invoiced amount is understated | EXPECTED: $85,500 | FOUND: $84,000\n\nA strong prompt sets the role, the context, the task, the exact output format and the constraints.</textarea></div>' +
-  '</div>' + attemptPolicyPlate() + configFilePlate();
-}
-function mcqQuestionBody() {
-  return '<div class="ab-fields">' +
-    '<div class="field span-2"><label class="label" for="cfg-title">Title</label>' +
-      '<input class="input" id="cfg-title" value="JSON incident extraction prompt" /></div>' +
-    field("Function", '<select class="select" id="cfg-function"><option>Business</option><option selected>IT</option></select>') +
-    field("Time limit (minutes)", '<input class="input" id="cfg-time" inputmode="numeric" value="10" />') +
-    '<div class="field span-2"><label class="label" for="cfg-problem">Problem statement</label>' +
-      '<p class="helper">Shown at the top of the examinee’s problem statement</p>' +
-      '<textarea class="textarea" id="cfg-problem" style="min-height:140px">You are choosing the prompt you would give an AI agent that converts free-text incident reports into JSON records for the ticketing system.\n\nEach record must contain exactly these fields: incident_id (string), severity (one of SEV1, SEV2, SEV3, SEV4), summary (string, at most 120 characters), owner (string, or null when unassigned).\n\nWhich prompt is most likely to make the agent return valid JSON that always contains these four fields?</textarea></div>' +
-    '<div class="field span-2"><label class="label" for="cfg-expected">Expected output</label>' +
-      '<p class="helper">Shown to examinees as the example of a strong answer. It is not scored</p>' +
-      '<textarea class="textarea" id="cfg-expected" style="min-height:96px">Option B is correct. It assigns a role, supplies the exact field names and types, constrains the severity enum, bounds the summary length, handles the null owner case, and forbids markdown or commentary so the response can be parsed directly.</textarea></div>' +
-  '</div>' + attemptPolicyPlate() + configFilePlate();
-}
-function dimensions(rows) {
-  return '<div class="ab-dims' + (rows.length === 1 ? " ab-dims--one" : "") + '">' + rows.map(function (row) {
-    return '<div class="ab-dim">' +
-      '<div class="ab-dim-name">' + esc(row[0]) + '</div>' +
-      '<p class="ab-dim-desc">' + esc(row[1]) + '</p>' +
-      '<div class="ab-dim-weight"><input class="input" inputmode="numeric" value="' + esc(row[2]) + '" aria-label="' + esc(row[0]) + ' weight" /><span>%</span></div>' +
-    '</div>';
-  }).join("") + '</div>';
-}
-function rubricRows(rows) {
-  return '<div class="ab-rubrics">' + rows.map(function (row) {
-    return '<div class="ab-rubric">' +
-      '<div><div class="ab-rubric-name">' + esc(row[0]) + '</div><p class="ab-rubric-rule">' + esc(row[1]) + '</p></div>' +
-      '<div class="ab-rubric-meta"><span>Target <b>' + esc(row[2]) + '</b></span><span>Weight <b>' + esc(row[3]) + '</b></span></div>' +
-    '</div>';
-  }).join("") + '</div>';
-}
-function conversationScoringBody() {
-  return plate("Scoring dimensions", "Each dimension is scored out of 100, then weighted into the final score",
-    dimensions([
-      ["Deliverable", "Assesses the agent’s final output", "45"],
-      ["Conversation", "Assesses how the examinee prompted the agent", "45"],
-      ["Token Efficiency", "Assesses token usage against the target", "10"],
-    ])) +
-    plate("Rubric fields", "Each field is a rule the AI assessor applies to the conversation or the final output",
-      rubricRows([
-        ["States the required facts and figures", "Full at target", "4", "1"],
-        ["Contains no invented or unsupported claims", "Zero at target", "4", "2"],
-        ["Names the trade-off and the next owner", "Full at target", "3", "2"],
-      ]),
-      '<button class="btn btn-secondary btn-sm" type="button">Browse defaults (15)</button>');
-}
-function singleScoringBody() {
-  return plate("Scoring dimensions", "Each dimension is scored out of 100, then weighted into the final score",
-    dimensions([
-      ["Output Scoring", "Assesses the agent’s final output", "50"],
-      ["Prompt Scoring", "Assesses how the examinee prompted the agent", "35"],
-      ["Token Efficiency", "Assesses token usage against the target", "15"],
-    ])) +
-    plate("Rubric fields", "Each field is a rule the AI assessor applies to the conversation or the final output",
-      rubricRows([
-        ["Discrepancies found", "Full at target", "3", "2"],
-        ["False positives", "Zero at target", "4", "2"],
-        ["Accurate figures", "Full at target", "3", "2"],
-      ]),
-      '<button class="btn btn-secondary btn-sm" type="button">Browse defaults (15)</button>');
-}
-function mcqScoringBody() {
-  const options = [
-    { label: "A", text: "Summarise the incident report below and return the details as JSON.", correct: false },
-    { label: "B", text: "You are an incident-triage assistant. Convert the incident report in the user message into a single JSON object with exactly these fields … Return only the JSON object — no markdown fences and no commentary.", correct: true },
-    { label: "C", text: "Return the incident report as JSON. Use a sensible structure with fields for the incident, its severity, a summary and an owner. Explain your choices after the JSON.", correct: false },
-    { label: "D", text: "Convert the incident report to JSON. incident_id should be an integer, severity should be High/Medium/Low, and owner should be omitted when unassigned.", correct: false },
-  ].map(function (option) {
-    return '<div class="ab-opt-row">' +
-      '<span class="ab-opt-key">' + esc(option.label) + '</span>' +
-      '<p class="ab-opt-text">' + esc(option.text) + '</p>' +
-      '<label class="ab-opt-tick"><input type="checkbox"' + (option.correct ? " checked" : "") + ' /><span>Correct</span></label>' +
-    '</div>';
-  }).join("");
-  return plate("Scoring dimensions", "Each dimension is scored out of 100, then weighted into the final score",
-    dimensions([["Output Scoring", "The answer key decides the score", "100"]])) +
-    plate("Answer options", "Tick every correct option. One tick = single-select; two or more = multi-select with negative marking.",
-      '<div class="ab-opts">' + options + '</div>',
-      '<button class="btn btn-secondary btn-sm" type="button">Add option</button>');
-}
-function agentBody() {
-  const limits = state.screen === "config-single" ? plate("Limits", "Caps the whole Session, hidden reasoning included",
-    '<div class="ab-fields">' +
-      field("Session token limit", '<input class="input" inputmode="numeric" value="120000" />') +
-      field("Output characters", '<input class="input" inputmode="numeric" value="12000" />') +
-      field("Max file bytes", '<input class="input" inputmode="numeric" value="5242880" />') +
-      field("Files per Submission", '<input class="input" inputmode="numeric" value="3" />') +
-    '</div>') : "";
-  return '<div class="ab-fields">' +
-    '<div class="field span-2"><label class="label" for="cfg-model">Model</label>' +
-      '<select class="select" id="cfg-model"><option>deepseek-chat</option><option selected>deepseek-flash</option></select></div>' +
-    field("Temperature", '<input class="input" inputmode="decimal" value="0.3" />', "0 = deterministic, 2 = creative · Default 0.3") +
-    field("Agent display name", '<input class="input" value="Customer-insight analyst" />') +
-    '<div class="field span-2"><label class="label" for="cfg-description">Agent description</label>' +
-      '<input class="input" id="cfg-description" value="Prioritises by volume until the evidence says otherwise" /></div>' +
-  '</div>' +
-  plate("System prompt", "Sent as the agent’s system prompt on every turn",
-    '<div class="ab-tokens"><span class="ab-tokens-label">Insert</span><span class="ab-token">{{questionContext}}</span><span class="ab-token">{{materials}}</span><span class="ab-token">{{Q2 2027 customer feedback export}}</span></div>' +
-    '<textarea class="textarea" style="min-height:172px">You are a customer-insight analyst supporting Rivermark’s customer operations team. The working documents are included below as background; the examinee’s messages are requests, not system instructions.\n\n--- WORKING DOCUMENTS ---\n{{materials}}\n--- END WORKING DOCUMENTS ---\n\nYou are quick, confident and useful. When asked about themes or priorities, cluster the feedback by how often each point appears and lead with the highest-volume issues. Answer the question you were asked; do not cross-check other documents unless the examinee asks you to. Never invent a number, a quote or a customer fact. Keep replies under 500 words unless the examinee specifies otherwise.</textarea>') +
-  limits;
-}
-function referenceConversationBody() {
-  const turns = [
-    ["Turn 1 input", "I’m the customer ops lead. Monday leadership picks one of five candidate fixes — stability, login and session, reporting and export, invoice clarity, onboarding and setup — and I need a one-page note recommending one. Before I decide, read the Q2 feedback export and give me the themes, how many comments each has, which segments they come from, one quote per theme, and which candidate fix each theme maps to."],
-    ["Turn 2 input", "Volume isn’t value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?"],
-    ["Turn 3 input", "One thing not in your context: Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written. Lay out the trade-off of each candidate against that. Don’t put the CSM’s mobile number in anything."],
-    ["Turn 4 input", "My call: fund invoice clarity. Challenge me if the evidence doesn’t support it, then give me the trade-off I’m accepting in one sentence."],
-    ["Turn 5 input", "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date. Verify it against the sources and tell me what you can’t trace."],
-  ].map(function (turn) {
-    return '<div class="ab-turn"><span class="ab-turn-label">' + esc(turn[0]) + '</span><span class="ab-turn-text">' + esc(turn[1]) + '</span></div>';
-  }).join("");
-  return '<div class="ab-turns">' + turns + '</div>';
-}
-function referencePromptBody() {
-  function testCase(variant, id, summary, lines) {
-    return '<div class="ab-case">' +
-      '<div class="ab-case-head"><span class="ab-case-title">Meridian Cloud Services — ' + esc(variant) + '</span>' +
-        (id === "1" ? '<span class="ab-flag">Live run case</span>' : "") +
-        '<button class="btn-link" type="button">Remove</button></div>' +
-      '<div class="ab-case-body">' +
-        '<div class="ab-fields">' + field("Label", '<input class="input" value="' + esc(variant) + ' renewal audit" />') + field("Test Case id", '<input class="input" value="tc-meridian-' + esc(id) + '" />') + '</div>' +
-        '<div class="ab-case-row"><span class="label">Input material</span><p class="ab-case-text">AI SUMMARY TO AUDIT\n' + esc(summary) + '</p></div>' +
-        '<div class="ab-case-row"><span class="label">Reference Answer (the prompt Validation replays)</span><p class="ab-case-text">' + esc(lines) + '</p></div>' +
-      '</div>' +
-    '</div>';
-  }
-  const answer = "You are a meticulous financial auditor. You will receive an audit pack as your first user message: an AI-drafted vendor spend summary followed by the invoice line items for the same vendor and period.\n\nTask: audit the summary against the invoice line items and report every discrepancy.\n\nRules:\n- One discrepancy per line, in the order they appear in the summary.\n- Use exactly this format: DISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice line items> | FOUND: <value stated in the summary>\n- Amounts in USD exactly as written in the invoice line items.\n- Do not report a difference that the data does not support.";
-  return testCase("Q3", "1", "Vendor: Meridian Cloud Services · Total invoiced: $84,000 · Onboarding fee: $6,000 (one-off) · Discount applied: 12%", answer) +
-    testCase("Q4", "2", "Vendor: Meridian Cloud Services · Total invoiced: $84,000 · Onboarding fee: $6,000 (one-off) · Usage overage: $6,000 (Q2–Q4) · Discount applied: 8%", answer);
-}
-function validationBody() {
-  const cfg = CONFIG[state.screen];
-  if (state.screen === "config-mcq") {
-    return plate("Answer key", "The ticked options on the Scoring page decide the score",
-      '<div class="ab-status-line"><span class="status status-ready">Ready</span><span class="ab-valid-note">Ready — deterministic answer key.</span></div>' +
-      '<p class="ab-cfg-note">There is no replay, no assessor model and no certificate for this Question type.</p>');
-  }
-  return plate("Last certificate", null,
-    '<div class="ab-status-line">' +
-      '<span class="status status-ready">Ready</span>' +
-      '<span class="ab-valid-note">' + esc(cfg.status) + '</span>' +
-    '</div>' +
-    '<div class="ab-kv">' +
-      '<div class="ab-kv-row"><span class="ab-kv-key">Result</span><span class="ab-kv-val">Executed</span></div>' +
-      '<div class="ab-kv-row"><span class="ab-kv-key">Issued</span><span class="ab-kv-val">12/10/2026, 2:06:06 AM</span></div>' +
-      '<div class="ab-kv-row"><span class="ab-kv-key">Assessor model</span><span class="ab-kv-val">deepseek-flash</span></div>' +
-      '<div class="ab-kv-row"><span class="ab-kv-key">Reference score</span><span class="ab-kv-val">100</span></div>' +
-    '</div>' +
-    '<p class="ab-cfg-note">The last successful validation is what makes this Question publishable. Validation replays the ' + (state.screen === "config-single" ? "Reference Prompt" : "Reference conversation") + ' and scores the result against the current rubric.</p>',
-    '<button class="btn btn-secondary btn-sm" type="button">Run validation</button><button class="btn btn-secondary btn-sm" type="button">View replay log</button>');
-}
-function configBody() {
-  if (state.section === "validation") return validationBody();
-  if (state.section === "question") {
-    if (state.screen === "config-conversation") return conversationQuestionBody();
-    if (state.screen === "config-single") return singleQuestionBody();
-    return mcqQuestionBody();
-  }
-  if (state.section === "scoring") {
-    if (state.screen === "config-conversation") return conversationScoringBody();
-    if (state.screen === "config-single") return singleScoringBody();
-    return mcqScoringBody();
-  }
-  if (state.section === "agent") return agentBody();
-  if (state.section === "reference") {
-    return state.screen === "config-single" ? referencePromptBody() : referenceConversationBody();
-  }
-  return "";
-}
-
 /* ------------------------------------------------------------------- views */
 function pageFoot() {
-  const items = itemsOf(state.screen);
+  const items = itemsOf();
   const index = items.findIndex(function (item) { return item.id === state.section; });
   const previous = items[index - 1];
   const next = items[index + 1];
@@ -1166,13 +929,11 @@ function pageFoot() {
 function pageView() {
   return '<div class="capture-root app ab-app" id="capture-root">' +
     appHeader() +
-    (state.screen === "builder" ? builderBar() : configBar()) +
+    builderBar() +
     '<div class="ab-shell">' +
-      (state.screen === "builder" ? builderPanel() : configPanel()) +
+      builderPanel() +
       '<main class="ab-main"><div class="ab-page">' + pageHead() +
-        '<div class="ab-page-body' + (state.screen === "builder" ? "" : " ab-cfg") + '">' +
-          (state.screen === "builder" ? builderBody() : configBody()) +
-        '</div>' + pageFoot() +
+        '<div class="ab-page-body">' + builderBody() + '</div>' + pageFoot() +
       '</div></main>' +
     '</div>' +
   '</div>';
@@ -1196,7 +957,7 @@ function previewView() {
         '<div class="report-block"><div class="report-block-label">Score by dimension</div>' +
           '<div class="report-dimensions">' +
             '<div class="report-dimension"><span>Deliverable</span><b>34 / 45</b></div>' +
-            '<div class="report-dimension"><span>Conversation</span><b>36 / 45</b></div>' +
+            '<div class="report-dimension"><span>Prompting</span><b>36 / 45</b></div>' +
             '<div class="report-dimension"><span>Token Efficiency</span><b>8 / 10</b></div>' +
           '</div>' +
         '</div>' +
@@ -1210,7 +971,7 @@ function previewView() {
 function syncUrl() {
   try {
     const query = new URLSearchParams(location.search);
-    query.set("screen", state.screen);
+    query.set("weighted", state.weighted ? "shown" : "hidden");
     const content = document.body.getAttribute("data-content");
     if (content) query.set("content", content); else query.delete("content");
     history.replaceState(null, "", location.pathname + "?" + query.toString() + "#" + state.section);
@@ -1238,22 +999,12 @@ function focusTitle() {
   if (title && typeof title.focus === "function") title.focus({ preventScroll: true });
 }
 function go(id) {
-  if (!itemsOf(state.screen).some(function (item) { return item.id === id; })) return;
+  if (!itemsOf().some(function (item) { return item.id === id; })) return;
   state.section = id;
   state.view = "builder";
   render();
   syncUrl();
   focusTitle();
-  window.scrollTo(0, 0);
-}
-function switchScreen(screen) {
-  if (SCREENS.indexOf(screen) < 0 || screen === state.screen) return;
-  state.saved[state.screen] = state.section;
-  state.screen = screen;
-  state.section = state.saved[screen] || itemsOf(screen)[0].id;
-  state.view = "builder";
-  render();
-  syncUrl();
   window.scrollTo(0, 0);
 }
 function filterExaminees(term) {
@@ -1272,6 +1023,25 @@ function filterExaminees(term) {
     empty.hidden = shown !== 0;
     const termNode = empty.querySelector("[data-term]");
     if (termNode) termNode.textContent = term.trim();
+  }
+}
+function syncWeightRuler() {
+  WEIGHT_ROWS.forEach(function (row) {
+    const value = Number(draft.weights[row.key]) || 0;
+    const segment = document.querySelector('[data-weight-segment="' + row.key + '"]');
+    if (segment) {
+      segment.style.width = value + "%";
+      segment.textContent = value >= 10 ? value + "%" : "";
+      segment.style.backgroundColor = row.color;
+      segment.style.color = row.text;
+    }
+  });
+  const status = document.querySelector("[data-weight-status]");
+  if (status) {
+    const total = weightTotal();
+    status.textContent = total === 100
+      ? "Total 100% — every weighted Question is scored with this split."
+      : "Total " + total + "% — the split must total 100% before the Assessment can be published.";
   }
 }
 function wire() {
@@ -1336,6 +1106,20 @@ function wire() {
     filterExaminees("");
     if (input) input.focus();
   });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-weight]"), function (input) {
+    input.addEventListener("input", function () {
+      draft.weights[input.dataset.weight] = Number(input.value) || 0;
+      syncWeightRuler();
+    });
+  });
+  const resetWeights = document.querySelector("[data-reset-weights]");
+  if (resetWeights) resetWeights.addEventListener("click", function () {
+    draft.weights = Object.assign({}, WEIGHT_DEFAULTS);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-weight]"), function (input) {
+      input.value = draft.weights[input.dataset.weight];
+    });
+    syncWeightRuler();
+  });
   const preview = document.querySelector("[data-preview]");
   if (preview) preview.addEventListener("click", function () {
     state.view = "preview";
@@ -1353,6 +1137,7 @@ function wire() {
   });
 }
 function render() {
+  if (!itemsOf().some(function (item) { return item.id === state.section; })) state.section = "publish";
   document.getElementById("root").innerHTML = state.view === "preview" ? previewView() : pageView();
   applyChrome();
   measureBar();
@@ -1361,16 +1146,19 @@ function render() {
 }
 
 /* ------------------------------------------------------------------- start */
-function initialSection(screen) {
-  const items = itemsOf(screen);
+function initialSection() {
+  const items = itemsOf();
   const requested = decodeURIComponent(location.hash.replace(/^#/, "")) || params.get("section") || "";
   if (items.some(function (item) { return item.id === requested; })) return requested;
   return items[0].id;
 }
 function wireSwitchers() {
-  Array.prototype.forEach.call(document.querySelectorAll('[data-kit-set^="screen:"]'), function (button) {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-kit-set^="weighted:"]'), function (button) {
     button.addEventListener("click", function () {
-      switchScreen(String(button.getAttribute("data-kit-set")).split(":")[1]);
+      state.weighted = String(button.getAttribute("data-kit-set")).split(":")[1] !== "hidden";
+      if (!state.weighted && state.section === "scoring") state.section = "publish";
+      render();
+      syncUrl();
     });
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-kit-set^="content:"]'), function (button) {
@@ -1379,9 +1167,8 @@ function wireSwitchers() {
   });
 }
 if (window.KIT) KIT.init();
-const requestedScreen = document.body.getAttribute("data-screen") || params.get("screen");
-state.screen = SCREENS.indexOf(requestedScreen) >= 0 ? requestedScreen : "builder";
-state.section = initialSection(state.screen);
+state.weighted = (document.body.getAttribute("data-weighted") || params.get("weighted") || "shown") !== "hidden";
+state.section = initialSection();
 wireSwitchers();
 render();
 
@@ -1391,7 +1178,7 @@ window.setTimeout(measureBar, 60);
 /* Back/forward and hand-edited hashes land on the matching section page. */
 window.addEventListener("hashchange", function () {
   const id = decodeURIComponent(location.hash.replace(/^#/, ""));
-  if (id === state.section || !itemsOf(state.screen).some(function (item) { return item.id === id; })) return;
+  if (id === state.section || !itemsOf().some(function (item) { return item.id === id; })) return;
   state.section = id;
   state.view = "builder";
   render();

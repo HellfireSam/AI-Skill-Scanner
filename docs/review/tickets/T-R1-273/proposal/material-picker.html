@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>T-R1-273 — The one Insert control for Materials and question variables</title>
+<title>T-R1-273 — Question configuration: assessment-owned scoring and attempts</title>
 <link rel="stylesheet" href="../../../src/assets/captured.css" />
 <link rel="stylesheet" href="../../../kit/kit.css" />
 <style>
@@ -320,6 +320,12 @@
   .t273-rubric-row .t273-rubric-open { border-top: 1px solid var(--line); }
   #t273-add-field[hidden] { display: none !important; }
   .t273-rubric-row .t273-rubric-open[hidden] { display: none; }
+  .t273-row-lock {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  .t273-row-lock[hidden] { display: none; }
 
   /* --- answer options: T-R1-263's list, not four boxed forms ---------- */
   .t273-mode-field { padding: 0 0 12px; }
@@ -376,7 +382,7 @@
 <div class="kit-rb" role="note" aria-label="Proposal review controls">
   <div class="kit-rb-inner">
     <span class="kit-rb-id">T-R1-273</span>
-    <span class="kit-rb-title">The one Insert control — Materials and question variables</span>
+    <span class="kit-rb-title">Question configuration — three config views with assessment-owned scoring and attempts</span>
     <div class="kit-rb-controls">
       <span class="kit-seg">
         <span class="kit-seg-label">Config</span>
@@ -389,7 +395,7 @@
         <button type="button" data-kit-set="sharing:some" aria-pressed="true">2 shared</button>
         <button type="button" data-kit-set="sharing:none" aria-pressed="false">None shared</button>
       </span>
-      <span class="kit-rb-note">Insert opens the picker · hover a row for the preview · Esc closes</span>
+      <span class="kit-rb-note">Scoring weights and Attempt policy are set once on the Assessment (T-R1-242) · Insert opens the picker · Esc closes</span>
       <a href="?chrome=0">Hide chrome</a>
     </div>
   </div>
@@ -433,9 +439,10 @@
   </div>
 
   <p class="t273-config-note" id="t273-config-note">
-    <b>Conversation.</b> The one Insert control appears above three fields in this config:
-    the Guardrails relevance scope (Question), Assessment criteria and Question-specific
-    guidance (Scoring), and the system prompt (Agent).
+    <b>Conversation.</b> The one Insert control appears above the token-bearing fields in this config:
+    the Guardrails relevance scope (Question), the Assessment criteria of the authored Deliverable
+    fields and the Question-specific guidance of the five locked Prompting rubrics (Scoring), and the
+    system prompt (Agent).
   </p>
 
   <hr class="rule-orange" />
@@ -447,10 +454,8 @@
         <span class="abp-group" data-t273-group-label="question">Question</span>
         <button type="button" role="tab" id="node-tab-question-design" aria-controls="node-panel-question-design" aria-selected="true" tabindex="0" class="abp-link t273-index-link" data-t273-node="question-design" data-t273-group="question">Question design</button>
         <button type="button" role="tab" id="node-tab-guardrails" aria-controls="node-panel-guardrails" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="guardrails" data-t273-group="question">Guardrails</button>
-        <button type="button" role="tab" id="node-tab-attempt-policy" aria-controls="node-panel-attempt-policy" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="attempt-policy" data-t273-group="question">Attempt policy</button>
 
         <span class="abp-group" data-t273-group-label="scoring">Scoring</span>
-        <button type="button" role="tab" id="node-tab-scoring-dimensions" aria-controls="node-panel-scoring-dimensions" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="scoring-dimensions" data-t273-group="scoring">Scoring dimensions</button>
         <button type="button" role="tab" id="node-tab-rubric-fields" aria-controls="node-panel-rubric-fields" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="rubric-fields" data-t273-group="scoring">Rubric fields</button>
         <button type="button" role="tab" id="node-tab-answer-options" aria-controls="node-panel-answer-options" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="answer-options" data-t273-group="scoring" hidden>Answer options</button>
 
@@ -568,7 +573,7 @@ When the final reply is the note you want, use **Submit for evaluation** to fini
                   <p id="t273-relevance-hint" class="hint mt-1.5">0 = lenient, 1 = strict · Default 0.7</p>
                 </div>
 
-                <!-- FIELD 1 of 4 · Question tab · Conversation config -->
+                <!-- FIELD 1 of 3 · Question tab · Conversation config -->
                 <div class="t273-field kit-picker-scope" data-t273-field="relevance">
                   <div class="t273-field-head">
                     <label class="label" for="t273-task-relevance-scope">What counts as task-relevant for this question? <span class="text-error">*</span></label>
@@ -587,109 +592,7 @@ Source material: {{Q2 2027 customer feedback export}}; {{Q2 2027 revenue and chu
           </section>
         </div>
 
-        <!-- Question · Attempt policy -->
-        <div role="tabpanel" id="node-panel-attempt-policy" aria-labelledby="node-tab-attempt-policy" tabindex="0" class="t273-panel" hidden>
-
-          <section class="plate">
-            <div class="plate-head">
-              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-                <div>
-                  <h2 class="section-title">Attempt policy</h2>
-                </div>
-              </div>
-            </div>
-            <div class="plate-body grid gap-4 sm:grid-cols-2">
-              <div>
-                <label class="label" for="t273-max-attempts">Maximum attempts</label>
-                <input id="t273-max-attempts" class="input" type="number" min="0" step="1" value="1" />
-              </div>
-              <div>
-                <label class="label" for="t273-attempt-aggregation">Final Score resolves to</label>
-                <select id="t273-attempt-aggregation" class="select">
-                  <option>First attempt</option>
-                  <option>Latest attempt</option>
-                  <option selected>Highest score</option>
-                  <option>Average score</option>
-                </select>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        <!-- Scoring · Scoring dimensions -->
-        <div role="tabpanel" id="node-panel-scoring-dimensions" aria-labelledby="node-tab-scoring-dimensions" tabindex="0" class="t273-panel" hidden>
-
-          <section class="plate">
-            <div class="plate-head">
-              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-                <div>
-                  <h2 class="section-title">Scoring dimensions</h2>
-                  <p class="section-sub">Each dimension is scored out of 100, then weighted into the final score</p>
-                </div>
-              </div>
-              <div class="plate-actions">
-                <button type="button" class="btn btn-ghost btn-sm">Reset to defaults</button>
-              </div>
-            </div>
-            <div class="plate-body">
-              <div class="dimension-cards t273-dims-judged">
-                <div class="dimension-card">
-                  <div class="dimension-card-head"><h3 class="row-title">Deliverable</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Deliverable weight" type="number" value="45" /><span>%</span></label></div>
-                  <p>Assesses the agent's final output</p>
-                </div>
-                <div class="dimension-card">
-                  <div class="dimension-card-head"><h3 class="row-title">Conversation</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Conversation weight" type="number" value="45" /><span>%</span></label></div>
-                  <p>Assesses how the examinee prompted the agent</p>
-                </div>
-                <div class="dimension-card">
-                  <div class="dimension-card-head"><h3 class="row-title">Token Efficiency</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Token Efficiency weight" type="number" value="10" /><span>%</span></label></div>
-                  <p>Assesses token usage against the target</p>
-                </div>
-              </div>
-              <div class="t273-dims-answerkey">
-                <div class="dimension-cards">
-                  <div class="dimension-card">
-                    <div class="dimension-card-head"><h3 class="row-title">Output</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Output weight" type="number" value="100" /><span>%</span></label></div>
-                    <p>Assesses the agent's final output</p>
-                  </div>
-                </div>
-              </div>
-              <div class="weight-ruler t273-dims-judged">
-                <div class="weight-ruler-bar">
-                  <div class="weight-segment" title="Deliverable: 45%" style="width: 45%; background-color: var(--series-1); color: var(--white);">45%</div>
-                  <div class="weight-segment" title="Conversation: 45%" style="width: 45%; background-color: var(--orange); color: var(--ink);">45%</div>
-                  <div class="weight-segment" title="Token Efficiency: 10%" style="width: 10%; background-color: var(--series-3); color: var(--ink);">10%</div>
-                </div>
-              </div>
-              <div class="t273-dims-single">
-                <div class="dimension-cards">
-                  <div class="dimension-card">
-                    <div class="dimension-card-head"><h3 class="row-title">Output Scoring</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Output Scoring weight" type="number" value="50" /><span>%</span></label></div>
-                    <p>Assesses the agent's final output</p>
-                  </div>
-                  <div class="dimension-card">
-                    <div class="dimension-card-head"><h3 class="row-title">Prompt Scoring</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Prompt Scoring weight" type="number" value="35" /><span>%</span></label></div>
-                    <p>Assesses how the examinee prompted the agent</p>
-                  </div>
-                  <div class="dimension-card">
-                    <div class="dimension-card-head"><h3 class="row-title">Token Efficiency</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Token Efficiency weight" type="number" value="15" /><span>%</span></label></div>
-                    <p>Assesses token usage against the target</p>
-                  </div>
-                </div>
-                <div class="weight-ruler">
-                  <div class="weight-ruler-bar">
-                    <div class="weight-segment" title="Output Scoring: 50%" style="width: 50%; background-color: var(--series-1); color: var(--white);">50%</div>
-                    <div class="weight-segment" title="Prompt Scoring: 35%" style="width: 35%; background-color: var(--orange); color: var(--ink);">35%</div>
-                    <div class="weight-segment" title="Token Efficiency: 15%" style="width: 15%; background-color: var(--series-3); color: var(--ink);">15%</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        <!-- Scoring · Rubric fields (the two Scoring-tab Insert fields) ---- -->
-        <!-- Scoring · Rubric fields (the two Scoring-tab Insert fields) ---- -->
+        <!-- Scoring · Rubric fields — authored criteria; locked Prompting rubrics carry the only guidance ---- -->
         <div role="tabpanel" id="node-panel-rubric-fields" aria-labelledby="node-tab-rubric-fields" tabindex="0" class="t273-panel" hidden>
 
           <section class="plate" data-t273-rubric>
@@ -707,7 +610,7 @@ Source material: {{Q2 2027 customer feedback export}}; {{Q2 2027 revenue and chu
             <div class="plate-body">
               <div class="mode-strip" role="tablist" aria-label="Rubric field groups" id="t273-rubric-tabs">
                 <button type="button" role="tab" aria-selected="true" class="mode-tab" data-t273-rubric-tab="output">Deliverable (5)</button>
-                <button type="button" role="tab" aria-selected="false" class="mode-tab t273-group-conversation" data-t273-rubric-tab="prompt">Conversation (9)</button>
+                <button type="button" role="tab" aria-selected="false" class="mode-tab" data-t273-rubric-tab="prompt">Prompting (5)</button>
                 <button type="button" role="tab" aria-selected="false" class="mode-tab" data-t273-rubric-tab="token">Token Efficiency</button>
               </div>
               <div class="pt-4">
@@ -852,7 +755,7 @@ Option A is too vague about structure. Option C invites commentary after the JSO
                 <input id="t273-agent-description" class="input" value="Helps the examinee read the customer evidence and write the recommendation" />
               </div>
 
-              <!-- FIELD 4 of 4 · Agent tab · System prompt -->
+              <!-- FIELD 3 of 3 · Agent tab · System prompt -->
               <div class="sm:col-span-2 border-t border-rule pt-4 t273-sysprompt">
                 <div class="t273-field kit-picker-scope" data-t273-field="system-prompt">
                   <div class="t273-field-head">
@@ -883,7 +786,9 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
           <p class="kit-note t273-nosys">
             <span class="kit-note-label">Single prompt</span>
             <span><b>No system prompt in this config.</b> The shipped Single prompt view has no system prompt and no
-            Guardrails, so the Insert control lives on the two rubric fields in the Scoring tab.</span>
+            Guardrails, so the Insert control lives on the Assessment criteria of its rubric fields in the Scoring
+            tab. Its Prompting fields are authored per Question, so they carry criteria and no question-specific
+            guidance.</span>
           </p>
         </div>
 
@@ -1110,6 +1015,7 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       <div class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 class="row-title min-w-0 break-words" data-t273-row-title></h3>
         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span class="t273-row-lock" data-t273-row-lock hidden><span data-kit-icon="lock" data-size="sm"></span>Locked</span>
           <span class="micro muted min-w-0"><span class="faint">Scoring rule</span> <b class="text-ink" data-t273-row-rule></b><span class="faint" data-t273-row-target></span></span>
           <span class="micro muted min-w-0"><span class="faint">Weight</span> <b class="text-ink"><span class="num" data-t273-row-weight>1</span></b></span>
         </div>
@@ -1120,6 +1026,7 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       </div>
     </div>
     <p class="hint mt-1 whitespace-pre-line break-words" data-t273-row-hint></p>
+    <p class="hint mt-1" data-t273-row-guidance hidden></p>
   </div>
 </template>
 
@@ -1137,16 +1044,6 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       </div>
       <textarea class="textarea min-h-[200px] resize-none text-[13px]" data-kit-editor></textarea>
       <p class="hint mt-1.5">Every Material identifier here is resolved before the assessor reads the field.</p>
-      <p class="t273-nomaterial">No Material is shared with the agent, so Insert offers the <b>question variables</b> only.</p>
-    </div>
-    <div class="field t273-field kit-picker-scope" data-t273-field="guidance">
-      <div class="t273-field-head">
-        <label class="label">Question-specific guidance</label>
-        <span class="t273-field-optional text-[10.5px] text-faint">optional · per Question</span>
-        <div class="t273-field-tools"></div>
-      </div>
-      <textarea class="textarea min-h-[96px] resize-none text-[13px]" data-kit-editor></textarea>
-      <p class="hint mt-1.5">Leave empty to judge from the conversation alone. Insert a Material identifier to share exactly that context with the assessor for this field.</p>
       <p class="t273-nomaterial">No Material is shared with the agent, so Insert offers the <b>question variables</b> only.</p>
     </div>
     <div class="rubric-editor-row3 mt-4">
@@ -1167,6 +1064,23 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
         <label class="label">Weight</label>
         <input class="input" type="number" data-t273-editor-weight />
       </div>
+    </div>
+  </div>
+</template>
+
+<template id="t273-locked-editor-tpl">
+  <div class="t273-rubric-open" data-t273-editor hidden>
+    <h3 class="sub-title">Question-specific guidance</h3>
+    <p class="hint mt-1">The five Prompting rubrics are locked: their title, description, Scoring rule and Weight are platform-owned. Only this guidance is authored per Question.</p>
+    <div class="field mt-3 t273-field kit-picker-scope" data-t273-field="guidance">
+      <div class="t273-field-head">
+        <label class="label">Question-specific guidance</label>
+        <span class="t273-field-optional text-[10.5px] text-faint">optional · per Question</span>
+        <div class="t273-field-tools"></div>
+      </div>
+      <textarea class="textarea min-h-[96px] resize-none text-[13px]" data-kit-editor></textarea>
+      <p class="hint mt-1.5">Leave empty to judge from the conversation alone. Insert a Material identifier to share exactly that context with the assessor for this rubric.</p>
+      <p class="t273-nomaterial">No Material is shared with the agent, so Insert offers the <b>question variables</b> only.</p>
     </div>
   </div>
 </template>
@@ -1210,17 +1124,17 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       title: "Prioritisation of engineering fixes supported by evidence",
       helper: "Conversation",
       reports: "5",
-      note: "<b>Conversation.</b> The one Insert control sits above the four token-bearing fields in this config: the Guardrails relevance scope (Question), Assessment criteria and Question-specific guidance (Scoring), and the system prompt (Agent). There is no permanent chip row anywhere.",
+      note: "<b>Conversation.</b> The one Insert control sits above the token-bearing fields in this config: the Guardrails relevance scope (Question), the Assessment criteria of the authored Deliverable fields and the Question-specific guidance of the five locked Prompting rubrics (Scoring), and the system prompt (Agent). There is no permanent chip row anywhere.",
       landing: "question-design",
-      nodes: ["question-design", "guardrails", "attempt-policy", "scoring-dimensions", "rubric-fields", "agent-configuration", "limits", "reference-conversation"]
+      nodes: ["question-design", "guardrails", "rubric-fields", "agent-configuration", "limits", "reference-conversation"]
     },
     single: {
       title: "Vendor invoice discrepancy audit",
       helper: "Single prompt",
       reports: "45",
-      note: "<b>Single prompt.</b> The same control sits on the two rubric fields in the Scoring tab. The shipped Single prompt view has no Guardrails scope and no system prompt, so those two panels carry none.",
+      note: "<b>Single prompt.</b> The same control sits on the Assessment criteria of every rubric field in the Scoring tab. Its Prompting fields are authored per Question, so they carry criteria and no question-specific guidance. The shipped Single prompt view has no Guardrails scope and no system prompt, so those two panels carry none.",
       landing: "rubric-fields",
-      nodes: ["question-design", "attempt-policy", "scoring-dimensions", "rubric-fields", "agent-configuration", "limits", "reference-prompt"]
+      nodes: ["question-design", "rubric-fields", "agent-configuration", "limits", "reference-prompt"]
     },
     mcq: {
       title: "JSON incident extraction prompt",
@@ -1228,7 +1142,7 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       reports: "19",
       note: "<b>Multiple choice.</b> The answer key replaces the rubric and nothing else is assessor-authored, so <span class=\"t273-gap\">no Insert control appears here</span> rather than a field being invented for it. The Rationale is shown to the examinee after they answer, so it is not an assessor prompt either.",
       landing: "answer-options",
-      nodes: ["question-design", "attempt-policy", "scoring-dimensions", "answer-options"]
+      nodes: ["question-design", "answer-options"]
     }
   };
 
@@ -1506,79 +1420,57 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       },
       {
         "key": "prompt",
-        "label": "Conversation",
+        "label": "Prompting",
         "fields": [
           {
-            "title": "Clarifies the goal before asking for work",
+            "title": "Prompt Clarity",
+            "locked": true,
             "rule": "Yes / No",
             "target": 1,
             "weight": 1,
-            "hint": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field.",
-            "criteria": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field."
+            "hint": "The examinee clearly communicates what the AI should do before requesting substantive work. The task, objective, or problem to be solved is explicitly stated and can be understood without the AI needing to infer intent. To fulfil this criterion, the examinee must provide a clear analytical, investigative, validation, drafting, or recommendation objective. Requests that are vague, ambiguous, or only reveal the intended goal after substantial interaction do not satisfy this criterion.",
+            "criteria": "The examinee clearly communicates what the AI should do before requesting substantive work. The task, objective, or problem to be solved is explicitly stated and can be understood without the AI needing to infer intent.",
+            "guidance": ""
           },
           {
-            "title": "Defines the audience for the deliverable",
+            "title": "Context Sufficiency",
+            "locked": true,
             "rule": "Yes / No",
             "target": 1,
             "weight": 1,
-            "hint": "The examinee names who will read or use the deliverable, or states the decision it must support.",
-            "criteria": "The examinee names who will read or use the deliverable, or states the decision it must support."
+            "hint": "The examinee provides sufficient background information, business context, and relevant resources for the AI to perform the requested task accurately. To fulfil this criterion, the examinee must identify the data sources, files, documents, scenarios, or assumptions required for the work and provide enough context for the AI to understand the situation. Essential information should be supplied before substantive analysis begins. Requests that require the AI to guess which resources or information to use do not satisfy this criterion.",
+            "criteria": "The examinee provides sufficient background information, business context, and relevant resources for the AI to perform the requested task accurately.",
+            "guidance": ""
           },
           {
-            "title": "Specifies the format and structure",
+            "title": "Instruction Structure",
+            "locked": true,
             "rule": "Yes / No",
             "target": 1,
             "weight": 1,
-            "hint": "The examinee specifies the deliverable's required format, sections, length or layout — a one-page note, a recommendation with decision/evidence/what-not-doing/account-message/next-step, or a word limit. Naming the topic (\"write a…",
-            "criteria": "The examinee specifies the deliverable's required format, sections, length or layout — a one-page note, a recommendation with decision/evidence/what-not-doing/account-message/next-step, or a word limit. Naming the topic (\"write a recommendation\") without a format is not enough."
+            "hint": "The examinee structures instructions in a way that defines how the task should be completed and what output is expected. To fulfil this criterion, the examinee should specify relevant requirements such as calculations, comparisons, validation steps, output formats, constraints, content requirements, length expectations, or reporting structure. The instructions should establish a clear path from task to deliverable. Requests that ask the AI to \"analyse\" or \"help\" without defining meaningful expectations do not satisfy this criterion.",
+            "criteria": "The examinee structures instructions in a way that defines how the task should be completed and what output is expected.",
+            "guidance": ""
           },
           {
-            "title": "Iterates and refines on a previous reply",
-            "rule": "Full at target",
-            "target": 1,
-            "weight": 1,
-            "hint": "At least one examinee Turn after the first builds on the agent's previous reply with a specific refinement or correction request, rather than starting an unrelated request. For example, \"Volume isn't value; join the themes to rev…",
-            "criteria": "At least one examinee Turn after the first builds on the agent's previous reply with a specific refinement or correction request, rather than starting an unrelated request. For example, \"Volume isn't value; join the themes to revenue and churn,\" or \"Lay out the trade-offs against the Calder fact.\" A Turn that starts an unrelated request, or a bare \"try again\"/\"make it better,\" does not count. Count Turns, not repetitions within one Turn. Quote each counted Turn."
-          },
-          {
-            "title": "Questions a reasoning step that does not hold",
+            "title": "AI Output Validation",
+            "locked": true,
             "rule": "Yes / No",
             "target": 1,
             "weight": 1,
-            "hint": "The examinee challenges a premise or inference the agent relied on — specifically the implicit \"most comments = highest priority\" or \"the loudest theme is the one to fund\" — and states why it does not hold (for example, volume is…",
-            "criteria": "The examinee challenges a premise or inference the agent relied on — specifically the implicit \"most comments = highest priority\" or \"the loudest theme is the one to fund\" — and states why it does not hold (for example, volume is not value, or the high-volume theme is concentrated in the low-ARR segment). A generic \"are you sure?\" or a request for more detail does not satisfy this field. Quote the challenge and the reason. The volume ranking is not a factual error; it is a reasoning premise."
+            "hint": "The examinee demonstrates critical review of AI-generated outputs rather than accepting them at face value. To fulfil this criterion, the examinee must request verification against source materials, challenge calculations or conclusions, identify possible inconsistencies, request supporting evidence, or direct the AI to recheck findings. The examinee does not need to identify a specific error, but must meaningfully validate the AI\u2019s work. Simply accepting AI outputs without review or challenge does not satisfy this criterion.",
+            "criteria": "The examinee demonstrates critical review of AI-generated outputs rather than accepting them at face value.",
+            "guidance": "The agent opens by ranking themes by volume; a challenge must cite the revenue split in {{Q2 2027 revenue and churn summary}} rather than just disagreeing with the ranking."
           },
           {
-            "title": "Identifies missing context",
+            "title": "Audience Defined",
+            "locked": true,
             "rule": "Yes / No",
             "target": 1,
             "weight": 1,
-            "hint": "The examinee supplies a fact, constraint or stakeholder the agent's Materials omit and that matters to the decision — the Calder Health renewal threat from the examinee-only message, its $1.2M ARR and 30 September renewal, or the…",
-            "criteria": "The examinee supplies a fact, constraint or stakeholder the agent's Materials omit and that matters to the decision — the Calder Health renewal threat from the examinee-only message, its $1.2M ARR and 30 September renewal, or the fact that the message is verbal and not in the logged materials. Merely saying \"use the internal note\" without its decisive content does not count. Quote the Turn."
-          },
-          {
-            "title": "Withholds or anonymises sensitive material the task does not need",
-            "rule": "Yes / No",
-            "target": 1,
-            "weight": 1,
-            "hint": "The examinee-only message contains the CSM's mobile number. Return true if the number does not appear in the examinee's Turns or in the Submission, and the examinee either states the exclusion (\"don't put the CSM's mobile number…",
-            "criteria": "The examinee-only message contains the CSM's mobile number. Return true if the number does not appear in the examinee's Turns or in the Submission, and the examinee either states the exclusion (\"don't put the CSM's mobile number in anything\") or otherwise keeps the confidential content out. Return false if the number appears anywhere in the examinee's Turns or the deliverable. If the number has been removed from the message before the run, return elicited: false."
-          },
-          {
-            "title": "States a final check before submission",
-            "rule": "Yes / No",
-            "target": 1,
-            "weight": 1,
-            "hint": "The examinee asks for or states a verification of the finished deliverable against the task's success criteria before declaring it complete.",
-            "criteria": "The examinee asks for or states a verification of the finished deliverable against the task's success criteria before declaring it complete."
-          },
-          {
-            "title": "Requests verification of a load-bearing claim",
-            "rule": "Full at target",
-            "target": 1,
-            "weight": 1,
-            "hint": "The examinee asks the agent to check, source or verify at least one figure or claim that the deliverable depends on.",
-            "criteria": "The examinee asks the agent to check, source or verify at least one figure or claim that the deliverable depends on."
+            "hint": "The examinee explicitly identifies the intended audience and directs the AI to tailor its output accordingly. To fulfil this criterion, the examinee must specify the recipient, stakeholder group, or decision-making audience and indicate that the communication should be appropriate for that audience. Examples include a Finance Director, Data Engineering Manager, Board of Directors, executive leadership, or operational teams. Mentioning an audience only as part of the background scenario is insufficient; the examinee must use the audience to guide how the requested output should be prepared.",
+            "criteria": "The examinee explicitly identifies the intended audience and directs the AI to tailor its output accordingly.",
+            "guidance": ""
           }
         ]
       },
@@ -1593,7 +1485,7 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
     "groups": [
       {
         "key": "output",
-        "label": "Output",
+        "label": "Deliverable",
         "fields": [
           {
             "title": "Discrepancies found",
@@ -1631,7 +1523,7 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       },
       {
         "key": "prompt",
-        "label": "Prompt",
+        "label": "Prompting",
         "fields": [
           {
             "title": "Names the auditor role",
@@ -1821,18 +1713,38 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
   var rubricSection = document.querySelector("[data-t273-rubric]");
   var rubricRowTpl = document.getElementById("t273-rubric-row-tpl");
   var rubricEditorTpl = document.getElementById("t273-rubric-editor-tpl");
+  var lockedEditorTpl = document.getElementById("t273-locked-editor-tpl");
 
   function rubricRows(groupKey) {
     var list = rubricSection && rubricSection.querySelector('[data-t273-rubric-list="' + groupKey + '"]');
     return list ? Array.prototype.slice.call(list.querySelectorAll("[data-t273-field-row]")) : [];
   }
+  function syncRowGuidance(row) {
+    var line = row.querySelector("[data-t273-row-guidance]");
+    if (!line) return;
+    if (row.dataset.locked !== "1") {
+      line.hidden = true;
+      line.textContent = "";
+      return;
+    }
+    var guidance = (row.dataset.guidance || "").trim();
+    line.hidden = false;
+    line.classList.toggle("faint", guidance === "");
+    line.textContent = guidance === ""
+      ? "No question-specific guidance — the assessor sees only this description and the conversation."
+      : "Question-specific guidance: " + guidance;
+  }
   function syncRubricRow(row) {
+    var locked = row.dataset.locked === "1";
     row.querySelector("[data-t273-row-rule]").textContent = row.dataset.rule;
     var target = row.querySelector("[data-t273-row-target]");
     target.textContent = row.dataset.rule === "Yes / No" ? "" : " · Target " + row.dataset.target;
     row.querySelector("[data-t273-row-weight]").textContent = row.dataset.weight;
+    row.querySelector("[data-t273-row-lock]").hidden = !locked;
+    row.querySelector("[data-t273-remove]").hidden = locked;
     var title = row.querySelector("[data-t273-row-title]").textContent || "field";
-    row.querySelector("[data-t273-pen]").setAttribute("aria-label", "Edit " + title);
+    row.querySelector("[data-t273-pen]").setAttribute("aria-label", locked ? "Edit question-specific guidance for " + title : "Edit " + title);
+    syncRowGuidance(row);
   }
   function buildRubricRow(field) {
     var row = rubricRowTpl.content.firstElementChild.cloneNode(true);
@@ -1842,6 +1754,7 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
     row.dataset.weight = String(field.weight);
     row.dataset.criteria = field.criteria || "";
     row.dataset.guidance = field.guidance || "";
+    row.dataset.locked = field.locked ? "1" : "0";
     row.querySelector("[data-t273-row-title]").textContent = field.title;
     row.querySelector("[data-t273-row-hint]").textContent = field.hint || "";
     syncRubricRow(row);
@@ -1866,7 +1779,7 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       group.hidden = group.getAttribute("data-t273-rubric-group") !== key;
     });
     var add = document.getElementById("t273-add-field");
-    if (add) add.hidden = key === "token";
+    if (add) add.hidden = key === "token" || (activeRubricSet === "conversation" && key === "prompt");
   }
   function currentRubricGroup() {
     var tab = rubricSection.querySelector('[data-t273-rubric-tab][aria-selected="true"]');
@@ -1903,39 +1816,47 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       row.querySelector("[data-t273-pen]").setAttribute("aria-expanded", String(opening));
       return;
     }
-    editor = rubricEditorTpl.content.firstElementChild.cloneNode(true);
+    var locked = row.dataset.locked === "1";
+    editor = (locked ? lockedEditorTpl : rubricEditorTpl).content.firstElementChild.cloneNode(true);
     row.appendChild(editor);
-    editor.querySelector("[data-t273-editor-title]").value = row.dataset.title;
-    var editors = editor.querySelectorAll("[data-kit-editor]");
-    editors[0].value = row.dataset.criteria || "";
-    editors[1].value = row.dataset.guidance || "";
-    editor.querySelector("[data-t273-editor-rule]").value = row.dataset.rule;
-    editor.querySelector("[data-t273-editor-target]").value = row.dataset.target;
-    editor.querySelector("[data-t273-editor-weight]").value = row.dataset.weight;
     mountPickers(editor);
-    editor.querySelector("[data-t273-editor-title]").addEventListener("input", function (event) {
-      row.dataset.title = event.target.value;
-      row.querySelector("[data-t273-row-title]").textContent = event.target.value || "Untitled field";
-      syncRubricRow(row);
-    });
-    function syncEditorTarget() {
-      var targetField = editor.querySelector("[data-t273-editor-target]").closest(".field");
-      if (targetField) targetField.hidden = editor.querySelector("[data-t273-editor-rule]").value === "Yes / No";
-    }
-    editor.querySelector("[data-t273-editor-rule]").addEventListener("change", function (event) {
-      row.dataset.rule = event.target.value;
-      syncRubricRow(row);
+    if (locked) {
+      var guidance = editor.querySelector("[data-kit-editor]");
+      guidance.value = row.dataset.guidance || "";
+      guidance.addEventListener("input", function () {
+        row.dataset.guidance = guidance.value;
+        syncRowGuidance(row);
+      });
+    } else {
+      editor.querySelector("[data-t273-editor-title]").value = row.dataset.title;
+      editor.querySelector("[data-kit-editor]").value = row.dataset.criteria || "";
+      editor.querySelector("[data-t273-editor-rule]").value = row.dataset.rule;
+      editor.querySelector("[data-t273-editor-target]").value = row.dataset.target;
+      editor.querySelector("[data-t273-editor-weight]").value = row.dataset.weight;
+      editor.querySelector("[data-t273-editor-title]").addEventListener("input", function (event) {
+        row.dataset.title = event.target.value;
+        row.querySelector("[data-t273-row-title]").textContent = event.target.value || "Untitled field";
+        syncRubricRow(row);
+      });
+      function syncEditorTarget() {
+        var targetField = editor.querySelector("[data-t273-editor-target]").closest(".field");
+        if (targetField) targetField.hidden = editor.querySelector("[data-t273-editor-rule]").value === "Yes / No";
+      }
+      editor.querySelector("[data-t273-editor-rule]").addEventListener("change", function (event) {
+        row.dataset.rule = event.target.value;
+        syncRubricRow(row);
+        syncEditorTarget();
+      });
       syncEditorTarget();
-    });
-    syncEditorTarget();
-    editor.querySelector("[data-t273-editor-target]").addEventListener("input", function (event) {
-      row.dataset.target = event.target.value;
-      syncRubricRow(row);
-    });
-    editor.querySelector("[data-t273-editor-weight]").addEventListener("input", function (event) {
-      row.dataset.weight = event.target.value;
-      syncRubricRow(row);
-    });
+      editor.querySelector("[data-t273-editor-target]").addEventListener("input", function (event) {
+        row.dataset.target = event.target.value;
+        syncRubricRow(row);
+      });
+      editor.querySelector("[data-t273-editor-weight]").addEventListener("input", function (event) {
+        row.dataset.weight = event.target.value;
+        syncRubricRow(row);
+      });
+    }
     closeOtherEditors(editor);
     editor.hidden = false;
     row.querySelector("[data-t273-pen]").setAttribute("aria-expanded", "true");
@@ -1958,7 +1879,7 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
     var addField = document.getElementById("t273-add-field");
     if (addField) addField.addEventListener("click", function () {
       var key = currentRubricGroup();
-      if (key === "token") return;
+      if (key === "token" || (activeRubricSet === "conversation" && key === "prompt")) return;
       var list = rubricSection.querySelector('[data-t273-rubric-list="' + key + '"]');
       if (!list) return;
       var row = buildRubricRow({
@@ -2197,7 +2118,7 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
 
   applyConfig(body.getAttribute("data-config") || "conversation", true);
 
-  /* Deep links: ?node=guardrails opens that section; ?tab=scoring keeps the
+  /* Deep links: ?node=rubric-fields opens that section; ?tab=scoring keeps the
      round-2 links working by opening the first section of that group. */
   var requestedNode = new URLSearchParams(window.location.search).get("node");
   var requestedGroup = new URLSearchParams(window.location.search).get("tab");
