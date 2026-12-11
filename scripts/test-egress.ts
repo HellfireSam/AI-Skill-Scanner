@@ -75,7 +75,6 @@ import type { QuestionConfigurationDocument } from "../src/lib/types";
 import { aggregateCostReport } from "../src/lib/cost";
 import { closeDb, getPool } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
   getSessionReport,
@@ -85,10 +84,9 @@ import {
 } from "../src/lib/engine";
 import { getQuestionByKey, listEmployees, listUsageRecords, updateQuestion } from "../src/lib/repository";
 import { ConfigurationSaveError, saveQuestionConfiguration } from "../src/lib/configuration-service";
-import { seedDemoData } from "../src/lib/seed";
 import { buildCostReport } from "../src/lib/cost-report";
 import { initialTranscriptState, reduceTranscript } from "../src/lib/conversation-transcript";
-import { resetTestDatabase, withEnvAsync } from "./test-helpers";
+import { prepareTestDatabase, withEnvAsync } from "./test-helpers";
 import type { EgressPolicy, GuardrailPolicy, ScreeningCategoryConfidence, ScreeningPolicy } from "../src/lib/types";
 import {
   SkillInvocationError,
@@ -1654,10 +1652,8 @@ async function databaseTests(): Promise<void> {
   let demoOrganizationId = 0;
   try {
     await withEnvAsync(env, async () => {
-      const { databaseName } = await resetTestDatabase();
+      const { databaseName, summary } = await prepareTestDatabase("full");
       console.log(`Test database "${databaseName}"`);
-      await runMigrations();
-      const summary = await seedDemoData({ profile: "full" });
       const organizationId = summary.organization.id;
       demoOrganizationId = organizationId;
       const seeded = await getQuestionByKey(organizationId, CONVERSATION_KEY);

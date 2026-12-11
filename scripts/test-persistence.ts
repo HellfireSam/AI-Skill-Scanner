@@ -23,7 +23,6 @@ import { eq } from "drizzle-orm";
 import { buildDashboard } from "../src/lib/analytics";
 import { closeDb, getDb, getPool } from "../src/lib/db/client";
 import { loadFixtures } from "../src/lib/fixtures";
-import { runMigrations } from "../src/lib/db/migrate";
 import { attempts, events, functions, organizations, sessions, validations } from "../src/lib/db/schema";
 import {
   countAttempts,
@@ -48,7 +47,7 @@ import { defaultWeights } from "../src/lib/question-config";
 import { defaultPromptFields } from "../src/lib/question-config";
 import type { RubricField } from "../src/lib/types";
 import { scanLegacy } from "./guard-legacy";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/seed-content";
 
 let passed = 0;
@@ -70,16 +69,14 @@ function testFields(): RubricField[] {
 
 async function main(): Promise<void> {
   console.log("schema reset and migrations");
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary: pilot } = await prepareTestDatabase("pilot");
   console.log(`Persistence port test against database "${databaseName}"\n`);
-  await runMigrations();
 
   console.log("offline demo seed: the default pilot profile (#168)");
   // The default seed is the pilot bank: exactly one Question per Question Type,
   // each Ready, with its Validation certificate and its demo Attempts. The
   // Sessions and Attempts are the same engine-produced rows the full profile
   // creates, just scoped to the pilot Question set.
-  const pilot = await seedDemoData({ profile: "pilot" });
   assert(pilot.profile === "pilot", "the summary reports the profile it seeded");
   assert(pilot.organization.slug === DEMO_ORGANIZATION_SLUG, "the pilot seed creates the demo Organization");
   assert(pilot.functions === 2, "the pilot seed creates the 2 Functions (Business and IT)");
@@ -226,7 +223,7 @@ async function main(): Promise<void> {
   );
 
   console.log("offline demo seed: the full-bank profile (#168)");
-  const summary = await seedDemoData({ profile: "full" });
+  const summary = (await prepareTestDatabase("full")).summary;
   assert(summary.profile === "full", "the full-bank summary reports its profile");
   assert(summary.organization.slug === DEMO_ORGANIZATION_SLUG, "the seed creates the demo Organization");
   assert(summary.functions === 2, "the seed creates 2 Functions (Business and IT)");

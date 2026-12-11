@@ -33,7 +33,6 @@ import { eq } from "drizzle-orm";
 import fs from "node:fs";
 import path from "node:path";
 import { closeDb, getDb } from "../src/lib/db/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import { functions, organizations } from "../src/lib/db/schema";
 import * as engine from "../src/lib/engine";
 import { getSessionAccess, getSessionReport, startSession } from "../src/lib/engine";
@@ -64,8 +63,8 @@ import { createSessionCookie } from "../src/lib/auth/session";
 import { resetRateLimitBuckets } from "../src/lib/rate-limit";
 import { createQuestion, getQuestionByKey, listFunctions } from "../src/lib/repository";
 import { defaultWeights } from "../src/lib/question-config";
-import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { resetTestDatabase } from "./test-helpers";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { prepareTestDatabase } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -279,17 +278,14 @@ async function createExaminee(
 async function main(): Promise<void> {
   console.log("G4 security and isolation test (ticket #25)");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Test database "${databaseName}"\n`);
-  await runMigrations();
 
   // Keep the default window generous for the bulk of the suite; the rate-limit
   // section lowers it deliberately.
   process.env.RATE_LIMIT_MUTATIONS_PER_MINUTE = "10000";
   process.env.RATE_LIMIT_WINDOW_SECONDS = "60";
   resetRateLimitBuckets();
-
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   const adminCookie = (await createSessionCookie(admin)).header;

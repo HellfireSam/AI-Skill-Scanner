@@ -29,7 +29,6 @@
 
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
   getSession,
@@ -85,8 +84,8 @@ import {
   type ScreeningAction,
   type ScreeningPolicy,
 } from "../src/lib/types";
-import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { rebaselineCertificate, resetTestDatabase, withEnvAsync } from "./test-helpers";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { rebaselineCertificate, prepareTestDatabase, withEnvAsync } from "./test-helpers";
 
 const QUESTION_KEY = "sales-northwind-client-brief";
 const BASE = "http://127.0.0.1:3100";
@@ -275,10 +274,8 @@ function longSubmission(label: string): string {
 }
 
 async function main(): Promise<void> {
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Screening test against database "${databaseName}"\n`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const adminIdentity = await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD);
   if (!adminIdentity) throw new Error("The seeded demo admin could not authenticate.");

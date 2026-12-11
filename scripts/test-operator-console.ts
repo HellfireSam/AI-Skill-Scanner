@@ -20,7 +20,6 @@
 
 import { count, eq } from "drizzle-orm";
 import { closeDb, getDb } from "../src/lib/db/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import { functions, organizations, questions } from "../src/lib/db/schema";
 import { buildConfigurationRegister } from "../src/lib/configuration-register";
 import { buildPlatformRecord } from "../src/lib/platform-record";
@@ -28,8 +27,8 @@ import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { isOperatorConsoleEnabled } from "../src/lib/operator-console";
 import { createQuestion, getQuestionByKey } from "../src/lib/repository";
 import { defaultWeights } from "../src/lib/question-config";
-import { seedDemoData } from "../src/lib/seed";
-import { resetTestDatabase } from "./test-helpers";
+import type { SeedSummary } from "../src/lib/seed";
+import { prepareTestDatabase } from "./test-helpers";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
 
 let passed = 0;
@@ -190,9 +189,8 @@ function testPlatformRecord(): void {
   }
 }
 
-async function testRegister(): Promise<void> {
+async function testRegister(summary: SeedSummary): Promise<void> {
   console.log("configuration register from the offline seed");
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const register = await buildConfigurationRegister(organizationId);
   assert(register.rows.length === SEED_QUESTIONS.length, "the register has one row per seeded Question");
@@ -320,10 +318,9 @@ async function testRegister(): Promise<void> {
 async function main(): Promise<void> {
   console.log("Operator console read model test (ticket #27, Phases 1-3)\n");
   testPlatformRecord();
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`\nTest database "${databaseName}"`);
-  await runMigrations();
-  await testRegister();
+  await testRegister(summary);
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;

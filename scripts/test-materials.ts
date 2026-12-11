@@ -31,7 +31,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { closeDb, getDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import { POST as materialUploadRoute } from "../src/app/api/admin/questions/[key]/materials/assets/route";
 import { GET as assetDownloadRoute } from "../src/app/api/question-assets/[id]/download/route";
 import { PUT as configurationRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
@@ -98,9 +97,9 @@ import {
   listFunctions,
   updateQuestion,
 } from "../src/lib/repository";
-import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { DEFAULT_WEIGHTS, type MaterialItem, type QuestionConfigurationDocument, type QuestionRecord } from "../src/lib/types";
-import { resetTestDatabase, withEnv, withEnvAsync } from "./test-helpers";
+import { prepareTestDatabase, withEnv, withEnvAsync } from "./test-helpers";
 import { sha256Bytes } from "../src/lib/hash";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { questionAssets } from "../src/lib/db/schema";
@@ -1473,10 +1472,8 @@ async function main(): Promise<void> {
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
   process.env.ARTIFACT_URL_SECRET = "materials-test-signing-secret";
   delete process.env.FILE_CAPABILITIES_ENABLED;
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Test database "${databaseName}"\n`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   const adminCookie = (await createSessionCookie(admin)).header;

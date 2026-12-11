@@ -29,7 +29,6 @@
 import { fullMarksFieldValue, shortOfFullMarksFieldValue } from "../src/lib/scoring-rules";
 import type { FieldKind } from "../src/lib/types";
 import { closeDb, getPool } from "../src/lib/db/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import { GET as getValidationRoute, POST as postValidationRoute } from "../src/app/api/questions/[key]/validate/route";
 import { authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
@@ -71,14 +70,14 @@ import {
   settleValidation,
   updateQuestion,
 } from "../src/lib/repository";
-import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { FIXED_CONVERSATION_KEYS } from "../src/lib/conversation-fixed-rubrics";
 import { loadConversationAssessmentFixtures, loadConversationReplays } from "../src/lib/fixtures";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { defaultWeights } from "../src/lib/question-config";
 import { clearValidationsForQuestion, evaluateQuestionPipeline } from "../src/lib/validation";
 import type { ValidationFingerprint, ValidationRecord } from "../src/lib/types";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -383,13 +382,11 @@ async function main(): Promise<void> {
   console.log("Queued Validation test");
   testTokenGoalRollup();
   await testFixtureModeConversationJudgeReplay();
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   if (!databaseName.endsWith("_test")) {
     throw new Error(`Refusing to run against "${databaseName}": the database name must end in "_test".`);
   }
   console.log(`Validation test against database "${databaseName}"\n`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const adminIdentity = (await authenticateUser(
     DEFAULT_SEED_ADMIN_EMAIL,

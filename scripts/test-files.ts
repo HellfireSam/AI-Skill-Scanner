@@ -30,7 +30,6 @@ import http from "node:http";
 import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import { POST as turnInputRoute } from "../src/app/api/sessions/[id]/turn-inputs/route";
 import { POST as submissionArtifactRoute } from "../src/app/api/sessions/[id]/artifacts/route";
 import { POST as materialAssetRoute } from "../src/app/api/admin/questions/[key]/materials/assets/route";
@@ -67,10 +66,10 @@ import {
 } from "../src/lib/engine/turn-inputs";
 import { getQuestionByKey, insertQuestionAsset, updateQuestion } from "../src/lib/repository";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
-import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { executionCertificateNotes } from "../src/lib/validation-report";
 import { defaultQuestionConfiguration } from "../src/lib/question-configuration";
-import { resetTestDatabase, withEnvAsync } from "./test-helpers";
+import { prepareTestDatabase, withEnvAsync } from "./test-helpers";
 
 const BASE = "http://127.0.0.1:3100";
 const QUESTION_KEY = "sales-northwind-client-brief";
@@ -1169,10 +1168,8 @@ async function main(): Promise<void> {
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
   process.env.ARTIFACT_URL_SECRET = "turn-inputs-test-signing-secret";
   delete process.env.FILE_CAPABILITIES_ENABLED;
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Test database "${databaseName}"\n`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   const adminCookie = (await createSessionCookie(admin)).header;

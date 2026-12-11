@@ -21,7 +21,6 @@
 
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import {
   applyJudgeOutcome,
   finishSession,
@@ -51,9 +50,9 @@ import type { ScreeningClassifier } from "../src/lib/screening";
 import { authenticateUser } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
 import { GET as costRoute } from "../src/app/api/admin/cost/route";
-import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import type { HarnessProfile, QuestionRecord } from "../src/lib/types";
-import { rebaselineCertificate, resetTestDatabase, withEnvAsync } from "./test-helpers";
+import { rebaselineCertificate, prepareTestDatabase, withEnvAsync } from "./test-helpers";
 
 const CONVERSATION_KEY = "sales-northwind-client-brief";
 const OPEN_ENDED_KEY = "finance-vendor-invoice-audit";
@@ -158,10 +157,8 @@ async function main(): Promise<void> {
   // The Usage & cost surface is one of the pilot-hidden Settings pages (#120):
   // the read model is unchanged, so the suite only needs the visibility flag on.
   process.env.SETTINGS_PAGES_ENABLED = "true";
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Cost test against database "${databaseName}"\n`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const adminIdentity = await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD);
   if (!adminIdentity) throw new Error("The seeded demo admin could not authenticate.");

@@ -27,7 +27,6 @@ import os from "node:os";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
 import { closeDb, getDb } from "../src/lib/db/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import { organizations, sessions } from "../src/lib/db/schema";
 import {
   applyJudgeOutcome,
@@ -48,12 +47,11 @@ import { allFieldsFullMarks } from "../src/lib/scoring";
 import type { JudgeJobData } from "../src/lib/queue/judge";
 import { recordedAgentRunner, recordedJudgeRun } from "../src/lib/fixture-replay";
 import { getQuestionByKey, listEmployees, updateQuestion } from "../src/lib/repository";
-import { seedDemoData } from "../src/lib/seed";
 import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
 import { fieldResultsFor } from "../src/lib/scoring";
 import type { AttemptRunResult, FieldJudgement, FieldResult, QuestionRecord, ValidationCaseResult } from "../src/lib/types";
 import { repoPath } from "./parity/paths";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -192,10 +190,8 @@ async function main(): Promise<void> {
     throw new Error("The engine parity replay must not use the network.");
   }) as unknown as typeof fetch;
 
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`G2 engine parity against database "${databaseName}"\n`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
 
   const oracle = readJson<Oracle>("data/parity/oracle.json");

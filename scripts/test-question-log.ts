@@ -20,14 +20,12 @@
  */
 
 import { closeDb } from "../src/lib/db/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import {
   getLatestValidation,
   getLatestValidations,
   listQuestionSummaries,
   listQuestions,
 } from "../src/lib/repository";
-import { seedDemoData } from "../src/lib/seed";
 import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/seed-content";
 import {
   describeQuestionLogFilters,
@@ -46,7 +44,7 @@ import {
   registerOutcome,
   type QuestionLogFilters,
 } from "../src/lib/question-log";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -497,12 +495,10 @@ async function main(): Promise<void> {
   console.log("Question log filters (#105) and Session register display (#184)\n");
   testUrlContract();
   testRegisterDisplay();
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary: pilot } = await prepareTestDatabase("pilot");
   console.log(`Test database "${databaseName}"\n`);
-  await runMigrations();
-  const pilot = await seedDemoData({ profile: "pilot" });
   await testPilotBank(pilot.organization.id);
-  const summary = await seedDemoData({ profile: "full" });
+  const summary = (await prepareTestDatabase("full")).summary;
   await testDataLayer(summary.organization.id);
   await closeDb();
   console.log(`\n${passed} passed, ${failed} failed`);

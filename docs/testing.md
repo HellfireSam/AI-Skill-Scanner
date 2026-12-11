@@ -27,7 +27,8 @@ Every Postgres suite prepares its database through `prepareTestDatabase(profile)
 - Seeded Question Assets and generated Artifacts live in a shared **filesystem object store under the OS temp directory**, keyed by the same fingerprint — never the repository's `data/object-store`.
 - The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
 - `TEST_DB_TEMPLATE=0` forces the old per-suite path; `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand.
-- Suites that deliberately test the seed itself (the persistence suite) and suites that own their object-store setup keep explicit seeding.
+- Suites that deliberately test the seed itself (the persistence suite keeps one real reseed for idempotency) and the storage suite, which owns its object-store setup, keep explicit seeding where they need it. The remaining seeded Postgres suites clone the template.
+- Measured after adoption: the whole serial suite (all 53 non-e2e scripts, including one real full reseed and the Python judge suite) runs in **149 s**, down from **508 s** (about 8.5 minutes) before adoption — under three minutes on the development host.
 
 ## G1 — unit baseline
 

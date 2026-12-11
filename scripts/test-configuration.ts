@@ -27,7 +27,6 @@
  */
 
 import { closeDb } from "../src/lib/db/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import { GET as workbenchGetRoute, PUT as workbenchPutRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
 import { GET as exportConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/export/route";
 import { POST as rollbackRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
@@ -99,7 +98,7 @@ import {
   listQuestionConfigurations,
   updateQuestion,
 } from "../src/lib/repository";
-import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { getDb } from "../src/lib/db/client";
 import { attempts, organizations, questionConfigurations } from "../src/lib/db/schema";
 import type {
@@ -110,7 +109,7 @@ import type {
 } from "../src/lib/types";
 import { DEFAULT_CAPABILITIES, type RubricField } from "../src/lib/types";
 import { desc, eq } from "drizzle-orm";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -2004,10 +2003,8 @@ async function main(): Promise<void> {
   console.log("Database-backed question configuration test (ticket #27, Phase 3)\n");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
   testTemplateContract();
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Test database "${databaseName}"\n`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   await testSeedMigration(organizationId);

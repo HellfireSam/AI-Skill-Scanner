@@ -30,7 +30,6 @@ import http from "node:http";
 import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
   getSession,
@@ -46,7 +45,6 @@ import { getLatestValidation, getQuestionByKey, updateQuestion } from "../src/li
 import { checkReadiness } from "../src/lib/readiness";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { parseQuestionBody } from "../src/lib/question-input";
-import { seedDemoData } from "../src/lib/seed";
 import {
   businessDatesSkill,
   createSkillToolkit,
@@ -61,7 +59,7 @@ import {
 } from "../src/lib/skills";
 import type { RecordedSkillInvocation } from "../src/lib/skills";
 import { isSkillExecutionEnabled } from "../src/lib/feature-flags";
-import { resetTestDatabase, withEnvAsync } from "./test-helpers";
+import { prepareTestDatabase, withEnvAsync } from "./test-helpers";
 
 const QUESTION_KEY = "sales-northwind-client-brief";
 
@@ -1100,10 +1098,8 @@ async function main(): Promise<void> {
     await testSampleSkillPackages();
     testStaticSurface();
 
-    const { databaseName } = await resetTestDatabase();
+    const { databaseName, summary } = await prepareTestDatabase("full");
     console.log(`\nTest database "${databaseName}"\n`);
-    await runMigrations();
-    const summary = await seedDemoData({ profile: "full" });
     const organizationId = summary.organization.id;
     await testWhitelistContract(organizationId);
     await testEngineInvocation(organizationId, stub);

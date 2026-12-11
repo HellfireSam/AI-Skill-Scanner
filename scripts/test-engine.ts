@@ -27,7 +27,6 @@ import { and, eq } from "drizzle-orm";
 import { buildDashboard } from "../src/lib/analytics";
 import { closeDb, getDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import { events, functions, organizations, sessions } from "../src/lib/db/schema";
 import {
   applyJudgeFailure,
@@ -70,10 +69,10 @@ import {
   listEmployees,
   updateQuestion,
 } from "../src/lib/repository";
-import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { MULTIPLE_CHOICE_CASES_RELATIVE_PATH, repoPath } from "./parity/paths";
 import type { MultipleChoiceCaseFile } from "./parity/multiple-choice";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -141,11 +140,9 @@ async function body<T = Record<string, unknown>>(response: Response): Promise<T>
 }
 
 async function main(): Promise<void> {
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Session Engine test against database "${databaseName}"\n`);
-  await runMigrations();
   const db = getDb();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const adminIdentity = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   const adminCookie = (await createSessionCookie(adminIdentity)).header;

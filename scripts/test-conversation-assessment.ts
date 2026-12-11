@@ -1411,7 +1411,6 @@ main().catch((error) => {
 import { and, eq } from "drizzle-orm";
 import { getDb } from "../src/lib/db/client";
 import { usageRecords } from "../src/lib/db/schema";
-import { runMigrations } from "../src/lib/db/migrate";
 import {
   applyJudgeFailure,
   applyJudgeOutcome,
@@ -1433,7 +1432,6 @@ import { getSessionReport } from "../src/lib/engine";
 import { buildDashboard } from "../src/lib/analytics";
 import { loadConversationAssessmentFixtures, loadConversationReplays, type ConversationReplayFixture } from "../src/lib/fixtures";
 import { recordedConversationJudgeRun } from "../src/lib/fixture-replay";
-import { seedDemoData } from "../src/lib/seed";
 import { evaluateQuestionPipeline, type ValidationRunOptions } from "../src/lib/validation";
 import { checkReadiness } from "../src/lib/readiness";
 import { conversationJudgeIdentity } from "../src/lib/question-configuration";
@@ -1445,7 +1443,7 @@ import {
   KAPPA_THRESHOLD,
   worksheetCsv,
 } from "../src/lib/calibration";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 
 function scriptedClock(start: number): { clock: () => string; advance: (ms: number) => void } {
   let current = start;
@@ -2034,10 +2032,8 @@ function testCalibrationArithmetic(): void {
 
 async function partB(): Promise<void> {
   console.log("\nConversation scoring path (real Postgres)");
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Assessment test against database "${databaseName}"`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
   if (!question) throw new Error("The seeded Conversation Question is missing.");

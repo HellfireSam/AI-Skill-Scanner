@@ -32,7 +32,6 @@ import { closeDb, getDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
 import type { JudgeDispatcher } from "../src/lib/engine/ports";
 import { loadConversationAssessmentFixtures } from "../src/lib/fixtures";
-import { runMigrations } from "../src/lib/db/migrate";
 import { functions, sessions } from "../src/lib/db/schema";
 import { eq } from "drizzle-orm";
 import {
@@ -74,8 +73,8 @@ import { resolveCompletionBudgets } from "../src/lib/session-limits";
 import { checkReadiness } from "../src/lib/readiness";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { evaluateConversationGoldenScript } from "../src/lib/conversation-validation";
-import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { resetTestDatabase } from "./test-helpers";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { prepareTestDatabase } from "./test-helpers";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -305,10 +304,8 @@ function installConversationProviderFixture(args: {
 }
 
 async function main(): Promise<void> {
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Conversation engine test against database "${databaseName}"\n`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const adminIdentity = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   const adminCookie = (await createSessionCookie(adminIdentity)).header;

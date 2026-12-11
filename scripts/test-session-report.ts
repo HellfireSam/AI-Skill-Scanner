@@ -31,7 +31,6 @@ import { closeDb, getDb } from "../src/lib/db/client";
 import { attempts } from "../src/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { closeQueueClient } from "../src/lib/queue/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import {
   decodeConversationEvidence,
   finishSession,
@@ -63,9 +62,8 @@ import {
 } from "../src/lib/repository";
 import { saveQuestionConfiguration } from "../src/lib/configuration-service";
 import { ATTEMPT_AGGREGATION_LABELS, type QuestionRecord } from "../src/lib/types";
-import { seedDemoData } from "../src/lib/seed";
 import type { AuthIdentity } from "../src/lib/auth/identity";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -137,11 +135,9 @@ function identity(role: "admin" | "employee", organizationId: number, employeeId
 
 async function main(): Promise<void> {
   console.log("Session report read model test");
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Test database "${databaseName}"\n`);
-  await runMigrations();
   process.env.ARTIFACT_URL_SECRET = "evidence-suite-artifact-secret";
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const employees = await listEmployees(organizationId);
   const salesEmployees = employees.filter((employee) => employee.functionSlug === "business");

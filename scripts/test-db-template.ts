@@ -92,8 +92,13 @@ export function resolveWorkingTestTarget(): TestDatabaseTarget {
  */
 export function seedFingerprint(profile: SeedProfile): string {
   const roots = ["src/lib", "drizzle", "data", "questions"];
+  // Local runtime output inside these trees must not change the fingerprint: the
+  // filesystem object store is written by demo runs, and calibration output is
+  // generated. Including them would rebuild the template after every dev session.
+  const ignored = ["data/object-store", "data/calibration"];
   const entries: string[] = [];
   const walk = (relative: string): void => {
+    if (ignored.some((prefix) => relative === prefix || relative.startsWith(`${prefix}/`))) return;
     const absolute = path.join(REPO_ROOT, relative);
     const stat = fs.statSync(absolute);
     if (stat.isFile()) {
@@ -277,9 +282,12 @@ export async function cloneTemplateIntoWorkingDatabase(
   const target = resolveWorkingTestTarget();
   const template = await ensureTemplateDatabase(profile, { force: options.forceTemplate });
 
+  // Drop this process's pool first: terminating its connections underneath a live
+  // pool would surface as an unhandled "administrator command" error (a suite may
+  // prepare twice, e.g. pilot then full).
+  await closeDb().catch(() => undefined);
   await withAdmin(target, async (admin) => {
     await terminateConnections(admin, target.databaseName);
-    await closeDb().catch(() => undefined);
     await dropDatabase(admin, target.databaseName);
     await createDatabase(admin, target.databaseName, template.templateName);
   });

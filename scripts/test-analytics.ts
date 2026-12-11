@@ -23,13 +23,11 @@
 
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import { finishSession, startSession, submitTurn } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { buildDashboard } from "../src/lib/analytics";
-import { seedDemoData } from "../src/lib/seed";
 import { getQuestionByKey, listEmployees } from "../src/lib/repository";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
 
 /**
@@ -99,15 +97,13 @@ function fakeRunner(reply: (turnIndex: number) => string): ConversationAgentRunn
 
 async function main(): Promise<void> {
   console.log("Pilot dashboard analytics test");
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary: pilot } = await prepareTestDatabase("pilot");
   console.log(`Test database "${databaseName}"\n`);
-  await runMigrations();
 
   console.log("The default pilot profile (#168)");
   // One Question per Type, so the dashboard/Question record must show exactly
   // three Questions: the 20 IT Multiple Choice and 46 Business Open-Ended demo
   // Attempts plus the pilot Conversation's five scored demo Attempts (#169).
-  const pilot = await seedDemoData({ profile: "pilot" });
   equal(pilot.profile, "pilot", "the summary reports the profile it seeded");
   equal(pilot.attempts, 71, "the pilot seed produces 71 scored Attempts offline (20 + 46 + 5)");
   const pilotDashboard = await buildDashboard(pilot.organization.id, null);
@@ -175,7 +171,7 @@ async function main(): Promise<void> {
   );
 
   console.log("The full-bank profile (#168)");
-  const summary = await seedDemoData({ profile: "full" });
+  const summary = (await prepareTestDatabase("full")).summary;
   const organizationId = summary.organization.id;
 
   const conversationQuestion = await getQuestionByKey(organizationId, "sales-northwind-client-brief");

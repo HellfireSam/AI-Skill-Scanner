@@ -23,14 +23,12 @@
 
 import { and, eq } from "drizzle-orm";
 import { closeDb, getDb } from "../src/lib/db/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import { attempts } from "../src/lib/db/schema";
 import { finishSession, getPeerComparison, startSession, submitTurn } from "../src/lib/engine";
 import { closeQueueClient } from "../src/lib/queue/client";
 import { getQuestionByKey, insertAttempt, listEmployees } from "../src/lib/repository";
-import { seedDemoData } from "../src/lib/seed";
 import type { PeerComparison, PeerSample } from "../src/lib/peer-comparison";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -71,10 +69,8 @@ function emptyComparison(): PeerComparison {
 
 async function main(): Promise<void> {
   console.log("The Organization- and Question-scoped peer seam");
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("pilot");
   console.log(`Test database "${databaseName}"`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "pilot" });
   const organizationId = summary.organization.id;
   const conversationQuestion = await getQuestionByKey(organizationId, "operations-fix-prioritisation-evidence");
   const mcQuestion = await getQuestionByKey(organizationId, "it-json-incident-extraction");

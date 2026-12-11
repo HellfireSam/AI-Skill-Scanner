@@ -28,7 +28,6 @@ import http from "node:http";
 import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
   getSession,
@@ -47,14 +46,13 @@ import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { evaluateConversationGoldenScript } from "../src/lib/conversation-validation";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import type { DeveloperMaterial, QuestionRecord } from "../src/lib/types";
-import { seedDemoData } from "../src/lib/seed";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { buildDocument, buildDocx, buildMarkdown, buildXlsx } from "../src/lib/tools/builders";
 import type { DocumentBlock } from "../src/lib/tools/builders";
 import { CREATE_DOCUMENT_TOOL, createDocumentToolkit } from "../src/lib/tools/create-document";
 import type { ObjectStorage } from "../src/lib/storage/types";
 import { createObjectStorage } from "../src/lib/storage";
-import { resetTestDatabase, withEnvAsync } from "./test-helpers";
+import { prepareTestDatabase, withEnvAsync } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -447,10 +445,8 @@ async function main(): Promise<void> {
     await testBuilders();
     await testToolkit();
 
-    const { databaseName } = await resetTestDatabase();
+    const { databaseName, summary } = await prepareTestDatabase("full");
     console.log(`\nTest database "${databaseName}"\n`);
-    await runMigrations();
-    const summary = await seedDemoData({ profile: "full" });
     const organizationId = summary.organization.id;
     const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
     if (!question) throw new Error("seeded Conversation missing");

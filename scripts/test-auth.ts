@@ -22,7 +22,6 @@
 
 import { eq } from "drizzle-orm";
 import { closeDb, getDb } from "../src/lib/db/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import { functions, organizations } from "../src/lib/db/schema";
 import { GET as sessionRoute } from "../src/app/api/session/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
@@ -36,9 +35,9 @@ import { createSessionCookie, getSessionFromRequest } from "../src/lib/auth/sess
 import { sessionCookieName } from "../src/lib/db/config";
 import { defaultPromptFields, defaultWeights } from "../src/lib/question-config";
 import { createQuestion } from "../src/lib/repository";
-import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -84,10 +83,8 @@ function questionBody(functionId: number, title: string): Record<string, unknown
 }
 
 async function main(): Promise<void> {
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Auth seam test against database "${databaseName}"\n`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
 
   console.log("seeded credentials and session cookie");
