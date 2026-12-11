@@ -85,7 +85,6 @@ import {
   KAPPA_THRESHOLD,
   worksheetCsv,
 } from "../src/lib/calibration";
-import { prepareTestDatabase } from "./test-helpers";
 import { suite, assert, equal, database, rejects } from "../tests/harness/index";
 
 suite("conversation-assessment", async () => {
