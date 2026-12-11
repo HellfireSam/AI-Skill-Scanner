@@ -14,10 +14,12 @@ concurrency:
 
 jobs:
   quality:
-    # The gates run on GitHub's runner with Postgres as a service container.
-    name: Typecheck, lint, build and gates
+    # Cheap feedback first: types, lint, one production build, the fast lane and
+    # the one suite that needs the build (the boot smoke test). The database lane
+    # runs as a separate sharded matrix below.
+    name: Typecheck, lint, build and fast lane
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
 
     services:
       postgres:
@@ -45,8 +47,8 @@ jobs:
       OPERATOR_CONSOLE_ENABLED: "true"
       APPROVED_AGENT_MODELS: deepseek-flash,deepseek-chat
       # Default for suites that do not own their object-store setup. The seeded
-      # template suites switch to the shared temporary filesystem store inside
-      # prepareTestDatabase; nothing writes into the repository's object store.
+      # template suites switch to the shared temporary filesystem store inside the
+      # harness database lease; nothing writes into the repository's store.
       OBJECT_STORAGE: memory
 
     steps:
@@ -64,337 +66,90 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+        timeout-minutes: 5
 
       - name: Lint
         run: npm run lint
-
-      # G6: the deleted legacy path must not reappear (the production build also
-      # runs this guard through prebuild).
-      - name: G6 legacy build guard
-        run: npm run test:legacy
-        timeout-minutes: 5
-
-      # G1: the legacy unit baseline must pass unchanged.
-      - name: G1 scoring tests
-        run: npm run test:scoring
-        timeout-minutes: 5
-
-      - name: G1 question-input tests
-        run: npm run test:questions
-        timeout-minutes: 5
-
-      # Scoring-tab authoring logic: allocation-ruler math and the documented
-      # instrument-library grouping/merge (pure, no database or browser).
-      - name: Scoring editor logic tests
-        run: npm run test:scoring-editor
-        timeout-minutes: 5
-
-      # Rubric-table display words (#121): Scoring type wording and the
-      # source-reference plain-text mapping (pure, no browser or database).
-      - name: Rubric display logic tests
-        run: npm run test:rubric-display
-        timeout-minutes: 5
-
-      # Resizable question panes: the clamp/pointer/keyboard/persistence maths the
-      # single-turn Materials split and the Conversation rail share.
-      - name: Split-pane logic tests
-        run: npm run test:split-pane
-        timeout-minutes: 5
-
-      # G2: the frozen legacy oracle must reproduce offline (no DB, key or Python).
-      - name: G2 parity oracle
-        run: npm run test:parity
-        timeout-minutes: 5
-
-      - name: Boot configuration tests
-        run: npm run test:config
-        timeout-minutes: 5
-
-      # Seed-material contract: ordered Conversation Material Items with per-item
-      # Disclosure and the per-Question instrument override (no DB, key or network).
-      - name: Question-bank seed-material tests
-        run: npm run test:question-bank
-        timeout-minutes: 5
-
-      # The one token seam (ADR-0043): effective Session limit resolution, token
-      # accounting and the examinee used/limit status (no DB, key or network).
-      - name: Session token limit seam tests
-        run: npm run test:session-limits
-        timeout-minutes: 5
-
-      # Harness Agent-run contract: the reasoning-only empty reply is retried inside
-      # the internal completion allowance and the failure names the one limit (no DB,
-      # key or network).
-      - name: Harness Agent-run contract tests
-        run: npm run test:harness
-        timeout-minutes: 5
-
-      # Provider adapter contract tests: local stub only, no network or key.
-      - name: Provider contract tests
-        run: npm run test:provider
-        timeout-minutes: 5
-
-      # Document extraction port: committed fixtures, no network, key or database.
-      - name: Document extraction tests
-        run: npm run test:extraction
-        timeout-minutes: 5
-
-      # G7: Materials, Question Assets, disclosed downloads and Session pinning
-      # (real Postgres, in-memory storage, deterministic scanner).
-      - name: Materials, Assets and pinning tests (G7)
-        run: npm run test:materials
-        timeout-minutes: 5
-
-      # Authored text Materials as real Question Assets (#285, #291): the route
-      # boundary, the shared scan/extract pipeline, prompt parity, the legacy
-      # inline-text conversion on save and the explicit replace flow — real
-      # Postgres, in-memory object store, no provider or token spend.
-      - name: Authored text Material lifecycle tests
-        run: npm run test:materials-files
-        timeout-minutes: 5
-
-      # G7: Files In / Images In Turn inputs (real Postgres, in-memory storage,
-      # deterministic scanner and extraction; no provider key or token spend).
-      - name: Turn file-input tests (G7)
-        run: npm run test:files
-        timeout-minutes: 5
-
-      # Files Out: deterministic document builders and the bounded Tool loop
-      # against a local OpenAI-compatible stub (no network, key or token spend).
-      - name: Files Out Tool loop tests
-        run: npm run test:tools
-        timeout-minutes: 5
-
-      # G8: Skills registry, per-Question whitelist and recorded Tool invocations
-      # against a local OpenAI-compatible stub (offline, no key or token spend).
-      - name: Skills registry and invocation tests (G8)
-        run: npm run test:skills
-        timeout-minutes: 5
-
-      # Governed network egress (ADR-0037): the port contract (URL/DNS/redirect/
-      # timeout/caps, budgets, fixture replay), the network:true/async Skill
-      # contract, the shipped web-research search+fetch Tools and the masked
-      # Platform record — fully offline (injected transport, resolver, fixtures).
-      - name: Governed egress tests
-        run: npm run test:egress
-        timeout-minutes: 5
-
-      # G9: blocking fail-closed screening, material-save screening, Tool-argument
-      # screening and advisory duplicate/padding detection (real Postgres, injected
-      # deterministic classifier; no network, key or token spend).
-      - name: Screening tests (G9)
-        run: npm run test:screening
-        timeout-minutes: 5
-
-      # Usage and cost: immutable Cost Snapshots, per-Turn/Attempt totals, the
-      # read-only report and Preview exclusion (real Postgres, injected seams;
-      # offline). A suite, not a lettered gate: reporting must never block a Session.
-      - name: Usage and cost tests
-        run: npm run test:cost
-        timeout-minutes: 5
-
-      # G5 contract: the committed acceptance provider fixtures still cover every
-      # Turn the Playwright journey makes (offline, no stack needed).
-      - name: G5 acceptance fixture contract test
-        run: npm run test:acceptance-fixtures
         timeout-minutes: 5
 
       # The production build must not need a live database; prebuild runs the G6 guard.
       - name: Production build
         run: npm run build
+        timeout-minutes: 10
 
       # Deploy step: versioned migrations apply to Postgres.
       - name: Apply migrations
         run: npm run db:migrate
         timeout-minutes: 5
 
-      # Boot check: instrumentation validates config against real Postgres.
+      # Boot smoke test: instrumentation validates config against real Postgres. It
+      # runs here because it needs the production build; the integration matrix
+      # deliberately has no build.
       - name: Boot smoke test
         run: npm run test:boot
         timeout-minutes: 5
 
-      # Persistence foundation: migrations, schema behaviour and health endpoint.
-      - name: Postgres integration test
-        run: npm run test:db
+      # The fast lane: every pure suite under node:test (no database, network,
+      # Python or subprocess). This is the inner loop a developer runs as `npm test`.
+      - name: Fast lane tests
+        run: npm test
         timeout-minutes: 5
 
-      # The contract the seeded suites depend on: working-database resolver,
-      # deterministic fingerprint, warm clone speed and cached seed summary.
-      - name: Template test-database contract
-        run: npm run test:template-db
-        timeout-minutes: 5
+  integration:
+    # The database lane, sharded across four jobs. Every worker clones its own
+    # working database from one migrated-and-seeded template, so suites never share
+    # schema or queue state. Serial-only suites (queue/judge/template-db) run alone
+    # within their shard.
+    name: Integration shard ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
-      # Persistence port: offline demo seed, Organization scoping and admin reads.
-      - name: Persistence port test
-        run: npm run test:persistence
-        timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: pfe
+          POSTGRES_PASSWORD: pfe
+          POSTGRES_DB: pfe_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pfe -d pfe_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
-      # The grandfather/reseed policy for existing Conversation Questions (#289):
-      # pinned versions stay readable, the reseed writes the fixed five plus a
-      # Deliverable row, legacy text Materials convert, and a second run is a no-op.
-      - name: Conversation rubric reseed policy test
-        run: npm run test:reseed-conversation-rubrics
-        timeout-minutes: 5
+    env:
+      DATABASE_URL: postgres://pfe:pfe@127.0.0.1:5432/pfe_test
+      TEST_DATABASE_URL: postgres://pfe:pfe@127.0.0.1:5432/pfe_test
+      AUTH_SECRET: ci-only-auth-secret-0123456789abcdef
+      AUTH_URL: http://127.0.0.1:3100
+      OPERATOR_CONSOLE_ENABLED: "true"
+      APPROVED_AGENT_MODELS: deepseek-flash,deepseek-chat
+      OBJECT_STORAGE: memory
 
-      # Operator console read models: deployment flag, masked Platform record and
-      # the Organization-scoped configuration register (ticket #27, Phase 1).
-      - name: Operator console read model test
-        run: npm run test:operator-console
-        timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
 
-      # Question log filters (#105): the Function/Type/keyword facets compose in
-      # the data layer, the URL contract degrades safely and the readiness lookup
-      # stays one batched query (real Postgres, offline seed).
-      - name: Question log filter test
-        run: npm run test:question-log
-        timeout-minutes: 5
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
 
-      # Database-backed configuration: versioned save, actor, type change,
-      # rollback and runtime resolution from the database (ticket #27, Phase 3).
-      - name: Database-backed configuration test
-        run: npm run test:configuration
-        timeout-minutes: 5
+      - name: Install dependencies
+        run: npm ci
 
-      # G3: Session Engine lifecycle, Event log hash chain, projection rebuild and
-      # Multiple Choice parity through the authenticated Session endpoints.
-      - name: G3 Session Engine and projection-rebuild test
-        run: npm run test:engine
-        timeout-minutes: 5
-
-      # G2: replay the whole committed fixture bundle (Attempts + Validations)
-      # through the engine and compare to the frozen oracle — offline.
-      - name: G2 engine fixture parity
-        run: npm run test:engine-parity
-        timeout-minutes: 5
-
-      # Conversation type, branching tree, guardrail caps, Submission,
-      # unscored evidence Attempts and the SSE API — offline (fixture provider).
-      - name: Conversation engine and SSE test
-        run: npm run test:conversation
-        timeout-minutes: 5
-
-      # Attachment uploads: MIME/size/count validation, malware scanning,
-      # content-addressed storage, the S3 SigV4 adapter, signed download URLs and
-      # the Artifact projection rebuild — offline (memory storage, no network).
-      - name: Attachment storage test
-        run: npm run test:storage
-        timeout-minutes: 5
-
-      # Pure Conversation transcript reducer: idempotent Events, active path,
-      # streaming/reconnect state, guardrail notices — no browser or database.
-      - name: Conversation transcript reducer test
-        run: npm run test:transcript
-        timeout-minutes: 5
-
-      # Pure chat view-model: message placement, attachment and deliverable
-      # ownership, activity steps, inline notice ordering and the branch notice —
-      # no browser or database (spec #63, W2.1).
-      - name: Chat view-model projection test
-        run: npm run test:chat-view-model
-        timeout-minutes: 5
-
-      # Central state vocabulary (spec #63, W2.3): every stored enum has one
-      # marked word and no raw token is printed as interface copy.
-      - name: State vocabulary test
-        run: npm run test:vocabulary
-        timeout-minutes: 5
-
-      # The sanitising markdown renderer the agent replies go through: GFM renders,
-      # raw HTML and unsafe URLs never reach the DOM — no browser (spec #63, W2.1).
-      - name: Chat markdown sanitiser test
-        run: npm run test:markdown
-        timeout-minutes: 5
-
-      # Submission rules shared by the engine and the examinee plate: declared
-      # answer, finish blocker, attach/remove/replace — no database.
-      - name: Submission panel rules test
-        run: npm run test:submission
-        timeout-minutes: 5
-
-      # Attempt Policy, per-Attempt policy snapshots and the derived Final Score.
-      - name: Attempt Policy and Final Score test
-        run: npm run test:policy
-        timeout-minutes: 5
-
-      # Pilot dashboard analytics: scored vs awaiting assessment, Preview
-      # exclusion, per-Question usage and the derived Final Scores.
-      - name: Pilot dashboard analytics test
-        run: npm run test:analytics
-        timeout-minutes: 5
-
-      # Session report: frozen Attempt evidence, Preview derivation, the admin
-      # register split and read authorisation — offline.
-      - name: Session report and Session register test
-        run: npm run test:session-report
-        timeout-minutes: 5
-
-      # Peer comparison seam (#179): the pure single-track presentation helper and
-      # aggregate (DB-free), then the Organization/Question-scoped loader reading
-      # stored scored Attempts against real Postgres with the pilot seed — offline.
-      - name: Peer comparison tests
-        run: npm run test:peer-comparison && npm run test:peer-comparison-seam
-        timeout-minutes: 5
-
-      # Refused Turn attempts (#112): the turn_refused payload/decoder seam and the
-      # shipping Refused attempts plate rendered through react-dom/server — offline.
-      - name: Refused Turn attempts test
-        run: npm run test:refused-attempts
-        timeout-minutes: 5
-
-      # Ready derivation and queued Validation: hashes, model drift, the worker
-      # job, route guards and archive behaviour — offline.
-      - name: Queued Ready/Validation test
-        run: npm run test:validation
-        timeout-minutes: 5
-
-      # Queue plumbing: enqueue, consume, retry with backoff and dead-letter.
-      - name: Queue integration test
-        run: npm run test:queue
-        timeout-minutes: 5
-
-      # Auth and tenancy at the HTTP seam: 401/403, invites and cross-tenant 404s.
-      - name: Auth and tenancy seam test
-        run: npm run test:auth
-        timeout-minutes: 5
-
-      # Employee View (#24): Ready-only list, attempt counts/remaining, start and
-      # resume through the HTTP seam, attempt-limit refusal and expiry rules.
-      - name: Employee workspace test
-        run: npm run test:workspace
-        timeout-minutes: 5
-
-      # G4: CSRF on every mutating route, per-user rate limiting, role and
-      # ownership checks, and cross-tenant 404s across session/upload/evidence/
-      # admin routes — plus the one error contract.
-      - name: G4 HTTP-boundary security test
-        run: npm run test:security
-        timeout-minutes: 5
-
-      # Judge worker protocol v2 (real Python, local stub) and the judging queue.
-      - name: Judge worker and queue contract test
-        run: npm run test:judge
-        timeout-minutes: 5
-
-      # G11: Conversation assessment (ADR-0036) — protocol v5 against the real
-      # judge-only Python worker (loopback stub), the payload builder, the
-      # required-elicited certificate rule, the scoring path, judge-Model
-      # separation and G3 rebuild; fully offline (real Postgres, no key/network).
-      - name: Conversation assessment tests (G11)
-        run: npm run test:conversation-assessment
-        timeout-minutes: 5
-
-      # The assessor context contract and the Conversation rubric Ready gates
-      # (#292): per-field context, the Deliverable-from-blank gate and the
-      # weighted-total arithmetic — pure, no fixture, database, provider or worker.
-      - name: Assessor context and rubric Ready gate tests
-        run: npm run test:assessor-context
-        timeout-minutes: 5
-
-      # The material viewer's pure helpers (#293): tab reorder, CSV/workbook
-      # parsing and the viewer's cell/range/zoom arithmetic — no browser.
-      - name: Material workspace logic tests
-        run: npm run test:material-workspace
-        timeout-minutes: 5
+      # Boot is excluded: it needs the production build, and the quality job
+      # already owns that suite.
+      - name: Integration lane shard
+        run: npm run test:integration -- --shard ${{ matrix.shard }}/4 --exclude boot --workers 2
+        timeout-minutes: 15
 
   acceptance:
     # G5: the pilot acceptance run against the real compose stack in fixture mode.
@@ -468,10 +223,7 @@ jobs:
       # fixed five-rubric bank (five Conversation rubrics + a Deliverable per
       # Conversation Question) before the browser journey runs.
       # The deterministic half of the ship gate (#290) is pure argv/protocol
-      # ordering — no stack needed, so it runs with the other gates.
-      - name: Ship gate helper tests (offline)
-        run: npm run test:ship-gate
-
+      # ordering and runs in the fast lane.
       - name: Ship gate — preflight (migration + drained queue)
         run: npm run ship:preflight
         env:
@@ -513,7 +265,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      AUTH_SECRET: ci-only-auth-secret-0123456789abcdef
+      AUTH_SECRET: ci-only-acceptance-secret-0123456789abcdef
       AUTH_URL: http://127.0.0.1:3100
       # The operator configuration console is a deployment flag; the internal CI
       # stack enables it so the register/Platform/workbench suites can exercise it.

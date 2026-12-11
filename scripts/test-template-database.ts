@@ -117,7 +117,9 @@ async function testClone(): Promise<void> {
   const startedAt = Date.now();
   const second = await cloneTemplateIntoWorkingDatabase("pilot");
   const elapsed = Date.now() - startedAt;
-  assert(elapsed < 2_000, `a warm clone completes in about a second (${elapsed} ms)`);
+  // This suite runs alone (registry `serial`), but a CI host can be several times
+  // slower than the dev box; the contract is "a clone costs seconds, not a seed".
+  assert(elapsed < 5_000, `a warm clone completes in seconds, not a seed (${elapsed} ms)`);
   equal(second.template.summary, first.template.summary, "two clones share the same cached seed summary");
   await closeDb();
 }

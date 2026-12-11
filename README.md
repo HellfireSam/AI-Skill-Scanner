@@ -228,8 +228,10 @@ npm run fixtures:validations  # after weight/budget-only edits (judge calls are 
 
 ```bash
 npm run typecheck          # TypeScript, no database required
-npm run test:all           # every non-e2e suite in package order (≈2.5 min, cloned template DBs)
-npm run test:template-db   # template-database resolver/fingerprint/clone contract
+npm test                   # fast lane: every pure suite under node:test (≈6 s with workers)
+npm run test:integration   # database lane: cloned template databases (≈80 s with four workers)
+npm run test:all           # both lanes, every non-e2e suite (≈2.5 min serially)
+npm run test:template-db   # template-database resolver/fingerprint/clone contract (serial)
 npm run lint               # ESLint (next/core-web-vitals)
 npm run test:scoring       # 39 deterministic scoring-engine tests (G1)
 npm run test:questions     # 16 question-input tests (G1)

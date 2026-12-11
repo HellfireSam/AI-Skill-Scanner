@@ -1,21 +1,24 @@
 /**
  * The one suite runner.
  *
- * Runs the registry selected by lane, text filter and shard. Converted suites run
- * under `node:test` (per-test timeout, filtering, isolation); suites still on the
- * old harness run through their npm script, so the migration stays green at every
- * commit.
+ * Runs the registry selected by lane, text filter, exclusion and shard. Every
+ * suite runs under `node:test` (per-suite timeout, filtering, isolation); the
+ * deliberately dependency-free parity oracle keeps its own command entry.
  *
- * Usage:
+ * Lanes:
  *
- *   npm run test:run -- --lane fast
- *   npm run test:run -- --lane integration --shard 1/4
- *   npm run test:run -- --filter engine
- *   npm run test:run -- --lane fast --watch
+ *   npm test                                  fast lane (pure suites, seconds)
+ *   npm run test:integration                  database lane, serially
+ *   npm run test:integration -- --workers 4   database lane, sharded across workers
+ *   npm run test:all                          both lanes
  *
- * With more than one worker, converted fast suites run in parallel; the
- * integration lane is serial in this ticket because every worker would otherwise
- * share one working database (per-worker clones land with the sharding ticket).
+ * With more than one worker the integration lane gives every worker its own
+ * working database (`<test>_w<slot>_test`) cloned from a single shared template,
+ * so suites never share schema or queue state. Suites marked `serial` run alone
+ * after the parallel phase.
+ *
+ * Usage also supports `--filter`, `--exclude`, `--shard i/n`, `--list`,
+ * `--dry-run`, `--watch` and `--help`.
  */
 
 import { spawn } from "node:child_process";
@@ -26,21 +29,28 @@ import {
   type RunOptions,
   type SuiteEntry,
 } from "../tests/registry";
+import { resolveWorkingTestTarget } from "./test-db-template";
 
 const HELP = `Run the non-e2e test suite.
 
   --lane fast|integration|all   Which lane to run (default: all)
   --filter <text>               Only suites whose id, script or description matches
+  --exclude <text>              Drop suites whose id, script or description matches
   --shard i/n                   Run one CI shard (1-based, e.g. 2/4)
-  --workers <n>                 Parallel converted suites (default: 1; integration is serial)
-  --watch                       Re-run the selected converted fast suites on change
+  --workers <n>                 Run converted suites in parallel (default: 1)
+  --watch                       Re-run the selected fast suites on change
   --list                        List the selected suites without running them
   --dry-run                     Print the spawn plan without running it
   --help                        This message
 
+Integration workers each get their own cloned working database, so --workers is
+safe up to the Postgres connection budget (DATABASE_POOL_MAX per worker against
+max_connections). Suites marked serial always run alone after the parallel phase.
+
 Environment:
-  OBJECT_STORAGE                Defaults to "memory" for every suite (as the old aggregate did)
+  OBJECT_STORAGE                Defaults to "memory" for every suite
   TEST_DATABASE_URL             The working test database for the integration lane
+  TEST_DB_TEMPLATE_ROOT         Shared template root for sharded workers (set by the runner)
 `;
 
 interface SuiteResult {
@@ -68,34 +78,51 @@ function commandFor(entry: SuiteEntry): { command: string; args: string[] } {
   return { command: "npm", args: ["run", "--silent", entry.script] };
 }
 
+let baseTarget: ReturnType<typeof resolveWorkingTestTarget> | null = null;
+
+/** The shared base test database, resolved once (it also loads `.env.local`). */
+function baseTestDatabase(): ReturnType<typeof resolveWorkingTestTarget> {
+  baseTarget ??= resolveWorkingTestTarget();
+  return baseTarget;
+}
+
+/**
+ * The per-worker database environment for sharded integration runs.
+ *
+ * The worker database keeps the `_test` suffix the reset guards require, and the
+ * template root points every worker at the same migrated-and-seeded template.
+ */
+function workerDatabaseEnvironment(slot: number): Record<string, string> {
+  const base = baseTestDatabase();
+  const workerUrl = new URL(base.databaseUrl);
+  workerUrl.pathname = `/${base.databaseName}_w${slot}_test`;
+  return {
+    TEST_DATABASE_URL: workerUrl.toString(),
+    TEST_DB_TEMPLATE_ROOT: base.databaseName,
+  };
+}
+
 /** The environment a suite process runs with. */
-function environmentFor(entry?: SuiteEntry): NodeJS.ProcessEnv {
+function environmentFor(entry?: SuiteEntry, workerSlot?: number): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
     OBJECT_STORAGE: process.env.OBJECT_STORAGE ?? "memory",
   };
   // The SSR-render suites need the test-only JSX runtime; tsx reads it from here.
   if (entry?.tsconfig) environment.TSX_TSCONFIG_PATH = entry.tsconfig;
+  if (entry?.lane === "integration" && workerSlot !== undefined) {
+    Object.assign(environment, workerDatabaseEnvironment(workerSlot));
+  }
   return environment;
 }
 
-function effectiveWorkers(options: RunOptions, selected: SuiteEntry[]): number {
-  if (options.workers === 1) return 1;
-  const hasIntegration = selected.some((entry) => entry.lane === "integration");
-  if (hasIntegration) {
-    console.warn("⚠ The integration lane is serial until per-worker databases land; running one suite at a time.");
-    return 1;
-  }
-  return options.workers;
-}
-
-function spawnSuite(entry: SuiteEntry, capture: boolean): Promise<SuiteResult> {
+function spawnSuite(entry: SuiteEntry, capture: boolean, workerSlot?: number): Promise<SuiteResult> {
   const startedAt = Date.now();
   const { command, args } = commandFor(entry);
   return new Promise((resolve) => {
     const child = spawn(command, args, {
       stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit",
-      env: environmentFor(entry),
+      env: environmentFor(entry, workerSlot),
       shell: process.platform === "win32",
     });
     let output = "";
@@ -130,11 +157,10 @@ function printResult(result: SuiteResult): void {
 }
 
 async function runSuiteList(options: RunOptions, selected: SuiteEntry[]): Promise<number> {
-  const workers = effectiveWorkers(options, selected);
   const startedAt = Date.now();
   const failures: SuiteResult[] = [];
-  if (workers === 1) {
-    const shard = options.shard ? ` (shard ${options.shard.index + 1}/${options.shard.count})` : "";
+  const shard = options.shard ? ` (shard ${options.shard.index + 1}/${options.shard.count})` : "";
+  if (options.workers === 1) {
     console.log(`Running ${selected.length} suite(s) serially${shard}\n`);
     for (const entry of selected) {
       const result = await spawnSuite(entry, false);
@@ -142,20 +168,36 @@ async function runSuiteList(options: RunOptions, selected: SuiteEntry[]): Promis
       printResult(result);
     }
   } else {
-    console.log(`Running ${selected.length} suite(s) across ${workers} workers\n`);
+    const parallel = selected.filter((entry) => !entry.serial);
+    const serial = selected.filter((entry) => entry.serial);
+    console.log(
+      `Running ${parallel.length} suite(s) across ${options.workers} workers` +
+        (serial.length > 0 ? `, then ${serial.length} serial suite(s)` : "") +
+        `${shard}\n`,
+    );
+    const workerSlots = Array.from({ length: Math.min(options.workers, parallel.length) }, (_entry, slot) => slot);
+    const availableSlots = [...workerSlots];
     let cursor = 0;
     const next = async (): Promise<void> => {
       for (;;) {
         const index = cursor;
         cursor += 1;
-        const entry = selected[index];
+        const entry = parallel[index];
         if (entry === undefined) return;
-        const result = await spawnSuite(entry, true);
+        const slot = availableSlots.shift();
+        const result = await spawnSuite(entry, true, slot);
+        if (slot !== undefined) availableSlots.push(slot);
         if (!result.ok) failures.push(result);
         printResult(result);
       }
     };
-    await Promise.all(Array.from({ length: Math.min(workers, selected.length) }, () => next()));
+    // Iterate a snapshot: next() shifts from availableSlots as workers start.
+    await Promise.all(workerSlots.map(() => next()));
+    for (const entry of serial) {
+      const result = await spawnSuite(entry, true);
+      if (!result.ok) failures.push(result);
+      printResult(result);
+    }
     failures.sort((left, right) => left.suite.id.localeCompare(right.suite.id));
   }
   const totalSeconds = ((Date.now() - startedAt) / 1000).toFixed(1);
@@ -200,14 +242,22 @@ async function main(): Promise<number> {
     console.log(HELP);
     return 0;
   }
-  const selected = selectSuites({ lane: options.lane, filter: options.filter, shard: options.shard });
+  const selected = selectSuites({
+    lane: options.lane,
+    filter: options.filter,
+    exclude: options.exclude,
+    shard: options.shard,
+  });
   if (selected.length === 0) {
     console.error("No suites matched the selection.");
     return 1;
   }
   if (options.list) {
     for (const entry of selected) {
-      console.log(`${entry.lane.padEnd(11)} ${entry.id.padEnd(26)} ${entry.mode.padEnd(7)} ${entry.description}`);
+      const serial = entry.serial === true ? " serial" : "";
+      console.log(
+        `${entry.lane.padEnd(11)} ${entry.id.padEnd(26)} ${entry.mode.padEnd(7)}${serial.padEnd(7)} ${entry.description}`,
+      );
     }
     console.log(`\n${selected.length} suite(s).`);
     return 0;

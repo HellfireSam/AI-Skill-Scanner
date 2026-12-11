@@ -141,8 +141,17 @@ export function templateMetaPath(profile: SeedProfile, fingerprint: string): str
   return path.join(os.tmpdir(), `pfe-test-template-${profile}-${fingerprint.slice(0, 16)}.json`);
 }
 
+/**
+ * The template database name for a seed profile.
+ *
+ * By default the template is named after the working database. A sharded run
+ * points every worker at its own working database (so no two workers share one
+ * schema) but at one shared `TEST_DB_TEMPLATE_ROOT`, so the profile is migrated
+ * and seeded exactly once per run instead of once per worker.
+ */
 function templateNameFor(workingDatabase: string, profile: SeedProfile): string {
-  return `${workingDatabase}_tpl_${profile}`;
+  const root = process.env.TEST_DB_TEMPLATE_ROOT?.trim() || workingDatabase;
+  return `${root}_tpl_${profile}`;
 }
 
 async function withAdmin<T>(target: TestDatabaseTarget, run: (client: Client) => Promise<T>): Promise<T> {

@@ -89,6 +89,10 @@ suite("runner", async () => {
   equal(ids(selectSuites({ lane: "fast", filter: "split" })), ["split-pane"], "a text filter narrows the lane");
   equal(selectSuites({ filter: "zzz-no-such-suite" }), [], "a filter that matches nothing selects nothing");
   assert(selectSuites({}).length === SUITES.length, "an empty selection is everything");
+  const excluded = ids(selectSuites({ exclude: "engine" }));
+  assert(!excluded.includes("engine") && !excluded.includes("engine-parity"), "an exclusion filter drops matching suites");
+  assert(excluded.includes("split-pane"), "an exclusion filter keeps suites that do not match");
+  assert(!excluded.includes("scoring"), "the exclusion matches descriptions too (scoring's says engine)");
 
   console.log("shard selection partitions the lane");
   for (const lane of ["fast", "integration"] as const) {
@@ -113,6 +117,7 @@ suite("runner", async () => {
   equal(parseRunArgs(["--lane", "fast"]).lane, "fast", "--lane takes a value");
   equal(parseRunArgs(["--lane=integration"]).lane, "integration", "--lane accepts an inline value");
   equal(parseRunArgs(["--filter", "engine"]).filter, "engine", "--filter takes a value");
+  equal(parseRunArgs(["--exclude", "boot"]).exclude, "boot", "--exclude takes a value");
   equal(parseRunArgs(["--shard", "2/4"]).shard, { index: 1, count: 4 }, "--shard is 1-based on the command line and 0-based in the plan");
   equal(parseRunArgs(["--workers", "4"]).workers, 4, "--workers takes a count");
   thrown(() => parseRunArgs(["--shard", "5/4"]), "a shard index above the shard count is refused");

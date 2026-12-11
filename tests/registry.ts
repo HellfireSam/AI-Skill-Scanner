@@ -75,7 +75,7 @@ export const SUITES: SuiteEntry[] = [
 
   // Integration lane — Postgres, local services, the Python worker or a build.
   { id: "db", script: "test:db", file: "scripts/test-db.ts", lane: "integration", mode: "harness", description: "Persistence foundation: migrations, schema, health" },
-  { id: "template-db", script: "test:template-db", file: "scripts/test-template-database.ts", lane: "integration", mode: "harness", description: "Template database contract" },
+  { id: "template-db", script: "test:template-db", file: "scripts/test-template-database.ts", lane: "integration", mode: "harness", serial: true, description: "Template database contract" },
   { id: "persistence", script: "test:persistence", file: "scripts/test-persistence.ts", lane: "integration", mode: "harness", description: "Persistence port, offline demo seed, admin reads" },
   { id: "operator-console", script: "test:operator-console", file: "scripts/test-operator-console.ts", lane: "integration", mode: "harness", description: "Operator console read models" },
   { id: "question-log", script: "test:question-log", file: "scripts/test-question-log.ts", lane: "integration", mode: "harness", description: "Question log filters and readiness lookup" },
@@ -111,6 +111,7 @@ export const SUITES: SuiteEntry[] = [
 export const META_SCRIPTS: ReadonlySet<string> = new Set([
   "test:all",
   "test:run",
+  "test:integration",
   "test:e2e",
   "test:e2e:install",
 ]);
@@ -127,6 +128,8 @@ export interface SelectionOptions {
   lane?: Lane | "all";
   /** Case-insensitive substring matched against id, script or description. */
   filter?: string;
+  /** Case-insensitive substring; matching suites are removed from the selection. */
+  exclude?: string;
   shard?: ShardSelection;
 }
 
@@ -140,15 +143,14 @@ export function selectSuites(options: SelectionOptions = {}): SuiteEntry[] {
   let selected = SUITES.filter(
     (entry) => options.lane === undefined || options.lane === "all" || entry.lane === options.lane,
   );
+  const matches = (entry: SuiteEntry, text: string): boolean =>
+    entry.id.toLowerCase().includes(text) ||
+    entry.script.toLowerCase().includes(text) ||
+    entry.description.toLowerCase().includes(text);
   const filter = options.filter?.trim().toLowerCase();
-  if (filter) {
-    selected = selected.filter(
-      (entry) =>
-        entry.id.toLowerCase().includes(filter) ||
-        entry.script.toLowerCase().includes(filter) ||
-        entry.description.toLowerCase().includes(filter),
-    );
-  }
+  if (filter) selected = selected.filter((entry) => matches(entry, filter));
+  const exclude = options.exclude?.trim().toLowerCase();
+  if (exclude) selected = selected.filter((entry) => !matches(entry, exclude));
   if (options.shard) {
     const { index, count } = options.shard;
     selected = selected.filter((_entry, position) => position % count === index);
@@ -159,6 +161,7 @@ export function selectSuites(options: SelectionOptions = {}): SuiteEntry[] {
 export interface RunOptions {
   lane: Lane | "all";
   filter?: string;
+  exclude?: string;
   shard?: ShardSelection;
   workers: number;
   watch: boolean;
@@ -167,7 +170,7 @@ export interface RunOptions {
   help: boolean;
 }
 
-const RUN_FLAGS = new Set(["--lane", "--filter", "--shard", "--workers", "--watch", "--dry-run", "--list", "--help"]);
+const RUN_FLAGS = new Set(["--lane", "--filter", "--exclude", "--shard", "--workers", "--watch", "--dry-run", "--list", "--help"]);
 
 /** Parses the runner CLI arguments; throws on an unknown flag or bad value. */
 export function parseRunArgs(argv: string[]): RunOptions {
@@ -197,6 +200,11 @@ export function parseRunArgs(argv: string[]): RunOptions {
       case "--filter": {
         if (!value) throw new Error("--filter expects a search string.");
         options.filter = value;
+        break;
+      }
+      case "--exclude": {
+        if (!value) throw new Error("--exclude expects a search string.");
+        options.exclude = value;
         break;
       }
       case "--shard": {
