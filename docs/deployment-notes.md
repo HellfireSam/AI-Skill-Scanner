@@ -46,8 +46,10 @@ Do these in order. `npm run ship:preflight` covers steps 1–2 and 4.
    ignored by the old web image, so applying it first is safe.
 
 2. **Drain the judge queue before rolling the worker.** Let the current worker consume
-   every `judge.run` and `validation.run` job and confirm none are queued, retried,
-   active or dead-lettered:
+   every `judge.run` and `validation.run` job and confirm none are queued, retried or
+   active. Dead-lettered jobs are already-failed evidence sitting in the replay queue, so
+   preflight reports them (and their count) rather than blocking on them — inspect or replay
+   them before the pilot, but they never reach the new worker:
    ```bash
    npm run ship:preflight   # fails while any judge/validation job is queued or running
    ```
@@ -64,15 +66,18 @@ Do these in order. `npm run ship:preflight` covers steps 1–2 and 4.
    The worker keeps reading protocol-2 and protocol-4 requests, so any job whose request
    was persisted under v4 still completes.
 
-4. **Confirm the worker speaks the web payload version, then roll the web image.**
-   `npm run ship:verify` asserts `worker.judgeProtocolVersion >= web.judgeProtocolVersion`.
-   Only after that check passes should the new web image (protocol v5 payload) receive
-   traffic. The web health endpoint reports `judgeProtocolVersion`, so a mixed rollout is
-   visible:
+4. **Confirm the worker speaks the version the new web will send, then roll the web
+   image.** The old web still reports its payload version; the new worker reports 5 and
+   accepts 2/4/5, so `worker >= web` already holds. `npm run ship:preflight` performs both
+   probes plus the drain check before the roll; roll the web image only after the worker
+   probe reads v5. Then confirm the new web image:
    ```bash
    curl -fsS "$WEB_URL/api/health"
    # {"status":"ok","database":"up","latencyMs":…,"judgeProtocolVersion":5}
    ```
+   `npm run ship:verify` asserts `worker.judgeProtocolVersion >= web.judgeProtocolVersion`
+   **and** that the live web sends the shipped v5 — so it can only pass after the web roll.
+   That is why it is a post-roll check (used in step 7), not a pre-roll one.
 
 5. **Reseed/convert the pilot and dev bank** so no deployment ships a mix of 9-field and
    5-field instruments:
@@ -90,16 +95,18 @@ Do these in order. `npm run ship:preflight` covers steps 1–2 and 4.
    Config View (or, offline, a re-seed). Historical Attempts and Validations keep
    resolving against their pinned configuration versions; nothing is re-scored.
 
-7. **Run the full ship gate and the test gates.**
+7. **Run the test gates, then the post-roll ship gate.**
    ```bash
-   npm run ship:verify
    npm run typecheck && npm run lint
-   # the deterministic suites (see .github/workflows/ci.yml for the exact list), then
-   npm run test:e2e        # against the seeded fixture-mode stack
+   # the deterministic suites (see .github/workflows/ci.yml for the exact list)
+   npm run ship:preflight   # migration, health, drained queue (already done above; final check)
+   npm run ship:verify      # protocol ordering + reseeded bank, after the web roll
+   npm run test:e2e         # last: the journey consumes the seeded pilot bank
    ```
    `ship:verify` checks the live protocol ordering, the deployed health/database
    round-trip and the reseeded bank (five fixed rubrics + ≥1 Deliverable per Question, at
-   least one Ready Conversation).
+   least one Ready Conversation). Run it before `test:e2e`, because the journey edits the
+   pilot Question's configuration and adds its own probe Questions.
 
 8. **Smoke the surfaces** (covered by the G5 Playwright journey; do them by hand only if
    the journey cannot run):

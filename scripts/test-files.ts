@@ -65,7 +65,7 @@ import {
   turnInputTextBlock,
   turnUserMessageContent,
 } from "../src/lib/engine/turn-inputs";
-import { getQuestionByKey, insertQuestionAsset } from "../src/lib/repository";
+import { getQuestionByKey, insertQuestionAsset, updateQuestion } from "../src/lib/repository";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { executionCertificateNotes } from "../src/lib/validation-report";
@@ -451,11 +451,15 @@ async function configureForFiles(
     disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false },
   };
   base.configuration.materials = [textItem, fileItem];
-  await saveQuestionConfiguration(
+  // #291: a new save converts a legacy inline text Material into a file Asset. This
+  // suite deliberately keeps a **grandfathered** text item to prove the forwarding
+  // guard still refuses it, so write the configuration through the repository
+  // instead of the converting save path.
+  await updateQuestion(
     organizationId,
     QUESTION_KEY,
-    { userId: null, name: "operator" },
-    { shell: base.shell as never, configuration: base.configuration },
+    { capabilities: (base.shell as Record<string, unknown>).capabilities as never, configuration: base.configuration },
+    { actor: { userId: null, name: "operator" } },
   );
   return { fileItemId: fileItem.id, textItemId: textItem.id };
 }

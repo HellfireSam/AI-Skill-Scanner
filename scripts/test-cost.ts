@@ -53,7 +53,7 @@ import { createSessionCookie } from "../src/lib/auth/session";
 import { GET as costRoute } from "../src/app/api/admin/cost/route";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import type { HarnessProfile, QuestionRecord } from "../src/lib/types";
-import { resetTestDatabase, withEnvAsync } from "./test-helpers";
+import { rebaselineCertificate, resetTestDatabase, withEnvAsync } from "./test-helpers";
 
 const CONVERSATION_KEY = "sales-northwind-client-brief";
 const OPEN_ENDED_KEY = "finance-vendor-invoice-audit";
@@ -378,6 +378,12 @@ async function main(): Promise<void> {
     { shell: shellFor(current), configuration },
     { screeningClassifier: classifier },
   );
+  // #291: that first save also converts the legacy inline text Materials, which
+  // changes the material hash once; re-issue the certificate so this suite keeps
+  // testing cost/screening attribution on a Ready Question.
+  const afterScreeningSave = await getQuestionByKey(organizationId, CONVERSATION_KEY);
+  if (!afterScreeningSave) throw new Error("The Conversation disappeared after the screening save.");
+  await rebaselineCertificate(organizationId, afterScreeningSave.id);
   const sampleTokens = { input: 300, output: 120, total: 420 };
   const screeningSession = await startSession(
     organizationId,

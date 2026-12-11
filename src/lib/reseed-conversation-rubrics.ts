@@ -87,9 +87,12 @@ function fieldSignature(fields: readonly RubricField[]): string {
   return JSON.stringify(
     fields.map((field) => ({
       key: field.key,
+      label: field.label,
+      description: field.description,
       dimension: field.dimension,
       kind: field.kind,
       target: field.target,
+      weight: field.weight,
       guidance: field.guidance ?? null,
     })),
   );

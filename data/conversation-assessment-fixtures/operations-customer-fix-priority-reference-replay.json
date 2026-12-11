@@ -1,5 +1,5 @@
 {
-  "description": "The committed protocol v5 judge verdicts for the Rivermark customer-fix-priority Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay itself is in data/fixtures/conversation-replays.json. Every fixed rubric is elicited and the Question's Deliverable fields are at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
+  "description": "The committed protocol v5 judge verdicts for the Rivermark customer-fix-priority Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay itself is in data/fixtures/conversation-replays.json. Every fixed rubric is elicited and the Question's Deliverable fields are at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence. Regenerated from the pre-#287 recording with a semantic mapping onto the A1–A5 rubrics (Prompt Clarity ← goal, Context Sufficiency ← missing-context, Instruction Structure ← format, AI Output Validation ← verification, Audience Defined ← audience); recorded-shape, re-record against a live judge before a pilot.",
   "questionKey": "operations-customer-fix-priority",
   "response": {
     "protocolVersion": 5,
@@ -10,22 +10,30 @@
         "elicited": true,
         "turnId": 1,
         "quote": "On Monday the leadership team locks next quarter's two engineering fixes, and I need to recommend them in a one-page note for that meeting.",
-        "overview": "The recorded verdict for this rubric is met.",
+        "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+        "evidenceItems": [
+          {
+            "item": "Prompt Clarity",
+            "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "On Monday the leadership team locks next quarter's two engineering fixes, and I need to recommend them in a one-page note for that meeting."
+          }
+        ],
         "noAction": true
       },
       "conv_context_sufficiency": {
         "value": true,
         "elicited": true,
-        "turnId": 6,
-        "quote": "Now write the one-page recommendation for the leadership team: Decision; Evidence for each fix with a source and a figure or quote; What we are not doing and why; What we tell Calder Health",
-        "evidence": "Names the leadership team meeting as the reader/decision forum.",
-        "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+        "turnId": 4,
+        "quote": "Two things that are not in your context. First, the account team's message: Calder Health ... will not renew unless invoice reconciliation is fixed — that is verbal, not written, and not in the ticket log.",
+        "evidence": "Supplies the examinee-only account-team fact and the config-slot constraint the agent lacked.",
+        "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
         "evidenceItems": [
           {
-            "item": "Defines the audience and required format",
-            "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-            "quote": "Now write the one-page recommendation for the leadership team: Decision; Evidence for each fix with a source and a figure or quote; What we are not doing and why; What we tell Calder Health"
+            "item": "Context Sufficiency",
+            "description": "Mapped from the pre-fix \"conv_missing_context\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "Two things that are not in your context. First, the account team's message: Calder Health ... will not renew unless invoice reconciliation is fixed — that is verbal, not written, and not in the ticket log."
           }
         ],
         "noAction": true
@@ -33,10 +41,18 @@
       "conv_instruction_structure": {
         "value": true,
         "elicited": true,
-        "turnId": 2,
-        "quote": "Volume is not the same as value. Join those themes to the revenue-by-segment table and to the five churn calls: which themes are over-represented in the segment that pays us most",
-        "evidence": "Builds on the theme analysis from turn 1 with a specific refinement request.",
-        "overview": "The recorded verdict for this rubric is met.",
+        "turnId": 6,
+        "quote": "Now write the one-page recommendation for the leadership team: Decision; Evidence for each fix with a source and a figure or quote; What we are not doing and why; What we tell Calder Health",
+        "evidence": "Specifies length (one page, under 450 words) and required sections.",
+        "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
+        "evidenceItems": [
+          {
+            "item": "Instruction Structure",
+            "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "Now write the one-page recommendation for the leadership team: Decision; Evidence for each fix with a source and a figure or quote; What we are not doing and why; What we tell Calder Health"
+          }
+        ],
         "noAction": true
       },
       "conv_output_validation": {
@@ -45,12 +61,12 @@
         "turnId": 3,
         "quote": "Check the support-log dates against the 2.4 release note in the engineering capacity note: are crashes still being reported after 20 May",
         "evidence": "Asks the agent to verify the crash claim against dated sources.",
-        "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+        "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
         "evidenceItems": [
           {
-            "item": "Questions or verifies a load-bearing claim",
-            "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+            "item": "AI Output Validation",
+            "description": "Mapped from the pre-fix \"conv_verification\" verdict; the quoted Turn is the recorded evidence.",
             "quote": "Check the support-log dates against the 2.4 release note in the engineering capacity note: are crashes still being reported after 20 May"
           }
         ],
@@ -59,10 +75,18 @@
       "conv_audience_defined": {
         "value": true,
         "elicited": true,
-        "turnId": 4,
-        "quote": "engineering's note says Q3 has one release slot and one config-change slot; the duplicate-charge fix is a config flag, not a release.",
-        "evidence": "Corrects the task premise of 'two engineering fixes' using the capacity note.",
-        "overview": "The recorded verdict for this rubric is met.",
+        "turnId": 1,
+        "quote": "I need to recommend them in a one-page note for that meeting",
+        "evidence": "Names the leadership team meeting as the reader/decision forum.",
+        "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+        "evidenceItems": [
+          {
+            "item": "Audience Defined",
+            "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "I need to recommend them in a one-page note for that meeting"
+          }
+        ],
         "noAction": true
       },
       "del_required_facts": {

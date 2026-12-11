@@ -32,10 +32,14 @@ tabbed viewer (#286); what remained was the lifecycle for legacy content and con
 2. **Legacy inline text converts on the next save.** A stored `kind: "text"` item with a
    non-empty body becomes an immutable text-authored Asset on the next configuration save,
    keeping its Material Item id, Title and channels. The file name is derived from the title
-   and made unique against the Question's Assets; the extracted text equals the text-file
-   extraction of the same bytes, so the Agent context and the exact-title identifier keep
-   resolving to the same content. A new material hash and configuration version are
-   recorded, so Ready drops until revalidation. Historical pinned versions keep the inline
+   and made unique against the Question's Assets; the Agent context and the exact-title
+   identifier keep resolving to the same content. While the body fits the extraction
+   limits the original text is stored **verbatim** and, uniquely for a converted item,
+   rendered without the file header so the `{{materials}}` / `{{<title>}}` contribution is
+   byte-equivalent to the inline item it replaced (a pinned prompt and the committed
+   provider exchanges do not move). An over-limit body stores the extraction port's
+   truncated text and records that truncation, so the limits still apply. A new material
+   hash and configuration version are recorded, so Ready drops until revalidation. Historical pinned versions keep the inline
    item and stay readable — history is never rewritten. An empty legacy item carries nothing
    to store and is left as-is; a deployment with file Materials disabled keeps its existing
    inline items (the conversion is skipped, never faked).
@@ -53,12 +57,13 @@ tabbed viewer (#286); what remained was the lifecycle for legacy content and con
    allowed. The save/Ready path already enforces the shared title rules
    (`firstMaterialTitleError`).
 5. **The Agent-facing identifier contract is unchanged.** `{{materials}}` joins every
-   in-context item's contribution (a text item's body; a file's
-   `--- File: name (mime) ---` header plus extracted text; an image's short native-attachment
-   note), and `{{<title>}}` renders the title header plus the item's contribution. Text
-   authored as a file goes through the same extraction, so its prompt content is
-   byte-equivalent to an upload of the same bytes for the same text. No `read_material` Tool
-   is introduced in this wave.
+   in-context item's contribution (a file's `--- File: name (mime) ---` header plus
+   extracted text; an image's short native-attachment note), and `{{<title>}}` renders the
+   title header plus the item's contribution. **One documented exception:** a legacy inline
+   text item converted by a save keeps its exact body and renders without the file header,
+   because byte-equivalence is the conversion requirement (decision 2). Text authored as a
+   new file goes through the same extraction as an upload, so its prompt content is
+   byte-equivalent for the same text. No `read_material` Tool is introduced in this wave.
 6. **The viewer stays read-only and file-oriented.** The centre column renders Markdown, plain
    text, CSV and XLSX extraction text as data grids, and images natively; PDF/DOCX and other
    formats are download-only with an explicit "no preview for this file type" fallback. The
@@ -98,5 +103,5 @@ tabbed viewer (#286); what remained was the lifecycle for legacy content and con
   demo therefore still needs no object store for its text Materials.
 - Tests: `test:materials-files` covers conversion, replace and server-side title uniqueness
   (plus the pre-existing authored-file path and prompt parity); `test:material-workspace`
-  covers the viewer's pure zoom/selection/paging arithmetic; the browser workspace coverage
-  lives in the Playwright suite (#288).
+  covers the viewer's pure zoom/selection/paging arithmetic; the Playwright suite
+  (#288) covers the workspace/tab/viewer behaviour and the PDF download-only fallback.

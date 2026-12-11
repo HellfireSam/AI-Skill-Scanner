@@ -26,7 +26,11 @@ export default defineConfig({
   // re-seed cannot be assumed to pass; the CI job is the retry boundary.
   retries: 0,
   forbidOnly: Boolean(process.env.CI),
-  timeout: 180_000,
+  // The journey covers admin preview, config edits, validation, invite and an
+  // employee Conversation; a slow dev-mode compile on one machine can add a minute
+  // to a single navigation, so the budget is deliberately generous (CI runs the
+  // same journey well inside it).
+  timeout: 300_000,
   expect: { timeout: 20_000 },
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   use: {

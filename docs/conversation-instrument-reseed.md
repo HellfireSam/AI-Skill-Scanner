@@ -49,8 +49,10 @@ For each changed Conversation Question:
 - the Question's authored Deliverable rows unchanged;
 - if the Question had no Deliverable row at all, one demo Deliverable row
   (`del_delivers_response`) so the seeded/legacy Question can still become Ready under
-  the Deliverable-from-blank gate (#284). This is pilot/dev authoring, not a platform
-  default: a new Question still authors its own case-specific Deliverable field;
+  the Deliverable-from-blank gate (#284). This row is deliberately generic pilot/dev
+  authoring, not a platform default and not case-specific: **a real deployment must author
+  the case's own Deliverable criteria (and revalidate) before the pilot**, just as a new
+  Question does;
 - legacy inline text Material Items converted into immutable text-authored Assets,
   keeping each item's id, title and channels, with the same text extracted (so the
   Agent context and the `{{<title>}}` identifier keep resolving to the same content);
@@ -98,5 +100,8 @@ second run is a no-op.
   fresh Validation passes, exactly like any other configuration change.
 - It does not touch a Question with no database configuration; such a Question is
   reported as skipped and must be configured in the Config View first.
-- It does not edit the committed developer material (`questions/<key>/rubric.json`); the
-  seed already applies the fixed five at creation (`src/lib/seed.ts`).
+- It does not edit the committed developer material (`questions/<key>/rubric.json`). Those
+  revisions still list the superseded prompt rubrics, but the seed applies only their
+  **Deliverable** rows and the fixed five always come from
+  `src/lib/conversation-fixed-rubrics.ts`; the committed prompt rows are historical
+  authoring input, not a runtime instrument.

@@ -1,0 +1,192 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+/**
+ * Browser coverage for the Conversation rubric read/edit model (#288).
+ *
+ * Three surfaces are exercised against the seeded pilot bank:
+ *
+ * 1. **Read-only fixed rubrics** — the five locked Conversation rubrics render as
+ *    rule blocks with their Scoring rule and Weight, no remove control, and a pencil
+ *    whose accessible name says only the question-specific guidance is editable.
+ * 2. **Guidance save** — the pencil opens a guidance-only editor; saving the
+ *    canonical guidance round-trips, shows the saved note and drops Ready with the
+ *    configuration-changed reason (the fixed five's wording/rule/weight never move).
+ * 3. **The zero-Deliverable Ready block** — a fresh Conversation with a Reference
+ *    conversation Turn but no Deliverable field reads the gate's exact reason, and
+ *    adding one Deliverable field moves the reason on to "Not validated".
+ * 4. **Token Efficiency** — the group shows the authored Target token usage beside
+ *    the read-only Session token limit and its rule hint.
+ */
+
+const ADMIN_EMAIL = "admin@hk.pwc.com";
+const ADMIN_PASSWORD = "admin";
+const CONVERSATION_KEY = "operations-fix-prioritisation-evidence";
+
+test.use({ viewport: { width: 1440, height: 950 } });
+
+async function signIn(page: Page): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(ADMIN_EMAIL);
+  await page.getByLabel("Password").fill(ADMIN_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/admin\/dashboard/, { timeout: 120_000 });
+}
+
+async function openScoringTab(page: Page): Promise<void> {
+  await page.getByRole("tab", { name: "Scoring", exact: true }).click();
+  await expect(page.locator("#rubric")).toBeVisible({ timeout: 60_000 });
+}
+
+test("rubric read/edit model: locked five, guidance save, Ready gate and Token Efficiency", async ({ page }) => {
+  test.setTimeout(360_000);
+  await signIn(page);
+
+  // -------------------------------------------------------------------------
+  await test.step("the five fixed Conversation rubrics are read-only rule blocks", async () => {
+    await page.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
+    await openScoringTab(page);
+    const scoring = page.locator("#rubric");
+    await scoring.getByRole("tab", { name: /^Conversation \(5\)$/ }).click();
+
+    for (const label of [
+      "Prompt Clarity",
+      "Context Sufficiency",
+      "Instruction Structure",
+      "AI Output Validation",
+      "Audience Defined",
+    ]) {
+      await expect(scoring.getByText(label, { exact: true })).toBeVisible();
+    }
+    // A locked row carries the guidance pencil and no remove control.
+    const guidancePencils = scoring.getByRole("button", {
+      name: /^Edit question-specific guidance for /,
+    });
+    await expect(guidancePencils).toHaveCount(5);
+    await expect(scoring.getByRole("button", { name: "Remove rubric field" })).toHaveCount(0);
+    // The rule metadata is printed on each block.
+    await expect(scoring.getByText("Scoring rule", { exact: true }).first()).toBeVisible();
+    await expect(scoring.getByText("Yes / No", { exact: true }).first()).toBeVisible();
+    await expect(scoring.getByText("Weight", { exact: true }).first()).toBeVisible();
+    // The empty-guidance state is stated, not implied.
+    await expect(
+      scoring.getByText(/No question-specific guidance — the assessor sees only this description and the conversation/).first(),
+    ).toBeVisible();
+    // The prompt group offers no Add field: the five are fixed.
+    await expect(scoring.getByRole("button", { name: "Add field" })).toHaveCount(0);
+  });
+
+  // -------------------------------------------------------------------------
+  await test.step("the pencil opens a guidance-only editor and the save round-trips", async () => {
+    const scoring = page.locator("#rubric");
+    const pencil = scoring.getByRole("button", {
+      name: "Edit question-specific guidance for Prompt Clarity",
+    });
+    await pencil.click();
+    await expect(pencil).toHaveAttribute("aria-expanded", "true");
+    const editor = scoring.locator(".rubric-editor-card").first();
+    // Only the guidance control is offered: no Title, Assessment criteria, rule,
+    // target, weight or dimension controls on a locked rubric.
+    const guidance = editor.getByRole("textbox", { name: /question-specific guidance/ });
+    await expect(guidance).toBeVisible();
+    await expect(editor.getByLabel(/ assessment criteria$/)).toHaveCount(0);
+    await expect(editor.getByLabel(/ title$/)).toHaveCount(0);
+
+    const guidanceText =
+      "State what the fix is for and which engineering manager will read the prioritised list.";
+    await guidance.fill(guidanceText);
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.url().includes(`/questions/${CONVERSATION_KEY}/configuration`) &&
+          response.request().method() === "PUT",
+      ),
+      page.getByRole("button", { name: "Save", exact: true }).first().click(),
+    ]);
+    // The report may re-render from the saved version; a fresh navigation proves it.
+    await page.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
+    await openScoringTab(page);
+    const reread = page.locator("#rubric");
+    await reread.getByRole("tab", { name: /^Conversation \(5\)$/ }).click();
+    await expect(reread.getByText("Question-specific guidance:", { exact: false })).toBeVisible();
+    await expect(reread.getByText(guidanceText, { exact: false })).toBeVisible();
+    // Saving guidance is an instrument change: the fixed rubric's wording did not
+    // move, and Ready drops with the configuration-changed reason.
+    await expect(reread.getByText("Prompt Clarity", { exact: true })).toBeVisible();
+    await expect(page.getByText("Not ready", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/Needs revalidation — the question configuration changed\./).first()).toBeVisible();
+  });
+
+  // -------------------------------------------------------------------------
+  await test.step("a Conversation with no Deliverable field is Not Ready for that reason", async () => {
+    const title = `Rubric gate probe ${Date.now().toString(36)}`;
+    await page.goto("/admin/questions/new");
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
+    await page.getByLabel("Question type").selectOption("conversation");
+    await page
+      .getByLabel("Problem statement (shown to examinee)")
+      .fill("Draft a prioritised engineering fix list for the next planning round.");
+    await page.getByRole("button", { name: "Create question" }).click();
+    await page.waitForURL(/\/admin\/questions\/.+\/config/, { timeout: 120_000 });
+
+    // A Reference conversation Turn is what the structural gate needs first.
+    await page.getByRole("tab", { name: "Reference conversation" }).click();
+    await page.getByRole("button", { name: "Add turn" }).click();
+    await page.getByLabel("Turn 1 input").fill("List the open defects that block the checkout flow.");
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          /\/questions\/[^/]+\/configuration$/.test(response.url()) &&
+          response.request().method() === "PUT",
+      ),
+      page.getByRole("button", { name: "Save", exact: true }).first().click(),
+    ]);
+
+    const validation = page.locator("#validation");
+    await expect(
+      validation.getByText("Add at least one Deliverable rubric field before validating.", { exact: true }),
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(validation.getByText("Not ready", { exact: true })).toBeVisible();
+
+    // Adding one authored Deliverable field moves the reason on to revalidation.
+    await openScoringTab(page);
+    const deliverableSection = page.locator("#rubric").getByRole("tab", { name: /^Deliverable \(0\)$/ });
+    await deliverableSection.click();
+    await page.locator("#rubric").getByRole("button", { name: "Add field" }).click();
+    await page
+      .getByRole("textbox", { name: /assessment criteria$/ })
+      .fill("The submission delivers the requested prioritised list.");
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          /\/questions\/[^/]+\/configuration$/.test(response.url()) &&
+          response.request().method() === "PUT",
+      ),
+      page.getByRole("button", { name: "Save", exact: true }).first().click(),
+    ]);
+    await expect(
+      page.locator("#validation").getByText("Not validated — run validation in the Config View.", { exact: true }),
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(
+      page.locator("#validation").getByText("Add at least one Deliverable rubric field before validating.", { exact: true }),
+    ).toHaveCount(0);
+  });
+
+  // -------------------------------------------------------------------------
+  await test.step("Token Efficiency shows the target beside the read-only Session limit", async () => {
+    await page.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
+    await openScoringTab(page);
+    await page.locator("#rubric").getByRole("tab", { name: "Token Efficiency" }).click();
+    const target = page.getByLabel("Target token usage");
+    await expect(target).toBeVisible();
+    await expect(target).toHaveValue(/^\d+$/);
+    await expect(page.getByText("Session token limit", { exact: true })).toBeVisible();
+    await expect(page.getByText("set on the Agent tab", { exact: false })).toBeVisible();
+    await expect(page.getByText(/The target must be less than or equal to the session token limit/)).toBeVisible();
+    const formulaButton = page.getByRole("button", { name: "How Token Efficiency is scored" });
+    await expect(formulaButton).toBeVisible();
+    await formulaButton.hover();
+    await expect(page.locator("#token-efficiency-formula")).toBeVisible();
+    await expect(page.locator("#token-efficiency-formula")).toHaveText(/Full marks at or below the target/);
+  });
+});

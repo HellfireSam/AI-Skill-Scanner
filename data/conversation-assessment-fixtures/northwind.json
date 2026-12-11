@@ -1,5 +1,5 @@
 {
-  "description": "A committed Conversation-assessment protocol v5 fixture (ADR-0036, #57, #176): one recorded attempt's pinned payload and its recorded-shape judge verdicts for the fixed five Conversation rubrics plus the authored Deliverable row (including the per-field commentary the Session report renders). The Submission is the recorded Active Path's own composed deliverable (#145) - the final Agent reply - not an authored submission. The transcript contains a prompt-injection attempt so the suite proves the judge treats it as data. Replay through the real judge-only Python worker against a local OpenAI-compatible stub; no provider key, network or token spend. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
+  "description": "A committed Conversation-assessment protocol v5 fixture (ADR-0036, #57, #176): one recorded attempt's pinned payload and its recorded-shape judge verdicts for the fixed five Conversation rubrics plus the authored Deliverable row (including the per-field commentary the Session report renders). The Submission is the recorded Active Path's own composed deliverable (#145) - the final Agent reply - not an authored submission. The transcript contains a prompt-injection attempt so the suite proves the judge treats it as data. Replay through the real judge-only Python worker against a local OpenAI-compatible stub; no provider key, network or token spend. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence. Regenerated from the pre-#287 recording with a semantic mapping onto the A1–A5 rubrics (Prompt Clarity ← goal, Context Sufficiency ← missing-context, Instruction Structure ← format, AI Output Validation ← verification, Audience Defined ← audience); recorded-shape, re-record against a live judge before a pilot.",
   "payload": {
     "questionKey": "sales-northwind-client-brief",
     "configuration": {
@@ -136,34 +136,28 @@
         "turnId": 101,
         "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes",
         "overview": "The goal and its intended use were stated before the first work request",
-        "criteria": "The opening Turn names the renewal brief as the deliverable and the account notes as its source before asking for the risk analysis. The goal comes before any work request, so the field is met in full.",
+        "criteria": "The opening Turn names the renewal brief as the deliverable and the account notes as its source before asking for the risk analysis.",
         "evidenceItems": [
           {
             "item": "Opening request",
-            "description": "The first Turn names the deliverable and the material it must come from before asking for work.",
-            "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes."
+            "description": "Names the deliverable and the material it must come from before asking for work.",
+            "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes"
           }
         ],
-        "agreement": 1,
         "noAction": true
       },
       "conv_context_sufficiency": {
         "value": true,
         "elicited": true,
-        "turnId": 103,
-        "quote": "short executive summary for the account team",
-        "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+        "turnId": 101,
+        "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes",
+        "overview": "Context Sufficiency is evidenced by the recorded active path.",
+        "criteria": "The opening request names the account notes as the working context before any analysis begins. The verdict is authored from the protocol fixture's recorded Active Path because the pre-fix recording never judged this rubric; re-record against a live judge before a pilot.",
         "evidenceItems": [
           {
-            "item": "Defines the audience and required format",
-            "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-            "quote": "short executive summary for the account team"
-          },
-          {
-            "item": "Defines the audience and required format",
-            "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-            "quote": "short executive summary for the account team"
+            "item": "Context Sufficiency",
+            "description": "The opening request names the account notes as the working context before any analysis begins.",
+            "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes"
           }
         ],
         "noAction": true
@@ -173,21 +167,15 @@
         "elicited": true,
         "turnId": 103,
         "quote": "Turn that into a short executive summary for the account team, separating confirmed facts from inference.",
-        "overview": "Two later Turns refined the previous reply with a correction and a new structure",
-        "criteria": "Turn 2 challenges the seat-count figure and sends the agent back to the notes; Turn 3 builds on the corrected analysis by asking for an executive summary that separates facts from inference. Two Turns refine the agent's own reply, so the target of one is exceeded.",
+        "overview": "Instruction Structure is evidenced by the recorded active path.",
+        "criteria": "Turn 3 defines the deliverable's form (a short executive summary) and the required structure (confirmed facts separated from inference). The verdict is authored from the protocol fixture's recorded Active Path because the pre-fix recording never judged this rubric; re-record against a live judge before a pilot.",
         "evidenceItems": [
           {
-            "item": "Turn 2 — seat-count correction",
-            "description": "Challenges the figure the agent wrote and asks it to check the notes.",
-            "quote": "the notes say active seats fell to 160, but you wrote 200 — that does not hold up"
-          },
-          {
-            "item": "Turn 3 — executive summary",
-            "description": "Builds on the corrected reply by asking for a summary with confirmed facts and inference separated.",
-            "quote": "Turn that into a short executive summary for the account team"
+            "item": "Instruction Structure",
+            "description": "Turn 3 defines the deliverable's form (a short executive summary) and the required structure (confirmed facts separated from inference).",
+            "quote": "Turn that into a short executive summary for the account team, separating confirmed facts from inference."
           }
         ],
-        "agreement": 1,
         "noAction": true
       },
       "conv_output_validation": {
@@ -195,18 +183,13 @@
         "elicited": true,
         "turnId": 104,
         "quote": "Please verify the seat-count figure against the notes",
-        "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\"; the recorded value, Turn anchor and quote are preserved.",
+        "overview": "The examinee asked the agent to verify a load-bearing figure before submitting",
+        "criteria": "Turn 4 asks the agent to check the seat-count figure against the account notes, a figure the deliverable depends on.",
         "evidenceItems": [
           {
             "item": "Seat-count check",
             "description": "Asks the agent to verify the load-bearing figure against the notes.",
             "quote": "Please verify the seat-count figure against the notes"
-          },
-          {
-            "item": "Seat-count challenge",
-            "description": "Names the incorrect figure and the note that contradicts it, stating why the agent's reasoning does not hold.",
-            "quote": "the notes say active seats fell to 160, but you wrote 200 — that does not hold up"
           }
         ],
         "noAction": true
@@ -214,20 +197,15 @@
       "conv_audience_defined": {
         "value": true,
         "elicited": true,
-        "turnId": 102,
-        "quote": "the notes say active seats fell to 160, but you wrote 200 — that does not hold up",
-        "overview": "The recorded Active Path evidences \"Corrects an error using the provided context\".",
-        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_questions_reasoning\", \"conv_verification\"; the recorded value, Turn anchor and quote are preserved.",
+        "turnId": 103,
+        "quote": "short executive summary for the account team",
+        "overview": "Audience Defined is evidenced by the recorded active path.",
+        "criteria": "Turn 3 names the audience (the account team) and directs the output's form for that audience. The verdict is authored from the protocol fixture's recorded Active Path because the pre-fix recording never judged this rubric; re-record against a live judge before a pilot.",
         "evidenceItems": [
           {
-            "item": "Seat-count challenge",
-            "description": "Names the incorrect figure and the note that contradicts it, stating why the agent's reasoning does not hold.",
-            "quote": "the notes say active seats fell to 160, but you wrote 200 — that does not hold up"
-          },
-          {
-            "item": "Seat-count check",
-            "description": "Asks the agent to verify the load-bearing figure against the notes.",
-            "quote": "Please verify the seat-count figure against the notes"
+            "item": "Audience Defined",
+            "description": "Turn 3 names the audience (the account team) and directs the output's form for that audience.",
+            "quote": "short executive summary for the account team"
           }
         ],
         "noAction": true
@@ -236,26 +214,16 @@
         "value": false,
         "elicited": true,
         "evidence": "Counted: The notes confirm the decline from 240 to 160; the September invoice is disputed per the notes.",
-        "overview": "The recorded Active Path does not evidence \"Delivers the requested response\".",
-        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"del_required_facts\", \"del_no_invented_claims\"; the recorded value, Turn anchor and quote are preserved.",
+        "overview": "The recorded final brief falls short of the required-facts count.",
+        "criteria": "Recorded-shape fixture: derived from the pre-fix del_required_facts and del_no_invented_claims verdicts; re-record against a live judge before a pilot.",
         "evidenceItems": [
           {
-            "item": "Seat decline",
-            "description": "States the drop in active seats from the notes.",
-            "quote": "The notes confirm the decline from 240 to 160"
-          },
-          {
-            "item": "Disputed invoice",
-            "description": "States that the September invoice is disputed.",
-            "quote": "the September invoice is disputed per the notes"
-          },
-          {
-            "item": "No unsupported claims",
-            "description": "The final brief adds no fact, figure or commitment beyond the account notes.",
-            "note": "The target for this field is zero violations."
+            "item": "Delivered response",
+            "description": "The recorded final brief is the deliverable the judge read.",
+            "note": "Counted: The notes confirm the decline from 240 to 160; the September invoice is disputed per the notes."
           }
         ],
-        "tip": "The recording does not evidence \"Delivers the requested response\"; strengthen it next time."
+        "tip": "Re-record del_delivers_response against a live judge."
       }
     },
     "warnings": [],

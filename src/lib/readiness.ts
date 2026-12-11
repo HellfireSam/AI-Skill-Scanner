@@ -145,7 +145,9 @@ export function materialGate(question: QuestionRecord): MaterialGate {
     }
     // Confirmed review ticket T-20261210-002 (#284): the Deliverable dimension has
     // no default rubric, so the author must add at least one case-specific field
-    // before the Question can be Ready.
+    // before the Question can be Ready. A stored pre-instrument Question with no
+    // fields at all is the documented historical exception (ADR-0036/ADR-0057): it
+    // keeps the older unscored path, and its next save forces the fixed model.
     if (question.fields.length > 0 && question.fields.filter((field) => field.dimension === "output").length === 0) {
       return { ok: false, reason: "Add at least one Deliverable rubric field before validating.", material };
     }

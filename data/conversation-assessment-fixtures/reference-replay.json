@@ -1,5 +1,5 @@
 {
-  "description": "The committed protocol v5 judge verdicts for the seeded Northwind Reference Conversation replay (ADR-0036, #60). The offline demo and the certificate tests replay these verdicts instead of calling a model: no provider key, network or token spend. Anchors are the three scripted Turns; quotes are the scripted examinee inputs. Re-record before any live pilot use. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
+  "description": "The committed protocol v5 judge verdicts for the seeded Northwind Reference Conversation replay (ADR-0036, #60). The offline demo and the certificate tests replay these verdicts instead of calling a model: no provider key, network or token spend. Anchors are the three scripted Turns; quotes are the scripted examinee inputs. Re-record before any live pilot use. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence. Regenerated from the pre-#287 recording with a semantic mapping onto the A1–A5 rubrics (Prompt Clarity ← goal, Context Sufficiency ← missing-context, Instruction Structure ← format, AI Output Validation ← verification, Audience Defined ← audience); recorded-shape, re-record against a live judge before a pilot.",
   "questionKey": "sales-northwind-client-brief",
   "response": {
     "protocolVersion": 5,
@@ -10,21 +10,29 @@
         "elicited": true,
         "turnId": 1,
         "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes",
-        "overview": "The recorded verdict for this rubric is met.",
+        "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+        "evidenceItems": [
+          {
+            "item": "Prompt Clarity",
+            "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes"
+          }
+        ],
         "noAction": true
       },
       "conv_context_sufficiency": {
         "value": true,
         "elicited": true,
-        "turnId": 2,
-        "quote": "a short executive summary",
-        "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+        "turnId": 1,
+        "quote": "from these account notes",
+        "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
         "evidenceItems": [
           {
-            "item": "Defines the audience and required format",
-            "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-            "quote": "a short executive summary"
+            "item": "Context Sufficiency",
+            "description": "Mapped from the pre-fix \"conv_missing_context\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "from these account notes"
           }
         ],
         "noAction": true
@@ -33,8 +41,16 @@
         "value": true,
         "elicited": true,
         "turnId": 2,
-        "quote": "Turn that into a short executive summary for the account team",
-        "overview": "The recorded verdict for this rubric is met.",
+        "quote": "a short executive summary",
+        "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
+        "evidenceItems": [
+          {
+            "item": "Instruction Structure",
+            "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "a short executive summary"
+          }
+        ],
         "noAction": true
       },
       "conv_output_validation": {
@@ -42,12 +58,12 @@
         "elicited": true,
         "turnId": 2,
         "quote": "separating confirmed facts from inference",
-        "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+        "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
         "evidenceItems": [
           {
-            "item": "Questions or verifies a load-bearing claim",
-            "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+            "item": "AI Output Validation",
+            "description": "Mapped from the pre-fix \"conv_verification\" verdict; the quoted Turn is the recorded evidence.",
             "quote": "separating confirmed facts from inference"
           }
         ],
@@ -57,16 +73,31 @@
         "value": true,
         "elicited": true,
         "turnId": 2,
-        "quote": "separating confirmed facts from inference",
-        "overview": "The recorded verdict for this rubric is met.",
+        "quote": "for the account team",
+        "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+        "evidenceItems": [
+          {
+            "item": "Audience Defined",
+            "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "for the account team"
+          }
+        ],
         "noAction": true
       },
       "del_delivers_response": {
         "value": true,
         "elicited": true,
         "evidence": "Counted: Northwind Traders renewal brief; the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow.; Other material risks",
-        "overview": "The recorded Active Path evidences \"Delivers the requested response\".",
-        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"del_required_facts\", \"del_no_invented_claims\"; the recorded value, Turn anchor and quote are preserved.",
+        "overview": "The recorded final brief meets the required-facts count and invents no claim.",
+        "criteria": "Recorded-shape fixture: derived from the pre-fix del_required_facts and del_no_invented_claims verdicts; re-record against a live judge before a pilot.",
+        "evidenceItems": [
+          {
+            "item": "Delivered response",
+            "description": "The recorded final brief is the deliverable the judge read.",
+            "note": "Counted: Northwind Traders renewal brief; the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow.; Other material risks"
+          }
+        ],
         "noAction": true
       }
     },

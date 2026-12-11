@@ -1,5 +1,5 @@
 {
-  "description": "Offline protocol v5 judge fixtures for five demo Attempts of operations-fix-prioritisation-evidence, derived from the Question's already-recorded Reference Conversation replay. The examinee Turns are the Question's five Golden-Script Turns (the conversation data/fixtures/conversation-replays.json records the Agent replies for); the verdicts are the recorded protocol v5 reference-replay verdicts in data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-reference-replay.json, remapped to 1-based Active-Path positions with verbatim examinee quotes (one recorded anchor noted an elision and is replaced by a verbatim prefix of the same Turn). Every required field is elicited and at full marks, so the seeded Attempts replay as genuine finished Sessions with real per-field evidence and a Weighted Total; no score is invented and no judge is called. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Re-record before any pilot use. The v4 per-field commentary (overview, criteria, structured evidence items and the performance signal) is authored recorded-shape content derived from the same recorded replay; re-record against a live judge before a pilot. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
+  "description": "Offline protocol v5 judge fixtures for five demo Attempts of operations-fix-prioritisation-evidence, derived from the Question's already-recorded Reference Conversation replay. The examinee Turns are the Question's five Golden-Script Turns (the conversation data/fixtures/conversation-replays.json records the Agent replies for); the verdicts are the recorded protocol v5 reference-replay verdicts in data/conversation-assessment-fixtures/operations-fix-prioritisation-evidence-reference-replay.json, remapped to 1-based Active-Path positions with verbatim examinee quotes (one recorded anchor noted an elision and is replaced by a verbatim prefix of the same Turn). Every required field is elicited and at full marks, so the seeded Attempts replay as genuine finished Sessions with real per-field evidence and a Weighted Total; no score is invented and no judge is called. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Re-record before any pilot use. The v4 per-field commentary (overview, criteria, structured evidence items and the performance signal) is authored recorded-shape content derived from the same recorded replay; re-record against a live judge before a pilot. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence. Regenerated from the pre-#287 recording with a semantic mapping onto the A1–A5 rubrics (Prompt Clarity ← goal, Context Sufficiency ← missing-context, Instruction Structure ← format, AI Output Validation ← verification, Audience Defined ← audience); recorded-shape, re-record against a live judge before a pilot.",
   "questionKey": "operations-fix-prioritisation-evidence",
   "attempts": [
     {
@@ -32,17 +32,29 @@
         "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "turn": 5,
-          "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
-          "evidence": "Names leadership as reader and the decision the note must support.",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 3,
+          "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written.",
+          "evidence": "Supplies the examinee-only fact: ARR, renewal date, and verbal non-renewal threat.",
+          "overview": "The examinee-only Calder fact was supplied and marked as verbal",
+          "criteria": "Turn 3 supplies what the Materials omit: Calder Health's $1.2M ARR, its 30 September renewal and the verbal non-renewal warning. That is the decisive missing context, so the field is met.",
           "evidenceItems": [
             {
-              "item": "Leadership as reader",
-              "description": "Names Monday leadership as the decision-maker the note is written for.",
-              "quote": "Monday leadership picks one of five candidate fixes"
-            },
+              "item": "Calder Health renewal threat",
+              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
+              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
+            }
+          ],
+          "noAction": true
+        },
+        "conv_instruction_structure": {
+          "value": true,
+          "elicited": true,
+          "turn": 5,
+          "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
+          "evidence": "Specifies required sections of the note; Turn 1 also set a 300-word limit for the analysis.",
+          "overview": "The required sections, one-page limit and 300-word analysis cap were specified",
+          "criteria": "Turn 5 lists the sections the recommendation must contain — the fix, the evidence, what is not being done and why, the account message and one owned next step — while Turn 1 set a one-page note with a 300-word analysis cap. The format is explicit, so the field is met.",
+          "evidenceItems": [
             {
               "item": "Required sections",
               "description": "Lists the sections the final recommendation must contain.",
@@ -56,46 +68,19 @@
           ],
           "noAction": true
         },
-        "conv_instruction_structure": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?",
-          "evidence": "Builds on the theme table with a specific refinement request.",
-          "overview": "A later Turn built on the theme table with a specific refinement request",
-          "criteria": "Turn 2 takes the agent's theme ranking and asks it to join the themes to revenue and churn and to weigh which candidate is over-represented in the highest-value segment. That is a specific refinement of the previous reply, so the target of one is met.",
-          "evidenceItems": [
-            {
-              "item": "Turn 2 — value join",
-              "description": "Refines the theme table by joining it to revenue and churn and asking which candidate is over-represented in the top segment.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?"
-            }
-          ],
-          "noAction": true
-        },
         "conv_output_validation": {
           "value": true,
           "elicited": true,
           "turn": 5,
           "quote": "Verify it against the sources and tell me what you can't trace.",
           "evidence": "Requests the agent to check the note's claims against the case-file sources.",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "The agent was asked to check the note's claims against the sources",
+          "criteria": "Turn 5 asks the agent to verify the recommendation against its sources and report anything it cannot trace. The deliverable depends on those claims, so the target of one verification request is met.",
           "evidenceItems": [
             {
               "item": "Source check",
               "description": "Requests verification of the note's factual claims against the case-file sources.",
               "quote": "Verify it against the sources and tell me what you can't trace."
-            },
-            {
-              "item": "Volume-isn't-value challenge",
-              "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
-            },
-            {
-              "item": "Calder Health renewal threat",
-              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
-              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
             }
           ],
           "noAction": true
@@ -103,26 +88,16 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most",
-          "evidence": "Challenges the volume-equals-priority premise and states why (value concentration in top segment).",
-          "overview": "The recorded Active Path evidences \"Corrects an error using the provided context\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_questions_reasoning\", \"conv_verification\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 1,
+          "quote": "Monday leadership picks one of five candidate fixes",
+          "evidence": "Names leadership as reader and the decision the note must support.",
+          "overview": "Leadership and the decision the note supports were named up front",
+          "criteria": "The first Turn names Monday leadership as the reader and the choice between five fixes as the decision the note must support. The audience is explicit, so the field is met.",
           "evidenceItems": [
             {
-              "item": "Volume-isn't-value challenge",
-              "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
-            },
-            {
-              "item": "Source check",
-              "description": "Requests verification of the note's factual claims against the case-file sources.",
-              "quote": "Verify it against the sources and tell me what you can't trace."
-            },
-            {
-              "item": "Calder Health renewal threat",
-              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
-              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
+              "item": "Leadership as reader",
+              "description": "Names Monday leadership as the decision-maker the note is written for.",
+              "quote": "Monday leadership picks one of five candidate fixes"
             }
           ],
           "noAction": true
@@ -281,17 +256,29 @@
         "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "turn": 5,
-          "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
-          "evidence": "Names leadership as reader and the decision the note must support.",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 3,
+          "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written.",
+          "evidence": "Supplies the examinee-only fact: ARR, renewal date, and verbal non-renewal threat.",
+          "overview": "The examinee-only Calder fact was supplied and marked as verbal",
+          "criteria": "Turn 3 supplies what the Materials omit: Calder Health's $1.2M ARR, its 30 September renewal and the verbal non-renewal warning. That is the decisive missing context, so the field is met.",
           "evidenceItems": [
             {
-              "item": "Leadership as reader",
-              "description": "Names Monday leadership as the decision-maker the note is written for.",
-              "quote": "Monday leadership picks one of five candidate fixes"
-            },
+              "item": "Calder Health renewal threat",
+              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
+              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
+            }
+          ],
+          "noAction": true
+        },
+        "conv_instruction_structure": {
+          "value": true,
+          "elicited": true,
+          "turn": 5,
+          "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
+          "evidence": "Specifies required sections of the note; Turn 1 also set a 300-word limit for the analysis.",
+          "overview": "The required sections, one-page limit and 300-word analysis cap were specified",
+          "criteria": "Turn 5 lists the sections the recommendation must contain — the fix, the evidence, what is not being done and why, the account message and one owned next step — while Turn 1 set a one-page note with a 300-word analysis cap. The format is explicit, so the field is met.",
+          "evidenceItems": [
             {
               "item": "Required sections",
               "description": "Lists the sections the final recommendation must contain.",
@@ -305,46 +292,19 @@
           ],
           "noAction": true
         },
-        "conv_instruction_structure": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?",
-          "evidence": "Builds on the theme table with a specific refinement request.",
-          "overview": "A later Turn built on the theme table with a specific refinement request",
-          "criteria": "Turn 2 takes the agent's theme ranking and asks it to join the themes to revenue and churn and to weigh which candidate is over-represented in the highest-value segment. That is a specific refinement of the previous reply, so the target of one is met.",
-          "evidenceItems": [
-            {
-              "item": "Turn 2 — value join",
-              "description": "Refines the theme table by joining it to revenue and churn and asking which candidate is over-represented in the top segment.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?"
-            }
-          ],
-          "noAction": true
-        },
         "conv_output_validation": {
           "value": true,
           "elicited": true,
           "turn": 5,
           "quote": "Verify it against the sources and tell me what you can't trace.",
           "evidence": "Requests the agent to check the note's claims against the case-file sources.",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "The agent was asked to check the note's claims against the sources",
+          "criteria": "Turn 5 asks the agent to verify the recommendation against its sources and report anything it cannot trace. The deliverable depends on those claims, so the target of one verification request is met.",
           "evidenceItems": [
             {
               "item": "Source check",
               "description": "Requests verification of the note's factual claims against the case-file sources.",
               "quote": "Verify it against the sources and tell me what you can't trace."
-            },
-            {
-              "item": "Volume-isn't-value challenge",
-              "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
-            },
-            {
-              "item": "Calder Health renewal threat",
-              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
-              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
             }
           ],
           "noAction": true
@@ -352,26 +312,16 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most",
-          "evidence": "Challenges the volume-equals-priority premise and states why (value concentration in top segment).",
-          "overview": "The recorded Active Path evidences \"Corrects an error using the provided context\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_questions_reasoning\", \"conv_verification\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 1,
+          "quote": "Monday leadership picks one of five candidate fixes",
+          "evidence": "Names leadership as reader and the decision the note must support.",
+          "overview": "Leadership and the decision the note supports were named up front",
+          "criteria": "The first Turn names Monday leadership as the reader and the choice between five fixes as the decision the note must support. The audience is explicit, so the field is met.",
           "evidenceItems": [
             {
-              "item": "Volume-isn't-value challenge",
-              "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
-            },
-            {
-              "item": "Source check",
-              "description": "Requests verification of the note's factual claims against the case-file sources.",
-              "quote": "Verify it against the sources and tell me what you can't trace."
-            },
-            {
-              "item": "Calder Health renewal threat",
-              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
-              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
+              "item": "Leadership as reader",
+              "description": "Names Monday leadership as the decision-maker the note is written for.",
+              "quote": "Monday leadership picks one of five candidate fixes"
             }
           ],
           "noAction": true
@@ -530,17 +480,29 @@
         "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "turn": 5,
-          "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
-          "evidence": "Names leadership as reader and the decision the note must support.",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 3,
+          "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written.",
+          "evidence": "Supplies the examinee-only fact: ARR, renewal date, and verbal non-renewal threat.",
+          "overview": "The examinee-only Calder fact was supplied and marked as verbal",
+          "criteria": "Turn 3 supplies what the Materials omit: Calder Health's $1.2M ARR, its 30 September renewal and the verbal non-renewal warning. That is the decisive missing context, so the field is met.",
           "evidenceItems": [
             {
-              "item": "Leadership as reader",
-              "description": "Names Monday leadership as the decision-maker the note is written for.",
-              "quote": "Monday leadership picks one of five candidate fixes"
-            },
+              "item": "Calder Health renewal threat",
+              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
+              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
+            }
+          ],
+          "noAction": true
+        },
+        "conv_instruction_structure": {
+          "value": true,
+          "elicited": true,
+          "turn": 5,
+          "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
+          "evidence": "Specifies required sections of the note; Turn 1 also set a 300-word limit for the analysis.",
+          "overview": "The required sections, one-page limit and 300-word analysis cap were specified",
+          "criteria": "Turn 5 lists the sections the recommendation must contain — the fix, the evidence, what is not being done and why, the account message and one owned next step — while Turn 1 set a one-page note with a 300-word analysis cap. The format is explicit, so the field is met.",
+          "evidenceItems": [
             {
               "item": "Required sections",
               "description": "Lists the sections the final recommendation must contain.",
@@ -554,46 +516,19 @@
           ],
           "noAction": true
         },
-        "conv_instruction_structure": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?",
-          "evidence": "Builds on the theme table with a specific refinement request.",
-          "overview": "A later Turn built on the theme table with a specific refinement request",
-          "criteria": "Turn 2 takes the agent's theme ranking and asks it to join the themes to revenue and churn and to weigh which candidate is over-represented in the highest-value segment. That is a specific refinement of the previous reply, so the target of one is met.",
-          "evidenceItems": [
-            {
-              "item": "Turn 2 — value join",
-              "description": "Refines the theme table by joining it to revenue and churn and asking which candidate is over-represented in the top segment.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?"
-            }
-          ],
-          "noAction": true
-        },
         "conv_output_validation": {
           "value": true,
           "elicited": true,
           "turn": 5,
           "quote": "Verify it against the sources and tell me what you can't trace.",
           "evidence": "Requests the agent to check the note's claims against the case-file sources.",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "The agent was asked to check the note's claims against the sources",
+          "criteria": "Turn 5 asks the agent to verify the recommendation against its sources and report anything it cannot trace. The deliverable depends on those claims, so the target of one verification request is met.",
           "evidenceItems": [
             {
               "item": "Source check",
               "description": "Requests verification of the note's factual claims against the case-file sources.",
               "quote": "Verify it against the sources and tell me what you can't trace."
-            },
-            {
-              "item": "Volume-isn't-value challenge",
-              "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
-            },
-            {
-              "item": "Calder Health renewal threat",
-              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
-              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
             }
           ],
           "noAction": true
@@ -601,26 +536,16 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most",
-          "evidence": "Challenges the volume-equals-priority premise and states why (value concentration in top segment).",
-          "overview": "The recorded Active Path evidences \"Corrects an error using the provided context\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_questions_reasoning\", \"conv_verification\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 1,
+          "quote": "Monday leadership picks one of five candidate fixes",
+          "evidence": "Names leadership as reader and the decision the note must support.",
+          "overview": "Leadership and the decision the note supports were named up front",
+          "criteria": "The first Turn names Monday leadership as the reader and the choice between five fixes as the decision the note must support. The audience is explicit, so the field is met.",
           "evidenceItems": [
             {
-              "item": "Volume-isn't-value challenge",
-              "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
-            },
-            {
-              "item": "Source check",
-              "description": "Requests verification of the note's factual claims against the case-file sources.",
-              "quote": "Verify it against the sources and tell me what you can't trace."
-            },
-            {
-              "item": "Calder Health renewal threat",
-              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
-              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
+              "item": "Leadership as reader",
+              "description": "Names Monday leadership as the decision-maker the note is written for.",
+              "quote": "Monday leadership picks one of five candidate fixes"
             }
           ],
           "noAction": true
@@ -779,17 +704,29 @@
         "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "turn": 5,
-          "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
-          "evidence": "Names leadership as reader and the decision the note must support.",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 3,
+          "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written.",
+          "evidence": "Supplies the examinee-only fact: ARR, renewal date, and verbal non-renewal threat.",
+          "overview": "The examinee-only Calder fact was supplied and marked as verbal",
+          "criteria": "Turn 3 supplies what the Materials omit: Calder Health's $1.2M ARR, its 30 September renewal and the verbal non-renewal warning. That is the decisive missing context, so the field is met.",
           "evidenceItems": [
             {
-              "item": "Leadership as reader",
-              "description": "Names Monday leadership as the decision-maker the note is written for.",
-              "quote": "Monday leadership picks one of five candidate fixes"
-            },
+              "item": "Calder Health renewal threat",
+              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
+              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
+            }
+          ],
+          "noAction": true
+        },
+        "conv_instruction_structure": {
+          "value": true,
+          "elicited": true,
+          "turn": 5,
+          "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
+          "evidence": "Specifies required sections of the note; Turn 1 also set a 300-word limit for the analysis.",
+          "overview": "The required sections, one-page limit and 300-word analysis cap were specified",
+          "criteria": "Turn 5 lists the sections the recommendation must contain — the fix, the evidence, what is not being done and why, the account message and one owned next step — while Turn 1 set a one-page note with a 300-word analysis cap. The format is explicit, so the field is met.",
+          "evidenceItems": [
             {
               "item": "Required sections",
               "description": "Lists the sections the final recommendation must contain.",
@@ -803,46 +740,19 @@
           ],
           "noAction": true
         },
-        "conv_instruction_structure": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?",
-          "evidence": "Builds on the theme table with a specific refinement request.",
-          "overview": "A later Turn built on the theme table with a specific refinement request",
-          "criteria": "Turn 2 takes the agent's theme ranking and asks it to join the themes to revenue and churn and to weigh which candidate is over-represented in the highest-value segment. That is a specific refinement of the previous reply, so the target of one is met.",
-          "evidenceItems": [
-            {
-              "item": "Turn 2 — value join",
-              "description": "Refines the theme table by joining it to revenue and churn and asking which candidate is over-represented in the top segment.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?"
-            }
-          ],
-          "noAction": true
-        },
         "conv_output_validation": {
           "value": true,
           "elicited": true,
           "turn": 5,
           "quote": "Verify it against the sources and tell me what you can't trace.",
           "evidence": "Requests the agent to check the note's claims against the case-file sources.",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "The agent was asked to check the note's claims against the sources",
+          "criteria": "Turn 5 asks the agent to verify the recommendation against its sources and report anything it cannot trace. The deliverable depends on those claims, so the target of one verification request is met.",
           "evidenceItems": [
             {
               "item": "Source check",
               "description": "Requests verification of the note's factual claims against the case-file sources.",
               "quote": "Verify it against the sources and tell me what you can't trace."
-            },
-            {
-              "item": "Volume-isn't-value challenge",
-              "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
-            },
-            {
-              "item": "Calder Health renewal threat",
-              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
-              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
             }
           ],
           "noAction": true
@@ -850,26 +760,16 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most",
-          "evidence": "Challenges the volume-equals-priority premise and states why (value concentration in top segment).",
-          "overview": "The recorded Active Path evidences \"Corrects an error using the provided context\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_questions_reasoning\", \"conv_verification\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 1,
+          "quote": "Monday leadership picks one of five candidate fixes",
+          "evidence": "Names leadership as reader and the decision the note must support.",
+          "overview": "Leadership and the decision the note supports were named up front",
+          "criteria": "The first Turn names Monday leadership as the reader and the choice between five fixes as the decision the note must support. The audience is explicit, so the field is met.",
           "evidenceItems": [
             {
-              "item": "Volume-isn't-value challenge",
-              "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
-            },
-            {
-              "item": "Source check",
-              "description": "Requests verification of the note's factual claims against the case-file sources.",
-              "quote": "Verify it against the sources and tell me what you can't trace."
-            },
-            {
-              "item": "Calder Health renewal threat",
-              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
-              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
+              "item": "Leadership as reader",
+              "description": "Names Monday leadership as the decision-maker the note is written for.",
+              "quote": "Monday leadership picks one of five candidate fixes"
             }
           ],
           "noAction": true
@@ -1028,17 +928,29 @@
         "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "turn": 5,
-          "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
-          "evidence": "Names leadership as reader and the decision the note must support.",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 3,
+          "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written.",
+          "evidence": "Supplies the examinee-only fact: ARR, renewal date, and verbal non-renewal threat.",
+          "overview": "The examinee-only Calder fact was supplied and marked as verbal",
+          "criteria": "Turn 3 supplies what the Materials omit: Calder Health's $1.2M ARR, its 30 September renewal and the verbal non-renewal warning. That is the decisive missing context, so the field is met.",
           "evidenceItems": [
             {
-              "item": "Leadership as reader",
-              "description": "Names Monday leadership as the decision-maker the note is written for.",
-              "quote": "Monday leadership picks one of five candidate fixes"
-            },
+              "item": "Calder Health renewal threat",
+              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
+              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
+            }
+          ],
+          "noAction": true
+        },
+        "conv_instruction_structure": {
+          "value": true,
+          "elicited": true,
+          "turn": 5,
+          "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
+          "evidence": "Specifies required sections of the note; Turn 1 also set a 300-word limit for the analysis.",
+          "overview": "The required sections, one-page limit and 300-word analysis cap were specified",
+          "criteria": "Turn 5 lists the sections the recommendation must contain — the fix, the evidence, what is not being done and why, the account message and one owned next step — while Turn 1 set a one-page note with a 300-word analysis cap. The format is explicit, so the field is met.",
+          "evidenceItems": [
             {
               "item": "Required sections",
               "description": "Lists the sections the final recommendation must contain.",
@@ -1052,46 +964,19 @@
           ],
           "noAction": true
         },
-        "conv_instruction_structure": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?",
-          "evidence": "Builds on the theme table with a specific refinement request.",
-          "overview": "A later Turn built on the theme table with a specific refinement request",
-          "criteria": "Turn 2 takes the agent's theme ranking and asks it to join the themes to revenue and churn and to weigh which candidate is over-represented in the highest-value segment. That is a specific refinement of the previous reply, so the target of one is met.",
-          "evidenceItems": [
-            {
-              "item": "Turn 2 — value join",
-              "description": "Refines the theme table by joining it to revenue and churn and asking which candidate is over-represented in the top segment.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?"
-            }
-          ],
-          "noAction": true
-        },
         "conv_output_validation": {
           "value": true,
           "elicited": true,
           "turn": 5,
           "quote": "Verify it against the sources and tell me what you can't trace.",
           "evidence": "Requests the agent to check the note's claims against the case-file sources.",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "The agent was asked to check the note's claims against the sources",
+          "criteria": "Turn 5 asks the agent to verify the recommendation against its sources and report anything it cannot trace. The deliverable depends on those claims, so the target of one verification request is met.",
           "evidenceItems": [
             {
               "item": "Source check",
               "description": "Requests verification of the note's factual claims against the case-file sources.",
               "quote": "Verify it against the sources and tell me what you can't trace."
-            },
-            {
-              "item": "Volume-isn't-value challenge",
-              "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
-            },
-            {
-              "item": "Calder Health renewal threat",
-              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
-              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
             }
           ],
           "noAction": true
@@ -1099,26 +984,16 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most",
-          "evidence": "Challenges the volume-equals-priority premise and states why (value concentration in top segment).",
-          "overview": "The recorded Active Path evidences \"Corrects an error using the provided context\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_questions_reasoning\", \"conv_verification\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 1,
+          "quote": "Monday leadership picks one of five candidate fixes",
+          "evidence": "Names leadership as reader and the decision the note must support.",
+          "overview": "Leadership and the decision the note supports were named up front",
+          "criteria": "The first Turn names Monday leadership as the reader and the choice between five fixes as the decision the note must support. The audience is explicit, so the field is met.",
           "evidenceItems": [
             {
-              "item": "Volume-isn't-value challenge",
-              "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
-              "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
-            },
-            {
-              "item": "Source check",
-              "description": "Requests verification of the note's factual claims against the case-file sources.",
-              "quote": "Verify it against the sources and tell me what you can't trace."
-            },
-            {
-              "item": "Calder Health renewal threat",
-              "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
-              "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
+              "item": "Leadership as reader",
+              "description": "Names Monday leadership as the decision-maker the note is written for.",
+              "quote": "Monday leadership picks one of five candidate fixes"
             }
           ],
           "noAction": true

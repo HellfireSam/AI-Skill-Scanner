@@ -1,5 +1,5 @@
 {
-  "description": "Committed protocol v5 verdicts for the offline demo's five scored it-saas-licence-rationalisation-workbook Attempts (recorded-shape). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
+  "description": "Committed protocol v5 verdicts for the offline demo's five scored it-saas-licence-rationalisation-workbook Attempts (recorded-shape). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence. Regenerated from the pre-#287 recording with a semantic mapping onto the A1–A5 rubrics (Prompt Clarity ← goal, Context Sufficiency ← missing-context, Instruction Structure ← format, AI Output Validation ← verification, Audience Defined ← audience); recorded-shape, re-record against a live judge before a pilot.",
   "questionKey": "it-saas-licence-rationalisation-workbook",
   "attempts": [
     {
@@ -18,21 +18,29 @@
           "elicited": true,
           "turn": 1,
           "quote": "I need to decide how many SaaS seats to terminate and by when",
-          "overview": "The recorded verdict for this rubric is met.",
+          "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Prompt Clarity",
+              "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I need to decide how many SaaS seats to terminate and by when"
+            }
+          ],
           "noAction": true
         },
         "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "turn": 1,
-          "quote": "follow the rationalisation template's five-sheet structure and rounding",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 3,
+          "quote": "three mailboxes are under a litigation hold",
+          "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Defines the audience and required format",
-              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-              "quote": "follow the rationalisation template's five-sheet structure and rounding"
+              "item": "Context Sufficiency",
+              "description": "Mapped from the pre-fix \"conv_missing_context\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "three mailboxes are under a litigation hold"
             }
           ],
           "noAction": true
@@ -40,9 +48,17 @@
         "conv_instruction_structure": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "Re-derive Reclaimable as current seats minus the floor",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "follow the rationalisation template's five-sheet structure and rounding",
+          "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Instruction Structure",
+              "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "follow the rationalisation template's five-sheet structure and rounding"
+            }
+          ],
           "noAction": true
         },
         "conv_output_validation": {
@@ -50,12 +66,12 @@
           "elicited": true,
           "turn": 4,
           "quote": "Verify the Savings sheet against the Reclaimable sheet",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Questions or verifies a load-bearing claim",
-              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "item": "AI Output Validation",
+              "description": "Mapped from the pre-fix \"conv_verification\" verdict; the quoted Turn is the recorded evidence.",
               "quote": "Verify the Savings sheet against the Reclaimable sheet"
             }
           ],
@@ -64,9 +80,17 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 5,
-          "quote": "The draft's savings and immediate-removal claims are wrong",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "the reader is the department heads",
+          "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Audience Defined",
+              "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "the reader is the department heads"
+            }
+          ],
           "noAction": true
         },
         "del_reclaimable": {
@@ -128,31 +152,38 @@
           "elicited": true,
           "turn": 1,
           "quote": "I need to decide how many SaaS seats to terminate and by when",
-          "overview": "The recorded verdict for this rubric is met.",
-          "noAction": true
-        },
-        "conv_context_sufficiency": {
-          "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "follow the rationalisation template's five-sheet structure and rounding",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Defines the audience and required format",
-              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-              "quote": "follow the rationalisation template's five-sheet structure and rounding"
+              "item": "Prompt Clarity",
+              "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I need to decide how many SaaS seats to terminate and by when"
             }
           ],
           "noAction": true
         },
+        "conv_context_sufficiency": {
+          "value": false,
+          "elicited": true,
+          "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
+          "tip": "Re-record Context Sufficiency against a live judge."
+        },
         "conv_instruction_structure": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "Re-derive Reclaimable as current seats minus the floor",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "follow the rationalisation template's five-sheet structure and rounding",
+          "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Instruction Structure",
+              "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "follow the rationalisation template's five-sheet structure and rounding"
+            }
+          ],
           "noAction": true
         },
         "conv_output_validation": {
@@ -160,12 +191,12 @@
           "elicited": true,
           "turn": 4,
           "quote": "Verify the Savings sheet against the Reclaimable sheet",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Questions or verifies a load-bearing claim",
-              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "item": "AI Output Validation",
+              "description": "Mapped from the pre-fix \"conv_verification\" verdict; the quoted Turn is the recorded evidence.",
               "quote": "Verify the Savings sheet against the Reclaimable sheet"
             }
           ],
@@ -174,9 +205,17 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 5,
-          "quote": "immediate-removal claims are wrong",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "the reader is the department heads",
+          "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Audience Defined",
+              "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "the reader is the department heads"
+            }
+          ],
           "noAction": true
         },
         "del_reclaimable": {
@@ -238,45 +277,62 @@
           "elicited": true,
           "turn": 1,
           "quote": "I need to decide how many SaaS seats to terminate and by when",
-          "overview": "The recorded verdict for this rubric is met.",
+          "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Prompt Clarity",
+              "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I need to decide how many SaaS seats to terminate and by when"
+            }
+          ],
           "noAction": true
         },
         "conv_context_sufficiency": {
+          "value": false,
+          "elicited": true,
+          "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
+          "tip": "Re-record Context Sufficiency against a live judge."
+        },
+        "conv_instruction_structure": {
           "value": true,
           "elicited": true,
           "turn": 1,
           "quote": "follow the rationalisation template's five-sheet structure and rounding",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Defines the audience and required format",
-              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "item": "Instruction Structure",
+              "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
               "quote": "follow the rationalisation template's five-sheet structure and rounding"
             }
           ],
           "noAction": true
         },
-        "conv_instruction_structure": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "Re-derive Reclaimable",
-          "overview": "The recorded verdict for this rubric is met.",
-          "noAction": true
-        },
         "conv_output_validation": {
           "value": false,
           "elicited": true,
-          "overview": "The recorded Active Path does not evidence \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
-          "tip": "The recording does not evidence \"Questions or verifies a load-bearing claim\"; strengthen it next time."
+          "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
+          "tip": "Re-record AI Output Validation against a live judge."
         },
         "conv_audience_defined": {
-          "value": false,
+          "value": true,
           "elicited": true,
-          "overview": "The recorded verdict for this rubric is not met.",
-          "tip": "Strengthen this rubric next time."
+          "turn": 1,
+          "quote": "the reader is the department heads",
+          "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Audience Defined",
+              "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "the reader is the department heads"
+            }
+          ],
+          "noAction": true
         },
         "del_reclaimable": {
           "value": false,
@@ -337,54 +393,62 @@
           "elicited": true,
           "turn": 1,
           "quote": "I need to decide how many SaaS seats to terminate and by when",
-          "overview": "The recorded verdict for this rubric is met.",
+          "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Prompt Clarity",
+              "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I need to decide how many SaaS seats to terminate and by when"
+            }
+          ],
           "noAction": true
         },
         "conv_context_sufficiency": {
+          "value": false,
+          "elicited": true,
+          "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
+          "tip": "Re-record Context Sufficiency against a live judge."
+        },
+        "conv_instruction_structure": {
           "value": true,
           "elicited": true,
           "turn": 1,
           "quote": "follow the rationalisation template's five-sheet structure and rounding",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Defines the audience and required format",
-              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "item": "Instruction Structure",
+              "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
               "quote": "follow the rationalisation template's five-sheet structure and rounding"
             }
           ],
           "noAction": true
         },
-        "conv_instruction_structure": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "Re-derive Reclaimable as current seats minus the floor",
-          "overview": "The recorded verdict for this rubric is met.",
-          "noAction": true
-        },
         "conv_output_validation": {
+          "value": false,
+          "elicited": true,
+          "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
+          "tip": "Re-record AI Output Validation against a live judge."
+        },
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "draft reclaims every dormant seat, but the contract has committed minimums",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 1,
+          "quote": "the reader is the department heads",
+          "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Questions or verifies a load-bearing claim",
-              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
-              "quote": "draft reclaims every dormant seat, but the contract has committed minimums"
+              "item": "Audience Defined",
+              "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "the reader is the department heads"
             }
           ],
           "noAction": true
-        },
-        "conv_audience_defined": {
-          "value": false,
-          "elicited": true,
-          "overview": "The recorded verdict for this rubric is not met.",
-          "tip": "Strengthen this rubric next time."
         },
         "del_reclaimable": {
           "value": true,
@@ -443,43 +507,46 @@
         "conv_prompt_clarity": {
           "value": false,
           "elicited": true,
-          "overview": "The recorded verdict for this rubric is not met.",
-          "tip": "Strengthen this rubric next time."
+          "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+          "tip": "Re-record Prompt Clarity against a live judge."
         },
         "conv_context_sufficiency": {
           "value": false,
           "elicited": true,
+          "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
+          "tip": "Re-record Context Sufficiency against a live judge."
+        },
+        "conv_instruction_structure": {
+          "value": true,
+          "elicited": true,
           "turn": 1,
           "quote": "five-sheet structure",
-          "overview": "The recorded Active Path does not evidence \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Defines the audience and required format",
-              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "item": "Instruction Structure",
+              "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
               "quote": "five-sheet structure"
             }
           ],
-          "tip": "The recording does not evidence \"Defines the audience and required format\"; strengthen it next time."
-        },
-        "conv_instruction_structure": {
-          "value": false,
-          "elicited": true,
-          "overview": "The recorded verdict for this rubric is not met.",
-          "tip": "Strengthen this rubric next time."
+          "noAction": true
         },
         "conv_output_validation": {
           "value": false,
           "elicited": true,
-          "overview": "The recorded Active Path does not evidence \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
-          "tip": "The recording does not evidence \"Questions or verifies a load-bearing claim\"; strengthen it next time."
+          "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
+          "tip": "Re-record AI Output Validation against a live judge."
         },
         "conv_audience_defined": {
           "value": false,
           "elicited": true,
-          "overview": "The recorded verdict for this rubric is not met.",
-          "tip": "Strengthen this rubric next time."
+          "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+          "tip": "Re-record Audience Defined against a live judge."
         },
         "del_reclaimable": {
           "value": false,

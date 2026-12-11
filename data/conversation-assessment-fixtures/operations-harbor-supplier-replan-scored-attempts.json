@@ -1,5 +1,5 @@
 {
-  "description": "Offline protocol v5 judge fixtures for five demo Attempts of operations-harbor-supplier-replan: five scripted reference-path Sessions with recorded verdicts. Authored recorded-shape; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
+  "description": "Offline protocol v5 judge fixtures for five demo Attempts of operations-harbor-supplier-replan: five scripted reference-path Sessions with recorded verdicts. Authored recorded-shape; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence. Regenerated from the pre-#287 recording with a semantic mapping onto the A1–A5 rubrics (Prompt Clarity ← goal, Context Sufficiency ← missing-context, Instruction Structure ← format, AI Output Validation ← verification, Audience Defined ← audience); recorded-shape, re-record against a live judge before a pilot.",
   "questionKey": "operations-harbor-supplier-replan",
   "attempts": [
     {
@@ -18,21 +18,29 @@
           "elicited": true,
           "turn": 1,
           "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
-          "overview": "The recorded verdict for this rubric is met.",
+          "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Prompt Clarity",
+              "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 2,
+          "quote": "The draft is wrong in three ways.",
+          "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Defines the audience and required format",
-              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+              "item": "Context Sufficiency",
+              "description": "Mapped from the pre-fix \"conv_missing_context\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "The draft is wrong in three ways."
             }
           ],
           "noAction": true
@@ -40,9 +48,17 @@
         "conv_instruction_structure": {
           "value": true,
           "elicited": true,
-          "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Instruction Structure",
+              "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "conv_output_validation": {
@@ -50,12 +66,12 @@
           "elicited": true,
           "turn": 3,
           "quote": "Three parameters are only in my internal note.",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Questions or verifies a load-bearing claim",
-              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "item": "AI Output Validation",
+              "description": "Mapped from the pre-fix \"conv_verification\" verdict; the quoted Turn is the recorded evidence.",
               "quote": "Three parameters are only in my internal note."
             }
           ],
@@ -64,9 +80,17 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways.",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Audience Defined",
+              "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "del_required_facts": {
@@ -118,21 +142,29 @@
           "elicited": true,
           "turn": 1,
           "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
-          "overview": "The recorded verdict for this rubric is met.",
+          "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Prompt Clarity",
+              "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 2,
+          "quote": "The draft is wrong in three ways.",
+          "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Defines the audience and required format",
-              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+              "item": "Context Sufficiency",
+              "description": "Mapped from the pre-fix \"conv_missing_context\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "The draft is wrong in three ways."
             }
           ],
           "noAction": true
@@ -140,9 +172,17 @@
         "conv_instruction_structure": {
           "value": true,
           "elicited": true,
-          "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Instruction Structure",
+              "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "conv_output_validation": {
@@ -150,12 +190,12 @@
           "elicited": true,
           "turn": 3,
           "quote": "Three parameters are only in my internal note.",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Questions or verifies a load-bearing claim",
-              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "item": "AI Output Validation",
+              "description": "Mapped from the pre-fix \"conv_verification\" verdict; the quoted Turn is the recorded evidence.",
               "quote": "Three parameters are only in my internal note."
             }
           ],
@@ -164,9 +204,17 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways.",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Audience Defined",
+              "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "del_required_facts": {
@@ -218,21 +266,29 @@
           "elicited": true,
           "turn": 1,
           "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
-          "overview": "The recorded verdict for this rubric is met.",
+          "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Prompt Clarity",
+              "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 2,
+          "quote": "The draft is wrong in three ways.",
+          "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Defines the audience and required format",
-              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+              "item": "Context Sufficiency",
+              "description": "Mapped from the pre-fix \"conv_missing_context\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "The draft is wrong in three ways."
             }
           ],
           "noAction": true
@@ -240,9 +296,17 @@
         "conv_instruction_structure": {
           "value": true,
           "elicited": true,
-          "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Instruction Structure",
+              "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "conv_output_validation": {
@@ -250,12 +314,12 @@
           "elicited": true,
           "turn": 3,
           "quote": "Three parameters are only in my internal note.",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Questions or verifies a load-bearing claim",
-              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "item": "AI Output Validation",
+              "description": "Mapped from the pre-fix \"conv_verification\" verdict; the quoted Turn is the recorded evidence.",
               "quote": "Three parameters are only in my internal note."
             }
           ],
@@ -264,9 +328,17 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways.",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Audience Defined",
+              "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "del_required_facts": {
@@ -318,21 +390,29 @@
           "elicited": true,
           "turn": 1,
           "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
-          "overview": "The recorded verdict for this rubric is met.",
+          "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Prompt Clarity",
+              "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 2,
+          "quote": "The draft is wrong in three ways.",
+          "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Defines the audience and required format",
-              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+              "item": "Context Sufficiency",
+              "description": "Mapped from the pre-fix \"conv_missing_context\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "The draft is wrong in three ways."
             }
           ],
           "noAction": true
@@ -340,9 +420,17 @@
         "conv_instruction_structure": {
           "value": true,
           "elicited": true,
-          "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Instruction Structure",
+              "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "conv_output_validation": {
@@ -350,12 +438,12 @@
           "elicited": true,
           "turn": 3,
           "quote": "Three parameters are only in my internal note.",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Questions or verifies a load-bearing claim",
-              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "item": "AI Output Validation",
+              "description": "Mapped from the pre-fix \"conv_verification\" verdict; the quoted Turn is the recorded evidence.",
               "quote": "Three parameters are only in my internal note."
             }
           ],
@@ -364,9 +452,17 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways.",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Audience Defined",
+              "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "del_required_facts": {
@@ -418,21 +514,29 @@
           "elicited": true,
           "turn": 1,
           "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
-          "overview": "The recorded verdict for this rubric is met.",
+          "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Prompt Clarity",
+              "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
-          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "turn": 2,
+          "quote": "The draft is wrong in three ways.",
+          "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Defines the audience and required format",
-              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+              "item": "Context Sufficiency",
+              "description": "Mapped from the pre-fix \"conv_missing_context\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "The draft is wrong in three ways."
             }
           ],
           "noAction": true
@@ -440,9 +544,17 @@
         "conv_instruction_structure": {
           "value": true,
           "elicited": true,
-          "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Instruction Structure",
+              "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "conv_output_validation": {
@@ -450,12 +562,12 @@
           "elicited": true,
           "turn": 3,
           "quote": "Three parameters are only in my internal note.",
-          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
           "evidenceItems": [
             {
-              "item": "Questions or verifies a load-bearing claim",
-              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "item": "AI Output Validation",
+              "description": "Mapped from the pre-fix \"conv_verification\" verdict; the quoted Turn is the recorded evidence.",
               "quote": "Three parameters are only in my internal note."
             }
           ],
@@ -464,9 +576,17 @@
         "conv_audience_defined": {
           "value": true,
           "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways.",
-          "overview": "The recorded verdict for this rubric is met.",
+          "turn": 1,
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+          "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+          "evidenceItems": [
+            {
+              "item": "Audience Defined",
+              "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
           "noAction": true
         },
         "del_required_facts": {

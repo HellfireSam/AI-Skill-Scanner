@@ -714,7 +714,9 @@ async function testLegacyConversion(
   templateConfiguration: QuestionConfigurationDocument,
 ): Promise<void> {
   console.log("Legacy inline text Materials convert to authored files on save (#291)");
-  const legacyText = "Legacy inline body kept.\n\nSecond paragraph with the figures.";
+  // A trailing space proves the conversion keeps the body verbatim rather than
+  // running it through the extraction tidy-up (#291 byte-equivalence).
+  const legacyText = "Legacy inline body kept. \n\nSecond paragraph with the figures.";
   const legacy: MaterialItem = {
     id: "legacy-brief",
     kind: "text",
@@ -762,14 +764,15 @@ async function testLegacyConversion(
   equal(asset.filename, "legacy-brief.md", "the converted Asset gets a file name derived from the Material title");
   equal(asset.mimeType, "text/markdown", "the converted Asset is a text file");
   equal(asset.extractedText, legacyText, "the converted Asset stores the same content as the legacy body");
-  assert(
-    agentMaterialText(saved.materials, saved.materialAssets).includes(legacyText),
-    "the {{materials}} value still carries the converted content",
+  equal(
+    agentMaterialText(saved.materials, saved.materialAssets),
+    agentMaterialText([legacy], []),
+    "the converted {{materials}} contribution is byte-equivalent to the inline item",
   );
   equal(
     conversationTemplateValues("Question context", saved.materials, saved.materialAssets)["Legacy Brief"],
-    `--- Legacy Brief ---\n--- File: legacy-brief.md (text/markdown) ---\n${legacyText}`,
-    "the title identifier resolves the converted content under the same title",
+    `--- Legacy Brief ---\n${legacyText}`,
+    "the title identifier resolves the converted content under the same title, byte-equivalently",
   );
 
   const versions = await listQuestionConfigurations(organizationId, saved.id);

@@ -42,10 +42,13 @@ and an assessor that receives only what a field's instructions insert.
    agree, and one shared normalisation (`withFixedConversationRubrics`) reduces any
    submitted/stored prompt rows to the fixed five.
 2. **The Deliverable dimension has no platform default.** A Question authors its own
-   case-specific Deliverable fields; a Conversation with zero Deliverable fields is **Not
-   Ready** ("Add at least one Deliverable rubric field before validating."). The demo seed
-   authors one row for the frozen legacy Question so the offline bank stays Ready; that is
-   demo authoring, not a default.
+   case-specific Deliverable fields; a Conversation with configured rubrics and zero
+   Deliverable fields is **Not Ready** ("Add at least one Deliverable rubric field before
+   validating."). The demo seed authors one row for the frozen legacy Question so the
+   offline bank stays Ready; that is demo authoring, not a default. A stored
+   **pre-instrument** Question with no rubric fields at all is the one documented
+   exception: it keeps ADR-0036's historical unscored path until its next save forces the
+   fixed model (the save path always writes the fixed five).
 3. **Assessor context is per field and opt-in (protocol v5).** The payload no longer
    carries the global statement or Material list. Each field's `description` in the
    payload is its **locked description plus that Question's guidance** (Conversation
@@ -62,12 +65,17 @@ and an assessor that receives only what a field's instructions insert.
    reader accepts v4 responses so stored historical evidence and committed v4 recordings
    keep rendering (one versioned historical reader, never a per-seed alias).
 5. **Committed fixtures are regenerated, not aliased.** The one-off transform
-   `scripts/regenerate-fixed-five-fixtures.ts` maps pre-fix verdicts onto the fixed keys
-   while preserving each verdict's Turn anchor, verbatim quote and evidence, and moves
-   responses to protocol v5. The seed and fixture-replay seams return exactly the recorded
-   data: they never synthesise a verdict for a missing fixed rubric, and a stale recording
-   fails loudly. The frozen pre-fix payload/response is kept only as the historical
-   reader's test input.
+   `scripts/remap-conversation-fixtures-default-rubric.ts` re-derives every fixture from the
+   pre-#287 recording with a **semantic** source per rubric (Prompt Clarity ← goal,
+   Context Sufficiency ← missing-context, Instruction Structure ← format, AI Output
+   Validation ← verification, Audience Defined ← audience), preserving each verdict's Turn
+   anchor, verbatim quote and evidence, and moves responses to protocol v5. A rubric that a
+   recording never judged is stored as not elicited with a reason, never fabricated; the
+   synthetic protocol fixture's three never-recorded rubrics are authored from its own
+   recorded Active Path and say so. The seed and fixture-replay seams return exactly the
+   recorded data and a stale recording fails loudly. The frozen pre-fix payload/response is
+   kept only as the historical reader's test input. These fixtures remain recorded-shape
+   placeholders: re-record them against a live judge before a live pilot.
 6. **Existing Questions are grandfathered, then reseeded.** Stored configuration versions
    are immutable and keep their rows; the next save forces the fixed model, and a one-off
    reseed path converts a whole bank (see

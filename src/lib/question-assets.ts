@@ -23,6 +23,7 @@ import { getObjectStorage } from "./storage";
 import type { ObjectStorage } from "./storage/types";
 import { getQuestionByKey, insertQuestionAsset } from "./repository";
 import { HARNESS_LIMIT_DEFAULTS } from "./types";
+import { CONVERTED_INLINE_TEXT_EXTRACTOR } from "./material-items";
 import type { QuestionAssetExtraction, QuestionAssetRecord } from "./types";
 import { ExtractionError } from "./extraction/types";
 import type { ExtractionPort, ExtractionResult } from "./extraction/types";
@@ -62,6 +63,12 @@ export interface UploadQuestionAssetOptions {
   storage?: ObjectStorage;
   extraction?: ExtractionPort;
   now?: () => number;
+  /**
+   * Set to `converted-inline` when the bytes are a legacy inline text Material
+   * being converted on save (#291): the Asset stores the text verbatim and its
+   * provenance marks it so the Agent context renders it without a file header.
+   */
+  textMaterialSource?: "authored" | "converted-inline";
 }
 
 /** The Question Asset storage key; content-addressed and tenant-scoped. */
@@ -182,6 +189,32 @@ export async function uploadQuestionAsset(
   } catch (error) {
     throw new QuestionAssetError("MATERIAL_STORAGE_FAILED", "The Material file could not be stored; try again.", 502);
   }
+  // A converted legacy text item keeps its exact body (no extraction tidy-up) and
+  // is marked so the Agent context renders it byte-equivalently to the inline
+  // Material it replaced (#291).
+  const convertedInline = options.textMaterialSource === "converted-inline" && extraction !== null;
+  // The extraction limits still apply to a converted legacy body (#291): while the
+  // body fits them the original text is stored verbatim so the prompt contribution
+  // is byte-equivalent; an over-limit body stores the extraction port's truncated
+  // text and records that truncation truthfully instead of bypassing the limit.
+  const convertedTruncated = extraction !== null && extraction.document.metadata.truncated;
+  const convertedText =
+    convertedInline && !convertedTruncated ? new TextDecoder().decode(bytes) : null;
+  const convertedProvenance: QuestionAssetExtraction | null =
+    convertedInline && extraction !== null
+      ? {
+          extractor: CONVERTED_INLINE_TEXT_EXTRACTOR,
+          extractorVersion: "1",
+          format: extraction.document.metadata.format,
+          pageCount: null,
+          sheetCount: null,
+          characterCount: extraction.document.metadata.characterCount,
+          originalCharacterCount: extraction.document.metadata.originalCharacterCount,
+          truncated: extraction.document.metadata.truncated,
+          warnings: [...extraction.document.metadata.warnings],
+          durationMs: extraction.document.metadata.durationMs,
+        }
+      : null;
   const now = options.now ?? (() => Date.now());
   return insertQuestionAsset({
     organizationId,
@@ -193,8 +226,9 @@ export async function uploadQuestionAsset(
     contentHash,
     scanStatus: "clean",
     // An image stores no extracted text; null extraction records "not performed".
-    extractedText: extraction === null ? null : extraction.document.text,
-    extraction: extraction === null ? null : extractionProvenance(extraction),
+    // A converted inline text Material stores its original body verbatim.
+    extractedText: extraction === null ? null : (convertedText ?? extraction.document.text),
+    extraction: extraction === null ? null : (convertedProvenance ?? extractionProvenance(extraction)),
     createdByUserId: options.actor?.userId ?? null,
     createdByName: options.actor?.name ?? null,
     createdAt: new Date(now()).toISOString(),

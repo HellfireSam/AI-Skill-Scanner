@@ -15,19 +15,22 @@
  *    column) and the migration journal count matches the committed journal;
  * 2. **The web health check round-trips the database**;
  * 3. **The judge queue is drained** before rolling the worker, so no queued v4 job
- *    is left to fail silently behind the new image;
+ *    is left to fail silently behind the new image; dead-lettered jobs are reported
+ *    as already-failed evidence rather than blocking the rollout;
  * 4. **The live worker speaks at least the protocol version the live web app
  *    sends** (both report it on their health endpoint), so a new payload can never
  *    reach an old worker;
  * 5. **The reseeded bank follows the grandfather/reseed policy**: every Conversation
- *    Question carries exactly the five fixed rubrics plus at least one authored
- *    Deliverable row, and at least one Conversation is Ready with that instrument.
+ *    Question carries exactly the five fixed rubrics (locked keys *and* wording) plus
+ *    at least one authored Deliverable row, and at least one Conversation is Ready.
  *
  * The browser/employee/admin smoke is `npm run test:e2e` (the G5 journey), which
  * covers the employee Conversation, the admin config/readiness save and the
  * validation/report paths; this script proves the deployment state they run on.
  *
- * Rollback order is documented in `docs/deployment-notes.md`.
+ * Rollback order is documented in `docs/deployment-notes.md`. The deterministic
+ * argument/ordering half lives in `scripts/ship-gate-helpers.ts` and is proved by
+ * `npm run test:ship-gate` without a live stack.
  *
  * Usage:
  *
@@ -44,29 +47,19 @@ import { sql } from "drizzle-orm";
 import { closeDb, getDb } from "../src/lib/db/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import { loadEnv } from "../src/lib/env";
-import { FIXED_CONVERSATION_KEYS } from "../src/lib/conversation-fixed-rubrics";
-import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../src/lib/judge/protocol-v4";
+import { FIXED_CONVERSATION_KEYS, FIXED_CONVERSATION_RUBRICS } from "../src/lib/conversation-fixed-rubrics";
 import { checkReadiness } from "../src/lib/readiness";
 import { getLatestValidation, listQuestions } from "../src/lib/repository";
 import { getDemoOrganizationId } from "../src/lib/tenancy";
-import { organizations } from "../src/lib/db/schema";
-import { eq } from "drizzle-orm";
 import { JUDGE_JOB, JUDGE_DEAD_LETTER_QUEUE } from "../src/lib/queue/judge";
 import { VALIDATION_JOB } from "../src/lib/queue/validation";
-
-type Phase = "preflight" | "verify" | "all";
-
-interface Args {
-  phase: Phase;
-  webUrl: string;
-  workerUrl: string;
-  organizationSlug: string | null;
-  applyMigrations: boolean;
-  requireDrained: boolean;
-}
-
-const DEFAULT_WEB_URL = "http://127.0.0.1:3100";
-const DEFAULT_WORKER_URL = "http://127.0.0.1:3101";
+import {
+  CONVERSATION_JUDGE_PROTOCOL_VERSION,
+  parseShipGateArgs,
+  protocolOrderingProblem,
+  shippedWebVersionProblem,
+  type ShipGateArgs,
+} from "./ship-gate-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -87,42 +80,6 @@ function check(condition: boolean, message: string): boolean {
   return condition;
 }
 
-function parseArgs(argv: string[]): Args {
-  const args: Args = {
-    phase: "all",
-    webUrl: process.env.SHIP_WEB_URL?.trim() || process.env.APP_BASE_URL?.trim() || DEFAULT_WEB_URL,
-    workerUrl: process.env.SHIP_WORKER_URL?.trim() || DEFAULT_WORKER_URL,
-    organizationSlug: process.env.SHIP_ORGANIZATION?.trim() || null,
-    applyMigrations: true,
-    requireDrained: true,
-  };
-  for (const arg of argv) {
-    if (arg.startsWith("--phase=")) {
-      const value = arg.slice("--phase=".length);
-      if (value !== "preflight" && value !== "verify" && value !== "all") {
-        throw new Error(`--phase must be preflight, verify or all (got "${value}").`);
-      }
-      args.phase = value;
-    } else if (arg.startsWith("--web-url=")) args.webUrl = arg.slice("--web-url=".length);
-    else if (arg.startsWith("--worker-url=")) args.workerUrl = arg.slice("--worker-url=".length);
-    else if (arg.startsWith("--organization=")) args.organizationSlug = arg.slice("--organization=".length);
-    else if (arg === "--no-migrate") args.applyMigrations = false;
-    else if (arg === "--allow-queued") args.requireDrained = false;
-    else if (arg === "--help" || arg === "-h") {
-      console.log(
-        "Usage: npm run ship:preflight | npm run ship:verify\n" +
-          "  --phase=preflight|verify|all  which half of the gate to run (default all)\n" +
-          "  --web-url / --worker-url      live health endpoints\n" +
-          "  --organization=<slug>         Organization whose seeded bank is checked\n" +
-          "  --no-migrate                  verify migration state without applying\n" +
-          "  --allow-queued                do not fail on pending judge jobs (dry runs only)",
-      );
-      process.exit(0);
-    }
-  }
-  return args;
-}
-
 async function fetchJson(url: string): Promise<{ status: number; body: Record<string, unknown> }> {
   const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
@@ -135,24 +92,24 @@ function migrationsJournalCount(): number {
   return journal.entries.length;
 }
 
-async function migrationCheck(apply: boolean): Promise<void> {
-  console.log("\nmigration 0026");
-  const journalCount = migrationsJournalCount();
-  let appliedCount = 0;
+async function appliedMigrationCount(): Promise<number> {
   try {
     const result = await getDb().execute(
       sql`select count(*)::int as count from "drizzle"."__drizzle_migrations"`,
     );
-    appliedCount = Number((result.rows[0] as { count?: number } | undefined)?.count ?? 0);
+    return Number((result.rows[0] as { count?: number } | undefined)?.count ?? 0);
   } catch {
-    appliedCount = 0;
+    return 0;
   }
+}
+
+async function migrationCheck(apply: boolean): Promise<void> {
+  console.log("\nmigration 0026");
+  const journalCount = migrationsJournalCount();
+  let appliedCount = await appliedMigrationCount();
   if (apply) {
     await runMigrations();
-    const result = await getDb().execute(
-      sql`select count(*)::int as count from "drizzle"."__drizzle_migrations"`,
-    );
-    appliedCount = Number((result.rows[0] as { count?: number } | undefined)?.count ?? 0);
+    appliedCount = await appliedMigrationCount();
   }
   check(
     appliedCount >= journalCount,
@@ -166,11 +123,11 @@ async function migrationCheck(apply: boolean): Promise<void> {
   check(column.rows.length === 1, "migration 0026 is applied (rubric_fields.question_guidance exists)");
 }
 
-async function webHealthCheck(args: Args): Promise<number | null> {
+async function webHealthCheck(args: ShipGateArgs): Promise<number | null> {
   console.log(`\nweb health (${args.webUrl})`);
   try {
     const { status, body } = await fetchJson(`${args.webUrl}/api/health`);
-    const ok = check(status === 200 && body.status === "ok", `the web health check returns ok (${status})`);
+    check(status === 200 && body.status === "ok", `the web health check returns ok (${status})`);
     check(body.database === "up", "the web health check round-trips the database");
     const version = typeof body.judgeProtocolVersion === "number" ? body.judgeProtocolVersion : null;
     if (version === null) {
@@ -185,7 +142,7 @@ async function webHealthCheck(args: Args): Promise<number | null> {
   }
 }
 
-async function workerHealthCheck(args: Args): Promise<number | null> {
+async function workerHealthCheck(args: ShipGateArgs): Promise<number | null> {
   console.log(`\nworker health (${args.workerUrl})`);
   try {
     const { status, body } = await fetchJson(`${args.workerUrl}/health`);
@@ -207,18 +164,19 @@ async function workerHealthCheck(args: Args): Promise<number | null> {
 
 async function protocolCompatibilityCheck(webVersion: number | null, workerVersion: number | null): Promise<void> {
   console.log("\nworker/web protocol order");
-  if (webVersion === null || workerVersion === null) {
-    fail("cannot prove the worker speaks the web payload version without both health checks");
-    return;
+  const ordering = protocolOrderingProblem(webVersion, workerVersion);
+  if (ordering === null && webVersion !== null && workerVersion !== null) {
+    pass(
+      `the live worker (v${workerVersion}) speaks at least the payload version the live web app sends (v${webVersion})`,
+    );
+  } else if (ordering === null) {
+    pass("the worker/web payload ordering is satisfied");
+  } else {
+    fail(ordering);
   }
-  check(
-    workerVersion >= webVersion,
-    `the live worker (v${workerVersion}) speaks at least the payload version the live web app sends (v${webVersion})`,
-  );
-  check(
-    webVersion === CONVERSATION_JUDGE_PROTOCOL_VERSION,
-    `the live web app sends the shipped protocol v${CONVERSATION_JUDGE_PROTOCOL_VERSION}`,
-  );
+  const shipped = shippedWebVersionProblem(webVersion);
+  if (shipped === null) pass(`the live web app sends the shipped protocol v${CONVERSATION_JUDGE_PROTOCOL_VERSION}`);
+  else fail(shipped);
 }
 
 async function queueDrainCheck(): Promise<void> {
@@ -257,6 +215,10 @@ async function queueDrainCheck(): Promise<void> {
 /** The target Organization: the demo one, or the slug the operator named. */
 async function resolveOrganizationId(slug: string | null): Promise<number> {
   if (slug === null) return getDemoOrganizationId();
+  const [{ organizations }, { eq }] = await Promise.all([
+    import("../src/lib/db/schema"),
+    import("drizzle-orm"),
+  ]);
   const [row] = await getDb()
     .select({ id: organizations.id })
     .from(organizations)
@@ -275,12 +237,17 @@ async function bankPolicyCheck(organizationId: number, organizationSlug: string 
   }
   let ready = 0;
   for (const question of questions) {
-    const promptKeys = question.fields
-      .filter((field) => field.dimension === "prompt")
-      .map((field) => field.key);
+    const promptFields = question.fields.filter((field) => field.dimension === "prompt");
+    const promptKeys = promptFields.map((field) => field.key);
+    // Keys alone are not enough: a bank that reseeded before the A1–A5 wording
+    // changed would share the keys while carrying stale labels/descriptions.
     const fixed =
       promptKeys.length === FIXED_CONVERSATION_KEYS.length &&
-      promptKeys.every((key, index) => key === FIXED_CONVERSATION_KEYS[index]);
+      promptKeys.every((key, index) => key === FIXED_CONVERSATION_KEYS[index]) &&
+      promptFields.every((field, index) => {
+        const rubric = FIXED_CONVERSATION_RUBRICS[index];
+        return rubric !== undefined && field.label === rubric.label && field.description === rubric.description;
+      });
     const deliverable = question.fields.filter((field) => field.dimension === "output").length;
     const validation = await getLatestValidation(organizationId, question.id);
     const readiness = checkReadiness(question, validation);
@@ -298,7 +265,18 @@ async function bankPolicyCheck(organizationId: number, organizationSlug: string 
 
 async function main(): Promise<void> {
   loadEnv();
-  const args = parseArgs(process.argv.slice(2));
+  if (process.argv.includes("--help") || process.argv.includes("-h")) {
+    console.log(
+      "Usage: npm run ship:preflight | npm run ship:verify\n" +
+        "  --phase=preflight|verify|all  which half of the gate to run (default all)\n" +
+        "  --web-url / --worker-url      live health endpoints\n" +
+        "  --organization=<slug>         Organization whose seeded bank is checked\n" +
+        "  --no-migrate                  verify migration state without applying\n" +
+        "  --allow-queued                do not fail on pending judge jobs (dry runs only)",
+    );
+    return;
+  }
+  const args = parseShipGateArgs(process.argv.slice(2));
   const runPreflight = args.phase === "preflight" || args.phase === "all";
   const runVerify = args.phase === "verify" || args.phase === "all";
   console.log(`Ship gate — ${args.phase} phase (#290)`);

@@ -72,6 +72,7 @@ import {
   updateQuestion,
 } from "../src/lib/repository";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { FIXED_CONVERSATION_KEYS } from "../src/lib/conversation-fixed-rubrics";
 import { loadConversationAssessmentFixtures, loadConversationReplays } from "../src/lib/fixtures";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { defaultWeights } from "../src/lib/question-config";
@@ -415,6 +416,24 @@ async function main(): Promise<void> {
   );
   const conversationAssessmentResponse = conversationAssessment?.response;
   if (!conversationAssessmentResponse) throw new Error("The committed Conversation assessment fixture is missing.");
+  // #287/#292: the loaded pipeline and the regenerated fixture both speak the fixed
+  // five A1–A5 rubrics, and the committed verdicts elicit every one of them — the
+  // certificate proves the real contract, not a synthesised one.
+  equal(
+    conversationQuestion.fields.filter((field) => field.dimension === "prompt").map((field) => field.key),
+    [...FIXED_CONVERSATION_KEYS],
+    "the seeded Conversation instrument carries the fixed five Conversation rubrics",
+  );
+  equal(
+    Object.keys(conversationAssessmentResponse.fields ?? {})
+      .filter((key) => (conversationQuestion.fields.find((field) => field.key === key)?.dimension ?? "prompt") === "prompt"),
+    [...FIXED_CONVERSATION_KEYS],
+    "the committed reference-replay fixture judges the fixed five in order",
+  );
+  assert(
+    FIXED_CONVERSATION_KEYS.every((key) => conversationAssessmentResponse.fields?.[key]?.elicited === true),
+    "the committed Reference Conversation elicits every one of the fixed five rubrics",
+  );
   const recordedConversationJudge = async () => ({
     response: conversationAssessmentResponse,
     warnings: [],

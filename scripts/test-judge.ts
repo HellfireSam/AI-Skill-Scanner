@@ -494,7 +494,11 @@ function jobData(source: string, mode: string, sessionId = 1, turnId = 1, baseUr
 
 async function partB(): Promise<void> {
   console.log("\njudge queue, retries, dead letter and replay (Postgres)");
-  const { databaseName } = resolveTestDatabaseUrl();
+  const { databaseUrl, databaseName } = resolveTestDatabaseUrl();
+  // Use the resolved test database for the queue client too: a local
+  // `.env.local` DATABASE_URL of `pfe_dev` would otherwise share the running
+  // worker's pgboss schema and race it for the test's jobs.
+  process.env.DATABASE_URL = databaseUrl;
   console.log(`Queue test against database "${databaseName}"`);
   await getPool().query("DROP SCHEMA IF EXISTS pgboss CASCADE");
 

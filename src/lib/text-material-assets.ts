@@ -397,7 +397,9 @@ export async function convertLegacyTextMaterialItems(
       organizationId,
       questionKey,
       { filename, mimeType: authoredTextMaterialMimeType(filename) ?? "text/markdown", content: item.text ?? "" },
-      options,
+      // #291: keep the inline body verbatim and render it header-free, so the
+      // converted Material's Agent-context contribution is byte-equivalent.
+      { ...options, textMaterialSource: "converted-inline" },
     );
     convertedItems.push({
       id: item.id,

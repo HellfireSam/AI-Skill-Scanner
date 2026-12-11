@@ -503,13 +503,19 @@ async function testConfigurationFileContract(organizationId: number, admin: Auth
     configuration: snapshot.configuration,
   });
   // #291: the committed seed stores its Materials as legacy inline text items, so
-  // the first import converts them on save (a legitimate version). Importing the
-  // resulting snapshot again must be a no-op: every authored value round-trips.
+  // the first import converts them on save (exactly one legitimate version).
+  // Importing the resulting snapshot again must be a no-op: every authored value
+  // round-trips.
+  const hadLegacyTextMaterials = question.materials.some((item) => item.kind === "text");
   assert(
     reimported.configurationVersion !== null &&
-      (reimported.configurationVersion === question.configurationVersion ||
-        reimported.materials.every((item) => item.kind === "file")),
-    "the first import round trip either appends no version or converts the legacy text Materials (#291)",
+      reimported.materials.every((item) => item.kind === "file") &&
+      (hadLegacyTextMaterials
+        ? reimported.configurationVersion === (question.configurationVersion ?? 0) + 1
+        : reimported.configurationVersion === question.configurationVersion),
+    hadLegacyTextMaterials
+      ? "the first import converts the legacy text Materials into file Assets in exactly one new version"
+      : "the first import appends no version: every authored value round-trips",
   );
   const [latestReimport] = await configurationHistory(organizationId, reimported.id);
   if (!latestReimport) throw new Error("The re-imported Question has no configuration version.");

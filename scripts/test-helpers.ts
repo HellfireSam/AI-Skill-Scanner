@@ -87,3 +87,40 @@ export async function withEnvAsync<T>(
     resetProviderCatalogCache();
   }
 }
+
+/**
+ * Re-issues the latest certificate against the Question's **current** hashes.
+ *
+ * Some suites change a configuration input that is outside the instrument (a
+ * guardrail policy) but run after the legacy text Materials were converted to file
+ * Assets by that save (#291). The conversion legitimately changes the material
+ * hash and drops Ready; this helper re-baselines the same certificate so the suite
+ * can keep testing the guardrail's own hash/version behaviour instead of the
+ * conversion once. Never used by production code.
+ */
+export async function rebaselineCertificate(
+  organizationId: number,
+  questionId: number,
+): Promise<void> {
+  const { getLatestValidation, insertValidation, getQuestionById } = await import("../src/lib/repository");
+  const latest = await getLatestValidation(organizationId, questionId);
+  const question = await getQuestionById(organizationId, questionId);
+  if (!latest || !question?.material) return;
+  await insertValidation(organizationId, {
+    questionId,
+    actorUserId: latest.actorUserId,
+    actorName: latest.actorName,
+    configHash: question.configHash,
+    materialHash: question.material.materialHash,
+    harnessVersion: question.material.harness.version,
+    modelId: question.material.harness.model.id,
+    configurationVersion: question.configurationVersion,
+    harnessHash: question.material.harnessHash,
+    passed: latest.passed,
+    results: latest.results,
+    error: latest.error,
+    expectations: latest.expectations,
+    createdAt: new Date().toISOString(),
+    completedAt: new Date().toISOString(),
+  });
+}

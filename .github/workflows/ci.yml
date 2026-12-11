@@ -404,7 +404,18 @@ jobs:
       # worker that speaks at least the web payload protocol version, and carry the
       # fixed five-rubric bank (five Conversation rubrics + a Deliverable per
       # Conversation Question) before the browser journey runs.
-      - name: Ship gate (migration, protocol ordering, reseeded bank)
+      # The deterministic half of the ship gate (#290) is pure argv/protocol
+      # ordering — no stack needed, so it runs with the other gates.
+      - name: Ship gate helper tests (offline)
+        run: npm run test:ship-gate
+
+      - name: Ship gate — preflight (migration + drained queue)
+        run: npm run ship:preflight
+        env:
+          SHIP_WEB_URL: http://127.0.0.1:3100
+          SHIP_WORKER_URL: http://127.0.0.1:3101
+
+      - name: Ship gate — verify (protocol ordering, reseeded bank)
         run: npm run ship:verify
         env:
           SHIP_WEB_URL: http://127.0.0.1:3100

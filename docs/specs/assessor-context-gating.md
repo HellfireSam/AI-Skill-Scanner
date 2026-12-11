@@ -71,7 +71,7 @@ criteria (Deliverable fields).
   pinned configuration version rather than duplicated in the evidence.
 - **Regeneration scope:** every committed Conversation judge and validation fixture
   (`data/conversation-assessment-fixtures/`, one-off transform
-  `scripts/regenerate-fixed-five-fixtures.ts`), with one frozen pre-fix recording kept
+  `scripts/remap-conversation-fixtures-default-rubric.ts`), with one frozen pre-fix recording kept
   only as the versioned historical reader's input. The seed and replay seams never alias or
   synthesise a verdict.
 - **Grandfather/reseed:** stored versions keep their rows; the next save forces the fixed

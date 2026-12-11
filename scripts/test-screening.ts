@@ -86,7 +86,7 @@ import {
   type ScreeningPolicy,
 } from "../src/lib/types";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { resetTestDatabase, withEnvAsync } from "./test-helpers";
+import { rebaselineCertificate, resetTestDatabase, withEnvAsync } from "./test-helpers";
 
 const QUESTION_KEY = "sales-northwind-client-brief";
 const BASE = "http://127.0.0.1:3100";
@@ -286,6 +286,13 @@ async function main(): Promise<void> {
   const salesEmployees = (await listEmployees(organizationId)).filter(
     (employee) => employee.functionSlug === "business",
   );
+  // #291: the first save of a Question with legacy inline text Materials converts
+  // them to file Assets, which legitimately changes the material hash once. Do
+  // that before the assertions below and re-issue the certificate, so they test
+  // the guardrail's own (excluded-from-hash) behaviour rather than the conversion.
+  await saveScreening(organizationId, {});
+  const converted = await reload(organizationId);
+  await rebaselineCertificate(organizationId, converted.id);
   const seeded = await reload(organizationId);
 
   console.log("Guardrail policy contract and hashing");

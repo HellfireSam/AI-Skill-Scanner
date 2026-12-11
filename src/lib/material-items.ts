@@ -19,6 +19,25 @@ import { isImageQuestionAsset } from "./material-images";
 import type { MaterialDisclosure, MaterialItem, QuestionAssetRecord, DeveloperMaterialItem } from "./types";
 
 /**
+ * The extraction-provenance marker for a legacy inline text Material that was
+ * converted into a file Asset by a save (#291). The body is stored verbatim (while
+ * the extraction limits allow) and rendered **without** the file header, so the
+ * converted Material's `{{materials}}` and `{{<title>}}` contributions stay
+ * byte-equivalent to the inline item it replaced — the committed provider fixtures
+ * and a pinned prompt do not move just because history was converted. This is the
+ * one documented exception to the file-header rendering in ADR-0058 §5; uploaded
+ * and freshly authored files keep their normal header.
+ */
+export const CONVERTED_INLINE_TEXT_EXTRACTOR = "converted-inline";
+
+/** True for an Asset created by converting a legacy inline text Material (#291). */
+export function isConvertedInlineTextAsset(
+  asset: Pick<QuestionAssetRecord, "extraction">,
+): boolean {
+  return asset.extraction?.extractor === CONVERTED_INLINE_TEXT_EXTRACTOR;
+}
+
+/**
  * The default Disclosure for a Material Item: visible and in the Agent context,
  * and always downloadable (#181).
  *
@@ -110,6 +129,10 @@ export function agentMaterialBlock(
   if (isImageQuestionAsset(asset)) {
     return `--- Image: ${asset.filename} (${asset.mimeType}) ---\nDelivered to the Agent as a native image attachment.`;
   }
+  // A converted inline text Material keeps the exact contribution its inline item
+  // had: no filename header, so the prompt and the recorded provider exchanges do
+  // not move when history is converted (#291).
+  if (isConvertedInlineTextAsset(asset)) return asset.extractedText ?? "";
   return `--- File: ${asset.filename} (${asset.mimeType}) ---\n${asset.extractedText ?? ""}`.trim();
 }
 

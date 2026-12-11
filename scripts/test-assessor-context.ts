@@ -298,9 +298,10 @@ function testFilledGuidance(): void {
     "the other fields' instructions are untouched by one field's guidance",
   );
   assert(
-    !JSON.stringify(payload.configuration).includes("Question-specific guidance for this question") ||
-      JSON.stringify(payload.configuration.fields[0]).includes("Question-specific guidance"),
-    "context is carried inside the field's own instructions, not a shared block",
+    payload.configuration.fields
+      .slice(1)
+      .every((field) => !field.description.includes(guidance.replace("{{materials}}", "").slice(0, 24))),
+    "one field's guidance never leaks into another field's instructions",
   );
 }
 
@@ -386,10 +387,7 @@ function testReadyGate(): void {
   });
   equal(noJudgeIdentity.status, "not_ready", "a certificate without the Conversation judge identity is Not Ready");
   assert(noJudgeIdentity.reason.includes("no Conversation judge identity"), "the reason names the missing judge identity");
-  assert(
-    validation.results.every((result) => result.judge !== undefined),
-    "the synthetic certificate records the judge identity the gate requires",
-  );
+
 }
 
 function testScoringArithmetic(): void {

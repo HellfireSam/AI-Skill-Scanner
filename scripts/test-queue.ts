@@ -63,10 +63,16 @@ async function jobState(boss: PgBoss, queue: string, id: string): Promise<string
 
 async function main(): Promise<void> {
   console.log("pg-boss queue integration");
-  const { databaseName } = resolveTestDatabaseUrl();
+  const { databaseUrl, databaseName } = resolveTestDatabaseUrl();
   if (!databaseName.endsWith("_test")) {
     throw new Error(`Refusing to run against "${databaseName}": the database name must end in "_test".`);
   }
+  // Point this process at the resolved test database before the pool or the
+  // queue client is created. Without this, a local `.env.local` DATABASE_URL of
+  // `pfe_dev` would make the suite drop and consume the *dev* pgboss schema while
+  // the running worker shares it (the CI environment sets DATABASE_URL directly,
+  // which hid the footgun).
+  process.env.DATABASE_URL = databaseUrl;
   console.log(`Queue test against database "${databaseName}"\n`);
 
   await getPool().query("DROP SCHEMA IF EXISTS pgboss CASCADE");

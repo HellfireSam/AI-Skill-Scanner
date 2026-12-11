@@ -16,7 +16,7 @@ This repository is migrating from the legacy single-turn MVP to the Session Engi
 | **G8 — Skills** | Registry and whitelist contract, invocation recording/projection/evidence, failure handling and the flag's save/start/pinned behaviour. | **Built** — `test:skills` (#36) |
 | **G9 — Screening** | Blocking fail-closed screening contract: deterministic and classifier blocks, fail-closed outage, no attempt consumed and a resumable Session, Material-save screening, Tool-argument screening, advisory duplicate/padding evidence, the policy's hash exclusion, and the opt-in off-task category judged against the pinned task statement for the typed Turn only; the refused Turn input retained as one `turn_refused` Event with its verdicts, never a Turn or Attempt (#112); and the interrupted Turn retained as one `turn_interrupted` Event, never a Turn or Attempt (#108). | **Built** — `test:screening` (#37, ADR-0033; #92, ADR-0039; #112), `test:refused-attempts` (#112, #108 interrupted-plate rendering) |
 | **G10 — Governed egress** | The egress port contract (URL/address rules, redirects, timeouts, size/content-type caps, budgets), offline fixture replay, the `network: true`/async Skill contract, the `web-research` search+fetch Tools, the masked Platform record, and the recorded guardrails: per-Question `EgressPolicy` + relevance warning, fail-closed untrusted-content screening, `egress_call` evidence, `egress` usage/cost activity and the migration-constrained activity value. | **Built** — `test:egress` (#50–#54, ADR-0037) |
-| **G11 — Conversation assessment** | Protocol v5 payload/response contract against the real judge-only Python worker (loopback stub), injection-resistant prompts, the per-field overview/criteria/structured-items/performance-signal commentary and its strict live-reply validation (#176), the assessor's bounded retry and feedback-repair recovery (empty/truncated/transient replies, anchor/evidence/commentary repair without moving a score, cache invalidation, ADR-0053), the every-configured-field-elicited certificate rule, Reference Score/drift and judge identity in the fingerprint, per-field assessor context gating (#283) and the regenerated fixed-five fixtures (#287), Validation judging the replayed final reply and generated Artifacts as the composed deliverable (no authored submission), the async scoring path (`scoring`/`scored`/`failed`, idempotency, stale sweep), judge-Model separation and G3 rebuild; a no-instrument Question keeps the unscored path. | **Built** — `test:conversation-assessment` (#56–#62, #145, ADR-0036); calibration pending |
+| **G11 — Conversation assessment** | Protocol v5 payload/response contract against the real judge-only Python worker (loopback stub), injection-resistant prompts, the per-field overview/criteria/structured-items/performance-signal commentary and its strict live-reply validation (#176), the assessor's bounded retry and feedback-repair recovery (empty/truncated/transient replies, anchor/evidence/commentary repair without moving a score, cache invalidation, ADR-0053), the every-configured-field-elicited certificate rule, Reference Score/drift and judge identity in the fingerprint, per-field assessor context gating (#283) and the regenerated A1–A5 fixtures (#287), Validation judging the replayed final reply and generated Artifacts as the composed deliverable (no authored submission), the async scoring path (`scoring`/`scored`/`failed`, idempotency, stale sweep), judge-Model separation and G3 rebuild; a no-instrument Question keeps the unscored path. | **Built** — `test:conversation-assessment` (#56–#62, #145, ADR-0036); calibration pending |
 | **G12 — file-work Conversations** | Binary Material Items seeded as Question Assets (XLSX/DOCX/PDF/CSV/PNG), extracted text in the Agent context and native images for a vision Model; Files Out generated documents extracted so protocol v5 judges the workbook's cells from the composed Submission; Files Out exercised by the Reference Conversation replay with `requiredArtifacts` checked against produced filenames; recorded Tool calls and composed Submissions in the offline demo; shared filesystem object storage for one-machine stacks. | **Built** — `test:question-bank`, `test:files`, `test:tools`, `test:persistence`, `test:storage` (#95–#104, ADR-0040) |
 
 ## G1 — unit baseline
@@ -566,14 +566,17 @@ npm run test:assessor-context            # per-field assessor context, Deliverab
 npm run test:materials-files             # authored-text lifecycle: conversion, replace flow, server-side title uniqueness (real Postgres, in-memory store)
 npm run test:material-workspace          # viewer pure helpers: tabs, CSV/XLSX parsing, image zoom, grid range-to-TSV, paging
 npm run test:reseed-conversation-rubrics # grandfather/reseed policy: pinned versions readable, fixed five + Deliverable, idempotent (real Postgres)
-npm run fixtures:fixed-five              # one-off: regenerate the committed judge/validation fixtures for the fixed five + protocol v5 (#287; not a gate)
+npm run test:ship-gate                   # offline: ship-gate argv + worker/web protocol ordering (#290)
+npm run fixtures:default-rubric          # one-off: regenerated the committed fixtures for the A1–A5 rubrics + protocol v5 (#287; historical — the result is committed, do not re-run)
 npm run ship:preflight                   # pre-rollout: migration, health, drained judge queue (#290; needs the live stack)
 npm run ship:verify                      # post-rollout: worker >= web protocol, reseeded bank, health (#290; needs the live stack)
 npm run test:e2e                         # browser: three-column session, rubric read/edit, and the pilot journey (#288/#290)
 ```
 
-The fixture regeneration was a deliberate one-off: the resulting files are committed and the
-suites prove they are on the fixed keys. `test:conversation-assessment` and
+The fixture regeneration was a deliberate one-off (from the pre-#287 recordings with a
+semantic A1–A5 mapping): the resulting files are committed and the suites prove they are on
+the fixed keys. `fixtures:fixed-five` no longer exists; the final transform is
+`scripts/remap-conversation-fixtures-default-rubric.ts`. `test:conversation-assessment` and
 `test:validation` replay those regenerated fixtures; the seed and replay seams no longer
 alias or synthesise a verdict. The browser suite is the ship gate's smoke for the employee
 session, the admin config/readiness save and the validation/report paths.
@@ -1159,10 +1162,25 @@ Export action's stated reason, and the hostile-key header hardening.
 npm run test:e2e
 ```
 
-One Playwright journey (`e2e/pilot.spec.ts`) over the real compose stack in **fixture
-mode**, **seeded with the pilot profile** — no provider key, public network or token
-spend, and no journey step references a Question outside the pilot bank (#170). The
-stack must be up, healthy and pilot-seeded first; CI does exactly this in the G5 job:
+Three Playwright specs over the real compose stack in **fixture mode**, **seeded with the
+pilot profile** — no provider key, public network or token spend, and no journey step
+references a Question outside the pilot bank (#170). The stack must be up, healthy and
+pilot-seeded first; CI does exactly this in the G5 job:
+
+- `e2e/pilot.spec.ts` — the end-to-end acceptance journey (below);
+- `e2e/rubric-config.spec.ts` (#288) — the read-only fixed rubrics, the guidance pencil and
+  its canonical save, the zero-Deliverable Ready block and the Token Efficiency
+  target/limit display;
+- `e2e/session-workspace.spec.ts` (#288) — the three-column workspace: file rows and tabs,
+  ×/middle-click close, pointer reorder (focusing a non-focused tab), the centred
+  two-column collapse and reopen, persisted split widths with a double-click reset, the
+  PDF download-only fallback, and the narrow-width sheet with no horizontal overflow. It
+  creates its own Conversation Question and uploads its own files, so it never depends on
+  the pilot bank's mutable state. The #293 viewer **arithmetic** (zoom state, range→TSV,
+  grid paging) is unit-tested by `test:material-workspace`; this spec covers the rendered
+  workspace and the download-only fallback.
+
+
 
 ```bash
 PFE_PROVIDER_MODE=fixture AUTH_SECRET=<secret> \

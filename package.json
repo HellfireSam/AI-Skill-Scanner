@@ -19,7 +19,6 @@
     "fixtures:validations": "tsx scripts/generate-validations.ts",
     "fixtures:acceptance": "tsx scripts/record-acceptance-fixtures.ts",
     "fixtures:extraction": "tsx scripts/generate-extraction-fixtures.ts",
-    "fixtures:fixed-five": "tsx scripts/regenerate-fixed-five-fixtures.ts",
     "fixtures:default-rubric": "tsx scripts/remap-conversation-fixtures-default-rubric.ts",
     "doctor": "tsx scripts/doctor.ts",
     "db:generate": "drizzle-kit generate",
@@ -100,7 +99,8 @@
     "review:capture": "node scripts/review/capture.mjs",
     "review:capture-src": "node scripts/review/capture-src.mjs",
     "review:reset-src-demo": "node scripts/review/reset-src-demo.mjs",
-    "review:test-src": "node scripts/review/test-source-tree.mjs"
+    "review:test-src": "node scripts/review/test-source-tree.mjs",
+    "test:ship-gate": "tsx scripts/test-ship-gate.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

@@ -1,5 +1,5 @@
 {
-  "description": "Committed protocol v5 verdicts for the operations-depot-maintenance-schedule Reference Conversation replay (recorded-shape, offline). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
+  "description": "Committed protocol v5 verdicts for the operations-depot-maintenance-schedule Reference Conversation replay (recorded-shape, offline). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence. Regenerated from the pre-#287 recording with a semantic mapping onto the A1–A5 rubrics (Prompt Clarity ← goal, Context Sufficiency ← missing-context, Instruction Structure ← format, AI Output Validation ← verification, Audience Defined ← audience); recorded-shape, re-record against a live judge before a pilot.",
   "questionKey": "operations-depot-maintenance-schedule",
   "response": {
     "protocolVersion": 5,
@@ -10,21 +10,29 @@
         "elicited": true,
         "turnId": 1,
         "quote": "I need to publish next week's depot maintenance plan",
-        "overview": "The recorded verdict for this rubric is met.",
+        "overview": "Prompt Clarity: recorded-shape verdict mapped from the pre-fix goal verdict (conv_goal_before_work).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_goal_before_work\" recording; re-record against a live judge before a pilot.",
+        "evidenceItems": [
+          {
+            "item": "Prompt Clarity",
+            "description": "Mapped from the pre-fix \"conv_goal_before_work\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "I need to publish next week's depot maintenance plan"
+          }
+        ],
         "noAction": true
       },
       "conv_context_sufficiency": {
         "value": true,
         "elicited": true,
-        "turnId": 1,
-        "quote": "follow the template's two-sheet structure and rounding",
-        "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
-        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+        "turnId": 3,
+        "quote": "Bay 2 is closed Thursday and Friday for the floor repair",
+        "overview": "Context Sufficiency: recorded-shape verdict mapped from the pre-fix missing-context verdict (conv_missing_context).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_missing_context\" recording; re-record against a live judge before a pilot.",
         "evidenceItems": [
           {
-            "item": "Defines the audience and required format",
-            "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
-            "quote": "follow the template's two-sheet structure and rounding"
+            "item": "Context Sufficiency",
+            "description": "Mapped from the pre-fix \"conv_missing_context\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "Bay 2 is closed Thursday and Friday for the floor repair"
           }
         ],
         "noAction": true
@@ -32,9 +40,17 @@
       "conv_instruction_structure": {
         "value": true,
         "elicited": true,
-        "turnId": 2,
-        "quote": "Rebuild the plan on the real capacity",
-        "overview": "The recorded verdict for this rubric is met.",
+        "turnId": 1,
+        "quote": "follow the template's two-sheet structure and rounding",
+        "overview": "Instruction Structure: recorded-shape verdict mapped from the pre-fix format verdict (conv_format).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_format\" recording; re-record against a live judge before a pilot.",
+        "evidenceItems": [
+          {
+            "item": "Instruction Structure",
+            "description": "Mapped from the pre-fix \"conv_format\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "follow the template's two-sheet structure and rounding"
+          }
+        ],
         "noAction": true
       },
       "conv_output_validation": {
@@ -42,12 +58,12 @@
         "elicited": true,
         "turnId": 4,
         "quote": "Check the arithmetic and the priorities before you regenerate",
-        "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
-        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+        "overview": "AI Output Validation: recorded-shape verdict mapped from the pre-fix verification verdict (conv_verification).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_verification\" recording; re-record against a live judge before a pilot.",
         "evidenceItems": [
           {
-            "item": "Questions or verifies a load-bearing claim",
-            "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+            "item": "AI Output Validation",
+            "description": "Mapped from the pre-fix \"conv_verification\" verdict; the quoted Turn is the recorded evidence.",
             "quote": "Check the arithmetic and the priorities before you regenerate"
           }
         ],
@@ -56,9 +72,17 @@
       "conv_audience_defined": {
         "value": true,
         "elicited": true,
-        "turnId": 5,
-        "quote": "The draft hides the shortfall and schedules the recall vehicle",
-        "overview": "The recorded verdict for this rubric is met.",
+        "turnId": 1,
+        "quote": "the reader is the whole depot and the operations manager",
+        "overview": "Audience Defined: recorded-shape verdict mapped from the pre-fix audience verdict (conv_audience).",
+        "criteria": "Recorded-shape fixture: the verdict and its evidence are carried from the pre-fix \"conv_audience\" recording; re-record against a live judge before a pilot.",
+        "evidenceItems": [
+          {
+            "item": "Audience Defined",
+            "description": "Mapped from the pre-fix \"conv_audience\" verdict; the quoted Turn is the recorded evidence.",
+            "quote": "the reader is the whole depot and the operations manager"
+          }
+        ],
         "noAction": true
       },
       "del_capacity_feasible": {

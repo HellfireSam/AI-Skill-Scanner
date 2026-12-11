@@ -1,5 +1,11 @@
 # ADR-0047: Conversation judge protocol v4 — per-field commentary
 
+> **Historical protocol decision; amended by [ADR-0057](0057-per-field-assessor-context-protocol-v5.md).**
+> The live Conversation contract is now **protocol v5**: the response shape and the per-field
+> commentary defined here are unchanged, but the request carries per-field resolved
+> instructions and no global statement/Materials. The worker accepts versions 2, 4 and 5,
+> and stored v4 evidence stays readable. This record remains the v4 decision history.
+
 **Status:** accepted (8 December 2026; ticket #176, the Conversation assessment wave). Bumps only the **Conversation** assessor protocol from v3 to v4. The Open-Ended protocol stays v2, the payload/request shape is unchanged, the score arithmetic is unchanged, and every stored v3 result stays readable. The instrument remains implementation-complete and calibration-pending (ADR-0036).
 
 ## Context
