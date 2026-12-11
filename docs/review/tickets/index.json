@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T02:14:34.722Z",
+  "generatedAt": "2026-12-11T06:50:33.506Z",
   "tickets": [
     {
       "id": "T-R1-228",
@@ -226,6 +226,48 @@
       },
       "url": "ticket.html?id=T-20261210-003",
       "directory": "tickets/T-20261210-003"
+    },
+    {
+      "id": "T-20261211-001",
+      "title": "Employee home — AI-fluency portal, assessment workspace and learning plan",
+      "status": "consideration",
+      "target": "uiux",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "employee-home"
+      ],
+      "summary": "Employee home as an AI-fluency portal: score and position in the company/Function distribution, outstanding assignments and Attempt history, learning progress, strengths and gaps, and a dated next-steps plan. Three switchable directions — A The Brief (recommended), B The Profile, C The Plan — over the same data and modules.",
+      "brief": "Replace the placeholder Employee home (a Ready-Questions list with an empty attempt table) with the employee's AI-fluency portal. The home must: (1) act as an assessment portal — outstanding assigned assessments with status, due date, attempts left and start/resume, plus past Attempt history with Session-report links; (2) open with an executive summary of the employee's own AI fluency derived from stored records — their score, where they sit in the company and Function score distribution, and progress against a learning path; (3) state demonstrated strengths and main gaps from dimension/field evidence; (4) recommend concrete next steps (courses, practice, the next assessment). The AI Skill Scanner is not limited to the current AI-prompting assessments: the design must accommodate other assessment types and a learning library. Propose three directions — A The Brief (recommended), B The Profile, C The Plan — over the same data model, for the issuer to choose. UIUX proposal only: assignments, courses and recommendation rules are dummy data; their schema/rules need a separate spec.",
+      "createdAt": "2026-12-11T03:51:07.269Z",
+      "updatedAt": "2026-12-11T04:33:11.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "employee-home": "proposal/employee-home.html?direction=A"
+      },
+      "url": "ticket.html?id=T-20261211-001",
+      "directory": "tickets/T-20261211-001"
+    },
+    {
+      "id": "T-20261211-002",
+      "title": "Admin dashboard — company AI-literacy overview for L&D",
+      "status": "consideration",
+      "target": "uiux",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "admin-dashboard"
+      ],
+      "summary": "Admin dashboard as a full-width, single-screen Organisation overview following the issuer's template: capability summary with a score distribution bar chart, area progress gauges, a function/team heat map and a participant list. Static demo data; no page scroll at desktop sizes.",
+      "brief": "Replace the placeholder admin Dashboard (one per-Function averages table) with the HR/L&D overview of the Organization's AI literacy. The dashboard must let an L&D lead answer, on one page: how literate is the company and is it improving; who is participating and who is not; how scores are distributed and where the gaps are by Function and skill dimension; how each assessment programme is progressing across multiple assessment types; whether learning (courses) is being taken up and whether it moves the score; which cohorts need intervention now; and what the recommended next actions are. Use stored Attempt/Session data where it exists and clearly-dummy data for courses, assignments and future assessment types. Propose three directions — A The Ledger (recommended), B The Radar, C The Programme — over the same data model, for the issuer to choose. UIUX proposal only: analytics queries and course/recommendation schema need a separate spec.",
+      "createdAt": "2026-12-11T03:51:07.450Z",
+      "updatedAt": "2026-12-11T06:49:24.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "admin-dashboard": "proposal/admin-dashboard.html"
+      },
+      "url": "ticket.html?id=T-20261211-002",
+      "directory": "tickets/T-20261211-002"
     }
   ]
 }

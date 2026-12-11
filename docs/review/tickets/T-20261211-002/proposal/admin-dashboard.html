@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261211-002 — Admin dashboard · Organisation overview</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* ==========================================================================
+     T-20261211-002 — Admin dashboard proposal, round 2.
+     Direction settled by the issuer from a supplied template: full-width,
+     single-screen "Organisation overview" with the centre panel as a score
+     distribution bar chart instead of the template's scatter plot.
+     Static demo data. Product palette/tokens; card chrome follows the template.
+     ========================================================================== */
+  :root { --rb-h: 44px; --card-radius: 10px; }
+  body.kit-chrome-off { --rb-h: 0px; }
+  html, body { height: 100%; margin: 0; }
+  body { overflow: hidden; background: var(--grey-50); font-family: var(--sans); color: var(--text); }
+  .adl-page { height: calc(100vh - var(--rb-h)); display: flex; flex-direction: column; min-height: 0; }
+  .adl-page > .site-header { flex: none; background: var(--white); }
+  .site-header-inner { max-width: none; margin: 0; } /* T-20261210-001 direction A */
+
+  .adl-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 26px 20px; }
+  .adl-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .adl-title { margin: 0; font-family: var(--sans); font-size: 25px; font-weight: 700; line-height: 1.1; color: var(--ink); }
+  .adl-subtitle { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .adl-filters { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .adl-filter-label { font-size: 11px; font-weight: 700; color: var(--faint); }
+  .adl-seg { display: inline-flex; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--white); }
+  .adl-seg button { height: 28px; padding: 0 11px; border: 0; background: transparent; font-family: var(--sans); font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .adl-seg button + button { border-left: 1px solid var(--line); }
+  .adl-seg button[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+  .adl-select {
+    height: 28px; padding: 0 24px 0 9px; border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--white); color: var(--ink); font-family: var(--sans); font-size: 12px; font-weight: 700;
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+    background-position: calc(100% - 13px) 12px, calc(100% - 9px) 12px;
+    background-size: 4px 4px, 4px 4px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+  .adl-export { height: 30px; padding: 0 15px; font-size: 12px; }
+
+  /* ------------------------------------------------------------ dashboard grid */
+  .adl-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 2.12fr) minmax(0, 1fr); gap: 10px; }
+  .adl-col { display: grid; min-height: 0; gap: 10px; }
+  .adl-col-left { grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .adl-col-right { grid-template-rows: minmax(0, 1fr) minmax(0, 1.55fr); }
+  .adl-card { min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 12px 15px; background: var(--white); border: 1px solid var(--line); border-radius: var(--card-radius); }
+  .adl-card-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+  .adl-card-title { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.25; color: var(--ink); }
+  .adl-card-note { font-size: 11px; color: var(--faint); white-space: nowrap; }
+  .adl-card-sub { flex: none; margin: 2px 0 0; font-size: 11.5px; color: var(--muted); }
+
+  /* ------------------------------------------------------- capability overview */
+  .adl-stats { flex: none; display: flex; align-items: center; gap: clamp(14px, 2.2vw, 34px); padding: 8px 0 7px; border-bottom: 1px solid var(--line); }
+  .adl-stat { min-width: 0; }
+  .adl-stat-value { display: block; font-size: clamp(20px, 2.6vh, 27px); font-weight: 700; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .adl-stat-label { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: var(--ink); }
+  .adl-stat-meta { display: block; margin-top: 1px; font-size: 11px; color: var(--muted); }
+  .adl-ring-wrap { position: relative; display: inline-block; flex: none; width: var(--ring); height: var(--ring); }
+  .adl-ring { display: block; width: 100%; height: 100%; }
+  .adl-ring .track { fill: none; stroke: var(--grey-100); stroke-width: 3.2; }
+  .adl-ring .val { fill: none; stroke: var(--orange); stroke-width: 3.2; stroke-linecap: butt; transform: rotate(-90deg); transform-origin: 50% 50%; }
+  .adl-ring-value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .adl-ring-label { display: block; margin-top: 2px; font-size: 10.5px; color: var(--muted); text-align: center; }
+
+  /* ---------------------------------------------------------------- the chart */
+  .adl-chart { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: 5px; }
+  .adl-chart-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 2px; }
+  .adl-chart-title { font-size: 11.5px; font-weight: 700; color: var(--ink); }
+  .adl-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .adl-key { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .adl-key i { display: inline-block; width: 13px; height: 0; border-top: 1.5px dashed currentColor; }
+  .adl-key.is-company { color: var(--series-1); }
+  .adl-key.is-business { color: var(--series-2); }
+  .adl-key.is-it { color: var(--series-4); }
+  .adl-levels { flex: none; display: flex; padding-top: 2px; }
+  .adl-levels span { font-size: 10px; color: var(--faint); text-align: center; white-space: nowrap; }
+  .adl-plot { position: relative; flex: 1 1 auto; min-height: 60px; display: flex; flex-direction: column; }
+  .adl-plot-area { position: relative; flex: 1 1 auto; min-height: 0; }
+  .adl-band { position: absolute; top: 0; bottom: 0; background: rgba(253, 81, 8, .035); border-left: 1px solid rgba(0, 0, 0, .05); }
+  .adl-band.is-alt { background: rgba(253, 81, 8, .07); }
+  .adl-bench { position: absolute; top: 0; bottom: 0; z-index: 2; border-left: 1.5px dashed var(--series-4); }
+  .adl-bench.is-company { border-color: var(--series-1); }
+  .adl-bench.is-business { border-color: var(--series-2); }
+  .adl-bar { position: absolute; bottom: 0; z-index: 1; height: var(--h); background: var(--orange); opacity: .82; }
+  .adl-count { position: absolute; z-index: 3; bottom: calc(var(--h) + 2px); text-align: center; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .adl-xaxis { flex: none; display: flex; height: 17px; align-items: flex-end; }
+  .adl-xaxis span { font-size: 9.5px; color: var(--faint); text-align: center; font-variant-numeric: tabular-nums; }
+
+  /* ------------------------------------------------------------- heat map */
+  .adl-heat-legend { display: flex; align-items: center; gap: 3px; font-size: 10px; color: var(--faint); }
+  .adl-heat-legend i { display: inline-block; width: 13px; height: 10px; }
+  .adl-heat-wrap { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-top: 3px; }
+  table.adl-heat { width: 100%; border-collapse: collapse; font-size: clamp(10px, 1.2vh, 12px); }
+  table.adl-heat th { padding: 2px 5px; border-bottom: 1px solid var(--line-strong); text-align: right; font-size: clamp(9.5px, 1.15vh, 11px); font-weight: 700; color: var(--muted); white-space: nowrap; }
+  table.adl-heat th:first-child { text-align: left; }
+  table.adl-heat td { padding: clamp(1px, .3vh, 3px) 5px; border-bottom: 1px solid var(--grey-100); text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+  table.adl-heat td:first-child { text-align: left; color: var(--muted); }
+  table.adl-heat td.num { font-weight: 700; color: var(--ink); }
+  table.adl-heat th.cap, table.adl-heat td.heat { text-align: center; border-left: 2px solid var(--white); border-right: 2px solid var(--white); }
+  table.adl-heat tr.group td { font-weight: 700; color: var(--ink); border-top: 1px solid var(--line-strong); }
+  table.adl-heat tr.group td:first-child { color: var(--ink); }
+  table.adl-heat tr.team td:first-child { padding-left: 16px; }
+  table.adl-heat tr.total td { font-weight: 700; color: var(--ink); border-top: 2px solid var(--ink); border-bottom: 0; }
+  table.adl-heat tr.total td:first-child { color: var(--ink); }
+  .heat-0 { background: #fff5ed; color: var(--text); }
+  .heat-1 { background: #ffe0c7; color: var(--text); }
+  .heat-2 { background: #f3a263; color: var(--ink); }
+  .heat-3 { background: #c52b09; color: var(--white); }
+
+  /* ----------------------------------------------------------- area progress */
+  .adl-gauges { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; padding: 3px 0; }
+  .adl-gauge-row { display: flex; align-items: center; gap: 13px; }
+  .adl-gauge { position: relative; flex: none; width: var(--gauge); height: var(--gauge); }
+  .adl-gauge .track { fill: none; stroke: var(--grey-100); stroke-width: 3.4; }
+  .adl-gauge .val { fill: none; stroke: var(--orange); stroke-width: 3.4; stroke-linecap: butt; transform: rotate(-90deg); transform-origin: 50% 50%; }
+  .adl-gauge-value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .adl-gauge-name { font-size: 12.5px; font-weight: 700; color: var(--ink); line-height: 1.25; }
+  .adl-state { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .adl-state::before { content: ""; width: 7px; height: 7px; flex: none; background: var(--line-strong); }
+  .adl-state.is-ok::before { background: var(--success); }
+  .adl-state.is-low::before { background: var(--orange); }
+  .adl-progress-foot { flex: none; margin: 0; padding-top: 5px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+
+  /* ------------------------------------------------------------- participants */
+  .adl-tabstrip { flex: none; display: flex; gap: 18px; margin-top: 5px; border-bottom: 1px solid var(--line); }
+  .adl-tab { padding: 5px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; font-family: var(--sans); font-size: 11.5px; font-weight: 700; color: var(--muted); cursor: pointer; }
+  .adl-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .adl-participant-panel { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .adl-participant { display: flex; align-items: center; gap: 9px; padding: clamp(4px, .8vh, 8px) 0; border-bottom: 1px solid var(--grey-100); }
+  .adl-participant:last-child { border-bottom: 0; }
+  .adl-avatar { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); background: var(--grey-50); display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 700; color: var(--muted); }
+  .adl-p-name { font-size: 12px; font-weight: 700; line-height: 1.25; color: var(--ink); }
+  .adl-p-meta { margin-top: 1px; font-size: 10.5px; color: var(--muted); }
+  .adl-p-level { margin-left: auto; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .adl-p-action { flex: none; font-size: 11px; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+
+  /* ----------------------------------------------------------- narrow screens */
+  @media (max-width: 1080px) {
+    body { overflow: auto; }
+    .adl-page { height: auto; min-height: calc(100vh - var(--rb-h)); }
+    .adl-main { padding: 16px; }
+    .adl-grid { grid-template-columns: minmax(0, 1fr); }
+    .adl-col-left, .adl-col-right { grid-template-rows: none; }
+    .adl-cap .adl-plot { min-height: 200px; }
+    .adl-heat-wrap { overflow-x: auto; }
+    .adl-head { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261211-002</span>
+    <span class="kit-rb-title">Admin dashboard — Organisation overview</span>
+    <div class="kit-rb-controls">
+      <span class="kit-rb-note">Full-width single screen · centre panel is a distribution bar chart · static demo data</span>
+      <a href="?chrome=0" onclick="event.preventDefault(); document.body.classList.toggle('kit-chrome-off');">Hide chrome</a>
+    </div>
+  </div>
+</div>
+
+<div class="adl-page">
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/admin/dashboard">
+        <svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="brand-logo"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-word">AI Skill Scanner</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a aria-current="page" class="nav-link" href="/admin/dashboard">Dashboard</a>
+        <a class="nav-link" href="/admin/questions">Question log</a>
+        <a class="nav-link" href="/admin/people">Manage Accounts</a>
+      </nav>
+      <div class="header-utils">
+        <div class="menu-wrap">
+          <button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M4 7h10"></path><path d="M18 7h2"></path><path d="M4 17h4"></path><path d="M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>
+            <span>Settings</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon"><path d="M6 9l6 6 6-6"></path></svg>
+          </button>
+        </div>
+        <button type="button" class="avatar" aria-label="Account menu" aria-expanded="false">PA</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="adl-main">
+    <div class="adl-head">
+      <div>
+        <h1 class="adl-title">Organisation overview</h1>
+        <p class="adl-subtitle">PwC Hong Kong · Q4 2026 · 66 employees across Business and IT</p>
+      </div>
+      <div class="adl-filters">
+        <span class="adl-filter-label">Function</span>
+        <div class="adl-seg" role="group" aria-label="Function filter">
+          <button type="button" aria-pressed="true">All</button>
+          <button type="button" aria-pressed="false">Business</button>
+          <button type="button" aria-pressed="false">IT</button>
+        </div>
+        <select class="adl-select" aria-label="Team">
+          <option>All teams</option>
+          <option>Finance</option>
+          <option>Operations</option>
+          <option>Sales</option>
+          <option>IT Service Desk</option>
+          <option>IT Infrastructure</option>
+        </select>
+        <button type="button" class="btn btn-primary adl-export">Export</button>
+      </div>
+    </div>
+
+    <div class="adl-grid">
+      <!-- ============================================================ LEFT -->
+      <div class="adl-col adl-col-left">
+
+        <!-- ------------------------------------------------- capability -->
+        <section class="adl-card adl-cap" aria-labelledby="cap-title">
+          <div class="adl-card-head">
+            <h2 id="cap-title" class="adl-card-title">Capability overview</h2>
+            <span class="adl-card-note">n = 64 assessed of 66</span>
+          </div>
+          <div class="adl-stats">
+            <div class="adl-stat">
+              <span class="adl-stat-value">64</span>
+              <span class="adl-stat-label">people assessed</span>
+              <span class="adl-stat-meta">97% of 66 invited</span>
+            </div>
+            <div class="adl-stat">
+              <span class="adl-ring-wrap" style="--ring:52px">
+                <svg class="adl-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="97 100"></circle></svg>
+                <span class="adl-ring-value">97%</span>
+              </span>
+              <span class="adl-ring-label">assessed</span>
+            </div>
+            <div class="adl-stat">
+              <span class="adl-stat-value">Practitioner</span>
+              <span class="adl-stat-label">most common level</span>
+              <span class="adl-stat-meta">24 people · 37% of assessed</span>
+            </div>
+            <div class="adl-stat">
+              <span class="adl-ring-wrap" style="--ring:52px">
+                <svg class="adl-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="37 100"></circle></svg>
+                <span class="adl-ring-value">37%</span>
+              </span>
+              <span class="adl-ring-label">share</span>
+            </div>
+            <div class="adl-stat">
+              <span class="adl-stat-value">66.8</span>
+              <span class="adl-stat-label">company average</span>
+              <span class="adl-stat-meta">+4.2 on Q3 · target 75 by Q2 2027</span>
+            </div>
+          </div>
+
+          <div class="adl-chart">
+            <div class="adl-chart-head">
+              <span class="adl-chart-title">Distribution of individual scores · number of employees per 10-point bucket</span>
+              <span class="adl-keys" aria-hidden="true">
+                <span class="adl-key is-company"><i></i>Company 66.8</span>
+                <span class="adl-key is-business"><i></i>Business 72.4</span>
+                <span class="adl-key is-it"><i></i>IT 55.8</span>
+              </span>
+            </div>
+            <div class="adl-levels" aria-hidden="true">
+              <span style="width:40%">Novice · 0–39</span>
+              <span style="width:20%">Explorer · 40–59</span>
+              <span style="width:20%">Practitioner · 60–79</span>
+              <span style="width:10%">Advanced · 80–89</span>
+              <span style="width:10%">Expert · 90–100</span>
+            </div>
+            <div class="adl-plot">
+              <div class="adl-plot-area" role="img" aria-label="Distribution of 64 employee scores in 10-point buckets: 0 to 9 has 1 employee, 10 to 19 has 1, 20 to 29 has 3, 30 to 39 has 4, 40 to 49 has 8, 50 to 59 has 9, 60 to 69 has 13, 70 to 79 has 11, 80 to 89 has 11, 90 to 100 has 3. Company average 66.8, Business average 72.4, IT average 55.8.">
+                <div class="adl-band" style="left:0%;width:40%"></div>
+                <div class="adl-band is-alt" style="left:40%;width:20%"></div>
+                <div class="adl-band" style="left:60%;width:20%"></div>
+                <div class="adl-band is-alt" style="left:80%;width:10%"></div>
+                <div class="adl-band" style="left:90%;width:10%"></div>
+                <div class="adl-bench is-it" style="left:55.8%" title="IT average 55.8"></div>
+                <div class="adl-bench is-company" style="left:66.8%" title="Company average 66.8"></div>
+                <div class="adl-bench is-business" style="left:72.4%" title="Business average 72.4"></div>
+                <div class="adl-bar" style="left:1.1%;width:7.4%;--h:7%"></div><span class="adl-count" style="left:1.1%;width:7.4%;--h:7%">1</span>
+                <div class="adl-bar" style="left:11.1%;width:7.4%;--h:7%"></div><span class="adl-count" style="left:11.1%;width:7.4%;--h:7%">1</span>
+                <div class="adl-bar" style="left:21.1%;width:7.4%;--h:21%"></div><span class="adl-count" style="left:21.1%;width:7.4%;--h:21%">3</span>
+                <div class="adl-bar" style="left:31.1%;width:7.4%;--h:28%"></div><span class="adl-count" style="left:31.1%;width:7.4%;--h:28%">4</span>
+                <div class="adl-bar" style="left:41.1%;width:7.4%;--h:56%"></div><span class="adl-count" style="left:41.1%;width:7.4%;--h:56%">8</span>
+                <div class="adl-bar" style="left:51.1%;width:7.4%;--h:63%"></div><span class="adl-count" style="left:51.1%;width:7.4%;--h:63%">9</span>
+                <div class="adl-bar" style="left:61.1%;width:7.4%;--h:90%"></div><span class="adl-count" style="left:61.1%;width:7.4%;--h:90%">13</span>
+                <div class="adl-bar" style="left:71.1%;width:7.4%;--h:76%"></div><span class="adl-count" style="left:71.1%;width:7.4%;--h:76%">11</span>
+                <div class="adl-bar" style="left:81.1%;width:7.4%;--h:76%"></div><span class="adl-count" style="left:81.1%;width:7.4%;--h:76%">11</span>
+                <div class="adl-bar" style="left:91.1%;width:7.4%;--h:21%"></div><span class="adl-count" style="left:91.1%;width:7.4%;--h:21%">3</span>
+              </div>
+              <div class="adl-xaxis" aria-hidden="true">
+                <span style="width:10%">0–9</span><span style="width:10%">10–19</span><span style="width:10%">20–29</span><span style="width:10%">30–39</span><span style="width:10%">40–49</span><span style="width:10%">50–59</span><span style="width:10%">60–69</span><span style="width:10%">70–79</span><span style="width:10%">80–89</span><span style="width:10%">90–100</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ----------------------------------------------------- heat map -->
+        <section class="adl-card adl-heat" aria-labelledby="heat-title">
+          <div class="adl-card-head">
+            <h2 id="heat-title" class="adl-card-title">Heat map by function and team</h2>
+            <span class="adl-heat-legend" aria-hidden="true">
+              Under 35% <i class="heat-0"></i><i class="heat-1"></i><i class="heat-2"></i><i class="heat-3"></i> 55% and over
+            </span>
+          </div>
+          <p class="adl-card-sub">Share of employees at Practitioner or above, by capability area</p>
+          <div class="adl-heat-wrap">
+            <table class="adl-heat">
+              <thead>
+                <tr>
+                  <th scope="col">Team</th>
+                  <th scope="col" class="num">Assessed</th>
+                  <th scope="col" class="cap">AI Essentials</th>
+                  <th scope="col" class="cap">Role-based Simulations</th>
+                  <th scope="col" class="cap">Prompting</th>
+                  <th scope="col" class="cap">Overall</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="group"><td>Business</td><td class="num">45</td><td class="heat heat-3">62</td><td class="heat heat-1">43</td><td class="heat heat-3">55</td><td class="heat heat-2">53</td></tr>
+                <tr class="team"><td>Finance</td><td class="num">18</td><td class="heat heat-3">63</td><td class="heat heat-1">45</td><td class="heat heat-3">58</td><td class="heat heat-3">55</td></tr>
+                <tr class="team"><td>Operations</td><td class="num">8</td><td class="heat heat-2">55</td><td class="heat heat-1">36</td><td class="heat heat-2">47</td><td class="heat heat-2">46</td></tr>
+                <tr class="team"><td>Sales</td><td class="num">19</td><td class="heat heat-3">64</td><td class="heat heat-1">44</td><td class="heat heat-3">56</td><td class="heat heat-3">55</td></tr>
+                <tr class="group"><td>IT</td><td class="num">19</td><td class="heat heat-2">54</td><td class="heat heat-0">30</td><td class="heat heat-1">41</td><td class="heat heat-1">42</td></tr>
+                <tr class="team"><td>IT Service Desk</td><td class="num">12</td><td class="heat heat-2">55</td><td class="heat heat-0">31</td><td class="heat heat-1">43</td><td class="heat heat-1">43</td></tr>
+                <tr class="team"><td>IT Infrastructure</td><td class="num">7</td><td class="heat heat-2">52</td><td class="heat heat-0">28</td><td class="heat heat-0">38</td><td class="heat heat-0">39</td></tr>
+                <tr class="total"><td>All employees</td><td class="num">64</td><td class="heat heat-3">60</td><td class="heat heat-0">39</td><td class="heat heat-2">51</td><td class="heat heat-2">50</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- =========================================================== RIGHT -->
+      <div class="adl-col adl-col-right">
+
+        <!-- ----------------------------------------------- area progress -->
+        <section class="adl-card adl-progress" aria-labelledby="progress-title">
+          <div class="adl-card-head">
+            <h2 id="progress-title" class="adl-card-title">Area progress at a glance</h2>
+          </div>
+          <p class="adl-card-sub">Share of employees at Practitioner or above</p>
+          <div class="adl-gauges">
+            <div class="adl-gauge-row">
+              <span class="adl-gauge" style="--gauge:54px">
+                <svg class="adl-gauge" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="60 100"></circle></svg>
+                <span class="adl-gauge-value">60%</span>
+              </span>
+              <div>
+                <div class="adl-gauge-name">AI Essentials</div>
+                <div class="adl-state is-ok">On track · target 60%</div>
+              </div>
+            </div>
+            <div class="adl-gauge-row">
+              <span class="adl-gauge" style="--gauge:54px">
+                <svg class="adl-gauge" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="39 100"></circle></svg>
+                <span class="adl-gauge-value">39%</span>
+              </span>
+              <div>
+                <div class="adl-gauge-name">Role-based Simulations</div>
+                <div class="adl-state is-low">Below target</div>
+              </div>
+            </div>
+            <div class="adl-gauge-row">
+              <span class="adl-gauge" style="--gauge:54px">
+                <svg class="adl-gauge" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="51 100"></circle></svg>
+                <span class="adl-gauge-value">51%</span>
+              </span>
+              <div>
+                <div class="adl-gauge-name">Prompting</div>
+                <div class="adl-state is-low">Below target</div>
+              </div>
+            </div>
+          </div>
+          <p class="adl-progress-foot">Target: 60% of employees at Practitioner or above in every area</p>
+        </section>
+
+        <!-- ------------------------------------------------- participants -->
+        <section class="adl-card adl-participants" aria-labelledby="participants-title">
+          <div class="adl-card-head">
+            <h2 id="participants-title" class="adl-card-title">Participants</h2>
+            <a class="adl-card-note" href="#" style="color:var(--muted)">View all</a>
+          </div>
+          <div class="adl-tabstrip" role="tablist" aria-label="Participant status" data-kit-tabstrip>
+            <button type="button" class="adl-tab" role="tab" data-kit-tab="adl-panel-complete" aria-selected="true">Complete (64)</button>
+            <button type="button" class="adl-tab" role="tab" data-kit-tab="adl-panel-progress" aria-selected="false">In progress (1)</button>
+            <button type="button" class="adl-tab" role="tab" data-kit-tab="adl-panel-notstarted" aria-selected="false">Not started (1)</button>
+          </div>
+
+          <div id="adl-panel-complete" class="adl-participant-panel" role="tabpanel">
+            <div class="adl-participant">
+              <span class="adl-avatar">PN</span>
+              <div><div class="adl-p-name">Priya Nair</div><div class="adl-p-meta">Finance · completed 2 days ago</div></div>
+              <span class="adl-p-level">Practitioner</span>
+              <a class="adl-p-action" href="#">Open profile</a>
+            </div>
+            <div class="adl-participant">
+              <span class="adl-avatar">DW</span>
+              <div><div class="adl-p-name">Daniel Wong</div><div class="adl-p-meta">IT Service Desk · completed 3 days ago</div></div>
+              <span class="adl-p-level">Explorer</span>
+              <a class="adl-p-action" href="#">Open profile</a>
+            </div>
+            <div class="adl-participant">
+              <span class="adl-avatar">SM</span>
+              <div><div class="adl-p-name">Sofia Marques</div><div class="adl-p-meta">Sales · completed yesterday</div></div>
+              <span class="adl-p-level">Advanced</span>
+              <a class="adl-p-action" href="#">Open profile</a>
+            </div>
+            <div class="adl-participant">
+              <span class="adl-avatar">KI</span>
+              <div><div class="adl-p-name">Kenji Ito</div><div class="adl-p-meta">IT Infrastructure · completed 2 hours ago</div></div>
+              <span class="adl-p-level">Expert</span>
+              <a class="adl-p-action" href="#">Open profile</a>
+            </div>
+            <div class="adl-participant">
+              <span class="adl-avatar">AO</span>
+              <div><div class="adl-p-name">Amara Okafor</div><div class="adl-p-meta">Business · completed 28 Nov 2026</div></div>
+              <span class="adl-p-level">Practitioner</span>
+              <a class="adl-p-action" href="#">Open profile</a>
+            </div>
+          </div>
+
+          <div id="adl-panel-progress" class="adl-participant-panel" role="tabpanel" hidden>
+            <div class="adl-participant">
+              <span class="adl-avatar">ER</span>
+              <div><div class="adl-p-name">Elena Rossi</div><div class="adl-p-meta">Finance · started 3 days ago</div></div>
+              <span class="adl-p-level">—</span>
+              <a class="adl-p-action" href="#">Nudge</a>
+            </div>
+          </div>
+
+          <div id="adl-panel-notstarted" class="adl-participant-panel" role="tabpanel" hidden>
+            <div class="adl-participant">
+              <span class="adl-avatar">HM</span>
+              <div><div class="adl-p-name">Hugo Muller</div><div class="adl-p-meta">IT Infrastructure · invited 6 days ago</div></div>
+              <span class="adl-p-level">—</span>
+              <a class="adl-p-action" href="#">Invite</a>
+            </div>
+          </div>
+
+          <p class="adl-progress-foot" style="margin-top:auto">Level is the employee's current band across the three capability areas</p>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../../../kit/kit.js"></script>
+<script>KIT.init();</script>
+</body>
+</html>

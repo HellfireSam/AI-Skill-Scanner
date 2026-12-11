@@ -1,0 +1,24 @@
+{
+  "id": "T-20261211-002",
+  "title": "Admin dashboard — company AI-literacy overview for L&D",
+  "status": "consideration",
+  "target": "uiux",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "admin-dashboard"
+  ],
+  "brief": "Replace the placeholder admin Dashboard (one per-Function averages table) with the HR/L&D overview of the Organization's AI literacy. The dashboard must let an L&D lead answer, on one page: how literate is the company and is it improving; who is participating and who is not; how scores are distributed and where the gaps are by Function and skill dimension; how each assessment programme is progressing across multiple assessment types; whether learning (courses) is being taken up and whether it moves the score; which cohorts need intervention now; and what the recommended next actions are. Use stored Attempt/Session data where it exists and clearly-dummy data for courses, assignments and future assessment types. Propose three directions — A The Ledger (recommended), B The Radar, C The Programme — over the same data model, for the issuer to choose. UIUX proposal only: analytics queries and course/recommendation schema need a separate spec.",
+  "summary": "Admin dashboard as a full-width, single-screen Organisation overview following the issuer's template: capability summary with a score distribution bar chart, area progress gauges, a function/team heat map and a participant list. Static demo data; no page scroll at desktop sizes.",
+  "createdAt": "2026-12-11T03:51:07.450Z",
+  "updatedAt": "2026-12-11T06:49:24.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "admin-dashboard": "proposal/admin-dashboard.html"
+    },
+    "nodes": {},
+    "groups": null
+  },
+  "notes": "Round 2 (2026-12-11): issuer supplied the admin template; direction settled to a full-width single-screen Organisation overview with the centre panel as a distribution bar chart. Capture evidence in proposal/captures. Level bands and card language are a DESIGN.md exception needing an ADR if confirmed; analytics/programme/course models need a spec. See notes.md."
+}
