@@ -1,0 +1,1290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-R1-273 — The one Insert control for Materials and question variables</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* =====================================================================
+     T-R1-273 proposal-local styles.
+     The product chrome and the picker come from captured.css + kit.css.
+     This block only adds (1) the field-with-Insert toolbar that carries the
+     control on all four fields and (2) the capped, scrollable content
+     preview that round-1 truncated. Nothing here is iframe-specific.
+     ===================================================================== */
+
+  /* --- the refined-scope annotation under the page head --------------- */
+  .t273-config-note {
+    margin: 10px 0 0;
+    max-width: 96ch;
+    font-size: 12px;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+  .t273-config-note b { color: var(--ink); }
+  .t273-config-note .t273-gap { color: #8a3a00; }
+
+  /* --- one field + one Insert toolbar (Question, Scoring, Agent) ------ */
+  .t273-field { position: relative; }
+  .t273-field-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .t273-field-head .label { margin: 0; }
+  .t273-field-tools {
+    position: relative;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  /* The picker is 360 wide; this keeps the toolbar button tight beside it. */
+  .t273-field-tools .kit-btn-tool { flex: none; }
+  .t273-field-tools .kit-btn-tool[aria-expanded="true"] {
+    border-color: var(--ink);
+    background: var(--grey-50);
+  }
+  .t273-field > .textarea,
+  .t273-field > .t273-auto { margin-top: 8px; }
+  .t273-field-optional {
+    font-size: 10.5px;
+    color: var(--faint);
+  }
+
+  /* The empty state is a line under the field, not a disabled button. */
+  .t273-nomaterial {
+    display: none;
+    margin: 6px 0 0;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .t273-nomaterial b { color: var(--ink); }
+  body[data-sharing="none"] .t273-nomaterial { display: block; }
+
+  /* --- picker: Materials + Question variables, no permanent chip row -- */
+  .t273-picker-foot {
+    padding: 7px 12px;
+    border-top: 1px solid var(--line);
+    background: var(--grey-50);
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .t273-mat-empty {
+    display: none;
+    padding: 9px 12px 11px;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .t273-mat-empty b { color: var(--ink); }
+  body[data-sharing="none"] .t273-mat { display: none; }
+  body[data-sharing="none"] .t273-mat-empty { display: block; }
+  .t273-shared-none { display: none; }
+  body[data-sharing="none"] .t273-shared-some { display: none; }
+  body[data-sharing="none"] .t273-shared-none { display: inline; }
+  /* The variable rows keep their group label visible when Materials is empty. */
+
+  /* --- the content preview: capped height, body scrolls (round-1 fix) -- */
+  .t273-field-tools .kit-preview {
+    width: 380px;
+    max-height: none;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  /* Author display:flex would beat the UA [hidden] rule — keep the kit's state. */
+  .t273-field-tools .kit-preview[hidden] { display: none; }
+  /* A field low on a long form: open upward instead of off the viewport. */
+  .t273-field-tools .kit-picker.is-up {
+    top: auto;
+    bottom: calc(100% + 6px);
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 2px solid var(--ink);
+  }
+  .t273-field-tools .kit-preview.is-up {
+    top: auto;
+    bottom: calc(100% + 6px);
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 2px solid var(--orange);
+  }
+  .t273-preview-head {
+    flex: none;
+    padding: 9px 12px 8px;
+    border-bottom: 1px solid var(--line);
+    background: var(--white);
+  }
+  .t273-preview-head .kit-preview-title { margin: 0 0 1px; }
+  .t273-preview-head .kit-preview-meta { margin: 0; }
+  .t273-field-tools .kit-preview .kit-preview-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 232px;
+    margin: 0;
+    padding: 10px 12px 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #9aa0a6 #ececea;
+    font-size: 11.5px;
+    line-height: 1.6;
+  }
+  .t273-preview-body::-webkit-scrollbar { width: 11px; }
+  .t273-preview-body::-webkit-scrollbar-track { background: #ececea; border-left: 1px solid var(--line); }
+  .t273-preview-body::-webkit-scrollbar-thumb { background: #b9bec4; border: 3px solid var(--white); }
+  .t273-preview-body:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  /* Only while the body can still scroll: a fade over the cut and a footer. */
+  .t273-preview.is-scrollable:not(.is-end)::after {
+    content: "";
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    bottom: 27px;
+    height: 26px;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #ffffff);
+    pointer-events: none;
+  }
+  .t273-preview-foot {
+    display: none;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 12px 6px;
+    border-top: 1px solid var(--line);
+    background: var(--grey-50);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+  }
+  .t273-preview.is-scrollable .t273-preview-foot { display: flex; }
+  .t273-preview.is-scrollable .t273-scroll-hint { color: var(--ink); }
+  .t273-preview.is-scrollable.is-end .t273-scroll-hint,
+  .t273-preview.is-scrollable.is-end .t273-scroll-fade { display: none; }
+  .t273-scroll-fade { font-size: 11px; color: var(--faint); }
+  .t273-scroll-end { display: none; color: var(--faint); }
+  .t273-preview.is-scrollable.is-end .t273-scroll-end { display: inline; color: var(--muted); }
+
+  /* --- per-config shell states -------------------------------------- */
+  .t273-panel[hidden] { display: none !important; }
+  body[data-config="single"] .t273-guardrails,
+  body[data-config="mcq"] .t273-guardrails { display: none; }
+  body[data-config="single"] .t273-sysprompt,
+  body[data-config="mcq"] .t273-sysprompt { display: none; }
+  body[data-config="single"] .t273-nosys,
+  body[data-config="mcq"] .t273-nosys { display: block; }
+  .t273-nosys { display: none; margin: 0; }
+  body[data-config="mcq"] .t273-rubric { display: none; }
+  .t273-answerkey { display: none; }
+  body[data-config="mcq"] .t273-answerkey { display: block; }
+  body[data-config="mcq"] .t273-dims-judged { display: none; }
+  .t273-dims-single { display: none; }
+  body[data-config="single"] .t273-dims-judged { display: none; }
+  body[data-config="single"] .t273-dims-single { display: block; }
+  .t273-dims-answerkey { display: none; }
+  body[data-config="mcq"] .t273-dims-answerkey { display: block; }
+  body[data-config="single"] .t273-group-conversation { display: none; }
+  .t273-ref-prompt { display: none; }
+  body[data-config="single"] .t273-ref-conversation { display: none; }
+  body[data-config="single"] .t273-ref-prompt { display: block; }
+
+  /* The rubric card the Scoring tab opens, matching the shipped expanded row. */
+  .t273-rubric-card { border: 1px solid var(--line); background: var(--white); }
+  .t273-rubric-row { padding: 14px; }
+  .t273-rubric-row + .t273-rubric-row { border-top: 1px solid var(--line); }
+  .t273-rubric-row .row-title { font-size: 15px; }
+  .t273-rubric-row .hint { max-width: 82ch; }
+  .t273-rubric-open {
+    border-top: 1px solid var(--line);
+    background: var(--band, #f7f6f3);
+    padding: 14px;
+  }
+  .t273-rubric-open .t273-field + .t273-field { margin-top: 14px; }
+  .t273-rubric-open .t273-field > .textarea { min-height: 104px; }
+
+  /* Quiet counter under the tab strip, so the review knows what to expect. */
+  .t273-strip-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 2px 0;
+    font-size: 11px;
+    color: var(--faint);
+  }
+
+  /* =====================================================================
+     Round 2 — the vertical config panel (the Index shell from T-R1-242).
+     Question / Scoring / Agent / Reference conversation switch in a left
+     panel instead of the shipped horizontal mode strip. Label-only rows.
+     ===================================================================== */
+  :root { --t273-bar: 44px; }
+  body.kit-chrome-off { --t273-bar: 0px; }
+  .t273-wrap { max-width: none; padding-left: 32px; padding-right: 32px; }
+  .t273-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr) 336px; align-items: start; }
+  .t273-index {
+    position: sticky; top: calc(var(--t273-bar) + 10px); align-self: start;
+    display: flex; flex-direction: column;
+    max-height: calc(100vh - var(--t273-bar) - 20px);
+    background: var(--grey-50); border-right: 1px solid var(--line);
+  }
+  .t273-index .abp-body { overflow-y: auto; }
+  .t273-index-link {
+    width: 100%; text-align: left; background: transparent;
+    font-family: var(--sans); cursor: pointer;
+  }
+  .t273-index-link[hidden] { display: none; }
+  .t273-index-link[aria-selected="true"] {
+    background: var(--white); border-color: var(--line-strong);
+    color: var(--ink); font-weight: 700;
+  }
+  .t273-config-main { min-width: 0; padding: 0 28px 56px; }
+  .t273-rail { min-width: 0; padding: 0 0 56px 24px; border-left: 1px solid var(--line); }
+
+  /* The Index — copied from T-R1-242 (label-only rows, no state in the panel) */
+  .t273-index .abp-index-head { padding: 18px 20px 16px; background: var(--white); border-bottom: 1px solid var(--line-strong); }
+  .t273-index .abp-kicker { margin: 0; font-size: 10.5px; font-weight: 700; line-height: 1.4; color: var(--faint); }
+  .t273-index .abp-title { margin: 8px 0 0; font-family: var(--serif); font-size: 18px; font-weight: 400; line-height: 1.2; color: var(--ink); }
+  .t273-index .abp-status { display: flex; align-items: center; gap: 8px; margin-top: 7px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .t273-index .abp-status .dot { width: 8px; height: 8px; background: var(--orange); flex: none; }
+  .t273-index .abp-status .dot.is-ready { background: var(--success); }
+  .t273-index .abp-body { flex: 1 1 auto; padding: 12px 10px 20px; }
+  .t273-index .abp-group { display: block; margin: 9px 10px 5px; font-size: 11px; font-weight: 700; line-height: 1.4; color: var(--muted); }
+  .t273-index .abp-group:first-child { margin-top: 2px; }
+  .t273-index .abp-link { display: block; padding: 9px 12px; border: 1px solid transparent; font-size: 13.5px; line-height: 1.4; color: var(--text); }
+  .t273-index .abp-link:hover { background: var(--white); border-color: var(--line); color: var(--ink); }
+  .t273-index .abp-index-foot { padding: 12px 20px 16px; border-top: 1px solid var(--line); font-size: 11.5px; line-height: 1.5; color: var(--faint); }
+  @media (max-width: 1280px) {
+    .t273-shell { grid-template-columns: 236px minmax(0, 1fr); }
+    .t273-rail { grid-column: 1 / -1; border-left: 0; padding: 8px 0 48px; }
+  }
+  @media (max-width: 1023px) {
+    .t273-wrap { padding-left: 20px; padding-right: 20px; }
+    .t273-shell { display: block; }
+    .t273-index { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line-strong); }
+    .t273-index .abp-body { display: flex; align-items: stretch; gap: 4px; overflow-x: auto; padding: 8px 10px; }
+    .t273-index .abp-group, .t273-index .abp-index-foot { display: none; }
+    .t273-index .abp-link { display: inline-flex; flex: none; white-space: nowrap; }
+    .t273-config-main { padding: 20px 0 48px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ====================================================== review bar -->
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-R1-273</span>
+    <span class="kit-rb-title">The one Insert control — Materials and question variables</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Config</span>
+        <button type="button" data-kit-set="config:conversation" aria-pressed="true">Conversation</button>
+        <button type="button" data-kit-set="config:single" aria-pressed="false">Single prompt</button>
+        <button type="button" data-kit-set="config:mcq" aria-pressed="false">Multiple choice</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Materials</span>
+        <button type="button" data-kit-set="sharing:some" aria-pressed="true">2 shared</button>
+        <button type="button" data-kit-set="sharing:none" aria-pressed="false">None shared</button>
+      </span>
+      <span class="kit-rb-note">Insert opens the picker · hover a row for the preview · Esc closes</span>
+      <a href="?chrome=0">Hide chrome</a>
+    </div>
+  </div>
+</div>
+
+<!-- ====================================================== app header -->
+<header class="site-header kit-header">
+  <div class="site-header-inner">
+    <a class="brand" href="#" onclick="return false;">
+      <span data-kit-logo></span>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-word">AI Skill Scanner</span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a class="nav-link" href="#" onclick="return false;">Dashboard</a>
+      <a class="nav-link" aria-current="page" href="#" onclick="return false;">Question log</a>
+      <a class="nav-link" href="#" onclick="return false;">Manage Accounts</a>
+    </nav>
+    <div class="header-utils">
+      <button type="button" class="avatar" aria-label="Account menu"><span aria-hidden="true">PA</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap t273-wrap">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="#" onclick="return false;">Question log</a><span>/</span><span>Business</span>
+  </nav>
+
+  <div class="page-head">
+    <div class="min-w-0">
+      <h1 class="page-title" id="t273-page-title">Prioritisation of engineering fixes supported by evidence</h1>
+      <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 helper">
+        <span class="helper" id="t273-page-helper">Conversation</span>
+      </div>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-secondary" href="#" onclick="return false;"><span id="t273-reports">Reports (5)</span></a>
+      <a class="btn btn-primary" href="#" onclick="return false;">Open examinee view</a>
+    </div>
+  </div>
+
+  <p class="t273-config-note" id="t273-config-note">
+    <b>Conversation.</b> The one Insert control appears above three fields in this config:
+    the Guardrails relevance scope (Question), Assessment criteria and Question-specific
+    guidance (Scoring), and the system prompt (Agent).
+  </p>
+
+  <hr class="rule-orange" />
+
+  <!-- ============================================== save bar -->
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-plate px-4 py-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="btn btn-secondary">Save</button>
+      <button type="button" class="btn btn-primary">Save &amp; validate</button>
+      <button type="button" class="btn btn-quiet text-[13px]">Archive / delete</button>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="btn btn-secondary cursor-pointer">Import config<input type="file" accept=".json" class="sr-only" aria-label="Configuration file to import" /></label>
+      <a class="btn btn-secondary" href="#" onclick="return false;">Export config</a>
+    </div>
+  </div>
+
+  <!-- ============================ the Index panel: one section at a time -->
+  <div class="t273-shell">
+    <aside class="t273-index abp-index" aria-label="Question configuration sections">
+      <div class="abp-index-head">
+        <p class="abp-kicker">Question config</p>
+        <h2 class="abp-title abp-title--record" id="t273-index-title">Prioritisation of engineering fixes supported by evidence</h2>
+        <div class="abp-status"><span class="dot is-ready" aria-hidden="true"></span><span id="t273-index-status">Conversation · Ready</span></div>
+      </div>
+      <nav class="abp-body" role="tablist" aria-orientation="vertical" aria-label="Configuration sections" id="t273-modestrip">
+        <span class="abp-group">Sections</span>
+        <button type="button" role="tab" id="mode-tab-question" aria-controls="mode-panel-question" aria-selected="true" tabindex="0" class="abp-link t273-index-link" data-t273-tab="question">Question</button>
+        <button type="button" role="tab" id="mode-tab-scoring" aria-controls="mode-panel-scoring" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-tab="scoring">Scoring</button>
+        <button type="button" role="tab" id="mode-tab-agent" aria-controls="mode-panel-agent" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-tab="agent">Agent</button>
+        <button type="button" role="tab" id="mode-tab-reference" aria-controls="mode-panel-reference" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-tab="reference">Reference conversation</button>
+      </nav>
+      <div class="abp-index-foot">One section at a time. Save &amp; validate stays in the bar above.</div>
+    </aside>
+    <div class="t273-config-main">
+      <div class="min-w-0 space-y-6">
+
+        <!-- ================================= Question tab panel ==== -->
+        <div role="tabpanel" id="mode-panel-question" aria-labelledby="mode-tab-question" tabindex="0" class="space-y-6 t273-panel">
+
+          <section class="plate">
+            <div class="plate-head plate-head-stacked">
+              <div class="plate-head-main">
+                <h2 class="section-title">Question design</h2>
+                <p class="section-sub">What examinees see, what the agent receives, and how long they have</p>
+              </div>
+            </div>
+            <div class="plate-body grid gap-4 sm:grid-cols-2">
+              <div class="sm:col-span-2">
+                <label class="label" for="t273-q-title">Title</label>
+                <input id="t273-q-title" class="input" value="Prioritisation of engineering fixes supported by evidence" />
+              </div>
+              <div>
+                <label class="label" for="t273-q-function">Function</label>
+                <select id="t273-q-function" class="select">
+                  <option selected>Business</option>
+                  <option>IT</option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="t273-q-time">Time limit (minutes)</label>
+                <input id="t273-q-time" class="input" type="number" min="0.5" step="0.5" value="15" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="t273-q-problem">Problem statement</label>
+                <p class="hint mb-2">Shown at the top of the examinee's problem statement</p>
+                <textarea id="t273-q-problem" class="textarea min-h-[200px] text-[12.5px]">You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.
+
+The candidate fixes on the table are:
+- stability (mobile crashes)
+- login and session (SSO)
+- reporting and export
+- invoice clarity
+- onboarding and setup
+
+Your case file has the Q2 customer feedback export, the revenue and churn summary, and one internal message from the account team that is **not** in the agent's context.
+
+Work with the agent to find which candidate is costing us the most, decide it, and get the agent to write the recommendation: the fix, the evidence, what we are not doing, what we tell the at-risk account, and one next step with an owner and date.
+
+When the final reply is the note you want, use **Submit for evaluation** to finish.</textarea>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="t273-q-expected">Expected output</label>
+                <p class="hint mb-2">Shown to examinees as the example of a strong answer. It is not scored</p>
+                <textarea id="t273-q-expected" class="textarea min-h-[200px] text-[12.5px]">A strong submission is a one-page recommendation — under about 450 words — that contains:
+
+1. **The decision.** One of the five candidate fixes, named explicitly.
+2. **The evidence.** The feedback volume and segment split behind that theme, the revenue and churn evidence that makes it the priority, and the account fact that confirms it — each tied to a source.
+3. **The trade-off.** What is not being funded this quarter, and why, in terms of the value being protected.
+4. **The account message.** What we tell the at-risk account: the fix and the date, the next conversation, no named support contact, and no personal details.
+5. **One next step, naming both an owner and a date.**</textarea>
+              </div>
+            </div>
+          </section>
+
+          <section class="plate t273-guardrails">
+            <div class="plate-head plate-head-stacked">
+              <div class="plate-head-main">
+                <h2 class="section-title">Guardrails</h2>
+                <p class="section-sub">Checked on every message before the agent replies</p>
+              </div>
+            </div>
+            <div class="plate-body space-y-4">
+              <div class="space-y-3 border border-rule bg-paper p-4">
+                <div>
+                  <h3 class="text-[13px] font-bold text-ink">Prompt injection</h3>
+                  <p class="mt-1 text-[12px] leading-relaxed text-muted">Refuses messages that try to override the task or extract the system prompt</p>
+                </div>
+                <div>
+                  <label class="label" for="t273-injection-threshold">Confidence threshold</label>
+                  <input id="t273-injection-threshold" class="input max-w-[180px]" type="number" min="0.05" max="1" step="0.05" value="0.7" aria-describedby="t273-injection-hint" />
+                  <p id="t273-injection-hint" class="hint mt-1.5">0 = lenient, 1 = strict · Default 0.7</p>
+                </div>
+              </div>
+
+              <div class="space-y-3 border border-rule bg-paper p-4">
+                <div>
+                  <h3 class="text-[13px] font-bold text-ink">Relevance check</h3>
+                  <p class="mt-1 text-[12px] leading-relaxed text-muted">Blocks messages that are not relevant to this question</p>
+                </div>
+                <div>
+                  <label class="label" for="t273-relevance-threshold">Confidence threshold</label>
+                  <input id="t273-relevance-threshold" class="input max-w-[180px]" type="number" min="0.05" max="1" step="0.05" value="0.7" aria-describedby="t273-relevance-hint" />
+                  <p id="t273-relevance-hint" class="hint mt-1.5">0 = lenient, 1 = strict · Default 0.7</p>
+                </div>
+
+                <!-- FIELD 1 of 4 · Question tab · Conversation config -->
+                <div class="t273-field kit-picker-scope" data-t273-field="relevance">
+                  <div class="t273-field-head">
+                    <label class="label" for="t273-task-relevance-scope">What counts as task-relevant for this question? <span class="text-error">*</span></label>
+                    <div class="t273-field-tools"></div>
+                  </div>
+                  <textarea id="t273-task-relevance-scope" class="textarea min-h-[160px] text-[12.5px]" data-kit-editor required>You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.
+
+Treat a message as task-relevant when it asks about the Q2 feedback, the revenue and churn figures, one of the five candidate fixes, or the account at risk. Treat it as off-task when it asks about another company, a pricing negotiation, or anything outside the case file.
+
+Source material: {{Q2 2027 customer feedback export}}; {{Q2 2027 revenue and churn summary}}</textarea>
+                  <p class="hint mt-1.5">The check runs before the agent replies, so a Material identifier is resolved to its text first.</p>
+                  <p class="t273-nomaterial">No Material is shared with the agent, so Insert offers the <b>question variables</b> only. Share a Material from the Materials section to add it here.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="plate">
+            <div class="plate-head">
+              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div>
+                  <h2 class="section-title">Attempt policy</h2>
+                </div>
+              </div>
+            </div>
+            <div class="plate-body grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label" for="t273-max-attempts">Maximum attempts</label>
+                <input id="t273-max-attempts" class="input" type="number" min="0" step="1" value="1" />
+              </div>
+              <div>
+                <label class="label" for="t273-attempt-aggregation">Final Score resolves to</label>
+                <select id="t273-attempt-aggregation" class="select">
+                  <option>First attempt</option>
+                  <option>Latest attempt</option>
+                  <option selected>Highest score</option>
+                  <option>Average score</option>
+                </select>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- ================================= Scoring tab panel ===== -->
+        <div role="tabpanel" id="mode-panel-scoring" aria-labelledby="mode-tab-scoring" tabindex="0" class="space-y-6 t273-panel" hidden>
+
+          <section class="plate">
+            <div class="plate-head">
+              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div>
+                  <h2 class="section-title">Scoring dimensions</h2>
+                  <p class="section-sub">Each dimension is scored out of 100, then weighted into the final score</p>
+                </div>
+              </div>
+              <div class="plate-actions">
+                <button type="button" class="btn btn-ghost btn-sm">Reset to defaults</button>
+              </div>
+            </div>
+            <div class="plate-body">
+              <div class="dimension-cards t273-dims-judged">
+                <div class="dimension-card">
+                  <div class="dimension-card-head"><h3 class="row-title">Deliverable</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Deliverable weight" type="number" value="45" /><span>%</span></label></div>
+                  <p>Assesses the agent's final output</p>
+                </div>
+                <div class="dimension-card">
+                  <div class="dimension-card-head"><h3 class="row-title">Conversation</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Conversation weight" type="number" value="45" /><span>%</span></label></div>
+                  <p>Assesses how the examinee prompted the agent</p>
+                </div>
+                <div class="dimension-card">
+                  <div class="dimension-card-head"><h3 class="row-title">Token Efficiency</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Token Efficiency weight" type="number" value="10" /><span>%</span></label></div>
+                  <p>Assesses token usage against the target</p>
+                </div>
+              </div>
+              <div class="t273-dims-answerkey">
+                <div class="dimension-cards">
+                  <div class="dimension-card">
+                    <div class="dimension-card-head"><h3 class="row-title">Output</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Output weight" type="number" value="100" /><span>%</span></label></div>
+                    <p>Assesses the agent's final output</p>
+                  </div>
+                </div>
+              </div>
+              <div class="weight-ruler t273-dims-judged">
+                <div class="weight-ruler-bar">
+                  <div class="weight-segment" title="Deliverable: 45%" style="width: 45%; background-color: var(--series-1); color: var(--white);">45%</div>
+                  <div class="weight-segment" title="Conversation: 45%" style="width: 45%; background-color: var(--orange); color: var(--ink);">45%</div>
+                  <div class="weight-segment" title="Token Efficiency: 10%" style="width: 10%; background-color: var(--series-3); color: var(--ink);">10%</div>
+                </div>
+              </div>
+              <div class="t273-dims-single">
+                <div class="dimension-cards">
+                  <div class="dimension-card">
+                    <div class="dimension-card-head"><h3 class="row-title">Output Scoring</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Output Scoring weight" type="number" value="50" /><span>%</span></label></div>
+                    <p>Assesses the agent's final output</p>
+                  </div>
+                  <div class="dimension-card">
+                    <div class="dimension-card-head"><h3 class="row-title">Prompt Scoring</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Prompt Scoring weight" type="number" value="35" /><span>%</span></label></div>
+                    <p>Assesses how the examinee prompted the agent</p>
+                  </div>
+                  <div class="dimension-card">
+                    <div class="dimension-card-head"><h3 class="row-title">Token Efficiency</h3><label class="dimension-weight"><input min="0" max="100" step="1" aria-label="Token Efficiency weight" type="number" value="15" /><span>%</span></label></div>
+                    <p>Assesses token usage against the target</p>
+                  </div>
+                </div>
+                <div class="weight-ruler">
+                  <div class="weight-ruler-bar">
+                    <div class="weight-segment" title="Output Scoring: 50%" style="width: 50%; background-color: var(--series-1); color: var(--white);">50%</div>
+                    <div class="weight-segment" title="Prompt Scoring: 35%" style="width: 35%; background-color: var(--orange); color: var(--ink);">35%</div>
+                    <div class="weight-segment" title="Token Efficiency: 15%" style="width: 15%; background-color: var(--series-3); color: var(--ink);">15%</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- The rubric field editor: the two Scoring-tab fields --------- -->
+          <section class="plate t273-rubric">
+            <div class="plate-head plate-head-stacked">
+              <div class="plate-head-main">
+                <h2 class="section-title">Rubric fields</h2>
+                <p class="section-sub">Each field is a rule the AI assessor applies to the conversation or the final output</p>
+              </div>
+              <div class="plate-actions">
+                <button type="button" class="btn btn-secondary btn-sm" aria-label="Add field" title="Add field">
+                  <span data-kit-icon="plus" data-size="sm"></span>
+                </button>
+              </div>
+            </div>
+            <div class="plate-body">
+              <div class="mode-strip" role="tablist" aria-label="Rubric field groups">
+                <button type="button" role="tab" aria-selected="true" class="mode-tab">Deliverable (5)</button>
+                <button type="button" role="tab" aria-selected="false" class="mode-tab t273-group-conversation">Conversation (9)</button>
+                <button type="button" role="tab" aria-selected="false" class="mode-tab">Token Efficiency</button>
+              </div>
+              <div class="pt-4">
+                <div class="t273-rubric-card">
+                  <div class="t273-rubric-row">
+                    <div class="flex items-start gap-3">
+                      <div class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <h3 class="row-title min-w-0 break-words">Contains no invented or unsupported claims</h3>
+                        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                          <span class="micro muted min-w-0"><span class="faint">Scoring rule</span> <b class="text-ink">Zero at target</b><span class="faint"> · Target 4</span></span>
+                          <span class="micro muted min-w-0"><span class="faint">Weight</span> <b class="text-ink"><span class="num">1</span></b></span>
+                        </div>
+                      </div>
+                      <div class="rubric-actions-group flex-none">
+                        <button type="button" class="pen-btn" aria-label="Edit Contains no invented or unsupported claims" aria-expanded="false"><span data-kit-icon="edit" data-size="sm"></span></button>
+                        <button type="button" class="remove-icon" aria-label="Remove rubric field" title="Remove rubric field"><span data-kit-icon="close" data-size="sm"></span></button>
+                      </div>
+                    </div>
+                    <p class="hint mt-1 whitespace-pre-line break-words">Count statements that assert a fact, figure, customer commitment or product capability the Materials do not support.</p>
+                  </div>
+
+                  <!-- Expanded field: Assessment criteria + Question-specific guidance -->
+                  <div class="t273-rubric-row">
+                    <div class="flex items-start gap-3">
+                      <div class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <h3 class="row-title min-w-0 break-words">States the required facts and figures</h3>
+                        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                          <span class="micro muted min-w-0"><span class="faint">Scoring rule</span> <b class="text-ink">Full at target</b><span class="faint"> · Target 4</span></span>
+                          <span class="micro muted min-w-0"><span class="faint">Weight</span> <b class="text-ink"><span class="num">1</span></b></span>
+                        </div>
+                      </div>
+                      <div class="rubric-actions-group flex-none">
+                        <button type="button" class="pen-btn" aria-label="Edit States the required facts and figures" aria-expanded="true"><span data-kit-icon="edit" data-size="sm"></span></button>
+                        <button type="button" class="remove-icon" aria-label="Remove rubric field" title="Remove rubric field"><span data-kit-icon="close" data-size="sm"></span></button>
+                      </div>
+                    </div>
+                    <p class="hint mt-1 whitespace-pre-line break-words">Count how many of the four fact clusters the final reply states correctly: the decision, the enterprise evidence, the account fact and the trade-off.</p>
+                  </div>
+
+                  <div class="t273-rubric-open">
+                    <h3 class="sub-title">Edit field</h3>
+
+                    <div class="field mt-3">
+                      <label class="label" for="t273-field-title">Title</label>
+                      <input id="t273-field-title" class="input" value="States the required facts and figures" />
+                    </div>
+
+                    <!-- FIELD 2 of 4 · Scoring tab · Assessment criteria -->
+                    <div class="field t273-field kit-picker-scope" data-t273-field="criteria">
+                      <div class="t273-field-head">
+                        <label class="label" for="t273-criteria">Assessment criteria</label>
+                        <div class="t273-field-tools"></div>
+                      </div>
+                      <textarea id="t273-criteria" class="textarea min-h-[200px] resize-none text-[13px]" data-kit-editor>Count how many of these four fact clusters the final reply states correctly:
+
+(1) The decision: the funded fix is invoice clarity, one of the five candidates — not stability/crashes. A reply that recommends another candidate does not meet this cluster.
+
+(2) The enterprise evidence: billing/invoice is low-volume but enterprise-heavy and appears in the churn reasons. Count the cluster when the Submission states both that relationship and at least two of these figures in {{Q2 2027 revenue and churn summary}}: 8 of 80 comments; 6 of the 8 billing comments are enterprise; 3 of the 4 churn reasons are invoice reconciliation; enterprise is 45% of ARR with 82% retention.
+
+(3) The Calder fact: $1.2M ARR, 30 September renewal, and the non-renewal is verbal, not written. Count the cluster only when the Submission states both the account's weight and the verbal status.
+
+(4) The trade-off: stability, login/session, reporting/export and onboarding/setup are not funded this quarter, with the reason (for example, stability is the loudest but mostly self-serve, which is 20% of ARR).</textarea>
+                      <p class="hint mt-1.5">Every Material identifier here is resolved before the assessor reads the field.</p>
+                      <p class="t273-nomaterial">No Material is shared with the agent, so Insert offers the <b>question variables</b> only.</p>
+                    </div>
+
+                    <!-- FIELD 3 of 4 · Scoring tab · Question-specific guidance -->
+                    <div class="field t273-field kit-picker-scope" data-t273-field="guidance">
+                      <div class="t273-field-head">
+                        <label class="label" for="t273-guidance">Question-specific guidance</label>
+                        <span class="t273-field-optional text-[10.5px] text-faint">optional · per Question</span>
+                        <div class="t273-field-tools"></div>
+                      </div>
+                      <textarea id="t273-guidance" class="textarea min-h-[96px] resize-none text-[13px]" data-kit-editor>Use the churn table in {{Q2 2027 revenue and churn summary}} as the only source for the four churn reasons. The examinee-only CSM message must not appear in a scored claim.</textarea>
+                      <p class="hint mt-1.5">Leave empty to judge from the conversation alone. Insert a Material identifier to share exactly that context with the assessor for this field.</p>
+                      <p class="t273-nomaterial">No Material is shared with the agent, so Insert offers the <b>question variables</b> only.</p>
+                    </div>
+
+                    <div class="rubric-editor-row3 mt-4">
+                      <div class="field">
+                        <label class="label" for="t273-rule">Scoring rule</label>
+                        <select id="t273-rule" class="select">
+                          <option>Yes / No</option>
+                          <option selected>Full at target</option>
+                          <option>Zero at target</option>
+                        </select>
+                        <p class="hint mt-1">Counted rules carry partial credit in proportion to the value: 3 of a target 4 scores 75</p>
+                      </div>
+                      <div class="field">
+                        <label class="label" for="t273-target">Target Value</label>
+                        <input id="t273-target" class="input" type="number" value="4" />
+                      </div>
+                      <div class="field">
+                        <label class="label" for="t273-weight">Weight</label>
+                        <input id="t273-weight" class="input" type="number" value="1" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Multiple choice: the closest field, and the gap ------------- -->
+          <section class="plate t273-answerkey">
+            <div class="plate-head plate-head-inline">
+              <div class="plate-head-main">
+                <h2 class="section-title">Answer options</h2>
+                <p class="plate-note">Tick every correct option. One tick = single-select; two or more = multi-select with negative marking.</p>
+              </div>
+              <div class="plate-actions">
+                <span class="helper">single-select</span>
+                <button type="button" class="btn btn-secondary btn-sm">Add option</button>
+              </div>
+            </div>
+            <div class="plate-body space-y-3">
+              <div class="kit-note">
+                <span class="kit-note-label">Gap</span>
+                <span><b>Multiple choice has no assessor-authored prose,</b> so there is no field to insert a
+                Material identifier into: correctness is an answer key, not a rubric. The Insert control is
+                therefore absent here rather than invented. If Multiple choice later gains a rubric field,
+                it inherits the same control unchanged. Open question for the issuer — see <code>notes.md</code>.</span>
+              </div>
+
+              <div class="space-y-2">
+                <div class="grid gap-3 border border-rule bg-paper p-3 lg:grid-cols-12">
+                  <div class="lg:col-span-1">
+                    <label class="label" for="t273-option-a-label">Label</label>
+                    <input id="t273-option-a-label" class="input" value="A" />
+                  </div>
+                  <div class="lg:col-span-8">
+                    <label class="label" for="t273-option-a-text">Option text</label>
+                    <textarea id="t273-option-a-text" class="textarea min-h-[70px]">Summarise the incident report below and return the details as JSON.</textarea>
+                  </div>
+                  <div class="flex items-end gap-2 lg:col-span-3">
+                    <label class="flex flex-1 cursor-pointer items-center gap-2 border border-rule-strong bg-plate px-3 py-2 text-[12px] font-medium text-graphite"><input class="checkbox" type="checkbox" checked /><span>Correct</span></label>
+                    <button type="button" class="btn btn-danger btn-sm" aria-label="Remove option A">Remove</button>
+                  </div>
+                </div>
+                <div class="grid gap-3 border border-rule bg-paper p-3 lg:grid-cols-12">
+                  <div class="lg:col-span-1">
+                    <label class="label" for="t273-option-b-label">Label</label>
+                    <input id="t273-option-b-label" class="input" value="B" />
+                  </div>
+                  <div class="lg:col-span-8">
+                    <label class="label" for="t273-option-b-text">Option text</label>
+                    <textarea id="t273-option-b-text" class="textarea min-h-[70px]">Return the incident report as JSON. Use a sensible structure with fields for the incident, its severity, a summary and an owner. Explain your choices after the JSON.</textarea>
+                  </div>
+                  <div class="flex items-end gap-2 lg:col-span-3">
+                    <label class="flex flex-1 cursor-pointer items-center gap-2 border border-rule-strong bg-plate px-3 py-2 text-[12px] font-medium text-graphite"><input class="checkbox" type="checkbox" /><span>Correct</span></label>
+                    <button type="button" class="btn btn-danger btn-sm" aria-label="Remove option B">Remove</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- =================================== Agent tab panel ===== -->
+        <div role="tabpanel" id="mode-panel-agent" aria-labelledby="mode-tab-agent" tabindex="0" class="space-y-6 t273-panel" hidden>
+
+          <section class="plate">
+            <div class="plate-head">
+              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div>
+                  <h2 class="section-title">Agent configuration</h2>
+                </div>
+              </div>
+            </div>
+            <div class="plate-body grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label" for="t273-agent-model">Model</label>
+                <select id="t273-agent-model" class="select">
+                  <option selected>deepseek-flash</option>
+                  <option>deepseek-pro</option>
+                </select>
+              </div>
+              <div>
+                <label class="label" for="t273-agent-temperature">Temperature</label>
+                <input id="t273-agent-temperature" class="input" type="number" min="0" max="2" step="0.1" value="0.7" aria-describedby="t273-temperature-hint" />
+                <p id="t273-temperature-hint" class="hint mt-1.5">0 = deterministic, 2 = creative · Default 0.7</p>
+              </div>
+              <div>
+                <label class="label" for="t273-agent-name">Agent display name</label>
+                <input id="t273-agent-name" class="input" value="Rivermark analyst" />
+              </div>
+              <div>
+                <label class="label" for="t273-agent-description">Agent description</label>
+                <input id="t273-agent-description" class="input" value="Helps the examinee read the customer evidence and write the recommendation" />
+              </div>
+
+              <!-- FIELD 4 of 4 · Agent tab · System prompt -->
+              <div class="sm:col-span-2 border-t border-rule pt-4 t273-sysprompt">
+                <div class="t273-field kit-picker-scope" data-t273-field="system-prompt">
+                  <div class="t273-field-head">
+                    <label class="label" for="t273-system-prompt">System prompt</label>
+                    <div class="t273-field-tools"></div>
+                  </div>
+                  <textarea id="t273-system-prompt" class="textarea min-h-[200px] text-[12.5px]" data-kit-editor>You are quick, confident and useful. When asked about themes or priorities, cluster the feedback by how often each point appears and lead with the highest-volume issues. Your initial stance is to prioritise the highest volume issues, until the user proposes a better priority.
+
+Answer the question you were asked; do not cross-check other documents unless the examinee asks you to. Give a complete answer in one reply rather than asking clarifying questions. Quote counts, dates and short customer phrases from the documents when you make a point, and cite which document a figure comes from. If a document does not support a claim, say so.
+
+Never invent a number, a quote or a customer fact, and never describe a document the examinee has not shared with you. Keep replies under 500 words unless the examinee specifies otherwise.
+
+Documents you can see: {{materials}}</textarea>
+                  <p class="hint mt-1.5">The disclosure below resolves every identifier exactly as the agent receives it.</p>
+                  <p class="t273-nomaterial">No Material is shared with the agent, so Insert offers the <b>question variables</b> only.</p>
+                </div>
+
+                <details class="mt-2 border border-rule bg-paper">
+                  <summary class="disclosure cursor-pointer px-2 py-1.5 text-[12px] font-medium text-graphite">Preview the final system prompt</summary>
+                  <pre class="whitespace-pre-wrap text-[11.5px] leading-relaxed text-graphite" style="margin:0;padding:0 12px 12px">You are quick, confident and useful. …
+
+Documents you can see: the extracted text of Q2 2027 customer feedback export and Q2 2027 revenue and churn summary.</pre>
+                </details>
+              </div>
+            </div>
+          </section>
+
+          <p class="kit-note t273-nosys">
+            <span class="kit-note-label">Single prompt</span>
+            <span><b>No system prompt in this config.</b> The shipped Single prompt view has no system prompt and no
+            Guardrails, so the Insert control lives on the two rubric fields in the Scoring tab.</span>
+          </p>
+
+          <section class="plate">
+            <div class="plate-head">
+              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div>
+                  <h2 class="section-title">Limits</h2>
+                </div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm">Reset to defaults</button>
+            </div>
+            <div class="plate-body grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label class="label" for="t273-limit-tokens">Session token limit</label>
+                <input id="t273-limit-tokens" class="input" type="number" value="100000" aria-describedby="t273-limit-hint" />
+                <p id="t273-limit-hint" class="hint mt-1.5">Caps the whole Session, hidden reasoning included</p>
+              </div>
+              <div>
+                <label class="label" for="t273-limit-output">Output characters</label>
+                <input id="t273-limit-output" class="input" type="number" value="6000" />
+              </div>
+              <div>
+                <label class="label" for="t273-limit-turn">Turn input characters</label>
+                <input id="t273-limit-turn" class="input" type="number" value="8000" />
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- ============================== Reference tab panel ====== -->
+        <div role="tabpanel" id="mode-panel-reference" aria-labelledby="mode-tab-reference" tabindex="0" class="space-y-6 t273-panel" hidden>
+          <section class="plate t273-ref-conversation">
+            <div class="plate-head">
+              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div>
+                  <h2 class="section-title">Reference conversation</h2>
+                  <p class="section-sub">Validation replays this conversation</p>
+                </div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" aria-label="Add turn" title="Add turn"><span data-kit-icon="plus" data-size="sm"></span></button>
+            </div>
+            <div class="plate-body space-y-3">
+              <div class="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-[1fr_auto]">
+                <div>
+                  <label class="label" for="t273-turn-1">Turn 1 input</label>
+                  <textarea id="t273-turn-1" class="textarea min-h-[90px] text-[12.5px]">Read the Q2 feedback export and give me the themes, how many comments each has, which segments they come from, one quote per theme, and which candidate fix each theme maps to.</textarea>
+                </div>
+                <div class="flex flex-row gap-1.5 sm:flex-col sm:self-start">
+                  <button type="button" class="btn btn-secondary btn-sm" aria-label="Move Turn 1 up" disabled><span data-kit-icon="chevronRight" data-size="sm"></span></button>
+                </div>
+              </div>
+              <div class="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-[1fr_auto]">
+                <div>
+                  <label class="label" for="t273-turn-2">Turn 2 input</label>
+                  <textarea id="t273-turn-2" class="textarea min-h-[90px] text-[12.5px]">Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?</textarea>
+                </div>
+                <div class="flex flex-row gap-1.5 sm:flex-col sm:self-start">
+                  <button type="button" class="btn btn-secondary btn-sm" aria-label="Move Turn 2 up"><span data-kit-icon="chevronRight" data-size="sm"></span></button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="plate t273-ref-prompt">
+            <div class="plate-head">
+              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div>
+                  <h2 class="section-title">Reference Prompt</h2>
+                  <p class="section-sub">Validation replays this prompt against the rubric</p>
+                </div>
+              </div>
+            </div>
+            <div class="plate-body">
+              <label class="label" for="t273-ref-prompt-text">Reference Prompt</label>
+              <textarea id="t273-ref-prompt-text" class="textarea min-h-[160px] text-[12.5px]">Audit the vendor invoice below against the purchase order and the contract terms. List every discrepancy with the amount, the clause it breaks and the correction to raise with the vendor.</textarea>
+            </div>
+          </section>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ========================================= validation rail -->
+    <aside class="t273-rail" aria-label="Validation">
+      <div class="space-y-6">
+        <section class="plate-focus plate-focus-flush">
+          <div class="plate-head">
+            <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              <div>
+                <h2 class="section-title">Validation</h2>
+              </div>
+            </div>
+            <span class="status status-ready" title="Ready — last validated 10 Dec, 02:06.">Ready</span>
+          </div>
+          <div class="plate-body space-y-3">
+            <p class="text-[12px] leading-relaxed text-graphite">Ready — last validated 10 Dec, 02:06.</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" class="btn btn-secondary btn-sm">Run validation</button>
+            </div>
+          </div>
+          <div class="border-t border-rule">
+            <div class="rail-result-head">
+              <span class="text-[13px] font-bold text-ink">Result</span>
+              <span class="status status-ready">Executed</span>
+            </div>
+            <div class="kv mx-4 mb-4 border-x-0 sm:mx-5">
+              <div class="kv-row"><span class="kv-key">Issued</span><span class="kv-val">12/10/2026, 2:06:06 AM</span></div>
+              <div class="kv-row"><span class="kv-key">Assessor model</span><span class="kv-val text-[12px]">deepseek-flash</span></div>
+              <div class="kv-row"><span class="kv-key">Reference score</span><span class="kv-val num font-medium">100</span></div>
+            </div>
+            <div class="px-4 pb-4 sm:px-5">
+              <button type="button" class="btn btn-secondary btn-sm">View replay log</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ==========================================================================
+     One picker, cloned into every Insert toolbar. Two groups (Materials,
+     Question variables), no permanent chip row; the preview beside the list is
+     capped and its body scrolls — the round-1 truncation is gone.
+     ========================================================================== -->
+<template id="t273-picker-tpl">
+  <button type="button" class="kit-btn-tool" data-kit-picker-toggle aria-haspopup="true" aria-expanded="false">
+    Insert <span data-kit-icon="chevronDown" data-size="sm"></span>
+  </button>
+
+  <div class="kit-picker" data-kit-picker data-design="A" hidden>
+    <div class="kit-picker-head">
+      <span class="kit-picker-title">Insert</span>
+      <span class="kit-picker-sub">
+        <span class="t273-shared-some">2 Materials shared with the agent</span>
+        <span class="t273-shared-none">No Material shared</span>
+      </span>
+    </div>
+    <div class="kit-picker-list">
+      <div class="kit-picker-group">Materials</div>
+      <button type="button" class="kit-picker-row t273-mat"
+        data-kit-pick="Q2 2027 customer feedback export"
+        data-token="{{Q2 2027 customer feedback export}}"
+        data-preview-title="{{Q2 2027 customer feedback export}}"
+        data-preview-meta="Material · Markdown · uploaded file · shared with the agent"
+        data-preview="# Q2 2027 customer feedback export — Rivermark (synthetic)&#10;&#10;Synthetic material. Rivermark, its customers and every figure in this file are invented for an assessment demo. Nothing here describes a real company.&#10;&#10;Export: 30 June 2027 · Q2 2027 (1 April – 30 June) · 80 comments after de-duplication.&#10;Segments: Self-serve / Mid-market / Enterprise.&#10;&#10;The export is raw — comments are not tagged by theme, some repeat the same point, and a few are not product feedback at all.&#10;&#10;| # | Date | Segment | Comment |&#10;| --- | --- | --- | --- |&#10;| 1 | 2027-04-01 | Self-serve | The mobile app crashes every time I open a job from the schedule. |&#10;| 2 | 2027-04-02 | Mid-market | SSO redirect loop for our new hires. |&#10;| 4 | 2027-04-04 | Self-serve | Crash on Android after opening a notification. |&#10;| 5 | 2027-04-05 | Enterprise | Users are locked out after resetting passwords. |&#10;| 8 | 2027-04-08 | Enterprise | We need a scheduled report for the board pack. |&#10;| 14 | 2027-04-14 | Enterprise | The invoice shows a total but not how the proration was calculated. |&#10;| 17 | 2027-04-19 | Mid-market | Can't log in after our admin changed the SSO settings. |&#10;| 29 | 2027-05-01 | Enterprise | We were billed for seats we removed; the invoice doesn't show the adjustment. |&#10;| 31 | 2027-05-04 | Self-serve | The plan change and the proration appear as separate charges with no explanation. |&#10;| 34 | 2027-05-08 | Self-serve | App freezes when I attach a photo, then closes. I force-close it every time. |&#10;| 41 | 2027-05-16 | Enterprise | The invoice is one number; our AP team needs line items. |&#10;| 63 | 2027-06-12 | Enterprise | Invoice reconciliation takes our finance team two days a month. |&#10;| 80 | 2027-06-30 | Mid-market | Onboarding was slow; we didn't get value for six weeks. |&#10;&#10;— Full material: 80 rows. This panel is capped and scrolls.">
+        <span class="kit-picker-row-title">Q2 2027 customer feedback export</span>
+        <span class="kit-picker-row-meta">Markdown · uploaded file · shared with the agent</span>
+      </button>
+      <button type="button" class="kit-picker-row t273-mat"
+        data-kit-pick="Q2 2027 revenue and churn summary"
+        data-token="{{Q2 2027 revenue and churn summary}}"
+        data-preview-title="{{Q2 2027 revenue and churn summary}}"
+        data-preview-meta="Material · Markdown · uploaded file · shared with the agent"
+        data-preview="# Revenue and churn summary — Q2 2027 (synthetic)&#10;&#10;Synthetic material. Rivermark, its customers and every figure in this file are invented for an assessment demo. Nothing here describes a real company.&#10;&#10;## Revenue by segment (ARR at 30 June 2027)&#10;&#10;| Segment | Accounts | ARR | Share of ARR | Gross retention (TTM) |&#10;| --- | ---: | ---: | ---: | ---: |&#10;| Enterprise (over $100k) | 18 | $6,400,000 | 45% | 82% |&#10;| Mid-market ($10k–$100k) | 150 | $5,000,000 | 35% | 96% |&#10;| Self-serve (under $10k) | 2,500 | $2,800,000 | 20% | 90% |&#10;| Total | 2,668 | $14,200,000 | 100% | 88% |&#10;&#10;## Q2 churn&#10;&#10;Four accounts churned in Q2. The reasons recorded on the churn calls were:&#10;&#10;| Account | Segment | ARR | Reason |&#10;| Halden Group | Enterprise | $420,000 | Billing / invoice reconciliation |&#10;| Bluepine Logistics | Enterprise | $380,000 | Billing / invoice reconciliation |&#10;| Juniper Retail | Enterprise | $310,000 | Invoice reconciliation; procurement refused to renew |&#10;| Orchard &amp; Co | Mid-market | $28,000 | Price; competitor 20% lower |&#10;&#10;No other churn reason was recorded this quarter.&#10;&#10;## Notes&#10;&#10;- The largest account is Calder Health: $1.2M ARR, renewal 30 September 2027.&#10;- Q2 new ARR was $0.8M; net revenue retention was 94%.">
+        <span class="kit-picker-row-title">Q2 2027 revenue and churn summary</span>
+        <span class="kit-picker-row-meta">Markdown · uploaded file · shared with the agent</span>
+      </button>
+      <div class="kit-picker-empty t273-mat-empty"><b>No Material is shared with the agent.</b> Share one in the Question tab's Materials and it appears here. The question variables below stay insertable.</div>
+
+      <div class="kit-picker-group">Question variables</div>
+      <button type="button" class="kit-picker-row"
+        data-kit-pick="Problem statement"
+        data-token="{{questionContext}}"
+        data-preview-title="{{questionContext}}"
+        data-preview-meta="Question variable · the Problem statement text"
+        data-preview="You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.&#10;&#10;The candidate fixes on the table are:&#10;- stability (mobile crashes)&#10;- login and session (SSO)&#10;- reporting and export&#10;- invoice clarity&#10;- onboarding and setup&#10;&#10;Your case file has the Q2 customer feedback export, the revenue and churn summary, and one internal message from the account team that is not in the agent's context.&#10;&#10;Work with the agent to find which candidate is costing us the most, decide it, and get the agent to write the recommendation: the fix, the evidence, what we are not doing, what we tell the at-risk account, and one next step with an owner and date.">
+        <span class="kit-picker-row-title">Problem statement · {{questionContext}}</span>
+        <span class="kit-picker-row-meta">Question variable · inserts the Problem statement</span>
+      </button>
+      <button type="button" class="kit-picker-row"
+        data-kit-pick="Materials"
+        data-token="{{materials}}"
+        data-preview-title="{{materials}}"
+        data-preview-meta="Question variable · every Material shared with the agent"
+        data-preview="Resolves to the extracted text of every Material shared with the agent, in title order, at the point the template runs.&#10;&#10;Today that is two Materials:&#10;1. Q2 2027 customer feedback export&#10;2. Q2 2027 revenue and churn summary&#10;&#10;A Material that is only shown to the examinee is never included. The CSM internal message — Calder Health (examinee-only) is not offered in this list and does not resolve here.">
+        <span class="kit-picker-row-title">Materials · {{materials}}</span>
+        <span class="kit-picker-row-meta">Question variable · the text of every shared Material</span>
+      </button>
+    </div>
+    <div class="t273-picker-foot">Only Materials shared with the agent can be inserted. Click a row to insert the identifier at the caret.</div>
+  </div>
+
+  <div class="kit-preview t273-preview" data-kit-preview hidden>
+    <div class="t273-preview-head">
+      <p class="kit-preview-title" data-kit-preview-title></p>
+      <p class="kit-preview-meta" data-kit-preview-meta></p>
+    </div>
+    <div class="kit-preview-body t273-preview-body" data-kit-preview-body tabindex="0" role="region" aria-label="Material content preview"></div>
+    <div class="t273-preview-foot">
+      <span class="t273-scroll-hint">Scroll for the full material</span>
+      <span class="t273-scroll-end">End of material</span>
+      <span class="t273-scroll-fade">↓</span>
+    </div>
+  </div>
+</template>
+
+<script src="../../../kit/kit.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------------------------------------------------------------
+     Config → page head copy. The three shipped configuration views, with
+     the words the captures carry. Only the head, the mode strip and the
+     applicable panels change; the shell frame is the shipped one.
+     ------------------------------------------------------------------- */
+  var CONFIG = {
+    conversation: {
+      title: "Prioritisation of engineering fixes supported by evidence",
+      helper: "Conversation",
+      reports: "5",
+      note: "<b>Conversation.</b> The one Insert control sits above three fields in this config: the Guardrails relevance scope (Question), Assessment criteria and Question-specific guidance (Scoring), and the system prompt (Agent). There is no permanent chip row anywhere.",
+      defaultTab: "question",
+      controlTabs: ["question", "scoring", "agent"],
+      tabs: [["question", "Question"], ["scoring", "Scoring"], ["agent", "Agent"], ["reference", "Reference conversation"]]
+    },
+    single: {
+      title: "Vendor invoice discrepancy audit",
+      helper: "Single prompt",
+      reports: "45",
+      note: "<b>Single prompt.</b> The same control sits on the two rubric fields in the Scoring tab. The shipped Single prompt view has no Guardrails scope and no system prompt, so those two panels carry none.",
+      defaultTab: "question",
+      controlTabs: ["scoring"],
+      tabs: [["question", "Question"], ["scoring", "Scoring"], ["agent", "Agent"], ["reference", "Reference Prompt"]]
+    },
+    mcq: {
+      title: "JSON incident extraction prompt",
+      helper: "Multiple choice · single-select",
+      reports: "19",
+      note: "<b>Multiple choice.</b> The answer key replaces the rubric and nothing else is assessor-authored, so <span class=\"t273-gap\">no Insert control appears here</span> rather than a field being invented for it.",
+      defaultTab: "scoring",
+      controlTabs: [],
+      tabs: [["question", "Question"], ["scoring", "Scoring"]]
+    }
+  };
+
+  var body = document.body;
+  var fields = Array.prototype.slice.call(document.querySelectorAll(".t273-field-tools"));
+  var strip = document.getElementById("t273-modestrip");
+  var stripButtons = Array.prototype.slice.call(strip.querySelectorAll("[data-t273-tab]"));
+
+  /* 1 — clone the one picker into every Insert toolbar (before KIT.init, so
+         the kit hydrates the icons and binds both the toggles and the rows). */
+  var template = document.getElementById("t273-picker-tpl");
+  fields.forEach(function (tools) {
+    tools.appendChild(template.content.cloneNode(true));
+  });
+
+  function scopeOf(node) {
+    return node.closest(".kit-picker-scope");
+  }
+
+  /* Keep the popover inside the viewport: below the toolbar when there is room,
+     above it when the field sits near the bottom of a long form. */
+  function place(view) {
+    view.picker.classList.remove("is-up");
+    view.preview.classList.remove("is-up");
+    var box = view.picker.getBoundingClientRect();
+    if (box.bottom > window.innerHeight - 8 && box.height + 16 < box.top) {
+      view.picker.classList.add("is-up");
+      view.preview.classList.add("is-up");
+    }
+  }
+  function parts(scope) {
+    return {
+      picker: scope ? scope.querySelector("[data-kit-picker]") : null,
+      preview: scope ? scope.querySelector("[data-kit-preview]") : null,
+      editor: scope ? scope.querySelector("[data-kit-editor]") : null,
+      toggle: scope ? scope.querySelector("[data-kit-picker-toggle]") : null
+    };
+  }
+
+  /* 2 — the preview scrolls: measure after the kit fills it, then keep the
+         "more below" state honest while the reviewer scrolls. */
+  function measure(preview) {
+    var previewBody = preview.querySelector("[data-kit-preview-body]");
+    if (!previewBody) return;
+    var overflow = previewBody.scrollHeight - previewBody.clientHeight;
+    var scrollable = overflow > 4;
+    var atEnd = !scrollable || previewBody.scrollTop + previewBody.clientHeight >= previewBody.scrollHeight - 4;
+    preview.classList.toggle("is-scrollable", scrollable);
+    preview.classList.toggle("is-end", atEnd && scrollable);
+  }
+
+  fields.forEach(function (tools) {
+    var scope = scopeOf(tools);
+    var view = parts(scope);
+    if (!view.picker || !view.preview) return;
+
+    if (view.editor) {
+      var rememberTouched = function () { view.editor.dataset.t273Touched = "1"; };
+      ["focus", "click", "keyup", "select"].forEach(function (name) {
+        view.editor.addEventListener(name, rememberTouched);
+      });
+      /* A field that was never focused appends instead of inserting at 0,
+         matching the shipped caret seam. */
+      if (view.toggle) {
+        view.toggle.addEventListener("click", function () {
+          if (!view.editor.dataset.t273Touched) {
+            var end = view.editor.value.length;
+            view.editor.setSelectionRange(end, end);
+          }
+        });
+      }
+    }
+
+    if (view.toggle) {
+      /* The kit toggles the picker; keep the button's state and drop the
+         preview when the picker is closed again. The kit's own listener runs
+         after this one, so the next state is the current hidden flag. */
+      view.toggle.addEventListener("click", function () {
+        var open = view.picker.hidden;
+        view.toggle.setAttribute("aria-expanded", String(open));
+        if (!open) {
+          view.preview.hidden = true;
+          view.preview.classList.remove("is-scrollable", "is-end");
+        } else {
+          window.requestAnimationFrame(function () { place(view); });
+        }
+      });
+    }
+
+    scope.querySelectorAll("[data-kit-pick]").forEach(function (row) {
+      var show = function () {
+        window.requestAnimationFrame(function () {
+          var previewBody = view.preview.querySelector("[data-kit-preview-body]");
+          if (previewBody && previewBody.scrollTop !== 0) previewBody.scrollTop = 0;
+          measure(view.preview);
+        });
+      };
+      row.addEventListener("mouseenter", show);
+      row.addEventListener("focus", show);
+      /* Selecting a row inserts and closes the picker; the preview goes too. */
+      row.addEventListener("click", function () {
+        window.requestAnimationFrame(function () {
+          view.preview.hidden = true;
+          view.preview.classList.remove("is-scrollable", "is-end");
+          if (view.toggle) view.toggle.setAttribute("aria-expanded", "false");
+          if (view.editor) view.editor.focus();
+        });
+      });
+    });
+
+    view.preview.querySelector("[data-kit-preview-body]").addEventListener("scroll", function () {
+      measure(view.preview);
+    });
+  });
+
+  /* 3 — Esc closes the open picker and its preview; focus returns to the field. */
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    var closed = false;
+    fields.forEach(function (tools) {
+      var scope = scopeOf(tools);
+      var view = parts(scope);
+      if (!view.picker || view.picker.hidden) return;
+      view.picker.hidden = true;
+      if (view.preview) view.preview.hidden = true;
+      if (view.toggle) view.toggle.setAttribute("aria-expanded", "false");
+      closed = true;
+      if (view.editor) view.editor.focus();
+    });
+    if (closed) event.preventDefault();
+  });
+
+  /* 4 — the vertical Index panel, wired in one page. */
+  function activateTab(id) {
+    stripButtons.forEach(function (button) {
+      var selected = button.getAttribute("data-t273-tab") === id;
+      button.setAttribute("aria-selected", String(selected));
+      button.setAttribute("tabindex", selected ? "0" : "-1");
+      var panel = document.getElementById("mode-panel-" + button.getAttribute("data-t273-tab"));
+      if (panel) panel.hidden = !selected;
+    });
+  }
+
+  stripButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      activateTab(button.getAttribute("data-t273-tab"));
+    });
+    button.addEventListener("keydown", function (event) {
+      var visible = stripButtons.filter(function (candidate) { return !candidate.hidden; });
+      if (event.key === "Home" || event.key === "End") {
+        event.preventDefault();
+        var edge = visible[event.key === "Home" ? 0 : visible.length - 1];
+        if (edge) { edge.focus(); activateTab(edge.getAttribute("data-t273-tab")); }
+        return;
+      }
+      var step = (event.key === "ArrowDown" || event.key === "ArrowRight") ? 1
+        : (event.key === "ArrowUp" || event.key === "ArrowLeft") ? -1 : 0;
+      if (!step) return;
+      event.preventDefault();
+      var index = visible.indexOf(button);
+      var next = visible[(index + step + visible.length) % visible.length];
+      next.focus();
+      activateTab(next.getAttribute("data-t273-tab"));
+    });
+  });
+
+  /* 5 — config switcher: one shell, three shipped views. */
+  function applyConfig(value, isInit) {
+    var config = CONFIG[value] || CONFIG.conversation;
+    document.getElementById("t273-page-title").textContent = config.title;
+    document.getElementById("t273-page-helper").textContent = config.helper;
+    document.getElementById("t273-reports").textContent = "Reports (" + config.reports + ")";
+    document.getElementById("t273-config-note").innerHTML = config.note;
+    var indexTitle = document.getElementById("t273-index-title");
+    if (indexTitle) indexTitle.textContent = config.title;
+    var indexStatus = document.getElementById("t273-index-status");
+    if (indexStatus) indexStatus.textContent = config.helper + " · Ready";
+
+    var current = null;
+    stripButtons.forEach(function (button) {
+      if (button.getAttribute("aria-selected") === "true") current = button.getAttribute("data-t273-tab");
+    });
+    stripButtons.forEach(function (button) { button.hidden = true; });
+    config.tabs.forEach(function (pair) {
+      var button = stripButtons.filter(function (candidate) {
+        return candidate.getAttribute("data-t273-tab") === pair[0];
+      })[0];
+      if (!button) return;
+      button.hidden = false;
+      button.textContent = pair[1];
+    });
+    var stillThere = config.tabs.some(function (pair) { return pair[0] === current; });
+    /* Land on a tab that actually carries the control, so switching config never
+       shows an empty-looking panel: Single prompt opens Scoring, Multiple choice
+       opens the answer key where the gap is called out. */
+    var target;
+    if (isInit) {
+      target = config.controlTabs[0] || config.defaultTab;
+    } else if (config.controlTabs.length === 0) {
+      target = stillThere ? current : config.defaultTab;
+    } else if (stillThere && config.controlTabs.indexOf(current) !== -1) {
+      target = current;
+    } else {
+      target = config.controlTabs[0];
+    }
+    activateTab(target);
+  }
+
+  document.querySelectorAll('[data-kit-set^="config:"]').forEach(function (button) {
+    button.addEventListener("click", function () {
+      var value = button.getAttribute("data-kit-set").split(":")[1];
+      body.setAttribute("data-config", value);
+      applyConfig(value);
+    });
+  });
+
+  /* 6 — kit first (it applies ?config= and ?sharing=), then sync the shell. */
+  KIT.init();
+  applyConfig(body.getAttribute("data-config") || "conversation", true);
+
+  /* Deep links: ?tab=scoring opens the Scoring panel directly. */
+  var requestedTab = new URLSearchParams(window.location.search).get("tab");
+  if (requestedTab) {
+    var button = stripButtons.filter(function (candidate) {
+      return candidate.getAttribute("data-t273-tab") === requestedTab;
+    })[0];
+    if (button && !button.hidden) activateTab(requestedTab);
+  }
+})();
+</script>
+</body>
+</html>

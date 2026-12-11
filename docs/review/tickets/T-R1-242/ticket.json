@@ -1,6 +1,6 @@
 {
   "id": "T-R1-242",
-  "title": "Assessments \u2014 list polish and builder",
+  "title": "Assessments — list polish and builder",
   "status": "consideration",
   "target": "both",
   "issuedBy": "Review round 1",
@@ -8,10 +8,10 @@
     "assessments",
     "assessment-builder"
   ],
-  "brief": "Assessments list keeps one separator, edit-icon actions and search. New assessment builder: replace the one long scrolling page with one section page at a time (selecting Examinees shows only Examinees), keep the builder actions persistent, and propose one safe plus two bold left-panel designs.",
-  "summary": "Builder reworked to one section page at a time; three left-panel directions proposed: Safe \u00b7 The Index (recommended), Bold \u00b7 The Spine and Bold \u00b7 The Dossier.",
+  "brief": "Assessments list keeps one separator, edit-icon actions and search. The builder keeps its one-section-page interaction, persistent builder bar, search and add-row behaviours. Safe · The Index is the settled left panel, label-only (no state or meta spans in the rows). Round 2 (2026-12-11): the Question configuration page and its vertical panel navigation moved to T-R1-273, so this ticket keeps the Assessments list, the builder and the panel design; the three config screens in the proposal are reference only. The right content area has two switchable layouts: A · Expanded and B · Centred.",
+  "summary": "The Index panel is the shell for the builder (label-only rows; Validation stays on the builder surface); content layout A · Expanded (recommended) and B · Centred switch in the review bar. Question configuration and its vertical panel navigation are owned by T-R1-273.",
   "createdAt": "2026-12-10T09:30:02.000Z",
-  "updatedAt": "2026-12-10T09:47:43Z",
+  "updatedAt": "2026-12-11T07:11:56.000Z",
   "confirmedAt": null,
   "implementedAt": null,
   "proposal": {
@@ -32,5 +32,5 @@
     },
     "groups": null
   },
-  "notes": "Round-1 review #242 continued on the ticket board. 2026-12-10: builder reworked from one long page to one section page at a time, with a persistent builder bar; three left-panel directions proposed. See docs/review/tickets/T-R1-242/notes.md. The list screen still points at the round-1 artefact."
+  "notes": "Round-1 review #242 continued on the ticket board; 2026-12-11: The Index is the settled left panel, label-only. Round 2 scope split: the Question configuration page and its vertical panel navigation moved to T-R1-273; this ticket keeps the Assessments list, builder and panel design, and no longer registers question-config-conversation. See notes.md."
 }

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T06:50:33.506Z",
+  "generatedAt": "2026-12-11T07:13:22.871Z",
   "tickets": [
     {
       "id": "T-R1-228",
@@ -55,10 +55,10 @@
         "assessments",
         "assessment-builder"
       ],
-      "summary": "Builder reworked to one section page at a time; three left-panel directions proposed: Safe · The Index (recommended), Bold · The Spine and Bold · The Dossier.",
-      "brief": "Assessments list keeps one separator, edit-icon actions and search. New assessment builder: replace the one long scrolling page with one section page at a time (selecting Examinees shows only Examinees), keep the builder actions persistent, and propose one safe plus two bold left-panel designs.",
+      "summary": "The Index panel is the shell for the builder (label-only rows; Validation stays on the builder surface); content layout A · Expanded (recommended) and B · Centred switch in the review bar. Question configuration and its vertical panel navigation are owned by T-R1-273.",
+      "brief": "Assessments list keeps one separator, edit-icon actions and search. The builder keeps its one-section-page interaction, persistent builder bar, search and add-row behaviours. Safe · The Index is the settled left panel, label-only (no state or meta spans in the rows). Round 2 (2026-12-11): the Question configuration page and its vertical panel navigation moved to T-R1-273, so this ticket keeps the Assessments list, the builder and the panel design; the three config screens in the proposal are reference only. The right content area has two switchable layouts: A · Expanded and B · Centred.",
       "createdAt": "2026-12-10T09:30:02.000Z",
-      "updatedAt": "2026-12-10T09:47:43Z",
+      "updatedAt": "2026-12-11T07:11:56.000Z",
       "confirmedAt": null,
       "implementedAt": null,
       "proposalScreens": {
@@ -135,21 +135,21 @@
     },
     {
       "id": "T-R1-273",
-      "title": "Conversation question config — material picker and problem statement",
+      "title": "Conversation question config — the one Insert control for Materials and question variables",
       "status": "consideration",
       "target": "uiux",
       "issuedBy": "Review round 1",
       "nodes": [
         "question-config-conversation"
       ],
-      "summary": "Round-1 ticket #273. Conversation and Assessment-criteria material picker. Covers GitHub #274 (implementation).",
-      "brief": "Keep one Insert control with grouped materials and variables; the problem statement variable renders its content; the Session token hint is an info tooltip.",
+      "summary": "One Insert control across the four token-bearing fields on the three config views, now inside the vertical Index panel (Question · Scoring · Agent · Reference conversation / Reference Prompt); counted rules carry partial credit, the scoring-rule select offers only the canonical rules. Covers GitHub #274 (implementation).",
+      "brief": "Replace the shipped chip row with one Insert control, and make the Question configuration page the vertical Index panel. One Insert control on every field that takes a Material or question-variable token: the Conversation relevance scope (Question), Assessment criteria and Question-specific guidance (Scoring), the system prompt (Agent), and the same control on the Single prompt rubric fields. The page is one interactive file: Insert opens a floating picker (Materials + question variables), a row click inserts {{Material title}} or {{questionContext}} at the caret, outside click and Esc close, and the hover preview is capped and scrolls. Round 2 (2026-12-11): the issuer adopted T-R1-242's vertical left panel (Safe · The Index) for this page, replacing the horizontal mode strip, and removed the invented 'Partial credit' scoring-rule option — the select offers only the canonical Yes / No, Full at target and Zero at target. T-R1-242 keeps the Assessments list, builder and panel design; the config page and its navigation are owned here.",
       "createdAt": "2026-12-10T09:30:06.000Z",
-      "updatedAt": "2026-12-10T11:40:57.000Z",
+      "updatedAt": "2026-12-11T07:11:56.000Z",
       "confirmedAt": null,
       "implementedAt": null,
       "proposalScreens": {
-        "question-config-conversation": "round-1/273-material-picker/surface.html?view=prompt-closed&chrome=0&controls=0"
+        "question-config-conversation": "proposal/material-picker.html?config=conversation"
       },
       "url": "ticket.html?id=T-R1-273",
       "directory": "tickets/T-R1-273"
@@ -165,10 +165,10 @@
         "employee-home",
         "auth-login"
       ],
-      "summary": "Direction A · Left cluster selected by the issuer (2026-12-10); proposal still showable against B and C for reference. Awaiting board confirmation.",
+      "summary": "Direction A · Left cluster shipped in src at 548cb66 (in 86e9b96): full-bleed, left-aligned header; source tree recaptured at 86e9b96. Awaiting the issuer marking the ticket implemented.",
       "brief": "The shared site header currently sits in a 1280px centred container, so on wide screens it reads as centred rather than left-aligned. Make the header bar full-bleed and left-aligned across the admin, employee and signed-out surfaces, keeping the brand lockup, the three-link primary navigation, Settings and the account menu. Propose three directions in one prototype — A Left cluster (recommended), B Spread and C Rail-aligned — for the issuer to choose from. Keep the active-navigation underline, the 72px bar height and the existing narrow-screen wrap.",
       "createdAt": "2026-12-10T11:45:00.000Z",
-      "updatedAt": "2026-12-10T17:50:04.959Z",
+      "updatedAt": "2026-12-11T07:09:01.000Z",
       "confirmedAt": "2026-12-10T17:50:04.959Z",
       "implementedAt": null,
       "proposalScreens": {
