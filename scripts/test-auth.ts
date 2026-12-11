@@ -21,7 +21,8 @@
  */
 
 import { eq } from "drizzle-orm";
-import { closeDb, getDb } from "../src/lib/db/client";
+import { assert, database, jsonBody, request, sessionCookie, suite } from "../tests/harness/index";
+import { getDb } from "../src/lib/db/client";
 import { functions, organizations } from "../src/lib/db/schema";
 import { GET as sessionRoute } from "../src/app/api/session/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
@@ -37,35 +38,10 @@ import { defaultPromptFields, defaultWeights } from "../src/lib/question-config"
 import { createQuestion } from "../src/lib/repository";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
-import { prepareTestDatabase } from "./test-helpers";
 
-let passed = 0;
-let failed = 0;
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-const BASE = "http://127.0.0.1:3100";
-
-function jsonRequest(cookie: string | null, body: unknown): Request {
-  const headers: Record<string, string> = { "content-type": "application/json", origin: BASE };
-  if (cookie) headers.cookie = cookie;
-  return new Request(`${BASE}/`, { method: "POST", headers, body: JSON.stringify(body) });
-}
-
-async function body<T = Record<string, unknown>>(response: Response): Promise<T> {
-  return (await response.json().catch(() => ({}))) as T;
-}
-
-async function adminCookie(identity: AuthIdentity): Promise<string> {
-  return (await createSessionCookie(identity)).header;
+/** The route-handler adapters treat the path as cosmetic; every call targets one handler. */
+function jsonRequest(cookie: string | null, payload: unknown): Request {
+  return request("/", { cookie, json: payload });
 }
 
 function questionBody(functionId: number, title: string): Record<string, unknown> {
@@ -83,7 +59,7 @@ function questionBody(functionId: number, title: string): Record<string, unknown
 }
 
 async function main(): Promise<void> {
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Auth seam test against database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
 
@@ -93,7 +69,7 @@ async function main(): Promise<void> {
   assert(adminIdentity?.organizationId === organizationId, "the admin identity resolves the seeded Organization");
   assert((await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, "wrong-password")) === null, "a wrong password is rejected");
   assert((await authenticateUser("nobody@example.com", "whatever")) === null, "an unknown email is rejected");
-  const admin = await adminCookie(adminIdentity as AuthIdentity);
+  const admin = await sessionCookie(adminIdentity as AuthIdentity);
   assert(sessionCookieName(false) === "authjs.session-token", "http deployments use the non-secure session cookie name");
   assert(
     sessionCookieName(true) === "__Secure-authjs.session-token",
@@ -108,7 +84,7 @@ async function main(): Promise<void> {
       "with an https AUTH_URL the app mints the `__Secure-` session cookie (Secure flag)",
     );
     const resolved = await getSessionFromRequest(
-      new Request(`${BASE}/api/session`, { headers: { cookie: secureCookie.header } }),
+      request("/api/session", { cookie: secureCookie.header }),
     );
     assert(resolved?.role === "admin", "the secure cookie name is used for both minting and verification");
   } finally {
@@ -117,18 +93,18 @@ async function main(): Promise<void> {
   }
 
   console.log("unauthenticated requests are 401");
-  const anonymousSession = await sessionRoute(new Request(`${BASE}/api/session`));
+  const anonymousSession = await sessionRoute(request("/api/session"));
   assert(anonymousSession.status === 401, "GET /api/session without a cookie is 401");
-  assert((await body(anonymousSession)).code === "UNAUTHENTICATED", "the 401 carries the UNAUTHENTICATED code");
+  assert((await jsonBody(anonymousSession)).code === "UNAUTHENTICATED", "the 401 carries the UNAUTHENTICATED code");
   const anonymousCreate = await createQuestionRoute(jsonRequest(null, questionBody(1, "Nope")));
   assert(anonymousCreate.status === 401, "creating a question without a cookie is 401");
   const anonymousEmployee = await createEmployeeRoute(jsonRequest(null, { name: "X", email: "x@y.z", functionId: 1 }));
   assert(anonymousEmployee.status === 401, "creating an employee without a cookie is 401");
-  const anonymousDelete = await deleteQuestionRoute(new Request(`${BASE}/api/questions/x`, { method: "DELETE", headers: { origin: BASE } }), {
+  const anonymousDelete = await deleteQuestionRoute(request("/api/questions/x", { method: "DELETE" }), {
     params: Promise.resolve({ key: "x" }),
   });
   assert(anonymousDelete.status === 401, "deleting a question without a cookie is 401");
-  const anonymousValidate = await validateRoute(new Request(`${BASE}/api/questions/x/validate`, { method: "POST", headers: { origin: BASE } }), {
+  const anonymousValidate = await validateRoute(request("/api/questions/x/validate", { method: "POST" }), {
     params: Promise.resolve({ key: "x" }),
   });
   assert(anonymousValidate.status === 401, "triggering validation without a cookie is 401");
@@ -141,7 +117,7 @@ async function main(): Promise<void> {
       functionId: await businessFunctionId(organizationId),
     }),
   );
-  const created = await body<{ ok: boolean; invite: { url: string; email: string; employeeId: number } }>(createEmployee);
+  const created = await jsonBody<{ ok: boolean; invite: { url: string; email: string; employeeId: number } }>(createEmployee);
   assert(createEmployee.status === 200 && created.ok === true, "the admin creates an employee account");
   assert(created.invite.url.includes("/invite/"), "the response contains a one-time invite link");
   assert(
@@ -160,7 +136,7 @@ async function main(): Promise<void> {
     params: Promise.resolve({ token: inviteToken }),
   });
   assert(reused.status === 410, "the invite cannot be redeemed twice");
-  assert((await body(reused)).code === "USED_INVITE", "the reuse error carries a machine-readable code");
+  assert((await jsonBody(reused)).code === "USED_INVITE", "the reuse error carries a machine-readable code");
 
   // A concurrent redemption of the same invite must not create two successes.
   const raced = await createEmployeeRoute(
@@ -170,7 +146,7 @@ async function main(): Promise<void> {
       functionId: await businessFunctionId(organizationId),
     }),
   );
-  const racedInvite = await body<{ invite: { url: string } }>(raced);
+  const racedInvite = await jsonBody<{ invite: { url: string } }>(raced);
   const racedToken = new URL(racedInvite.invite.url).pathname.split("/").filter(Boolean).pop() ?? "";
   const [firstExchange, secondExchange] = await Promise.all([
     exchangeInviteRoute(jsonRequest(null, { password: "raced-password-1" }), {
@@ -192,7 +168,7 @@ async function main(): Promise<void> {
       functionId: await businessFunctionId(organizationId),
     }),
   );
-  const weakInvite = await body<{ invite: { url: string } }>(weak);
+  const weakInvite = await jsonBody<{ invite: { url: string } }>(weak);
   const weakToken = new URL(weakInvite.invite.url).pathname.split("/").filter(Boolean).pop() ?? "";
   const weakExchange = await exchangeInviteRoute(jsonRequest(null, { password: "short" }), {
     params: Promise.resolve({ token: weakToken }),
@@ -203,39 +179,29 @@ async function main(): Promise<void> {
   assert(employeeIdentity?.role === "employee", "the employee logs in after setting the password");
   assert(employeeIdentity?.employeeId === created.invite.employeeId, "the employee session carries the Employee row");
   assert(employeeIdentity?.organizationId === organizationId, "the employee is scoped to the Organization");
-  const employee = await adminCookie(employeeIdentity as AuthIdentity);
+  const employee = await sessionCookie(employeeIdentity as AuthIdentity);
 
   console.log("role enforcement at the route boundary");
   const employeeSession = await sessionRoute(
-    new Request(`${BASE}/api/session`, { headers: { cookie: employee } }),
+    request("/api/session", { cookie: employee }),
   );
-  const sessionPayload = await body<{ identity: { role: string } }>(employeeSession);
+  const sessionPayload = await jsonBody<{ identity: { role: string } }>(employeeSession);
   assert(employeeSession.status === 200 && sessionPayload.identity.role === "employee", "the employee session reads");
   const employeeCreate = await createQuestionRoute(jsonRequest(employee, questionBody(await businessFunctionId(organizationId), "Nope")));
   assert(employeeCreate.status === 403, "an employee cannot create a question");
-  assert((await body(employeeCreate)).code === "FORBIDDEN", "the role denial carries the FORBIDDEN code");
+  assert((await jsonBody(employeeCreate)).code === "FORBIDDEN", "the role denial carries the FORBIDDEN code");
   const employeePatch = await patchQuestionRoute(
-    new Request(`${BASE}/api/questions/sales-northwind-risk-register`, {
-      method: "PATCH",
-      headers: { cookie: employee, "content-type": "application/json", origin: BASE },
-      body: JSON.stringify({}),
-    }),
+    request("/api/questions/sales-northwind-risk-register", { method: "PATCH", cookie: employee, json: {} }),
     { params: Promise.resolve({ key: "sales-northwind-risk-register" }) },
   );
   assert(employeePatch.status === 403, "an employee cannot edit a question");
   const employeeDelete = await deleteQuestionRoute(
-    new Request(`${BASE}/api/questions/sales-northwind-risk-register`, {
-      method: "DELETE",
-      headers: { cookie: employee, origin: BASE },
-    }),
+    request("/api/questions/sales-northwind-risk-register", { method: "DELETE", cookie: employee }),
     { params: Promise.resolve({ key: "sales-northwind-risk-register" }) },
   );
   assert(employeeDelete.status === 403, "an employee cannot delete a question");
   const employeeValidate = await validateRoute(
-    new Request(`${BASE}/api/questions/sales-northwind-risk-register/validate`, {
-      method: "POST",
-      headers: { cookie: employee, origin: BASE },
-    }),
+    request("/api/questions/sales-northwind-risk-register/validate", { method: "POST", cookie: employee }),
     { params: Promise.resolve({ key: "sales-northwind-risk-register" }) },
   );
   assert(employeeValidate.status === 403, "an employee cannot trigger validation");
@@ -245,12 +211,12 @@ async function main(): Promise<void> {
   assert(employeeCreateEmployee.status === 403, "an employee cannot create another employee");
 
   console.log("admin actions and Organization-derived scope");
-  const adminSession = await sessionRoute(new Request(`${BASE}/api/session`, { headers: { cookie: admin } }));
+  const adminSession = await sessionRoute(request("/api/session", { cookie: admin }));
   assert(adminSession.status === 200, "the admin session reads through the same route");
   const createdQuestion = await createQuestionRoute(
     jsonRequest(admin, questionBody(await businessFunctionId(organizationId), "Auth probe question")),
   );
-  const createdQuestionBody = await body<{ ok: boolean; key: string }>(createdQuestion);
+  const createdQuestionBody = await jsonBody<{ ok: boolean; key: string }>(createdQuestion);
   assert(createdQuestion.status === 200 && createdQuestionBody.ok === true, "the admin creates a question");
 
   console.log("cross-tenant records are not found, never leaked");
@@ -273,11 +239,7 @@ async function main(): Promise<void> {
     ],
   });
   const crossTenantPatch = await patchQuestionRoute(
-    new Request(`${BASE}/api/questions/other-org-question`, {
-      method: "PATCH",
-      headers: { cookie: admin, "content-type": "application/json", origin: BASE },
-      body: JSON.stringify({ archived: true }),
-    }),
+    request("/api/questions/other-org-question", { method: "PATCH", cookie: admin, json: { archived: true } }),
     { params: Promise.resolve({ key: "other-org-question" }) },
   );
   assert(crossTenantPatch.status === 404, "another Organization's question is 404 for the demo admin");
@@ -290,7 +252,7 @@ async function main(): Promise<void> {
   );
   assert(
     crossTenantCreate.status === missingFunctionCreate.status &&
-      JSON.stringify(await body(crossTenantCreate)) === JSON.stringify(await body(missingFunctionCreate)),
+      JSON.stringify(await jsonBody(crossTenantCreate)) === JSON.stringify(await jsonBody(missingFunctionCreate)),
     "a cross-tenant Function is indistinguishable from a missing Function (no existence leak)",
   );
 
@@ -301,13 +263,11 @@ async function main(): Promise<void> {
   const tamperAt = Math.floor(admin.length / 2);
   const tampered =
     admin.slice(0, tamperAt) + (admin[tamperAt] === "a" ? "b" : "a") + admin.slice(tamperAt + 1);
-  const tamperedSession = await sessionRoute(new Request(`${BASE}/api/session`, { headers: { cookie: tampered } }));
+  const tamperedSession = await sessionRoute(request("/api/session", { cookie: tampered }));
   assert(tamperedSession.status === 401, "a tampered session cookie is rejected");
   const health = await healthRoute();
   assert(health.status === 200, "the operational health probe stays public for orchestrators");
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
 async function businessFunctionId(organizationId: number): Promise<number> {
@@ -338,11 +298,4 @@ async function otherTenantFunction(organizationId: number): Promise<number> {
   return fn.id;
 }
 
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeDb();
-  });
+suite("auth", main);

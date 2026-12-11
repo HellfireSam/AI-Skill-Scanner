@@ -23,23 +23,11 @@
  * Run with: npm run test:harness
  */
 
+import { assert, suite } from "../tests/harness/index";
 import { AgentRunError, runHarnessAgent } from "../src/lib/harness";
 import type { Provider, ProviderEvent, ProviderRequest, ProviderUsage } from "../src/lib/provider";
 import { PROVIDER_COMPLETION_ALLOWANCE, PROVIDER_RETRY_ALLOWANCE } from "../src/lib/session-limits";
 import type { HarnessProfile, TokenUsage } from "../src/lib/types";
-
-let passed = 0;
-let failed = 0;
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 function harness(overrides: { sessionTokenLimit?: number; reasoningEffort?: string } = {}): HarnessProfile {
   return {
@@ -315,11 +303,6 @@ async function main(): Promise<void> {
     );
   }
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+suite("harness", main);

@@ -9,6 +9,7 @@
  * Run with: npm run test:split-pane
  */
 
+import { equal, suite } from "../tests/harness/index";
 import {
   clampSplitValue,
   describeSplitValue,
@@ -17,27 +18,6 @@ import {
   splitValueFromPointer,
   stepSplitValue,
 } from "../src/lib/split-pane";
-
-let passed = 0;
-let failed = 0;
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 function main(): void {
   const fraction = { min: 0.25, max: 0.65, defaultValue: 5 / 12 };
@@ -118,9 +98,6 @@ function main(): void {
   equal(splitAriaPercent(5 / 12, 0.25, 0.65), 42, "the default split reports its share of the range");
   equal(describeSplitValue(5 / 12, "fraction"), "42% wide", "a fraction is described as a percentage");
   equal(describeSplitValue(336, "pixels"), "336 pixels wide", "a pixel width is described as pixels");
-
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exit(1);
 }
 
-main();
+suite("split-pane", main);
