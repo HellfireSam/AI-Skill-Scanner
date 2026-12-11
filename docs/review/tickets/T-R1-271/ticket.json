@@ -9,15 +9,15 @@
     "session-single"
   ],
   "brief": "Keep the single-turn session views aligned with the conversation session shell; the earlier round-1 focus split is retained for reference and needs rework.",
-  "summary": "Round-1 ticket #271. Unified single-turn Session prototype for MCQ and Single prompt. Covers GitHub #272 (implementation).",
+  "summary": "Single-turn Session moved onto the Conversation three-column shell; the chat column becomes the answer surface (MCQ options / prompt editor) and the counter and auto-submit lines are gone.",
   "createdAt": "2026-12-10T09:30:05.000Z",
-  "updatedAt": "2026-12-10T11:40:57.000Z",
+  "updatedAt": "2026-12-11T03:37:26.000Z",
   "confirmedAt": null,
   "implementedAt": null,
   "proposal": {
     "screens": {
-      "session-mcq": "round-1/271-single-turn-session-prototype/index.html?view=mcq&chrome=0&controls=0",
-      "session-single": "round-1/271-single-turn-session-prototype/index.html?view=single&chrome=0&controls=0"
+      "session-mcq": "proposal/session.html?type=mcq",
+      "session-single": "proposal/session.html?type=single"
     },
     "nodes": {
       "session-mcq": {

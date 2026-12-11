@@ -8,11 +8,14 @@
 <link rel="stylesheet" href="../../../kit/kit.css" />
 <style>
   /* ==========================================================================
-     T-20261211-002 — Admin dashboard proposal, round 2.
+     T-20261211-002 — Admin dashboard proposal, round 3.
      Direction settled by the issuer from a supplied template: full-width,
      single-screen "Organisation overview" with the centre panel as a score
      distribution bar chart instead of the template's scatter plot.
-     Static demo data. Product palette/tokens; card chrome follows the template.
+     Round 3: dashboard-scale type (nothing below ~11.5px), benchmark lines that
+     differ by pattern + weight + inline label, Employees card whose names open
+     an assigned-work window. Static demo data. Product palette/tokens; card
+     chrome follows the template.
      ========================================================================== */
   :root { --rb-h: 44px; --card-radius: 10px; }
   body.kit-chrome-off { --rb-h: 0px; }
@@ -22,84 +25,112 @@
   .adl-page > .site-header { flex: none; background: var(--white); }
   .site-header-inner { max-width: none; margin: 0; } /* T-20261210-001 direction A */
 
-  .adl-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 26px 20px; }
+  .adl-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  /* Every interactive control stays visible on focus; the shipped chrome has
+     its own ring, the dashboard controls need one too. */
+  .adl-seg button:focus-visible,
+  .adl-select:focus-visible,
+  .adl-export:focus-visible,
+  .adl-tab:focus-visible,
+  .adl-employee:focus-visible,
+  .adl-modal-close:focus-visible,
+  .adl-modal button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+  .adl-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 13px 26px 18px; }
   .adl-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-  .adl-title { margin: 0; font-family: var(--sans); font-size: 25px; font-weight: 700; line-height: 1.1; color: var(--ink); }
-  .adl-subtitle { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .adl-title { margin: 0; font-family: var(--sans); font-size: 27px; font-weight: 700; line-height: 1.1; color: var(--ink); }
+  .adl-subtitle { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
   .adl-filters { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-  .adl-filter-label { font-size: 11px; font-weight: 700; color: var(--faint); }
+  .adl-filter-label { font-size: 11.5px; font-weight: 700; color: var(--faint); }
   .adl-seg { display: inline-flex; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--white); }
-  .adl-seg button { height: 28px; padding: 0 11px; border: 0; background: transparent; font-family: var(--sans); font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .adl-seg button { height: 30px; padding: 0 12px; border: 0; background: transparent; font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
   .adl-seg button + button { border-left: 1px solid var(--line); }
   .adl-seg button[aria-pressed="true"] { background: var(--ink); color: var(--white); }
   .adl-select {
-    height: 28px; padding: 0 24px 0 9px; border: 1px solid var(--line-strong); border-radius: 6px;
-    background: var(--white); color: var(--ink); font-family: var(--sans); font-size: 12px; font-weight: 700;
+    height: 30px; padding: 0 26px 0 10px; border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--white); color: var(--ink); font-family: var(--sans); font-size: 13px; font-weight: 700;
     appearance: none;
     background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
-    background-position: calc(100% - 13px) 12px, calc(100% - 9px) 12px;
+    background-position: calc(100% - 14px) 13px, calc(100% - 10px) 13px;
     background-size: 4px 4px, 4px 4px;
     background-repeat: no-repeat;
     cursor: pointer;
   }
-  .adl-export { height: 30px; padding: 0 15px; font-size: 12px; }
+  .adl-export { height: 32px; padding: 0 16px; font-size: 13px; }
 
   /* ------------------------------------------------------------ dashboard grid */
-  .adl-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 2.12fr) minmax(0, 1fr); gap: 10px; }
-  .adl-col { display: grid; min-height: 0; gap: 10px; }
-  .adl-col-left { grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); }
-  .adl-col-right { grid-template-rows: minmax(0, 1fr) minmax(0, 1.55fr); }
-  .adl-card { min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 12px 15px; background: var(--white); border: 1px solid var(--line); border-radius: var(--card-radius); }
+  /* One shared 2x2 grid: the four cards share the top and bottom rows, so the
+     horizontal seam between the rows is a single straight line across both
+     columns (as in the reference). */
+  .adl-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 2.12fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .adl-card { min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 10px 15px; background: var(--white); border: 1px solid var(--line); border-radius: var(--card-radius); }
   .adl-card-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
-  .adl-card-title { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.25; color: var(--ink); }
-  .adl-card-note { font-size: 11px; color: var(--faint); white-space: nowrap; }
-  .adl-card-sub { flex: none; margin: 2px 0 0; font-size: 11.5px; color: var(--muted); }
+  .adl-card-title { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.25; color: var(--ink); }
+  .adl-card-note { font-size: 12px; color: var(--faint); white-space: nowrap; }
+  .adl-card-sub { flex: none; margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
 
   /* ------------------------------------------------------- capability overview */
-  .adl-stats { flex: none; display: flex; align-items: center; gap: clamp(14px, 2.2vw, 34px); padding: 8px 0 7px; border-bottom: 1px solid var(--line); }
-  .adl-stat { min-width: 0; }
-  .adl-stat-value { display: block; font-size: clamp(20px, 2.6vh, 27px); font-weight: 700; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .adl-stat-label { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: var(--ink); }
-  .adl-stat-meta { display: block; margin-top: 1px; font-size: 11px; color: var(--muted); }
-  .adl-ring-wrap { position: relative; display: inline-block; flex: none; width: var(--ring); height: var(--ring); }
+  .adl-tiles { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 9px 0 10px; border-bottom: 1px solid var(--line); }
+  .adl-tile { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); }
+  .adl-tile-copy { min-width: 0; }
+  .adl-tile-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .adl-tile-value { display: block; font-size: clamp(23px, 2.9vh, 31px); font-weight: 700; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .adl-tile-value.is-name { font-size: clamp(19px, 2.3vh, 26px); }
+  .adl-tile-label { font-size: 12.5px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+  .adl-tile-meta { display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .adl-ring-wrap { position: relative; display: block; flex: none; width: var(--ring, 54px); height: var(--ring, 54px); }
   .adl-ring { display: block; width: 100%; height: 100%; }
   .adl-ring .track { fill: none; stroke: var(--grey-100); stroke-width: 3.2; }
   .adl-ring .val { fill: none; stroke: var(--orange); stroke-width: 3.2; stroke-linecap: butt; transform: rotate(-90deg); transform-origin: 50% 50%; }
-  .adl-ring-value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .adl-ring-label { display: block; margin-top: 2px; font-size: 10.5px; color: var(--muted); text-align: center; }
+  .adl-ring-value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 
   /* ---------------------------------------------------------------- the chart */
-  .adl-chart { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: 5px; }
-  .adl-chart-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 2px; }
-  .adl-chart-title { font-size: 11.5px; font-weight: 700; color: var(--ink); }
-  .adl-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-  .adl-key { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
-  .adl-key i { display: inline-block; width: 13px; height: 0; border-top: 1.5px dashed currentColor; }
-  .adl-key.is-company { color: var(--series-1); }
-  .adl-key.is-business { color: var(--series-2); }
-  .adl-key.is-it { color: var(--series-4); }
-  .adl-levels { flex: none; display: flex; padding-top: 2px; }
-  .adl-levels span { font-size: 10px; color: var(--faint); text-align: center; white-space: nowrap; }
-  .adl-plot { position: relative; flex: 1 1 auto; min-height: 60px; display: flex; flex-direction: column; }
+  .adl-chart { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: 4px; }
+  .adl-chart-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 2px; }
+  .adl-chart-title { font-size: 12.5px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+
+  /* Each benchmark gets a different pattern AND weight, so the key reads even
+     when the three lines sit close together. */
+  .adl-keys { display: flex; flex-wrap: wrap; gap: 5px 16px; }
+  .adl-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; line-height: 1.3; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .adl-key b { color: var(--ink); }
+  .adl-key i { display: inline-block; width: 22px; height: 0; border-top: 3px solid currentColor; }
+  .adl-key.is-company { color: var(--text); }
+  .adl-key.is-company i { border-top-style: solid; }
+  .adl-key.is-business { color: var(--orange-deep); }
+  .adl-key.is-business i { border-top-style: dashed; }
+  .adl-key.is-it { color: var(--faint); }
+  .adl-key.is-it i { border-top-style: dotted; }
+
+  .adl-levels { flex: none; display: flex; align-items: center; padding: 4px 0 5px; }
+  .adl-levels > span { text-align: center; white-space: nowrap; }
+  .adl-level-pill { display: inline-block; padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--white); font-size: 11px; line-height: 1.35; color: var(--muted); }
+  .adl-plot { position: relative; flex: 1 1 auto; min-height: 70px; display: flex; flex-direction: column; }
   .adl-plot-area { position: relative; flex: 1 1 auto; min-height: 0; }
   .adl-band { position: absolute; top: 0; bottom: 0; background: rgba(253, 81, 8, .035); border-left: 1px solid rgba(0, 0, 0, .05); }
   .adl-band.is-alt { background: rgba(253, 81, 8, .07); }
-  .adl-bench { position: absolute; top: 0; bottom: 0; z-index: 2; border-left: 1.5px dashed var(--series-4); }
-  .adl-bench.is-company { border-color: var(--series-1); }
-  .adl-bench.is-business { border-color: var(--series-2); }
+
+  /* Benchmark lines: solid / long-dash / dotted, three widths, white halo so
+     they stay readable where they cross the orange bars. */
+  .adl-bench { position: absolute; top: 0; bottom: 0; z-index: 2; width: 3px; margin-left: -1.5px; background-repeat: no-repeat; background-position: center; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff); }
+  .adl-bench.is-company { background-image: linear-gradient(var(--text), var(--text)); background-size: 3px 100%; }
+  .adl-bench.is-business { background-image: repeating-linear-gradient(to bottom, var(--orange-deep) 0 7px, transparent 7px 11px); background-size: 3px 100%; }
+  .adl-bench.is-it { width: 2px; margin-left: -1px; background-image: repeating-linear-gradient(to bottom, var(--faint) 0 2.5px, transparent 2.5px 7px); background-size: 2px 100%; }
+
   .adl-bar { position: absolute; bottom: 0; z-index: 1; height: var(--h); background: var(--orange); opacity: .82; }
-  .adl-count { position: absolute; z-index: 3; bottom: calc(var(--h) + 2px); text-align: center; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .adl-xaxis { flex: none; display: flex; height: 17px; align-items: flex-end; }
-  .adl-xaxis span { font-size: 9.5px; color: var(--faint); text-align: center; font-variant-numeric: tabular-nums; }
+  .adl-count { position: absolute; z-index: 3; bottom: calc(var(--h) + 2px); text-align: center; font-size: 11px; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .adl-xaxis { flex: none; display: flex; height: 18px; align-items: flex-end; }
+  .adl-xaxis span { font-size: 11px; line-height: 1.2; color: var(--faint); text-align: center; font-variant-numeric: tabular-nums; }
 
   /* ------------------------------------------------------------- heat map */
-  .adl-heat-legend { display: flex; align-items: center; gap: 3px; font-size: 10px; color: var(--faint); }
-  .adl-heat-legend i { display: inline-block; width: 13px; height: 10px; }
-  .adl-heat-wrap { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-top: 3px; }
-  table.adl-heat { width: 100%; border-collapse: collapse; font-size: clamp(10px, 1.2vh, 12px); }
-  table.adl-heat th { padding: 2px 5px; border-bottom: 1px solid var(--line-strong); text-align: right; font-size: clamp(9.5px, 1.15vh, 11px); font-weight: 700; color: var(--muted); white-space: nowrap; }
+  .adl-heat-legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--faint); }
+  .adl-heat-legend i { display: inline-block; width: 14px; height: 11px; }
+  .adl-heat-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding-top: 3px; }
+  table.adl-heat { width: 100%; height: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.2; }
+  table.adl-heat th { padding: 4px 6px; border-bottom: 1px solid var(--line-strong); text-align: right; font-size: 12px; font-weight: 700; line-height: 1.2; color: var(--muted); white-space: nowrap; }
   table.adl-heat th:first-child { text-align: left; }
-  table.adl-heat td { padding: clamp(1px, .3vh, 3px) 5px; border-bottom: 1px solid var(--grey-100); text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+  table.adl-heat td { padding: clamp(1px, .2vh, 2px) 6px; border-bottom: 1px solid var(--grey-100); text-align: right; vertical-align: middle; color: var(--text); font-variant-numeric: tabular-nums; }
   table.adl-heat td:first-child { text-align: left; color: var(--muted); }
   table.adl-heat td.num { font-weight: 700; color: var(--ink); }
   table.adl-heat th.cap, table.adl-heat td.heat { text-align: center; border-left: 2px solid var(--white); border-right: 2px solid var(--white); }
@@ -108,48 +139,151 @@
   table.adl-heat tr.team td:first-child { padding-left: 16px; }
   table.adl-heat tr.total td { font-weight: 700; color: var(--ink); border-top: 2px solid var(--ink); border-bottom: 0; }
   table.adl-heat tr.total td:first-child { color: var(--ink); }
-  .heat-0 { background: #fff5ed; color: var(--text); }
-  .heat-1 { background: #ffe0c7; color: var(--text); }
-  .heat-2 { background: #f3a263; color: var(--ink); }
-  .heat-3 { background: #c52b09; color: var(--white); }
+  /* Specificity beats the group/total row colours so every swatch carries its own
+     readable text colour (white on the darkest step, ink on the others). */
+  table.adl-heat tr td.heat-0 { background: #fff5ed; color: var(--text); }
+  table.adl-heat tr td.heat-1 { background: #ffe0c7; color: var(--text); }
+  table.adl-heat tr td.heat-2 { background: #f3a263; color: var(--ink); }
+  table.adl-heat tr td.heat-3 { background: #c52b09; color: var(--white); }
 
   /* ----------------------------------------------------------- area progress */
-  .adl-gauges { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; padding: 3px 0; }
-  .adl-gauge-row { display: flex; align-items: center; gap: 13px; }
-  .adl-gauge { position: relative; flex: none; width: var(--gauge); height: var(--gauge); }
+  .adl-area-rings { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; align-content: center; gap: 10px; padding: 10px 0 6px; }
+  .adl-area { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
+  .adl-gauge { position: relative; flex: none; width: var(--gauge, 96px); height: var(--gauge, 96px); }
   .adl-gauge .track { fill: none; stroke: var(--grey-100); stroke-width: 3.4; }
   .adl-gauge .val { fill: none; stroke: var(--orange); stroke-width: 3.4; stroke-linecap: butt; transform: rotate(-90deg); transform-origin: 50% 50%; }
-  .adl-gauge-value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .adl-gauge-name { font-size: 12.5px; font-weight: 700; color: var(--ink); line-height: 1.25; }
-  .adl-state { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px; color: var(--muted); }
-  .adl-state::before { content: ""; width: 7px; height: 7px; flex: none; background: var(--line-strong); }
-  .adl-state.is-ok::before { background: var(--success); }
-  .adl-state.is-low::before { background: var(--orange); }
-  .adl-progress-foot { flex: none; margin: 0; padding-top: 5px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+  .adl-gauge-value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(15px, 1.9vh, 19px); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .adl-area-state { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 11.5px; line-height: 1.3; color: var(--muted); white-space: nowrap; }
+  .adl-area-state i { flex: none; width: 7px; height: 7px; background: var(--line-strong); }
+  .adl-area-state.is-ok i { background: var(--success); }
+  .adl-area-state.is-low i { background: var(--orange); }
+  .adl-area-name { font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--ink); }
+  .adl-progress-foot { flex: none; margin: 0; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 
-  /* ------------------------------------------------------------- participants */
-  .adl-tabstrip { flex: none; display: flex; gap: 18px; margin-top: 5px; border-bottom: 1px solid var(--line); }
-  .adl-tab { padding: 5px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; font-family: var(--sans); font-size: 11.5px; font-weight: 700; color: var(--muted); cursor: pointer; }
+  /* ------------------------------------------------------------- employees */
+  .adl-tabstrip { flex: none; display: flex; gap: 20px; margin-top: 6px; border-bottom: 1px solid var(--line); }
+  .adl-tab { padding: 6px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; }
   .adl-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
-  .adl-participant-panel { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-  .adl-participant { display: flex; align-items: center; gap: 9px; padding: clamp(4px, .8vh, 8px) 0; border-bottom: 1px solid var(--grey-100); }
-  .adl-participant:last-child { border-bottom: 0; }
-  .adl-avatar { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); background: var(--grey-50); display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 700; color: var(--muted); }
-  .adl-p-name { font-size: 12px; font-weight: 700; line-height: 1.25; color: var(--ink); }
-  .adl-p-meta { margin-top: 1px; font-size: 10.5px; color: var(--muted); }
-  .adl-p-level { margin-left: auto; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
-  .adl-p-action { flex: none; font-size: 11px; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+  .adl-employee-panel { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+  .adl-employee {
+    display: flex; align-items: center; gap: 10px; width: calc(100% + 12px); margin: 0 -6px; padding: clamp(4px, .7vh, 8px) 6px;
+    border: 0; border-bottom: 1px solid var(--grey-100); background: transparent; font-family: var(--sans); text-align: left; cursor: pointer;
+  }
+  .adl-employee:last-child { border-bottom: 0; }
+  .adl-employee:hover { background: var(--grey-50); }
+  .adl-avatar { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--grey-50); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+  .adl-employee-main { min-width: 0; flex: 1 1 auto; }
+  .adl-p-name { display: block; font-size: 13.5px; font-weight: 700; line-height: 1.25; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .adl-p-meta { display: block; margin-top: 1px; font-size: 12px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .adl-employee-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+  .adl-p-level { font-size: 12px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
+  .adl-p-work { font-size: 11.5px; line-height: 1.2; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .adl-chevron { flex: none; display: flex; color: var(--faint); }
+  .adl-chevron .kit-icon { width: 15px; height: 15px; }
+
+  /* ------------------------------------------------- assigned-work window */
+  body.adl-modal-open .adl-page { overflow: hidden; }
+  .adl-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .adl-modal[hidden] { display: none; }
+  .adl-modal-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .36); }
+  .adl-modal-window {
+    position: relative; width: min(720px, 100%); max-height: min(86vh, 620px); overflow: auto;
+    background: var(--white); border: 1px solid var(--ink); border-radius: 12px;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, .18), 0 4px 10px rgba(0, 0, 0, .08);
+  }
+  .adl-modal-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+  .adl-avatar-lg { width: 44px; height: 44px; font-size: 13.5px; }
+  .adl-modal-ident { min-width: 0; flex: 1 1 auto; }
+  .adl-modal-name { margin: 0; font-family: var(--sans); font-size: 20px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+  .adl-modal-meta { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+  .adl-level-pill { flex: none; align-self: center; padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .adl-modal-close { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--white); color: var(--ink); cursor: pointer; }
+  .adl-modal-close:hover { background: var(--grey-50); }
+  .adl-modal-close .kit-icon { width: 18px; height: 18px; }
+  .adl-modal-summary { display: flex; align-items: baseline; gap: 0; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--grey-50); }
+  .adl-sum { display: flex; align-items: baseline; gap: 7px; padding-right: 22px; margin-right: 22px; border-right: 1px solid var(--line-strong); }
+  .adl-sum:last-of-type { border-right: 0; }
+  .adl-sum-label { font-size: 12px; color: var(--muted); }
+  .adl-sum strong { font-size: 15px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .adl-assign-wrap { overflow-x: auto; }
+  .adl-assign { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 13px; }
+  .adl-assign th { padding: 10px 20px 8px; border-bottom: 1px solid var(--line-strong); text-align: left; font-size: 12px; font-weight: 700; color: var(--faint); white-space: nowrap; }
+  .adl-assign td { padding: 11px 20px; border-bottom: 1px solid var(--line); vertical-align: middle; color: var(--text); }
+  .adl-assign tr:last-child td { border-bottom: 0; }
+  .adl-assign td:first-child { font-weight: 700; color: var(--ink); }
+  .adl-assign .adl-assign-due { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .adl-assign .adl-assign-type { white-space: nowrap; color: var(--muted); }
+  .adl-assign .adl-assign-score { text-align: right; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .adl-assign .adl-assign-score.is-empty { font-weight: 400; color: var(--faint); }
+  .adl-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .adl-status i { flex: none; width: 8px; height: 8px; }
+  .adl-status.is-done { color: var(--success-text); }
+  .adl-status.is-done i { background: var(--success); }
+  .adl-status.is-progress { color: var(--pending); }
+  .adl-status.is-progress i { background: var(--orange); }
+  .adl-status.is-todo { color: var(--muted); }
+  .adl-status.is-todo i { background: var(--line-strong); }
+  .adl-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 20px 16px; border-top: 1px solid var(--line); }
+  .adl-modal-foot p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+
+  /* --------------------------------------------------- short viewports (≤790px)
+     The ticket viewer hosts the proposal in a 720px-high frame (review bar
+     included), so the same overview must stay whole there: tighter page head,
+     a taller heat map / employee card and slightly smaller secondary type. */
+  @media (max-height: 820px) {
+    .adl-main { padding: 10px 20px 14px; gap: 8px; }
+    .adl-head { gap: 16px; }
+    .adl-title { font-size: 24px; }
+    .adl-subtitle { margin-top: 3px; font-size: 12.5px; }
+    .adl-seg button, .adl-select { height: 28px; font-size: 12.5px; }
+    .adl-export { height: 30px; font-size: 12.5px; }
+    .adl-card { padding: 8px 14px; }
+    .adl-tiles { gap: 8px; padding: 7px 0 8px; }
+    .adl-tile { padding: 8px 10px; gap: 8px; }
+    .adl-tile-value { font-size: 22px; }
+    .adl-tile-value.is-name { font-size: 18px; }
+    .adl-tile-label { font-size: 12px; }
+    .adl-tile-meta { margin-top: 2px; font-size: 11px; }
+    .adl-chart { padding-top: 3px; }
+    .adl-levels { padding: 3px 0 4px; }
+    .adl-xaxis { height: 16px; }
+    .adl-tab { padding: 5px 0; font-size: 12.5px; }
+    .adl-area-rings { gap: 8px; padding: 6px 0 4px; }
+    .adl-area { gap: 5px; }
+    .adl-area-name { font-size: 12.5px; }
+    .adl-area-state { font-size: 11px; padding: 2px 7px; }
+    .adl-progress-foot { padding-top: 5px; }
+    .adl-employee { padding: clamp(2.5px, .4vh, 8px) 6px; }
+    .adl-ring-wrap { width: 40px; height: 40px; }
+    .adl-gauge { width: clamp(70px, 12vh, 92px); height: clamp(70px, 12vh, 92px); }
+    .adl-employees .adl-tabstrip { margin-top: 4px; }
+  }
+  @media (max-height: 790px) {
+    .adl-employees .adl-progress-foot { display: none; }
+  }
+  @media (max-height: 750px) {
+    .adl-employees { padding: 6px 12px; }
+    .adl-employees .adl-tabstrip { margin-top: 2px; }
+    .adl-employee { padding: 1.5px 6px; }
+    .adl-tab { padding: 3px 0; }
+  }
 
   /* ----------------------------------------------------------- narrow screens */
   @media (max-width: 1080px) {
     body { overflow: auto; }
     .adl-page { height: auto; min-height: calc(100vh - var(--rb-h)); }
     .adl-main { padding: 16px; }
-    .adl-grid { grid-template-columns: minmax(0, 1fr); }
-    .adl-col-left, .adl-col-right { grid-template-rows: none; }
+    .adl-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
     .adl-cap .adl-plot { min-height: 200px; }
     .adl-heat-wrap { overflow-x: auto; }
     .adl-head { flex-wrap: wrap; }
+    .adl-modal { padding: 14px; }
+    .adl-modal-summary { flex-wrap: wrap; gap: 6px 0; }
+    .adl-modal-foot { flex-direction: column; align-items: flex-start; }
+  }
+  @media (max-width: 700px) {
+    .adl-levels { display: none; }
+    .adl-tiles { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
 </head>
@@ -159,7 +293,7 @@
     <span class="kit-rb-id">T-20261211-002</span>
     <span class="kit-rb-title">Admin dashboard — Organisation overview</span>
     <div class="kit-rb-controls">
-      <span class="kit-rb-note">Full-width single screen · centre panel is a distribution bar chart · static demo data</span>
+      <span class="kit-rb-note">Full-width single screen · score distribution bar chart with pattern-coded benchmarks · select an employee to see assigned work</span>
       <a href="?chrome=0" onclick="event.preventDefault(); document.body.classList.toggle('kit-chrome-off');">Hide chrome</a>
     </div>
   </div>
@@ -217,65 +351,52 @@
     </div>
 
     <div class="adl-grid">
-      <!-- ============================================================ LEFT -->
-      <div class="adl-col adl-col-left">
-
-        <!-- ------------------------------------------------- capability -->
+      <!-- top row: capability overview (left) · area progress (right) -->
         <section class="adl-card adl-cap" aria-labelledby="cap-title">
           <div class="adl-card-head">
             <h2 id="cap-title" class="adl-card-title">Capability overview</h2>
-            <span class="adl-card-note">n = 64 assessed of 66</span>
+            <span class="adl-card-note">n = 64 assessed of 66 · company +4.2 on Q3 · target 75 by Q2 2027</span>
           </div>
-          <div class="adl-stats">
-            <div class="adl-stat">
-              <span class="adl-stat-value">64</span>
-              <span class="adl-stat-label">people assessed</span>
-              <span class="adl-stat-meta">97% of 66 invited</span>
-            </div>
-            <div class="adl-stat">
-              <span class="adl-ring-wrap" style="--ring:52px">
+          <div class="adl-tiles">
+            <div class="adl-tile">
+              <div class="adl-tile-copy">
+                <span class="adl-tile-line"><span class="adl-tile-value">64</span><span class="adl-tile-label">people assessed</span></span>
+                <span class="adl-tile-meta">97% of 66 invited</span>
+              </div>
+              <span class="adl-ring-wrap" style="--ring:clamp(44px, 5.4vh, 58px)">
                 <svg class="adl-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="97 100"></circle></svg>
                 <span class="adl-ring-value">97%</span>
               </span>
-              <span class="adl-ring-label">assessed</span>
             </div>
-            <div class="adl-stat">
-              <span class="adl-stat-value">Practitioner</span>
-              <span class="adl-stat-label">most common level</span>
-              <span class="adl-stat-meta">24 people · 37% of assessed</span>
-            </div>
-            <div class="adl-stat">
-              <span class="adl-ring-wrap" style="--ring:52px">
+            <div class="adl-tile">
+              <div class="adl-tile-copy">
+                <span class="adl-tile-line"><span class="adl-tile-value is-name">Practitioner</span><span class="adl-tile-label">most common level</span></span>
+                <span class="adl-tile-meta">24 people · 37% of assessed</span>
+              </div>
+              <span class="adl-ring-wrap" style="--ring:clamp(44px, 5.4vh, 58px)">
                 <svg class="adl-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="37 100"></circle></svg>
                 <span class="adl-ring-value">37%</span>
               </span>
-              <span class="adl-ring-label">share</span>
-            </div>
-            <div class="adl-stat">
-              <span class="adl-stat-value">66.8</span>
-              <span class="adl-stat-label">company average</span>
-              <span class="adl-stat-meta">+4.2 on Q3 · target 75 by Q2 2027</span>
             </div>
           </div>
-
           <div class="adl-chart">
             <div class="adl-chart-head">
-              <span class="adl-chart-title">Distribution of individual scores · number of employees per 10-point bucket</span>
+              <span class="adl-chart-title">Score distribution · 10-point bands</span>
               <span class="adl-keys" aria-hidden="true">
-                <span class="adl-key is-company"><i></i>Company 66.8</span>
-                <span class="adl-key is-business"><i></i>Business 72.4</span>
-                <span class="adl-key is-it"><i></i>IT 55.8</span>
+                <span class="adl-key is-company"><i></i>Company average <b>66.8</b></span>
+                <span class="adl-key is-business"><i></i>Business average <b>72.4</b></span>
+                <span class="adl-key is-it"><i></i>IT average <b>55.8</b></span>
               </span>
             </div>
             <div class="adl-levels" aria-hidden="true">
-              <span style="width:40%">Novice · 0–39</span>
-              <span style="width:20%">Explorer · 40–59</span>
-              <span style="width:20%">Practitioner · 60–79</span>
-              <span style="width:10%">Advanced · 80–89</span>
-              <span style="width:10%">Expert · 90–100</span>
+              <span style="width:40%"><span class="adl-level-pill">Novice</span></span>
+              <span style="width:20%"><span class="adl-level-pill">Explorer</span></span>
+              <span style="width:20%"><span class="adl-level-pill">Practitioner</span></span>
+              <span style="width:10%"><span class="adl-level-pill">Advanced</span></span>
+              <span style="width:10%"><span class="adl-level-pill">Expert</span></span>
             </div>
             <div class="adl-plot">
-              <div class="adl-plot-area" role="img" aria-label="Distribution of 64 employee scores in 10-point buckets: 0 to 9 has 1 employee, 10 to 19 has 1, 20 to 29 has 3, 30 to 39 has 4, 40 to 49 has 8, 50 to 59 has 9, 60 to 69 has 13, 70 to 79 has 11, 80 to 89 has 11, 90 to 100 has 3. Company average 66.8, Business average 72.4, IT average 55.8.">
+              <div class="adl-plot-area" role="img" aria-label="Distribution of 64 employee scores in 10-point bands: 0 to 9 has 1 employee, 10 to 19 has 1, 20 to 29 has 3, 30 to 39 has 4, 40 to 49 has 8, 50 to 59 has 9, 60 to 69 has 13, 70 to 79 has 11, 80 to 89 has 11, 90 to 100 has 3. Averages: company 66.8 (solid line), Business 72.4 (dashed line), IT 55.8 (dotted line), over the Novice, Explorer, Practitioner, Advanced and Expert bands.">
                 <div class="adl-band" style="left:0%;width:40%"></div>
                 <div class="adl-band is-alt" style="left:40%;width:20%"></div>
                 <div class="adl-band" style="left:60%;width:20%"></div>
@@ -302,7 +423,41 @@
           </div>
         </section>
 
-        <!-- ----------------------------------------------------- heat map -->
+        <section class="adl-card adl-progress" aria-labelledby="progress-title">
+          <div class="adl-card-head">
+            <h2 id="progress-title" class="adl-card-title">Area progress at a glance</h2>
+          </div>
+          <p class="adl-card-sub">Share of employees at Practitioner or above.</p>
+          <div class="adl-area-rings">
+            <div class="adl-area">
+              <span class="adl-gauge" style="--gauge:clamp(76px, 14vh, 116px)">
+                <svg class="adl-gauge" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="60 100"></circle></svg>
+                <span class="adl-gauge-value">60%</span>
+              </span>
+              <span class="adl-area-state is-ok"><i aria-hidden="true"></i>On track</span>
+              <span class="adl-area-name">AI Essentials</span>
+            </div>
+            <div class="adl-area">
+              <span class="adl-gauge" style="--gauge:clamp(76px, 14vh, 116px)">
+                <svg class="adl-gauge" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="39 100"></circle></svg>
+                <span class="adl-gauge-value">39%</span>
+              </span>
+              <span class="adl-area-state is-low"><i aria-hidden="true"></i>Below target</span>
+              <span class="adl-area-name">Role-based Simulations</span>
+            </div>
+            <div class="adl-area">
+              <span class="adl-gauge" style="--gauge:clamp(76px, 14vh, 116px)">
+                <svg class="adl-gauge" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="51 100"></circle></svg>
+                <span class="adl-gauge-value">51%</span>
+              </span>
+              <span class="adl-area-state is-low"><i aria-hidden="true"></i>Below target</span>
+              <span class="adl-area-name">Prompting</span>
+            </div>
+          </div>
+          <p class="adl-progress-foot">Target: 60%</p>
+        </section>
+
+      <!-- bottom row: heat map (left) · employees (right) -->
         <section class="adl-card adl-heat" aria-labelledby="heat-title">
           <div class="adl-card-head">
             <h2 id="heat-title" class="adl-card-title">Heat map by function and team</h2>
@@ -336,123 +491,358 @@
             </table>
           </div>
         </section>
-      </div>
 
-      <!-- =========================================================== RIGHT -->
-      <div class="adl-col adl-col-right">
-
-        <!-- ----------------------------------------------- area progress -->
-        <section class="adl-card adl-progress" aria-labelledby="progress-title">
+        <section class="adl-card adl-employees" aria-labelledby="employees-title">
           <div class="adl-card-head">
-            <h2 id="progress-title" class="adl-card-title">Area progress at a glance</h2>
-          </div>
-          <p class="adl-card-sub">Share of employees at Practitioner or above</p>
-          <div class="adl-gauges">
-            <div class="adl-gauge-row">
-              <span class="adl-gauge" style="--gauge:54px">
-                <svg class="adl-gauge" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="60 100"></circle></svg>
-                <span class="adl-gauge-value">60%</span>
-              </span>
-              <div>
-                <div class="adl-gauge-name">AI Essentials</div>
-                <div class="adl-state is-ok">On track · target 60%</div>
-              </div>
-            </div>
-            <div class="adl-gauge-row">
-              <span class="adl-gauge" style="--gauge:54px">
-                <svg class="adl-gauge" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="39 100"></circle></svg>
-                <span class="adl-gauge-value">39%</span>
-              </span>
-              <div>
-                <div class="adl-gauge-name">Role-based Simulations</div>
-                <div class="adl-state is-low">Below target</div>
-              </div>
-            </div>
-            <div class="adl-gauge-row">
-              <span class="adl-gauge" style="--gauge:54px">
-                <svg class="adl-gauge" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="val" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="51 100"></circle></svg>
-                <span class="adl-gauge-value">51%</span>
-              </span>
-              <div>
-                <div class="adl-gauge-name">Prompting</div>
-                <div class="adl-state is-low">Below target</div>
-              </div>
-            </div>
-          </div>
-          <p class="adl-progress-foot">Target: 60% of employees at Practitioner or above in every area</p>
-        </section>
-
-        <!-- ------------------------------------------------- participants -->
-        <section class="adl-card adl-participants" aria-labelledby="participants-title">
-          <div class="adl-card-head">
-            <h2 id="participants-title" class="adl-card-title">Participants</h2>
+            <h2 id="employees-title" class="adl-card-title">Employees</h2>
             <a class="adl-card-note" href="#" style="color:var(--muted)">View all</a>
           </div>
-          <div class="adl-tabstrip" role="tablist" aria-label="Participant status" data-kit-tabstrip>
-            <button type="button" class="adl-tab" role="tab" data-kit-tab="adl-panel-complete" aria-selected="true">Complete (64)</button>
-            <button type="button" class="adl-tab" role="tab" data-kit-tab="adl-panel-progress" aria-selected="false">In progress (1)</button>
-            <button type="button" class="adl-tab" role="tab" data-kit-tab="adl-panel-notstarted" aria-selected="false">Not started (1)</button>
+          <div class="adl-tabstrip" role="tablist" aria-label="Employee assessment status" data-kit-tabstrip>
+            <button type="button" class="adl-tab" role="tab" data-kit-tab="adl-panel-complete" aria-controls="adl-panel-complete" aria-selected="true">Complete (64)</button>
+            <button type="button" class="adl-tab" role="tab" data-kit-tab="adl-panel-progress" aria-controls="adl-panel-progress" aria-selected="false">In progress (1)</button>
+            <button type="button" class="adl-tab" role="tab" data-kit-tab="adl-panel-notstarted" aria-controls="adl-panel-notstarted" aria-selected="false">Not started (1)</button>
           </div>
 
-          <div id="adl-panel-complete" class="adl-participant-panel" role="tabpanel">
-            <div class="adl-participant">
+          <div id="adl-panel-complete" class="adl-employee-panel" role="tabpanel">
+            <button type="button" class="adl-employee" data-employee="priya" aria-haspopup="dialog" aria-controls="adl-employee-modal">
               <span class="adl-avatar">PN</span>
-              <div><div class="adl-p-name">Priya Nair</div><div class="adl-p-meta">Finance · completed 2 days ago</div></div>
-              <span class="adl-p-level">Practitioner</span>
-              <a class="adl-p-action" href="#">Open profile</a>
-            </div>
-            <div class="adl-participant">
+              <span class="adl-employee-main">
+                <span class="adl-p-name">Priya Nair</span>
+                <span class="adl-p-meta">Finance · completed 2 days ago</span>
+              </span>
+              <span class="adl-employee-side">
+                <span class="adl-p-level">Practitioner</span>
+                <span class="adl-p-work">2 of 3 finished</span>
+              </span>
+              <span class="adl-chevron" data-kit-icon="chevronRight" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="adl-employee" data-employee="daniel" aria-haspopup="dialog" aria-controls="adl-employee-modal">
               <span class="adl-avatar">DW</span>
-              <div><div class="adl-p-name">Daniel Wong</div><div class="adl-p-meta">IT Service Desk · completed 3 days ago</div></div>
-              <span class="adl-p-level">Explorer</span>
-              <a class="adl-p-action" href="#">Open profile</a>
-            </div>
-            <div class="adl-participant">
+              <span class="adl-employee-main">
+                <span class="adl-p-name">Daniel Wong</span>
+                <span class="adl-p-meta">IT Service Desk · 3 days ago</span>
+              </span>
+              <span class="adl-employee-side">
+                <span class="adl-p-level">Explorer</span>
+                <span class="adl-p-work">1 of 3 finished</span>
+              </span>
+              <span class="adl-chevron" data-kit-icon="chevronRight" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="adl-employee" data-employee="sofia" aria-haspopup="dialog" aria-controls="adl-employee-modal">
               <span class="adl-avatar">SM</span>
-              <div><div class="adl-p-name">Sofia Marques</div><div class="adl-p-meta">Sales · completed yesterday</div></div>
-              <span class="adl-p-level">Advanced</span>
-              <a class="adl-p-action" href="#">Open profile</a>
-            </div>
-            <div class="adl-participant">
+              <span class="adl-employee-main">
+                <span class="adl-p-name">Sofia Marques</span>
+                <span class="adl-p-meta">Sales · completed yesterday</span>
+              </span>
+              <span class="adl-employee-side">
+                <span class="adl-p-level">Advanced</span>
+                <span class="adl-p-work">1 of 3 finished</span>
+              </span>
+              <span class="adl-chevron" data-kit-icon="chevronRight" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="adl-employee" data-employee="kenji" aria-haspopup="dialog" aria-controls="adl-employee-modal">
               <span class="adl-avatar">KI</span>
-              <div><div class="adl-p-name">Kenji Ito</div><div class="adl-p-meta">IT Infrastructure · completed 2 hours ago</div></div>
-              <span class="adl-p-level">Expert</span>
-              <a class="adl-p-action" href="#">Open profile</a>
-            </div>
-            <div class="adl-participant">
+              <span class="adl-employee-main">
+                <span class="adl-p-name">Kenji Ito</span>
+                <span class="adl-p-meta">IT Infrastructure · 2 hours ago</span>
+              </span>
+              <span class="adl-employee-side">
+                <span class="adl-p-level">Expert</span>
+                <span class="adl-p-work">2 of 3 finished</span>
+              </span>
+              <span class="adl-chevron" data-kit-icon="chevronRight" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="adl-employee" data-employee="amara" aria-haspopup="dialog" aria-controls="adl-employee-modal">
               <span class="adl-avatar">AO</span>
-              <div><div class="adl-p-name">Amara Okafor</div><div class="adl-p-meta">Business · completed 28 Nov 2026</div></div>
-              <span class="adl-p-level">Practitioner</span>
-              <a class="adl-p-action" href="#">Open profile</a>
-            </div>
+              <span class="adl-employee-main">
+                <span class="adl-p-name">Amara Okafor</span>
+                <span class="adl-p-meta">Business · 28 Nov 2026</span>
+              </span>
+              <span class="adl-employee-side">
+                <span class="adl-p-level">Practitioner</span>
+                <span class="adl-p-work">1 of 3 finished</span>
+              </span>
+              <span class="adl-chevron" data-kit-icon="chevronRight" aria-hidden="true"></span>
+            </button>
           </div>
 
-          <div id="adl-panel-progress" class="adl-participant-panel" role="tabpanel" hidden>
-            <div class="adl-participant">
+          <div id="adl-panel-progress" class="adl-employee-panel" role="tabpanel" hidden>
+            <button type="button" class="adl-employee" data-employee="elena" aria-haspopup="dialog" aria-controls="adl-employee-modal">
               <span class="adl-avatar">ER</span>
-              <div><div class="adl-p-name">Elena Rossi</div><div class="adl-p-meta">Finance · started 3 days ago</div></div>
-              <span class="adl-p-level">—</span>
-              <a class="adl-p-action" href="#">Nudge</a>
-            </div>
+              <span class="adl-employee-main">
+                <span class="adl-p-name">Elena Rossi</span>
+                <span class="adl-p-meta">Finance · started 3 days ago</span>
+              </span>
+              <span class="adl-employee-side">
+                <span class="adl-p-level">—</span>
+                <span class="adl-p-work">0 of 3 finished</span>
+              </span>
+              <span class="adl-chevron" data-kit-icon="chevronRight" aria-hidden="true"></span>
+            </button>
           </div>
 
-          <div id="adl-panel-notstarted" class="adl-participant-panel" role="tabpanel" hidden>
-            <div class="adl-participant">
+          <div id="adl-panel-notstarted" class="adl-employee-panel" role="tabpanel" hidden>
+            <button type="button" class="adl-employee" data-employee="hugo" aria-haspopup="dialog" aria-controls="adl-employee-modal">
               <span class="adl-avatar">HM</span>
-              <div><div class="adl-p-name">Hugo Muller</div><div class="adl-p-meta">IT Infrastructure · invited 6 days ago</div></div>
-              <span class="adl-p-level">—</span>
-              <a class="adl-p-action" href="#">Invite</a>
-            </div>
+              <span class="adl-employee-main">
+                <span class="adl-p-name">Hugo Muller</span>
+                <span class="adl-p-meta">IT Infrastructure · invited 6 days ago</span>
+              </span>
+              <span class="adl-employee-side">
+                <span class="adl-p-level">—</span>
+                <span class="adl-p-work">0 of 3 started</span>
+              </span>
+              <span class="adl-chevron" data-kit-icon="chevronRight" aria-hidden="true"></span>
+            </button>
           </div>
 
-          <p class="adl-progress-foot" style="margin-top:auto">Level is the employee's current band across the three capability areas</p>
+          <p class="adl-progress-foot" style="margin-top:auto">Select a name to see their assigned work</p>
         </section>
-      </div>
     </div>
   </main>
 </div>
 
+<!-- ============================================= assigned-work floating window -->
+<div class="adl-modal" id="adl-employee-modal" hidden>
+  <div class="adl-modal-backdrop" data-adl-close></div>
+  <div class="adl-modal-window" role="dialog" aria-modal="true" aria-labelledby="adl-modal-name" aria-describedby="adl-modal-meta">
+    <div class="adl-modal-head">
+      <span class="adl-avatar adl-avatar-lg" data-adl="initials">PN</span>
+      <div class="adl-modal-ident">
+        <h2 class="adl-modal-name" id="adl-modal-name" data-adl="name">—</h2>
+        <p class="adl-modal-meta" id="adl-modal-meta" data-adl="meta">—</p>
+      </div>
+      <span class="adl-level-pill" data-adl="level">—</span>
+      <button type="button" class="adl-modal-close" data-adl-close aria-label="Close assigned work">
+        <span data-kit-icon="close" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div class="adl-modal-summary">
+      <div class="adl-sum"><span class="adl-sum-label">Assignments finished</span><strong data-adl="finished">0 of 0</strong></div>
+      <div class="adl-sum"><span class="adl-sum-label">In progress</span><strong data-adl="progress">0</strong></div>
+      <div class="adl-sum"><span class="adl-sum-label">Not started</span><strong data-adl="notstarted">0</strong></div>
+    </div>
+    <div class="adl-assign-wrap">
+      <table class="adl-assign">
+        <caption class="adl-sr-only">Assigned work progress for this employee</caption>
+        <thead>
+          <tr>
+            <th scope="col">Assignment</th>
+            <th scope="col">Type</th>
+            <th scope="col">Due</th>
+            <th scope="col">Status</th>
+            <th scope="col" style="text-align:right">Score</th>
+          </tr>
+        </thead>
+        <tbody data-adl="rows"></tbody>
+      </table>
+    </div>
+    <div class="adl-modal-foot">
+      <p>Live assignment progress for the Q4 2026 programme. Scores are the Final Score of a completed assignment.</p>
+      <button type="button" class="btn btn-secondary" data-adl-close>Close</button>
+    </div>
+  </div>
+</div>
+
 <script src="../../../kit/kit.js"></script>
 <script>KIT.init();</script>
+<script>
+(function () {
+  "use strict";
+
+  /* Static demo data for the assigned-work window. Same programme shape as the
+     ticket notes: AI Prompting Fundamentals (66 assigned / 58 finished),
+     Responsible AI & Data Handling (32 assigned / 4 finished) and Agentic
+     Workflows (20 assigned, opens January). */
+  var EMPLOYEES = {
+    priya: {
+      name: "Priya Nair", initials: "PN", level: "Practitioner",
+      meta: "Finance · Business · last active 2 days ago",
+      assignments: [
+        { name: "AI Prompting Fundamentals", type: "Single prompt", due: "19 Dec 2026", state: "done", score: 78 },
+        { name: "Responsible AI & Data Handling", type: "Multiple choice", due: "9 Jan 2027", state: "done", score: 82 },
+        { name: "Agentic Workflows", type: "Conversation", due: "Opens 12 Jan 2027", state: "todo", score: null }
+      ]
+    },
+    daniel: {
+      name: "Daniel Wong", initials: "DW", level: "Explorer",
+      meta: "IT Service Desk · IT · last active 3 days ago",
+      assignments: [
+        { name: "AI Prompting Fundamentals", type: "Single prompt", due: "19 Dec 2026", state: "done", score: 64 },
+        { name: "Responsible AI & Data Handling", type: "Multiple choice", due: "9 Jan 2027", state: "progress", score: null },
+        { name: "Agentic Workflows", type: "Conversation", due: "Opens 12 Jan 2027", state: "todo", score: null }
+      ]
+    },
+    sofia: {
+      name: "Sofia Marques", initials: "SM", level: "Advanced",
+      meta: "Sales · Business · last active yesterday",
+      assignments: [
+        { name: "AI Prompting Fundamentals", type: "Single prompt", due: "19 Dec 2026", state: "done", score: 86 },
+        { name: "Responsible AI & Data Handling", type: "Multiple choice", due: "9 Jan 2027", state: "progress", score: null },
+        { name: "Agentic Workflows", type: "Conversation", due: "Opens 12 Jan 2027", state: "todo", score: null }
+      ]
+    },
+    kenji: {
+      name: "Kenji Ito", initials: "KI", level: "Expert",
+      meta: "IT Infrastructure · IT · last active 2 hours ago",
+      assignments: [
+        { name: "AI Prompting Fundamentals", type: "Single prompt", due: "19 Dec 2026", state: "done", score: 91 },
+        { name: "Responsible AI & Data Handling", type: "Multiple choice", due: "9 Jan 2027", state: "done", score: 88 },
+        { name: "Agentic Workflows", type: "Conversation", due: "Opens 12 Jan 2027", state: "todo", score: null }
+      ]
+    },
+    amara: {
+      name: "Amara Okafor", initials: "AO", level: "Practitioner",
+      meta: "Business · last active 28 Nov 2026",
+      assignments: [
+        { name: "AI Prompting Fundamentals", type: "Single prompt", due: "19 Dec 2026", state: "done", score: 74 },
+        { name: "Responsible AI & Data Handling", type: "Multiple choice", due: "9 Jan 2027", state: "todo", score: null },
+        { name: "Agentic Workflows", type: "Conversation", due: "Opens 12 Jan 2027", state: "todo", score: null }
+      ]
+    },
+    elena: {
+      name: "Elena Rossi", initials: "ER", level: "—",
+      meta: "Finance · Business · started the assessment 3 days ago",
+      assignments: [
+        { name: "AI Prompting Fundamentals", type: "Single prompt", due: "19 Dec 2026", state: "progress", score: null },
+        { name: "Responsible AI & Data Handling", type: "Multiple choice", due: "9 Jan 2027", state: "todo", score: null },
+        { name: "Agentic Workflows", type: "Conversation", due: "Opens 12 Jan 2027", state: "todo", score: null }
+      ]
+    },
+    hugo: {
+      name: "Hugo Muller", initials: "HM", level: "—",
+      meta: "IT Infrastructure · IT · invited 6 days ago",
+      assignments: [
+        { name: "AI Prompting Fundamentals", type: "Single prompt", due: "19 Dec 2026", state: "todo", score: null },
+        { name: "Responsible AI & Data Handling", type: "Multiple choice", due: "9 Jan 2027", state: "todo", score: null },
+        { name: "Agentic Workflows", type: "Conversation", due: "Opens 12 Jan 2027", state: "todo", score: null }
+      ]
+    }
+  };
+
+  var STATE = { done: "Completed", progress: "In progress", todo: "Not started" };
+  var modal = document.getElementById("adl-employee-modal");
+  if (!modal) return;
+
+  var windowEl = modal.querySelector(".adl-modal-window");
+  var lastTrigger = null;
+
+  function setField(name, value) {
+    var nodes = modal.querySelectorAll('[data-adl="' + name + '"]');
+    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = value;
+  }
+
+  function statusNode(state) {
+    var span = document.createElement("span");
+    span.className = "adl-status is-" + state;
+    var swatch = document.createElement("i");
+    span.appendChild(swatch);
+    span.appendChild(document.createTextNode(STATE[state]));
+    return span;
+  }
+
+  function fillRows(assignments) {
+    var body = modal.querySelector('[data-adl="rows"]');
+    body.textContent = "";
+    assignments.forEach(function (assignment) {
+      var row = document.createElement("tr");
+
+      var name = document.createElement("td");
+      name.textContent = assignment.name;
+
+      var type = document.createElement("td");
+      type.className = "adl-assign-type";
+      type.textContent = assignment.type;
+
+      var due = document.createElement("td");
+      due.className = "adl-assign-due";
+      due.textContent = assignment.due;
+
+      var state = document.createElement("td");
+      state.appendChild(statusNode(assignment.state));
+
+      var score = document.createElement("td");
+      score.className = "adl-assign-score" + (assignment.score == null ? " is-empty" : "");
+      score.textContent = assignment.score == null ? "—" : String(assignment.score);
+
+      row.appendChild(name);
+      row.appendChild(type);
+      row.appendChild(due);
+      row.appendChild(state);
+      row.appendChild(score);
+      body.appendChild(row);
+    });
+  }
+
+  function focusables() {
+    return Array.prototype.slice.call(
+      windowEl.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+    ).filter(function (node) { return !node.disabled && node.offsetParent !== null; });
+  }
+
+  function onKeydown(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    var items = focusables();
+    if (!items.length) return;
+    var first = items[0];
+    var last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function open(trigger) {
+    var employee = EMPLOYEES[trigger.getAttribute("data-employee")];
+    if (!employee) return;
+    lastTrigger = trigger;
+
+    setField("initials", employee.initials);
+    setField("name", employee.name);
+    setField("meta", employee.meta);
+    setField("level", employee.level);
+
+    var done = employee.assignments.filter(function (a) { return a.state === "done"; }).length;
+    var progress = employee.assignments.filter(function (a) { return a.state === "progress"; }).length;
+    var todo = employee.assignments.filter(function (a) { return a.state === "todo"; }).length;
+
+    setField("finished", done + " of " + employee.assignments.length);
+    setField("progress", String(progress));
+    setField("notstarted", String(todo));
+
+    fillRows(employee.assignments);
+
+    modal.hidden = false;
+    document.body.classList.add("adl-modal-open");
+    document.addEventListener("keydown", onKeydown);
+    windowEl.scrollTop = 0;
+    var closeButton = modal.querySelector(".adl-modal-close");
+    if (closeButton) closeButton.focus();
+  }
+
+  function close() {
+    modal.hidden = true;
+    document.body.classList.remove("adl-modal-open");
+    document.removeEventListener("keydown", onKeydown);
+    if (lastTrigger) lastTrigger.focus();
+    lastTrigger = null;
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-employee]"), function (trigger) {
+    trigger.addEventListener("click", function () { open(trigger); });
+  });
+  Array.prototype.forEach.call(modal.querySelectorAll("[data-adl-close]"), function (button) {
+    button.addEventListener("click", close);
+  });
+})();
+</script>
 </body>
 </html>

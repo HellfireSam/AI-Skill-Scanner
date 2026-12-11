@@ -1,7 +1,7 @@
 {
   "id": "T-20261210-001",
   "title": "Site header — full-bleed, left-aligned",
-  "status": "confirmed",
+  "status": "implemented",
   "target": "uiux",
   "issuedBy": "HellfireSam",
   "nodes": [
@@ -12,9 +12,9 @@
   "brief": "The shared site header currently sits in a 1280px centred container, so on wide screens it reads as centred rather than left-aligned. Make the header bar full-bleed and left-aligned across the admin, employee and signed-out surfaces, keeping the brand lockup, the three-link primary navigation, Settings and the account menu. Propose three directions in one prototype — A Left cluster (recommended), B Spread and C Rail-aligned — for the issuer to choose from. Keep the active-navigation underline, the 72px bar height and the existing narrow-screen wrap.",
   "summary": "Direction A · Left cluster shipped in src at 548cb66 (in 86e9b96): full-bleed, left-aligned header; source tree recaptured at 86e9b96. Awaiting the issuer marking the ticket implemented.",
   "createdAt": "2026-12-10T11:45:00.000Z",
-  "updatedAt": "2026-12-11T07:09:01.000Z",
+  "updatedAt": "2026-12-11T07:14:41.529Z",
   "confirmedAt": "2026-12-10T17:50:04.959Z",
-  "implementedAt": null,
+  "implementedAt": "2026-12-11T07:14:41.529Z",
   "proposal": {
     "screens": {
       "admin-dashboard": "proposal/header.html?context=admin&direction=A",

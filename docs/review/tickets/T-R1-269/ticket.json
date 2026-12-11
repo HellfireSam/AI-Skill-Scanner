@@ -1,7 +1,7 @@
 {
   "id": "T-R1-269",
   "title": "Single prompt question config — vertical navigator and validation",
-  "status": "consideration",
+  "status": "rejected",
   "target": "both",
   "issuedBy": "Review round 1",
   "nodes": [
@@ -10,7 +10,7 @@
   "brief": "Use the shared vertical config navigator and one long page; validation is a page section; keep the guardrail and materials design.",
   "summary": "Round-1 ticket #269. Single prompt config and guardrail authoring/take/report prototype. Covers GitHub #270 (implementation).",
   "createdAt": "2026-12-10T09:30:04.000Z",
-  "updatedAt": "2026-12-10T11:40:57.000Z",
+  "updatedAt": "2026-12-11T02:54:22.752Z",
   "confirmedAt": null,
   "implementedAt": null,
   "proposal": {

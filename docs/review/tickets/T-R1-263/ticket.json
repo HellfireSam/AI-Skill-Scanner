@@ -1,7 +1,7 @@
 {
   "id": "T-R1-263",
   "title": "Multiple choice question config — workbench, materials, rationale and multi-select",
-  "status": "consideration",
+  "status": "rejected",
   "target": "uiux",
   "issuedBy": "Review round 1",
   "nodes": [
@@ -10,7 +10,7 @@
   "brief": "Keep the shared vertical navigator and one long page. Materials use the conversation-question card design and are always shown to the examinee. Merge rationale into Answer options; no visibility helper; no Function config. A multi-select control enables automatically when more than one option is correct; settle the multi-select scoring semantics (including single-correct with negative marking) and its examinee behaviour. Covers GitHub #264, #265, #266, #267 and #268.",
   "summary": "Round-1 ticket #263. Consolidated MCQ workbench: vertical navigator, materials, rationale in Answer options, and multi-select. Covers GitHub #264–#268.",
   "createdAt": "2026-12-10T09:30:03.000Z",
-  "updatedAt": "2026-12-10T11:40:57.000Z",
+  "updatedAt": "2026-12-11T07:37:04.756Z",
   "confirmedAt": null,
   "implementedAt": null,
   "proposal": {

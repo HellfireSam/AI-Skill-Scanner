@@ -53,7 +53,7 @@ that come after it.
 | On the template screen | **Distribution bar chart** | 64 individual scores in 10-point buckets with level bands and benchmark lines | Replaces the template's scatter; answers "how are we spread" |
 | On the template screen | **Area progress** | Share at Practitioner or above per capability area, with targets | Turns the score into three actionable areas |
 | On the template screen | **Heat map** | Function × team × capability area with an orange scale | Shows where the gap is and how big |
-| On the template screen | **Participants** | Complete / in progress / not started lists with level and next action | The lead's daily work queue |
+| On the template screen | **Employees** | Complete / in progress / not started lists with level and next action | The lead's daily work queue |
 | Next round | **Trend** | Quarterly company score against a target | "Is it improving" — the template screen has the point-in-time score only |
 | Next round | **Assessment programme progress** | Assigned → started → finished per assessment, due date, status | The programme is the delivery vehicle |
 | Next round | **Learning uptake and impact** | Enrolments, completions, course score and dimension impact | Justifies the learning spend |
@@ -94,7 +94,7 @@ The template needs named levels, teams and capability areas, so the mock adds th
 - **Heat map, teams:** Business (45 assessed): Finance 18, Operations 8, Sales 19. IT (19 assessed):
   IT Service Desk 12, IT Infrastructure 7. Business overall 62 / 43 / 55 / 53; IT 54 / 30 / 41 / 42;
   all employees 60 / 39 / 51 / 50 for AI Essentials / Role-based Simulations / Prompting / Overall.
-- **Participants:** 5 complete rows (Priya Nair · Finance · Practitioner; Daniel Wong · IT Service
+- **Employees:** 5 complete rows (Priya Nair · Finance · Practitioner; Daniel Wong · IT Service
   Desk · Explorer; Sofia Marques · Sales · Advanced; Kenji Ito · IT Infrastructure · Expert; Amara
   Okafor · Business · Practitioner), 1 in progress (Elena Rossi · Finance) and 1 not started
   (Hugo Muller · IT Infrastructure).
@@ -120,14 +120,98 @@ One full-width screen, no page scroll (verified at 1440×900, 1440×1080, 1280×
   Role-based Simulations / Prompting / Overall, orange scale with a legend.
 - **Right, top — Area progress at a glance:** three ring gauges (60% / 39% / 51%) with on-track /
   below-target states and the 60% target.
-- **Right, bottom — Participants:** Complete (64) / In progress (1) / Not started (1) tabs and a
-  person list with level and next action.
-- **Edge cases covered by the mock:** no-scroll full-width fit, tabs switch, ring and bar chart render
+- **Right, bottom — Employees:** Complete (64) / In progress (1) / Not started (1) tabs and an
+  employee list with level and assignment progress ("2 of 3 finished"). Selecting a name opens a
+  floating **assigned-work window**: per-assignment status (Completed / In progress / Not started),
+  type, due date and Final Score, with the same counts in the window header. This is the admin's
+  answer to "whose assigned work is not finished yet" without leaving the page.
+- **Edge cases covered by the mock:** no-scroll full-width fit (1440×900, 1440×1080, 1280×800 and the
+  720-high ticket-viewer frame), tabs switch, employee rows open the assigned-work window by mouse
+  and keyboard, Escape / backdrop / close return focus to the row, ring and bar chart render
   without JS, `?chrome=0` hides the review bar for a clean capture. Filters are static in this cut.
 
-Trade-off to flag: the template's card panels, rounded corners and ring gauges are a departure from
-`DESIGN.md` (zero radius, no cards, flat charts). Following the issuer's template is the right call
-for this cut, but the design record needs an amendment before the build.
+Trade-off to flag: the template's card panels, rounded corners, ring gauges, the five-step heat scale
+and the denser type ramp (11–15.5px secondary roles) are a departure from `DESIGN.md` (zero radius, no
+cards, flat charts, its published type steps). Following the issuer's template is the right call for
+this cut, but the design record needs an amendment before the build.
+
+## Round 3 — dashboard readability, benchmark legibility, employee drill-down (2026-12-11)
+
+Issuer feedback on the round-2 screen, applied as one iteration of the same direction:
+
+1. **Type is now dashboard-scale.** The round-2 screen used 9.5–12px labels, which read as chrome
+   rather than content. The role scale is now: page title 27, card titles 15.5, names 13.5, body /
+   help 12.5–13, table rows 12.5, metadata 11.5–12, and no visible text below 11. The page still fits
+   without scroll; the heat map, employee list and gauges now size to their content instead of
+   clipping the last row inside the card.
+2. **Benchmark averages are told apart by more than colour.** Company 66.8 is a **solid** dark line,
+   Business 72.4 a **long-dashed** orange-deep line, IT 55.8 a **dotted** grey line — three patterns,
+   three weights, a white halo so they read over the bars, pattern-matching swatches in the key, and
+   a staggered inline label on each line (IT 55.8 / Company 66.8 / Business 72.4). Every label is
+   also named in the chart's `aria-label`.
+3. **Participants → Employees, with drill-down.** The card and its empty-state copy say *Employees*.
+   Rows are buttons (chevron affordance) that open a floating assigned-work window: header with name,
+   team, level; summary counts; assignment rows with type, due date, status swatch and score; footer
+   note and Close. The window traps focus, closes on Escape / backdrop / X, and returns focus to the
+   row. Demo data uses the programme shape already listed above (AI Prompting Fundamentals 66/58,
+   Responsible AI & Data Handling 32/4, Agentic Workflows 20, opens January), so a person who is
+   "complete" for the assessment can still have outstanding programme work — the point of the pop-up.
+
+## Round 4 — reference-image layout for the two sections (2026-12-11)
+
+The issuer supplied a new reference screen and asked the **Capability overview** and **Area progress
+at a glance** sections to follow it. This supersedes the round-2 arrangement for those two sections;
+the rest of the screen (page head and filters, heat map, Employees drill-down, static demo data) is
+unchanged.
+
+- **Capability overview — two ring-stat tiles over one individual-score plot.** The five-cell stat
+  strip is replaced by two bordered tiles, each with value + label + meta and a ring on the right:
+  **64 · people assessed** (97% of 66 invited, ring 97%) and **Practitioner · most common level**
+  (24 people · 37% of assessed, ring 37%). The company average is no longer a tile: it lives in the
+  chart legend ("Company average 66.8"), and the movement/target sit in the card note
+  (`n = 64 assessed of 66 · company +4.2 on Q3 · target 75 by Q2 2027`).
+- **The centre chart returns to individual scores (superseded by Round 5).** It is now "Individual
+  scores and key benchmarks": one dot per assessed employee on a 0–100 scale, colour-stepped by capability level,
+  inside the Novice / Explorer / Practitioner / Advanced / Expert bands, with the same
+  solid / dashed / dotted company / Business / IT benchmark lines. The 64 dots are generated from the
+  documented bucket counts (9 / 17 / 24 / 11 / 3), so the distribution is the same data the round-2
+  histogram showed. Level names sit in pill labels above the plot; the x-axis is 0/20/40/60/80/100.
+- **Area progress — three large rings in a row.** Each area is a column: a large ring with the
+  percentage, a status chip ("On track" / "Below target") and the area name beneath it. The card
+  closes with a single "Target: 60%" line, as in the reference.
+
+The chart is static HTML (no JS) and keeps its `aria-label` description; the dots are colour-only
+decoration on top of the labelled bands and benchmark legend. Checked at 1440×900 / 1440×1080 /
+1280×800 and the 720-high ticket-viewer frame (the plot compresses at 720 but nothing clips); at 390
+the stat tiles stack and the level pills are hidden.
+
+## Round 5 — bar chart restored (2026-12-11)
+
+Issuer asked to use the bar chart instead of the individual-score plot. The Capability overview
+keeps the Round-4 two ring-stat tiles, the level pills and the pattern-coded benchmark legend; the
+centre panel goes back to the score-distribution histogram (10-point buckets with the employee count
+above each bar, x-axis `0–9` … `90–100`) over the Novice → Expert bands. Bars are static HTML/CSS, so
+the chart still renders without JS and uses the same documented bucket counts (9/17/24/11/3) and
+company/Business/IT averages. Area progress, the Employees drill-down, the heat map and the page head
+are unchanged from Round 4.
+
+## Round 6 — the four cards share one aligned 2×2 grid (2026-12-11)
+
+Issuer asked the four boxes to align their borders: the horizontal seam between the top row
+(Capability overview · Area progress) and the bottom row (Heat map · Employees) must be one straight
+line, as in the reference. The two independent column stacks are replaced by a single 2×2 grid with
+shared row heights, so all four cards are the same height per row and the middle separator runs
+straight across both columns. To make the taller shared rows read intentionally:
+
+- the heat table now grows to fill its card (taller rows, like the reference);
+- the Area-progress rings scale with the available height and are vertically centred;
+- the Employees hint is hidden on short frames (≤790px) and the list rows tighten at ≤750px so all
+  five rows stay visible in the 720px ticket-viewer frame;
+- below 1080px the grid stacks to one column in reading order (capability → area progress →
+  heat map → employees).
+
+Verified: the seam delta is 0 at 1440×900, 1440×1080, 1280×800, 1366×768 and the 720px viewer frame;
+no card clips; the chart header stays on one line at 1280; interactions are unchanged.
 
 ## What the mock does not decide (specs needed before build)
 
@@ -157,10 +241,17 @@ for this cut, but the design record needs an amendment before the build.
 ## Proposal
 
 `proposal/admin-dashboard.html` — one full-width, single-screen Organisation overview.
-`?chrome=0` hides the review bar for a clean capture. Static demo data; the only interaction in this
-cut is the Participants tab switch.
+`?chrome=0` hides the review bar for a clean capture. Static demo data. Layout: four cards in one
+shared 2×2 grid (Capability overview and Area progress on the top row, Heat map and Employees on the
+bottom), with two ring-stat tiles over the score-distribution bar chart in Capability overview and
+three large rings in Area progress. Interactions in this cut: the Employees status tabs and the
+assigned-work window (select any employee name); the chart and rings are static HTML/SVG/CSS and need
+no JS. The pop-up is ticket-local (review-only), not a kit component.
 
 ## Captures (clean chrome)
 
 - 1440×900 — `proposal/captures/admin-dashboard-1440x900.png`
 - 1280×800 — `proposal/captures/admin-dashboard-1280x800.png`
+- 1440×900, assigned-work window on Daniel Wong — `proposal/captures/admin-dashboard-employee-work-1440x900.png`
+
+Captures are clean chrome (`?chrome=0`), refreshed for round 6.
