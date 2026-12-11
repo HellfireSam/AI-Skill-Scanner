@@ -325,7 +325,7 @@ The `worker` process consumes the `judge.run` queue and invokes the Python 3
 judge-only worker (`workers/judge/main.py`) for each job. The worker never runs
 the Agent Under Test: the engine records the agent output(s), and the judge
 returns rubric values and evidence over protocol version 2 (Single prompt) or
-protocol version 4 (Conversation, scoring the Active Path plus the declared
+protocol version 5 (Conversation, scoring the Active Path plus the declared
 Submission and attributing usage to `JUDGE_MODEL` when configured). The web process
 enqueues the job inside the same Postgres transaction that creates the `scoring`
 Attempt (pg-boss `db` option), so a judge job is never orphaned from its Session.

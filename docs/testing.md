@@ -1,6 +1,6 @@
 # Testing and quality gates
 
-This repository is migrating from the legacy single-turn MVP to the Session Engine. The non-negotiable gates are defined in [implementation-plan.md](./implementation-plan.md); this page records what is actually built, how to run it, and what each gate proves.
+This repository runs the Session Engine; the legacy single-turn path is deleted and a build guard keeps it deleted. The non-negotiable gates are defined in [implementation-plan.md](./implementation-plan.md); this page records what is actually built, how to run it, and what each gate proves.
 
 ## Gates and current status
 
