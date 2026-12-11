@@ -446,9 +446,10 @@
     background: var(--white);
     border-bottom: 1px solid var(--line);
   }
+  /* Full-bleed and left-aligned (T-20261210-001): the header row ignores the
+     page container so the brand starts at the viewport gutter. The content
+     below the bar keeps its 1280px measure. */
   .site-header-inner {
-    max-width: var(--container);
-    margin: 0 auto;
     padding: 0 var(--pad);
     min-height: var(--header-h);
     display: flex;

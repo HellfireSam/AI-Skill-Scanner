@@ -443,9 +443,10 @@
     background: var(--white);
     border-bottom: 1px solid var(--line);
   }
+  /* Full-bleed and left-aligned (T-20261210-001): the header row ignores the
+     page container so the brand starts at the viewport gutter. The content
+     below the bar keeps its 1280px measure. */
   .site-header-inner {
-    max-width: var(--container);
-    margin: 0 auto;
     padding: 0 var(--pad);
     min-height: var(--header-h);
     display: flex;
@@ -2867,7 +2868,8 @@
     max-width: 160px;
     text-align: right;
   }
-  .session-brief-toggle {
+  .session-brief-toggle,
+  .session-materials-toggle {
     display: none;
   }
   .label-mobile {
@@ -2875,17 +2877,45 @@
   }
 
   /* shell --------------------------------------------------------- */
-  /* The rail width is a user preference (see `useResizableSplit`): 336px is the
-     designed default, the 12px column after it is the drag handle. */
+  /* Three columns with two pointer-drag separators (#286): brief · gutter ·
+     viewer · gutter · (spare) · chat · (spare). The runner writes the measured
+     pixel tracks inline; these fallbacks keep the server-rendered first paint
+     correct. Seven tracks in both states so the ~200ms two-column collapse is an
+     ordinary grid-template-columns transition. */
   .chat-shell {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: var(--rail-width, 336px) 12px minmax(320px, 1fr);
+    grid-template-columns:
+      var(--rail-width, 340px)
+      12px
+      minmax(0, 1fr)
+      12px
+      0px
+      var(--chat-width, 520px)
+      0px;
     grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
+    transition: grid-template-columns 200ms var(--ease);
+  }
+  .chat-shell.is-two-col {
+    /* SSR/no-measurement fallback: no viewer, the chat capped and centred. */
+    grid-template-columns:
+      var(--rail-width, 340px)
+      12px
+      0px
+      0px
+      minmax(0, 1fr)
+      minmax(0, 720px)
+      minmax(0, 1fr);
+  }
+  /* While a separator is being dragged the tracks must follow the pointer
+     immediately; the 200ms transition belongs to the two/three-column change. */
+  .chat-shell.is-resizing {
+    transition: none;
   }
   .chat-main {
+    grid-column: 6;
     min-width: 0;
     min-height: 0;
     display: flex;
@@ -2893,11 +2923,533 @@
     overflow: hidden;
     background: var(--white);
   }
+  .chat-shell.is-two-col .chat-main {
+    max-width: 720px;
+    width: 100%;
+    justify-self: center;
+  }
   .chat-rail-handle {
+    grid-column: 2;
     background: var(--grey-50);
   }
-  .chat-rail-handle::after {
+  .chat-viewer-handle {
+    grid-column: 4;
+    background: var(--grey-50);
+  }
+  .chat-rail-handle::after,
+  .chat-viewer-handle::after {
     background: var(--line-strong);
+  }
+  .chat-shell.is-two-col .material-viewer,
+  .chat-shell.is-two-col .chat-viewer-handle {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* The viewer is closed: the chat says where the workspace went and reopens it. */
+  .viewer-closed-note {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 12px 20px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: var(--grey-50);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .viewer-closed-note strong {
+    color: var(--ink);
+  }
+  .viewer-closed-note .btn {
+    height: 26px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+
+  /* material viewer ----------------------------------------------- */
+  .material-viewer {
+    grid-column: 3;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--white);
+    transition: opacity 160ms var(--ease);
+  }
+  .tabstrip {
+    flex: none;
+    display: flex;
+    align-items: stretch;
+    min-height: 42px;
+    min-width: 0;
+    border-bottom: 1px solid var(--line-strong);
+    background: var(--grey-50);
+  }
+  .tabs {
+    display: flex;
+    align-items: stretch;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    position: relative;
+  }
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    padding: 0 8px 0 12px;
+    border-right: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    touch-action: none;
+    transition:
+      background-color 140ms var(--ease),
+      color 140ms var(--ease),
+      box-shadow 140ms var(--ease);
+  }
+  .tab:hover {
+    color: var(--ink);
+    background: var(--grey-100);
+  }
+  .tab[aria-selected="true"] {
+    background: var(--white);
+    color: var(--ink);
+    box-shadow: inset 0 -2px 0 var(--orange);
+  }
+  .tab-ext {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    border: 1px solid var(--line-strong);
+    padding: 1px 3px;
+    color: var(--faint);
+  }
+  .tab-label {
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .tab-close .icon {
+    width: 13px;
+    height: 13px;
+  }
+  .tab-close:hover {
+    color: var(--ink);
+    background: var(--grey-100);
+  }
+  .tab-close:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+  .tab-ghost {
+    position: fixed;
+    z-index: 60;
+    padding: 0 8px 0 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--white);
+    color: var(--ink);
+    cursor: grabbing;
+    pointer-events: none;
+    box-shadow: 0 8px 20px rgb(20 20 20 / 14%);
+    will-change: left, transform;
+  }
+  .tab-placeholder {
+    flex: none;
+    border-right: 1px solid var(--line);
+    background: var(--orange-wash);
+    box-shadow: inset 0 -2px 0 var(--orange);
+    transition: width 160ms var(--ease);
+  }
+  .tabs-empty {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 14px;
+    font-size: 12px;
+    color: var(--faint);
+  }
+  body.is-tab-dragging {
+    cursor: grabbing;
+    user-select: none;
+  }
+  .viewer-sheet-close {
+    display: none;
+  }
+
+  .viewer-toolbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--white);
+  }
+  .viewer-name {
+    flex: 0 1 auto;
+    max-width: 45%;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .viewer-tag {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    border: 1px solid var(--line-strong);
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+  .viewer-meta {
+    flex: 1 1 auto;
+    font-size: 11px;
+    color: var(--faint);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .viewer-actions {
+    flex: none;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .viewer-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .viewer-actions .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .viewer-copy-note {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .viewer-content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 18px 20px 42px;
+    user-select: text;
+  }
+  .viewer-muted {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .viewer-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--muted);
+  }
+  .viewer-empty h3,
+  .viewer-unsupported h3 {
+    margin: 0 0 8px;
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--ink);
+  }
+  .viewer-empty p,
+  .viewer-unsupported p {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .viewer-unsupported {
+    max-width: 520px;
+    padding: 28px 0;
+    color: var(--muted);
+  }
+
+  /* Markdown document --------------------------------------------- */
+  .doc-frame {
+    width: 100%;
+    border: 1px solid var(--line);
+    background: var(--white);
+  }
+  .doc-frame-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--grey-50);
+    font-size: 11px;
+    color: var(--faint);
+  }
+  .doc-kind {
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+  .doc-frame-body {
+    padding: 28px clamp(18px, 4vw, 40px) 34px;
+    overflow-wrap: anywhere;
+  }
+  .doc-frame-body .md {
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  /* plain text ----------------------------------------------------- */
+  .txt-frame {
+    width: 100%;
+    border: 1px solid var(--line-strong);
+    background: var(--white);
+  }
+  .txt-lines {
+    margin: 0;
+    padding: 12px 0;
+    list-style: none;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.85;
+  }
+  .txt-lines li {
+    display: flex;
+    gap: 12px;
+    padding: 0 16px;
+  }
+  .txt-line-no {
+    flex: none;
+    width: 4ch;
+    padding-right: 10px;
+    border-right: 1px solid var(--line);
+    text-align: right;
+    color: var(--faint);
+    user-select: none;
+  }
+  .txt-line {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--text);
+  }
+
+  /* CSV / XLSX data grid ------------------------------------------- */
+  .dv-frame {
+    width: 100%;
+    border: 1px solid var(--line-strong);
+    background: var(--white);
+  }
+  .dv-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--grey-50);
+    font-size: 11.5px;
+  }
+  .dv-title {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .dv-meta,
+  .dv-status {
+    font-size: 11px;
+    color: var(--faint);
+  }
+  .dv-tag {
+    margin-left: auto;
+    padding: 2px 6px;
+    border: 1px solid var(--line-strong);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .dv-body {
+    max-height: min(62vh, 560px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .dv-grid {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+    font-size: 12.5px;
+    font-family: var(--sans);
+  }
+  .dv-grid th,
+  .dv-grid td {
+    padding: 5px 9px;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: var(--white);
+    font-weight: 400;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .dv-grid thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--grey-100);
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+  }
+  .dv-grid .dv-corner {
+    position: sticky;
+    left: 0;
+    top: 0;
+    z-index: 4;
+    width: 38px;
+    background: var(--grey-100);
+  }
+  .dv-grid .dv-rownum {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: 38px;
+    background: var(--grey-100);
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+  }
+  .dv-grid tbody tr:first-child td {
+    background: var(--grey-50);
+    font-weight: 700;
+  }
+  .dv-grid td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .dv-status {
+    padding: 6px 12px;
+    border-top: 1px solid var(--line);
+    background: var(--grey-50);
+  }
+  .xl-sheetbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--line-strong);
+    background: var(--grey-50);
+    font-size: 11.5px;
+  }
+  .xl-sheet-tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .xl-sheet-tab {
+    padding: 5px 12px;
+    border: 1px solid var(--line-strong);
+    border-bottom: 0;
+    background: var(--white);
+    font-family: var(--sans);
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .xl-sheet-tab[aria-selected="true"] {
+    color: var(--ink);
+    box-shadow: inset 0 2px 0 var(--orange);
+    font-weight: 700;
+  }
+  .xl-sheet-status {
+    margin-left: auto;
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* image ---------------------------------------------------------- */
+  .img-frame {
+    width: 100%;
+    border: 1px solid var(--line-strong);
+    background: var(--white);
+  }
+  .viewer-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--grey-50);
+    font-size: 11.5px;
+  }
+  .viewer-bar .vb-title {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .viewer-bar .vb-meta {
+    color: var(--faint);
+  }
+  .img-canvas {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: min(52vh, 430px);
+    padding: 22px;
+    overflow: auto;
+    background: var(--grey-100);
+  }
+  .img-art {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    background: var(--white);
+  }
+  .img-caption {
+    margin: 0;
+    padding: 8px 12px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--faint);
+    background: var(--white);
   }
 
   /* case-file rail ------------------------------------------------ */
@@ -2987,73 +3539,93 @@
   .rail .md ol {
     padding-left: 20px;
   }
-  .materials {
+  /* Materials are files only (#286): badge, filename, type · size, download. */
+  .file-rows {
+    display: flex;
+    flex-direction: column;
     border-top: 1px solid var(--line);
   }
-  .material-item {
+  .file-row {
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 12px 0;
+    align-items: stretch;
     border-bottom: 1px solid var(--line);
+    background: var(--white);
   }
-  .material-item > .icon {
-    width: 18px;
-    height: 18px;
-    margin-top: 2px;
+  .file-row-active {
+    box-shadow: inset 3px 0 0 var(--orange);
+  }
+  .file-row-open {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    padding: 9px 4px 9px 10px;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .file-row-open:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+  .file-row-open:hover .file-row-name {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .file-row-ext {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 38px;
+    border: 1px solid var(--line-strong);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
     color: var(--muted);
-    flex: none;
   }
-  .material-thumb {
-    width: 34px;
-    height: 34px;
-    object-fit: cover;
-    border: 1px solid var(--line);
-    flex: none;
-  }
-  .material-body {
+  .file-row-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     min-width: 0;
     flex: 1;
   }
-  .material-item .title {
-    font-size: 14px;
+  .file-row-name {
+    font-size: 12.5px;
     font-weight: 700;
+    line-height: 1.35;
     color: var(--ink);
-    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .material-item .meta {
-    font-size: 12px;
+  .file-row-meta {
+    font-size: 11px;
+    color: var(--faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .file-row-download {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
     color: var(--muted);
   }
-  .material-download {
-    flex: none;
-    width: 28px;
-    height: 28px;
-  }
-  .rail-action {
-    display: inline-block;
-    margin-top: 6px;
-    border: 0;
-    background: none;
-    padding: 0;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 700;
+  .file-row-download:hover {
     color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    cursor: pointer;
   }
-  .rail-action:hover {
-    color: var(--orange-deep);
-  }
-  .rail .rail-material {
-    border-bottom: 1px solid var(--line);
-  }
-  .rail-material-text {
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--text);
+  .file-row-download .icon {
+    width: 16px;
+    height: 16px;
   }
 
   /* Submission files (the confirmation dialog) -------------------- */
@@ -3694,10 +4266,125 @@
   }
 
   /* narrow screens ------------------------------------------------ */
-  @media (max-width: 1023px) {
-    .chat-shell {
-      grid-template-columns: min(var(--rail-width, 288px), 288px) 12px minmax(320px, 1fr);
+  /* ≤1100px the Conversation is one column: the brief and the material viewer
+     leave the grid and open as sheets from the session header (#286). */
+  @media (max-width: 1100px) {
+    .chat-shell,
+    .chat-shell.is-two-col {
+      grid-template-columns: minmax(0, 1fr);
+      transition: none;
     }
+    .chat-shell .split-handle {
+      display: none;
+    }
+    .rail {
+      display: none;
+    }
+    .rail.rail-open {
+      display: flex;
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background: var(--white);
+      border-right: 0;
+      padding: 16px 20px 40px;
+      overflow-y: auto;
+    }
+    .rail-close {
+      display: inline-flex;
+    }
+    .material-viewer {
+      display: none;
+    }
+    .material-viewer.viewer-open {
+      display: flex;
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background: var(--white);
+    }
+    .viewer-sheet-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: 30px;
+      height: 30px;
+      margin: 6px 8px 6px auto;
+      border: 1px solid var(--line-strong);
+      background: var(--white);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .viewer-sheet-close .icon {
+      width: 16px;
+      height: 16px;
+    }
+    .session-brief-toggle,
+    .session-materials-toggle {
+      display: inline-flex;
+    }
+    /* The extra Materials control and the two sheets need the wrapped header
+       earlier than the old mobile breakpoint. */
+    .session-header-inner {
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      padding: 10px 16px;
+    }
+    .session-title {
+      flex: 1;
+    }
+    .session-title .sub {
+      display: none;
+    }
+    .session-meta {
+      margin-left: 0;
+      width: 100%;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      gap: 8px 14px;
+      border-top: 1px solid var(--line);
+      padding-top: 8px;
+    }
+    .session-actions {
+      margin-left: auto;
+      padding-left: 0;
+      border-left: 0;
+      flex-wrap: wrap;
+    }
+    /* The desktop grid places the chat in column 6; the one-column narrow layout
+       must reset every explicit placement or it builds implicit tracks. */
+    .chat-shell .chat-main {
+      grid-column: 1;
+      max-width: none;
+      width: auto;
+      justify-self: stretch;
+    }
+    .chat-shell .material-viewer,
+    .chat-shell .chat-rail-handle,
+    .chat-shell .chat-viewer-handle {
+      grid-column: auto;
+    }
+    .viewer-closed-note {
+      display: none;
+    }
+    .viewer-name {
+      max-width: 70%;
+    }
+  }
+
+  /* A 390-560px phone keeps the remaining session actions on one row (#286). */
+  @media (max-width: 560px) {
+    .session-details-trigger,
+    .session-exit {
+      display: none;
+    }
+    .session-actions {
+      gap: 6px;
+    }
+  }
+
+  @media (max-width: 1023px) {
     .session-meta {
       gap: 16px;
     }
@@ -3740,7 +4427,8 @@
       border-left: 0;
       flex-wrap: wrap;
     }
-    .session-brief-toggle {
+    .session-brief-toggle,
+    .session-materials-toggle {
       display: inline-flex;
     }
     .label-desktop {
