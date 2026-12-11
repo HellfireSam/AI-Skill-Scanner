@@ -19,6 +19,16 @@ This repository runs the Session Engine; the legacy single-turn path is deleted 
 | **G11 — Conversation assessment** | Protocol v5 payload/response contract against the real judge-only Python worker (loopback stub), injection-resistant prompts, the per-field overview/criteria/structured-items/performance-signal commentary and its strict live-reply validation (#176), the assessor's bounded retry and feedback-repair recovery (empty/truncated/transient replies, anchor/evidence/commentary repair without moving a score, cache invalidation, ADR-0053), the every-configured-field-elicited certificate rule, Reference Score/drift and judge identity in the fingerprint, per-field assessor context gating (#283) and the regenerated A1–A5 fixtures (#287), Validation judging the replayed final reply and generated Artifacts as the composed deliverable (no authored submission), the async scoring path (`scoring`/`scored`/`failed`, idempotency, stale sweep), judge-Model separation and G3 rebuild; a no-instrument Question keeps the unscored path. | **Built** — `test:conversation-assessment` (#56–#62, #145, ADR-0036); calibration pending |
 | **G12 — file-work Conversations** | Binary Material Items seeded as Question Assets (XLSX/DOCX/PDF/CSV/PNG), extracted text in the Agent context and native images for a vision Model; Files Out generated documents extracted so protocol v5 judges the workbook's cells from the composed Submission; Files Out exercised by the Reference Conversation replay with `requiredArtifacts` checked against produced filenames; recorded Tool calls and composed Submissions in the offline demo; shared filesystem object storage for one-machine stacks. | **Built** — `test:question-bank`, `test:files`, `test:tools`, `test:persistence`, `test:storage` (#95–#104, ADR-0040) |
 
+## Template test databases (seed once, clone per suite)
+
+Every Postgres suite prepares its database through `prepareTestDatabase(profile)` in `scripts/test-helpers.ts`. The first suite run builds one **template** database per seed profile (`pfe_test_tpl_full`, `pfe_test_tpl_pilot`): migrations plus the real demo seed, executed once. Later suites clone it with `CREATE DATABASE … TEMPLATE`, measured in tenths of a second; previously every suite paid the ~15 s full seed (about 24 times per run).
+
+- The template is fingerprinted from the library source, migrations, committed data and question material; any change rebuilds it automatically.
+- Seeded Question Assets and generated Artifacts live in a shared **filesystem object store under the OS temp directory**, keyed by the same fingerprint — never the repository's `data/object-store`.
+- The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
+- `TEST_DB_TEMPLATE=0` forces the old per-suite path; `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand.
+- Suites that deliberately test the seed itself (the persistence suite) and suites that own their object-store setup keep explicit seeding.
+
 ## G1 — unit baseline
 
 ```bash

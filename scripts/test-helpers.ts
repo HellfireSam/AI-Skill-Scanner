@@ -10,6 +10,9 @@ import { databaseNameFromUrl } from "../src/lib/db/config";
 import { getPool } from "../src/lib/db/client";
 import { loadEnv } from "../src/lib/env";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
+import type { SeedSummary } from "../src/lib/seed";
+import type { SeedProfile } from "../src/lib/seed-content";
+import { resetObjectStorageForTests } from "../src/lib/storage";
 
 export function resolveTestDatabaseUrl(): { databaseUrl: string; databaseName: string } {
   loadEnv();
@@ -123,4 +126,78 @@ export async function rebaselineCertificate(
     createdAt: new Date().toISOString(),
     completedAt: new Date().toISOString(),
   });
+}
+
+/** One prepared suite database: the working URL plus the demo seed summary. */
+export interface PreparedTestDatabase {
+  databaseUrl: string;
+  databaseName: string;
+  summary: SeedSummary;
+}
+
+/**
+ * Seeds the working test database the long way: drop schemas, migrate, seed.
+ *
+ * This is the fallback when template cloning is unavailable (the database role
+ * lacks CREATEDB, or `TEST_DB_TEMPLATE=0`); it is also the path that keeps the
+ * seed itself covered when a suite deliberately tests it.
+ */
+async function seedWorkingTestDatabase(profile: SeedProfile): Promise<PreparedTestDatabase> {
+  const { databaseUrl, databaseName } = await resetTestDatabase();
+  const { runMigrations } = await import("../src/lib/db/migrate");
+  const { seedDemoData } = await import("../src/lib/seed");
+  await runMigrations();
+  const summary = await seedDemoData({ profile });
+  return { databaseUrl, databaseName, summary };
+}
+
+/**
+ * Prepares a suite database for the given demo seed profile.
+ *
+ * Preferred path: clone the profile's template database (migrated and seeded once
+ * by `scripts/test-db-template.ts`) into the working `_test` database. The demo
+ * seed is the suite's dominant fixed cost, and a clone is measured in tenths of a
+ * second instead of ~15 s. The template and its clones share one filesystem object
+ * store under the OS temp directory (never the repository's `data/object-store`)
+ * so the seeded Question Assets and generated Artifacts are readable.
+ *
+ * Set `TEST_DB_TEMPLATE=0` to force the per-suite seed, and pass
+ * `{ objectStorage: false }` from a suite that owns its object-store setup.
+ */
+export async function prepareTestDatabase(
+  profile: SeedProfile,
+  options: { objectStorage?: boolean } = {},
+): Promise<PreparedTestDatabase> {
+  if ((process.env.TEST_DB_TEMPLATE ?? "").trim() === "0") {
+    return seedWorkingTestDatabase(profile);
+  }
+  const { cloneTemplateIntoWorkingDatabase, seedFingerprint, templateObjectStoreDir } = await import(
+    "./test-db-template"
+  );
+  if (options.objectStorage !== false && (process.env.TEST_DB_OBJECT_STORAGE ?? "").trim() !== "0") {
+    const fingerprint = seedFingerprint(profile);
+    process.env.OBJECT_STORAGE = "filesystem";
+    process.env.OBJECT_STORAGE_DIR = templateObjectStoreDir(fingerprint);
+    resetObjectStorageForTests();
+  }
+  try {
+    const { target, template } = await cloneTemplateIntoWorkingDatabase(profile);
+    resetProviderCatalogCache();
+    return {
+      databaseUrl: target.databaseUrl,
+      databaseName: target.databaseName,
+      summary: template.summary as SeedSummary,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/permission denied to create database|42501/.test(message)) throw error;
+    console.warn(
+      "⚠ Template test databases need the CREATEDB privilege; falling back to a per-suite seed.",
+    );
+    console.warn(
+      `  Grant it once (${message.trim()}) with: ALTER ROLE <your-test-role> CREATEDB;` +
+        " or set TEST_DB_TEMPLATE=0 to skip the template path.",
+    );
+    return seedWorkingTestDatabase(profile);
+  }
 }

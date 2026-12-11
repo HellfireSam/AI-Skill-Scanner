@@ -21,6 +21,7 @@
     "fixtures:extraction": "tsx scripts/generate-extraction-fixtures.ts",
     "fixtures:default-rubric": "tsx scripts/remap-conversation-fixtures-default-rubric.ts",
     "doctor": "tsx scripts/doctor.ts",
+    "db:test-template": "tsx scripts/test-db-template.ts",
     "clean": "tsx scripts/clean.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/db-migrate.ts",

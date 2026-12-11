@@ -34,7 +34,6 @@
 import { closeDb } from "../src/lib/db/client";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
 import { closeQueueClient } from "../src/lib/queue/client";
-import { runMigrations } from "../src/lib/db/migrate";
 import {
   finishSession,
   getSession,
@@ -58,9 +57,9 @@ import {
   listFunctions,
   updateQuestion,
 } from "../src/lib/repository";
-import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
+import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { defaultWeights } from "../src/lib/question-config";
-import { resetTestDatabase } from "./test-helpers";
+import { prepareTestDatabase } from "./test-helpers";
 
 let passed = 0;
 let failed = 0;
@@ -148,10 +147,8 @@ async function createExaminee(
 
 async function main(): Promise<void> {
   console.log("Employee View test (ticket #24)");
-  const { databaseName } = await resetTestDatabase();
+  const { databaseName, summary } = await prepareTestDatabase("full");
   console.log(`Test database "${databaseName}"\n`);
-  await runMigrations();
-  const summary = await seedDemoData({ profile: "full" });
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
   const functions = await listFunctions(organizationId);
