@@ -84,8 +84,7 @@ import {
   type ScreeningPolicy,
 } from "../src/lib/types";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { rebaselineCertificate } from "./test-helpers";
-import { suite, assert, equal, database, withEnvAsync } from "../tests/harness/index";
+import { suite, assert, equal, database, withEnvAsync, rebaselineCertificate } from "../tests/harness/index";
 
 suite("screening", async () => {
 

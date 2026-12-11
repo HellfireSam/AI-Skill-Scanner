@@ -24,8 +24,7 @@ import { GET } from "../src/app/api/health/route";
 import { checkDatabase, closeDb, getDb, getPool } from "../src/lib/db/client";
 import { MIGRATIONS_FOLDER, runMigrations } from "../src/lib/db/migrate";
 import * as schema from "../src/lib/db/schema";
-import { resetTestDatabase } from "./test-helpers";
-import { suite, assert } from "../tests/harness/index";
+import { suite, assert, resetTestDatabase } from "../tests/harness/index";
 
 suite("db", async () => {
 

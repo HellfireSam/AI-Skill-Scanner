@@ -1737,7 +1737,7 @@ made mechanical: the removed architecture cannot silently come back.
 ## 16. How the tests work
 
 There is no Jest/Vitest. `package.json` defines scripts like `test:engine`, `test:conversation`,
-`test:storage`, `test:auth`, each a `tsx scripts/test-*.ts` program that counts passing/failing
+`test:storage`, `test:security`, each a `tsx scripts/test-*.ts` program that counts passing/failing
 assertions in plain code (some suites also use `node:assert`), a local Postgres
 (`TEST_DATABASE_URL`), and the injectable engine ports. This is a
 deliberate choice: tests run the *real* code paths, including HTTP route handlers and

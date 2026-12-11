@@ -7,8 +7,8 @@
  * - a per-suite timeout (a hung queue or worker test fails instead of blocking
  *   the whole run);
  * - a skip switch for environment-dependent suites;
- * - guaranteed teardown of the database pool and queue client, so a suite never
- *   has to remember the close dance.
+ * - guaranteed teardown of the database pool and queue client, so a suite does
+ *   not have to remember the close dance (a suite that closes early still may).
  */
 
 import { test } from "node:test";

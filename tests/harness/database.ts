@@ -28,3 +28,12 @@ export type TestDatabase = PreparedTestDatabase;
 export async function database(profile: SeedProfile = "full"): Promise<TestDatabase> {
   return prepareTestDatabase(profile);
 }
+
+// The few deliberate exceptions (schema-only suites reset without cloning; queue
+// and judge resolve the queue database; certificate re-baselining) still cross the
+// harness interface rather than importing the helper module directly.
+export {
+  rebaselineCertificate,
+  resetTestDatabase,
+  resolveTestDatabaseUrl,
+} from "../../scripts/test-helpers";

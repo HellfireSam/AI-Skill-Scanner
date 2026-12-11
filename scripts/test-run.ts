@@ -37,7 +37,7 @@ const HELP = `Run the non-e2e test suite.
   --filter <text>               Only suites whose id, script or description matches
   --exclude <text>              Drop suites whose id, script or description matches
   --shard i/n                   Run one CI shard (1-based, e.g. 2/4)
-  --workers <n>                 Run converted suites in parallel (default: 1)
+  --workers <n>                 Run converted suites in parallel (default: 1; the lane scripts pass 4)
   --watch                       Re-run the selected fast suites on change
   --list                        List the selected suites without running them
   --dry-run                     Print the spawn plan without running it
@@ -99,6 +99,8 @@ function workerDatabaseEnvironment(slot: number): Record<string, string> {
   return {
     TEST_DATABASE_URL: workerUrl.toString(),
     TEST_DB_TEMPLATE_ROOT: base.databaseName,
+    // One object-store copy per worker: seeded bytes are readable, uploads stay isolated.
+    TEST_DB_WORKER_SLOT: String(slot),
   };
 }
 
@@ -156,6 +158,12 @@ function printResult(result: SuiteResult): void {
   if (!result.ok && result.output.trim()) stream.write(`${result.output}\n`);
 }
 
+/** Prints one finished suite and records it when it failed. */
+function record(result: SuiteResult, failures: SuiteResult[]): void {
+  if (!result.ok) failures.push(result);
+  printResult(result);
+}
+
 async function runSuiteList(options: RunOptions, selected: SuiteEntry[]): Promise<number> {
   const startedAt = Date.now();
   const failures: SuiteResult[] = [];
@@ -164,8 +172,7 @@ async function runSuiteList(options: RunOptions, selected: SuiteEntry[]): Promis
     console.log(`Running ${selected.length} suite(s) serially${shard}\n`);
     for (const entry of selected) {
       const result = await spawnSuite(entry, false);
-      if (!result.ok) failures.push(result);
-      printResult(result);
+      record(result, failures);
     }
   } else {
     const parallel = selected.filter((entry) => !entry.serial);
@@ -187,16 +194,14 @@ async function runSuiteList(options: RunOptions, selected: SuiteEntry[]): Promis
         const slot = availableSlots.shift();
         const result = await spawnSuite(entry, true, slot);
         if (slot !== undefined) availableSlots.push(slot);
-        if (!result.ok) failures.push(result);
-        printResult(result);
+        record(result, failures);
       }
     };
     // Iterate a snapshot: next() shifts from availableSlots as workers start.
     await Promise.all(workerSlots.map(() => next()));
     for (const entry of serial) {
       const result = await spawnSuite(entry, true);
-      if (!result.ok) failures.push(result);
-      printResult(result);
+      record(result, failures);
     }
     failures.sort((left, right) => left.suite.id.localeCompare(right.suite.id));
   }

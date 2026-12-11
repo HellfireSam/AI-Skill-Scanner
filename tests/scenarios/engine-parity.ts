@@ -19,7 +19,7 @@
  * (no Python), the queue is never started, `fetch` is blocked, `PATH` is emptied
  * and the provider key is cleared. Real Postgres is the only dependency.
  *
- * Run with: npm run test:engine-parity
+ * Called by the engine suite (the standalone test:engine-parity script was consolidated into it).
  */
 import fs from "node:fs";
 import os from "node:os";

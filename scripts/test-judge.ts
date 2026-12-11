@@ -43,8 +43,7 @@ import { runOpenEndedTurn } from "../src/lib/open-ended-runner";
 import { renderHarnessSystemPrompt, runHarnessAgent } from "../src/lib/harness";
 import type { Provider, ProviderEvent, ProviderRequest } from "../src/lib/provider";
 import type { QuestionRecord, RubricField } from "../src/lib/types";
-import { resolveTestDatabaseUrl } from "./test-helpers";
-import { suite, assert, sleep } from "../tests/harness/index";
+import { suite, assert, sleep, resolveTestDatabaseUrl } from "../tests/harness/index";
 
 suite("judge", async () => {
 

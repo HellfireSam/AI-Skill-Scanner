@@ -14,8 +14,8 @@
  *   return 404 and never exist for the caller;
  * - a tampered cookie is rejected, and the invite is single-use.
  *
- * The database is reset with `DROP SCHEMA public CASCADE`, so the target database
- * name must end in `_test`. No provider key, network or Python is needed.
+ * It runs on the caller's already-seeded `_test` database (the security suite owns
+ * the lease and reset). No provider key, network or Python is needed.
  *
  * Called by the security suite (the standalone test:auth suite was consolidated into it).
  */
@@ -42,6 +42,11 @@ import { DEMO_ORGANIZATION_SLUG } from "../../src/lib/tenancy";
 /** The route-handler adapters treat the path as cosmetic; every call targets one handler. */
 function jsonRequest(cookie: string | null, payload: unknown): Request {
   return request("/", { cookie, json: payload });
+}
+
+/** The path segment after "/invite/" in a one-time invite URL. */
+function inviteTokenOf(url: string): string {
+  return new URL(url).pathname.split("/").filter(Boolean).pop() ?? "";
 }
 
 function questionBody(functionId: number, title: string): Record<string, unknown> {
@@ -128,9 +133,7 @@ export async function runAuthTenancyScenario(organizationId: number): Promise<vo
     (await authenticateUser("test.employee@hk.pwc.com", "not-set-yet")) === null,
     "the invited employee cannot log in before setting a password",
   );
-  const token = created.invite.url.split("/invite/")[1] ?? "";
-  const inviteUrl = new URL(created.invite.url);
-  const inviteToken = inviteUrl.pathname.split("/").filter(Boolean).pop() ?? token;
+  const inviteToken = inviteTokenOf(created.invite.url);
 
   const exchange = await exchangeInviteRoute(jsonRequest(null, { password: "employee-password-1" }), {
     params: Promise.resolve({ token: inviteToken }),
@@ -151,7 +154,7 @@ export async function runAuthTenancyScenario(organizationId: number): Promise<vo
     }),
   );
   const racedInvite = await jsonBody<{ invite: { url: string } }>(raced);
-  const racedToken = new URL(racedInvite.invite.url).pathname.split("/").filter(Boolean).pop() ?? "";
+  const racedToken = inviteTokenOf(racedInvite.invite.url);
   const [firstExchange, secondExchange] = await Promise.all([
     exchangeInviteRoute(jsonRequest(null, { password: "raced-password-1" }), {
       params: Promise.resolve({ token: racedToken }),
@@ -173,7 +176,7 @@ export async function runAuthTenancyScenario(organizationId: number): Promise<vo
     }),
   );
   const weakInvite = await jsonBody<{ invite: { url: string } }>(weak);
-  const weakToken = new URL(weakInvite.invite.url).pathname.split("/").filter(Boolean).pop() ?? "";
+  const weakToken = inviteTokenOf(weakInvite.invite.url);
   const weakExchange = await exchangeInviteRoute(jsonRequest(null, { password: "short" }), {
     params: Promise.resolve({ token: weakToken }),
   });

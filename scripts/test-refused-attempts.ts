@@ -18,7 +18,6 @@
  */
 
 import { createElement, type ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import {
   InlineGuardrailNotice,
   InterruptedAttemptsSection,
@@ -31,7 +30,7 @@ import {
 } from "../src/lib/engine/refused-attempts";
 import { blockedMessageNotice } from "../src/lib/guardrail-notices";
 import type { RecordedGuardrailVerdict, SessionEvent } from "../src/lib/engine/types";
-import { suite, assert, equal } from "../tests/harness/index";
+import { suite, assert, equal, renderToStaticMarkup } from "../tests/harness/index";
 
 suite("refused-attempts", async () => {
 

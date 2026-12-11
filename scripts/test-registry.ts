@@ -63,7 +63,7 @@ function ids(entries: SuiteEntry[]): string[] {
   return entries.map((entry) => entry.id);
 }
 
-suite("runner", async () => {
+suite("registry", async () => {
   console.log("registry matches package.json");
   const problems = registryProblems(packageScripts(), {
     fileExists: (file) => fs.existsSync(path.join(process.cwd(), file)),

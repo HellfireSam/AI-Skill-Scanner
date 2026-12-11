@@ -64,8 +64,7 @@ import { createSessionCookie } from "../src/lib/auth/session";
 import { getQuestionByKey, listEmployees } from "../src/lib/repository";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { resetTestDatabase } from "./test-helpers";
-import { suite, assert, equal } from "../tests/harness/index";
+import { suite, assert, equal, resetTestDatabase } from "../tests/harness/index";
 
 suite("storage", async () => {
 

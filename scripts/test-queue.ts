@@ -25,8 +25,7 @@ import {
   sendDemoJob,
 } from "../src/lib/queue";
 import type { DemoJobData } from "../src/lib/queue";
-import { resolveTestDatabaseUrl } from "./test-helpers";
-import { suite, assert, sleep } from "../tests/harness/index";
+import { suite, assert, sleep, resolveTestDatabaseUrl } from "../tests/harness/index";
 
 suite("queue", async () => {
 

@@ -51,8 +51,7 @@ import { createSessionCookie } from "../src/lib/auth/session";
 import { GET as costRoute } from "../src/app/api/admin/cost/route";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import type { HarnessProfile, QuestionRecord } from "../src/lib/types";
-import { rebaselineCertificate } from "./test-helpers";
-import { suite, assert, equal, database, withEnvAsync } from "../tests/harness/index";
+import { suite, assert, equal, database, withEnvAsync, rebaselineCertificate } from "../tests/harness/index";
 
 suite("cost", async () => {
 

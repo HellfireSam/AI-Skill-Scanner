@@ -25,23 +25,23 @@ Every non-e2e suite is a scenario under one harness (`tests/harness`: assertions
 
 | Command | Lane | What it runs |
 |---|---|---|
-| `npm test` | fast | every pure suite under `node:test` — no database, network, Python or subprocess (about 6 s with four workers on the development host) |
+| `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (about 6 s with four workers on the development host) |
 | `npm run test:integration` | integration | every database/service suite against cloned template databases (about 75 s with four workers) |
 | `npm run test:all` | both | every non-e2e suite (about 2.5 min serially) |
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
 
 - A suite marked `serial` (queue, judge and the template-database contract) never runs alongside another suite.
-- With `--workers n` the integration lane gives every worker its own working database (`<test>_w<slot>_test`), all cloned from one shared template named by `TEST_DB_TEMPLATE_ROOT`; two workers never share a schema, queue or object store. `DATABASE_POOL_MAX=10` against Postgres `max_connections=100` makes about eight workers the practical ceiling.
+- `npm test` and `npm run test:integration` default to four workers; `--workers n` overrides it, and `npm run test:all` runs serially. With workers, the integration lane gives every worker its own working database (`<test>_w<slot>_test`), all cloned from one shared template named by `TEST_DB_TEMPLATE_ROOT`, and its own copy of the template's seeded object store; two workers never share a schema, queue or object store. `DATABASE_POOL_MAX=10` against Postgres `max_connections=100` makes about eight workers the practical ceiling.
 - CI runs the **quality** job (typecheck, lint, production build, boot smoke test — the only build-dependent suite — and the fast lane), a four-shard **integration** matrix (`--shard i/4 --exclude boot --workers 2`) and the **acceptance** ship-gate job. A push gets fast feedback in about a minute and the whole database lane in under five.
-- The parity oracle (`test:parity`) deliberately stays a standalone, dependency-free command rather than a `node:test` scenario: it blocks the network and empties `PATH` before importing the scorer.
+- The parity oracle (`test:parity`) deliberately stays a standalone, dependency-free command rather than a `node:test` scenario: it blocks the network and empties `PATH` before importing the scorer. It is the only fast-lane registry entry not run through `node:test`.
 
 ## Template test databases (seed once, clone per suite)
 
 The seeded Postgres suites that exercise the demo dataset prepare their database through the harness database lease (`database(profile)`), which clones the profile's template; the schema-only (`test:db`, `test:reseed-conversation-rubrics`), storage (`test:storage`) and authored-text (`test:materials-files`) suites keep their own setup. The first suite run builds one **template** database per seed profile (`pfe_test_tpl_full`, `pfe_test_tpl_pilot`): migrations plus the real demo seed, executed once. Later suites clone it with `CREATE DATABASE … TEMPLATE`, measured in tenths of a second; previously every suite paid the ~15 s full seed (about 24 times per run).
 
 - The template is fingerprinted from the **content** of the library source, migrations, committed data and question material; any change rebuilds it automatically, and local runtime output (the filesystem object store, calibration runs) never does. `npm run test:template-db` covers the resolver, the fingerprint identity and a warm clone.
-- Seeded Question Assets and generated Artifacts live in a shared **filesystem object store under the OS temp directory**, keyed by the same fingerprint — never the repository's `data/object-store`.
+- Seeded Question Assets and generated Artifacts live in a shared **filesystem object store under the OS temp directory**, keyed by the same fingerprint — never the repository's `data/object-store`. In a sharded run each worker copies that store once (`<store>-w<slot>`) so seeded bytes are readable and uploads never race across workers.
 - The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
 - `TEST_DB_TEMPLATE=0` forces the old per-suite path; `TEST_DB_OBJECT_STORAGE=0` leaves a suite's own object-store setup in place. `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand; it takes the same advisory lock as a suite, so a manual rebuild waits for a running clone instead of dropping the template underneath it.
 - Suites that deliberately test the seed itself (the persistence suite keeps one real reseed for idempotency) and the storage suite, which owns its object-store setup, keep explicit seeding where they need it. The remaining seeded Postgres suites clone the template.

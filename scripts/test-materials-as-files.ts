@@ -71,8 +71,7 @@ import {
   type QuestionConfigurationDocument,
   type QuestionRecord,
 } from "../src/lib/types";
-import { resetTestDatabase } from "./test-helpers";
-import { suite, assert, equal } from "../tests/harness/index";
+import { suite, assert, equal, resetTestDatabase } from "../tests/harness/index";
 
 suite("materials-files", async () => {
 

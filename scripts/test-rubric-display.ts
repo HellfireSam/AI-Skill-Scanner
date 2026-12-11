@@ -12,7 +12,6 @@
  */
 
 import React, { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import {
   SCORING_TYPE_LABELS,
   SCORING_TYPES,
@@ -38,7 +37,7 @@ import { PeerComparisonTrack } from "../src/components/report/PeerComparisonTrac
 import { ReportScorePlate } from "../src/components/report/ReportScoreSection";
 import { validationScorePresentation } from "../src/lib/validation-report";
 import type { FieldResult, ValidationDimensionRollup } from "../src/lib/types";
-import { suite, assert, equal } from "../tests/harness/index";
+import { suite, assert, equal, renderToStaticMarkup } from "../tests/harness/index";
 
 suite("rubric-display", async () => {
 

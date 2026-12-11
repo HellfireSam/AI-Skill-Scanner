@@ -2,9 +2,9 @@
  * Route-handler adapters.
  *
  * Route suites invoke the real Next route handlers in-process: the handler
- * functions take a `Request` and return a `Response`. Building that request (the
- * app origin, the JSON body, the signed session cookie) was repeated per suite;
- * these adapters are the one place it happens.
+ * functions take a `Request` and return a `Response`. These adapters are the
+ * shared way to build that request (the app origin, the JSON body and the signed
+ * session cookie); suites on the old pattern still construct `Request` directly.
  */
 
 import type { AuthIdentity } from "../../src/lib/auth/identity";

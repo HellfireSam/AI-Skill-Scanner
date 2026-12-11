@@ -19,9 +19,10 @@ export const LANES = ["fast", "integration"] as const;
 export type Lane = (typeof LANES)[number];
 
 /**
- * `fast`: pure — no database, network, Python or subprocess.
- * `integration`: anything that needs Postgres, a local service, the Python worker
- * or a production build.
+ * `fast`: pure — no database, no public network (local loopback stubs allowed),
+ * no Python and no production build.
+ * `integration`: anything that needs Postgres, an external service, the Python
+ * worker or a production build.
  */
 export type RunMode = "harness" | "script";
 
@@ -56,7 +57,7 @@ export const SUITES: SuiteEntry[] = [
   { id: "config", script: "test:config", file: "scripts/test-config.ts", lane: "fast", mode: "harness", description: "Boot configuration and provider catalog" },
   { id: "question-bank", script: "test:question-bank", file: "scripts/test-question-bank.ts", lane: "fast", mode: "harness", description: "Question-bank seed material and instruments" },
   { id: "harness", script: "test:harness", file: "scripts/test-harness.ts", lane: "fast", mode: "harness", description: "Harness Agent-run contract (no DB/network/Python)" },
-  { id: "runner", script: "test:runner", file: "scripts/test-runner.ts", lane: "fast", mode: "harness", description: "Suite registry, selection and harness contract" },
+  { id: "registry", script: "test:registry", file: "scripts/test-registry.ts", lane: "fast", mode: "harness", description: "Suite registry, lane selection, shard plan and harness contract" },
   { id: "session-limits", script: "test:session-limits", file: "scripts/test-session-limits.ts", lane: "fast", mode: "harness", description: "The one Session token-limit seam" },
   { id: "transcript", script: "test:transcript", file: "scripts/test-transcript.ts", lane: "fast", mode: "harness", description: "Conversation transcript reducer" },
   { id: "vocabulary", script: "test:vocabulary", file: "scripts/test-vocabulary.ts", lane: "fast", mode: "harness", description: "Central state vocabulary" },

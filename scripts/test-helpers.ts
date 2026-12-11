@@ -6,6 +6,8 @@
  * production database: `TEST_DATABASE_URL` is the explicit override.
  */
 
+import fs from "node:fs";
+import path from "node:path";
 import { getPool } from "../src/lib/db/client";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import type { SeedSummary } from "../src/lib/seed";
@@ -148,9 +150,31 @@ async function seedWorkingTestDatabase(profile: SeedProfile): Promise<PreparedTe
 async function pointObjectStoreAtTemplate(fingerprint: string): Promise<void> {
   if ((process.env.TEST_DB_OBJECT_STORAGE ?? "").trim() === "0") return;
   const { templateObjectStoreDir } = await import("./test-db-template");
+  const templateDir = templateObjectStoreDir(fingerprint);
+  const slot = process.env.TEST_DB_WORKER_SLOT?.trim();
+  const storeDir = slot ? prepareWorkerObjectStore(templateDir, slot) : templateDir;
   process.env.OBJECT_STORAGE = "filesystem";
-  process.env.OBJECT_STORAGE_DIR = templateObjectStoreDir(fingerprint);
+  process.env.OBJECT_STORAGE_DIR = storeDir;
   resetObjectStorageForTests();
+}
+
+/**
+ * Gives one sharded worker its own copy of the template's seeded object store.
+ *
+ * The template's bytes are written once when it is seeded; a worker only reads
+ * those seeded keys and writes its own content-addressed uploads, so a copy keeps
+ * uploads isolated without re-seeding. The marker makes the copy a one-time cost
+ * per fingerprint per worker.
+ */
+function prepareWorkerObjectStore(templateDir: string, slot: string): string {
+  const workerDir = `${templateDir}-w${slot}`;
+  const marker = path.join(workerDir, ".pfe-worker-object-store");
+  if (fs.existsSync(marker)) return workerDir;
+  fs.rmSync(workerDir, { recursive: true, force: true });
+  fs.mkdirSync(workerDir, { recursive: true });
+  if (fs.existsSync(templateDir)) fs.cpSync(templateDir, workerDir, { recursive: true });
+  fs.writeFileSync(marker, `${templateDir}\n`, "utf8");
+  return workerDir;
 }
 
 /**

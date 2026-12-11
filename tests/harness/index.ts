@@ -14,12 +14,13 @@
 export { AssertionFailure, assert, close, equal, matches, rejects, throws } from "./assertions";
 export { suite, closeHarnessResources, DEFAULT_SUITE_TIMEOUT_MS } from "./lifecycle";
 export type { SuiteOptions } from "./lifecycle";
-export { database } from "./database";
+export { database, rebaselineCertificate, resetTestDatabase, resolveTestDatabaseUrl } from "./database";
 export type { SeedProfile, TestDatabase } from "./database";
 export { withEnv, withEnvAsync } from "./env";
 export { makeClock, sleep, waitFor } from "./async";
 export type { TestClock, WaitForOptions } from "./async";
 export { TEST_BASE_URL, jsonBody, request, sessionCookie } from "./http";
 export type { RequestOptions } from "./http";
+export { renderToStaticMarkup } from "./render";
 export { startStubProvider } from "./stub-provider";
 export type { StubProvider, StubProviderOptions, StubProviderReply, StubProviderRequest } from "./stub-provider";

@@ -11,13 +11,12 @@
  */
 
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { ChatMarkdown } from "../src/components/examinee/ChatMarkdown";
 import { ChatRail } from "../src/components/examinee/ChatRail";
 import { materialViews, type ExamineeMaterialItem } from "../src/lib/examinee-view";
 import { RubricFieldEditor } from "../src/components/config/RubricFieldEditor";
 import type { MaterialItem, QuestionAssetRecord } from "../src/lib/types";
-import { suite, assert } from "../tests/harness/index";
+import { suite, assert, renderToStaticMarkup } from "../tests/harness/index";
 
 suite("markdown", async () => {
 
