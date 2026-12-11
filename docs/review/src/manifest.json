@@ -1,9 +1,9 @@
 {
   "title": "Source tree",
   "description": "Captured from the shipped application. Static, dummy data, no backend.",
-  "updatedAt": "2026-12-10T11:31:14.571Z",
-  "sourceCommit": "1b2c883",
-  "capturedFrom": "http://127.0.0.1:3100",
+  "updatedAt": "2026-12-11T07:08:34.713Z",
+  "sourceCommit": "86e9b96",
+  "capturedFrom": "http://127.0.0.1:3200",
   "defaultNode": "admin-dashboard",
   "groups": [
     {

@@ -1,12 +1,30 @@
 # T-20261210-001 — Site header: full-bleed, left-aligned
 
-**Ticket:** `T-20261210-001` · consideration · target `uiux` · issued by HellfireSam.
+**Ticket:** `T-20261210-001` · confirmed · target `uiux` · issued by HellfireSam.
 
 **Decision:** Issuer selected **A · Left cluster** on 2026-12-10. B and C remain in the proposal for reference only; implementation follows A.
 **Surface:** [`proposal/header.html`](proposal/header.html) — one product surface, three page contexts and three header directions, selected by `?context=admin|employee|login&direction=A|B|C` and by the review bar.
 **Open it:** `npm run review:serve`, then the ticket board → T-20261210-001, or
 `http://127.0.0.1:4175/docs/review/tickets/T-20261210-001/proposal/header.html`.
 Add `?chrome=0` to hide the review bar and screenshot the product surface alone.
+
+## Implementation (2026-12-11)
+
+Direction A shipped on `main` in `548cb66` (`feat(ui): full-bleed, left-aligned site header`,
+included in `86e9b96`). The product change is one rule in `src/app/globals.css`:
+`.site-header-inner` no longer sets `max-width: var(--container)` / `margin: 0 auto`, so the shared
+header row spans the viewport while the content below keeps the 1280px measure. No markup changed —
+`AppTopbar` and `PublicShell` already render brand + nav + utilities in the direction-A row.
+
+Verified against the running app at 1440: `.site-header-inner` computes `max-width: none`, is
+1440px wide, and the brand starts at x=40 (the 40px gutter) instead of x=120; 1024/1023/390 keep the
+shipped gutters, nav wrap and no horizontal overflow. `npm run typecheck` and `npm run lint` pass;
+`npm run review:sync-css` / `review:check-css` are in sync.
+
+The source tree was recaptured from the running app at `86e9b96` (`npm run review:capture-src`);
+`docs/review/src/` now shows the shipped full-bleed header on all 24 captured surfaces. The confirmed
+proposal stays in the rework space. **Board action outstanding:** the issuer marks the ticket
+**implemented** on the ticket board (agents leave the status to the issuer).
 
 ## What the ticket changes and why
 
@@ -76,7 +94,8 @@ The brand occupies a fixed **336px column** after the leading gutter — the sam
 
 Verification captures (kept in `/tmp`, not committed to the ticket): 1440×1000 for A/B/C across admin/employee/login, and 390×844 for direction A with `chrome=0`. All loads reported zero horizontal overflow and no JS errors.
 
-The ticket stays **consideration** until the issuer confirms it on the ticket board.
+Implementation is shipped (`548cb66`, in `86e9b96`) and the source tree is refreshed at that commit;
+marking the ticket **implemented** on the ticket board is the issuer's action.
 
 ## Evidence captures
 
