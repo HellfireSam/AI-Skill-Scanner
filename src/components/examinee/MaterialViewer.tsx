@@ -8,15 +8,27 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from "react";
 import { CloseIcon, DownloadIcon } from "@/components/icons";
 import { formatBytes } from "@/lib/format";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import {
+  IMAGE_MAX_ZOOM,
+  IMAGE_MIN_ZOOM,
+  cellRangeContains,
+  cellRangeFrom,
+  cellRangeReference,
   cellReference,
   columnLabel,
+  effectiveImageZoom,
+  fitImageZoom,
+  gridPage,
+  gridRowStatus,
+  imageZoomPercent,
   isNumericCell,
   materialDisplayName,
   materialExtension,
@@ -26,13 +38,14 @@ import {
   normaliseTableRows,
   parseDelimitedText,
   parseWorkbookText,
+  serialiseCellRange,
+  stepImageZoom,
   tabDropIndex,
+  type CellAddress,
+  type GridSelection,
   type MaterialViewerKind,
 } from "@/lib/material-workspace";
 import { ChatMarkdown } from "./ChatMarkdown";
-
-/** Rows rendered per sheet: enough to read the data, never an unbounded DOM. */
-const GRID_ROW_LIMIT = 200;
 
 interface MaterialViewerProps {
   materials: ExamineeMaterialItem[];
@@ -82,6 +95,11 @@ interface TabDrag {
  * data grids (client-side, no workbook binary), and images through their signed
  * preview URL. PDF and other formats are listed and downloaded, never rendered.
  * Every frame is `width: 100%` so content fits the resizable column.
+ *
+ * The grids select a range by pointer drag or Shift+click and copy it as TSV
+ * (Ctrl/Cmd+C or the grid's own action), page long sheets 200 rows at a time
+ * with a status line that states the visible slice, and the image viewer zooms
+ * by fixed steps with a percentage readout and Fit (#293).
  */
 export function MaterialViewer({
   materials,
@@ -507,48 +525,303 @@ function TextPanel({ material, text }: { material: ExamineeMaterialItem; text: s
   );
 }
 
-function DataGrid({ rows, label }: { rows: readonly (readonly string[])[]; label: string }) {
-  const columns = rows.reduce((widest, row) => Math.max(widest, row.length), 0);
-  const visible = rows.slice(0, GRID_ROW_LIMIT);
-  return (
-    <table className="dv-grid" aria-label={label}>
-      <thead>
-        <tr>
-          <th className="dv-corner" aria-hidden="true" />
-          {Array.from({ length: columns }, (_, index) => (
-            <th key={index} scope="col">
-              {columnLabel(index)}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {visible.map((row, rowIndex) => (
-          <tr key={rowIndex}>
-            <th className="dv-rownum" scope="row">
-              {rowIndex + 1}
-            </th>
-            {Array.from({ length: columns }, (_, columnIndex) => {
-              const value = row[columnIndex] ?? "";
-              return (
-                <td key={columnIndex} data-cell={cellReference(rowIndex, columnIndex)} className={isNumericCell(value) ? "num" : undefined}>
-                  {value}
-                </td>
-              );
-            })}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+/** The arrow keys' cell offsets, for the grid's own keyboard selection. */
+const ARROW_DIRECTIONS: Record<string, CellAddress> = {
+  ArrowUp: { row: -1, column: 0 },
+  ArrowDown: { row: 1, column: 0 },
+  ArrowLeft: { row: 0, column: -1 },
+  ArrowRight: { row: 0, column: 1 },
+};
+
+/** The grid cell under a node or a viewport point, read from its data attributes. */
+function cellAddressFrom(node: Element | null): CellAddress | null {
+  const cell = node?.closest<HTMLElement>("td[data-row][data-column]");
+  if (!cell) return null;
+  const row = Number(cell.dataset.row);
+  const column = Number(cell.dataset.column);
+  if (!Number.isInteger(row) || !Number.isInteger(column)) return null;
+  return { row, column };
 }
 
-function GridStatus({ shown, total }: { shown: number; total: number }) {
+interface GridSurfaceProps {
+  rows: readonly (readonly string[])[];
+  /** The sheet's widest row; every grid row draws this many cells. */
+  columns: number;
+  label: string;
+  /** What an empty file or sheet says instead of a grid. */
+  emptyText: string;
+}
+
+/**
+ * One sheet's data grid (#293).
+ *
+ * A range is selected by pointer drag or Shift+click and shown as `B2:D5`;
+ * Ctrl/Cmd+C or the Copy selection action copies exactly that rectangle as TSV.
+ * Selection lives in sheet coordinates, not page coordinates, so it survives
+ * paging and a rectangle spanning two pages still copies whole.
+ *
+ * Paging replaces the old hard 200-row cap: a long workbook is always one page
+ * of DOM, every row is reachable, and the status line says which slice is up.
+ */
+function GridSurface({ rows, columns, label, emptyText }: GridSurfaceProps) {
+  const [pageIndex, setPageIndex] = useState(0);
+  const page = gridPage(rows.length, pageIndex);
+  const [selection, setSelection] = useState<GridSelection | null>(null);
+  const [notice, setNotice] = useState("");
+  const gridRef = useRef<HTMLTableElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<GridSelection | null>(null);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const range = useMemo(
+    () => (selection ? cellRangeFrom(selection.anchor, selection.focus) : null),
+    [selection],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
+
+  const flash = useCallback((message: string) => {
+    setNotice(message);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setNotice(""), 2_000);
+  }, []);
+
+  const copySelection = useCallback(async () => {
+    if (!selection) return;
+    const selected = cellRangeFrom(selection.anchor, selection.focus);
+    const tsv = serialiseCellRange(rows, selected);
+    if (tsv === "") {
+      flash("Nothing to copy");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(tsv);
+      flash(`Copied ${cellRangeReference(selected)} as TSV`);
+    } catch {
+      flash("Copy is unavailable in this browser");
+    }
+  }, [flash, rows, selection]);
+
+  /* --------------------------------------------------- range selection */
+
+  const beginSelection = (event: ReactPointerEvent<HTMLTableElement>): void => {
+    if (event.button !== 0) return;
+    const cell = event.target instanceof Element ? cellAddressFrom(event.target) : null;
+    if (!cell) return;
+    // The drag is the selection gesture: suppress the browser's own text
+    // selection and take focus so the grid keeps the keyboard afterwards.
+    event.preventDefault();
+    gridRef.current?.focus({ preventScroll: true });
+    const next: GridSelection =
+      event.shiftKey && selection
+        ? { anchor: selection.anchor, focus: cell }
+        : { anchor: cell, focus: cell };
+    dragRef.current = next;
+    setSelection(next);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const extendSelection = (event: ReactPointerEvent<HTMLTableElement>): void => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    // Edge auto-scroll, so a drag can reach the rows just past the viewport.
+    const scroller = scrollerRef.current;
+    if (scroller) {
+      const box = scroller.getBoundingClientRect();
+      if (event.clientY < box.top + 24) scroller.scrollTop = Math.max(0, scroller.scrollTop - 14);
+      else if (event.clientY > box.bottom - 24) scroller.scrollTop += 14;
+    }
+    const cell = cellAddressFrom(document.elementFromPoint(event.clientX, event.clientY));
+    if (!cell || (cell.row === drag.focus.row && cell.column === drag.focus.column)) return;
+    const next: GridSelection = { anchor: drag.anchor, focus: cell };
+    dragRef.current = next;
+    setSelection(next);
+  };
+
+  const endSelection = (): void => {
+    dragRef.current = null;
+  };
+
+  const onGridKeyDown = (event: ReactKeyboardEvent<HTMLTableElement>): void => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c") {
+      if (!selection) return;
+      event.preventDefault();
+      void copySelection();
+      return;
+    }
+    if (event.key === "Escape") {
+      if (!selection) return;
+      event.preventDefault();
+      setSelection(null);
+      return;
+    }
+    const direction = ARROW_DIRECTIONS[event.key];
+    if (!direction || page.end <= page.start) return;
+    event.preventDefault();
+    const base = selection?.focus ?? { row: page.start, column: 0 };
+    const next: CellAddress = {
+      row: Math.max(page.start, Math.min(page.end - 1, base.row + direction.row)),
+      column: Math.max(0, Math.min(Math.max(0, columns - 1), base.column + direction.column)),
+    };
+    setSelection({ anchor: event.shiftKey && selection ? selection.anchor : next, focus: next });
+  };
+
+  /* ------------------------------------------------------------- render */
+
+  const reference = range ? cellRangeReference(range) : "";
+  const visible = rows.slice(page.start, page.end);
   return (
-    <div className="dv-status">
-      Read-only · select cells or text to copy
-      {total > shown ? ` · showing ${shown} of ${total} rows` : ` · ${total} rows`}
-    </div>
+    <>
+      <div className="dv-body" ref={scrollerRef}>
+        {visible.length === 0 || columns === 0 ? (
+          <p className="viewer-muted">{emptyText}</p>
+        ) : (
+          <table
+            className="dv-grid"
+            role="grid"
+            aria-label={label}
+            aria-multiselectable="true"
+            tabIndex={0}
+            ref={gridRef}
+            onPointerDown={beginSelection}
+            onPointerMove={extendSelection}
+            onPointerUp={endSelection}
+            onPointerCancel={endSelection}
+            onKeyDown={onGridKeyDown}
+          >
+            <thead>
+              <tr>
+                <th className="dv-corner" aria-hidden="true" />
+                {Array.from({ length: columns }, (_, columnIndex) => (
+                  <th
+                    key={columnIndex}
+                    scope="col"
+                    aria-selected={
+                      range && columnIndex >= range.left && columnIndex <= range.right ? true : undefined
+                    }
+                  >
+                    {columnLabel(columnIndex)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((row, offset) => {
+                const rowIndex = page.start + offset;
+                return (
+                  <tr key={rowIndex} data-row={rowIndex}>
+                    <th
+                      className="dv-rownum"
+                      scope="row"
+                      aria-selected={range && rowIndex >= range.top && rowIndex <= range.bottom ? true : undefined}
+                    >
+                      {rowIndex + 1}
+                    </th>
+                    {Array.from({ length: columns }, (_, columnIndex) => {
+                      const value = row[columnIndex] ?? "";
+                      const selected = range !== null && cellRangeContains(range, rowIndex, columnIndex);
+                      return (
+                        <td
+                          key={columnIndex}
+                          data-row={rowIndex}
+                          data-column={columnIndex}
+                          data-cell={cellReference(rowIndex, columnIndex)}
+                          data-anchor={
+                            selection &&
+                            selection.anchor.row === rowIndex &&
+                            selection.anchor.column === columnIndex
+                              ? "true"
+                              : undefined
+                          }
+                          className={isNumericCell(value) ? "num" : undefined}
+                          aria-selected={selected ? true : undefined}
+                        >
+                          {value}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <div className="dv-status">
+        <span className="dv-status-text">{gridRowStatus(page)}</span>
+        {range ? (
+          <span className="dv-selection">
+            <span className="dv-selection-ref" title={`Selected range ${reference}`}>
+              {reference}
+            </span>
+            <button
+              type="button"
+              className="dv-copy"
+              onClick={() => void copySelection()}
+              aria-label={`Copy selection ${reference} as TSV`}
+            >
+              Copy selection
+            </button>
+          </span>
+        ) : (
+          <span className="dv-hint">drag or Shift-click to select cells</span>
+        )}
+        {page.count > 1 ? (
+          <span className="dv-pager" role="group" aria-label="Grid pages">
+            <button
+              type="button"
+              className="dv-page-btn"
+              aria-label="First page"
+              title="First page"
+              disabled={page.index === 0}
+              onClick={() => setPageIndex(0)}
+            >
+              «
+            </button>
+            <button
+              type="button"
+              className="dv-page-btn"
+              aria-label="Previous page"
+              title="Previous page"
+              disabled={page.index === 0}
+              onClick={() => setPageIndex(page.index - 1)}
+            >
+              ‹
+            </button>
+            <span className="dv-page-no">
+              Page {page.index + 1} of {page.count}
+            </span>
+            <button
+              type="button"
+              className="dv-page-btn"
+              aria-label="Next page"
+              title="Next page"
+              disabled={page.index >= page.count - 1}
+              onClick={() => setPageIndex(page.index + 1)}
+            >
+              ›
+            </button>
+            <button
+              type="button"
+              className="dv-page-btn"
+              aria-label="Last page"
+              title="Last page"
+              disabled={page.index >= page.count - 1}
+              onClick={() => setPageIndex(page.count - 1)}
+            >
+              »
+            </button>
+          </span>
+        ) : null}
+        <span className="dv-note" role="status" aria-live="polite">
+          {notice}
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -556,7 +829,6 @@ function CsvPanel({ material, text }: { material: ExamineeMaterialItem; text: st
   const name = materialDisplayName(material);
   const rows = useMemo(() => normaliseTableRows(parseDelimitedText(text)), [text]);
   const columns = rows.reduce((widest, row) => Math.max(widest, row.length), 0);
-  const shown = Math.min(rows.length, GRID_ROW_LIMIT);
   return (
     <div className="dv-frame">
       <div className="dv-bar">
@@ -566,14 +838,7 @@ function CsvPanel({ material, text }: { material: ExamineeMaterialItem; text: st
         </span>
         <span className="dv-tag">Read-only</span>
       </div>
-      <div className="dv-body">
-        {rows.length === 0 ? (
-          <p className="viewer-muted">This file has no rows.</p>
-        ) : (
-          <DataGrid rows={rows.slice(0, GRID_ROW_LIMIT)} label={`${name} data`} />
-        )}
-      </div>
-      <GridStatus shown={shown} total={rows.length} />
+      <GridSurface rows={rows} columns={columns} label={`${name} data`} emptyText="This file has no rows." />
     </div>
   );
 }
@@ -585,7 +850,6 @@ function XlsxPanel({ material, text }: { material: ExamineeMaterialItem; text: s
   const index = Math.min(sheetIndex, sheets.length - 1);
   const sheet = sheets[index] ?? { name: "Sheet 1", rows: [] };
   const columns = sheet.rows.reduce((widest, row) => Math.max(widest, row.length), 0);
-  const shown = Math.min(sheet.rows.length, GRID_ROW_LIMIT);
   return (
     <div className="dv-frame">
       <div className="dv-bar">
@@ -595,13 +859,14 @@ function XlsxPanel({ material, text }: { material: ExamineeMaterialItem; text: s
         </span>
         <span className="dv-tag">Read-only</span>
       </div>
-      <div className="dv-body">
-        {sheet.rows.length === 0 ? (
-          <p className="viewer-muted">This sheet has no rows.</p>
-        ) : (
-          <DataGrid rows={sheet.rows.slice(0, GRID_ROW_LIMIT)} label={`${name} · ${sheet.name}`} />
-        )}
-      </div>
+      {/* Keyed by sheet: a different sheet starts on page 1 with no selection. */}
+      <GridSurface
+        key={index}
+        rows={sheet.rows}
+        columns={columns}
+        label={`${name} · ${sheet.name}`}
+        emptyText="This sheet has no rows."
+      />
       <div className="xl-sheetbar">
         {sheets.length > 1 ? (
           <div className="xl-sheet-tabs" role="tablist" aria-label="Workbook sheets">
@@ -621,7 +886,6 @@ function XlsxPanel({ material, text }: { material: ExamineeMaterialItem; text: s
         ) : null}
         <span className="xl-sheet-status">
           Sheet {index + 1} of {sheets.length} · {columns} columns
-          {sheet.rows.length > shown ? ` · ${shown} of ${sheet.rows.length} rows` : ""}
         </span>
       </div>
     </div>
@@ -630,17 +894,115 @@ function XlsxPanel({ material, text }: { material: ExamineeMaterialItem; text: s
 
 function ImagePanel({ material }: { material: ExamineeMaterialItem }) {
   const name = materialDisplayName(material);
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
+  const [canvasBox, setCanvasBox] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+  /** `null` is Fit (#293): the factor follows the canvas until the user zooms. */
+  const [zoom, setZoom] = useState<number | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const artRef = useRef<HTMLImageElement>(null);
+
+  const measureCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    // The padding belongs to the frame, not to the area Fit may use.
+    const style = window.getComputedStyle(canvas);
+    const horizontal = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
+    const vertical = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+    setCanvasBox({
+      width: Math.max(0, canvas.clientWidth - horizontal),
+      height: Math.max(0, canvas.clientHeight - vertical),
+    });
+  }, []);
+
+  // Fit is measured, never guessed: a column drag or a window resize re-runs the
+  // same arithmetic, so the percentage readout stays truthful.
+  useLayoutEffect(() => {
+    measureCanvas();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measureCanvas);
+    if (canvasRef.current) observer.observe(canvasRef.current);
+    return () => observer.disconnect();
+  }, [measureCanvas]);
+
+  // A cached image can finish before React attaches onLoad, so read it on mount too.
+  useLayoutEffect(() => {
+    const art = artRef.current;
+    if (art?.complete && art.naturalWidth > 0) {
+      setNatural({ width: art.naturalWidth, height: art.naturalHeight });
+    }
+  }, [material.previewUrl]);
+
+  const onImageLoad = (event: SyntheticEvent<HTMLImageElement>): void => {
+    const art = event.currentTarget;
+    setNatural({ width: art.naturalWidth, height: art.naturalHeight });
+  };
+
+  const fit = natural
+    ? fitImageZoom({
+        naturalWidth: natural.width,
+        naturalHeight: natural.height,
+        viewportWidth: canvasBox.width,
+        viewportHeight: canvasBox.height,
+      })
+    : 1;
+  const applied = effectiveImageZoom(zoom, fit);
+  const percent = imageZoomPercent(applied);
+  const zoomBy = (direction: -1 | 1): void => setZoom(stepImageZoom(applied, direction));
+
   return (
     <div className="img-frame">
       <div className="viewer-bar">
         <span className="vb-title">{name}</span>
         <span className="vb-meta">Image · read-only</span>
+        <span className="img-zoom" role="group" aria-label="Image zoom">
+          <button
+            type="button"
+            className="img-zoom-btn"
+            onClick={() => zoomBy(-1)}
+            disabled={applied <= IMAGE_MIN_ZOOM}
+            aria-label="Zoom out"
+            title="Zoom out"
+          >
+            <span aria-hidden="true">−</span>
+          </button>
+          <span className="img-zoom-readout" role="status" aria-live="polite">
+            {percent}%
+          </span>
+          <button
+            type="button"
+            className="img-zoom-btn"
+            onClick={() => zoomBy(1)}
+            disabled={applied >= IMAGE_MAX_ZOOM}
+            aria-label="Zoom in"
+            title="Zoom in"
+          >
+            <span aria-hidden="true">+</span>
+          </button>
+          <button
+            type="button"
+            className="img-fit"
+            onClick={() => setZoom(null)}
+            aria-pressed={zoom === null}
+            title="Fit the image to the viewer"
+          >
+            Fit
+          </button>
+        </span>
       </div>
-      <div className="img-canvas">
+      <div className="img-canvas" ref={canvasRef}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived signed URL */}
-        <img className="img-art" src={material.previewUrl} alt={name} />
+        <img
+          className="img-art"
+          ref={artRef}
+          src={material.previewUrl}
+          alt={name}
+          onLoad={onImageLoad}
+          style={natural ? { width: `${Math.round(natural.width * applied)}px`, maxWidth: "none" } : undefined}
+        />
       </div>
-      <p className="img-caption">{name} · read-only · the original downloads from the toolbar or the brief rail.</p>
+      <p className="img-caption">
+        {name} · read-only · zoom with − / + or Fit; the original downloads from the toolbar or the brief rail.
+      </p>
     </div>
   );
 }

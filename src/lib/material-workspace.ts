@@ -19,6 +19,12 @@
  *   two columns with the chat capped and centred in the freed width when none
  *   is. The runner feeds the result to `grid-template-columns` so the 200ms
  *   collapse is an ordinary CSS grid transition.
+ * - **Zoom, grid selection and paging (#293)** — the image viewer's zoom steps,
+ *   bounds, percentage readout and fit-to-box scale; the pointer/Shift-click
+ *   range maths, its `B2:D5` reference and the TSV it copies; and the page
+ *   slice that keeps a long sheet's DOM bounded while the status line tells the
+ *   truth about the rows on screen. All of it is deterministic arithmetic, so
+ *   the toolbar and the grid stay thin shells over it.
  *
  * Run the tests with: npm run test:material-workspace
  */
@@ -47,6 +53,18 @@ export interface CellRange {
   left: number;
   bottom: number;
   right: number;
+}
+
+/** A zero-based cell address inside one sheet's grid. */
+export interface CellAddress {
+  row: number;
+  column: number;
+}
+
+/** The two corners of a grid selection: where the drag began and its focus. */
+export interface GridSelection {
+  anchor: CellAddress;
+  focus: CellAddress;
 }
 
 /* -------------------------------------------------------------- file identity */
@@ -379,14 +397,57 @@ export function isNumericCell(value: string): boolean {
 }
 
 /**
+ * Orders the two corners of a selection into the rectangle the grid highlights.
+ * A pointer drag or a Shift+click can land anywhere relative to its anchor
+ * (up-left as easily as down-right), so every consumer normalises first (#293).
+ */
+export function normaliseCellRange(range: CellRange): CellRange {
+  return {
+    top: Math.min(range.top, range.bottom),
+    left: Math.min(range.left, range.right),
+    bottom: Math.max(range.top, range.bottom),
+    right: Math.max(range.left, range.right),
+  };
+}
+
+/** The rectangle between a selection's anchor and the cell it moved to. */
+export function cellRangeFrom(anchor: CellAddress, focus: CellAddress): CellRange {
+  return normaliseCellRange({
+    top: anchor.row,
+    left: anchor.column,
+    bottom: focus.row,
+    right: focus.column,
+  });
+}
+
+/** True when the normalised rectangle covers the cell (the grid's highlight test). */
+export function cellRangeContains(range: CellRange, row: number, column: number): boolean {
+  return row >= range.top && row <= range.bottom && column >= range.left && column <= range.right;
+}
+
+/**
+ * The range as a spreadsheet reference: `B2:D5` for a rectangle, `B2` for a
+ * single cell. This is what the grid's status line shows while selecting.
+ */
+export function cellRangeReference(range: CellRange): string {
+  const normal = normaliseCellRange(range);
+  const start = cellReference(normal.top, normal.left);
+  const end = cellReference(normal.bottom, normal.right);
+  return start === end ? start : `${start}:${end}`;
+}
+
+/**
  * Serialises a rectangular cell range as TSV, the clipboard form a spreadsheet
- * and the sheet's own tab-separated extraction text both understand.
+ * and the sheet's own tab-separated extraction text both understand. A reversed
+ * selection copies exactly like a forward one, and a range that runs off the
+ * sheet is clipped instead of inventing cells.
  */
 export function serialiseCellRange(rows: readonly (readonly string[])[], range: CellRange): string {
-  const top = Math.max(0, Math.min(range.top, range.bottom));
-  const bottom = Math.min(rows.length - 1, Math.max(range.top, range.bottom));
-  const left = Math.max(0, Math.min(range.left, range.right));
-  const right = Math.max(range.left, range.right);
+  const normal = normaliseCellRange(range);
+  const top = Math.max(0, normal.top);
+  const bottom = Math.min(rows.length - 1, normal.bottom);
+  const left = Math.max(0, normal.left);
+  const right = normal.right;
   const lines: string[] = [];
   for (let row = top; row <= bottom; row += 1) {
     const cells = rows[row] ?? [];
@@ -395,6 +456,118 @@ export function serialiseCellRange(rows: readonly (readonly string[])[], range: 
     lines.push(line.join("\t"));
   }
   return lines.join("\n");
+}
+
+/* ---------------------------------------------------------------- paging */
+
+/**
+ * Rows rendered per grid page (#293). The old hard 200-row cap becomes the page
+ * size: a long workbook is still only ever 200 rows of DOM, but every row is
+ * reachable and the status line says which slice is on screen.
+ */
+export const GRID_PAGE_SIZE = 200;
+
+/** One page of a sheet: the slice to render and the numbers the status line states. */
+export interface GridPage {
+  /** Zero-based page index, clamped into range. */
+  index: number;
+  /** Number of pages; an empty sheet still has one (empty) page. */
+  count: number;
+  /** Zero-based inclusive slice start. */
+  start: number;
+  /** Zero-based exclusive slice end. */
+  end: number;
+  total: number;
+}
+
+/** The page a sheet shows, clamped so an out-of-range index falls back inside. */
+export function gridPage(totalRows: number, pageIndex: number, pageSize: number = GRID_PAGE_SIZE): GridPage {
+  const total = Math.max(0, Math.floor(totalRows));
+  const size = Math.max(1, Math.floor(pageSize));
+  const count = Math.max(1, Math.ceil(total / size));
+  const requested = Number.isFinite(pageIndex) ? Math.floor(pageIndex) : 0;
+  const index = Math.max(0, Math.min(requested, count - 1));
+  const start = Math.min(index * size, total);
+  const end = Math.min(start + size, total);
+  return { index, count, start, end, total };
+}
+
+/** `2,350` — grouped so the row counts in a status line read at a glance. */
+const COUNT_FORMAT = new Intl.NumberFormat("en-US");
+
+function formatCount(value: number): string {
+  return COUNT_FORMAT.format(Math.max(0, Math.round(value)));
+}
+
+/**
+ * The honest row count for the grid's status line: `rows 201–400 of 2,350`
+ * while paging, `2,350 rows` when the whole sheet fits on one page, and
+ * `no rows` for an empty sheet.
+ */
+export function gridRowStatus(page: GridPage): string {
+  if (page.total === 0) return "no rows";
+  if (page.count <= 1) return `${formatCount(page.total)} rows`;
+  return `rows ${formatCount(page.start + 1)}–${formatCount(page.end)} of ${formatCount(page.total)}`;
+}
+
+/* ----------------------------------------------------------------- image */
+
+/**
+ * Image zoom bounds and step (#293). The viewer's toolbar is buttons over this
+ * arithmetic, so the same numbers decide the readout, the disabled states and
+ * what the offline harness asserts.
+ */
+export const IMAGE_MIN_ZOOM = 0.25;
+export const IMAGE_MAX_ZOOM = 4;
+export const IMAGE_ZOOM_STEP = 0.25;
+
+/** The box Fit has to work with: the image's natural size and the canvas' content box. */
+export interface ImageFitBox {
+  naturalWidth: number;
+  naturalHeight: number;
+  viewportWidth: number;
+  viewportHeight: number;
+}
+
+/** Clamps a zoom factor into the supported range, rounded to whole percents. */
+export function clampImageZoom(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 1;
+  const rounded = Math.round(zoom * 100) / 100;
+  return Math.min(IMAGE_MAX_ZOOM, Math.max(IMAGE_MIN_ZOOM, rounded));
+}
+
+/** One zoom in/out click: a whole step from wherever the image currently sits. */
+export function stepImageZoom(zoom: number, direction: -1 | 1): number {
+  const from = Number.isFinite(zoom) ? zoom : 1;
+  return clampImageZoom(from + direction * IMAGE_ZOOM_STEP);
+}
+
+/** The percentage the toolbar shows: 0.5 → `50`. */
+export function imageZoomPercent(zoom: number): number {
+  return Math.round(clampImageZoom(zoom) * 100);
+}
+
+/**
+ * The zoom that fits the whole image inside the canvas: the smaller of the two
+ * ratios, never upscaling past 100% (a small image is not stretched), and
+ * floored to a whole percent so a fitted image cannot overflow by a sub-pixel.
+ * Unknown boxes (before the image loads, or an unmeasured canvas) fall back to
+ * 100%, which keeps the viewer useful while the measurements arrive.
+ */
+export function fitImageZoom(box: ImageFitBox): number {
+  const { naturalWidth, naturalHeight, viewportWidth, viewportHeight } = box;
+  if (naturalWidth <= 0 || naturalHeight <= 0 || viewportWidth <= 0 || viewportHeight <= 0) return 1;
+  const ratio = Math.min(viewportWidth / naturalWidth, viewportHeight / naturalHeight, 1);
+  return clampImageZoom(Math.floor(ratio * 100) / 100);
+}
+
+/**
+ * The zoom actually applied: `null` means Fit, so the effective factor follows
+ * the canvas while the user has not chosen one. Both inputs are clamped, which
+ * is what makes the percentage readout and the rendered width agree.
+ */
+export function effectiveImageZoom(zoom: number | null, fitZoom: number): number {
+  return clampImageZoom(zoom ?? fitZoom);
 }
 
 /* ---------------------------------------------------------------- layout */

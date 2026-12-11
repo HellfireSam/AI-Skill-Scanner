@@ -4,7 +4,7 @@
 
 ### Issue tracker
 
-Issues for this repo live in GitHub Issues (`HellfireSam/Prompting-Fluency-Evaluation`), managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues for this repo live in GitHub Issues (`HellfireSam/AI-Skill-Scanner`), managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

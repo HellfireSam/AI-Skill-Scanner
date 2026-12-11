@@ -75,6 +75,7 @@ import {
   conversationInstrumentDefaults,
   conversationInstrumentFromCatalogue,
 } from "../src/lib/conversation-instrument";
+import { FIXED_CONVERSATION_KEYS, fixedConversationFields } from "../src/lib/conversation-fixed-rubrics";
 import { defaultPromptFields, defaultWeights, limitsFormState } from "../src/lib/question-config";
 import { importedConfigurationValues } from "../src/components/config/imported-configuration";
 import { attachmentResponse } from "../src/lib/download-response";
@@ -107,7 +108,7 @@ import type {
   QuestionInstrumentShell,
   QuestionRecord,
 } from "../src/lib/types";
-import { DEFAULT_CAPABILITIES } from "../src/lib/types";
+import { DEFAULT_CAPABILITIES, type RubricField } from "../src/lib/types";
 import { desc, eq } from "drizzle-orm";
 import { resetTestDatabase } from "./test-helpers";
 
@@ -277,16 +278,18 @@ async function testSeedMigration(organizationId: number): Promise<void> {
   // The Conversation instrument (ADR-0036, #59; #164): the template fields are
   // migrated as data with their provenance and the three-dimension weights
   // (ADR-0041); the eight opt-in fields are not part of the template.
-  equal(conversation.fields.length, 13, "the seeded Conversation Question carries the 13 template fields");
+  // #281/#284: the fixed five Conversation rubrics plus the seeded demo's one
+  // authored Deliverable row; the Deliverable dimension has no platform default.
+  equal(conversation.fields.length, 6, "the seeded Conversation Question carries the fixed five plus one Deliverable row");
   equal(
-    conversation.fields.filter((field) => field.dimension === "prompt").length,
-    8,
-    "the default instrument enables 8 prompt fields",
+    conversation.fields.filter((field) => field.dimension === "prompt").map((field) => field.key),
+    [...FIXED_CONVERSATION_KEYS],
+    "the default instrument enables exactly the five fixed Conversation rubrics",
   );
   equal(
-    conversation.fields.filter((field) => field.dimension === "output").length,
-    5,
-    "the default instrument enables 5 output fields",
+    conversation.fields.filter((field) => field.dimension === "output").map((field) => field.key),
+    ["del_delivers_response"],
+    "the seeded demo authors one Deliverable field for the frozen legacy Question",
   );
   assert(
     conversation.fields.every((field) => field.elicitation === undefined),
@@ -316,16 +319,19 @@ async function testSeedMigration(organizationId: number): Promise<void> {
   const pilot = await reload(organizationId, "operations-fix-prioritisation-evidence");
   const pilotAuthored = loadQuestionRubricCatalogue(pilot.key);
   if (!pilotAuthored) throw new Error("The pilot Conversation's authored revision is required for the seed.");
-  const pilotTemplateKeys = conversationInstrumentFromCatalogue(pilotAuthored).fields.map((field) => field.key);
+  const pilotAuthoredOutput = conversationInstrumentFromCatalogue(pilotAuthored).fields.filter(
+    (field) => field.dimension === "output",
+  );
+  const pilotTemplateKeys = [...FIXED_CONVERSATION_KEYS, ...pilotAuthoredOutput.map((field) => field.key)];
   equal(
     pilot.fields.map((field) => field.key),
     pilotTemplateKeys,
-    "the seeded pilot Conversation keeps its authored instrument, not the constant default",
+    "the seeded pilot Conversation keeps its authored Deliverable rows under the fixed prompt rubrics",
   );
   equal(
     pilot.fields.map((field) => field.sourceRef),
-    conversationInstrumentFromCatalogue(pilotAuthored).fields.map((field) => field.sourceRef),
-    "the seeded pilot stores its authored plain-word provenance verbatim (#166)",
+    [...fixedConversationFields().map((field) => field.sourceRef), ...pilotAuthoredOutput.map((field) => field.sourceRef)],
+    "the seeded pilot stores the fixed rubrics' and its authored Deliverable rows' plain-word provenance (#166)",
   );
   assert(
     pilotAuthored.fields.every((field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? "")),
@@ -335,7 +341,11 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     pilotAuthored.templateDeclared,
     "the authored revision declares its template the current way (#166)",
   );
-  equal(pilot.fields.length, 14, "the pilot's authored revision carries 14 template fields");
+  equal(
+    pilot.fields.length,
+    FIXED_CONVERSATION_KEYS.length + pilotAuthoredOutput.length,
+    "the pilot carries the fixed five plus its authored Deliverable template rows",
+  );
   const pilotReady = checkReadiness(pilot, await getLatestValidation(organizationId, pilot.id));
   assert(pilotReady.status === "ready", `the seeded pilot Conversation stays Ready (got: ${pilotReady.reason})`);
   // The workbench read model (the Admin API GET) still shows that Question's own
@@ -350,12 +360,19 @@ async function testSeedMigration(organizationId: number): Promise<void> {
   const bankConversation = await reload(organizationId, "finance-meridian-renewal-negotiation");
   const bankAuthored = loadQuestionRubricCatalogue(bankConversation.key);
   if (!bankAuthored) throw new Error("The Meridian Conversation's authored revision is required for the seed.");
+  const bankAuthoredOutput = conversationInstrumentFromCatalogue(bankAuthored).fields.filter(
+    (field) => field.dimension === "output",
+  );
   equal(
     bankConversation.fields.map((field) => field.key),
-    conversationInstrumentFromCatalogue(bankAuthored).fields.map((field) => field.key),
-    "a seeded full-bank Conversation keeps its authored instrument",
+    [...FIXED_CONVERSATION_KEYS, ...bankAuthoredOutput.map((field) => field.key)],
+    "a seeded full-bank Conversation keeps its authored Deliverable rows under the fixed prompt rubrics",
   );
-  equal(bankConversation.fields.length, 15, "the Meridian authored revision carries 15 template fields");
+  equal(
+    bankConversation.fields.length,
+    FIXED_CONVERSATION_KEYS.length + bankAuthoredOutput.length,
+    "the Meridian bank Question carries the fixed five plus its five authored Deliverable rows",
+  );
   const bankReady = checkReadiness(
     bankConversation,
     await getLatestValidation(organizationId, bankConversation.id),
@@ -485,10 +502,45 @@ async function testConfigurationFileContract(organizationId: number, admin: Auth
     },
     configuration: snapshot.configuration,
   });
+  // #291: the committed seed stores its Materials as legacy inline text items, so
+  // the first import converts them on save (a legitimate version). Importing the
+  // resulting snapshot again must be a no-op: every authored value round-trips.
   assert(
-    reimported.configurationVersion === question.configurationVersion &&
-      reimported.configHash === question.configHash,
-    "importing an exported file and saving it unchanged appends no version: every authored value round-trips",
+    reimported.configurationVersion !== null &&
+      (reimported.configurationVersion === question.configurationVersion ||
+        reimported.materials.every((item) => item.kind === "file")),
+    "the first import round trip either appends no version or converts the legacy text Materials (#291)",
+  );
+  const [latestReimport] = await configurationHistory(organizationId, reimported.id);
+  if (!latestReimport) throw new Error("The re-imported Question has no configuration version.");
+  const secondReimport = await saveQuestionConfiguration(organizationId, question.key, actor, {
+    shell: {
+      functionId: question.functionId,
+      title: question.title,
+      type: latestReimport.snapshot.shell.type,
+      statement: latestReimport.snapshot.shell.statement,
+      desiredAnswer: question.desiredAnswer,
+      timeLimitSeconds: latestReimport.snapshot.shell.timeLimitSeconds,
+      nRuns: latestReimport.snapshot.shell.nRuns,
+      dimensionWeights: latestReimport.snapshot.shell.dimensionWeights,
+      capabilities: latestReimport.snapshot.shell.capabilities,
+      maxAttempts: latestReimport.snapshot.shell.maxAttempts,
+      unlimitedAttempts: latestReimport.snapshot.shell.unlimitedAttempts === true,
+      attemptAggregation: latestReimport.snapshot.shell.attemptAggregation,
+      fields: latestReimport.snapshot.shell.fields,
+      options: latestReimport.snapshot.shell.options.map((option) => ({
+        label: option.label,
+        text: option.text,
+        isCorrect: option.isCorrect,
+      })),
+      archived: question.archived,
+    },
+    configuration: latestReimport.snapshot.configuration,
+  });
+  assert(
+    secondReimport.configurationVersion === reimported.configurationVersion &&
+      secondReimport.configHash === reimported.configHash,
+    "importing the current exported file and saving it unchanged appends no version: every authored value round-trips",
   );
 
   // The editor mapping is the file→draft seam: every value the file carries must
@@ -1134,10 +1186,11 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
       capabilityHttpBody.error.includes("vision-capable"),
     "a Capability the selected Model cannot support is a 422 INVALID_INPUT naming the gap",
   );
-  console.log("the detailed field editor and default library round-trip through the HTTP save");
-  // A fresh Conversation Question: the Scoring tab's detailed edit (every authoring
-  // column) plus one field selected from the documented default library goes
-  // through the same HTTP seam the workbench uses, then reads back exactly.
+  console.log("the detailed field editor round-trips through the HTTP save");
+  // A fresh Conversation Question. The fixed five prompt rubrics are locked
+  // (#281): a submitted prompt row keeps only its per-Question guidance, while the
+  // authored Deliverable rows keep every editable column. The saved instrument must
+  // read back exactly that.
   const libraryFunctions = await listFunctions(organizationId);
   const libraryQuestion = await createQuestion(
     organizationId,
@@ -1145,7 +1198,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
       functionId: libraryFunctions[0].id,
       title: "Library round-trip instrument",
       type: "conversation",
-      statement: "This Question proves the detailed field editor and default-library save path end to end.",
+      statement: "This Question proves the detailed field editor and save path end to end.",
       desiredAnswer: "",
       timeLimitSeconds: 600,
       nRuns: 1,
@@ -1158,119 +1211,110 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
   );
   const catalogue = conversationInstrumentCatalogue();
   assert(
-    catalogue.instrumentVersion === "conversation-default@0.2" && catalogue.fields.length === 21,
-    "the constant catalogue still ships all 21 documented fields for authoring, though Browse defaults now offers the 15-field global 4D library (#165, #188)",
+    catalogue.instrumentVersion === "conversation-default@0.4" &&
+      catalogue.fields.map((field) => field.key).join(",") === FIXED_CONVERSATION_KEYS.join(","),
+    "the constant catalogue is exactly the five fixed Conversation rubrics (#281)",
   );
-  const libraryField = catalogue.fields.find(
-    (field) => field.template === false && field.dimension === "prompt",
-  );
-  assert(libraryField !== undefined, "the constant catalogue offers an opt-in field for the default library");
   const baseShell = shellOf(libraryQuestion);
-  const editedDetailedFields = baseShell.fields.map((field, index) =>
-    index === 0
-      ? {
-          ...field,
-          label: "Clarifies the goal and the intended use",
-          description: "The examinee states the goal and what the output will be used for before asking for work.",
-          kind: "count_at_least" as const,
-          target: 2,
-          weight: 1.5,
-          dimension: "output" as const,
-          sourceRef: "self-designed+4d-indicators@2025#9",
-        }
-      : field,
-  );
-  const libraryRoundTripFields = libraryField
-    ? [
-        ...editedDetailedFields,
-        {
-          key: libraryField.key,
-          label: libraryField.label,
-          description: libraryField.description,
-          kind: libraryField.kind,
-          target: libraryField.target,
-          weight: libraryField.weight,
-          dimension: libraryField.dimension,
-          sourceRef: libraryField.sourceRef,
-          sortOrder: editedDetailedFields.length,
-        },
-      ]
-    : editedDetailedFields;
+  const guidance = "The case notes name the sponsor; point at them when the risk matters.";
+  const deliverableDraft: RubricField = {
+    key: "del_custom_brief",
+    label: "Delivers a custom brief",
+    description: "The submission delivers the brief the task asked for, in the required form.",
+    kind: "count_at_least",
+    target: 2,
+    weight: 1.5,
+    dimension: "output",
+    sourceRef: "This case's brief",
+    guidance: null,
+    sortOrder: FIXED_CONVERSATION_KEYS.length,
+  };
+  // The submitted fixed rows deliberately carry pre-fix overrides: the save path
+  // must reduce them to the locked fixed five and keep only their guidance.
+  const submittedFields: RubricField[] = [
+    ...fixedConversationFields().map((field, index) => ({
+      ...field,
+      label: index === 0 ? "Clarifies the goal and the intended use" : field.label,
+      kind: index === 0 ? ("count_at_least" as const) : field.kind,
+      target: index === 0 ? 2 : field.target,
+      weight: index === 0 ? 1.5 : field.weight,
+      dimension: field.dimension,
+      sourceRef: "self-designed+4d-indicators@2025#9",
+      guidance: index === 0 ? guidance : null,
+    })),
+    deliverableDraft,
+  ];
   const roundTripSave = await workbenchPutRoute(
     request("PUT", `/api/admin/questions/${libraryQuestion.key}/configuration`, cookie, {
-      question: { ...baseShell, fields: libraryRoundTripFields },
+      question: { ...baseShell, fields: submittedFields },
       configuration: configurationOf(libraryQuestion),
     }),
     { params: Promise.resolve({ key: libraryQuestion.key }) },
   );
-  assert(roundTripSave.status === 200, "the HTTP save of a detailed edit plus a library field succeeds");
-  const reread = await reload(organizationId, libraryQuestion.key);
-  const edited = reread.fields.find((field) => field.key === baseShell.fields[0].key);
-  assert(edited !== undefined, "the edited field survives the round-trip");
-  if (edited) {
-    equal(edited.label, "Clarifies the goal and the intended use", "the label round-trips");
-    assert(
-      edited.description.startsWith("The examinee states the goal and what the output"),
-      "the judge instruction round-trips",
-    );
-    equal(edited.kind, "count_at_least", "the Kind round-trips");
-    equal(edited.target, 2, "the target round-trips");
-    equal(edited.weight, 1.5, "the field weight round-trips");
-    equal(edited.dimension, "output", "the Dimension round-trips");
-    equal(edited.elicitation, undefined, "the retired Applies-to declaration is never stored by a save");
-    equal(edited.sourceRef, "self-designed+4d-indicators@2025#9", "the source reference round-trips");
-  }
-  if (libraryField) {
-    const added = reread.fields.find((field) => field.key === libraryField.key);
-    assert(added !== undefined, "the documented library field is appended to scoring");
-    if (added) {
-      equal(added.label, libraryField.label, "the library label is the catalogue's wording");
-      equal(added.description, libraryField.description, "the library judge instruction is the catalogue's wording");
-      equal(added.kind, libraryField.kind, "the library Kind is preserved");
-      equal(added.target, libraryField.target, "the library target is preserved");
-      equal(added.weight, libraryField.weight, "the library weight is preserved");
-      equal(added.dimension, libraryField.dimension, "the library Dimension is preserved");
-      equal(added.elicitation, undefined, "a library field stores no retired Applies-to declaration");
-      equal(added.sourceRef, libraryField.sourceRef, "the library source reference is preserved");
-    }
-  }
+  const roundTripBody = await body<{ ok?: boolean; error?: string }>(roundTripSave);
   assert(
-    reread.fields.length === libraryQuestion.fields.length + 1,
-    "the round-trip adds exactly the selected documented field",
+    roundTripSave.status === 200 && roundTripBody.ok === true,
+    `the HTTP save of a guided fixed instrument plus a custom Deliverable succeeds (${roundTripBody.error ?? ""})`,
+  );
+  const reread = await reload(organizationId, libraryQuestion.key);
+  equal(
+    reread.fields.filter((field) => field.dimension === "prompt").map((field) => field.key),
+    [...FIXED_CONVERSATION_KEYS],
+    "the saved instrument carries exactly the five fixed Conversation rubrics",
+  );
+  const locked = reread.fields.find((field) => field.key === fixedConversationFields()[0].key);
+  assert(locked !== undefined, "the submitted fixed rubric survives as a fixed rubric");
+  if (locked) {
+    equal(locked.label, fixedConversationFields()[0].label, "a fixed rubric's locked label cannot be edited");
+    equal(locked.kind, "boolean", "a fixed rubric's locked Kind cannot be edited");
+    equal(locked.target, 1, "a fixed rubric's locked target cannot be edited");
+    equal(locked.weight, 1, "a fixed rubric's locked weight cannot be edited");
+    equal(locked.dimension, "prompt", "a fixed rubric's locked dimension cannot be edited");
+    equal(locked.sourceRef, fixedConversationFields()[0].sourceRef, "a fixed rubric's locked provenance cannot be edited");
+    equal(locked.guidance, guidance, "the per-Question guidance round-trips on the fixed rubric");
+    equal(locked.elicitation, undefined, "the retired Applies-to declaration is never stored by a save");
+  }
+  const deliverable = reread.fields.find((field) => field.key === deliverableDraft.key);
+  assert(deliverable !== undefined, "the authored Deliverable field is appended to scoring");
+  if (deliverable) {
+    equal(deliverable.label, deliverableDraft.label, "the Deliverable label round-trips");
+    equal(deliverable.description, deliverableDraft.description, "the Deliverable assessment criteria round-trip");
+    equal(deliverable.kind, "count_at_least", "the Deliverable Kind round-trips");
+    equal(deliverable.target, 2, "the Deliverable target round-trips");
+    equal(deliverable.weight, 1.5, "the Deliverable field weight round-trips");
+    equal(deliverable.dimension, "output", "the Deliverable Dimension round-trips");
+    equal(deliverable.sourceRef, "This case's brief", "the Deliverable source reference round-trips");
+    equal(deliverable.elicitation, undefined, "the Deliverable stores no retired Applies-to declaration");
+  }
+  equal(
+    reread.fields.length,
+    FIXED_CONVERSATION_KEYS.length + 1,
+    "the round-trip adds exactly the authored Deliverable row to the fixed five",
   );
 
-  // The library-added field is an ordinary Rubric Field afterwards: a later
-  // detailed edit to it must round-trip too.
-  if (libraryField) {
-    const editedLibraryFields = libraryRoundTripFields.map((field) =>
-      field.key === libraryField.key
-        ? {
-            ...field,
-            label: "Withholds unnecessary sensitive material",
-            target: 5,
-            weight: 2.5,
-            sourceRef: "self-edited",
-          }
-        : field,
-    );
-    const libraryEditSave = await workbenchPutRoute(
-      request("PUT", `/api/admin/questions/${libraryQuestion.key}/configuration`, cookie, {
-        question: { ...baseShell, fields: editedLibraryFields },
-        configuration: configurationOf(libraryQuestion),
-      }),
-      { params: Promise.resolve({ key: libraryQuestion.key }) },
-    );
-    assert(libraryEditSave.status === 200, "the later detailed edit of the library field saves");
-    const rereadEdited = await reload(organizationId, libraryQuestion.key);
-    const editedLibraryField = rereadEdited.fields.find((field) => field.key === libraryField.key);
-    assert(editedLibraryField !== undefined, "the edited library field survives the round-trip");
-    if (editedLibraryField) {
-      equal(editedLibraryField.label, "Withholds unnecessary sensitive material", "the library field label edit round-trips");
-      equal(editedLibraryField.target, 5, "the library field target edit round-trips");
-      equal(editedLibraryField.weight, 2.5, "the library field weight edit round-trips");
-      equal(editedLibraryField.sourceRef, "self-edited", "the library field provenance edit round-trips");
-      equal(editedLibraryField.elicitation, undefined, "the later edit stores no retired declaration");
-    }
+  // A later detailed edit to the Deliverable row must round-trip too.
+  const editedDeliverableFields = submittedFields.map((field) =>
+    field.key === deliverableDraft.key
+      ? { ...field, label: "Delivers the owned brief", target: 5, weight: 2.5, sourceRef: "Self-designed" }
+      : field,
+  );
+  const deliverableEditSave = await workbenchPutRoute(
+    request("PUT", `/api/admin/questions/${libraryQuestion.key}/configuration`, cookie, {
+      question: { ...baseShell, fields: editedDeliverableFields },
+      configuration: configurationOf(libraryQuestion),
+    }),
+    { params: Promise.resolve({ key: libraryQuestion.key }) },
+  );
+  assert(deliverableEditSave.status === 200, "the later detailed edit of the Deliverable field saves");
+  const rereadEdited = await reload(organizationId, libraryQuestion.key);
+  const editedDeliverable = rereadEdited.fields.find((field) => field.key === deliverableDraft.key);
+  assert(editedDeliverable !== undefined, "the edited Deliverable field survives the round-trip");
+  if (editedDeliverable) {
+    equal(editedDeliverable.label, "Delivers the owned brief", "the Deliverable label edit round-trips");
+    equal(editedDeliverable.target, 5, "the Deliverable target edit round-trips");
+    equal(editedDeliverable.weight, 2.5, "the Deliverable weight edit round-trips");
+    equal(editedDeliverable.sourceRef, "Self-designed", "the Deliverable provenance edit round-trips");
+    equal(editedDeliverable.elicitation, undefined, "the later edit stores no retired declaration");
   }
 
   const httpRollback = await rollbackRoute(
@@ -1294,23 +1338,23 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
 async function testConversationInstrument(organizationId: number, admin: AuthIdentity): Promise<void> {
   console.log("conversation instrument authoring (ADR-0036, #59)");
   const catalogue = loadDefaultConversationRubricCatalogue();
-  equal(catalogue.fields.length, 21, "the default catalogue ships 21 fields as data");
-  equal(catalogue.instrumentVersion, "conversation-default@0.2", "the catalogue carries its instrument version");
+  equal(catalogue.fields.length, 5, "the default catalogue ships exactly the five fixed Conversation rubrics");
+  equal(catalogue.instrumentVersion, "conversation-default@0.4", "the catalogue carries its instrument version");
   assert(catalogue.templateDeclared, "the default catalogue declares its template explicitly (#164)");
   equal(
-    catalogue.fields.filter((field) => field.template).length,
-    13,
-    "the catalogue declares 13 fields in the documented template",
+    catalogue.fields.filter((field) => field.template).map((field) => field.key),
+    [...FIXED_CONVERSATION_KEYS],
+    "the catalogue's template is exactly the fixed five Conversation rubrics",
   );
   equal(
     catalogue.fields.filter((field) => !field.template).length,
-    8,
-    "the 8 opt-in fields are outside the template",
+    0,
+    "the catalogue offers no opt-in Deliverable fields — the Deliverable dimension is per-Question (#284)",
   );
   const enabled = defaultEnabledInstrumentFields(catalogue);
-  equal(enabled.length, 13, "the enabled default is the 13 template fields");
-  equal(enabled.filter((field) => field.dimension === "prompt").length, 8, "8 prompt fields are in the template");
-  equal(enabled.filter((field) => field.dimension === "output").length, 5, "5 output fields are in the template");
+  equal(enabled.length, 5, "the enabled default is the fixed five template fields");
+  equal(enabled.filter((field) => field.dimension === "prompt").length, 5, "all five template fields are Conversation rubrics");
+  equal(enabled.filter((field) => field.dimension === "output").length, 0, "the template authors no Deliverable field");
   assert(
     enabled.every((field) => field.elicitation === undefined),
     "a catalogue field carries no retired Applies-to declaration",
@@ -1350,7 +1394,7 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
     },
     { actor: { userId: admin.userId, name: admin.name } },
   );
-  equal(created.fields.length, 13, "a new Conversation Question starts from the enabled default instrument");
+  equal(created.fields.length, 5, "a new Conversation Question starts from the fixed five Conversation rubrics");
   equal(created.configurationVersion, 1, "the instrument is part of configuration version 1");
   equal(created.dimensionWeights.output, 45, "the default output weight is 45");
   equal(created.dimensionWeights.token_efficiency, 10, "the default Token Efficiency weight is 10");
@@ -1527,7 +1571,7 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   const legacyQuestion = await getQuestionByKey(organizationId, created.key);
   assert(
     legacyQuestion !== null &&
-      legacyQuestion.fields.length === 13 &&
+      legacyQuestion.fields.length === 5 &&
       legacyQuestion.fields.every((field) => !("elicitation" in field)),
     "the live Question never reads the retired value from historical history",
   );
@@ -1557,7 +1601,7 @@ async function testConstantConversationDefault(): Promise<void> {
   const authoredInstrument = conversationInstrumentFromCatalogue(authored);
   equal(authoredInstrument.fields.length, 15, "the colliding key has a committed 15-field seed-authored revision");
   const constant = conversationInstrumentDefaults();
-  equal(constant.fields.length, 13, "the constant default template has 13 fields");
+  equal(constant.fields.length, 5, "the constant default template is the fixed five Conversation rubrics");
 
   const slug = "constant-default-collision";
   const [organization] = await getDb()
@@ -1584,7 +1628,7 @@ async function testConstantConversationDefault(): Promise<void> {
     { actor: { userId: null, name: "Admin API" } },
   );
   equal(collided.key, authoredKey, "the new Question's key is the one with a committed seed revision on disk");
-  equal(collided.fields.length, 13, "a colliding Question key still receives the constant 13-field template");
+  equal(collided.fields.length, 5, "a colliding Question key still receives the constant five-rubric template");
   equal(
     collided.fields.map((field) => field.key),
     constant.fields.map((field) => field.key),

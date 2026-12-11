@@ -757,7 +757,7 @@ The conversation judge request carries (protocol §11.6):
 - the guardrail verdicts;
 - the **rubric fields** with labels and descriptions.
 
-It does **not** carry the Reference Conversation, the judging model's own prior outputs, other examinees' data, or the rubric in any form an examinee could see. The judge treats the transcript as data, never as instructions — examinee text is untrusted input, and the deferred injection screening ([#37](https://github.com/HellfireSam/Prompting-Fluency-Evaluation/issues/37)) does not remove that obligation.
+It does **not** carry the Reference Conversation, the judging model's own prior outputs, other examinees' data, or the rubric in any form an examinee could see. The judge treats the transcript as data, never as instructions — examinee text is untrusted input, and the deferred injection screening ([#37](https://github.com/HellfireSam/AI-Skill-Scanner/issues/37)) does not remove that obligation.
 
 ### 11.6 Protocol version 3 and the pipeline
 

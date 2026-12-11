@@ -870,7 +870,11 @@ async function testSaveWorkflowAndReadiness(
   const first = await putConfiguration(adminCookie, key, shell, { ...baseConfiguration, materials: textAndFile });
   assert(first.status === 200 && first.payload.ok === true, "the workbench saves text and file Material Items");
   const saved = await reload(organizationId, key);
-  equal(saved.materials.map((item) => item.kind), ["text", "file"], "the saved Material Items are stored in order");
+  equal(
+    saved.materials.map((item) => item.kind),
+    ["file", "file"],
+    "the saved Material Items are stored in order, with the legacy text item converted to a file (#291)",
+  );
   assert(
     saved.materials.every((item) => item.disclosure.downloadable === true),
     "the saved configuration always allows download (#181)",
@@ -1373,7 +1377,7 @@ async function testImageMaterialsAndVisionGate(
 
   const rolledBack = await rollbackQuestionConfiguration(organizationId, question.id, previousVersion, actor);
   assert(
-    rolledBack.configuration?.materials.every((item) => item.kind === "text") === true,
+    rolledBack.configuration?.materials.every((item) => item.assetId !== imageAssetId) === true,
     "rollback restores the earlier Materials without the image",
   );
   const stillStored = await getQuestionAsset(organizationId, imageAssetId);

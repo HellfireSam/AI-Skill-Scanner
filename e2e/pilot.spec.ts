@@ -148,7 +148,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       const primaryNav = admin.getByRole("navigation", { name: "Primary" });
       await expect(primaryNav.getByRole("link", { name: "Dashboard" })).toBeVisible();
       await expect(primaryNav.getByRole("link", { name: "Question log" })).toBeVisible();
-      await expect(primaryNav.getByRole("link", { name: "People" })).toBeVisible();
+      // #219/#220: the account surface is called what it does.
+      await expect(primaryNav.getByRole("link", { name: "Manage Accounts" })).toBeVisible();
       await expect(admin.getByRole("link", { name: "New question" })).toBeVisible();
       // #122: three dimensions only — the retired time dimensions never render.
       await expect(admin.getByText("Time Spent", { exact: true })).toHaveCount(0);
@@ -319,7 +320,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       ).toBeVisible();
       await expect(questionMaterials.getByText(/ordered, disclosed items/)).toHaveCount(0);
       await expect(questionMaterials.getByText(/^\d+ items?$/)).toBeVisible();
-      await expect(questionMaterials.getByRole("button", { name: "Add item" })).toBeVisible();
+      await expect(questionMaterials.getByRole("button", { name: "Add text material" })).toBeVisible();
       await expect(questionMaterials.getByText("Upload file or image")).toBeVisible();
       await expect(questionMaterials.getByText("Shown to examinee", { exact: true }).first()).toBeVisible();
       await expect(questionMaterials.getByText("Shared with agent", { exact: true }).first()).toBeVisible();
@@ -625,7 +626,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByRole("heading", { name: "Breakdown of Deliverable score" })).toBeVisible();
       await expect(admin.getByRole("heading", { name: "Breakdown of Conversation score" })).toBeVisible();
       await expect(admin.getByText("Overall peer comparison")).toBeVisible();
-      await expect(admin.getByText("Clarifies the goal before asking for work")).toBeVisible();
+      await expect(admin.getByText("Prompt Clarity")).toBeVisible();
       // Retired report furniture must not come back.
       await expect(admin.getByText("Measurement certificate")).toHaveCount(0);
       await expect(admin.getByText("Weighted total")).toHaveCount(0);

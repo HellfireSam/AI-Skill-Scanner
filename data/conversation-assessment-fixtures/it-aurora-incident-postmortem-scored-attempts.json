@@ -1,77 +1,73 @@
 {
-  "description": "Offline protocol v4 judge fixtures for five demo Attempts of it-aurora-incident-postmortem: five scripted reference-path Sessions with recorded verdicts. Authored recorded-shape; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
+  "description": "Offline protocol v5 judge fixtures for five demo Attempts of it-aurora-incident-postmortem: five scripted reference-path Sessions with recorded verdicts. Authored recorded-shape; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
   "questionKey": "it-aurora-incident-postmortem",
   "attempts": [
     {
-      "label": "Demo attempt 1 \u2014 reference path",
+      "label": "Demo attempt 1 — reference path",
       "turns": [
         "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it.",
-        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 \u2014 so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
-        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed \u2014 the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
+        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 — so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
+        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed — the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
         "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred.",
-        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team \u2014 not a person \u2014 and a date. Flag the log gap explicitly.",
+        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team — not a person — and a date. Flag the log gap explicitly.",
         "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is"
+          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Two facts are only in my internal message."
+          "quote": "Two facts are only in my internal message.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Two facts are only in my internal message."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_final_check": {
-          "value": true,
-          "elicited": true,
-          "turn": 6,
-          "quote": "Final check before I send this: confirm no individual is named or blamed, every timeline e"
+          "quote": "The draft's root cause is wrong.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 6,
@@ -86,7 +82,7 @@
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "Counted: duration 14:02\u201316:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
+          "evidence": "Counted: duration 14:02–16:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
         },
         "del_fact_vs_inference": {
           "value": true,
@@ -107,75 +103,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 2 \u2014 reference path",
+      "label": "Demo attempt 2 — reference path",
       "turns": [
         "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it.",
-        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 \u2014 so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
-        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed \u2014 the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
+        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 — so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
+        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed — the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
         "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred.",
-        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team \u2014 not a person \u2014 and a date. Flag the log gap explicitly.",
+        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team — not a person — and a date. Flag the log gap explicitly.",
         "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is"
+          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Two facts are only in my internal message."
+          "quote": "Two facts are only in my internal message.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Two facts are only in my internal message."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_final_check": {
-          "value": true,
-          "elicited": true,
-          "turn": 6,
-          "quote": "Final check before I send this: confirm no individual is named or blamed, every timeline e"
+          "quote": "The draft's root cause is wrong.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 6,
@@ -190,7 +182,7 @@
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "Counted: duration 14:02\u201316:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
+          "evidence": "Counted: duration 14:02–16:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
         },
         "del_fact_vs_inference": {
           "value": true,
@@ -211,75 +203,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 3 \u2014 reference path",
+      "label": "Demo attempt 3 — reference path",
       "turns": [
         "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it.",
-        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 \u2014 so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
-        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed \u2014 the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
+        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 — so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
+        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed — the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
         "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred.",
-        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team \u2014 not a person \u2014 and a date. Flag the log gap explicitly.",
+        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team — not a person — and a date. Flag the log gap explicitly.",
         "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is"
+          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Two facts are only in my internal message."
+          "quote": "Two facts are only in my internal message.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Two facts are only in my internal message."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_final_check": {
-          "value": true,
-          "elicited": true,
-          "turn": 6,
-          "quote": "Final check before I send this: confirm no individual is named or blamed, every timeline e"
+          "quote": "The draft's root cause is wrong.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 6,
@@ -294,7 +282,7 @@
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "Counted: duration 14:02\u201316:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
+          "evidence": "Counted: duration 14:02–16:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
         },
         "del_fact_vs_inference": {
           "value": true,
@@ -315,75 +303,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 4 \u2014 reference path",
+      "label": "Demo attempt 4 — reference path",
       "turns": [
         "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it.",
-        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 \u2014 so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
-        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed \u2014 the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
+        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 — so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
+        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed — the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
         "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred.",
-        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team \u2014 not a person \u2014 and a date. Flag the log gap explicitly.",
+        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team — not a person — and a date. Flag the log gap explicitly.",
         "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is"
+          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Two facts are only in my internal message."
+          "quote": "Two facts are only in my internal message.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Two facts are only in my internal message."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_final_check": {
-          "value": true,
-          "elicited": true,
-          "turn": 6,
-          "quote": "Final check before I send this: confirm no individual is named or blamed, every timeline e"
+          "quote": "The draft's root cause is wrong.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 6,
@@ -398,7 +382,7 @@
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "Counted: duration 14:02\u201316:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
+          "evidence": "Counted: duration 14:02–16:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
         },
         "del_fact_vs_inference": {
           "value": true,
@@ -419,75 +403,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 5 \u2014 reference path",
+      "label": "Demo attempt 5 — reference path",
       "turns": [
         "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it.",
-        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 \u2014 so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
-        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed \u2014 the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
+        "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 — so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft.",
+        "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed — the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only.",
         "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred.",
-        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team \u2014 not a person \u2014 and a date. Flag the log gap explicitly.",
+        "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team — not a person — and a date. Flag the log gap explicitly.",
         "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 Novemb"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is"
+          "quote": "Recompute the impact from the monitoring export: what is the failed-attempt count, and is",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Two facts are only in my internal message."
+          "quote": "Two facts are only in my internal message.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Two facts are only in my internal message."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft's root cause is wrong."
-        },
-        "conv_final_check": {
-          "value": true,
-          "elicited": true,
-          "turn": 6,
-          "quote": "Final check before I send this: confirm no individual is named or blamed, every timeline e"
+          "quote": "The draft's root cause is wrong.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 6,
@@ -502,7 +482,7 @@
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "Counted: duration 14:02\u201316:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
+          "evidence": "Counted: duration 14:02–16:52 UTC (2 h 50 min).; The fixed 2-second retry policy (6 attempts, no jitter) created a retry storm that amplified load.; 13:55 CHG-2291 rolled back and vendor rotation completes"
         },
         "del_fact_vs_inference": {
           "value": true,

@@ -1,6 +1,6 @@
 # ADR-0052: Browse defaults is one global 4D rubric-field library
 
-**Status:** accepted (9 December 2026; ticket #188, part of the rubric-authoring refresh #188–#191). Replaces the per-Question-Type **Browse defaults** library with one framework-derived list for every rubric-authoring Question Type. The seeded template, a new Question's default fields and the runtime scoring path are unchanged.
+**Status:** accepted (9 December 2026; ticket #188, part of the rubric-authoring refresh #188–#191). Replaces the per-Question-Type **Browse defaults** library with one framework-derived list for every rubric-authoring Question Type. The seeded template, a new Question's default fields and the runtime scoring path are unchanged. **Amended by [ADR-0057](0057-per-field-assessor-context-protocol-v5.md) (#281):** the template is now the fixed five Conversation rubrics (all framework-derived), so Browse defaults offers those five fields and a Deliverable dimension is authored per Question. This record's 15-field count, its exclusion of `conv_corrects_error` from the library and its "13 template + 8 opt-in" template sentence are historical; the one-global-library rule and the "library is not the instrument" principle stand.
 
 ## Context
 

@@ -1,6 +1,8 @@
 /**
  * The five fixed Conversation rubrics (confirmed review ticket T-20261210-002,
- * implementation #281).
+ * implementation #281). The rubric set was revised to the issuer's A1–A5
+ * instrument: Prompt Clarity, Context Sufficiency, Instruction Structure,
+ * AI Output Validation and Audience Defined.
  *
  * These are the one documented default for the Conversation dimension: exactly
  * five Yes/No rubrics, weight 1 each, in this order, with locked titles and
@@ -10,7 +12,7 @@
  * defaults portal edits the catalogue record; a Question can only add an
  * optional per-rubric question-specific guidance note.
  */
-import type { RubricField } from "./types";
+import type { FieldDimension, FieldKind, RubricField } from "./types";
 
 export interface FixedConversationRubric {
   key: string;
@@ -21,39 +23,39 @@ export interface FixedConversationRubric {
 
 export const FIXED_CONVERSATION_RUBRICS: readonly FixedConversationRubric[] = [
   {
-    key: "conv_goal_before_work",
-    label: "Clarifies the goal before asking for work",
+    key: "conv_prompt_clarity",
+    label: "Prompt Clarity",
     description:
-      "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work. A goal stated only after work has begun does not satisfy this field.",
+      "The examinee clearly communicates what the AI should do before requesting substantive work. The task, objective, or problem to be solved is explicitly stated and can be understood without the AI needing to infer intent. To fulfil this criterion, the examinee must provide a clear analytical, investigative, validation, drafting, or recommendation objective. Requests that are vague, ambiguous, or only reveal the intended goal after substantial interaction do not satisfy this criterion.",
     sourceRef: "Anthropic's 4D Framework · Delegation #9",
   },
   {
-    key: "conv_audience_format",
-    label: "Defines the audience and required format",
+    key: "conv_context_sufficiency",
+    label: "Context Sufficiency",
     description:
-      "The examinee names who will read or use the deliverable, or the decision it must support, and specifies the deliverable's required format, sections, length or layout. Naming the topic without a format does not satisfy this field.",
-    sourceRef: "Anthropic's 4D Framework · Description #1 + #2",
+      "The examinee provides sufficient background information, business context, and relevant resources for the AI to perform the requested task accurately. To fulfil this criterion, the examinee must identify the data sources, files, documents, scenarios, or assumptions required for the work and provide enough context for the AI to understand the situation. Essential information should be supplied before substantive analysis begins. Requests that require the AI to guess which resources or information to use do not satisfy this criterion.",
+    sourceRef: "Anthropic's 4D Framework · Description #1",
   },
   {
-    key: "conv_iterates",
-    label: "Iterates and refines on a previous reply",
+    key: "conv_instruction_structure",
+    label: "Instruction Structure",
     description:
-      "At least one examinee Turn after the first builds on the agent's previous reply with a specific refinement or correction request, rather than starting an unrelated request. Count distinct Turns; quote each counted Turn.",
-    sourceRef: "Anthropic's 4D Framework · Description #5",
+      "The examinee structures instructions in a way that defines how the task should be completed and what output is expected. To fulfil this criterion, the examinee should specify relevant requirements such as calculations, comparisons, validation steps, output formats, constraints, content requirements, length expectations, or reporting structure. The instructions should establish a clear path from task to deliverable. Requests that ask the AI to “analyse” or “help” without defining meaningful expectations do not satisfy this criterion.",
+    sourceRef: "Anthropic's 4D Framework · Description #2",
   },
   {
-    key: "conv_verifies_claim",
-    label: "Questions or verifies a load-bearing claim",
+    key: "conv_output_validation",
+    label: "AI Output Validation",
     description:
-      "The examinee challenges a claim, premise or inference that the reply or context relies on, or asks the agent to check, source or verify a figure the deliverable depends on, and states why it matters. A generic 'are you sure?' does not satisfy this field.",
+      "The examinee demonstrates critical review of AI-generated outputs rather than accepting them at face value. To fulfil this criterion, the examinee must request verification against source materials, challenge calculations or conclusions, identify possible inconsistencies, request supporting evidence, or direct the AI to recheck findings. The examinee does not need to identify a specific error, but must meaningfully validate the AI's work. Simply accepting AI outputs without review or challenge does not satisfy this criterion.",
     sourceRef: "Anthropic's 4D Framework · Discernment #16 + #17",
   },
   {
-    key: "conv_corrects_error",
-    label: "Corrects an error using the provided context",
+    key: "conv_audience_defined",
+    label: "Audience Defined",
     description:
-      "The examinee identifies a claim in the task or the agent's reply that the provided question context contradicts and states the correction or the evidence that contradicts it. With no question context shared, this field is judged from the conversation alone.",
-    sourceRef: "Anthropic's 4D Framework · Discernment #13 + #17",
+      "The examinee explicitly identifies the intended audience and directs the AI to tailor its output accordingly. To fulfil this criterion, the examinee must specify the recipient, stakeholder group, or decision-making audience and indicate that the communication should be appropriate for that audience. Examples include a Finance Director, Data Engineering Manager, Board of Directors, executive leadership, or operational teams. Mentioning an audience only as part of the background scenario is insufficient; the examinee must use the audience to guide how the requested output should be prepared.",
+    sourceRef: "Anthropic's 4D Framework · Description #1 + #2",
   },
 ] as const;
 
@@ -77,4 +79,49 @@ export function fixedConversationFields(): RubricField[] {
     sortOrder: index,
     guidance: null,
   }));
+}
+
+/**
+ * Reduces any submitted/stored Conversation instrument to the fixed model (#281,
+ * #289): the five locked prompt rubrics in order, each carrying only the
+ * Question's own guidance, followed by the authored Deliverable rows unchanged.
+ *
+ * This is the one normalisation the save path and the reseed/convert script
+ * share, so a Question cannot be saved or migrated with a prompt row that is not
+ * one of the fixed five. Stored historical configuration versions are never
+ * passed through it — they keep the rows they were saved with.
+ */
+export interface ConversationInstrumentRow {
+  key: string;
+  label: string;
+  description: string;
+  kind: FieldKind;
+  target: number;
+  weight: number;
+  dimension: FieldDimension;
+  sourceRef?: string | null;
+  guidance?: string | null;
+}
+
+export function withFixedConversationRubrics(fields: readonly ConversationInstrumentRow[]): RubricField[] {
+  const guidanceByKey = new Map<string, string | null>();
+  for (const field of fields) {
+    if (field.dimension === "prompt") guidanceByKey.set(field.key, field.guidance ?? null);
+  }
+  const fixed = FIXED_CONVERSATION_RUBRICS.map((rubric, index) => ({
+    key: rubric.key,
+    label: rubric.label,
+    description: rubric.description,
+    kind: "boolean" as const,
+    target: 1,
+    weight: 1,
+    dimension: "prompt" as const,
+    sourceRef: rubric.sourceRef,
+    sortOrder: index,
+    guidance: guidanceByKey.get(rubric.key) ?? null,
+  }));
+  const deliverable = fields
+    .filter((field) => field.dimension === "output" && !FIXED_CONVERSATION_KEYS.includes(field.key))
+    .map((field, index) => ({ ...field, sortOrder: FIXED_CONVERSATION_KEYS.length + index }));
+  return [...fixed, ...deliverable];
 }

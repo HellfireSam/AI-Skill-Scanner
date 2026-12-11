@@ -1,7 +1,13 @@
-# Materials as files (draft)
+# Materials as files
 
-**Status:** draft · 10 December 2026 · related UIUX ticket **T-20261210-003**
-(three-column Conversation workspace: file-only brief, tabbed material viewer).
+**Status:** **accepted and implemented** · 10 December 2026 · related UIUX ticket
+**T-20261210-003** (three-column Conversation workspace: file-only brief, tabbed material
+viewer). Implemented by #285, #286, #291 and #293; durable decision:
+[ADR-0058](../adr/0058-materials-as-files.md). Implementation:
+`src/lib/material-authoring.ts`, `src/lib/text-material-assets.ts`,
+`src/components/examinee/MaterialViewer.tsx`, `src/lib/material-workspace.ts`; covered by
+`npm run test:materials-files` and `npm run test:material-workspace`. The open questions at
+the end are resolved below.
 
 ## Decision
 
@@ -53,10 +59,20 @@ Material Item is retired for new configurations:
 - No change to extraction formats, size limits, scanning, signed downloads or the
   `{{materials}}` substitution in this wave.
 
-## Open questions
+## Resolved at implementation
 
-- Filename rules for authored text materials (uniqueness, extension-to-type validation,
-  collision with Material titles).
-- Whether conversion of legacy text items happens on save, on migration, or lazily on
-  first view (the ticket assumes save/version).
-- Whether large spreadsheets need a row/column paging strategy in the viewer.
+- **Filename rules:** the author picks Title, Filename and File type (TXT / MD / CSV); the
+  extension must agree with the selected type, path separators/control characters are
+  refused and the name is stored verbatim (`src/lib/material-authoring.ts`). A filename is
+  unique per Question through the collision rules, and a Material **title** is unique
+  server-side (`MATERIAL_TITLE_DUPLICATE`) because it is the `{{<title>}}` identifier.
+  A converted copy of a legacy item derives a filename from its title (`.md`) and makes it
+  unique against the Question's Assets.
+- **Conversion timing:** on the next configuration save, not a migration and not lazily on
+  view. The item keeps its id, title and channels; the Asset stores the same extracted
+  content; a new material hash and configuration version are recorded, and the pinned
+  historical version keeps the inline item. Content edits use an explicit replace flow
+  (new immutable Asset under the same filename/title).
+- **Large spreadsheets:** the viewer pages 200 rows at a time with a truthful row status
+  and image zoom / grid range-to-TSV copy; no whole-workbook binary is loaded and no new
+  dependency was added.

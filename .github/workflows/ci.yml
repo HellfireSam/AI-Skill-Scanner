@@ -127,6 +127,13 @@ jobs:
       - name: Materials, Assets and pinning tests (G7)
         run: npm run test:materials
 
+      # Authored text Materials as real Question Assets (#285, #291): the route
+      # boundary, the shared scan/extract pipeline, prompt parity, the legacy
+      # inline-text conversion on save and the explicit replace flow — real
+      # Postgres, in-memory object store, no provider or token spend.
+      - name: Authored text Material lifecycle tests
+        run: npm run test:materials-files
+
       # G7: Files In / Images In Turn inputs (real Postgres, in-memory storage,
       # deterministic scanner and extraction; no provider key or token spend).
       - name: Turn file-input tests (G7)
@@ -185,6 +192,12 @@ jobs:
       # Persistence port: offline demo seed, Organization scoping and admin reads.
       - name: Persistence port test
         run: npm run test:persistence
+
+      # The grandfather/reseed policy for existing Conversation Questions (#289):
+      # pinned versions stay readable, the reseed writes the fixed five plus a
+      # Deliverable row, legacy text Materials convert, and a second run is a no-op.
+      - name: Conversation rubric reseed policy test
+        run: npm run test:reseed-conversation-rubrics
 
       # Operator console read models: deployment flag, masked Platform record and
       # the Organization-scoped configuration register (ticket #27, Phase 1).
@@ -302,12 +315,23 @@ jobs:
       - name: Judge worker and queue contract test
         run: npm run test:judge
 
-      # G11: Conversation assessment (ADR-0036) — protocol v3 against the real
+      # G11: Conversation assessment (ADR-0036) — protocol v5 against the real
       # judge-only Python worker (loopback stub), the payload builder, the
       # required-elicited certificate rule, the scoring path, judge-Model
       # separation and G3 rebuild; fully offline (real Postgres, no key/network).
       - name: Conversation assessment tests (G11)
         run: npm run test:conversation-assessment
+
+      # The assessor context contract and the Conversation rubric Ready gates
+      # (#292): per-field context, the Deliverable-from-blank gate and the
+      # weighted-total arithmetic — pure, no fixture, database, provider or worker.
+      - name: Assessor context and rubric Ready gate tests
+        run: npm run test:assessor-context
+
+      # The material viewer's pure helpers (#293): tab reorder, CSV/workbook
+      # parsing and the viewer's cell/range/zoom arithmetic — no browser.
+      - name: Material workspace logic tests
+        run: npm run test:material-workspace
 
   acceptance:
     # G5: the pilot acceptance run against the real compose stack in fixture mode.
@@ -375,6 +399,16 @@ jobs:
 
       - name: Seed the offline demo dataset
         run: docker compose -f infra/compose.yml --profile demo run --rm seed
+
+      # Ship gate (#290): the live stack must health round-trip the database, run a
+      # worker that speaks at least the web payload protocol version, and carry the
+      # fixed five-rubric bank (five Conversation rubrics + a Deliverable per
+      # Conversation Question) before the browser journey runs.
+      - name: Ship gate (migration, protocol ordering, reseeded bank)
+        run: npm run ship:verify
+        env:
+          SHIP_WEB_URL: http://127.0.0.1:3100
+          SHIP_WORKER_URL: http://127.0.0.1:3101
 
       - name: G5 acceptance journey
         run: npm run test:e2e

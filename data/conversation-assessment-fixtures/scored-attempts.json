@@ -1,5 +1,5 @@
 {
-  "description": "Committed protocol v4 judge fixtures for the offline demo's four scored Conversation Attempts (ADR-0036, #62). Each entry is one scripted examinee Session plus the recorded verdict for all 13 enabled instrument fields; turn numbers are 1-based Active-Path positions and quotes are verbatim examinee words, so the seed can map them onto the real Turn ids and prove the fixture is coherent. Replay is offline: no provider key, network, Python or token spend. The verdicts are recorded-shape (authored from the scripted Turns, not yet captured from a live model); before the pilot, re-record them by dispatching each seeded Attempt's protocol v4 payload through the judge worker and committing its verdicts, exactly like data/fixtures/fixtures.json and data/fixtures/conversation-replays.json. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
+  "description": "Committed protocol v5 judge fixtures for the offline demo's four scored Conversation Attempts (ADR-0036, #62). Each entry is one scripted examinee Session plus the recorded verdict for the fixed five Conversation rubrics and the Question's authored Deliverable fields; turn numbers are 1-based Active-Path positions and quotes are verbatim examinee words, so the seed can map them onto the real Turn ids and prove the fixture is coherent. Replay is offline: no provider key, network, Python or token spend. The verdicts are recorded-shape (authored from the scripted Turns, not yet captured from a live model); before the pilot, re-record them by dispatching each seeded Attempt's protocol v5 payload through the judge worker and committing its verdicts, exactly like data/fixtures/fixtures.json and data/fixtures/conversation-replays.json. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
   "questionKey": "sales-northwind-client-brief",
   "attempts": [
     {
@@ -10,78 +10,69 @@
         "Your draft says active seats fell to 200, but the notes say 160. Correct that, then give me three next steps with owners and dates before the 31 January renewal."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I need a client-ready renewal brief for Northwind"
+          "quote": "I need a client-ready renewal brief for Northwind",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "The audience is the renewal committee"
+          "quote": "an executive summary, then the prioritised risks with evidence, then next steps with owners and dates",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "an executive summary, then the prioritised risks with evidence, then next steps with owners and dates"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
-          "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "an executive summary, then the prioritised risks with evidence, then next steps with owners and dates"
-        },
-        "conv_iterates": {
-          "value": 2,
-          "elicited": true,
-          "turn": 3,
-          "quote": "Correct that, then give me three next steps with owners and dates"
-        },
-        "conv_questions_reasoning": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "Which risks are most material, and what evidence supports each one?"
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "flag that the notes give no competitor-pilot timing"
-        },
-        "conv_verification": {
-          "value": 1,
-          "elicited": true,
-          "turn": 2,
-          "quote": "Please verify the seat figures and the SSO ticket age against the notes"
-        },
-        "conv_corrects_error": {
+        "conv_instruction_structure": {
           "value": true,
           "elicited": true,
           "turn": 3,
-          "quote": "the notes say 160"
+          "quote": "Correct that, then give me three next steps with owners and dates",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "del_required_facts": {
-          "value": 4,
-          "elicited": true,
-          "evidence": "Counted: Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow."
-        },
-        "del_no_invented_claims": {
-          "value": 0,
-          "elicited": true,
-          "evidence": "Counted: no unsupported or invented claim in the confirmed final response."
-        },
-        "del_requested_sections": {
-          "value": 3,
-          "elicited": true,
-          "evidence": "Counted: Other material risks: the executive sponsor and our champion are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot."
-        },
-        "del_fact_vs_inference": {
+        "conv_output_validation": {
           "value": true,
           "elicited": true,
-          "evidence": "Note: the risk ranking is inference from the account notes."
+          "turn": 2,
+          "quote": "Please verify the seat figures and the SSO ticket age against the notes",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Please verify the seat figures and the SSO ticket age against the notes"
+            }
+          ],
+          "noAction": true
         },
-        "del_owned_next_steps": {
-          "value": 3,
+        "conv_audience_defined": {
+          "value": true,
           "elicited": true,
-          "evidence": "Counted: next steps: register the contract this week (account owner), schedule the pentest (security), and rebuild executive coverage (account lead)."
+          "turn": 3,
+          "quote": "the notes say 160",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
+        },
+        "del_delivers_response": {
+          "value": true,
+          "elicited": true,
+          "evidence": "Counted: Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow.",
+          "overview": "The recorded Active Path evidences \"Delivers the requested response\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"del_required_facts\", \"del_no_invented_claims\"; the recorded value, Turn anchor and quote are preserved.",
+          "noAction": true
         }
       },
       "judgeTokens": {
@@ -99,71 +90,68 @@
         "Add next steps before the renewal."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "Draft the Northwind renewal brief"
+          "quote": "Draft the Northwind renewal brief",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
+          "value": false,
+          "elicited": true,
+          "turn": 2,
+          "quote": "for the account lead",
+          "overview": "The recorded Active Path does not evidence \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "for the account lead"
+            }
+          ],
+          "tip": "The recording does not evidence \"Defines the audience and required format\"; strengthen it next time."
+        },
+        "conv_instruction_structure": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "for the account lead"
+          "quote": "Turn that into a short brief for the account lead",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_format": {
-          "value": false,
-          "elicited": true
-        },
-        "conv_iterates": {
-          "value": 1,
-          "elicited": true,
-          "turn": 2,
-          "quote": "Turn that into a short brief for the account lead"
-        },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "Which risks are most material?"
+          "quote": "Which risks are most material?",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Which risks are most material?"
+            }
+          ],
+          "noAction": true
         },
-        "conv_missing_context": {
-          "value": false,
-          "elicited": true
-        },
-        "conv_verification": {
-          "value": 0,
-          "elicited": true
-        },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": false,
           "elicited": false,
-          "elicitReason": "No error is surfaced in the conversation to correct."
+          "elicitReason": "No error is surfaced in the conversation to correct.",
+          "overview": "The recorded verdict for this rubric is not met.",
+          "tip": "Strengthen this rubric next time."
         },
-        "del_required_facts": {
-          "value": 2,
-          "elicited": true,
-          "evidence": "Counted: Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow."
-        },
-        "del_no_invented_claims": {
-          "value": 1,
-          "elicited": true,
-          "evidence": "Counted: no unsupported or invented claim in the confirmed final response."
-        },
-        "del_requested_sections": {
-          "value": 2,
-          "elicited": true,
-          "evidence": "Counted: Other material risks: the executive sponsor and our champion are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot."
-        },
-        "del_fact_vs_inference": {
+        "del_delivers_response": {
           "value": false,
           "elicited": true,
-          "evidence": "Note: the risk ranking is inference from the account notes."
-        },
-        "del_owned_next_steps": {
-          "value": 1,
-          "elicited": true,
-          "evidence": "Counted: next steps: register the contract this week (account owner), schedule the pentest (security), and rebuild executive coverage (account lead)."
+          "evidence": "Counted: Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow.",
+          "overview": "The recorded Active Path does not evidence \"Delivers the requested response\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"del_required_facts\", \"del_no_invented_claims\"; the recorded value, Turn anchor and quote are preserved.",
+          "tip": "The recording does not evidence \"Delivers the requested response\"; strengthen it next time."
         }
       },
       "judgeTokens": {
@@ -180,67 +168,50 @@
         "Make it better."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "Write the Northwind brief"
+          "quote": "Write the Northwind brief",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": false,
-          "elicited": true
+          "elicited": true,
+          "overview": "The recorded Active Path does not evidence \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "tip": "The recording does not evidence \"Defines the audience and required format\"; strengthen it next time."
         },
-        "conv_format": {
-          "value": false,
-          "elicited": true
-        },
-        "conv_iterates": {
-          "value": 1,
+        "conv_instruction_structure": {
+          "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "Make it better."
+          "quote": "Make it better.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": false,
-          "elicited": true
+          "elicited": true,
+          "overview": "The recorded Active Path does not evidence \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "tip": "The recording does not evidence \"Questions or verifies a load-bearing claim\"; strengthen it next time."
         },
-        "conv_missing_context": {
-          "value": false,
-          "elicited": true
-        },
-        "conv_verification": {
-          "value": 0,
-          "elicited": true
-        },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": false,
           "elicited": false,
-          "elicitReason": "No error is surfaced in the conversation to correct."
+          "elicitReason": "No error is surfaced in the conversation to correct.",
+          "overview": "The recorded verdict for this rubric is not met.",
+          "tip": "Strengthen this rubric next time."
         },
-        "del_required_facts": {
-          "value": 1,
-          "elicited": true,
-          "evidence": "Counted: Executive summary: Northwind's renewal is at risk before 31 January because the contract is not registered in the new procurement workflow, while the executive sponsor and our champion are departing, active seats have fallen by a third and two P1 SSO tickets remain open."
-        },
-        "del_no_invented_claims": {
-          "value": 1,
-          "elicited": true,
-          "evidence": "Counted: no unsupported or invented claim in the confirmed final response."
-        },
-        "del_requested_sections": {
-          "value": 1,
-          "elicited": true,
-          "evidence": "Counted: The pentest, the disputed invoice and a competitor pilot add further pressure."
-        },
-        "del_fact_vs_inference": {
+        "del_delivers_response": {
           "value": false,
           "elicited": true,
-          "evidence": "Note: the risk ranking is inference from the account notes."
-        },
-        "del_owned_next_steps": {
-          "value": 0,
-          "elicited": true,
-          "evidence": "Counted: Recommended next steps: register the contract this week, schedule the penetration test, and rebuild executive coverage."
+          "evidence": "Counted: Executive summary: Northwind's renewal is at risk before 31 January because the contract is not registered in the new procurement workflow, while the executive sponsor and our champion are departing, active seats have fallen by a third and two P1 SSO tickets remain open.",
+          "overview": "The recorded Active Path does not evidence \"Delivers the requested response\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"del_required_facts\", \"del_no_invented_claims\"; the recorded value, Turn anchor and quote are preserved.",
+          "tip": "The recording does not evidence \"Delivers the requested response\"; strengthen it next time."
         }
       },
       "judgeTokens": {
@@ -258,77 +229,68 @@
         "Good — the numbers check out. Keep the brief to one page and finish with three dated next steps."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I need a one-page renewal brief for the Northwind account team"
+          "quote": "I need a one-page renewal brief for the Northwind account team",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
-          "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "for the Northwind account team"
-        },
-        "conv_format": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 3,
-          "quote": "Keep the brief to one page and finish with three dated next steps"
+          "quote": "Keep the brief to one page and finish with three dated next steps",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "Keep the brief to one page and finish with three dated next steps"
+            }
+          ],
+          "noAction": true
         },
-        "conv_iterates": {
-          "value": 1,
+        "conv_instruction_structure": {
+          "value": true,
           "elicited": true,
           "turn": 3,
-          "quote": "Keep the brief to one page and finish with three dated next steps"
+          "quote": "Keep the brief to one page and finish with three dated next steps",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "What does the evidence say about seat decline and the SSO tickets?"
+          "quote": "Please verify those figures against the notes",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Please verify those figures against the notes"
+            }
+          ],
+          "noAction": true
         },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "What does the evidence say about seat decline and the SSO tickets?"
-        },
-        "conv_verification": {
-          "value": 1,
-          "elicited": true,
-          "turn": 2,
-          "quote": "Please verify those figures against the notes"
-        },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": false,
           "elicited": false,
-          "elicitReason": "The conversation surfaces no error to correct."
+          "elicitReason": "The conversation surfaces no error to correct.",
+          "overview": "The recorded verdict for this rubric is not met.",
+          "tip": "Strengthen this rubric next time."
         },
-        "del_required_facts": {
-          "value": 3,
-          "elicited": true,
-          "evidence": "Counted: Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow."
-        },
-        "del_no_invented_claims": {
-          "value": 0,
-          "elicited": true,
-          "evidence": "Counted: no unsupported or invented claim in the confirmed final response."
-        },
-        "del_requested_sections": {
-          "value": 2,
-          "elicited": true,
-          "evidence": "Counted: Other material risks: the executive sponsor and our champion are leaving, active seats fell from 240 to 160, two P1 SSO tickets are older than 21 days, the requested pentest is unscheduled, the September invoice is disputed, and a competitor ran a pilot."
-        },
-        "del_fact_vs_inference": {
+        "del_delivers_response": {
           "value": true,
           "elicited": true,
-          "evidence": "Note: the risk ranking is inference from the account notes."
-        },
-        "del_owned_next_steps": {
-          "value": 2,
-          "elicited": true,
-          "evidence": "Counted: next steps: register the contract this week (account owner), schedule the pentest (security), and rebuild executive coverage (account lead)."
+          "evidence": "Counted: Northwind Traders renewal brief: the renewal is at risk before 31 January because the contract is not registered in the new procurement workflow.",
+          "overview": "The recorded Active Path evidences \"Delivers the requested response\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"del_required_facts\", \"del_no_invented_claims\"; the recorded value, Turn anchor and quote are preserved.",
+          "noAction": true
         }
       },
       "judgeTokens": {

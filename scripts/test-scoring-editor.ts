@@ -271,8 +271,8 @@ equal(
 );
 equal(
   libraryGroups.map((group) => group.fields.length),
-  [1, 2, 2],
-  "the tabs count Delegation 1, Description 2, Discernment 2",
+  [1, 3, 1],
+  "the tabs count Delegation 1, Description 3, Discernment 1",
 );
 assert(
   libraryRows.every((field) => field.sourceRef.startsWith("Anthropic's 4D Framework")),
@@ -288,18 +288,18 @@ assert(
 );
 equal(
   libraryGroups[0].fields.map((field) => field.key),
-  ["conv_goal_before_work"],
-  "Delegation lists the fixed goal rubric",
+  ["conv_prompt_clarity"],
+  "Delegation lists the fixed Prompt Clarity rubric",
 );
 equal(
   libraryGroups[1].fields.map((field) => field.key),
-  ["conv_audience_format", "conv_iterates"],
-  "Description lists the fixed audience/format and iteration rubrics",
+  ["conv_context_sufficiency", "conv_audience_defined", "conv_instruction_structure"],
+  "Description lists the fixed context, instruction-structure and audience rubrics",
 );
 equal(
   libraryGroups[2].fields.map((field) => field.key),
-  ["conv_corrects_error", "conv_verifies_claim"],
-  "Discernment lists the fixed error-correction and claim-verification rubrics",
+  ["conv_output_validation"],
+  "Discernment lists the fixed AI Output Validation rubric",
 );
 
 console.log("every + adds an independent custom field (#182)");

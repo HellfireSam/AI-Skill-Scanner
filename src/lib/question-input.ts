@@ -16,7 +16,7 @@ import { validateWeights } from "./scoring";
 import { fieldTargetError, isFieldKind, SCORING_RULES } from "./scoring-rules";
 import { slugify } from "./question-config";
 import { skillWhitelistError } from "./skills/registry";
-import { fixedConversationFields } from "./conversation-fixed-rubrics";
+import { withFixedConversationRubrics } from "./conversation-fixed-rubrics";
 
 export interface ParsedField {
   key: string;
@@ -157,10 +157,6 @@ function parseOptions(raw: unknown): { ok: true; value: ParsedOption[] } | { ok:
   return { ok: true, value: options };
 }
 
-function fixedConvoKeySet(): Set<string> {
-  return new Set(fixedConversationFields().map((field) => field.key));
-}
-
 function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
   return fields.map((field) => ({
     key: field.key,
@@ -231,12 +227,9 @@ export function parseQuestionBody(
   // weights come from the fixed default. Deliverable rows stay authorable.
   let parsedFields = fieldsResult.value;
   if (type === "conversation") {
-    const requestedGuidance = new Map(
-      parsedFields
-        .filter((field) => field.dimension === "prompt")
-        .map((field) => [field.key, field.guidance ?? null] as const),
-    );
-    const fixed = fixedConversationFields().map((field) => ({
+    // The one shared normalisation (#281, #289): the fixed five prompt rubrics
+    // (each with its per-Question guidance) plus the authored Deliverable rows.
+    parsedFields = withFixedConversationRubrics(parsedFields).map((field) => ({
       key: field.key,
       label: field.label,
       description: field.description,
@@ -245,12 +238,8 @@ export function parseQuestionBody(
       weight: field.weight,
       dimension: field.dimension,
       sourceRef: field.sourceRef ?? null,
-      guidance: requestedGuidance.get(field.key) ?? null,
+      guidance: field.guidance ?? null,
     }));
-    const deliverable = parsedFields.filter(
-      (field) => field.dimension === "output" && !fixedConvoKeySet().has(field.key),
-    );
-    parsedFields = [...fixed, ...deliverable];
   }
 
   let options: ParsedOption[] | undefined;

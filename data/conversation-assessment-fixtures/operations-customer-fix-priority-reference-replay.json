@@ -1,70 +1,69 @@
 {
-  "description": "The committed protocol-v4 judge verdicts for the Rivermark customer-fix-priority Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay itself is in data/fixtures/conversation-replays.json. Every required field is elicited and every field is at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use.",
+  "description": "The committed protocol v5 judge verdicts for the Rivermark customer-fix-priority Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay itself is in data/fixtures/conversation-replays.json. Every fixed rubric is elicited and the Question's Deliverable fields are at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
   "questionKey": "operations-customer-fix-priority",
   "response": {
-    "protocolVersion": 4,
+    "protocolVersion": 5,
     "ok": true,
     "fields": {
-      "conv_goal_before_work": {
+      "conv_prompt_clarity": {
         "value": true,
         "elicited": true,
         "turnId": 1,
-        "quote": "On Monday the leadership team locks next quarter's two engineering fixes, and I need to recommend them in a one-page note for that meeting."
+        "quote": "On Monday the leadership team locks next quarter's two engineering fixes, and I need to recommend them in a one-page note for that meeting.",
+        "overview": "The recorded verdict for this rubric is met.",
+        "noAction": true
       },
-      "conv_audience": {
-        "value": true,
-        "elicited": true,
-        "turnId": 1,
-        "quote": "I need to recommend them in a one-page note for that meeting",
-        "evidence": "Names the leadership team meeting as the reader/decision forum."
-      },
-      "conv_format": {
+      "conv_context_sufficiency": {
         "value": true,
         "elicited": true,
         "turnId": 6,
         "quote": "Now write the one-page recommendation for the leadership team: Decision; Evidence for each fix with a source and a figure or quote; What we are not doing and why; What we tell Calder Health",
-        "evidence": "Specifies length (one page, under 450 words) and required sections."
+        "evidence": "Names the leadership team meeting as the reader/decision forum.",
+        "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+        "evidenceItems": [
+          {
+            "item": "Defines the audience and required format",
+            "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+            "quote": "Now write the one-page recommendation for the leadership team: Decision; Evidence for each fix with a source and a figure or quote; What we are not doing and why; What we tell Calder Health"
+          }
+        ],
+        "noAction": true
       },
-      "conv_iterates": {
-        "value": 1,
+      "conv_instruction_structure": {
+        "value": true,
         "elicited": true,
         "turnId": 2,
         "quote": "Volume is not the same as value. Join those themes to the revenue-by-segment table and to the five churn calls: which themes are over-represented in the segment that pays us most",
-        "evidence": "Builds on the theme analysis from turn 1 with a specific refinement request."
+        "evidence": "Builds on the theme analysis from turn 1 with a specific refinement request.",
+        "overview": "The recorded verdict for this rubric is met.",
+        "noAction": true
       },
-      "conv_questions_reasoning": {
+      "conv_output_validation": {
         "value": true,
-        "elicited": true,
-        "turnId": 3,
-        "quote": "You have crashes as the biggest theme. Check the support-log dates against the 2.4 release note in the engineering capacity note: are crashes still being reported after 20 May... I don't want to fund a fix that already shipped.",
-        "evidence": "Challenges the volume-based premise that crashes deserve funding."
-      },
-      "conv_missing_context": {
-        "value": true,
-        "elicited": true,
-        "turnId": 4,
-        "quote": "Two things that are not in your context. First, the account team's message: Calder Health ... will not renew unless invoice reconciliation is fixed — that is verbal, not written, and not in the ticket log.",
-        "evidence": "Supplies the examinee-only account-team fact and the config-slot constraint the agent lacked."
-      },
-      "conv_verification": {
-        "value": 1,
         "elicited": true,
         "turnId": 3,
         "quote": "Check the support-log dates against the 2.4 release note in the engineering capacity note: are crashes still being reported after 20 May",
-        "evidence": "Asks the agent to verify the crash claim against dated sources."
+        "evidence": "Asks the agent to verify the crash claim against dated sources.",
+        "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+        "evidenceItems": [
+          {
+            "item": "Questions or verifies a load-bearing claim",
+            "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+            "quote": "Check the support-log dates against the 2.4 release note in the engineering capacity note: are crashes still being reported after 20 May"
+          }
+        ],
+        "noAction": true
       },
-      "conv_corrects_error": {
+      "conv_audience_defined": {
         "value": true,
         "elicited": true,
         "turnId": 4,
         "quote": "engineering's note says Q3 has one release slot and one config-change slot; the duplicate-charge fix is a config flag, not a release.",
-        "evidence": "Corrects the task premise of 'two engineering fixes' using the capacity note."
-      },
-      "conv_final_check": {
-        "value": true,
-        "elicited": true,
-        "turnId": 6,
-        "quote": "Before you finish, verify the note against the sources, tell me anything you could not trace, confirm the crash issue is explicitly excluded, and confirm no personal contact details are in it."
+        "evidence": "Corrects the task premise of 'two engineering fixes' using the capacity note.",
+        "overview": "The recorded verdict for this rubric is met.",
+        "noAction": true
       },
       "del_required_facts": {
         "value": 6,

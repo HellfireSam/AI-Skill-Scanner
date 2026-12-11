@@ -495,10 +495,15 @@ async function main(): Promise<void> {
     defaultCatalogue.instrumentVersion,
     "the default instrument is the constant committed catalogue, whatever Question key is in play",
   );
+  const { FIXED_CONVERSATION_KEYS } = await import("../src/lib/conversation-fixed-rubrics");
   equalBinary(
-    constant.fields.length,
-    defaultCatalogue.fields.filter((field) => field.template).length,
-    "the default instrument is the constant catalogue's 13 template fields",
+    constant.fields.map((field) => field.key),
+    [...FIXED_CONVERSATION_KEYS],
+    "the default instrument is exactly the fixed five Conversation rubrics (#281)",
+  );
+  assert(
+    constant.fields.every((field) => field.dimension === "prompt" && field.kind === "boolean"),
+    "the fixed five are boolean Conversation (prompt) rubrics",
   );
   equalBinary(
     conversationInstrumentCatalogue().fields.length,
@@ -601,13 +606,16 @@ async function main(): Promise<void> {
   console.log("\nAuthored catalogue rule migration (#206, ADR-0054)");
   equalBinary(
     defaultCatalogue.instrumentVersion,
-    "conversation-default@0.2",
-    "the default catalogue's seed-provenance label reads conversation-default@0.2",
+    "conversation-default@0.4",
+    "the default catalogue's seed-provenance label reads conversation-default@0.4",
   );
-  const defaultMigrated = defaultCatalogue.fields.find((field) => field.key === "del_no_invented_claims");
-  assert(
-    defaultMigrated?.kind === "zero_at_target" && defaultMigrated.target === 4,
-    "the default template's defect-count field is Zero at target at target 4",
+  // #284: the Deliverable dimension has no platform default. The constant
+  // catalogue carries the fixed five Conversation rubrics only; every Question
+  // authors at least one case-specific Deliverable field itself.
+  equalBinary(
+    defaultCatalogue.fields.filter((field) => field.dimension === "output"),
+    [],
+    "the default template authors no Deliverable field; the Deliverable dimension is per-Question (#284)",
   );
   let authoredUnmigratedRule = false;
   let authoredZeroTargets = 0;

@@ -1,7 +1,13 @@
-# Assessor context gating (draft)
+# Assessor context gating
 
-**Status:** draft · 10 December 2026 · related UIUX ticket **T-20261210-002**
-(Conversation rubric model: five locked binary rubrics and opt-in question context).
+**Status:** **accepted and implemented** · 10 December 2026 · related UIUX ticket
+**T-20261210-002** (Conversation rubric model: five locked binary rubrics and opt-in
+question context). Implemented by #281–#284, #287, #289, #292; durable decision:
+[ADR-0057](../adr/0057-per-field-assessor-context-protocol-v5.md). The live contract is
+`src/lib/judge/conversation-payload.ts` and `src/lib/judge/protocol-v4.ts`
+(`CONVERSATION_JUDGE_PROTOCOL_VERSION = 5`); the per-field contract is pinned by
+`npm run test:assessor-context` and the regenerated fixtures. The open questions at the
+end are resolved below.
 
 ## Decision
 
@@ -54,10 +60,20 @@ criteria (Deliverable fields).
 - **Make context global but filter by rubric at render time.** Same payload problem; the
   filtering rule would still be invisible to the author.
 
-## Open questions
+## Resolved at implementation
 
-- Exact protocol version number and the schema of the per-field context block.
-- Whether a resolved guidance string is stored in the frozen evidence verbatim (for audit)
-  or only referenced by configuration version.
-- Regeneration scope for judge fixtures (all Conversation fixtures vs only instrumented
-  ones).
+- **Protocol version:** 5. The payload carries `configuration.fields[]`; each field's
+  `description` is the resolved instructions (locked description + rendered guidance /
+  criteria), and no `statement` or `materials` key exists. `workers/judge/main.py` accepts
+  versions 2, 4 and 5; the response contract is unchanged from v4.
+- **Stored evidence:** the frozen result stores the verdicts, Turn anchors, quotes and
+  per-field commentary; the *resolved instruction string* is referenced through the
+  pinned configuration version rather than duplicated in the evidence.
+- **Regeneration scope:** every committed Conversation judge and validation fixture
+  (`data/conversation-assessment-fixtures/`, one-off transform
+  `scripts/regenerate-fixed-five-fixtures.ts`), with one frozen pre-fix recording kept
+  only as the versioned historical reader's input. The seed and replay seams never alias or
+  synthesise a verdict.
+- **Grandfather/reseed:** stored versions keep their rows; the next save forces the fixed
+  model and a one-off reseed converts a bank — see
+  [conversation-instrument-reseed.md](../conversation-instrument-reseed.md).

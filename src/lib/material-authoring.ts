@@ -107,3 +107,24 @@ export function authoredTextMaterialTitleFromFilename(filename: string): string 
   if (words.length === 0) return "Material";
   return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
+
+/**
+ * A safe authored file name for a legacy text Material being converted on save
+ * (#291): the item keeps its title (a template identifier) and gains a file name
+ * derived from it, so the file-only model can represent the same content. The
+ * result always has one of the three text extensions and never contains a path
+ * separator; the caller makes it unique against the Question's existing Assets.
+ */
+export function authoredTextMaterialFilenameFromTitle(
+  title: string,
+  fileType: AuthoredTextMaterialFileType = "md",
+): string {
+  const stem = title
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^[-.]+|[-.]+$/g, "");
+  const base = stem === "" ? "material" : stem.slice(0, AUTHORED_TEXT_MATERIAL_MAX_FILENAME_LENGTH - 4);
+  return `${base}.${fileType}`;
+}

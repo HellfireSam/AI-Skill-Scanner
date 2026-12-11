@@ -36,7 +36,7 @@ draft ──(reviewed and agreed)──▶ accepted ──(implemented)──▶
 
 ## Index
 
-| Spec | Status | Related UIUX ticket |
-| --- | --- | --- |
-| [Assessor context gating](assessor-context-gating.md) | draft | T-20261210-002 (Conversation rubric model) |
-| [Materials as files](materials-as-files.md) | draft | T-20261210-003 (three-column workspace) |
+| Spec | Status | Related UIUX ticket | Decision record |
+| --- | --- | --- | --- |
+| [Assessor context gating](assessor-context-gating.md) | **accepted / implemented** (#281–#284, #287, #289, #292) | T-20261210-002 (Conversation rubric model) | [ADR-0057](../adr/0057-per-field-assessor-context-protocol-v5.md) |
+| [Materials as files](materials-as-files.md) | **accepted / implemented** (#285, #286, #291, #293) | T-20261210-003 (three-column workspace) | [ADR-0058](../adr/0058-materials-as-files.md) |

@@ -41,6 +41,15 @@ interface TextMaterialDraft {
   inAgentContext: boolean;
 }
 
+/** The replace form's draft (#291): new content for an existing text-authored Material. */
+interface ReplaceDraft {
+  itemId: string;
+  assetId: number;
+  title: string;
+  filename: string;
+  content: string;
+}
+
 /** The file Material Item shape the authoring route returns (no new Material kind). */
 type AuthoredFileMaterial = Pick<MaterialItem, "kind" | "title" | "assetId" | "disclosure">;
 
@@ -144,6 +153,9 @@ export function MaterialsEditor({
   const [draft, setDraft] = useState<TextMaterialDraft | null>(null);
   const [savingText, setSavingText] = useState(false);
   const [textError, setTextError] = useState<string | null>(null);
+  const [replaceDraft, setReplaceDraft] = useState<ReplaceDraft | null>(null);
+  const [savingReplace, setSavingReplace] = useState(false);
+  const [replaceError, setReplaceError] = useState<string | null>(null);
   const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
 
   const update = (index: number, patch: Partial<MaterialItem>) => {
@@ -265,6 +277,75 @@ export function MaterialsEditor({
       onError((error as Error).message);
     } finally {
       setSavingText(false);
+    }
+  };
+
+  /** Opens the explicit replace flow for one text-authored Material (#291). */
+  const openReplace = (item: MaterialItem) => {
+    const asset = item.assetId !== undefined ? assetsById.get(item.assetId) : undefined;
+    if (!asset) return;
+    setReplaceDraft({
+      itemId: item.id,
+      assetId: asset.id,
+      title: item.title,
+      filename: asset.filename,
+      content: asset.extractedText ?? "",
+    });
+    setReplaceError(null);
+  };
+
+  const cancelReplace = () => {
+    setReplaceDraft(null);
+    setReplaceError(null);
+  };
+
+  /**
+   * Records a new immutable version of the file under the same name and points the
+   * Material Item at it. The title and file name never move, so the session, report
+   * and downloads keep naming the same Material; the previous configuration
+   * versions keep the previous Asset.
+   */
+  const saveReplacement = async () => {
+    if (replaceDraft === null || savingReplace) return;
+    if (replaceDraft.content.trim() === "") {
+      setReplaceError("Enter the content for the text material.");
+      return;
+    }
+    setSavingReplace(true);
+    setReplaceError(null);
+    try {
+      const response = await fetch(
+        `/api/admin/questions/${encodeURIComponent(questionKey)}/materials/text/replace`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ assetId: replaceDraft.assetId, content: replaceDraft.content }),
+        },
+      );
+      const body = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        asset?: QuestionAssetRecord;
+        downloadUrl?: string;
+      };
+      if (!response.ok || !body.ok || !body.asset) {
+        throw new Error(body.error ?? "The new text material content could not be saved.");
+      }
+      const nextAsset = body.asset;
+      if (!assets.some((asset) => asset.id === nextAsset.id)) {
+        onAssetUploaded(nextAsset, body.downloadUrl);
+      }
+      onChange(
+        items.map((item) =>
+          item.id === replaceDraft.itemId ? { ...item, assetId: nextAsset.id } : item,
+        ),
+      );
+      setReplaceDraft(null);
+    } catch (error) {
+      setReplaceError((error as Error).message);
+      onError((error as Error).message);
+    } finally {
+      setSavingReplace(false);
     }
   };
 
@@ -499,6 +580,11 @@ export function MaterialsEditor({
         {items.map((item, index) => {
           const asset = item.assetId !== undefined ? assetsById.get(item.assetId) : undefined;
           const kindLabel = item.kind === "text" ? "text" : asset && isImageMimeType(asset.mimeType) ? "image" : "file";
+          // A text-authored Asset (TXT/MD/CSV) can have its content edited in place
+          // through the explicit replace flow (#291); its identity stays put.
+          const replaceable =
+            item.kind === "file" && asset !== undefined && authoredTextMaterialFileType(asset.filename) !== null;
+          const replacing = replaceDraft?.itemId === item.id;
           // The title is the system-prompt identifier (#215): flag an unusable one
           // inline, with the exact words Save and Ready refuse with.
           const titleError = materialTitleError(items, index);
@@ -538,6 +624,17 @@ export function MaterialsEditor({
                   >
                     <ArrowDownIcon className="icon icon-sm" aria-hidden="true" />
                   </button>
+                  {replaceable ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      aria-expanded={replacing}
+                      aria-controls={`material-replace-${index}`}
+                      onClick={() => (replacing ? cancelReplace() : openReplace(item))}
+                    >
+                      {replacing ? CONFIG_COPY.materials.replaceForm.cancel : CONFIG_COPY.materials.editContent}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="btn btn-quiet px-2 text-faint hover:text-signal"
@@ -600,6 +697,59 @@ export function MaterialsEditor({
                     the file again.
                   </p>
                 )}
+                {replacing ? (
+                  <div
+                    id={`material-replace-${index}`}
+                    className="border border-rule bg-panel px-3 py-3"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="text-[12.5px] font-medium text-ink">
+                        {CONFIG_COPY.materials.replaceForm.heading}
+                      </h3>
+                      <span className="text-[10.5px] text-faint">
+                        {replaceDraft.filename} · {replaceDraft.title}
+                      </span>
+                    </div>
+                    <p className="hint mt-1">{CONFIG_COPY.materials.replaceForm.filenameHint}</p>
+                    <label className="label mt-2" htmlFor={`material-replace-content-${index}`}>
+                      {CONFIG_COPY.materials.replaceForm.content}
+                    </label>
+                    <textarea
+                      id={`material-replace-content-${index}`}
+                      className="textarea min-h-[140px] text-[12px]"
+                      value={replaceDraft.content}
+                      onChange={(event) =>
+                        setReplaceDraft((current) =>
+                          current === null ? current : { ...current, content: event.target.value },
+                        )
+                      }
+                      aria-describedby={`material-replace-hint-${index}`}
+                    />
+                    <p id={`material-replace-hint-${index}`} className="hint mt-1">
+                      {CONFIG_COPY.materials.replaceForm.contentHint}
+                    </p>
+                    {replaceError === null ? null : (
+                      <p role="alert" className="mt-1 text-[12px] text-signal">
+                        {replaceError}
+                      </p>
+                    )}
+                    <div className="mt-2 flex items-center gap-2">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={savingReplace}
+                        onClick={() => void saveReplacement()}
+                      >
+                        {savingReplace
+                          ? CONFIG_COPY.materials.replaceForm.saving
+                          : CONFIG_COPY.materials.replaceForm.save}
+                      </button>
+                      <button type="button" className="btn btn-quiet btn-sm" onClick={cancelReplace}>
+                        {CONFIG_COPY.materials.replaceForm.cancel}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
                 <div className="grid gap-2 sm:grid-cols-2">
                   <ChannelToggle
                     label={CONFIG_COPY.materials.channels[0]}

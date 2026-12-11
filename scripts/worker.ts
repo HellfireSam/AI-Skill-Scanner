@@ -24,6 +24,7 @@ import { createLogger } from "../src/lib/logging";
 import { DEMO_JOB, PG_BOSS_SCHEMA, createQueueClient, registerDemoHandler } from "../src/lib/queue";
 import { applyJudgeFailure, applyJudgeOutcome, beginJudging, sweepStaleJudging } from "../src/lib/engine";
 import { JUDGE_JOB, registerJudgeHandler, syncJudgeQueueSettings } from "../src/lib/queue/judge";
+import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../src/lib/judge/protocol-v4";
 import {
   VALIDATION_EXPIRE_SECONDS,
   VALIDATION_JOB,
@@ -63,6 +64,10 @@ async function main(): Promise<void> {
         status: healthy ? "ok" : "starting",
         worker: "up",
         queueSchema: PG_BOSS_SCHEMA,
+        // The Conversation judge protocol this worker image speaks (#290). The
+        // ship gate requires this to be at least the version the live web app sends.
+        judgeProtocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
+        judgeProtocolVersions: [2, 4, CONVERSATION_JUDGE_PROTOCOL_VERSION],
       }),
     );
   });

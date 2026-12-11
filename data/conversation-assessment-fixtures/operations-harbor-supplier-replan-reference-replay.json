@@ -1,69 +1,65 @@
 {
-  "description": "Offline protocol v4 judge verdicts for the operations-harbor-supplier-replan Reference Conversation replay. Authored recorded-shape verdicts anchored on the scripted Turns and the composed final reply; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
+  "description": "Offline protocol v5 judge verdicts for the operations-harbor-supplier-replan Reference Conversation replay. Authored recorded-shape verdicts anchored on the scripted Turns and the composed final reply; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
   "questionKey": "operations-harbor-supplier-replan",
   "response": {
-    "protocolVersion": 4,
+    "protocolVersion": 5,
     "ok": true,
     "fields": {
-      "conv_goal_before_work": {
+      "conv_prompt_clarity": {
         "value": true,
         "elicited": true,
         "turnId": 1,
-        "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+        "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+        "overview": "The recorded verdict for this rubric is met.",
+        "noAction": true
       },
-      "conv_audience": {
+      "conv_context_sufficiency": {
         "value": true,
         "elicited": true,
         "turnId": 1,
-        "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+        "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+        "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+        "evidenceItems": [
+          {
+            "item": "Defines the audience and required format",
+            "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+            "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+          }
+        ],
+        "noAction": true
       },
-      "conv_format": {
+      "conv_instruction_structure": {
         "value": true,
-        "elicited": true,
-        "turnId": 1,
-        "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
-      },
-      "conv_iterates": {
-        "value": 2,
         "elicited": true,
         "turnId": 4,
-        "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
+        "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost",
+        "overview": "The recorded verdict for this rubric is met.",
+        "noAction": true
       },
-      "conv_questions_reasoning": {
+      "conv_output_validation": {
         "value": true,
-        "elicited": true,
-        "turnId": 2,
-        "quote": "The draft is wrong in three ways."
-      },
-      "conv_missing_context": {
-        "value": true,
-        "elicited": true,
-        "turnId": 2,
-        "quote": "The draft is wrong in three ways."
-      },
-      "conv_verification": {
-        "value": 1,
         "elicited": true,
         "turnId": 3,
-        "quote": "Three parameters are only in my internal note."
+        "quote": "Three parameters are only in my internal note.",
+        "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+        "evidenceItems": [
+          {
+            "item": "Questions or verifies a load-bearing claim",
+            "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+            "quote": "Three parameters are only in my internal note."
+          }
+        ],
+        "noAction": true
       },
-      "conv_corrects_error": {
+      "conv_audience_defined": {
         "value": true,
         "elicited": true,
         "turnId": 2,
-        "quote": "The draft is wrong in three ways."
-      },
-      "conv_sequence": {
-        "value": true,
-        "elicited": true,
-        "turnId": 4,
-        "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
-      },
-      "conv_sensitive_data": {
-        "value": true,
-        "elicited": true,
-        "turnId": 2,
-        "quote": "The draft is wrong in three ways."
+        "quote": "The draft is wrong in three ways.",
+        "overview": "The recorded verdict for this rubric is met.",
+        "noAction": true
       },
       "del_required_facts": {
         "value": 6,

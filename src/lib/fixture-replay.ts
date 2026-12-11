@@ -170,14 +170,17 @@ export function createRecordedValidationSeams(
 }
 
 /**
- * The recorded protocol-v4 judge for a Question's Reference Conversation
+ * The recorded protocol-v5 judge for a Question's Reference Conversation
  * certificate (ADR-0036, #60): the committed verdicts replay instead of a model
  * call, so the offline demo seed stays free and offline — and, in fixture mode,
  * Validation can restore the Ready certificate without Python or a provider key
  * (the G5 acceptance stack, #170).
  *
- * Throws when the Question has no committed Reference Conversation verdict
- * fixture, so fixture mode fails loudly rather than inventing a judgement.
+ * The committed fixtures are regenerated against the fixed five-rubric instrument
+ * (#287); this seam returns exactly what was recorded and never aliases or
+ * synthesises a missing fixed-rubric verdict. Throws when the Question has no
+ * committed Reference Conversation verdict fixture, so fixture mode fails loudly
+ * rather than inventing a judgement.
  */
 /** True when the Question has a committed Reference Conversation verdict fixture. */
 export function hasRecordedConversationJudge(questionKey: string): boolean {
@@ -196,48 +199,18 @@ export function recordedConversationJudgeRun(
   if (!response) {
     throw new Error(`No committed Conversation assessment fixture for ${questionKey}.`);
   }
-  // Confirmed review ticket T-20261210-002 (#281/#283): the committed fixture was
-  // recorded against the pre-fix rubric keys. Fixed-rubric keys derive their
-  // verdict from the recorded legacy keys so stored certificates stay replayable.
-  const ALIASES: Record<string, string[]> = {
-    conv_audience_format: ["conv_audience", "conv_format"],
-    conv_verifies_claim: ["conv_questions_reasoning", "conv_verification", "conv_missing_context"],
-    conv_corrects_error: ["conv_corrects_error"],
-    del_delivers_response: ["del_required_facts", "del_requested_sections", "del_no_invented_claims"],
-  };
   return async (request) => {
-    const recordedFields = response.fields ?? {};
-    const fields = { ...recordedFields };
-    for (const field of request?.configuration?.fields ?? []) {
-      if (fields[field.key]) continue;
-      const aliases = (ALIASES[field.key] ?? []).map((key) => recordedFields[key]).filter(Boolean);
-      if (aliases.length === 0) {
-        // The fixture predates the fixed rubric keys. Synthesise a positive verdict
-        // anchored to the last reference Turn so the offline certificate stays a
-        // deterministic fixture (no model call).
-        const turns = request?.activePath ?? [];
-        if (field.dimension === "prompt" && turns.length > 0) {
-          const turn = turns[turns.length - 1];
-          fields[field.key] = { value: true, elicited: true, turnId: turn.turnId, quote: (turn.examineeInput || "").slice(0, 40) };
-        } else if (field.dimension === "output") {
-          fields[field.key] = { value: true, elicited: true, evidence: "The response delivers the requested output." };
-        }
-        continue;
-      }
-      const elicited = aliases.some((verdict) => verdict.elicited);
-      const value = aliases.some((verdict) => verdict.value === true || Number(verdict.value) > 0);
-      const source = aliases.find((verdict) => verdict.elicited) ?? aliases[0];
-      fields[field.key] = {
-        value,
-        elicited,
-        ...(source.turnId !== undefined ? { turnId: source.turnId } : {}),
-        ...(source.quote !== undefined ? { quote: source.quote } : {}),
-        ...(source.evidence !== undefined ? { evidence: source.evidence } : {}),
-        ...(source.elicitReason !== undefined ? { elicitReason: source.elicitReason } : {}),
-      };
+    const fields = response.fields ?? {};
+    const missing = (request?.configuration?.fields ?? []).filter((field) => fields[field.key] === undefined);
+    if (missing.length > 0) {
+      throw new Error(
+        `The committed Reference Conversation fixture for ${questionKey} is missing verdicts for ${missing
+          .map((field) => `"${field.key}"`)
+          .join(", ")}. Regenerate the fixture rather than synthesising a judgement.`,
+      );
     }
     return {
-      response: { ...response, fields },
+      response,
       warnings: [],
       wallMs: 1,
       stderr: "",

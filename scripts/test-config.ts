@@ -582,7 +582,7 @@ withEnv(
     const config = loadServerConfig();
     assert(config.judgeRetryLimit === 3, "defaults the judge retry limit to 3");
     assert(config.judgeRetryDelaySeconds === 2, "defaults the judge retry delay to 2s");
-    assert(config.judgeTimeoutSeconds === 120, "defaults the judge hard timeout to 120s");
+    assert(config.judgeTimeoutSeconds === 300, "defaults the judge hard timeout to 300s (ADR-0053)");
     assert(config.judgeModelId === null, "an unset JUDGE_MODEL keeps the harness Model");
   },
 );

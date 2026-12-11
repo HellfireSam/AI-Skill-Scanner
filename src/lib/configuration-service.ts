@@ -35,6 +35,11 @@ import {
 } from "./material-items";
 import { defaultConfigurationFor, normaliseQuestionConfiguration } from "./question-configuration";
 import { isEgressRelevanceEnabled, isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "./feature-flags";
+import { QuestionAssetError } from "./question-assets";
+import {
+  TextMaterialError,
+  convertLegacyTextMaterialItems,
+} from "./text-material-assets";
 import { listSkills, skillWhitelistError } from "./skills/registry";
 import {
   defaultScreeningClassifier,
@@ -261,6 +266,28 @@ export async function saveQuestionConfiguration(
   const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new ConfigurationSaveError("QUESTION_NOT_FOUND", "Question not found.");
   let configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
+  // #291: the file-only model for new versions. A legacy inline text Material Item
+  // is converted into an immutable text-authored Question Asset on this save,
+  // keeping its id, title and channels (so its identifier and Agent context stay
+  // byte-equivalent for the same content). Pinned historical versions are untouched.
+  if (configuration !== null && input.shell.type === "conversation") {
+    try {
+      const conversion = await convertLegacyTextMaterialItems(
+        organizationId,
+        key,
+        configuration.materials,
+        { actor: { userId: actor.userId ?? null, name: actor.name ?? null } },
+      );
+      if (conversion.converted > 0) {
+        configuration = { ...configuration, materials: conversion.items };
+      }
+    } catch (error) {
+      if (error instanceof QuestionAssetError || error instanceof TextMaterialError) {
+        throw new ConfigurationSaveError("INVALID_CONFIGURATION", error.message);
+      }
+      throw error;
+    }
+  }
   // The relevance scope defaults to the Question statement + Materials; the Admin
   // can edit the derived text, and an empty scope on an enabled policy is filled
   // here so the classifier always receives a real statement (#54).

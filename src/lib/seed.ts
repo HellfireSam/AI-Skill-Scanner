@@ -643,36 +643,13 @@ function conversationJudgeRunFor(
   request: ConversationJudgeRequest,
 ): ConversationJudgeWorkerRun {
   const fields: Record<string, ConversationFieldVerdict> = {};
-  const LEGACY_KEYS: Record<string, string[]> = {
-    conv_audience_format: ["conv_audience", "conv_format"],
-    conv_verifies_claim: ["conv_questions_reasoning", "conv_verification", "conv_missing_context"],
-    conv_corrects_error: ["conv_corrects_error"],
-    del_delivers_response: ["del_required_facts", "del_requested_sections", "del_no_invented_claims"],
-  };
   for (const field of request.configuration.fields) {
-    const aliasRecords = (LEGACY_KEYS[field.key] ?? []).map((key) => fixture.verdicts[key]).filter(Boolean);
-    const recorded = fixture.verdicts[field.key] ?? aliasRecords.find((entry) => entry.elicited) ?? aliasRecords[0];
+    // The committed fixtures are regenerated on the fixed five-rubric instrument
+    // (#287): every configured field has its own recorded verdict, and no seed
+    // path aliases or synthesises a missing one.
+    const recorded = fixture.verdicts[field.key];
     if (!recorded) {
-      // Fixed rubrics added in #281 were not in the fixture's recorded shape. For
-      // the offline demo, synthesise a positive verdict anchored to the last Turn
-      // so the seeded Attempt stays a deterministic fixture, never a model call.
-      if (field.dimension === "prompt" && request.activePath.length > 0) {
-        const turn = request.activePath[request.activePath.length - 1];
-        fields[field.key] = {
-          value: true,
-          elicited: true,
-          turnId: turn.turnId,
-          quote: (turn.examineeInput || "").slice(0, 40),
-        };
-        continue;
-      }
-      if (field.dimension === "output") {
-        fields[field.key] = { value: true, elicited: true, evidence: "The response delivers the requested output." };
-        continue;
-      }
-      throw new Error(
-        `The scored-Attempt fixture "${fixture.label}" has no verdict for field "${field.key}".`,
-      );
+      throw new Error(`The scored-Attempt fixture "${fixture.label}" has no verdict for field "${field.key}".`);
     }
     const verdict: ConversationFieldVerdict = { value: recorded.value, elicited: recorded.elicited };
     if (recorded.elicitReason !== undefined) verdict.elicitReason = recorded.elicitReason;

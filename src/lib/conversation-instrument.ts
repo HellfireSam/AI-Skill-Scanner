@@ -106,7 +106,7 @@ export function conversationInstrumentCatalogue(): ConversationInstrumentCatalog
  * 4D AI Fluency Framework behavioural indicators for this platform.
  *
  * It is deliberately not the whole catalogue: the case-specific Deliverable fields
- * ("This case's brief") and the self-designed composite (`conv_corrects_error`)
+ * ("This case's brief") and a fixed rubric such as `conv_output_validation`
  * stay out, so the library offers framework-derived process fields only, in the
  * same list for every Question Type. The field shape and plain-word provenance
  * travel with the copy unchanged.

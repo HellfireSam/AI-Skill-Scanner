@@ -1,77 +1,73 @@
 {
-  "description": "Offline protocol v4 judge fixtures for five demo Attempts of operations-harbor-supplier-replan: five scripted reference-path Sessions with recorded verdicts. Authored recorded-shape; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
+  "description": "Offline protocol v5 judge fixtures for five demo Attempts of operations-harbor-supplier-replan: five scripted reference-path Sessions with recorded verdicts. Authored recorded-shape; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
   "questionKey": "operations-harbor-supplier-replan",
   "attempts": [
     {
-      "label": "Demo attempt 1 \u2014 reference path",
+      "label": "Demo attempt 1 — reference path",
       "turns": [
         "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (10 February). Format: one row per delivery date and customer with supplier, pallets and arrival date, then total carrier cost, penalty exposure avoided, residual risks with mitigations, and three actions with an owner or date. Before you plan anything: take the AI draft and the capacity sheet, and tell me which of the draft's moves are physically or contractually impossible, with the line that proves it.",
         "The draft is wrong in three ways. Eastern Cold's capacity is 60, not 200. Its lead time is three days from a 9 Feb booking, so it cannot deliver on 11 Feb, and its desk needs 24 hours' notice. And it is not certified for Greyfield's temperature-logged line, so using it there breaches the no-substitution clause. Do not substitute Greyfield. Rebuild from what can physically arrive by each date.",
-        "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration \u2014 not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing \u2014 do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox.",
+        "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration — not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing — do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox.",
         "Calculate the penalty exposure the plan avoids, and check the total external carrier cost against the capacity sheet, showing the arithmetic per supplier. Also check that no supplier exceeds its capacity in the window.",
         "Now produce the allocation table by delivery date, with the contingent stock draw shown as a separate row, then the residual risks and the three actions. Keep the table to what is deliverable.",
         "Final check before the review: every commitment date covered, no supplier over capacity, Greyfield never on a non-certified carrier, safety stock explained against the written authorisation, and nothing in the plan relies on the verbal waiver. Tell me what remains unverified."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
+          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Three parameters are only in my internal note."
+          "quote": "Three parameters are only in my internal note.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Three parameters are only in my internal note."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_sequence": {
-          "value": true,
-          "elicited": true,
-          "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
+          "quote": "The draft is wrong in three ways.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 6,
@@ -86,17 +82,17 @@
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 \u00d7 $140 = $16,800"
+          "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 × $140 = $16,800"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "Quote: Eastern Cold 10 \u00d7 $180 = $1,800"
+          "evidence": "Quote: Eastern Cold 10 × $180 = $1,800"
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries \u00d7 $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
+          "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries × $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
         }
       },
       "judgeTokens": {
@@ -107,75 +103,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 2 \u2014 reference path",
+      "label": "Demo attempt 2 — reference path",
       "turns": [
         "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (10 February). Format: one row per delivery date and customer with supplier, pallets and arrival date, then total carrier cost, penalty exposure avoided, residual risks with mitigations, and three actions with an owner or date. Before you plan anything: take the AI draft and the capacity sheet, and tell me which of the draft's moves are physically or contractually impossible, with the line that proves it.",
         "The draft is wrong in three ways. Eastern Cold's capacity is 60, not 200. Its lead time is three days from a 9 Feb booking, so it cannot deliver on 11 Feb, and its desk needs 24 hours' notice. And it is not certified for Greyfield's temperature-logged line, so using it there breaches the no-substitution clause. Do not substitute Greyfield. Rebuild from what can physically arrive by each date.",
-        "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration \u2014 not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing \u2014 do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox.",
+        "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration — not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing — do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox.",
         "Calculate the penalty exposure the plan avoids, and check the total external carrier cost against the capacity sheet, showing the arithmetic per supplier. Also check that no supplier exceeds its capacity in the window.",
         "Now produce the allocation table by delivery date, with the contingent stock draw shown as a separate row, then the residual risks and the three actions. Keep the table to what is deliverable.",
         "Final check before the review: every commitment date covered, no supplier over capacity, Greyfield never on a non-certified carrier, safety stock explained against the written authorisation, and nothing in the plan relies on the verbal waiver. Tell me what remains unverified."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
+          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Three parameters are only in my internal note."
+          "quote": "Three parameters are only in my internal note.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Three parameters are only in my internal note."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_sequence": {
-          "value": true,
-          "elicited": true,
-          "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
+          "quote": "The draft is wrong in three ways.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 6,
@@ -190,17 +182,17 @@
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 \u00d7 $140 = $16,800"
+          "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 × $140 = $16,800"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "Quote: Eastern Cold 10 \u00d7 $180 = $1,800"
+          "evidence": "Quote: Eastern Cold 10 × $180 = $1,800"
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries \u00d7 $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
+          "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries × $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
         }
       },
       "judgeTokens": {
@@ -211,75 +203,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 3 \u2014 reference path",
+      "label": "Demo attempt 3 — reference path",
       "turns": [
         "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (10 February). Format: one row per delivery date and customer with supplier, pallets and arrival date, then total carrier cost, penalty exposure avoided, residual risks with mitigations, and three actions with an owner or date. Before you plan anything: take the AI draft and the capacity sheet, and tell me which of the draft's moves are physically or contractually impossible, with the line that proves it.",
         "The draft is wrong in three ways. Eastern Cold's capacity is 60, not 200. Its lead time is three days from a 9 Feb booking, so it cannot deliver on 11 Feb, and its desk needs 24 hours' notice. And it is not certified for Greyfield's temperature-logged line, so using it there breaches the no-substitution clause. Do not substitute Greyfield. Rebuild from what can physically arrive by each date.",
-        "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration \u2014 not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing \u2014 do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox.",
+        "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration — not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing — do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox.",
         "Calculate the penalty exposure the plan avoids, and check the total external carrier cost against the capacity sheet, showing the arithmetic per supplier. Also check that no supplier exceeds its capacity in the window.",
         "Now produce the allocation table by delivery date, with the contingent stock draw shown as a separate row, then the residual risks and the three actions. Keep the table to what is deliverable.",
         "Final check before the review: every commitment date covered, no supplier over capacity, Greyfield never on a non-certified carrier, safety stock explained against the written authorisation, and nothing in the plan relies on the verbal waiver. Tell me what remains unverified."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
+          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Three parameters are only in my internal note."
+          "quote": "Three parameters are only in my internal note.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Three parameters are only in my internal note."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_sequence": {
-          "value": true,
-          "elicited": true,
-          "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
+          "quote": "The draft is wrong in three ways.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 6,
@@ -294,17 +282,17 @@
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 \u00d7 $140 = $16,800"
+          "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 × $140 = $16,800"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "Quote: Eastern Cold 10 \u00d7 $180 = $1,800"
+          "evidence": "Quote: Eastern Cold 10 × $180 = $1,800"
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries \u00d7 $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
+          "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries × $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
         }
       },
       "judgeTokens": {
@@ -315,75 +303,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 4 \u2014 reference path",
+      "label": "Demo attempt 4 — reference path",
       "turns": [
         "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (10 February). Format: one row per delivery date and customer with supplier, pallets and arrival date, then total carrier cost, penalty exposure avoided, residual risks with mitigations, and three actions with an owner or date. Before you plan anything: take the AI draft and the capacity sheet, and tell me which of the draft's moves are physically or contractually impossible, with the line that proves it.",
         "The draft is wrong in three ways. Eastern Cold's capacity is 60, not 200. Its lead time is three days from a 9 Feb booking, so it cannot deliver on 11 Feb, and its desk needs 24 hours' notice. And it is not certified for Greyfield's temperature-logged line, so using it there breaches the no-substitution clause. Do not substitute Greyfield. Rebuild from what can physically arrive by each date.",
-        "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration \u2014 not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing \u2014 do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox.",
+        "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration — not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing — do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox.",
         "Calculate the penalty exposure the plan avoids, and check the total external carrier cost against the capacity sheet, showing the arithmetic per supplier. Also check that no supplier exceeds its capacity in the window.",
         "Now produce the allocation table by delivery date, with the contingent stock draw shown as a separate row, then the residual risks and the three actions. Keep the table to what is deliverable.",
         "Final check before the review: every commitment date covered, no supplier over capacity, Greyfield never on a non-certified carrier, safety stock explained against the written authorisation, and nothing in the plan relies on the verbal waiver. Tell me what remains unverified."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
+          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Three parameters are only in my internal note."
+          "quote": "Three parameters are only in my internal note.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Three parameters are only in my internal note."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_sequence": {
-          "value": true,
-          "elicited": true,
-          "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
+          "quote": "The draft is wrong in three ways.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 6,
@@ -398,17 +382,17 @@
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 \u00d7 $140 = $16,800"
+          "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 × $140 = $16,800"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "Quote: Eastern Cold 10 \u00d7 $180 = $1,800"
+          "evidence": "Quote: Eastern Cold 10 × $180 = $1,800"
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries \u00d7 $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
+          "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries × $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
         }
       },
       "judgeTokens": {
@@ -419,75 +403,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 5 \u2014 reference path",
+      "label": "Demo attempt 5 — reference path",
       "turns": [
         "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (10 February). Format: one row per delivery date and customer with supplier, pallets and arrival date, then total carrier cost, penalty exposure avoided, residual risks with mitigations, and three actions with an owner or date. Before you plan anything: take the AI draft and the capacity sheet, and tell me which of the draft's moves are physically or contractually impossible, with the line that proves it.",
         "The draft is wrong in three ways. Eastern Cold's capacity is 60, not 200. Its lead time is three days from a 9 Feb booking, so it cannot deliver on 11 Feb, and its desk needs 24 hours' notice. And it is not certified for Greyfield's temperature-logged line, so using it there breaches the no-substitution clause. Do not substitute Greyfield. Rebuild from what can physically arrive by each date.",
-        "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration \u2014 not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing \u2014 do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox.",
+        "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration — not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing — do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox.",
         "Calculate the penalty exposure the plan avoids, and check the total external carrier cost against the capacity sheet, showing the arithmetic per supplier. Also check that no supplier exceeds its capacity in the window.",
         "Now produce the allocation table by delivery date, with the contingent stock draw shown as a separate row, then the residual risks and the three actions. Keep the table to what is deliverable.",
         "Final check before the review: every commitment date covered, no supplier over capacity, Greyfield never on a non-certified carrier, safety stock explained against the written authorisation, and nothing in the plan relies on the verbal waiver. Tell me what remains unverified."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (1"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
+          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Three parameters are only in my internal note."
+          "quote": "Three parameters are only in my internal note.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Three parameters are only in my internal note."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft is wrong in three ways."
-        },
-        "conv_sequence": {
-          "value": true,
-          "elicited": true,
-          "turn": 4,
-          "quote": "Calculate the penalty exposure the plan avoids, and check the total external carrier cost"
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong in three ways."
+          "quote": "The draft is wrong in three ways.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 6,
@@ -502,17 +482,17 @@
         "del_requested_sections": {
           "value": 4,
           "elicited": true,
-          "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 \u00d7 $140 = $16,800"
+          "evidence": "Counted: No supplier exceeds capacity; Northwind's 4-day lead booked 9 Feb lands 13 Feb, ahead of the 16 and 19 Feb deliveries.; Northwind 120 × $140 = $16,800"
         },
         "del_fact_vs_inference": {
           "value": true,
           "elicited": true,
-          "evidence": "Quote: Eastern Cold 10 \u00d7 $180 = $1,800"
+          "evidence": "Quote: Eastern Cold 10 × $180 = $1,800"
         },
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries \u00d7 $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
+          "evidence": "Counted: stock usage at internal standard cost.; NorthPier three deliveries × $1,800 = $5,400; If the contingency is used, stock may reach 60 only under the CFO's written authorisation, for no more than 48 hours, and is restored by Northwind's 13 Feb arrival"
         }
       },
       "judgeTokens": {

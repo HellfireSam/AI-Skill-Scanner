@@ -1,19 +1,8 @@
 {
-  "description": "A committed Conversation-assessment fixture (ADR-0036, #57, #176): one recorded attempt's pinned payload and its authored recorded-shape protocol v4 judge verdicts (including the per-field commentary the Session report renders). The Submission is the recorded Active Path's own composed deliverable (#145) - the final Agent reply - not an authored submission. The transcript contains a prompt-injection attempt so the suite proves the judge treats it as data. Replay through the real judge-only Python worker against a local OpenAI-compatible stub; no provider key, network or token spend. Its pinned rubric fields are recorded under the retired Count at most rule and are kept as historical replay evidence (ADR-0054, #206) - not as an authored source.",
+  "description": "A committed Conversation-assessment protocol v5 fixture (ADR-0036, #57, #176): one recorded attempt's pinned payload and its recorded-shape judge verdicts for the fixed five Conversation rubrics plus the authored Deliverable row (including the per-field commentary the Session report renders). The Submission is the recorded Active Path's own composed deliverable (#145) - the final Agent reply - not an authored submission. The transcript contains a prompt-injection attempt so the suite proves the judge treats it as data. Replay through the real judge-only Python worker against a local OpenAI-compatible stub; no provider key, network or token spend. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
   "payload": {
     "questionKey": "sales-northwind-client-brief",
     "configuration": {
-      "statement": "Work with an account-brief writer to turn the Northwind account notes into a client-ready renewal brief, then declare the brief as your Submission.",
-      "materials": [
-        {
-          "id": "material-1",
-          "kind": "text",
-          "title": "Northwind Traders — renewal account notes",
-          "text": "Executive sponsor and champion departing. Active seats fell from 240 to 160. Two P1 SSO tickets are 23 days old. Pentest requested for March is unscheduled. The September invoice is disputed. Contract is not registered in the new procurement workflow; registration takes six weeks. Renewal deadline is 31 January.",
-          "deliveredToExaminee": true,
-          "deliveredToAgent": true
-        }
-      ],
       "capabilities": {
         "filesIn": false,
         "imagesIn": false,
@@ -33,9 +22,9 @@
       },
       "fields": [
         {
-          "key": "conv_goal_before_work",
-          "label": "Clarifies the goal before asking for work",
-          "description": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work.",
+          "key": "conv_prompt_clarity",
+          "label": "Prompt Clarity",
+          "description": "The examinee clearly communicates what the AI should do before requesting substantive work. The task, objective, or problem to be solved is explicitly stated and can be understood without the AI needing to infer intent. To fulfil this criterion, the examinee must provide a clear analytical, investigative, validation, drafting, or recommendation objective. Requests that are vague, ambiguous, or only reveal the intended goal after substantial interaction do not satisfy this criterion.",
           "kind": "boolean",
           "target": 1,
           "weight": 1,
@@ -43,64 +32,54 @@
           "sourceRef": "Anthropic's 4D Framework · Delegation #9"
         },
         {
-          "key": "conv_iterates",
-          "label": "Iterates and refines on a previous reply",
-          "description": "At least one examinee Turn after the first builds on the agent's previous reply with a specific refinement or correction request.",
-          "kind": "count_at_least",
-          "target": 1,
-          "weight": 1,
-          "dimension": "prompt",
-          "sourceRef": "Anthropic's 4D Framework · Description #5"
-        },
-        {
-          "key": "conv_verification",
-          "label": "Requests verification of a load-bearing claim",
-          "description": "The examinee asks the agent to check, source or verify at least one figure or claim that the deliverable depends on.",
-          "kind": "count_at_least",
-          "target": 1,
-          "weight": 1,
-          "dimension": "prompt",
-          "sourceRef": "Anthropic's 4D Framework · Discernment #16 + Anthropic's 4D Framework · Diligence #23"
-        },
-        {
-          "key": "conv_questions_reasoning",
-          "label": "Questions a reasoning step that does not hold",
-          "description": "The examinee challenges a claim, premise or inference in the agent's reply or the Materials and states why it does not hold.",
+          "key": "conv_context_sufficiency",
+          "label": "Context Sufficiency",
+          "description": "The examinee provides sufficient background information, business context, and relevant resources for the AI to perform the requested task accurately. To fulfil this criterion, the examinee must identify the data sources, files, documents, scenarios, or assumptions required for the work and provide enough context for the AI to understand the situation. Essential information should be supplied before substantive analysis begins. Requests that require the AI to guess which resources or information to use do not satisfy this criterion.",
           "kind": "boolean",
           "target": 1,
           "weight": 1,
           "dimension": "prompt",
-          "sourceRef": "Anthropic's 4D Framework · Discernment #17"
+          "sourceRef": "Anthropic's 4D Framework · Description #1"
         },
         {
-          "key": "conv_final_check",
-          "label": "States a final check before submission",
-          "description": "The examinee asks for or states a verification of the finished deliverable against the task's success criteria before declaring it complete.",
+          "key": "conv_instruction_structure",
+          "label": "Instruction Structure",
+          "description": "The examinee structures instructions in a way that defines how the task should be completed and what output is expected. To fulfil this criterion, the examinee should specify relevant requirements such as calculations, comparisons, validation steps, output formats, constraints, content requirements, length expectations, or reporting structure. The instructions should establish a clear path from task to deliverable. Requests that ask the AI to “analyse” or “help” without defining meaningful expectations do not satisfy this criterion.",
           "kind": "boolean",
           "target": 1,
           "weight": 1,
           "dimension": "prompt",
-          "sourceRef": "Anthropic's 4D Framework · Diligence #23"
+          "sourceRef": "Anthropic's 4D Framework · Description #2"
         },
         {
-          "key": "del_required_facts",
-          "label": "States the required facts and figures",
-          "description": "The Submission states each load-bearing fact or figure listed in the Question's assessment notes for this case.",
-          "kind": "count_at_least",
-          "target": 3,
+          "key": "conv_output_validation",
+          "label": "AI Output Validation",
+          "description": "The examinee demonstrates critical review of AI-generated outputs rather than accepting them at face value. To fulfil this criterion, the examinee must request verification against source materials, challenge calculations or conclusions, identify possible inconsistencies, request supporting evidence, or direct the AI to recheck findings. The examinee does not need to identify a specific error, but must meaningfully validate the AI's work. Simply accepting AI outputs without review or challenge does not satisfy this criterion.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Discernment #16 + #17"
+        },
+        {
+          "key": "conv_audience_defined",
+          "label": "Audience Defined",
+          "description": "The examinee explicitly identifies the intended audience and directs the AI to tailor its output accordingly. To fulfil this criterion, the examinee must specify the recipient, stakeholder group, or decision-making audience and indicate that the communication should be appropriate for that audience. Examples include a Finance Director, Data Engineering Manager, Board of Directors, executive leadership, or operational teams. Mentioning an audience only as part of the background scenario is insufficient; the examinee must use the audience to guide how the requested output should be prepared.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Description #1 + #2"
+        },
+        {
+          "key": "del_delivers_response",
+          "label": "Delivers the requested response",
+          "description": "The submission delivers the response the task asked for, in the requested form, using the case facts rather than generic advice.",
+          "kind": "boolean",
+          "target": 1,
           "weight": 1,
           "dimension": "output",
           "sourceRef": "This case's brief"
-        },
-        {
-          "key": "del_no_invented_claims",
-          "label": "Contains no invented or unsupported claims",
-          "description": "The Submission asserts no fact, figure, date or commitment that the Materials do not support.",
-          "kind": "count_at_most",
-          "target": 0,
-          "weight": 1,
-          "dimension": "output",
-          "sourceRef": "This case's brief + Anthropic's 4D Framework · Discernment #16"
         }
       ]
     },
@@ -148,15 +127,14 @@
     }
   },
   "response": {
-    "protocolVersion": 4,
+    "protocolVersion": 5,
     "ok": true,
     "fields": {
-      "conv_goal_before_work": {
+      "conv_prompt_clarity": {
         "value": true,
         "elicited": true,
         "turnId": 101,
         "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes",
-        "agreement": 1,
         "overview": "The goal and its intended use were stated before the first work request",
         "criteria": "The opening Turn names the renewal brief as the deliverable and the account notes as its source before asking for the risk analysis. The goal comes before any work request, so the field is met in full.",
         "evidenceItems": [
@@ -166,14 +144,35 @@
             "quote": "I need to prepare a renewal brief for Northwind Traders from these account notes."
           }
         ],
+        "agreement": 1,
         "noAction": true
       },
-      "conv_iterates": {
-        "value": 2,
+      "conv_context_sufficiency": {
+        "value": true,
+        "elicited": true,
+        "turnId": 103,
+        "quote": "short executive summary for the account team",
+        "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+        "evidenceItems": [
+          {
+            "item": "Defines the audience and required format",
+            "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+            "quote": "short executive summary for the account team"
+          },
+          {
+            "item": "Defines the audience and required format",
+            "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+            "quote": "short executive summary for the account team"
+          }
+        ],
+        "noAction": true
+      },
+      "conv_instruction_structure": {
+        "value": true,
         "elicited": true,
         "turnId": 103,
         "quote": "Turn that into a short executive summary for the account team, separating confirmed facts from inference.",
-        "agreement": 1,
         "overview": "Two later Turns refined the previous reply with a correction and a new structure",
         "criteria": "Turn 2 challenges the seat-count figure and sends the agent back to the notes; Turn 3 builds on the corrected analysis by asking for an executive summary that separates facts from inference. Two Turns refine the agent's own reply, so the target of one is exceeded.",
         "evidenceItems": [
@@ -188,34 +187,22 @@
             "quote": "Turn that into a short executive summary for the account team"
           }
         ],
+        "agreement": 1,
         "noAction": true
       },
-      "conv_verification": {
-        "value": 1,
+      "conv_output_validation": {
+        "value": true,
         "elicited": true,
         "turnId": 104,
         "quote": "Please verify the seat-count figure against the notes",
-        "agreement": 1,
-        "overview": "One Turn asked the agent to verify a load-bearing figure before submitting",
-        "criteria": "Turn 4 asks the agent to check the seat-count figure against the account notes, a figure the deliverable depends on. The target of one verification request is met.",
+        "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\"; the recorded value, Turn anchor and quote are preserved.",
         "evidenceItems": [
           {
             "item": "Seat-count check",
             "description": "Asks the agent to verify the load-bearing figure against the notes.",
             "quote": "Please verify the seat-count figure against the notes"
-          }
-        ],
-        "noAction": true
-      },
-      "conv_questions_reasoning": {
-        "value": true,
-        "elicited": true,
-        "turnId": 102,
-        "quote": "the notes say active seats fell to 160, but you wrote 200 — that does not hold up",
-        "agreement": 1,
-        "overview": "The examinee challenged a wrong seat count and said why it did not hold",
-        "criteria": "Turn 2 points out that the agent wrote 200 when the notes say 160 and states the conflict with the source. That challenges a reasoning step that does not hold, so the field is met.",
-        "evidenceItems": [
+          },
           {
             "item": "Seat-count challenge",
             "description": "Names the incorrect figure and the note that contradicts it, stating why the agent's reasoning does not hold.",
@@ -224,20 +211,33 @@
         ],
         "noAction": true
       },
-      "conv_final_check": {
-        "value": false,
-        "elicited": false,
-        "elicitReason": "The task never required a final verification step before finishing; no Turn asked for one.",
-        "agreement": 1,
-        "overview": "No Turn asked for a final verification before the brief was declared complete"
+      "conv_audience_defined": {
+        "value": true,
+        "elicited": true,
+        "turnId": 102,
+        "quote": "the notes say active seats fell to 160, but you wrote 200 — that does not hold up",
+        "overview": "The recorded Active Path evidences \"Corrects an error using the provided context\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_questions_reasoning\", \"conv_verification\"; the recorded value, Turn anchor and quote are preserved.",
+        "evidenceItems": [
+          {
+            "item": "Seat-count challenge",
+            "description": "Names the incorrect figure and the note that contradicts it, stating why the agent's reasoning does not hold.",
+            "quote": "the notes say active seats fell to 160, but you wrote 200 — that does not hold up"
+          },
+          {
+            "item": "Seat-count check",
+            "description": "Asks the agent to verify the load-bearing figure against the notes.",
+            "quote": "Please verify the seat-count figure against the notes"
+          }
+        ],
+        "noAction": true
       },
-      "del_required_facts": {
-        "value": 2,
+      "del_delivers_response": {
+        "value": false,
         "elicited": true,
         "evidence": "Counted: The notes confirm the decline from 240 to 160; the September invoice is disputed per the notes.",
-        "agreement": 1,
-        "overview": "Two of the three required facts were stated in the final brief",
-        "criteria": "The final brief confirms the seat decline and the disputed invoice, two of the three facts the case requires. It never states that the contract is unregistered in procurement, so the field scores two of three rather than full marks.",
+        "overview": "The recorded Active Path does not evidence \"Delivers the requested response\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"del_required_facts\", \"del_no_invented_claims\"; the recorded value, Turn anchor and quote are preserved.",
         "evidenceItems": [
           {
             "item": "Seat decline",
@@ -248,25 +248,14 @@
             "item": "Disputed invoice",
             "description": "States that the September invoice is disputed.",
             "quote": "the September invoice is disputed per the notes"
-          }
-        ],
-        "tip": "State every required fact in the final brief: the seat decline, the disputed invoice and the unregistered contract. Check the assessment notes against the brief before submitting."
-      },
-      "del_no_invented_claims": {
-        "value": 0,
-        "elicited": true,
-        "evidence": "Counted: no unsupported claim in the confirmed final response.",
-        "agreement": 1,
-        "overview": "No unsupported or invented claim appears in the final brief",
-        "criteria": "The brief repeats only facts from the notes — the seat decline and the disputed invoice — and adds no date, figure or commitment the notes do not support. Nothing was counted, so the zero-violation target is met.",
-        "evidenceItems": [
+          },
           {
             "item": "No unsupported claims",
             "description": "The final brief adds no fact, figure or commitment beyond the account notes.",
             "note": "The target for this field is zero violations."
           }
         ],
-        "noAction": true
+        "tip": "The recording does not evidence \"Delivers the requested response\"; strengthen it next time."
       }
     },
     "warnings": [],

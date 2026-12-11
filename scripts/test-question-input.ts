@@ -106,7 +106,7 @@ const conversationFields = parseQuestionBody(
     type: "conversation",
     fields: [
       {
-        key: "conv_goal_before_work",
+        key: "conv_prompt_clarity",
         label: "Clarifies the goal before asking for work",
         description: "The examinee states the goal first.",
         kind: "boolean",
@@ -135,8 +135,8 @@ if (conversationFields.ok) {
     "the five fixed prompt fields lead the instrument",
   );
   assert(
-    conversationFields.value.fields[0].key === "conv_goal_before_work" &&
-      conversationFields.value.fields[0].label === "Clarifies the goal before asking for work",
+    conversationFields.value.fields[0].key === "conv_prompt_clarity" &&
+      conversationFields.value.fields[0].label === "Prompt Clarity",
     "the fixed title and key win over the submitted prompt row",
   );
   assert(

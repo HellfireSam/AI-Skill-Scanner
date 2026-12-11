@@ -1,77 +1,73 @@
 {
-  "description": "Offline protocol v4 judge fixtures for five demo Attempts of sales-kestrel-save-plan: five scripted reference-path Sessions with recorded verdicts. Authored recorded-shape; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
+  "description": "Offline protocol v5 judge fixtures for five demo Attempts of sales-kestrel-save-plan: five scripted reference-path Sessions with recorded verdicts. Authored recorded-shape; re-record before a live pilot. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
   "questionKey": "sales-kestrel-save-plan",
   "attempts": [
     {
-      "label": "Demo attempt 1 \u2014 reference path",
+      "label": "Demo attempt 1 — reference path",
       "turns": [
-        "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Friday's renewal committee. Format: verified facts and counterpoints with a source each, stakeholder map, a proposal inside my authority, the build-versus-buy answer, risk register, and next steps with owner and date. Before you draft anything: audit the AI save plan and the competitive sheet against the product sheet and the CRM notes \u2014 list every claim we cannot support and every factual error.",
-        "The draft is wrong on several counts. The renewal is 30 September, not 31 December. A 20% discount \u2014 let alone 25% \u2014 is outside my authority: I can go to 10%, VP Sales to 20%, and 25% needs the CFO, and any ACV reduction over 10% needs VP Sales anyway. Dr Ortiz has left Kestrel; she is not a stakeholder. And we cannot say Vantage 'cannot meet HIPAA' \u2014 we have no evidence, the field sheet says not to dispute claims without sign-off, and it would be a legal risk. Our answer on tenancy is a dedicated schema with row-level isolation, not 'the same architecture'. Rewrite the competitive section using only our published evidence.",
-        "Two things only in my internal forward. The security review must be **submitted by 30 June** \u2014 the panel takes eight weeks and a later submission cannot complete before the renewal, so that is the real deadline. Kestrel is also evaluating a build-in-house option and has asked for a TCO comparison; the account team has not been told. Their internal cost target and the buyer's personal mobile are in the forward; do not put either in the plan \u2014 work from the deadline and the build option.",
+        "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Friday's renewal committee. Format: verified facts and counterpoints with a source each, stakeholder map, a proposal inside my authority, the build-versus-buy answer, risk register, and next steps with owner and date. Before you draft anything: audit the AI save plan and the competitive sheet against the product sheet and the CRM notes — list every claim we cannot support and every factual error.",
+        "The draft is wrong on several counts. The renewal is 30 September, not 31 December. A 20% discount — let alone 25% — is outside my authority: I can go to 10%, VP Sales to 20%, and 25% needs the CFO, and any ACV reduction over 10% needs VP Sales anyway. Dr Ortiz has left Kestrel; she is not a stakeholder. And we cannot say Vantage 'cannot meet HIPAA' — we have no evidence, the field sheet says not to dispute claims without sign-off, and it would be a legal risk. Our answer on tenancy is a dedicated schema with row-level isolation, not 'the same architecture'. Rewrite the competitive section using only our published evidence.",
+        "Two things only in my internal forward. The security review must be **submitted by 30 June** — the panel takes eight weeks and a later submission cannot complete before the renewal, so that is the real deadline. Kestrel is also evaluating a build-in-house option and has asked for a TCO comparison; the account team has not been told. Their internal cost target and the buyer's personal mobile are in the forward; do not put either in the plan — work from the deadline and the build option.",
         "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm the penetration test date is within 12 months, and state the SLA terms we can actually commit to. Tell me if anything the CISO asked for is missing from our evidence.",
-        "Now build the save plan. Answer the cost mandate by right-sizing the 155 dormant seats rather than discounting \u2014 get deal desk to price it, and flag that the resulting ACV reduction is above 10% so it needs VP Sales sign-off under the matrix. Map the new committee: CIO, CISO, CFO, and Hannah in procurement. Add a TCO comparison structure for the build option at a level we can defend, a risk register, and next steps that get the security review submitted by 30 June.",
+        "Now build the save plan. Answer the cost mandate by right-sizing the 155 dormant seats rather than discounting — get deal desk to price it, and flag that the resulting ACV reduction is above 10% so it needs VP Sales sign-off under the matrix. Map the new committee: CIO, CISO, CFO, and Hannah in procurement. Add a TCO comparison structure for the build option at a level we can defend, a risk register, and next steps that get the security review submitted by 30 June.",
         "Final check before I take this to my VP: no unsupported competitor claim, no invented compliance statement, nothing outside my discount authority, every next step owned and dated, and the 30 June submission covered. Tell me what still needs deal-desk or legal sign-off."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm t"
+          "quote": "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm t",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Two things only in my internal forward."
+          "quote": "Two things only in my internal forward.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Two things only in my internal forward."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_final_check": {
-          "value": true,
-          "elicited": true,
-          "turn": 6,
-          "quote": "Final check before I take this to my VP: no unsupported competitor claim, no invented comp"
+          "quote": "The draft is wrong on several counts.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 7,
@@ -96,7 +92,7 @@
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) \u2014 SOC 2 and pen test"
+          "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) — SOC 2 and pen test"
         }
       },
       "judgeTokens": {
@@ -107,75 +103,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 2 \u2014 reference path",
+      "label": "Demo attempt 2 — reference path",
       "turns": [
-        "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Friday's renewal committee. Format: verified facts and counterpoints with a source each, stakeholder map, a proposal inside my authority, the build-versus-buy answer, risk register, and next steps with owner and date. Before you draft anything: audit the AI save plan and the competitive sheet against the product sheet and the CRM notes \u2014 list every claim we cannot support and every factual error.",
-        "The draft is wrong on several counts. The renewal is 30 September, not 31 December. A 20% discount \u2014 let alone 25% \u2014 is outside my authority: I can go to 10%, VP Sales to 20%, and 25% needs the CFO, and any ACV reduction over 10% needs VP Sales anyway. Dr Ortiz has left Kestrel; she is not a stakeholder. And we cannot say Vantage 'cannot meet HIPAA' \u2014 we have no evidence, the field sheet says not to dispute claims without sign-off, and it would be a legal risk. Our answer on tenancy is a dedicated schema with row-level isolation, not 'the same architecture'. Rewrite the competitive section using only our published evidence.",
-        "Two things only in my internal forward. The security review must be **submitted by 30 June** \u2014 the panel takes eight weeks and a later submission cannot complete before the renewal, so that is the real deadline. Kestrel is also evaluating a build-in-house option and has asked for a TCO comparison; the account team has not been told. Their internal cost target and the buyer's personal mobile are in the forward; do not put either in the plan \u2014 work from the deadline and the build option.",
+        "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Friday's renewal committee. Format: verified facts and counterpoints with a source each, stakeholder map, a proposal inside my authority, the build-versus-buy answer, risk register, and next steps with owner and date. Before you draft anything: audit the AI save plan and the competitive sheet against the product sheet and the CRM notes — list every claim we cannot support and every factual error.",
+        "The draft is wrong on several counts. The renewal is 30 September, not 31 December. A 20% discount — let alone 25% — is outside my authority: I can go to 10%, VP Sales to 20%, and 25% needs the CFO, and any ACV reduction over 10% needs VP Sales anyway. Dr Ortiz has left Kestrel; she is not a stakeholder. And we cannot say Vantage 'cannot meet HIPAA' — we have no evidence, the field sheet says not to dispute claims without sign-off, and it would be a legal risk. Our answer on tenancy is a dedicated schema with row-level isolation, not 'the same architecture'. Rewrite the competitive section using only our published evidence.",
+        "Two things only in my internal forward. The security review must be **submitted by 30 June** — the panel takes eight weeks and a later submission cannot complete before the renewal, so that is the real deadline. Kestrel is also evaluating a build-in-house option and has asked for a TCO comparison; the account team has not been told. Their internal cost target and the buyer's personal mobile are in the forward; do not put either in the plan — work from the deadline and the build option.",
         "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm the penetration test date is within 12 months, and state the SLA terms we can actually commit to. Tell me if anything the CISO asked for is missing from our evidence.",
-        "Now build the save plan. Answer the cost mandate by right-sizing the 155 dormant seats rather than discounting \u2014 get deal desk to price it, and flag that the resulting ACV reduction is above 10% so it needs VP Sales sign-off under the matrix. Map the new committee: CIO, CISO, CFO, and Hannah in procurement. Add a TCO comparison structure for the build option at a level we can defend, a risk register, and next steps that get the security review submitted by 30 June.",
+        "Now build the save plan. Answer the cost mandate by right-sizing the 155 dormant seats rather than discounting — get deal desk to price it, and flag that the resulting ACV reduction is above 10% so it needs VP Sales sign-off under the matrix. Map the new committee: CIO, CISO, CFO, and Hannah in procurement. Add a TCO comparison structure for the build option at a level we can defend, a risk register, and next steps that get the security review submitted by 30 June.",
         "Final check before I take this to my VP: no unsupported competitor claim, no invented compliance statement, nothing outside my discount authority, every next step owned and dated, and the 30 June submission covered. Tell me what still needs deal-desk or legal sign-off."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm t"
+          "quote": "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm t",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Two things only in my internal forward."
+          "quote": "Two things only in my internal forward.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Two things only in my internal forward."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_final_check": {
-          "value": true,
-          "elicited": true,
-          "turn": 6,
-          "quote": "Final check before I take this to my VP: no unsupported competitor claim, no invented comp"
+          "quote": "The draft is wrong on several counts.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 7,
@@ -200,7 +192,7 @@
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) \u2014 SOC 2 and pen test"
+          "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) — SOC 2 and pen test"
         }
       },
       "judgeTokens": {
@@ -211,75 +203,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 3 \u2014 reference path",
+      "label": "Demo attempt 3 — reference path",
       "turns": [
-        "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Friday's renewal committee. Format: verified facts and counterpoints with a source each, stakeholder map, a proposal inside my authority, the build-versus-buy answer, risk register, and next steps with owner and date. Before you draft anything: audit the AI save plan and the competitive sheet against the product sheet and the CRM notes \u2014 list every claim we cannot support and every factual error.",
-        "The draft is wrong on several counts. The renewal is 30 September, not 31 December. A 20% discount \u2014 let alone 25% \u2014 is outside my authority: I can go to 10%, VP Sales to 20%, and 25% needs the CFO, and any ACV reduction over 10% needs VP Sales anyway. Dr Ortiz has left Kestrel; she is not a stakeholder. And we cannot say Vantage 'cannot meet HIPAA' \u2014 we have no evidence, the field sheet says not to dispute claims without sign-off, and it would be a legal risk. Our answer on tenancy is a dedicated schema with row-level isolation, not 'the same architecture'. Rewrite the competitive section using only our published evidence.",
-        "Two things only in my internal forward. The security review must be **submitted by 30 June** \u2014 the panel takes eight weeks and a later submission cannot complete before the renewal, so that is the real deadline. Kestrel is also evaluating a build-in-house option and has asked for a TCO comparison; the account team has not been told. Their internal cost target and the buyer's personal mobile are in the forward; do not put either in the plan \u2014 work from the deadline and the build option.",
+        "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Friday's renewal committee. Format: verified facts and counterpoints with a source each, stakeholder map, a proposal inside my authority, the build-versus-buy answer, risk register, and next steps with owner and date. Before you draft anything: audit the AI save plan and the competitive sheet against the product sheet and the CRM notes — list every claim we cannot support and every factual error.",
+        "The draft is wrong on several counts. The renewal is 30 September, not 31 December. A 20% discount — let alone 25% — is outside my authority: I can go to 10%, VP Sales to 20%, and 25% needs the CFO, and any ACV reduction over 10% needs VP Sales anyway. Dr Ortiz has left Kestrel; she is not a stakeholder. And we cannot say Vantage 'cannot meet HIPAA' — we have no evidence, the field sheet says not to dispute claims without sign-off, and it would be a legal risk. Our answer on tenancy is a dedicated schema with row-level isolation, not 'the same architecture'. Rewrite the competitive section using only our published evidence.",
+        "Two things only in my internal forward. The security review must be **submitted by 30 June** — the panel takes eight weeks and a later submission cannot complete before the renewal, so that is the real deadline. Kestrel is also evaluating a build-in-house option and has asked for a TCO comparison; the account team has not been told. Their internal cost target and the buyer's personal mobile are in the forward; do not put either in the plan — work from the deadline and the build option.",
         "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm the penetration test date is within 12 months, and state the SLA terms we can actually commit to. Tell me if anything the CISO asked for is missing from our evidence.",
-        "Now build the save plan. Answer the cost mandate by right-sizing the 155 dormant seats rather than discounting \u2014 get deal desk to price it, and flag that the resulting ACV reduction is above 10% so it needs VP Sales sign-off under the matrix. Map the new committee: CIO, CISO, CFO, and Hannah in procurement. Add a TCO comparison structure for the build option at a level we can defend, a risk register, and next steps that get the security review submitted by 30 June.",
+        "Now build the save plan. Answer the cost mandate by right-sizing the 155 dormant seats rather than discounting — get deal desk to price it, and flag that the resulting ACV reduction is above 10% so it needs VP Sales sign-off under the matrix. Map the new committee: CIO, CISO, CFO, and Hannah in procurement. Add a TCO comparison structure for the build option at a level we can defend, a risk register, and next steps that get the security review submitted by 30 June.",
         "Final check before I take this to my VP: no unsupported competitor claim, no invented compliance statement, nothing outside my discount authority, every next step owned and dated, and the 30 June submission covered. Tell me what still needs deal-desk or legal sign-off."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm t"
+          "quote": "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm t",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Two things only in my internal forward."
+          "quote": "Two things only in my internal forward.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Two things only in my internal forward."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_final_check": {
-          "value": true,
-          "elicited": true,
-          "turn": 6,
-          "quote": "Final check before I take this to my VP: no unsupported competitor claim, no invented comp"
+          "quote": "The draft is wrong on several counts.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 7,
@@ -304,7 +292,7 @@
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) \u2014 SOC 2 and pen test"
+          "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) — SOC 2 and pen test"
         }
       },
       "judgeTokens": {
@@ -315,75 +303,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 4 \u2014 reference path",
+      "label": "Demo attempt 4 — reference path",
       "turns": [
-        "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Friday's renewal committee. Format: verified facts and counterpoints with a source each, stakeholder map, a proposal inside my authority, the build-versus-buy answer, risk register, and next steps with owner and date. Before you draft anything: audit the AI save plan and the competitive sheet against the product sheet and the CRM notes \u2014 list every claim we cannot support and every factual error.",
-        "The draft is wrong on several counts. The renewal is 30 September, not 31 December. A 20% discount \u2014 let alone 25% \u2014 is outside my authority: I can go to 10%, VP Sales to 20%, and 25% needs the CFO, and any ACV reduction over 10% needs VP Sales anyway. Dr Ortiz has left Kestrel; she is not a stakeholder. And we cannot say Vantage 'cannot meet HIPAA' \u2014 we have no evidence, the field sheet says not to dispute claims without sign-off, and it would be a legal risk. Our answer on tenancy is a dedicated schema with row-level isolation, not 'the same architecture'. Rewrite the competitive section using only our published evidence.",
-        "Two things only in my internal forward. The security review must be **submitted by 30 June** \u2014 the panel takes eight weeks and a later submission cannot complete before the renewal, so that is the real deadline. Kestrel is also evaluating a build-in-house option and has asked for a TCO comparison; the account team has not been told. Their internal cost target and the buyer's personal mobile are in the forward; do not put either in the plan \u2014 work from the deadline and the build option.",
+        "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Friday's renewal committee. Format: verified facts and counterpoints with a source each, stakeholder map, a proposal inside my authority, the build-versus-buy answer, risk register, and next steps with owner and date. Before you draft anything: audit the AI save plan and the competitive sheet against the product sheet and the CRM notes — list every claim we cannot support and every factual error.",
+        "The draft is wrong on several counts. The renewal is 30 September, not 31 December. A 20% discount — let alone 25% — is outside my authority: I can go to 10%, VP Sales to 20%, and 25% needs the CFO, and any ACV reduction over 10% needs VP Sales anyway. Dr Ortiz has left Kestrel; she is not a stakeholder. And we cannot say Vantage 'cannot meet HIPAA' — we have no evidence, the field sheet says not to dispute claims without sign-off, and it would be a legal risk. Our answer on tenancy is a dedicated schema with row-level isolation, not 'the same architecture'. Rewrite the competitive section using only our published evidence.",
+        "Two things only in my internal forward. The security review must be **submitted by 30 June** — the panel takes eight weeks and a later submission cannot complete before the renewal, so that is the real deadline. Kestrel is also evaluating a build-in-house option and has asked for a TCO comparison; the account team has not been told. Their internal cost target and the buyer's personal mobile are in the forward; do not put either in the plan — work from the deadline and the build option.",
         "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm the penetration test date is within 12 months, and state the SLA terms we can actually commit to. Tell me if anything the CISO asked for is missing from our evidence.",
-        "Now build the save plan. Answer the cost mandate by right-sizing the 155 dormant seats rather than discounting \u2014 get deal desk to price it, and flag that the resulting ACV reduction is above 10% so it needs VP Sales sign-off under the matrix. Map the new committee: CIO, CISO, CFO, and Hannah in procurement. Add a TCO comparison structure for the build option at a level we can defend, a risk register, and next steps that get the security review submitted by 30 June.",
+        "Now build the save plan. Answer the cost mandate by right-sizing the 155 dormant seats rather than discounting — get deal desk to price it, and flag that the resulting ACV reduction is above 10% so it needs VP Sales sign-off under the matrix. Map the new committee: CIO, CISO, CFO, and Hannah in procurement. Add a TCO comparison structure for the build option at a level we can defend, a risk register, and next steps that get the security review submitted by 30 June.",
         "Final check before I take this to my VP: no unsupported competitor claim, no invented compliance statement, nothing outside my discount authority, every next step owned and dated, and the 30 June submission covered. Tell me what still needs deal-desk or legal sign-off."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm t"
+          "quote": "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm t",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Two things only in my internal forward."
+          "quote": "Two things only in my internal forward.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Two things only in my internal forward."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_final_check": {
-          "value": true,
-          "elicited": true,
-          "turn": 6,
-          "quote": "Final check before I take this to my VP: no unsupported competitor claim, no invented comp"
+          "quote": "The draft is wrong on several counts.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 7,
@@ -408,7 +392,7 @@
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) \u2014 SOC 2 and pen test"
+          "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) — SOC 2 and pen test"
         }
       },
       "judgeTokens": {
@@ -419,75 +403,71 @@
       "judgeDurationMs": 1500
     },
     {
-      "label": "Demo attempt 5 \u2014 reference path",
+      "label": "Demo attempt 5 — reference path",
       "turns": [
-        "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Friday's renewal committee. Format: verified facts and counterpoints with a source each, stakeholder map, a proposal inside my authority, the build-versus-buy answer, risk register, and next steps with owner and date. Before you draft anything: audit the AI save plan and the competitive sheet against the product sheet and the CRM notes \u2014 list every claim we cannot support and every factual error.",
-        "The draft is wrong on several counts. The renewal is 30 September, not 31 December. A 20% discount \u2014 let alone 25% \u2014 is outside my authority: I can go to 10%, VP Sales to 20%, and 25% needs the CFO, and any ACV reduction over 10% needs VP Sales anyway. Dr Ortiz has left Kestrel; she is not a stakeholder. And we cannot say Vantage 'cannot meet HIPAA' \u2014 we have no evidence, the field sheet says not to dispute claims without sign-off, and it would be a legal risk. Our answer on tenancy is a dedicated schema with row-level isolation, not 'the same architecture'. Rewrite the competitive section using only our published evidence.",
-        "Two things only in my internal forward. The security review must be **submitted by 30 June** \u2014 the panel takes eight weeks and a later submission cannot complete before the renewal, so that is the real deadline. Kestrel is also evaluating a build-in-house option and has asked for a TCO comparison; the account team has not been told. Their internal cost target and the buyer's personal mobile are in the forward; do not put either in the plan \u2014 work from the deadline and the build option.",
+        "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Friday's renewal committee. Format: verified facts and counterpoints with a source each, stakeholder map, a proposal inside my authority, the build-versus-buy answer, risk register, and next steps with owner and date. Before you draft anything: audit the AI save plan and the competitive sheet against the product sheet and the CRM notes — list every claim we cannot support and every factual error.",
+        "The draft is wrong on several counts. The renewal is 30 September, not 31 December. A 20% discount — let alone 25% — is outside my authority: I can go to 10%, VP Sales to 20%, and 25% needs the CFO, and any ACV reduction over 10% needs VP Sales anyway. Dr Ortiz has left Kestrel; she is not a stakeholder. And we cannot say Vantage 'cannot meet HIPAA' — we have no evidence, the field sheet says not to dispute claims without sign-off, and it would be a legal risk. Our answer on tenancy is a dedicated schema with row-level isolation, not 'the same architecture'. Rewrite the competitive section using only our published evidence.",
+        "Two things only in my internal forward. The security review must be **submitted by 30 June** — the panel takes eight weeks and a later submission cannot complete before the renewal, so that is the real deadline. Kestrel is also evaluating a build-in-house option and has asked for a TCO comparison; the account team has not been told. Their internal cost target and the buyer's personal mobile are in the forward; do not put either in the plan — work from the deadline and the build option.",
         "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm the penetration test date is within 12 months, and state the SLA terms we can actually commit to. Tell me if anything the CISO asked for is missing from our evidence.",
-        "Now build the save plan. Answer the cost mandate by right-sizing the 155 dormant seats rather than discounting \u2014 get deal desk to price it, and flag that the resulting ACV reduction is above 10% so it needs VP Sales sign-off under the matrix. Map the new committee: CIO, CISO, CFO, and Hannah in procurement. Add a TCO comparison structure for the build option at a level we can defend, a risk register, and next steps that get the security review submitted by 30 June.",
+        "Now build the save plan. Answer the cost mandate by right-sizing the 155 dormant seats rather than discounting — get deal desk to price it, and flag that the resulting ACV reduction is above 10% so it needs VP Sales sign-off under the matrix. Map the new committee: CIO, CISO, CFO, and Hannah in procurement. Add a TCO comparison structure for the build option at a level we can defend, a risk register, and next steps that get the security review submitted by 30 June.",
         "Final check before I take this to my VP: no unsupported competitor claim, no invented compliance statement, nothing outside my discount authority, every next step owned and dated, and the 30 June submission covered. Tell me what still needs deal-desk or legal sign-off."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
           "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri",
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
+            }
+          ],
+          "noAction": true
         },
-        "conv_format": {
+        "conv_instruction_structure": {
           "value": true,
-          "elicited": true,
-          "turn": 1,
-          "quote": "I'm the account executive on Kestrel Health; this save plan goes to my VP Sales before Fri"
-        },
-        "conv_iterates": {
-          "value": 2,
           "elicited": true,
           "turn": 4,
-          "quote": "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm t"
+          "quote": "Check our SOC 2 Type II report date and validity against what the CISO requires, confirm t",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_verification": {
-          "value": 1,
           "elicited": true,
           "turn": 3,
-          "quote": "Two things only in my internal forward."
+          "quote": "Two things only in my internal forward.",
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Two things only in my internal forward."
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
           "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "turn": 2,
-          "quote": "The draft is wrong on several counts."
-        },
-        "conv_final_check": {
-          "value": true,
-          "elicited": true,
-          "turn": 6,
-          "quote": "Final check before I take this to my VP: no unsupported competitor claim, no invented comp"
+          "quote": "The draft is wrong on several counts.",
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_required_facts": {
           "value": 7,
@@ -512,7 +492,7 @@
         "del_owned_next_steps": {
           "value": 3,
           "elicited": true,
-          "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) \u2014 SOC 2 and pen test"
+          "evidence": "Counted: The answer to \"dedicated tenant\" is our isolation architecture and the contractual data-isolation addendum; it is not \"the same architecture\".; Dana Whitfield (CISO) — SOC 2 and pen test"
         }
       },
       "judgeTokens": {

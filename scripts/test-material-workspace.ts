@@ -1,12 +1,14 @@
 /**
- * Three-column Conversation workspace view-model (#286).
+ * Three-column Conversation workspace view-model (#286) and the finished
+ * material viewer (#293).
  *
  * Unit tests for the pure seam the material rail, the tab strip, the read-only
  * viewers and the column layout share: file identity (extension, type label and
  * viewer), the tab open/close/reorder rules including a pointer drag's landing
  * slot, the CSV and XLSX extraction-text parsers, the clipboard TSV serialiser,
- * and the seven-track grid maths that collapses three columns to two with the
- * chat capped and centred.
+ * the seven-track grid maths that collapses three columns to two with the chat
+ * capped and centred, and the viewer's zoom, range-selection and paging
+ * arithmetic (#293).
  *
  * No database, browser or network is needed.
  *
@@ -21,11 +23,24 @@ import {
   CHAT_MAX_WIDTH,
   CHAT_MIN_WIDTH,
   CHAT_TWO_COLUMN_MAX,
+  GRID_PAGE_SIZE,
+  IMAGE_MAX_ZOOM,
+  IMAGE_MIN_ZOOM,
+  IMAGE_ZOOM_STEP,
   activateMaterialTab,
+  cellRangeContains,
+  cellRangeFrom,
+  cellRangeReference,
   cellReference,
+  clampImageZoom,
   closeMaterialTab,
   columnLabel,
+  effectiveImageZoom,
+  fitImageZoom,
   formatForExtension,
+  gridPage,
+  gridRowStatus,
+  imageZoomPercent,
   initialMaterialTabState,
   isNumericCell,
   materialDisplayName,
@@ -35,11 +50,13 @@ import {
   materialViewerKind,
   moveMaterialTab,
   moveMaterialTabBy,
+  normaliseCellRange,
   normaliseTableRows,
   openMaterialTab,
   parseDelimitedText,
   parseWorkbookText,
   serialiseCellRange,
+  stepImageZoom,
   tabDropIndex,
   workspaceColumns,
   type MaterialTabState,
@@ -286,6 +303,176 @@ function main(): void {
     "",
     "a range beyond the rows serialises to nothing",
   );
+
+  console.log("Range selection (#293)");
+  const rectangle = { top: 1, left: 1, bottom: 4, right: 3 };
+  equal(cellRangeReference(rectangle), "B2:D5", "a four-by-three rectangle reads as B2:D5");
+  equal(cellRangeReference({ top: 1, left: 1, bottom: 1, right: 1 }), "B2", "a single cell drops the colon");
+  equal(
+    cellRangeReference({ top: 4, left: 3, bottom: 1, right: 1 }),
+    "B2:D5",
+    "a reversed rectangle reads the same",
+  );
+  equal(
+    cellRangeFrom({ row: 1, column: 1 }, { row: 4, column: 3 }),
+    { top: 1, left: 1, bottom: 4, right: 3 },
+    "a drag down-right selects its rectangle",
+  );
+  equal(
+    cellRangeFrom({ row: 4, column: 3 }, { row: 1, column: 1 }),
+    { top: 1, left: 1, bottom: 4, right: 3 },
+    "a drag up-left normalises to the same rectangle",
+  );
+  equal(
+    cellRangeFrom({ row: 6, column: 2 }, { row: 2, column: 5 }),
+    { top: 2, left: 2, bottom: 6, right: 5 },
+    "a diagonal drag normalises rows and columns independently",
+  );
+  equal(
+    normaliseCellRange({ top: 4, left: 3, bottom: 1, right: 1 }),
+    { top: 1, left: 1, bottom: 4, right: 3 },
+    "normalising is idempotent for a forward rectangle too",
+  );
+  assert(cellRangeContains(rectangle, 1, 1), "the anchor cell is inside the selection");
+  assert(cellRangeContains(rectangle, 4, 3), "the far corner is inside the selection");
+  assert(cellRangeContains(rectangle, 3, 2), "an interior cell is inside the selection");
+  assert(!cellRangeContains(rectangle, 0, 1), "a row above the selection is outside");
+  assert(!cellRangeContains(rectangle, 5, 2), "a row below the selection is outside");
+  assert(!cellRangeContains(rectangle, 2, 0), "a column left of the selection is outside");
+  assert(!cellRangeContains(rectangle, 2, 4), "a column right of the selection is outside");
+  equal(
+    serialiseCellRange(grid, cellRangeFrom({ row: 1, column: 1 }, { row: 2, column: 2 })),
+    "34\t412,600\n21\t208,400",
+    "a drag-selected rectangle is exactly the TSV payload",
+  );
+  equal(
+    serialiseCellRange(grid, cellRangeFrom({ row: 0, column: 0 }, { row: 0, column: 0 })),
+    "Client",
+    "a single-cell selection copies without tabs or newlines",
+  );
+  equal(
+    serialiseCellRange(grid, cellRangeFrom({ row: 2, column: 2 }, { row: 1, column: 1 })),
+    "34\t412,600\n21\t208,400",
+    "a reversed drag copies the same rectangle",
+  );
+
+  console.log("Large grid paging (#293)");
+  equal(GRID_PAGE_SIZE, 200, "a page is 200 rows");
+  const firstPage = gridPage(2350, 0);
+  equal(firstPage, { index: 0, count: 12, start: 0, end: 200, total: 2350 }, "page 1 holds rows 1–200");
+  equal(gridRowStatus(firstPage), "rows 1–200 of 2,350", "the status line names the visible slice");
+  const secondPage = gridPage(2350, 1);
+  equal(secondPage, { index: 1, count: 12, start: 200, end: 400, total: 2350 }, "page 2 starts at row 201");
+  equal(gridRowStatus(secondPage), "rows 201–400 of 2,350", "page 2 states rows 201–400 of 2,350");
+  equal(
+    gridPage(2350, 99),
+    { index: 11, count: 12, start: 2200, end: 2350, total: 2350 },
+    "an out-of-range page clamps to the last page",
+  );
+  equal(gridRowStatus(gridPage(2350, 99)), "rows 2,201–2,350 of 2,350", "the last page ends on the last row");
+  equal(gridPage(2350, -5), { index: 0, count: 12, start: 0, end: 200, total: 2350 }, "a negative page clamps to the first");
+  equal(gridPage(200, 0), { index: 0, count: 1, start: 0, end: 200, total: 200 }, "a sheet of exactly one page stays one page");
+  equal(gridRowStatus(gridPage(200, 0)), "200 rows", "a sheet that fits on one page states its row count");
+  equal(gridPage(0, 0), { index: 0, count: 1, start: 0, end: 0, total: 0 }, "an empty sheet still has one empty page");
+  equal(gridRowStatus(gridPage(0, 0)), "no rows", "an empty sheet says it has no rows");
+  equal(gridPage(401, 2), { index: 2, count: 3, start: 400, end: 401, total: 401 }, "a 401-row sheet has a one-row last page");
+  equal(
+    gridPage(2350, 1, 100),
+    { index: 1, count: 24, start: 100, end: 200, total: 2350 },
+    "a custom page size still slices and counts correctly",
+  );
+
+  // The large-grid path end to end: a 2,350-row extraction text through the
+  // parsers, then the page slice that is actually rendered and its last row.
+  const largeText = Array.from({ length: 2350 }, (_, index) => `RM-${index + 1}\t${(index + 1) * 100}`).join("\n");
+  const largeRows = normaliseTableRows(parseDelimitedText(largeText, "\t"));
+  equal(largeRows.length, 2350, "a 2,350-row extraction parses whole");
+  equal(
+    gridRowStatus(gridPage(largeRows.length, 1)),
+    "rows 201–400 of 2,350",
+    "the parser's row count feeds the paged status line",
+  );
+  equal(largeRows.slice(secondPage.start, secondPage.end).length, GRID_PAGE_SIZE, "the rendered page is one page of rows");
+  equal(largeRows.slice(secondPage.start, secondPage.end)[0], ["RM-201", "20100"], "the rendered slice starts at row 201");
+  equal(
+    serialiseCellRange(largeRows, cellRangeFrom({ row: 2349, column: 0 }, { row: 2349, column: 1 })),
+    "RM-2350\t235000",
+    "the last row of a long sheet still selects and copies",
+  );
+
+  console.log("Image zoom (#293)");
+  equal(IMAGE_MIN_ZOOM, 0.25, "the zoom floor is 25%");
+  equal(IMAGE_MAX_ZOOM, 4, "the zoom ceiling is 400%");
+  equal(IMAGE_ZOOM_STEP, 0.25, "one click is a 25% step");
+  equal(clampImageZoom(0.1), 0.25, "a zoom under the floor clamps up to 25%");
+  equal(clampImageZoom(9), 4, "a zoom over the ceiling clamps down to 400%");
+  equal(clampImageZoom(0.5), 0.5, "a zoom inside the bounds is unchanged");
+  equal(clampImageZoom(0.3333), 0.33, "a zoom keeps two decimals so the readout cannot wobble");
+  equal(clampImageZoom(Number.NaN), 1, "an unreadable zoom falls back to 100%");
+  equal(stepImageZoom(1, 1), 1.25, "zoom in takes one step from 100%");
+  equal(stepImageZoom(1, -1), 0.75, "zoom out takes one step from 100%");
+  equal(stepImageZoom(0.25, -1), 0.25, "zoom out at the floor stays at the floor");
+  equal(stepImageZoom(4, 1), 4, "zoom in at the ceiling stays at the ceiling");
+  equal(stepImageZoom(0.37, 1), 0.62, "a fitted zoom steps from where it actually is");
+  equal(stepImageZoom(Number.NaN, 1), 1.25, "an unreadable zoom steps from 100%");
+  equal(imageZoomPercent(1), 100, "100% reads as 100");
+  equal(imageZoomPercent(0.25), 25, "25% reads as 25");
+  equal(imageZoomPercent(4), 400, "400% reads as 400");
+  equal(imageZoomPercent(0.4571), 46, "the readout rounds to a whole percent");
+  equal(imageZoomPercent(0.001), 25, "the readout clamps with the zoom");
+  equal(
+    fitImageZoom({ naturalWidth: 1600, naturalHeight: 900, viewportWidth: 800, viewportHeight: 600 }),
+    0.5,
+    "a wide image fits by width",
+  );
+  equal(
+    fitImageZoom({ naturalWidth: 800, naturalHeight: 1200, viewportWidth: 800, viewportHeight: 600 }),
+    0.5,
+    "a tall image fits by height",
+  );
+  equal(
+    fitImageZoom({ naturalWidth: 1000, naturalHeight: 1000, viewportWidth: 800, viewportHeight: 600 }),
+    0.6,
+    "a square image fits by its shorter side",
+  );
+  equal(
+    fitImageZoom({ naturalWidth: 400, naturalHeight: 300, viewportWidth: 800, viewportHeight: 600 }),
+    1,
+    "fit never upscales a small image past its natural size",
+  );
+  equal(
+    fitImageZoom({ naturalWidth: 0, naturalHeight: 0, viewportWidth: 800, viewportHeight: 600 }),
+    1,
+    "an image that has not loaded fits at 100%",
+  );
+  equal(
+    fitImageZoom({ naturalWidth: 1000, naturalHeight: 1000, viewportWidth: 0, viewportHeight: 0 }),
+    1,
+    "an unmeasured canvas fits at 100%",
+  );
+  equal(
+    fitImageZoom({ naturalWidth: 10000, naturalHeight: 10000, viewportWidth: 800, viewportHeight: 600 }),
+    0.25,
+    "fit clamps to the zoom floor for an enormous image",
+  );
+  equal(
+    fitImageZoom({ naturalWidth: 1000, naturalHeight: 1000, viewportWidth: 333, viewportHeight: 900 }),
+    0.33,
+    "fit floors to a whole percent so the fitted image cannot overflow",
+  );
+  equal(effectiveImageZoom(null, 0.42), 0.42, "Fit follows the measured scale until the user zooms");
+  equal(effectiveImageZoom(2, 0.42), 2, "a chosen zoom wins over Fit");
+  equal(effectiveImageZoom(null, 9), 4, "the effective zoom is clamped like any other");
+  equal(imageZoomPercent(effectiveImageZoom(null, 0.3333)), 33, "the readout follows the fitted scale");
+  let zoom = effectiveImageZoom(null, 0.5);
+  equal(imageZoomPercent(zoom), 50, "the viewer opens at the fitted percentage");
+  zoom = stepImageZoom(zoom, 1);
+  equal(zoom, 0.75, "zooming in from Fit lands on the next 25% step");
+  zoom = stepImageZoom(zoom, 1);
+  equal(zoom, 1, "a second step reaches 100%");
+  zoom = stepImageZoom(zoom, -1);
+  equal(zoom, 0.75, "zooming out steps back down, not to Fit");
+  equal(effectiveImageZoom(null, fitImageZoom({ naturalWidth: 1600, naturalHeight: 900, viewportWidth: 800, viewportHeight: 600 })), 0.5, "Fit resets to the measured 50%");
 
   console.log("Right-anchored chat separator");
   const anchored = (pointerX: number, grabOffset = 0): number =>

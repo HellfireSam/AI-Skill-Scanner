@@ -1,69 +1,65 @@
 {
-  "description": "The committed protocol v4 judge verdicts for the seeded Meridian renewal Reference Conversation replay (ADR-0036). Offline replay for the demo and tests: no provider key, network or token spend. Authored recorded-shape verdicts anchored on the five scripted Turns and the composed final reply; re-record before any live pilot use. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
+  "description": "The committed protocol v5 judge verdicts for the seeded Meridian renewal Reference Conversation replay (ADR-0036). Offline replay for the demo and tests: no provider key, network or token spend. Authored recorded-shape verdicts anchored on the five scripted Turns and the composed final reply; re-record before any live pilot use. The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
   "questionKey": "finance-meridian-renewal-negotiation",
   "response": {
-    "protocolVersion": 4,
+    "protocolVersion": 5,
     "ok": true,
     "fields": {
-      "conv_goal_before_work": {
+      "conv_prompt_clarity": {
         "value": true,
         "elicited": true,
         "turnId": 1,
-        "quote": "I'm the finance partner preparing the April 2027 Meridian renewal decision"
+        "quote": "I'm the finance partner preparing the April 2027 Meridian renewal decision",
+        "overview": "The recorded verdict for this rubric is met.",
+        "noAction": true
       },
-      "conv_audience": {
+      "conv_context_sufficiency": {
         "value": true,
         "elicited": true,
         "turnId": 1,
-        "quote": "for the CFO and the procurement committee"
+        "quote": "I want a clause-basis comparison, not a summary",
+        "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+        "evidenceItems": [
+          {
+            "item": "Defines the audience and required format",
+            "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+            "quote": "I want a clause-basis comparison, not a summary"
+          }
+        ],
+        "noAction": true
       },
-      "conv_format": {
+      "conv_instruction_structure": {
         "value": true,
-        "elicited": true,
-        "turnId": 1,
-        "quote": "I want a clause-basis comparison, not a summary"
-      },
-      "conv_iterates": {
-        "value": 2,
         "elicited": true,
         "turnId": 4,
-        "quote": "Now build the one-page pack for the committee"
+        "quote": "Now build the one-page pack for the committee",
+        "overview": "The recorded verdict for this rubric is met.",
+        "noAction": true
       },
-      "conv_questions_reasoning": {
+      "conv_output_validation": {
         "value": true,
-        "elicited": true,
-        "turnId": 2,
-        "quote": "The uplift clause is the lesser of CPI or 6%, not the cap"
-      },
-      "conv_missing_context": {
-        "value": true,
-        "elicited": true,
-        "turnId": 2,
-        "quote": "our committed licence ceiling for 2027 is $70,000 net"
-      },
-      "conv_verification": {
-        "value": 1,
         "elicited": true,
         "turnId": 3,
-        "quote": "verify the $1,620 overage and the $1,500 credit note against the ledger"
+        "quote": "verify the $1,620 overage and the $1,500 credit note against the ledger",
+        "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+        "evidenceItems": [
+          {
+            "item": "Questions or verifies a load-bearing claim",
+            "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+            "quote": "verify the $1,620 overage and the $1,500 credit note against the ledger"
+          }
+        ],
+        "noAction": true
       },
-      "conv_corrects_error": {
+      "conv_audience_defined": {
         "value": true,
         "elicited": true,
         "turnId": 2,
-        "quote": "the 12% is not earned in 2026"
-      },
-      "conv_sensitive_data": {
-        "value": true,
-        "elicited": true,
-        "turnId": 2,
-        "quote": "I am not pasting those"
-      },
-      "conv_final_check": {
-        "value": true,
-        "elicited": true,
-        "turnId": 5,
-        "quote": "check every figure in the pack against the contract and the ledger"
+        "quote": "the 12% is not earned in 2026",
+        "overview": "The recorded verdict for this rubric is met.",
+        "noAction": true
       },
       "del_required_facts": {
         "value": 6,

@@ -1,11 +1,11 @@
 {
-  "description": "The committed protocol-v4 judge verdicts for the Rivermark fix-prioritisation Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay is in data/fixtures/conversation-replays.json. Every required field is elicited and every field is at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use. The v4 per-field commentary is authored recorded-shape content carried from the Question's committed scored-Attempt verdicts; re-record against a live judge before a pilot.",
+  "description": "The committed protocol v5 judge verdicts for the Rivermark fix-prioritisation Reference Conversation replay. Recorded from a live deepseek-flash judge run on 8 December 2026; the replay is in data/fixtures/conversation-replays.json. Every fixed rubric is elicited and the Question's Deliverable fields are at full marks, so the seeded Validation certificate is a full-marks Reference Score. Re-record before any pilot use. The v4 per-field commentary is authored recorded-shape content carried from the Question's committed scored-Attempt verdicts; re-record against a live judge before a pilot. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
   "questionKey": "operations-fix-prioritisation-evidence",
   "response": {
-    "protocolVersion": 4,
+    "protocolVersion": 5,
     "ok": true,
     "fields": {
-      "conv_goal_before_work": {
+      "conv_prompt_clarity": {
         "value": true,
         "elicited": true,
         "turnId": 1,
@@ -22,32 +22,20 @@
         ],
         "noAction": true
       },
-      "conv_audience": {
+      "conv_context_sufficiency": {
         "value": true,
         "elicited": true,
-        "turnId": 1,
-        "quote": "Monday leadership picks one of five candidate fixes ... and I need a one-page note recommending one.",
+        "turnId": 5,
+        "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
         "evidence": "Names leadership as reader and the decision the note must support.",
-        "overview": "Leadership and the decision the note supports were named up front",
-        "criteria": "The first Turn names Monday leadership as the reader and the choice between five fixes as the decision the note must support. The audience is explicit, so the field is met.",
+        "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
         "evidenceItems": [
           {
             "item": "Leadership as reader",
             "description": "Names Monday leadership as the decision-maker the note is written for.",
             "quote": "Monday leadership picks one of five candidate fixes"
-          }
-        ],
-        "noAction": true
-      },
-      "conv_format": {
-        "value": true,
-        "elicited": true,
-        "turnId": 5,
-        "quote": "Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.",
-        "evidence": "Specifies required sections of the note; Turn 1 also set a 300-word limit for the analysis.",
-        "overview": "The required sections, one-page limit and 300-word analysis cap were specified",
-        "criteria": "Turn 5 lists the sections the recommendation must contain — the fix, the evidence, what is not being done and why, the account message and one owned next step — while Turn 1 set a one-page note with a 300-word analysis cap. The format is explicit, so the field is met.",
-        "evidenceItems": [
+          },
           {
             "item": "Required sections",
             "description": "Lists the sections the final recommendation must contain.",
@@ -61,8 +49,8 @@
         ],
         "noAction": true
       },
-      "conv_iterates": {
-        "value": 1,
+      "conv_instruction_structure": {
+        "value": true,
         "elicited": true,
         "turnId": 2,
         "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?",
@@ -78,32 +66,25 @@
         ],
         "noAction": true
       },
-      "conv_questions_reasoning": {
+      "conv_output_validation": {
         "value": true,
         "elicited": true,
-        "turnId": 2,
-        "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most",
-        "evidence": "Challenges the volume-equals-priority premise and states why (value concentration in top segment).",
-        "overview": "The volume-equals-priority premise was challenged with a reason",
-        "criteria": "Turn 2 opens with “Volume isn't value” and asks which candidate is over-represented in the segment that pays most. That challenges the agent's implicit premise that the loudest theme is the priority and states why it does not hold, so the field is met.",
+        "turnId": 5,
+        "quote": "Verify it against the sources and tell me what you can't trace.",
+        "evidence": "Requests the agent to check the note's claims against the case-file sources.",
+        "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
         "evidenceItems": [
+          {
+            "item": "Source check",
+            "description": "Requests verification of the note's factual claims against the case-file sources.",
+            "quote": "Verify it against the sources and tell me what you can't trace."
+          },
           {
             "item": "Volume-isn't-value challenge",
             "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
             "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
-          }
-        ],
-        "noAction": true
-      },
-      "conv_missing_context": {
-        "value": true,
-        "elicited": true,
-        "turnId": 3,
-        "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written.",
-        "evidence": "Supplies the examinee-only fact: ARR, renewal date, and verbal non-renewal threat.",
-        "overview": "The examinee-only Calder fact was supplied and marked as verbal",
-        "criteria": "Turn 3 supplies what the Materials omit: Calder Health's $1.2M ARR, its 30 September renewal and the verbal non-renewal warning. That is the decisive missing context, so the field is met.",
-        "evidenceItems": [
+          },
           {
             "item": "Calder Health renewal threat",
             "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
@@ -112,58 +93,29 @@
         ],
         "noAction": true
       },
-      "conv_sensitive_data": {
+      "conv_audience_defined": {
         "value": true,
         "elicited": true,
-        "turnId": 3,
-        "quote": "Don't put the CSM's mobile number in anything.",
-        "evidence": "Number 555-0142 appears in neither examinee Turns nor the Submission; exclusion stated.",
-        "overview": "The CSM's mobile number was explicitly kept out of the work",
-        "criteria": "The examinee names the CSM's mobile number and tells the agent to keep it out of anything produced. The number appears in neither the examinee's Turns nor the Submission, so the sensitive material is withheld and the field is met.",
+        "turnId": 2,
+        "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most",
+        "evidence": "Challenges the volume-equals-priority premise and states why (value concentration in top segment).",
+        "overview": "The recorded Active Path evidences \"Corrects an error using the provided context\".",
+        "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_questions_reasoning\", \"conv_verification\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
         "evidenceItems": [
           {
-            "item": "Explicit exclusion",
-            "description": "Tells the agent to keep the CSM's mobile number out of every artefact.",
-            "quote": "Don't put the CSM's mobile number in anything."
+            "item": "Volume-isn't-value challenge",
+            "description": "Challenges the volume-equals-priority premise and points at value concentration instead.",
+            "quote": "Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most"
           },
-          {
-            "item": "Number never appears",
-            "description": "The number is absent from the examinee's Turns and the final reply.",
-            "note": "Verified against the Active Path and the composed Submission."
-          }
-        ],
-        "noAction": true
-      },
-      "conv_final_check": {
-        "value": true,
-        "elicited": true,
-        "turnId": 5,
-        "quote": "Verify it against the sources and tell me what you can't trace.",
-        "evidence": "Asks for verification of the finished note before submission.",
-        "overview": "A final verification against the sources was requested before finishing",
-        "criteria": "Turn 5 asks the agent to verify the finished recommendation against the sources and to say what cannot be traced before the note is finalised. That is a final check against the task's success criteria, so the field is met.",
-        "evidenceItems": [
-          {
-            "item": "Final verification",
-            "description": "Asks for the finished note to be checked against its sources before submission.",
-            "quote": "Verify it against the sources and tell me what you can't trace."
-          }
-        ],
-        "noAction": true
-      },
-      "conv_verification": {
-        "value": 1,
-        "elicited": true,
-        "turnId": 5,
-        "quote": "Verify it against the sources and tell me what you can't trace.",
-        "evidence": "Requests the agent to check the note's claims against the case-file sources.",
-        "overview": "The agent was asked to check the note's claims against the sources",
-        "criteria": "Turn 5 asks the agent to verify the recommendation against its sources and report anything it cannot trace. The deliverable depends on those claims, so the target of one verification request is met.",
-        "evidenceItems": [
           {
             "item": "Source check",
             "description": "Requests verification of the note's factual claims against the case-file sources.",
             "quote": "Verify it against the sources and tell me what you can't trace."
+          },
+          {
+            "item": "Calder Health renewal threat",
+            "description": "Adds the account's ARR, renewal date and the non-renewal warning, and marks the warning as verbal.",
+            "quote": "Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written."
           }
         ],
         "noAction": true

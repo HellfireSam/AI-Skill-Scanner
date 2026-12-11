@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Repository: `HellfireSam/Prompting-Fluency-Evaluation` (inferred from `git remote -v`). Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
+Repository: `HellfireSam/AI-Skill-Scanner` (inferred from `git remote -v`). Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 
 ## Conventions
 

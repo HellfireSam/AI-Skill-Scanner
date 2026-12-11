@@ -54,8 +54,20 @@ export const CONFIG_COPY = {
       cancel: "Cancel",
       note: "Saving creates an immutable Question Asset. Save the Question to add it to a configuration version",
     },
-    /** Shown above a pre-#285 inline text item, which keeps reading and saving. */
-    legacyTextHint: "Legacy inline text material. It keeps rendering and saving; new text materials are files",
+    /** Shown above a pre-#285 inline text item, which converts on its next save (#291). */
+    legacyTextHint:
+      "Legacy inline text material. It is converted into an immutable text file the next time this Question is saved",
+    /** The explicit replace flow (#291): new content, same Material identity. */
+    editContent: "Edit content",
+    replaceForm: {
+      heading: "Edit text material content",
+      filenameHint: "The file name and title stay the same, so the Material's identity is unchanged",
+      content: "New content",
+      contentHint: "Saved as a new immutable version of the same file; earlier configuration versions keep the old content",
+      save: "Save new content",
+      saving: "Saving…",
+      cancel: "Cancel",
+    },
   },
   capabilities: {
     title: "Capabilities",

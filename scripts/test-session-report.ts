@@ -27,7 +27,9 @@
  * Run with: npm run test:session-report
  */
 
-import { closeDb } from "../src/lib/db/client";
+import { closeDb, getDb } from "../src/lib/db/client";
+import { attempts } from "../src/lib/db/schema";
+import { eq } from "drizzle-orm";
 import { closeQueueClient } from "../src/lib/queue/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import {
@@ -217,8 +219,8 @@ async function main(): Promise<void> {
   );
   const scoredPromptFields = scoredConversationReport.result?.promptFieldResults ?? [];
   const scoredOutputFields = scoredConversationReport.result?.fieldResults ?? [];
-  equal(scoredPromptFields.length, 8, "the stored prompt evidence covers the instrument's prompt fields");
-  equal(scoredOutputFields.length, 5, "the stored output evidence covers the instrument's output fields");
+  equal(scoredPromptFields.length, 5, "the stored prompt evidence covers the fixed five Conversation rubrics");
+  equal(scoredOutputFields.length, 1, "the stored output evidence covers the legacy Question's authored Deliverable row");
   assert(
     scoredPromptFields.some((field) => field.turnId !== undefined && (field.quote ?? "").length > 0),
     "a positive prompt field keeps its Active-Path Turn anchor and verbatim quote",
@@ -242,25 +244,47 @@ async function main(): Promise<void> {
   equal(
     scoredConversationReport.result?.judge?.protocolVersion,
     CONVERSATION_JUDGE_PROTOCOL_VERSION,
-    "the stored result records the protocol v4 judge identity",
+    "the stored result records the protocol v5 judge identity",
   );
   assert(
     typeof scoredConversationReport.result?.judge?.modelId === "string" &&
       (scoredConversationReport.result?.judge?.modelId.length ?? 0) > 0,
     "the stored result records which judge Model scored the Attempt",
   );
-  // #176: a stored result recorded before protocol v4 keeps the evidence it
-  // stored; the read model invents no overview, criteria, items or tips.
+  // #176/#287: the report reads the stored Commentary verbatim and invents none.
+  // Compare the read model with the frozen result row rather than assuming every
+  // regenerated fixture field carries commentary.
+  const storedAttemptRows = scoredConversationRow.attemptId === null
+    ? []
+    : await getDb()
+        .select({ resultJson: attempts.resultJson })
+        .from(attempts)
+        .where(eq(attempts.id, scoredConversationRow.attemptId))
+        .limit(1);
+  const storedPromptFields = (
+    JSON.parse(storedAttemptRows[0]?.resultJson ?? "null") as {
+      promptFieldResults?: Array<{
+        key: string;
+        overview?: string;
+        criteria?: string;
+        tip?: string;
+        noAction?: boolean;
+      }>;
+    } | null
+  )?.promptFieldResults ?? [];
   assert(
-    scoredPromptFields.every(
-      (field) =>
-        field.overview === undefined &&
-        field.criteria === undefined &&
-        field.evidenceItems === undefined &&
-        field.tip === undefined &&
-        field.noAction === undefined,
-    ),
-    "a stored result without the v4 commentary reads back without inventing it",
+    storedPromptFields.length === scoredPromptFields.length &&
+      scoredPromptFields.every((field) => {
+        const stored = storedPromptFields.find((candidate) => candidate.key === field.key);
+        return (
+          stored !== undefined &&
+          (stored.overview ?? undefined) === (field.overview ?? undefined) &&
+          (stored.criteria ?? undefined) === (field.criteria ?? undefined) &&
+          (stored.tip ?? undefined) === (field.tip ?? undefined) &&
+          (stored.noAction ?? undefined) === (field.noAction ?? undefined)
+        );
+      }),
+    "the read model keeps the stored commentary verbatim and invents none",
   );
   assert(
     (scoredConversationReport.result?.dimensions.length ?? 0) === 3,
@@ -425,7 +449,7 @@ async function main(): Promise<void> {
     );
     const promptFields = report.result?.promptFieldResults ?? [];
     const outputFields = report.result?.fieldResults ?? [];
-    equal(promptFields.length, 9, "the pilot Conversation report carries all nine prompt-field verdicts");
+    equal(promptFields.length, 5, "the pilot Conversation report carries the five fixed prompt-field verdicts");
     equal(outputFields.length, 5, "the pilot Conversation report carries all five deliverable-field verdicts");
     assert(
       promptFields.every((field) => field.elicited !== undefined && (field.evidence ?? "").length > 0),

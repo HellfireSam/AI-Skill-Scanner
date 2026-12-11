@@ -111,6 +111,15 @@ The Reference Answer is a **prompt** (what a strong examinee would write) for Si
 
 The loader validates the script (`version`, non-empty `turns[].input`, an `expectations` object) and folds it into the developer material hash. There is no authored `submission` expectation (#145): the replay's own final Agent reply plus the generated Artifacts on its Active Path are the judged deliverable, composed by the same function a finished Session uses. A legacy script that still carries a `submission` field parses with the field ignored. A replay drives each scripted Turn through the same Conversation Agent Under Test call path and Harness limits as a live Turn (queued, never in the request path) and stores the declared expectations, harness version, provider model string and outcome. Expectations are about completion and behaviour within limits — required tool calls/Artifacts, no guardrail block — **never exact model output**, because Conversations are non-deterministic. The replay runs as the same queued `validation.run` job as Single prompt and gates Ready. The settled certificate stores the declared expectations alongside the per-Turn results, harness version, provider model string, config and material hashes (`validations.expectations_json`), so the Ready claim is explainable from the Config View. The offline demo uses the committed `data/fixtures/conversation-replays.json` recorded-shape replay fixture (its final reply is the composed deliverable; regenerate it against a live provider before the pilot release); without a replay fixture a Conversation Question stays Not Ready rather than inventing a pass. The demo's **scored** Conversation Attempts likewise replay committed protocol v4 verdicts from `data/conversation-assessment-fixtures/` (one fixture family per Question, including the pilot Conversation's five demo Attempts, #169), mapped onto the real Active-Path Turn ids with their verbatim quotes checked in place; those files are authored recorded-shape too and must be re-recorded against a live judge before a live pilot. Neither file is read to score a live Attempt. Admins may preview a structurally valid but not-Ready Conversation; employees cannot take it.
 
+**Amended by the fixed-instrument wave (#281–#291; [ADR-0057](./adr/0057-per-field-assessor-context-protocol-v5.md), [ADR-0058](./adr/0058-materials-as-files.md)).** The Conversation contract on this page has moved past the 13-template/21-catalogue and protocol-v4 description below. The current contract is:
+
+- the five **fixed Conversation rubrics** (`src/lib/conversation-fixed-rubrics.ts`, mirrored by `data/instruments/conversation-default.json`) plus the Question's **authored Deliverable** fields; only per-rubric **question-specific guidance** is authorable on the fixed five, and a Conversation with zero Deliverable fields is Not Ready;
+- Conversation judge **protocol v5**: `configuration.fields[]` carries each field's resolved instructions (locked description + guidance/criteria, identifiers resolved per field); there is **no** `configuration.statement` and **no** `configuration.materials`, and the assessor gets the Active Path plus the composed Submission/attachments as evidence. The response shape is unchanged from v4; the worker accepts versions 2, 4 and 5 and stored v4 evidence stays readable;
+- the committed judge/validation fixtures are **regenerated** for the fixed five and protocol v5 (`scripts/regenerate-fixed-five-fixtures.ts`) with their Turn anchors, quotes and evidence preserved; the seed and fixture-replay seams never alias or synthesise a verdict, and one frozen pre-fix recording remains only as the versioned historical reader's input;
+- **Materials are files**: an authored text Material is an immutable Question Asset, a legacy inline text item converts on the next save, and a content edit is the explicit replace flow under the same filename/title. Legacy text conversion changes the material hash (a new configuration version) but never rewrites history.
+
+Where the sections below say "13 template fields", "21-field catalogue", "protocol v4" or describe the global statement/Materials payload, read this amendment as the live contract and the sections as the history of the decision.
+
 ## Judging Pipeline protocol (version 2, judge-only)
 
 The engine runs the Agent Under Test and records its output(s). The judge worker receives recorded outputs and returns judged values; it never executes the agent and never builds the examinee's system prompt.
@@ -202,7 +211,7 @@ This section specifies the design agreed in [ADR-0036](./adr/0036-conversation-a
 
 ```json
 {
-  "protocolVersion": 4,
+  "protocolVersion": 5,
   "questionKey": "sales-northwind-client-brief",
   "configuration": {
     "statement": "<question statement>",
@@ -222,7 +231,7 @@ This section specifies the design agreed in [ADR-0036](./adr/0036-conversation-a
 
 ```json
 {
-  "protocolVersion": 4,
+  "protocolVersion": 5,
   "ok": true,
   "fields": {
     "conv_goal_before_work": {

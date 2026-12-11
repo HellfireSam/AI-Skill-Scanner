@@ -29,6 +29,7 @@
 import { POST as textMaterialRoute } from "../src/app/api/admin/questions/[key]/materials/text/route";
 import { POST as materialUploadRoute } from "../src/app/api/admin/questions/[key]/materials/assets/route";
 import { PUT as configurationRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
+import { POST as replaceTextMaterialRoute } from "../src/app/api/admin/questions/[key]/materials/text/replace/route";
 import { GET as assetDownloadRoute } from "../src/app/api/question-assets/[id]/download/route";
 import { ensureAdminIdentity, type AuthIdentity } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
@@ -61,6 +62,7 @@ import {
   getQuestionByKey,
   insertFunction,
   listQuestionAssets,
+  listQuestionConfigurations,
 } from "../src/lib/repository";
 import { getObjectStorage, resetObjectStorageForTests } from "../src/lib/storage";
 import {
@@ -76,6 +78,7 @@ const BASE = "http://127.0.0.1:3100";
 const EVIL_ORIGIN = "https://evil.example";
 const KEY = "operations-fix-prioritisation-evidence";
 const OPEN_ENDED_KEY = "finance-vendor-invoice-audit";
+const LEGACY_KEY = "operations-fix-prioritisation-evidence-legacy";
 
 let passed = 0;
 let failed = 0;
@@ -682,56 +685,219 @@ function workbenchShell(question: QuestionRecord): Record<string, unknown> {
   };
 }
 
-async function testLegacyAndSave(
-  organizationId: number,
-  question: QuestionRecord,
+/** The workbench save for one configuration's Material list. */
+async function saveMaterials(
   adminCookie: string,
-  markdown: AuthoredMaterial,
-): Promise<void> {
-  console.log("Legacy inline text Materials still load and save");
-  const legacy: MaterialItem = {
-    id: "legacy-brief",
-    kind: "text",
-    title: "Legacy Brief",
-    text: "Legacy inline body with surrounding space kept. ",
-    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
-  };
-  const authoredItem = fileItem(markdown.asset, "Utilisation Brief");
-  const parsed = normaliseMaterialItems([legacy, authoredItem], "conversation");
-  equal(parsed[0]?.kind, "text", "the save contract still reads a legacy inline text item");
-  equal(parsed[0]?.text, legacy.text, "the legacy body is preserved byte-for-byte");
-  equal(parsed[1]?.kind, "file", "an authored text material saves as a file item");
-  equal(parsed[1]?.assetId, markdown.asset.id, "the saved file item references the immutable Asset");
-
-  equal(agentMaterialText([legacy], []), legacy.text ?? "", "a legacy item still renders its inline body");
-  equal(
-    conversationTemplateValues("Question context", [legacy], [])["Legacy Brief"],
-    `--- Legacy Brief ---\n${legacy.text}`,
-    "a legacy item still resolves its {{<title>}} identifier",
-  );
-
+  question: QuestionRecord,
+  materials: MaterialItem[],
+): Promise<Response> {
   const request = new Request(`${BASE}/api/admin/questions/${question.key}/configuration`, {
     method: "PUT",
     headers: { cookie: adminCookie, origin: BASE, "content-type": "application/json" },
     body: JSON.stringify({
       question: workbenchShell(question),
-      configuration: { ...configurationOf(question), materials: [legacy, authoredItem] },
+      configuration: { ...configurationOf(question), materials },
     }),
   });
-  const response = await configurationRoute(request, { params: Promise.resolve({ key: question.key }) });
+  return configurationRoute(request, { params: Promise.resolve({ key: question.key }) });
+}
+
+/**
+ * #291: a legacy inline text Material converts into an immutable text-authored
+ * Asset on the next save, keeping its id, title and channels; the pinned earlier
+ * version keeps the inline body and stays readable.
+ */
+async function testLegacyConversion(
+  organizationId: number,
+  functionId: number,
+  adminCookie: string,
+  templateConfiguration: QuestionConfigurationDocument,
+): Promise<void> {
+  console.log("Legacy inline text Materials convert to authored files on save (#291)");
+  const legacyText = "Legacy inline body kept.\n\nSecond paragraph with the figures.";
+  const legacy: MaterialItem = {
+    id: "legacy-brief",
+    kind: "text",
+    title: "Legacy Brief",
+    text: legacyText,
+    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
+  };
+  const legacyConfiguration = structuredClone(templateConfiguration);
+  legacyConfiguration.materials = [legacy];
+  const created = await createQuestion(organizationId, {
+    key: LEGACY_KEY,
+    functionId,
+    title: "Legacy text conversion probe",
+    type: "conversation",
+    statement: "A stored legacy text Material converts on save.",
+    desiredAnswer: "",
+    timeLimitSeconds: 600,
+    nRuns: 1,
+    dimensionWeights: defaultWeights("conversation"),
+    fields: [],
+    configuration: legacyConfiguration,
+  });
+  const pinned = await getQuestionByKey(organizationId, LEGACY_KEY);
+  equal(pinned?.configurationVersion, 1, "the legacy text item is stored on the pinned configuration version 1");
+  equal(pinned?.materials[0]?.kind, "text", "version 1 keeps the inline text item it was saved with");
+  equal(pinned?.materials[0]?.text, legacyText, "the pinned version keeps the legacy body byte-for-byte");
+  assert(created.configuration !== null, "the conversion probe Question has a configuration");
+
+  const response = await saveMaterials(adminCookie, pinned as QuestionRecord, [legacy]);
   const payload = await body<{ ok?: boolean; error?: string }>(response);
   assert(
     response.status === 200 && payload.ok === true,
-    `a saved configuration still accepts legacy text and the authored file (${response.status} ${payload.error ?? ""})`,
+    `a save with a legacy text item succeeds and converts it (${response.status} ${payload.error ?? ""})`,
   );
-  const saved = await getQuestionByKey(organizationId, question.key);
-  equal(saved?.materials.map((item) => item.kind), ["text", "file"], "the saved version keeps both Material kinds");
-  equal(saved?.materials[0]?.text, legacy.text, "the saved legacy body is unchanged");
-  equal(saved?.materials[1]?.assetId, markdown.asset.id, "the saved file item still references the Asset");
+  const saved = await getQuestionByKey(organizationId, LEGACY_KEY);
+  if (!saved) throw new Error("The legacy conversion Question disappeared.");
+  equal(saved.materials.map((item) => item.kind), ["file"], "the saved version is file-only: the legacy item became a real Asset");
+  const item = saved.materials[0];
+  equal(item.id, "legacy-brief", "the converted item keeps its Material Item id");
+  equal(item.title, "Legacy Brief", "the converted item keeps its title, so its {{<title>}} identifier is unchanged");
+  equal(item.disclosure, legacy.disclosure, "the converted item keeps both authored channels");
+  const asset = saved.materialAssets.find((candidate) => candidate.id === item.assetId);
+  assert(asset !== undefined, "the converted item references an immutable Question Asset");
+  if (!asset) return;
+  equal(asset.filename, "legacy-brief.md", "the converted Asset gets a file name derived from the Material title");
+  equal(asset.mimeType, "text/markdown", "the converted Asset is a text file");
+  equal(asset.extractedText, legacyText, "the converted Asset stores the same content as the legacy body");
   assert(
-    saved?.materialAssets.some((asset) => asset.id === markdown.asset.id) === true,
-    "the resolved Question carries the authored Asset the file item references",
+    agentMaterialText(saved.materials, saved.materialAssets).includes(legacyText),
+    "the {{materials}} value still carries the converted content",
   );
+  equal(
+    conversationTemplateValues("Question context", saved.materials, saved.materialAssets)["Legacy Brief"],
+    `--- Legacy Brief ---\n--- File: legacy-brief.md (text/markdown) ---\n${legacyText}`,
+    "the title identifier resolves the converted content under the same title",
+  );
+
+  const versions = await listQuestionConfigurations(organizationId, saved.id);
+  const first = versions.find((version) => version.version === 1);
+  const second = versions.find((version) => version.version === 2);
+  assert(first !== undefined && second !== undefined, "the save appended an immutable second configuration version");
+  equal(
+    first?.snapshot.configuration?.materials[0]?.kind,
+    "text",
+    "the pinned historical version still reads its inline text Material",
+  );
+  equal(
+    first?.snapshot.configuration?.materials[0]?.text,
+    legacyText,
+    "the pinned historical version resolves the old body byte-for-byte",
+  );
+  equal(
+    second?.snapshot.configuration?.materials[0]?.kind,
+    "file",
+    "the new version stores the converted file Material",
+  );
+  assert(
+    first !== undefined && second !== undefined && first.materialHash !== second.materialHash,
+    "converting the Material records a new material hash",
+  );
+}
+
+/**
+ * #291: the explicit replace flow edits a text file's content under the same file
+ * name; the old immutable Asset stays readable for the versions that pin it.
+ */
+async function testReplaceFlow(organizationId: number, adminCookie: string, key: string): Promise<void> {
+  console.log("Explicit replace flow edits content and keeps the Material identity (#291)");
+  const authored = await authorTextMaterial(adminCookie, key, {
+    title: "Replace Probe",
+    filename: "replace-probe.md",
+    content: "First content.",
+  });
+  const authoredBody = await body<TextMaterialResponse>(authored);
+  assert(authored.status === 201 && authoredBody.asset !== undefined, "the probe Material is authored as a file");
+  if (!authoredBody.asset || !authoredBody.material) return;
+  const item: MaterialItem = {
+    id: "file-replace-probe",
+    kind: "file",
+    title: authoredBody.material.title,
+    assetId: authoredBody.asset.id,
+    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
+  };
+  const question = await getQuestionByKey(organizationId, key);
+  if (!question) throw new Error(`Question ${key} disappeared.`);
+  const saved = await saveMaterials(adminCookie, question, [item]);
+  equal(saved.status, 200, "the authored file Material saves into the configuration");
+
+  const before = await getQuestionByKey(organizationId, key);
+  if (!before) throw new Error(`Question ${key} disappeared.`);
+  const beforeHash = before.material?.materialHash ?? "";
+
+  const originalAssetId = authoredBody.asset.id;
+  const replaceRequest = (content: string) =>
+    new Request(`${BASE}/api/admin/questions/${key}/materials/text/replace`, {
+      method: "POST",
+      headers: { cookie: adminCookie, origin: BASE, "content-type": "application/json" },
+      body: JSON.stringify({ assetId: originalAssetId, content }),
+    });
+  const replacedResponse = await replaceTextMaterialRoute(replaceRequest("Second content, corrected."), {
+    params: Promise.resolve({ key }),
+  });
+  const replaced = await body<{ ok?: boolean; error?: string; asset?: QuestionAssetRecord }>(replacedResponse);
+  assert(
+    replacedResponse.status === 200 && replaced.ok === true && replaced.asset !== undefined,
+    `the replace flow records the new content (${replacedResponse.status} ${replaced.error ?? ""})`,
+  );
+  if (!replaced.asset) return;
+  assert(replaced.asset.id !== authoredBody.asset.id, "the replacement is a new immutable Asset, not a rewrite");
+  equal(replaced.asset.filename, "replace-probe.md", "the replacement keeps the same file name");
+  equal(replaced.asset.mimeType, "text/markdown", "the replacement keeps the same file type");
+  equal(replaced.asset.extractedText, "Second content, corrected.", "the replacement stores the new content");
+  const previousAsset = await getQuestionAsset(organizationId, authoredBody.asset.id);
+  equal(previousAsset?.extractedText, "First content.", "the previous immutable Asset still reads its old content");
+
+  const idempotentResponse = await replaceTextMaterialRoute(replaceRequest("Second content, corrected."), {
+    params: Promise.resolve({ key }),
+  });
+  const idempotent = await body<{ asset?: QuestionAssetRecord }>(idempotentResponse);
+  equal(idempotent.asset?.id, replaced.asset.id, "replacing with the same content reuses the new Asset");
+
+  const afterSave = await saveMaterials(adminCookie, await getQuestionByKey(organizationId, key) as QuestionRecord, [
+    { ...item, assetId: replaced.asset.id },
+  ]);
+  equal(afterSave.status, 200, "the configuration saves the Material Item pointing at the new Asset");
+  const after = await getQuestionByKey(organizationId, key);
+  if (!after) throw new Error(`Question ${key} disappeared.`);
+  equal(after.materials[0]?.assetId, replaced.asset.id, "the saved configuration references the replacement Asset");
+  assert(after.material?.materialHash !== beforeHash, "replacing the content records a new material hash");
+  const versions = await listQuestionConfigurations(organizationId, after.id);
+  const pinnedOld = versions.find((version) =>
+    version.snapshot.configuration?.materials.some((material) => material.assetId === originalAssetId),
+  );
+  assert(pinnedOld !== undefined, "a pinned configuration version still references the previous immutable Asset");
+}
+
+/**
+ * #291: the authoring route itself refuses a Material title already used by
+ * another Material of the same Question (the editor is not the only gate).
+ */
+async function testServerTitleUniqueness(organizationId: number, adminCookie: string, key: string): Promise<void> {
+  console.log("The authoring route enforces Material title uniqueness (#291)");
+  const question = await getQuestionByKey(organizationId, key);
+  const taken = question?.materials[0]?.title;
+  assert(taken !== undefined, "the Question has a saved Material title to collision-test");
+  const duplicate = await authorTextMaterial(adminCookie, key, {
+    title: taken ?? "Replace Probe",
+    filename: "duplicate-title.md",
+    content: "Different content under a taken title.",
+  });
+  const duplicateBody = await body<{ ok?: boolean; error?: string; code?: string }>(duplicate);
+  equal(duplicate.status, 409, "a duplicate Material title is refused server-side");
+  equal(duplicateBody.code, "MATERIAL_TITLE_DUPLICATE", "the refusal carries a typed title-duplicate code");
+  assert(
+    (duplicateBody.error ?? "").includes("already used") && (duplicateBody.error ?? "").includes("unique"),
+    "the refusal explains that Material titles are unique identifiers",
+  );
+  const unique = await authorTextMaterial(adminCookie, key, {
+    title: "Unique Probe",
+    filename: "unique-probe.md",
+    content: "Unique content under a free title.",
+  });
+  equal(unique.status, 201, "a free title is accepted");
 }
 
 async function main(): Promise<void> {
@@ -802,7 +968,9 @@ async function main(): Promise<void> {
   await testScreening(organizationId, question, adminCookie);
   const current = await getQuestionByKey(organizationId, KEY);
   if (!current) throw new Error(`Question ${KEY} disappeared.`);
-  await testLegacyAndSave(organizationId, current, adminCookie, authored.markdown);
+  await testLegacyConversion(organizationId, functionId, adminCookie, configurationOf(current));
+  await testReplaceFlow(organizationId, adminCookie, KEY);
+  await testServerTitleUniqueness(organizationId, adminCookie, KEY);
 
   await closeQueueClient().catch(() => undefined);
   await closeDb();

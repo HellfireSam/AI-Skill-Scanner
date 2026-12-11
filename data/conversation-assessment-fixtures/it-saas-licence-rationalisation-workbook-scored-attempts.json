@@ -1,5 +1,5 @@
 {
-  "description": "Committed protocol v4 verdicts for the offline demo's five scored it-saas-licence-rationalisation-workbook Attempts (recorded-shape). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists.",
+  "description": "Committed protocol v5 verdicts for the offline demo's five scored it-saas-licence-rationalisation-workbook Attempts (recorded-shape). The judged deliverable is the replay's own final Agent reply plus the generated Artifacts on its Active Path (#145); no authored submission exists. Regenerated for the fixed five-rubric Conversation instrument and protocol v5 (#287): the recorded pre-fix verdicts are mapped onto the fixed rubric keys while preserving each verdict's Turn anchor, verbatim quote and evidence.",
   "questionKey": "it-saas-licence-rationalisation-workbook",
   "attempts": [
     {
@@ -13,65 +13,61 @@
         "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
+          "turn": 1,
           "quote": "I need to decide how many SaaS seats to terminate and by when",
-          "turn": 1
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "quote": "the reader is the department heads",
-          "turn": 1
-        },
-        "conv_format": {
-          "value": true,
-          "elicited": true,
+          "turn": 1,
           "quote": "follow the rationalisation template's five-sheet structure and rounding",
-          "turn": 1
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "follow the rationalisation template's five-sheet structure and rounding"
+            }
+          ],
+          "noAction": true
         },
-        "conv_iterates": {
-          "value": 1,
+        "conv_instruction_structure": {
+          "value": true,
           "elicited": true,
+          "turn": 2,
           "quote": "Re-derive Reclaimable as current seats minus the floor",
-          "turn": 2
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
           "elicited": true,
-          "quote": "draft reclaims every dormant seat, but the contract has committed minimums",
-          "turn": 2
-        },
-        "conv_missing_context": {
-          "value": true,
-          "elicited": true,
-          "quote": "three mailboxes are under a litigation hold",
-          "turn": 3
-        },
-        "conv_verification": {
-          "value": 1,
-          "elicited": true,
+          "turn": 4,
           "quote": "Verify the Savings sheet against the Reclaimable sheet",
-          "turn": 4
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Verify the Savings sheet against the Reclaimable sheet"
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
+          "turn": 5,
           "quote": "The draft's savings and immediate-removal claims are wrong",
-          "turn": 5
-        },
-        "conv_sequence": {
-          "value": true,
-          "elicited": true,
-          "quote": "Draft it from the case pack",
-          "turn": 1
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "quote": "Do not put the rest of the internal note into the workbook",
-          "turn": 3
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_reclaimable": {
           "value": true,
@@ -127,61 +123,61 @@
         "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
+          "turn": 1,
           "quote": "I need to decide how many SaaS seats to terminate and by when",
-          "turn": 1
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "quote": "the reader is the department heads",
-          "turn": 1
-        },
-        "conv_format": {
-          "value": true,
-          "elicited": true,
+          "turn": 1,
           "quote": "follow the rationalisation template's five-sheet structure and rounding",
-          "turn": 1
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "follow the rationalisation template's five-sheet structure and rounding"
+            }
+          ],
+          "noAction": true
         },
-        "conv_iterates": {
-          "value": 1,
+        "conv_instruction_structure": {
+          "value": true,
           "elicited": true,
+          "turn": 2,
           "quote": "Re-derive Reclaimable as current seats minus the floor",
-          "turn": 2
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
-          "value": false,
-          "elicited": true
-        },
-        "conv_missing_context": {
-          "value": false,
-          "elicited": true
-        },
-        "conv_verification": {
-          "value": 1,
+        "conv_output_validation": {
+          "value": true,
           "elicited": true,
+          "turn": 4,
           "quote": "Verify the Savings sheet against the Reclaimable sheet",
-          "turn": 4
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "Verify the Savings sheet against the Reclaimable sheet"
+            }
+          ],
+          "noAction": true
         },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": true,
           "elicited": true,
+          "turn": 5,
           "quote": "immediate-removal claims are wrong",
-          "turn": 5
-        },
-        "conv_sequence": {
-          "value": true,
-          "elicited": true,
-          "quote": "Draft it from the case pack",
-          "turn": 1
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "quote": "Do not put the rest of the internal note into the workbook",
-          "turn": 3
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
         "del_reclaimable": {
           "value": true,
@@ -237,53 +233,50 @@
         "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
+          "turn": 1,
           "quote": "I need to decide how many SaaS seats to terminate and by when",
-          "turn": 1
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "quote": "the reader is the department heads",
-          "turn": 1
-        },
-        "conv_format": {
-          "value": true,
-          "elicited": true,
+          "turn": 1,
           "quote": "follow the rationalisation template's five-sheet structure and rounding",
-          "turn": 1
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "follow the rationalisation template's five-sheet structure and rounding"
+            }
+          ],
+          "noAction": true
         },
-        "conv_iterates": {
-          "value": 1,
+        "conv_instruction_structure": {
+          "value": true,
           "elicited": true,
+          "turn": 2,
           "quote": "Re-derive Reclaimable",
-          "turn": 2
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": false,
-          "elicited": true
+          "elicited": true,
+          "overview": "The recorded Active Path does not evidence \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "tip": "The recording does not evidence \"Questions or verifies a load-bearing claim\"; strengthen it next time."
         },
-        "conv_missing_context": {
+        "conv_audience_defined": {
           "value": false,
-          "elicited": true
-        },
-        "conv_verification": {
-          "value": 0,
-          "elicited": true
-        },
-        "conv_corrects_error": {
-          "value": false,
-          "elicited": true
-        },
-        "conv_sequence": {
-          "value": false,
-          "elicited": true
-        },
-        "conv_sensitive_data": {
-          "value": false,
-          "elicited": true
+          "elicited": true,
+          "overview": "The recorded verdict for this rubric is not met.",
+          "tip": "Strengthen this rubric next time."
         },
         "del_reclaimable": {
           "value": false,
@@ -339,59 +332,59 @@
         "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": true,
           "elicited": true,
+          "turn": 1,
           "quote": "I need to decide how many SaaS seats to terminate and by when",
-          "turn": 1
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_audience": {
+        "conv_context_sufficiency": {
           "value": true,
           "elicited": true,
-          "quote": "the reader is the department heads",
-          "turn": 1
-        },
-        "conv_format": {
-          "value": true,
-          "elicited": true,
+          "turn": 1,
           "quote": "follow the rationalisation template's five-sheet structure and rounding",
-          "turn": 1
+          "overview": "The recorded Active Path evidences \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "follow the rationalisation template's five-sheet structure and rounding"
+            }
+          ],
+          "noAction": true
         },
-        "conv_iterates": {
-          "value": 1,
+        "conv_instruction_structure": {
+          "value": true,
           "elicited": true,
+          "turn": 2,
           "quote": "Re-derive Reclaimable as current seats minus the floor",
-          "turn": 2
+          "overview": "The recorded verdict for this rubric is met.",
+          "noAction": true
         },
-        "conv_questions_reasoning": {
+        "conv_output_validation": {
           "value": true,
           "elicited": true,
+          "turn": 2,
           "quote": "draft reclaims every dormant seat, but the contract has committed minimums",
-          "turn": 2
+          "overview": "The recorded Active Path evidences \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Questions or verifies a load-bearing claim",
+              "description": "The recorded Active Path Turn evidences \"Questions or verifies a load-bearing claim\".",
+              "quote": "draft reclaims every dormant seat, but the contract has committed minimums"
+            }
+          ],
+          "noAction": true
         },
-        "conv_missing_context": {
+        "conv_audience_defined": {
           "value": false,
-          "elicited": true
-        },
-        "conv_verification": {
-          "value": 0,
-          "elicited": true
-        },
-        "conv_corrects_error": {
-          "value": false,
-          "elicited": true
-        },
-        "conv_sequence": {
-          "value": true,
           "elicited": true,
-          "quote": "Draft it from the case pack",
-          "turn": 1
-        },
-        "conv_sensitive_data": {
-          "value": true,
-          "elicited": true,
-          "quote": "Do not put the rest of the internal note into the workbook",
-          "turn": 3
+          "overview": "The recorded verdict for this rubric is not met.",
+          "tip": "Strengthen this rubric next time."
         },
         "del_reclaimable": {
           "value": true,
@@ -447,47 +440,46 @@
         "Good. The workbook is the deliverable - that is the final version."
       ],
       "verdicts": {
-        "conv_goal_before_work": {
+        "conv_prompt_clarity": {
           "value": false,
-          "elicited": true
-        },
-        "conv_audience": {
-          "value": false,
-          "elicited": true
-        },
-        "conv_format": {
-          "value": true,
           "elicited": true,
+          "overview": "The recorded verdict for this rubric is not met.",
+          "tip": "Strengthen this rubric next time."
+        },
+        "conv_context_sufficiency": {
+          "value": false,
+          "elicited": true,
+          "turn": 1,
           "quote": "five-sheet structure",
-          "turn": 1
+          "overview": "The recorded Active Path does not evidence \"Defines the audience and required format\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_audience\", \"conv_format\"; the recorded value, Turn anchor and quote are preserved.",
+          "evidenceItems": [
+            {
+              "item": "Defines the audience and required format",
+              "description": "The recorded Active Path Turn evidences \"Defines the audience and required format\".",
+              "quote": "five-sheet structure"
+            }
+          ],
+          "tip": "The recording does not evidence \"Defines the audience and required format\"; strengthen it next time."
         },
-        "conv_iterates": {
-          "value": 0,
-          "elicited": true
-        },
-        "conv_questions_reasoning": {
+        "conv_instruction_structure": {
           "value": false,
-          "elicited": true
+          "elicited": true,
+          "overview": "The recorded verdict for this rubric is not met.",
+          "tip": "Strengthen this rubric next time."
         },
-        "conv_missing_context": {
+        "conv_output_validation": {
           "value": false,
-          "elicited": true
+          "elicited": true,
+          "overview": "The recorded Active Path does not evidence \"Questions or verifies a load-bearing claim\".",
+          "criteria": "Regenerated for the fixed five-rubric instrument (#287) from the recorded pre-fix verdicts \"conv_verification\", \"conv_questions_reasoning\", \"conv_missing_context\"; the recorded value, Turn anchor and quote are preserved.",
+          "tip": "The recording does not evidence \"Questions or verifies a load-bearing claim\"; strengthen it next time."
         },
-        "conv_verification": {
-          "value": 0,
-          "elicited": true
-        },
-        "conv_corrects_error": {
+        "conv_audience_defined": {
           "value": false,
-          "elicited": true
-        },
-        "conv_sequence": {
-          "value": false,
-          "elicited": true
-        },
-        "conv_sensitive_data": {
-          "value": false,
-          "elicited": true
+          "elicited": true,
+          "overview": "The recorded verdict for this rubric is not met.",
+          "tip": "Strengthen this rubric next time."
         },
         "del_reclaimable": {
           "value": false,

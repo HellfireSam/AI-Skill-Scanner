@@ -126,9 +126,12 @@ async function main(): Promise<void> {
   const promptFields = conversationQuestion.fields
     .filter((field) => field.dimension === "prompt")
     .map((field) => ({ key: field.key, score: 0 }));
+  // The authored Deliverable rows are unchanged by the fixed-instrument wave; the
+  // prompt rows are the fixed five, so pick the current first prompt field rather
+  // than a retired key (#287).
   const omittedOutput = outputFields.find((field) => field.key === "del_fact_vs_inference");
-  const nulledPrompt = promptFields.find((field) => field.key === "conv_verification");
-  if (!omittedOutput || !nulledPrompt) throw new Error("The expected pilot rubric field keys are missing.");
+  const nulledPrompt = promptFields[0];
+  if (!omittedOutput || !nulledPrompt) throw new Error("The pilot Conversation's configured rubric fields are missing.");
   await insertAttempt(organizationId, {
     questionId: conversationQuestion.id,
     employeeId: gapEmployee.id,
@@ -164,7 +167,7 @@ async function main(): Promise<void> {
     "a field the gapped Attempt did not store is skipped and not counted",
   );
   equal(
-    gapped.fields.conv_verification,
+    gapped.fields[nulledPrompt.key],
     { average: 100, count: 4 },
     "a null stored field score is a gap, not a zero, and the count reflects only the attempted values",
   );

@@ -181,8 +181,8 @@ async function main(): Promise<void> {
     "the pilot Conversation Session report opens a scored Attempt with a Weighted Total",
   );
   assert(
-    pilotPromptFields.length === 9 && pilotOutputFields.length === 5,
-    "the pilot Conversation Session report carries all 14 per-field verdicts",
+    pilotPromptFields.length === 5 && pilotOutputFields.length === 5,
+    "the pilot Conversation Session report carries the fixed five Conversation rubrics plus its five Deliverable fields",
   );
   assert(
     pilotPromptFields.every((field) => {
@@ -304,7 +304,10 @@ async function main(): Promise<void> {
     meridianMaterials[4]?.id === "material-5" && meridianMaterials[4]?.disclosure.shownToExaminee === true,
     "the internal note is still shown to the examinee",
   );
-  assert((meridian?.fields.length ?? 0) === 15, "the Question's own rubric file supplies its 15-field instrument");
+  assert(
+    (meridian?.fields.length ?? 0) === 10,
+    "the Question resolves the fixed five Conversation rubrics plus its five authored Deliverable fields",
+  );
   assert(
     summary.readiness.find((entry) => entry.key === "operations-supplier-escalation-summary")?.state.status ===
       "not_ready",
@@ -377,14 +380,14 @@ async function main(): Promise<void> {
       return (
         result?.type === "conversation" &&
         result.judge?.protocolVersion === CONVERSATION_JUDGE_PROTOCOL_VERSION &&
-        (result.promptFieldResults ?? []).length === 9 &&
+        (result.promptFieldResults ?? []).length === 5 &&
         (result.fieldResults ?? []).length === 5 &&
         (result.promptFieldResults ?? []).every(
           (field) => field.turnId !== undefined && (field.quote ?? "").length > 0,
         )
       );
     }),
-    "each pilot Conversation Attempt stores its 9 prompt and 5 deliverable field verdicts with evidence",
+    "each pilot Conversation Attempt stores its five Conversation and five Deliverable field verdicts with evidence",
   );
   assert(
     unscoredAttempts.every(

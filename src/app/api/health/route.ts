@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkDatabase } from "@/lib/db/client";
+import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "@/lib/judge/protocol-v4";
 import { ConfigError, loadServerConfig } from "@/lib/db/config";
 import { createLogger } from "@/lib/logging";
 
@@ -34,5 +35,13 @@ export async function GET(): Promise<NextResponse> {
       { status: 503 },
     );
   }
-  return NextResponse.json({ status: "ok", database: "up", latencyMs: database.latencyMs });
+  return NextResponse.json({
+    status: "ok",
+    database: "up",
+    latencyMs: database.latencyMs,
+    // The Conversation judge protocol this web image sends (#283/#290). The ship
+    // gate compares it with the live worker's reported version so an old worker can
+    // never silently receive a payload it cannot read.
+    judgeProtocolVersion: CONVERSATION_JUDGE_PROTOCOL_VERSION,
+  });
 }

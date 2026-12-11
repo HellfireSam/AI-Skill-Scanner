@@ -11,6 +11,26 @@ postgres 16  ←  migrate (one-shot, versioned Drizzle migrations)
              ←  worker   :3101   GET /health
 ```
 
+## Fixed-instrument release (#281–#294)
+
+The release that ships the fixed five-rubric Conversation instrument, per-field assessor
+context (protocol v5), the Deliverable Ready gate and Materials-as-files has its own
+ordered procedure and rollback order: **[deployment-notes.md](./deployment-notes.md)**.
+The machine-checkable half is the ship gate, run around the worker/web rollout:
+
+```bash
+npm run db:migrate       # migration 0026 first (additive nullable column)
+npm run ship:preflight   # apply migration, health round-trip, drained judge queue
+# roll the worker to protocol v5, then the web image
+npm run ship:verify      # worker protocol >= web payload, health, reseeded bank
+npm run reseed:conversation-rubrics   # grandfather/reseed policy, then revalidate
+```
+
+The worker must speak protocol v5 before web sends v5 payloads; the worker still accepts
+v2/v4 and stored v4 evidence stays readable. See also
+[conversation-instrument-reseed.md](./conversation-instrument-reseed.md) for the
+grandfather/reseed policy and the reseed test.
+
 ## One-command local stack
 
 ```bash

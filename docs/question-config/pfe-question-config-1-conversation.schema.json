@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/HellfireSam/Prompting-Fluency-Evaluation/blob/main/docs/question-config/pfe-question-config-1-conversation.schema.json",
+  "$id": "https://github.com/HellfireSam/AI-Skill-Scanner/blob/main/docs/question-config/pfe-question-config-1-conversation.schema.json",
   "title": "PFE question configuration file — Conversation (pfe-question-config/1)",
   "description": "The JSON contract of an exported Question configuration file for a Conversation-type Question. A file is an immutable snapshot of one saved configuration version: the instrument shell plus the Conversation configuration document (Harness Profile, agent identity, Materials, Reference Conversation, guardrails, egress policy), wrapped in provenance (Question key, type, version, save time, actor and three fingerprints). Export config produces this file; Import config validates it and seeds the workbench with an unsaved draft. The file is deliberately same-Question only (the imported Question must already exist with the same key and type), and it carries no display metadata: Title, Function and Expected output are never read from or written by a file. Field descriptions here are the authoritative explanation of every value; docs/question-config/conversation-question-config.md adds the cross-field rules, the Ready gate and the authoring workflow.",
   "type": "object",
