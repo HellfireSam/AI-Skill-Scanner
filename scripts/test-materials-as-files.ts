@@ -25,7 +25,6 @@
  *
  * Run with: npm run test:materials-files
  */
-
 import { POST as textMaterialRoute } from "../src/app/api/admin/questions/[key]/materials/text/route";
 import { POST as materialUploadRoute } from "../src/app/api/admin/questions/[key]/materials/assets/route";
 import { PUT as configurationRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
@@ -73,6 +72,9 @@ import {
   type QuestionRecord,
 } from "../src/lib/types";
 import { resetTestDatabase } from "./test-helpers";
+import { suite, assert, equal } from "../tests/harness/index";
+
+suite("materials-files", async () => {
 
 const BASE = "http://127.0.0.1:3100";
 const EVIL_ORIGIN = "https://evil.example";
@@ -80,27 +82,6 @@ const KEY = "operations-fix-prioritisation-evidence";
 const OPEN_ENDED_KEY = "finance-vendor-invoice-audit";
 const LEGACY_KEY = "operations-fix-prioritisation-evidence-legacy";
 
-let passed = 0;
-let failed = 0;
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 async function body<T = Record<string, unknown>>(response: Response): Promise<T> {
   return (await response.json().catch(() => ({}))) as T;
@@ -982,13 +963,7 @@ async function main(): Promise<void> {
 
   await closeQueueClient().catch(() => undefined);
   await closeDb();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch(async (error) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-  await closeQueueClient().catch(() => undefined);
-  await closeDb().catch(() => undefined);
-  process.exit(1);
+await main();
 });

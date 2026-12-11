@@ -21,10 +21,8 @@
  *
  * Run with: npm run test:tools
  */
-
 import crypto from "node:crypto";
 import fs from "node:fs";
-import http from "node:http";
 import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
@@ -52,29 +50,10 @@ import type { DocumentBlock } from "../src/lib/tools/builders";
 import { CREATE_DOCUMENT_TOOL, createDocumentToolkit } from "../src/lib/tools/create-document";
 import type { ObjectStorage } from "../src/lib/storage/types";
 import { createObjectStorage } from "../src/lib/storage";
-import { prepareTestDatabase, withEnvAsync } from "./test-helpers";
+import { suite, assert, equal, database, withEnvAsync, startStubProvider } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("tools", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 function sha256(bytes: Uint8Array): string {
   return crypto.createHash("sha256").update(bytes).digest("hex");
@@ -90,19 +69,6 @@ const DOCX_ARGS: { filename: string; format: "docx"; title: string; blocks: Docu
     { type: "table", headers: ["Risk", "Owner"], rows: [["Contract registration", "Sales"]] },
   ],
 };
-
-interface StubRequest {
-  body: Record<string, unknown>;
-}
-
-interface StubServer {
-  baseUrl: string;
-  requests: StubRequest[];
-  /** Replace the scripted JSON responses for the next calls. */
-  respond(responses: Array<(body: Record<string, unknown>) => Record<string, unknown>>): void;
-  reset(): void;
-  close(): Promise<void>;
-}
 
 function completion(
   message: Record<string, unknown>,
@@ -135,58 +101,6 @@ function toolCallResponse(name: string, rawArguments: string): Record<string, un
 
 function textResponse(text: string): Record<string, unknown> {
   return completion({ role: "assistant", content: text }, "stop");
-}
-
-async function startStubServer(): Promise<StubServer> {
-  const requests: StubRequest[] = [];
-  let responses: Array<(body: Record<string, unknown>) => Record<string, unknown>> = [() => textResponse("ok")];
-  let cursor = 0;
-  const server = http.createServer((request, response) => {
-    let raw = "";
-    request.setEncoding("utf8");
-    request.on("data", (chunk: string) => {
-      raw += chunk;
-    });
-    request.on("end", () => {
-      let body: Record<string, unknown> = {};
-      try {
-        body = JSON.parse(raw) as Record<string, unknown>;
-      } catch {
-        body = {};
-      }
-      requests.push({ body });
-      const scripted = responses[Math.min(cursor, responses.length - 1)];
-      cursor += 1;
-      const payload = scripted ? scripted(body) : textResponse("ok");
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(payload));
-    });
-  });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
-  });
-  const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("stub did not bind");
-  return {
-    baseUrl: `http://127.0.0.1:${address.port}`,
-    requests,
-    respond(next) {
-      responses = next;
-      cursor = 0;
-      requests.length = 0;
-    },
-    reset() {
-      cursor = 0;
-      requests.length = 0;
-    },
-    close() {
-      return new Promise<void>((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
-        server.closeAllConnections();
-      });
-    },
-  };
 }
 
 async function testBuilders(): Promise<void> {
@@ -436,7 +350,7 @@ async function main(): Promise<void> {
   process.env.LLM_API_KEY = "tools-test-provider-key";
   process.env.PFE_PROVIDER_MODE = "live";
   delete process.env.FILE_CAPABILITIES_ENABLED;
-  const stub = await startStubServer();
+  const stub = await startStubProvider({ fallback: () => textResponse("ok") });
   process.env.LLM_BASE_URL = stub.baseUrl;
   process.env.LLM_MODEL = "deepseek-flash";
   resetProviderCatalogCache();
@@ -445,7 +359,7 @@ async function main(): Promise<void> {
     await testBuilders();
     await testToolkit();
 
-    const { databaseName, summary } = await prepareTestDatabase("full");
+    const { databaseName, summary } = await database("full");
     console.log(`\nTest database "${databaseName}"\n`);
     const organizationId = summary.organization.id;
     const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
@@ -659,15 +573,10 @@ async function main(): Promise<void> {
 
     await closeQueueClient().catch(() => undefined);
   await closeDb();
-    console.log(`\n${passed} passed, ${failed} failed`);
-    if (failed > 0) process.exitCode = 1;
   } finally {
     await stub.close();
   }
 }
 
-main().catch(async (error) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-  await closeDb().catch(() => undefined);
-  process.exit(1);
+await main();
 });

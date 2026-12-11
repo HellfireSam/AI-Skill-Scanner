@@ -24,9 +24,7 @@
  *
  * Run with: npm run test:files
  */
-
 import fs from "node:fs";
-import http from "node:http";
 import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
@@ -69,7 +67,9 @@ import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { executionCertificateNotes } from "../src/lib/validation-report";
 import { defaultQuestionConfiguration } from "../src/lib/question-configuration";
-import { prepareTestDatabase, withEnvAsync } from "./test-helpers";
+import { suite, assert, equal, database, withEnvAsync, startStubProvider } from "../tests/harness/index";
+
+suite("files", async () => {
 
 const BASE = "http://127.0.0.1:3100";
 const QUESTION_KEY = "sales-northwind-client-brief";
@@ -79,27 +79,6 @@ const PNG_1X1 = Buffer.from(
   "base64",
 );
 
-let passed = 0;
-let failed = 0;
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 function fixtureBytes(name: string): Uint8Array {
   return new Uint8Array(fs.readFileSync(path.join(FIXTURES, name)));
@@ -216,17 +195,6 @@ function contentImages(content: ConversationAgentRunnerArgs["messages"][number][
   return content.flatMap((part) => (part.type === "image_url" ? [part.imageUrl] : []));
 }
 
-interface StubRequest {
-  body: Record<string, unknown>;
-}
-
-interface StubServer {
-  baseUrl: string;
-  requests: StubRequest[];
-  respond(responses: Array<(body: Record<string, unknown>) => Record<string, unknown>>): void;
-  close(): Promise<void>;
-}
-
 function textCompletion(text: string): Record<string, unknown> {
   return {
     model: "deepseek-flash",
@@ -236,54 +204,6 @@ function textCompletion(text: string): Record<string, unknown> {
 }
 
 /** A minimal local OpenAI-compatible stub: records the exact request body. */
-async function startStubServer(): Promise<StubServer> {
-  const requests: StubRequest[] = [];
-  let responses: Array<(body: Record<string, unknown>) => Record<string, unknown>> = [() => textCompletion("ok")];
-  let cursor = 0;
-  const server = http.createServer((request, response) => {
-    let raw = "";
-    request.setEncoding("utf8");
-    request.on("data", (chunk: string) => {
-      raw += chunk;
-    });
-    request.on("end", () => {
-      let body: Record<string, unknown> = {};
-      try {
-        body = JSON.parse(raw) as Record<string, unknown>;
-      } catch {
-        body = {};
-      }
-      requests.push({ body });
-      const scripted = responses[Math.min(cursor, responses.length - 1)];
-      cursor += 1;
-      const payload = scripted ? scripted(body) : textCompletion("ok");
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(payload));
-    });
-  });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
-  });
-  const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("stub did not bind");
-  return {
-    baseUrl: `http://127.0.0.1:${address.port}`,
-    requests,
-    respond(next) {
-      responses = next;
-      cursor = 0;
-      requests.length = 0;
-    },
-    close() {
-      return new Promise<void>((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
-        server.closeAllConnections();
-      });
-    },
-  };
-}
-
 /** Saves one image Material Item on the Question with the given Disclosure. */
 async function configureImageMaterial(
   organizationId: number,
@@ -850,7 +770,7 @@ async function testInContextImageDelivery(organizationId: number, imageAssetId: 
 async function testProviderPayloadForImageContext(organizationId: number, imageAssetId: number): Promise<void> {
   console.log("Provider payload: native image part on the real model call (#44)");
   await configureImageMaterial(organizationId, imageAssetId, { inAgentContext: true });
-  const stub = await startStubServer();
+  const stub = await startStubProvider({ fallback: () => textCompletion("ok") });
   try {
     await withEnvAsync(
       {
@@ -1168,7 +1088,7 @@ async function main(): Promise<void> {
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
   process.env.ARTIFACT_URL_SECRET = "turn-inputs-test-signing-secret";
   delete process.env.FILE_CAPABILITIES_ENABLED;
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Test database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
@@ -1224,12 +1144,7 @@ async function main(): Promise<void> {
 
   await closeQueueClient().catch(() => undefined);
   await closeDb();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch(async (error) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-  await closeDb().catch(() => undefined);
-  process.exit(1);
+await main();
 });

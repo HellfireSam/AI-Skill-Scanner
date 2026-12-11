@@ -26,7 +26,6 @@
  *
  * Run with: npm run test:storage
  */
-
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
@@ -66,27 +65,10 @@ import { getQuestionByKey, listEmployees } from "../src/lib/repository";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { seedDemoData, DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { resetTestDatabase } from "./test-helpers";
+import { suite, assert, equal } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("storage", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 const BASE = "http://127.0.0.1:3100";
 
@@ -719,8 +701,6 @@ async function main(): Promise<void> {
   // Clean up the singleton state so a later suite in the same process is unaffected.
   resetObjectStorageForTests();
   resetMalwareScannerForTests();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
 async function expectEngineError(code: string, run: () => Promise<unknown>, message: string): Promise<void> {
@@ -737,14 +717,5 @@ async function expectEngineError(code: string, run: () => Promise<unknown>, mess
   }
 }
 
-void (async () => {
-  try {
-    await main();
-  } catch (error) {
-    console.error(`\n✗ ${error instanceof Error ? error.stack ?? error.message : error}`);
-    process.exitCode = 1;
-  } finally {
-    await closeQueueClient().catch(() => undefined);
-  await closeDb();
-  }
-})();
+await main();
+});

@@ -25,7 +25,6 @@
  *
  * Run with: npm run test:validation
  */
-
 import { fullMarksFieldValue, shortOfFullMarksFieldValue } from "../src/lib/scoring-rules";
 import type { FieldKind } from "../src/lib/types";
 import { closeDb, getPool } from "../src/lib/db/client";
@@ -77,32 +76,10 @@ import type { ConversationAgentRunner } from "../src/lib/engine";
 import { defaultWeights } from "../src/lib/question-config";
 import { clearValidationsForQuestion, evaluateQuestionPipeline } from "../src/lib/validation";
 import type { ValidationFingerprint, ValidationRecord } from "../src/lib/types";
-import { prepareTestDatabase } from "./test-helpers";
+import { suite, assert, equal, database, sleep } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("validation", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 async function waitFor<T>(check: () => Promise<T | null>, timeoutMs: number, intervalMs = 250): Promise<T | null> {
   const deadline = Date.now() + timeoutMs;
@@ -382,7 +359,7 @@ async function main(): Promise<void> {
   console.log("Queued Validation test");
   testTokenGoalRollup();
   await testFixtureModeConversationJudgeReplay();
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   if (!databaseName.endsWith("_test")) {
     throw new Error(`Refusing to run against "${databaseName}": the database name must end in "_test".`);
   }
@@ -957,12 +934,7 @@ async function main(): Promise<void> {
     await closeDb();
   }
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch(async (error) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-  await closeDb().catch(() => undefined);
-  process.exit(1);
+await main();
 });

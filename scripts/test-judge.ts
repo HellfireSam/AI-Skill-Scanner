@@ -13,7 +13,6 @@
  *
  * Run with: npm run test:judge
  */
-
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -45,23 +44,10 @@ import { renderHarnessSystemPrompt, runHarnessAgent } from "../src/lib/harness";
 import type { Provider, ProviderEvent, ProviderRequest } from "../src/lib/provider";
 import type { QuestionRecord, RubricField } from "../src/lib/types";
 import { resolveTestDatabaseUrl } from "./test-helpers";
+import { suite, assert, sleep } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("judge", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 async function waitFor<T>(check: () => Promise<T | null>, timeoutMs: number, intervalMs = 200): Promise<T | null> {
   const deadline = Date.now() + timeoutMs;
@@ -505,9 +491,11 @@ async function partB(): Promise<void> {
   const logger = createLogger({ component: "judge-queue-test" }, { level: "warn", write: () => undefined });
   const stub = await startStubServer();
   const boss = createQueueClient({ applicationName: "pfe-judge-queue-test" });
+  /** The queue client reports operational errors asynchronously; collect them so the scenario can fail on them. */
+  const queueErrors: unknown[] = [];
   boss.on("error", (error: unknown) => {
     console.error("pg-boss error", error);
-    failed += 1;
+    queueErrors.push(error);
   });
   await boss.start();
   await ensureJudgeQueue(boss, { retryLimit: 2, retryDelaySeconds: 1, expireInSeconds: 60 });
@@ -710,20 +698,13 @@ async function partB(): Promise<void> {
     await boss.stop({ graceful: false });
     await stub.close();
   }
+  assert(queueErrors.length === 0, "the judge queue client reported no operational errors");
 }
 
 async function main(): Promise<void> {
   await partA();
   await partB();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeDb();
-  });
+await main();
+});

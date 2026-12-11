@@ -20,7 +20,6 @@
  *
  * Run with: npm run test:engine
  */
-
 import { fullMarksFieldValue } from "../src/lib/scoring-rules";
 import { readFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
@@ -72,41 +71,10 @@ import {
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { MULTIPLE_CHOICE_CASES_RELATIVE_PATH, repoPath } from "./parity/paths";
 import type { MultipleChoiceCaseFile } from "./parity/multiple-choice";
-import { prepareTestDatabase } from "./test-helpers";
+import { suite, assert, equal, database, makeClock } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("engine", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
-
-function makeClock(startIso: string) {
-  let current = new Date(startIso).getTime();
-  return {
-    clock: (): string => new Date(current).toISOString(),
-    advance(ms: number): void {
-      current += ms;
-    },
-    now(): string {
-      return new Date(current).toISOString();
-    },
-  };
-}
 
 async function expectEngineError(
   code: SessionEngineError["code"],
@@ -140,7 +108,7 @@ async function body<T = Record<string, unknown>>(response: Response): Promise<T>
 }
 
 async function main(): Promise<void> {
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Session Engine test against database "${databaseName}"\n`);
   const db = getDb();
   const organizationId = summary.organization.id;
@@ -1195,8 +1163,6 @@ async function main(): Promise<void> {
     );
   assert(oneActive.length <= 1, "the database never holds two active examinee Sessions for one employee/Question");
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
 function perfectJudgeRun(question: QuestionRecord, agentOutputs: { run: number }[]): JudgeWorkerRun {
@@ -1254,12 +1220,5 @@ async function createOtherTenantFunction(organizationId: number): Promise<number
   return row.id;
 }
 
-main()
-  .catch((error) => {
-    console.error(`\n✗ ${error instanceof Error ? error.stack ?? error.message : error}`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeQueueClient().catch(() => undefined);
-    await closeDb();
-  });
+await main();
+});

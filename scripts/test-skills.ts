@@ -24,9 +24,7 @@
  *
  * Run with: npm run test:skills
  */
-
 import fs from "node:fs";
-import http from "node:http";
 import path from "node:path";
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
@@ -59,42 +57,12 @@ import {
 } from "../src/lib/skills";
 import type { RecordedSkillInvocation } from "../src/lib/skills";
 import { isSkillExecutionEnabled } from "../src/lib/feature-flags";
-import { prepareTestDatabase, withEnvAsync } from "./test-helpers";
+import { suite, assert, equal, database, withEnvAsync, startStubProvider, type StubProvider } from "../tests/harness/index";
+
+suite("skills", async () => {
 
 const QUESTION_KEY = "sales-northwind-client-brief";
 
-let passed = 0;
-let failed = 0;
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
-
-interface StubRequest {
-  body: Record<string, unknown>;
-}
-
-interface StubServer {
-  baseUrl: string;
-  requests: StubRequest[];
-  respond(responses: Array<(body: Record<string, unknown>) => Record<string, unknown>>): void;
-  close(): Promise<void>;
-}
 
 function completion(
   message: Record<string, unknown>,
@@ -121,54 +89,6 @@ function toolCallResponse(name: string, rawArguments: string, id = "call-1"): Re
 
 function textResponse(text: string): Record<string, unknown> {
   return completion({ role: "assistant", content: text }, "stop");
-}
-
-async function startStubServer(): Promise<StubServer> {
-  const requests: StubRequest[] = [];
-  let responses: Array<(body: Record<string, unknown>) => Record<string, unknown>> = [() => textResponse("ok")];
-  let cursor = 0;
-  const server = http.createServer((request, response) => {
-    let raw = "";
-    request.setEncoding("utf8");
-    request.on("data", (chunk: string) => {
-      raw += chunk;
-    });
-    request.on("end", () => {
-      let body: Record<string, unknown> = {};
-      try {
-        body = JSON.parse(raw) as Record<string, unknown>;
-      } catch {
-        body = {};
-      }
-      requests.push({ body });
-      const scripted = responses[Math.min(cursor, responses.length - 1)];
-      cursor += 1;
-      const payload = scripted ? scripted(body) : textResponse("ok");
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(payload));
-    });
-  });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
-  });
-  const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("stub did not bind");
-  return {
-    baseUrl: `http://127.0.0.1:${address.port}`,
-    requests,
-    respond(next) {
-      responses = next;
-      cursor = 0;
-      requests.length = 0;
-    },
-    close() {
-      return new Promise<void>((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
-        server.closeAllConnections();
-      });
-    },
-  };
 }
 
 async function invoke(
@@ -772,7 +692,7 @@ function offeredToolNames(body: Record<string, unknown>): string[] {
   return Array.isArray(tools) ? tools.flatMap((tool) => (tool.function?.name ? [tool.function.name] : [])) : [];
 }
 
-async function testEngineInvocation(organizationId: number, stub: StubServer): Promise<void> {
+async function testEngineInvocation(organizationId: number, stub: StubProvider): Promise<void> {
   console.log("Engine: whitelisted Tools, recorded invocations, G3 and evidence");
   await configureSkills(organizationId, ["policy-reference", "table-analysis"]);
 
@@ -1087,7 +1007,7 @@ async function main(): Promise<void> {
   process.env.PFE_PROVIDER_MODE = "live";
   process.env.SKILL_EXECUTION_ENABLED = "true";
   delete process.env.FILE_CAPABILITIES_ENABLED;
-  const stub = await startStubServer();
+  const stub = await startStubProvider({ fallback: () => textResponse("ok") });
   process.env.LLM_BASE_URL = stub.baseUrl;
   process.env.LLM_MODEL = "deepseek-flash";
   resetProviderCatalogCache();
@@ -1098,7 +1018,7 @@ async function main(): Promise<void> {
     await testSampleSkillPackages();
     testStaticSurface();
 
-    const { databaseName, summary } = await prepareTestDatabase("full");
+    const { databaseName, summary } = await database("full");
     console.log(`\nTest database "${databaseName}"\n`);
     const organizationId = summary.organization.id;
     await testWhitelistContract(organizationId);
@@ -1109,12 +1029,7 @@ async function main(): Promise<void> {
 
   await closeQueueClient().catch(() => undefined);
   await closeDb();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch(async (error) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-  await closeDb().catch(() => undefined);
-  process.exit(1);
+await main();
 });

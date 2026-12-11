@@ -26,7 +26,6 @@
  *
  * Run with: npm run test:screening
  */
-
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
 import {
@@ -85,32 +84,14 @@ import {
   type ScreeningPolicy,
 } from "../src/lib/types";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { rebaselineCertificate, prepareTestDatabase, withEnvAsync } from "./test-helpers";
+import { rebaselineCertificate } from "./test-helpers";
+import { suite, assert, equal, database, withEnvAsync } from "../tests/harness/index";
+
+suite("screening", async () => {
 
 const QUESTION_KEY = "sales-northwind-client-brief";
 const BASE = "http://127.0.0.1:3100";
 
-let passed = 0;
-let failed = 0;
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 async function expectEngineError(
   run: () => Promise<unknown>,
@@ -274,7 +255,7 @@ function longSubmission(label: string): string {
 }
 
 async function main(): Promise<void> {
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Screening test against database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
   const adminIdentity = await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD);
@@ -1359,18 +1340,13 @@ async function main(): Promise<void> {
     "a projection rebuild keeps the advisory verdicts",
   );
 
-  console.log(`\n${passed} passed, ${failed} failed`);
   await closeQueueClient().catch(() => undefined);
   await closeDb();
-  if (failed > 0) process.exit(1);
 }
 
 function lenOf(value: string): number {
   return value.length;
 }
 
-main().catch(async (error) => {
-  console.error(error);
-  await closeDb();
-  process.exit(1);
+await main();
 });

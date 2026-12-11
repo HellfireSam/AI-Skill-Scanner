@@ -10,28 +10,14 @@
  * Requires a production build (`npm run build`) and a reachable Postgres.
  * Usage: npm run test:boot
  */
-
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { loadEnv } from "../src/lib/env";
+import { suite, assert, sleep } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("boot", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 interface ServerProcess {
   child: ChildProcess;
@@ -118,7 +104,7 @@ function tail(text: string, length = 2_000): string {
   return text.length > length ? text.slice(-length) : text;
 }
 
-async function main(): Promise<boolean> {
+async function main(): Promise<void> {
   loadEnv();
   if (!fs.existsSync(path.join(process.cwd(), ".next", "BUILD_ID"))) {
     throw new Error("No production build found. Run `npm run build` before `npm run test:boot`.");
@@ -166,14 +152,7 @@ async function main(): Promise<boolean> {
     /Invalid server configuration/.test(bad.output()) && /DATABASE_URL/.test(bad.output()),
     "the boot failure names the invalid configuration without echoing a secret",
   );
-
-  console.log(`\n${passed} passed, ${failed} failed`);
-  return failed === 0;
 }
 
-main()
-  .then((ok) => process.exit(ok ? 0 : 1))
-  .catch((error) => {
-    console.error(`\n✗ ${error instanceof Error ? error.message : error}`);
-    process.exit(1);
-  });
+await main();
+});

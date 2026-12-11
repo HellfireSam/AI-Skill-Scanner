@@ -13,7 +13,6 @@
  *
  * Run with: npm run test:queue
  */
-
 import { PgBoss } from "pg-boss";
 import { closeDb, getPool } from "../src/lib/db/client";
 import type { LogFields } from "../src/lib/logging";
@@ -27,24 +26,13 @@ import {
 } from "../src/lib/queue";
 import type { DemoJobData } from "../src/lib/queue";
 import { resolveTestDatabaseUrl } from "./test-helpers";
+import { suite, assert, sleep } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("queue", async () => {
+
 const logLines: LogFields[] = [];
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+/** The queue client reports operational errors asynchronously; collect them so the scenario can fail on them. */
+const queueErrors: unknown[] = [];
 
 async function waitFor<T>(check: () => Promise<T | null>, timeoutMs: number, intervalMs = 250): Promise<T | null> {
   const deadline = Date.now() + timeoutMs;
@@ -91,7 +79,7 @@ async function main(): Promise<void> {
   const boss = createQueueClient({ applicationName: "pfe-queue-test" });
   boss.on("error", (error: unknown) => {
     console.error("pg-boss error", error);
-    failed += 1;
+    queueErrors.push(error);
   });
 
   try {
@@ -171,12 +159,9 @@ async function main(): Promise<void> {
     await closeDb();
   }
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
+  assert(queueErrors.length === 0, "the queue client reported no operational errors");
+
 }
 
-main().catch(async (error) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-  await closeDb().catch(() => undefined);
-  process.exit(1);
+await main();
 });

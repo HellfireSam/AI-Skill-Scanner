@@ -28,7 +28,6 @@
  *
  * Run with: npm run test:security
  */
-
 import { eq } from "drizzle-orm";
 import fs from "node:fs";
 import path from "node:path";
@@ -64,29 +63,10 @@ import { resetRateLimitBuckets } from "../src/lib/rate-limit";
 import { createQuestion, getQuestionByKey, listFunctions } from "../src/lib/repository";
 import { defaultWeights } from "../src/lib/question-config";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
-import { prepareTestDatabase } from "./test-helpers";
+import { suite, assert, equal, database } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("security", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 const BASE = "http://127.0.0.1:3100";
 const APP_ORIGIN = BASE;
@@ -278,7 +258,7 @@ async function createExaminee(
 async function main(): Promise<void> {
   console.log("G4 security and isolation test (ticket #25)");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Test database "${databaseName}"\n`);
 
   // Keep the default window generous for the bulk of the suite; the rate-limit
@@ -877,8 +857,6 @@ async function main(): Promise<void> {
   process.env.RATE_LIMIT_MUTATIONS_PER_MINUTE = "10000";
   resetRateLimitBuckets();
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
 async function createOtherTenant(): Promise<number> {
@@ -899,11 +877,5 @@ async function otherTenantFunction(organizationId: number): Promise<number> {
   return fn.id;
 }
 
-main()
-  .catch((error) => {
-    console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeDb();
-  });
+await main();
+});

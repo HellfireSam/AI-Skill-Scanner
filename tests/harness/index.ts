@@ -21,3 +21,5 @@ export { makeClock, sleep, waitFor } from "./async";
 export type { TestClock, WaitForOptions } from "./async";
 export { TEST_BASE_URL, jsonBody, request, sessionCookie } from "./http";
 export type { RequestOptions } from "./http";
+export { startStubProvider } from "./stub-provider";
+export type { StubProvider, StubProviderOptions, StubProviderReply, StubProviderRequest } from "./stub-provider";
