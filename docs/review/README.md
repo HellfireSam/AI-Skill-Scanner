@@ -1,26 +1,31 @@
-# Design review rounds
+# Wireframe Reworker — design review rounds
 
 This folder is how design work is brainstormed and approved before it becomes implementation
 tickets. Nothing in `docs/review/` ships. The artefacts are throwaway: the PNGs are the review
 evidence, the HTML is the source they were rendered from, and the notes record what each round asks
 the client to decide. Implementation tickets consume the approved decision, not these files.
 
-## Current workflow: source tree → ticket → rework → source
+## Wireframe Reworker: source tree → ticket → rework → source
 
-The repo now uses a ticket-gated UI rework workflow. The authoritative, AI-readable contract is
-[`WORKFLOW.md`](WORKFLOW.md); read it before touching anything under `docs/review/`.
+The repo uses **Wireframe Reworker**, a ticket-gated UI rework workflow. The authoritative,
+AI-readable contract is [`WORKFLOW.md`](WORKFLOW.md); read it before touching anything under
+`docs/review/`. Start with [`BOOTUP.md`](BOOTUP.md) to serve the surfaces directly or through the
+VS Code web / code-server proxy.
 
 - **Source tree** (`docs/review/src/`) — static captures of the current shipped implementation, with
   real visuals and dummy data. See [`SOURCE-CAPTURE.md`](SOURCE-CAPTURE.md).
 - **Rework space** (`docs/review/rework/`) — source truth plus **confirmed** tickets only.
 - **Review kit** (`docs/review/kit/`) — copy-paste proposal components (review bar, header, rubric rows,
   pickers, session shell, file viewers) so a mock is composed in minutes, not rebuilt from captured pages.
+- **Bootup guide** (`docs/review/BOOTUP.md`) — the official start-up guide: prerequisites, direct boot
+  without a proxy, the VS Code web / code-server proxy path, the everyday loop and troubleshooting.
 - **Agent policy** (`docs/review/AGENT-POLICY.md`) — one writer, one decision per sketch, timeboxes, no
   iframe hacks, no self-QA theatre.
 - **Backend-shaped decisions** (`docs/specs/`) — one-page spec drafts reviewed outside the UIUX loop and
   linked from the ticket notes.
-- **Ticket board** (`docs/review/tickets/`) — every proposal, including unconfirmed ones. The legacy
-  round-1 reviews are imported as consideration tickets (`T-R1-228` … `T-R1-273`).
+- **Ticket board** (`docs/review/tickets/`) — every proposal, including unconfirmed ones. Ticket
+  titles and descriptions are editable there behind an **Edit** button; status changes stay separate.
+  The legacy round-1 reviews are imported as consideration tickets (`T-R1-228` … `T-R1-273`).
 
 Unconfirmed tickets never enter rework. Confirmed tickets do not enter the source tree until the src
 change is implemented and the source snapshot is refreshed. Every ticket records **Issued by**.

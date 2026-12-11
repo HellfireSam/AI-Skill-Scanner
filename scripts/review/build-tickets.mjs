@@ -26,6 +26,11 @@ function isoNow() {
   return new Date().toISOString();
 }
 
+/** A ticket id is a directory name: start alphanumeric, no separators, no `..`. */
+function assertTicketId(id) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) || id.includes("..")) throw new Error("Invalid ticket id");
+}
+
 function asString(value) {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -138,7 +143,7 @@ export async function createTicket(root, input) {
 }
 
 export async function setTicketStatus(root, id, status) {
-  if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error("Invalid ticket id");
+  assertTicketId(id);
   if (!TICKET_STATUSES.includes(status)) throw new Error("Unknown ticket status");
   const ticketPath = join(root, TICKETS, id, "ticket.json");
   if (!(await exists(ticketPath))) throw new Error("Ticket not found");
@@ -151,6 +156,50 @@ export async function setTicketStatus(root, id, status) {
     ticket.implementedAt = isoNow();
   }
   await writeFile(ticketPath, JSON.stringify(ticket, null, 2) + "\n");
+  await buildTickets(root);
+  return ticket;
+}
+
+/**
+ * Edit a ticket's human-facing description: title, summary and brief. This is
+ * the board's Edit action (#Wireframe Reworker). Status, target, nodes and the
+ * proposal are deliberately not editable here — they are separate actions or
+ * live in the ticket directory. `updatedAt` is bumped and the generated index
+ * is rebuilt; a matching `notes.md` heading is kept in step with the title.
+ */
+export async function updateTicket(root, id, input) {
+  assertTicketId(id);
+  const ticketPath = join(root, TICKETS, id, "ticket.json");
+  if (!(await exists(ticketPath))) throw new Error("Ticket not found");
+  const ticket = await readJson(ticketPath);
+  const has = (key) => Object.prototype.hasOwnProperty.call(input, key);
+  const title = has("title") ? asString(input.title) : asString(ticket.title);
+  const summary = has("summary") ? asString(input.summary) : asString(ticket.summary);
+  const brief = has("brief") ? asString(input.brief) : asString(ticket.brief);
+  if (!title) throw new Error("A ticket title is required");
+  if (!brief) throw new Error("A ticket description is required");
+  const previousTitle = asString(ticket.title);
+  ticket.title = title;
+  ticket.summary = summary;
+  ticket.brief = brief;
+  ticket.updatedAt = isoNow();
+  await writeFile(ticketPath, JSON.stringify(ticket, null, 2) + "\n");
+
+  // Keep the working notes' heading in step with a renamed ticket, when it
+  // carries the standard "# <id> — <title>" first line. Anything else is left
+  // alone: notes.md is the AI/human working file, not generated copy.
+  const notesPath = join(root, TICKETS, id, "notes.md");
+  if (await exists(notesPath)) {
+    const notes = await readFile(notesPath, "utf8");
+    const firstBreak = notes.indexOf("\n");
+    const firstLine = firstBreak === -1 ? notes : notes.slice(0, firstBreak);
+    const heading = new RegExp(`^# ${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} — `);
+    if (previousTitle !== title && heading.test(firstLine)) {
+      const rest = firstBreak === -1 ? "" : notes.slice(firstBreak);
+      await writeFile(notesPath, `# ${id} — ${title}${rest}`);
+    }
+  }
+
   await buildTickets(root);
   return ticket;
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Ticket — AI Skill Scanner</title>
+<title>Ticket — Wireframe Reworker</title>
 <link rel="stylesheet" href="../round-1/assets/app.css" />
 <link rel="stylesheet" href="../assets/tickets.css" />
 </head>
@@ -11,10 +11,27 @@
 <header class="ticket-top">
   <div class="ticket-top-links"><span class="ticket-brand">AI Skill Scanner</span><span class="ticket-status ticket-status--consideration">Ticket</span></div>
   <nav class="ticket-top-links" aria-label="Review navigation">
-    <a href="./">Ticket board</a><a href="../src/">Source tree</a><a href="../rework/">Rework space</a><a href="../WORKFLOW.md">Workflow</a>
+    <a href="./">Ticket board</a><a href="../src/">Source tree</a><a href="../rework/">Rework space</a><a href="../BOOTUP.md">Bootup guide</a><a href="../WORKFLOW.md">Workflow</a>
   </nav>
 </header>
 <main class="ticket-shell" id="ticket-root"><p class="ticket-message">Loading ticket…</p></main>
+
+<aside class="ticket-drawer" id="edit-drawer" hidden aria-labelledby="edit-drawer-title">
+  <button class="btn btn-secondary btn-sm ticket-close" id="close-edit" type="button">Close</button>
+  <h2 id="edit-drawer-title">Edit ticket</h2>
+  <p>Change the title and description. Saving rewrites <code>ticket.json</code>, refreshes the board index and bumps <code>updatedAt</code>. Status, target, affected nodes and proposal screens stay as they are.</p>
+  <form id="edit-form">
+    <input type="hidden" id="edit-id" />
+    <div class="field"><label for="edit-title-input">Title</label><input class="input" id="edit-title-input" required /></div>
+    <div class="field"><label for="edit-summary-input">Summary (one line shown on the ticket board)</label><input class="input" id="edit-summary-input" /></div>
+    <div class="field"><label for="edit-brief-input">Description / brief (the Brief in the AI prompt)</label><textarea id="edit-brief-input" required></textarea></div>
+    <div class="ticket-drawer-actions">
+      <button class="btn btn-primary" type="submit">Save changes</button>
+      <button class="btn btn-secondary" id="cancel-edit" type="button">Cancel</button>
+    </div>
+    <p class="ticket-message" id="edit-message" role="status" aria-live="polite"></p>
+  </form>
+</aside>
 <script>
 (function () {
   var id = new URLSearchParams(location.search).get("id") || "";
@@ -68,6 +85,7 @@
     else if (ticket.status === "confirmed") actionButtons = '<button class="btn btn-primary" data-action="implemented">Mark implemented in src</button><button class="btn btn-secondary" data-action="consideration">Reopen</button>';
     else if (ticket.status === "implemented") actionButtons = '<span class="ticket-status ticket-status--implemented">Implemented in source</span>';
     else if (ticket.status === "rejected") actionButtons = '<button class="btn btn-secondary" data-action="consideration">Reopen for consideration</button>';
+    actionButtons += '<button class="btn btn-secondary" id="edit-ticket" type="button">Edit ticket</button>';
     root.innerHTML = '<div class="ticket-head"><div><h1>' + escapeHtml(ticket.title) + '</h1><p class="ticket-sub">' + escapeHtml(ticket.brief) + '</p><p class="ticket-meta" style="margin-top:10px">' + escapeHtml(ticket.id) + ' · ' + escapeHtml(statusLabels[ticket.status] || ticket.status) + ' · updated ' + escapeHtml(ticket.updatedAt || "—") + '</p></div><span class="ticket-status ticket-status--' + escapeHtml(ticket.status) + '">' + escapeHtml(statusLabels[ticket.status] || ticket.status) + '</span></div>' +
       '<div class="ticket-actions-bar"><div class="ticket-actions">' + actionButtons + '</div><p class="ticket-message" id="ticket-action-message" role="status" aria-live="polite"></p></div>' +
       proposal +
@@ -107,7 +125,69 @@
         }
       });
     });
+    document.getElementById("edit-ticket").addEventListener("click", openEditor);
   }
+
+  /* Edit ticket — title, summary and description only. Hidden behind the Edit
+     button so a stray click cannot rewrite the ticket; status, target, nodes and
+     the proposal are edited elsewhere. */
+  var editDrawer = document.getElementById("edit-drawer");
+  var editForm = document.getElementById("edit-form");
+  function setEditMessage(text, isError) {
+    var node = document.getElementById("edit-message");
+    node.textContent = text;
+    if (isError) node.setAttribute("data-tone", "error");
+    else node.removeAttribute("data-tone");
+  }
+  function openEditor() {
+    if (!ticket) return;
+    document.getElementById("edit-id").value = ticket.id;
+    document.getElementById("edit-title-input").value = ticket.title || "";
+    document.getElementById("edit-summary-input").value = ticket.summary || "";
+    document.getElementById("edit-brief-input").value = ticket.brief || "";
+    setEditMessage("");
+    editDrawer.hidden = false;
+    var titleInput = document.getElementById("edit-title-input");
+    titleInput.focus();
+    titleInput.select();
+  }
+  function closeEditor() {
+    editDrawer.hidden = true;
+    setEditMessage("");
+  }
+  document.getElementById("close-edit").addEventListener("click", closeEditor);
+  document.getElementById("cancel-edit").addEventListener("click", closeEditor);
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !editDrawer.hidden) closeEditor();
+  });
+  editForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (!ticket) return;
+    var submit = editForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    setEditMessage("Saving…");
+    try {
+      var response = await fetch(apiPath("tickets/" + encodeURIComponent(ticket.id)), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title: document.getElementById("edit-title-input").value,
+          summary: document.getElementById("edit-summary-input").value,
+          brief: document.getElementById("edit-brief-input").value
+        })
+      });
+      var payload = await response.json().catch(function () { return {}; });
+      if (!response.ok || !payload.ok) throw new Error(payload.error || "The ticket could not be updated");
+      ticket = payload.ticket;
+      closeEditor();
+      render();
+      document.getElementById("ticket-action-message").textContent = "Saved " + ticket.id + ".";
+    } catch (error) {
+      setEditMessage(String(error.message || error), true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
   if (!/^[A-Za-z0-9._-]+$/.test(id)) { root.innerHTML = '<p class="ticket-message" data-tone="error">Invalid ticket id.</p>'; return; }
   fetch(id + "/ticket.json", { cache: "no-store" })
     .then(function (response) { if (!response.ok) throw new Error("Ticket not found"); return response.json(); })

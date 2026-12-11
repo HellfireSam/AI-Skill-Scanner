@@ -1,5 +1,5 @@
 /**
- * Static server for the review artifacts. No dependency, no build step:
+ * Static server for the Wireframe Reworker review artifacts. No dependency, no build step:
  *
  *   npm run review:serve   ->  http://127.0.0.1:4175/docs/review/
  *
@@ -8,7 +8,7 @@
 import { createServer } from "node:http";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { basename, extname, join, normalize, resolve } from "node:path";
-import { buildTickets, createTicket, setTicketStatus } from "./build-tickets.mjs";
+import { buildTickets, createTicket, setTicketStatus, updateTicket } from "./build-tickets.mjs";
 
 const ROOT = resolve(process.cwd());
 const PORT = Number(process.env.REVIEW_PORT || 4175);
@@ -85,6 +85,17 @@ async function handleApi(request, response) {
     }
     return true;
   }
+  const editMatch = pathname.match(/^\/api\/review\/tickets\/([A-Za-z0-9._-]+)$/);
+  if (request.method === "POST" && editMatch) {
+    try {
+      const input = await readJsonBody(request);
+      const ticket = await updateTicket(ROOT, editMatch[1], input);
+      sendJson(response, 200, { ok: true, ticket });
+    } catch (error) {
+      sendJson(response, 400, { ok: false, error: String(error.message || error) });
+    }
+    return true;
+  }
   if (request.method === "POST" && pathname === "/api/review/build") {
     try {
       const result = await buildTickets(ROOT);
@@ -142,7 +153,7 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Review home: http://127.0.0.1:${PORT}/docs/review/`);
-  console.log(`Flow:         http://127.0.0.1:${PORT}/docs/review/flow/`);
-  console.log(`Under the code-server proxy: http://127.0.0.1:8080/proxy/${PORT}/docs/review/`);
+  console.log(`Wireframe Reworker review home: http://127.0.0.1:${PORT}/docs/review/`);
+  console.log(`Flow:                           http://127.0.0.1:${PORT}/docs/review/flow/`);
+  console.log(`Under the code-server proxy:    http://127.0.0.1:8080/proxy/${PORT}/docs/review/`);
 });

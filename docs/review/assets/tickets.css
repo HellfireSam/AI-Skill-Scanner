@@ -33,6 +33,12 @@ body.ticket-body { background: var(--white); font-family: var(--sans); color: va
 .ticket-row:hover { background: var(--grey-50); }
 .ticket-row a.ticket-title { font-size: 15px; font-weight: 700; color: var(--ink); text-decoration: none; }
 .ticket-row a.ticket-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* The Edit action is the only way into the description form, so a stray click
+   on the row cannot change a ticket. */
+.ticket-row-title-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ticket-row-title-line .ticket-title { min-width: 0; }
+.ticket-row-title-line .btn { flex: none; }
+.ticket-edit-btn { font-size: 11px; padding: 2px 9px; }
 .ticket-row .ticket-summary { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .ticket-row .ticket-meta { font-size: 12px; line-height: 1.5; color: var(--muted); }
 .ticket-row .ticket-meta strong { display: block; color: var(--ink); font-weight: 700; }

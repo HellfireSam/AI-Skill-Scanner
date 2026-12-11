@@ -14,9 +14,10 @@ Five canonical triage labels, default strings: `needs-triage`, `needs-info`, `re
 
 Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
-### Design review rounds
+### Wireframe Reworker (design review)
 
-Design rework lives under `docs/review/` and does not ship. The authoritative workflow is
+Design rework lives under `docs/review/` and does not ship. The workflow is **Wireframe Reworker**;
+boot it with `docs/review/BOOTUP.md` (direct or VS Code web proxy). The authoritative workflow is
 `docs/review/WORKFLOW.md`; read it, `docs/review/AGENT-POLICY.md` and `docs/review/kit/README.md`
 before creating, editing or confirming a review artefact. Build proposals from the review kit, not
 from scratch; the ticket viewer renders proposals at full width, so never add iframe-specific CSS/JS.
@@ -28,5 +29,6 @@ space** (`docs/review/rework/`, confirmed tickets only) and the **ticket board**
 rework, and a confirmed rework enters the source tree only after the src change ships. AI agents work
 only inside `docs/review/tickets/<id>/` and never change ticket status. The legacy flow
 (`docs/review/flow/`) and round revisions (`docs/review/round-N/`) are kept for history. Serve with
-`npm run review:serve` (port 4175, home `/docs/review/`); the code-server proxy is optional. Never
-merge review HTML into product code.
+`npm run review:serve` (port 4175, home `/docs/review/`); the code-server proxy is optional. Ticket
+titles and descriptions are edited by a person on the ticket board behind an Edit button, not by
+agents. Never merge review HTML into product code.

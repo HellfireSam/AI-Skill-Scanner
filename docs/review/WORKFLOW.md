@@ -1,7 +1,12 @@
-# UI rework workflow — instructions for people and AI agents
+# Wireframe Reworker — workflow instructions for people and AI agents
 
-Read this file before creating, editing or confirming any review artefact. It is the contract for the
-UI rework workflow; the older round-1 flow remains as legacy and is not the working surface.
+Read this file before creating, editing or confirming any review artefact. **Wireframe Reworker** is
+the name of this UI rework workflow in this repo; this file is its contract. The older round-1 flow
+remains as legacy and is not the working surface.
+
+**Starting up?** Read [`BOOTUP.md`](BOOTUP.md) for the direct (no-proxy) boot, the VS Code
+web / code-server proxy boot, and the everyday loop. This file defines the rules; the bootup guide
+gets the surfaces running.
 
 ## The three surfaces
 
@@ -117,6 +122,22 @@ docs/review/
 - Proposal screens must use relative assets that resolve from their own location, normally
   `../../../round-1/assets/app.css`, `../../../round-1/assets/review.css` and
   `../../../round-1/assets/review.js`.
+
+## How a person edits a ticket's title or description
+
+Ticket titles and descriptions are editable from the review UI, behind an **Edit** button so a
+stray click cannot rewrite a ticket:
+
+- **Ticket board** — each row has an *Edit* button.
+- **Ticket detail** — the actions bar has *Edit ticket*.
+
+The drawer edits **Title**, **Summary** and **Description / brief**. Saving rewrites
+`tickets/<id>/ticket.json`, bumps `updatedAt`, rebuilds `tickets/index.json` and
+`rework/manifest.json`, and keeps the ticket's `notes.md` heading in step when it follows the
+standard `# <id> — <title>` first line. Status, target, affected nodes and proposal screens are
+**not** editable there: status is the confirm/reject action, and proposals are registered by the
+agent inside the ticket directory. Commit and push the ticket directory plus the two generated
+files to publish the edit.
 
 ## How a person raises a ticket
 
@@ -243,6 +264,8 @@ Only step 2/3 make a change visible in the source tree.
 
 ## Commands
 
+Getting started (direct or proxy) is documented in [`BOOTUP.md`](BOOTUP.md).
+
 ```bash
 npm run review:serve          # http://127.0.0.1:4175/docs/review/ (no proxy)
 npm run review:capture-src     # refresh the static source tree from the running app
@@ -260,6 +283,9 @@ npm run review:capture        # render the legacy round artefacts to PNG
 
 - `POST /api/review/tickets` — create a consideration ticket from
   `{ issuedBy, title, target, nodes, brief }`. `issuedBy` is required.
+- `POST /api/review/tickets/:id` — edit a ticket's description from
+  `{ title?, summary?, brief? }`. Only the human-facing title/summary/brief change; status, target,
+  nodes and proposal are untouched. Used by the board and ticket-detail **Edit** buttons.
 - `POST /api/review/tickets/:id/status` — set `confirmed`, `rejected`, `consideration` or
   `implemented`.
 - `POST /api/review/build` — rebuild the ticket index and rework manifest.

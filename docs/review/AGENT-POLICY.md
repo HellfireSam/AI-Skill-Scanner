@@ -1,9 +1,10 @@
-# Agent policy — running UIUX rework efficiently
+# Agent policy — running Wireframe Reworker efficiently
 
-This is the working agreement for AI agents doing review work. It exists because concurrent,
-long-running, self-verifying agents made iterations slower than building the mock directly.
-The workflow itself is unchanged (`docs/review/WORKFLOW.md`); this file governs **how** an
-agent is assigned and how long it may take.
+This is the working agreement for AI agents doing **Wireframe Reworker** review work. It exists
+because concurrent, long-running, self-verifying agents made iterations slower than building the
+mock directly. The workflow itself is unchanged (`docs/review/WORKFLOW.md`); this file governs
+**how** an agent is assigned and how long it may take. Bootstrapping is in
+[`BOOTUP.md`](BOOTUP.md).
 
 ## The unit of work
 
@@ -53,6 +54,10 @@ promotion work.
 - **One final write.** Finish the file, report, and stop. Do not keep polishing after
   reporting. If you notice an issue after reporting, say so in the report; the Lead decides
   whether to reopen.
+- **Descriptions are a person's edit.** Ticket titles and descriptions are changed by a person
+  through the ticket board's *Edit* button (the `POST /api/review/tickets/:id` seam). An agent
+  updates its *proposal* inside the ticket directory and reports; it never uses the edit seam to
+  change ticket identity and never changes status.
 - **Stay in your write scope.** Never touch another ticket, `ticket.json`, generated indexes,
   `docs/review/src/**`, `docs/review/rework/**`, `docs/review/kit/**` (unless asked to
   extend the kit) or `src/**`.
