@@ -6,31 +6,15 @@
  * production database: `TEST_DATABASE_URL` is the explicit override.
  */
 
-import { databaseNameFromUrl } from "../src/lib/db/config";
 import { getPool } from "../src/lib/db/client";
-import { loadEnv } from "../src/lib/env";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import type { SeedSummary } from "../src/lib/seed";
 import type { SeedProfile } from "../src/lib/seed-content";
 import { resetObjectStorageForTests } from "../src/lib/storage";
+import { resolveWorkingTestTarget } from "./test-db-template";
 
-export function resolveTestDatabaseUrl(): { databaseUrl: string; databaseName: string } {
-  loadEnv();
-  const explicit = process.env.TEST_DATABASE_URL?.trim();
-  const base = explicit ?? process.env.DATABASE_URL?.trim();
-  if (!base) throw new Error("TEST_DATABASE_URL or DATABASE_URL must be set to run the Postgres suites.");
-  const url = new URL(base);
-  const name = url.pathname.replace(/^\//, "");
-  // pfe_dev -> pfe_test (the compose init script creates it); anything else gets
-  // a _test suffix. The suite still refuses to run unless the result ends in _test.
-  const testName = name.endsWith("_test")
-    ? name
-    : name.endsWith("_dev")
-      ? `${name.slice(0, -4)}_test`
-      : `${name}_test`;
-  url.pathname = `/${testName}`;
-  return { databaseUrl: url.toString(), databaseName: databaseNameFromUrl(url.toString()) };
-}
+/** The one working-test-database resolver, shared with the template module. */
+export const resolveTestDatabaseUrl = resolveWorkingTestTarget;
 
 /** Points the process at the test database and drops the app's schemas. */
 export async function resetTestDatabase(): Promise<{ databaseUrl: string; databaseName: string }> {
@@ -146,9 +130,23 @@ async function seedWorkingTestDatabase(profile: SeedProfile): Promise<PreparedTe
   const { databaseUrl, databaseName } = await resetTestDatabase();
   const { runMigrations } = await import("../src/lib/db/migrate");
   const { seedDemoData } = await import("../src/lib/seed");
+  const { seedFingerprint } = await import("./test-db-template");
+  await pointObjectStoreAtTemplate(seedFingerprint(profile));
   await runMigrations();
   const summary = await seedDemoData({ profile });
   return { databaseUrl, databaseName, summary };
+}
+
+/**
+ * Points a suite's object storage at the template's shared temp store, before any
+ * seeded bytes are written or read. No-op when a suite owns its object store.
+ */
+async function pointObjectStoreAtTemplate(fingerprint: string): Promise<void> {
+  if ((process.env.TEST_DB_OBJECT_STORAGE ?? "").trim() === "0") return;
+  const { templateObjectStoreDir } = await import("./test-db-template");
+  process.env.OBJECT_STORAGE = "filesystem";
+  process.env.OBJECT_STORAGE_DIR = templateObjectStoreDir(fingerprint);
+  resetObjectStorageForTests();
 }
 
 /**
@@ -161,43 +159,43 @@ async function seedWorkingTestDatabase(profile: SeedProfile): Promise<PreparedTe
  * store under the OS temp directory (never the repository's `data/object-store`)
  * so the seeded Question Assets and generated Artifacts are readable.
  *
- * Set `TEST_DB_TEMPLATE=0` to force the per-suite seed, and pass
- * `{ objectStorage: false }` from a suite that owns its object-store setup.
+ * Set `TEST_DB_TEMPLATE=0` to force the per-suite seed (the fallback used when
+ * the role lacks CREATEDB).
  */
-export async function prepareTestDatabase(
-  profile: SeedProfile,
-  options: { objectStorage?: boolean } = {},
-): Promise<PreparedTestDatabase> {
+export async function prepareTestDatabase(profile: SeedProfile): Promise<PreparedTestDatabase> {
   if ((process.env.TEST_DB_TEMPLATE ?? "").trim() === "0") {
     return seedWorkingTestDatabase(profile);
   }
-  const { cloneTemplateIntoWorkingDatabase, seedFingerprint, templateObjectStoreDir } = await import(
-    "./test-db-template"
-  );
-  if (options.objectStorage !== false && (process.env.TEST_DB_OBJECT_STORAGE ?? "").trim() !== "0") {
-    const fingerprint = seedFingerprint(profile);
-    process.env.OBJECT_STORAGE = "filesystem";
-    process.env.OBJECT_STORAGE_DIR = templateObjectStoreDir(fingerprint);
-    resetObjectStorageForTests();
+  // A concurrent manual rebuild can briefly remove a template or hold the working
+  // database; those are transient and a single retry re-checks/recreates the
+  // template. A missing CREATEDB privilege is not transient and falls back.
+  const transient = new Set(["3D000", "42P04", "55006"]);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { cloneTemplateIntoWorkingDatabase } = await import("./test-db-template");
+      const { target, template } = await cloneTemplateIntoWorkingDatabase(profile);
+      await pointObjectStoreAtTemplate(template.fingerprint);
+      resetProviderCatalogCache();
+      return {
+        databaseUrl: target.databaseUrl,
+        databaseName: target.databaseName,
+        summary: template.summary as SeedSummary,
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const code = (error as { code?: string }).code;
+      if (attempt === 0 && code !== undefined && transient.has(code)) {
+        console.warn(`⚠ Retrying template clone after a transient database error (${code}).`);
+        continue;
+      }
+      if (code !== "42501" && !/permission denied to create database/.test(message)) throw error;
+      console.warn("⚠ Template test databases need the CREATEDB privilege; falling back to a per-suite seed.");
+      console.warn(
+        `  Grant it once (${message.trim()}) with: ALTER ROLE <your-test-role> CREATEDB;` +
+          " or set TEST_DB_TEMPLATE=0 to skip the template path.",
+      );
+      return seedWorkingTestDatabase(profile);
+    }
   }
-  try {
-    const { target, template } = await cloneTemplateIntoWorkingDatabase(profile);
-    resetProviderCatalogCache();
-    return {
-      databaseUrl: target.databaseUrl,
-      databaseName: target.databaseName,
-      summary: template.summary as SeedSummary,
-    };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (!/permission denied to create database|42501/.test(message)) throw error;
-    console.warn(
-      "⚠ Template test databases need the CREATEDB privilege; falling back to a per-suite seed.",
-    );
-    console.warn(
-      `  Grant it once (${message.trim()}) with: ALTER ROLE <your-test-role> CREATEDB;` +
-        " or set TEST_DB_TEMPLATE=0 to skip the template path.",
-    );
-    return seedWorkingTestDatabase(profile);
-  }
+  throw new Error("Template database preparation failed after a retry.");
 }

@@ -44,7 +44,9 @@ jobs:
       # stack enables it so the register/Platform/workbench suites can exercise it.
       OPERATOR_CONSOLE_ENABLED: "true"
       APPROVED_AGENT_MODELS: deepseek-flash,deepseek-chat
-      # Suite runs use the in-memory object store: no shared local bytes, no CI-write races.
+      # Default for suites that do not own their object-store setup. The seeded
+      # template suites switch to the shared temporary filesystem store inside
+      # prepareTestDatabase; nothing writes into the repository's object store.
       OBJECT_STORAGE: memory
 
     steps:
@@ -216,6 +218,12 @@ jobs:
         run: npm run test:db
         timeout-minutes: 5
 
+      # The contract the seeded suites depend on: working-database resolver,
+      # deterministic fingerprint, warm clone speed and cached seed summary.
+      - name: Template test-database contract
+        run: npm run test:template-db
+        timeout-minutes: 5
+
       # Persistence port: offline demo seed, Organization scoping and admin reads.
       - name: Persistence port test
         run: npm run test:persistence
@@ -338,25 +346,21 @@ jobs:
       - name: Queued Ready/Validation test
         run: npm run test:validation
         timeout-minutes: 5
-        timeout-minutes: 5
 
       # Queue plumbing: enqueue, consume, retry with backoff and dead-letter.
       - name: Queue integration test
         run: npm run test:queue
-        timeout-minutes: 5
         timeout-minutes: 5
 
       # Auth and tenancy at the HTTP seam: 401/403, invites and cross-tenant 404s.
       - name: Auth and tenancy seam test
         run: npm run test:auth
         timeout-minutes: 5
-        timeout-minutes: 5
 
       # Employee View (#24): Ready-only list, attempt counts/remaining, start and
       # resume through the HTTP seam, attempt-limit refusal and expiry rules.
       - name: Employee workspace test
         run: npm run test:workspace
-        timeout-minutes: 5
         timeout-minutes: 5
 
       # G4: CSRF on every mutating route, per-user rate limiting, role and
@@ -365,12 +369,10 @@ jobs:
       - name: G4 HTTP-boundary security test
         run: npm run test:security
         timeout-minutes: 5
-        timeout-minutes: 5
 
       # Judge worker protocol v2 (real Python, local stub) and the judging queue.
       - name: Judge worker and queue contract test
         run: npm run test:judge
-        timeout-minutes: 5
         timeout-minutes: 5
 
       # G11: Conversation assessment (ADR-0036) — protocol v5 against the real
@@ -380,14 +382,12 @@ jobs:
       - name: Conversation assessment tests (G11)
         run: npm run test:conversation-assessment
         timeout-minutes: 5
-        timeout-minutes: 5
 
       # The assessor context contract and the Conversation rubric Ready gates
       # (#292): per-field context, the Deliverable-from-blank gate and the
       # weighted-total arithmetic — pure, no fixture, database, provider or worker.
       - name: Assessor context and rubric Ready gate tests
         run: npm run test:assessor-context
-        timeout-minutes: 5
         timeout-minutes: 5
 
       # The material viewer's pure helpers (#293): tab reorder, CSV/workbook

@@ -1,18 +1,17 @@
 /**
  * Template test databases: seed the demo data once, clone it per suite.
  *
- * Every Postgres suite currently drops its schemas, replays all migrations and
- * re-runs the full demo seed through the engine. That seed is commit-bound (~14k
- * commits for the full profile) and dominates the suite's wall clock, and it is
- * paid again for every suite because suites share one database and must run
- * serially.
+ * Every Postgres suite used to drop its schemas, replay all migrations and re-run
+ * the full demo seed through the engine. That seed is commit-bound (~14k commits
+ * for the full profile) and dominates the suite's wall clock, and it was paid again
+ * for every suite because suites share one database and must run serially.
  *
  * This module builds one **template** database per seed profile (`pilot` and
- * `full`): migrated and seeded once, stamped with a fingerprint of everything
- * that shapes the seeded data (the library source, migrations, committed data and
- * the question material) and the seed summary the suite normally receives. A
- * suite then clones the template into its working `_test` database with
- * `CREATE DATABASE … TEMPLATE`, which is measured in tenths of a second.
+ * `full`): migrated and seeded once, stamped with a content fingerprint of
+ * everything that shapes the seeded data (library source, migrations, committed
+ * data and question material) and a cached seed summary. A suite then clones the
+ * template into its working `_test` database with `CREATE DATABASE … TEMPLATE`,
+ * measured in tenths of a second.
  *
  * The seeded Question Assets and generated Artifacts need real bytes, so the
  * template and the suites share one **filesystem** object store keyed by the same
@@ -20,7 +19,11 @@
  * `data/object-store`. The store is created before the template is seeded and is
  * reused by every clone of that template.
  *
- * Usage:
+ * Concurrency: a clone takes a Postgres advisory lock for the duration of the
+ * template/clone dance, so two suites started by hand cannot drop the working
+ * database (or the template) underneath each other.
+ *
+ * Usage (manual, serial — the suite path holds the advisory lock):
  *
  *   npx tsx scripts/test-db-template.ts --profile=full          # build or reuse
  *   npx tsx scripts/test-db-template.ts --profile=full --force  # rebuild
@@ -35,6 +38,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Client } from "pg";
+import { databaseNameFromUrl } from "../src/lib/db/config";
 import { closeDb } from "../src/lib/db/client";
 import { loadEnv } from "../src/lib/env";
 
@@ -56,7 +60,14 @@ export interface TemplateDatabase {
   created: boolean;
 }
 
+interface TemplateMetaFile {
+  templateName: string;
+  fingerprint: string;
+  summary: unknown;
+}
+
 const REPO_ROOT = process.cwd();
+const TEMPLATE_LOCK_KEY = "pfe-test-db-template";
 
 function quoteIdent(name: string): string {
   return `"${name.replace(/"/g, '""')}"`;
@@ -68,7 +79,7 @@ function adminUrlFor(databaseUrl: string): string {
   return url.toString();
 }
 
-/** Resolves the working test database exactly as the suites always have. */
+/** Resolves the working test database; the one resolver for every suite path. */
 export function resolveWorkingTestTarget(): TestDatabaseTarget {
   loadEnv();
   const explicit = process.env.TEST_DATABASE_URL?.trim();
@@ -76,19 +87,17 @@ export function resolveWorkingTestTarget(): TestDatabaseTarget {
   if (!base) throw new Error("TEST_DATABASE_URL or DATABASE_URL must be set to run the Postgres suites.");
   const url = new URL(base);
   const name = url.pathname.replace(/^\//, "");
-  const testName = name.endsWith("_test")
-    ? name
-    : name.endsWith("_dev")
-      ? `${name.slice(0, -4)}_test`
-      : `${name}_test`;
+  const testName = name.endsWith("_test") ? name : name.endsWith("_dev") ? `${name.slice(0, -4)}_test` : `${name}_test`;
   url.pathname = `/${testName}`;
-  return { databaseUrl: url.toString(), databaseName: testName, adminUrl: adminUrlFor(url.toString()) };
+  const databaseUrl = url.toString();
+  return { databaseUrl, databaseName: databaseNameFromUrl(databaseUrl), adminUrl: adminUrlFor(databaseUrl) };
 }
 
 /**
- * A fingerprint of everything that shapes the seeded data. Any change to the
- * library source, the migrations, the committed fixtures or the developer
- * question material rebuilds the template on the next suite run.
+ * A content fingerprint of everything that shapes the seeded data. Any change to
+ * the library source, the migrations, the committed fixtures or the developer
+ * question material rebuilds the template on the next suite run; runtime output
+ * and file timestamps never do.
  */
 export function seedFingerprint(profile: SeedProfile): string {
   const roots = ["src/lib", "drizzle", "data", "questions"];
@@ -96,13 +105,12 @@ export function seedFingerprint(profile: SeedProfile): string {
   // filesystem object store is written by demo runs, and calibration output is
   // generated. Including them would rebuild the template after every dev session.
   const ignored = ["data/object-store", "data/calibration"];
-  const entries: string[] = [];
+  const files: string[] = [];
   const walk = (relative: string): void => {
     if (ignored.some((prefix) => relative === prefix || relative.startsWith(`${prefix}/`))) return;
     const absolute = path.join(REPO_ROOT, relative);
-    const stat = fs.statSync(absolute);
-    if (stat.isFile()) {
-      entries.push(`${relative}\0${stat.size}\0${stat.mtimeMs}`);
+    if (fs.statSync(absolute).isFile()) {
+      files.push(relative);
       return;
     }
     for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
@@ -113,13 +121,24 @@ export function seedFingerprint(profile: SeedProfile): string {
   for (const root of roots) {
     if (fs.existsSync(path.join(REPO_ROOT, root))) walk(root);
   }
-  entries.sort();
-  return crypto.createHash("sha256").update(`${profile}\0${entries.join("\n")}`).digest("hex");
+  files.sort();
+  const hash = crypto.createHash("sha256").update(`${profile}\0`);
+  for (const relative of files) {
+    hash.update(`${relative}\0`);
+    hash.update(fs.readFileSync(path.join(REPO_ROOT, relative)));
+    hash.update("\0");
+  }
+  return hash.digest("hex");
 }
 
 /** One filesystem object store per seed fingerprint; shared by a template and its clones. */
 export function templateObjectStoreDir(fingerprint: string): string {
   return path.join(os.tmpdir(), `pfe-test-object-store-${fingerprint.slice(0, 16)}`);
+}
+
+/** The template's identity and cached seed summary, kept beside the temp stores. */
+export function templateMetaPath(profile: SeedProfile, fingerprint: string): string {
+  return path.join(os.tmpdir(), `pfe-test-template-${profile}-${fingerprint.slice(0, 16)}.json`);
 }
 
 function templateNameFor(workingDatabase: string, profile: SeedProfile): string {
@@ -166,56 +185,53 @@ async function createDatabase(admin: Client, name: string, template?: string): P
   );
 }
 
-interface TemplateMetaRow {
-  fingerprint: string;
-  summary: unknown;
-}
-
-/** Reads the fingerprint/summary stamp from an existing template, if any. */
-async function readTemplateMeta(templateName: string, target: TestDatabaseTarget): Promise<TemplateMetaRow | null> {
-  const url = new URL(target.databaseUrl);
-  url.pathname = `/${templateName}`;
-  const client = new Client({ connectionString: url.toString() });
+function readTemplateMeta(metaPath: string): TemplateMetaFile | null {
   try {
-    await client.connect();
-    await client.query(
-      "create table if not exists test_template_meta (id integer primary key default 1, fingerprint text not null, summary jsonb not null, created_at timestamptz not null default now())",
-    );
-    const result = await client.query<{ fingerprint: string; summary: unknown }>(
-      "select fingerprint, summary from test_template_meta where id = 1",
-    );
-    return result.rows[0] ?? null;
-  } catch {
+    return JSON.parse(fs.readFileSync(metaPath, "utf8")) as TemplateMetaFile;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    console.warn(`⚠ Ignoring unreadable template metadata at ${metaPath}: ${(error as Error).message}`);
     return null;
-  } finally {
-    await client.end().catch(() => undefined);
   }
 }
 
-async function writeTemplateMeta(templateName: string, target: TestDatabaseTarget, meta: TemplateMetaRow): Promise<void> {
-  const url = new URL(target.databaseUrl);
-  url.pathname = `/${templateName}`;
-  const client = new Client({ connectionString: url.toString() });
-  await client.connect();
+/**
+ * Runs `run` while holding the template advisory lock, so a manual rebuild cannot
+ * drop a template another suite is cloning.
+ */
+async function withTemplateLock<T>(target: TestDatabaseTarget, run: () => Promise<T>): Promise<T> {
+  const admin = new Client({ connectionString: target.adminUrl });
+  await admin.connect();
   try {
-    await client.query(
-      "create table if not exists test_template_meta (id integer primary key default 1, fingerprint text not null, summary jsonb not null, created_at timestamptz not null default now())",
-    );
-    await client.query(
-      "insert into test_template_meta (id, fingerprint, summary) values (1, $1, $2) on conflict (id) do update set fingerprint = excluded.fingerprint, summary = excluded.summary, created_at = now()",
-      [meta.fingerprint, JSON.stringify(meta.summary)],
-    );
+    await admin.query("select pg_advisory_lock(hashtext($1))", [TEMPLATE_LOCK_KEY]);
+    return await run();
   } finally {
-    await client.end().catch(() => undefined);
+    await admin.query("select pg_advisory_unlock(hashtext($1))", [TEMPLATE_LOCK_KEY]).catch(() => undefined);
+    await admin.end().catch(() => undefined);
   }
+}
+
+/** Drops stale summary files for the same profile so only the current one remains. */
+function removeStaleTemplateMeta(profile: SeedProfile, keepPath: string): void {
+  const prefix = `pfe-test-template-${profile}-`;
+  for (const entry of fs.readdirSync(os.tmpdir())) {
+    if (entry.startsWith(prefix) && path.join(os.tmpdir(), entry) !== keepPath) {
+      fs.rmSync(path.join(os.tmpdir(), entry), { force: true });
+    }
+  }
+}
+
+function writeTemplateMeta(metaPath: string, meta: TemplateMetaFile): void {
+  fs.writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`, "utf8");
 }
 
 /**
  * Ensures the template for this profile exists and is current.
  *
- * The working process briefly points itself at the template database to run the
+ * This function temporarily points the process at the template database to run the
  * migrations and the demo seed through the real engine, then closes that pool and
- * switches back; the caller is responsible for the final working-database URL.
+ * restores the previous `DATABASE_URL`. Callers that need the working database
+ * afterwards use `cloneTemplateIntoWorkingDatabase`, which sets it explicitly.
  */
 export async function ensureTemplateDatabase(
   profile: SeedProfile,
@@ -225,20 +241,21 @@ export async function ensureTemplateDatabase(
   const templateName = templateNameFor(target.databaseName, profile);
   const fingerprint = seedFingerprint(profile);
   const objectStoreDir = templateObjectStoreDir(fingerprint);
+  const metaPath = templateMetaPath(profile, fingerprint);
   fs.mkdirSync(objectStoreDir, { recursive: true });
+  // The template's seeded Question Assets and generated Artifacts must be readable
+  // by every clone, so they live in the shared filesystem store under the OS temp
+  // directory — including when this function is called from the manual CLI, which
+  // would otherwise inherit the local demo's `data/object-store`.
+  if ((process.env.TEST_DB_OBJECT_STORAGE ?? "").trim() !== "0") {
+    process.env.OBJECT_STORAGE = "filesystem";
+    process.env.OBJECT_STORAGE_DIR = objectStoreDir;
+  }
 
-  const existing = await withAdmin(target, async (admin) => (await databaseExists(admin, templateName)) ? true : false);
-  if (existing && !options.force) {
-    const meta = await readTemplateMeta(templateName, target);
-    if (meta !== null && meta.fingerprint === fingerprint) {
-      return {
-        templateName,
-        fingerprint,
-        objectStoreDir,
-        summary: meta.summary,
-        created: false,
-      };
-    }
+  const templateExists = await withAdmin(target, (admin) => databaseExists(admin, templateName));
+  const meta = readTemplateMeta(metaPath);
+  if (!options.force && templateExists && meta !== null && meta.fingerprint === fingerprint) {
+    return { templateName, fingerprint, objectStoreDir, summary: meta.summary, created: false };
   }
 
   // Rebuild: drop any stale template, create it, then run migrations and the real
@@ -262,7 +279,8 @@ export async function ensureTemplateDatabase(
     await runMigrations();
     const summary = await seedDemoData({ profile });
     await closeDb();
-    await writeTemplateMeta(templateName, target, { fingerprint, summary });
+    writeTemplateMeta(metaPath, { templateName, fingerprint, summary });
+    removeStaleTemplateMeta(profile, metaPath);
     return { templateName, fingerprint, objectStoreDir, summary, created: true };
   } finally {
     await closeDb().catch(() => undefined);
@@ -274,26 +292,30 @@ export async function ensureTemplateDatabase(
 /**
  * Clones the profile template into the working `_test` database and returns the
  * seed summary a suite would have received from `seedDemoData`.
+ *
+ * Holds a Postgres advisory lock for the template/clone dance so concurrent suites
+ * cannot drop each other's working database or the template. Drops this process's
+ * pool before touching the working database, because terminating connections
+ * underneath a live pool would surface as an unhandled error.
  */
 export async function cloneTemplateIntoWorkingDatabase(
   profile: SeedProfile,
   options: { forceTemplate?: boolean } = {},
 ): Promise<{ target: TestDatabaseTarget; template: TemplateDatabase }> {
   const target = resolveWorkingTestTarget();
-  const template = await ensureTemplateDatabase(profile, { force: options.forceTemplate });
-
-  // Drop this process's pool first: terminating its connections underneath a live
-  // pool would surface as an unhandled "administrator command" error (a suite may
-  // prepare twice, e.g. pilot then full).
-  await closeDb().catch(() => undefined);
-  await withAdmin(target, async (admin) => {
-    await terminateConnections(admin, target.databaseName);
-    await dropDatabase(admin, target.databaseName);
-    await createDatabase(admin, target.databaseName, template.templateName);
+  return withTemplateLock(target, async () => {
+    const template = await ensureTemplateDatabase(profile, { force: options.forceTemplate });
+    await closeDb().catch(() => undefined);
+    // The admin session is the only connection used for the swap, so a working
+    // database left behind by a previous process is safe to replace here.
+    await withAdmin(target, async (admin) => {
+      await terminateConnections(admin, target.databaseName);
+      await dropDatabase(admin, target.databaseName);
+      await createDatabase(admin, target.databaseName, template.templateName);
+    });
+    process.env.DATABASE_URL = target.databaseUrl;
+    return { target, template };
   });
-
-  process.env.DATABASE_URL = target.databaseUrl;
-  return { target, template };
 }
 
 async function main(): Promise<void> {
@@ -307,7 +329,8 @@ async function main(): Promise<void> {
   const profile: SeedProfile = profileArg;
   const force = args.includes("--force");
   const startedAt = Date.now();
-  const template = await ensureTemplateDatabase(profile, { force });
+  const target = resolveWorkingTestTarget();
+  const template = await withTemplateLock(target, () => ensureTemplateDatabase(profile, { force }));
   const elapsed = Date.now() - startedAt;
   console.log(`Template ${template.templateName} ${template.created ? "built" : "reused"} in ${elapsed} ms`);
   console.log(`  fingerprint: ${template.fingerprint}`);

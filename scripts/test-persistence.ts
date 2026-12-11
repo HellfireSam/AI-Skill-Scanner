@@ -68,7 +68,7 @@ function testFields(): RubricField[] {
 }
 
 async function main(): Promise<void> {
-  console.log("schema reset and migrations");
+  console.log("database preparation (seeded template clone + one real reseed)");
   const { databaseName, summary: pilot } = await prepareTestDatabase("pilot");
   console.log(`Persistence port test against database "${databaseName}"\n`);
 

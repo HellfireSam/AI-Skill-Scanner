@@ -21,14 +21,14 @@ This repository runs the Session Engine; the legacy single-turn path is deleted 
 
 ## Template test databases (seed once, clone per suite)
 
-Every Postgres suite prepares its database through `prepareTestDatabase(profile)` in `scripts/test-helpers.ts`. The first suite run builds one **template** database per seed profile (`pfe_test_tpl_full`, `pfe_test_tpl_pilot`): migrations plus the real demo seed, executed once. Later suites clone it with `CREATE DATABASE … TEMPLATE`, measured in tenths of a second; previously every suite paid the ~15 s full seed (about 24 times per run).
+The seeded Postgres suites that exercise the demo dataset prepare their database through `prepareTestDatabase(profile)` in `scripts/test-helpers.ts`; the schema-only (`test:db`, `test:reseed-conversation-rubrics`), storage (`test:storage`) and authored-text (`test:materials-files`) suites keep their own setup. The first suite run builds one **template** database per seed profile (`pfe_test_tpl_full`, `pfe_test_tpl_pilot`): migrations plus the real demo seed, executed once. Later suites clone it with `CREATE DATABASE … TEMPLATE`, measured in tenths of a second; previously every suite paid the ~15 s full seed (about 24 times per run).
 
-- The template is fingerprinted from the library source, migrations, committed data and question material; any change rebuilds it automatically.
+- The template is fingerprinted from the **content** of the library source, migrations, committed data and question material; any change rebuilds it automatically, and local runtime output (the filesystem object store, calibration runs) never does. `npm run test:template-db` covers the resolver, the fingerprint identity and a warm clone.
 - Seeded Question Assets and generated Artifacts live in a shared **filesystem object store under the OS temp directory**, keyed by the same fingerprint — never the repository's `data/object-store`.
 - The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
-- `TEST_DB_TEMPLATE=0` forces the old per-suite path; `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand.
+- `TEST_DB_TEMPLATE=0` forces the old per-suite path; `TEST_DB_OBJECT_STORAGE=0` leaves a suite's own object-store setup in place. `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand; it takes the same advisory lock as a suite, so a manual rebuild waits for a running clone instead of dropping the template underneath it.
 - Suites that deliberately test the seed itself (the persistence suite keeps one real reseed for idempotency) and the storage suite, which owns its object-store setup, keep explicit seeding where they need it. The remaining seeded Postgres suites clone the template.
-- Measured after adoption: the whole serial suite (all 53 non-e2e scripts, including one real full reseed and the Python judge suite) runs in **149 s**, down from **508 s** (about 8.5 minutes) before adoption — under three minutes on the development host.
+- Measured after adoption: `npm run test:all` (every non-e2e suite in package order, including one real full reseed, the Python judge suite and the template-database contract) runs **55/55 suites green in 143 s**, down from **508 s** (about 8.5 minutes) before adoption — under three minutes on the development host. The browser acceptance journey stays a separate ship-gate/nightly lane.
 
 ## G1 — unit baseline
 
