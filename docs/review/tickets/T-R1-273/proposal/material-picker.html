@@ -245,6 +245,9 @@
     color: var(--ink); font-weight: 700;
   }
   .t273-config-main { min-width: 0; padding: 0 28px 56px; }
+  /* A section opens directly under the page's orange rule, so the plate's own
+     black opening rule would draw a second line under it. Drop it here. */
+  .t273-config-main .plate { border-top: 0; }
   /* The rail holds the page's Save actions, so it stays in view while the
      reviewer scrolls a long section. */
   .t273-rail {
@@ -386,7 +389,7 @@
         <span class="abp-group" data-t273-group-label="scoring">Scoring</span>
         <button type="button" role="tab" id="node-tab-scoring-dimensions" aria-controls="node-panel-scoring-dimensions" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="scoring-dimensions" data-t273-group="scoring">Scoring dimensions</button>
         <button type="button" role="tab" id="node-tab-rubric-fields" aria-controls="node-panel-rubric-fields" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="rubric-fields" data-t273-group="scoring">Rubric fields</button>
-        <button type="button" role="tab" id="node-tab-answer-options" aria-controls="node-panel-answer-options" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="answer-options" data-t273-group="scoring">Answer options</button>
+        <button type="button" role="tab" id="node-tab-answer-options" aria-controls="node-panel-answer-options" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="answer-options" data-t273-group="scoring" hidden>Answer options</button>
 
         <span class="abp-group" data-t273-group-label="agent">Agent</span>
         <button type="button" role="tab" id="node-tab-agent-configuration" aria-controls="node-panel-agent-configuration" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="agent-configuration" data-t273-group="agent">Agent configuration</button>
@@ -394,7 +397,7 @@
 
         <span class="abp-group" data-t273-group-label="reference">Reference</span>
         <button type="button" role="tab" id="node-tab-reference-conversation" aria-controls="node-panel-reference-conversation" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="reference-conversation" data-t273-group="reference">Reference conversation</button>
-        <button type="button" role="tab" id="node-tab-reference-prompt" aria-controls="node-panel-reference-prompt" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="reference-prompt" data-t273-group="reference">Reference Prompt</button>
+        <button type="button" role="tab" id="node-tab-reference-prompt" aria-controls="node-panel-reference-prompt" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="reference-prompt" data-t273-group="reference" hidden>Reference Prompt</button>
       </nav>
       <div class="abp-index-foot">
         <p class="t273-index-foot-note">One section at a time. Save &amp; validate lives in Validation.</p>

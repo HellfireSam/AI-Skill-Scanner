@@ -30,6 +30,13 @@ Three fixes from the issuer's comments on the round-2 proposal:
    - **Scoring** — Scoring dimensions · Rubric fields · Answer options (Multiple choice)
    - **Agent** — Agent configuration · Limits
    - **Reference** — Reference conversation (Conversation) · Reference Prompt (Single prompt)
+4. **One rule under the page head.** A section now opens directly under the page's orange rule, so
+   the plate's own black opening rule is dropped on those surfaces — there is no second black line
+   immediately under the orange line.
+5. **Answer options is Multiple choice only.** Conversation and Single prompt have no Answer
+   options section: no Index row, no panel and no deep link. The row is hidden in the initial
+   markup as well as by the per-config filter, so it cannot appear before the config script runs
+   (or on a page where scripting is unavailable).
 
 The Validation panel also becomes config-aware: replay configs show the last certificate, while
 Multiple choice says `Ready — deterministic answer key` and hides the certificate, because
@@ -109,7 +116,10 @@ implements the surface).
   `updatedAt` updated; `proposal.nodes` kept; status unchanged (`consideration`).
 - `notes.md` — this file.
 - `proposal/captures/config-index-1440.png` — round-3 evidence: the two-level Index, no duplicated
-  heading, no save bar, and the Save actions in the Validation panel.
+  heading, no save bar, no doubled rule under the orange line, and the Save actions in the
+  Validation panel.
+- `proposal/captures/config-single-1440.png` — round-3 evidence: Single prompt exposes no Answer
+  options section and no Guardrails (Reference Prompt instead of Reference conversation).
 - `proposal/captures/validation-actions-1440.png` — round-3 evidence: the Validation panel with
   *Save* and *Save & validate*.
 - `proposal/captures/scoring-rule-1440.png` — round-2 evidence: the canonical Scoring rule select
@@ -219,7 +229,9 @@ Playwright, headless Chromium, against the proposal directly at 1440 × 1000 and
 - the page loads with no errors in a tab and in the ticket viewer, no horizontal overflow at 1440,
   1280 or 1024;
 - each config exposes exactly its sections and each `?node=` opens exactly one panel with the nav
-  selection in step;
+  selection in step; Conversation and Single prompt have no Answer options row (Multiple choice
+  does), including with scripting disabled;
+- the active section has no top border, so no black rule draws under the page's orange line;
 - the config switcher keeps the current section when present and otherwise lands on the control
   section;
 - the four token-bearing fields (Guardrails relevance, Assessment criteria, Question-specific
