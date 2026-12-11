@@ -907,6 +907,11 @@ async function main(): Promise<void> {
   console.log("Text Materials as real Question Assets (#285)\n");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
   process.env.ARTIFACT_URL_SECRET = "materials-as-files-test-secret";
+  // Saving a configuration screens its Material Items (ADR-0033). Use the
+  // deterministic fixture classifier so this suite never depends on a provider
+  // credential or the network: in CI the catalog classifier would return 401 and
+  // the fail-closed save would be refused before the conversion under test runs.
+  process.env.PFE_PROVIDER_MODE = "fixture";
   // The authored-text path stores bytes through the ObjectStorage port; the memory
   // adapter keeps the suite offline and independent of the on-disk demo store.
   process.env.OBJECT_STORAGE = "memory";

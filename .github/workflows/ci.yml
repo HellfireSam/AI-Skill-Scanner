@@ -412,12 +412,16 @@ jobs:
       - name: Ship gate — preflight (migration + drained queue)
         run: npm run ship:preflight
         env:
+          # The gate runs on the host, not in the compose network; the stack
+          # publishes Postgres on 5432 and the demo Organization lives in pfe_dev.
+          DATABASE_URL: postgres://pfe:pfe@127.0.0.1:5432/pfe_dev
           SHIP_WEB_URL: http://127.0.0.1:3100
           SHIP_WORKER_URL: http://127.0.0.1:3101
 
       - name: Ship gate — verify (protocol ordering, reseeded bank)
         run: npm run ship:verify
         env:
+          DATABASE_URL: postgres://pfe:pfe@127.0.0.1:5432/pfe_dev
           SHIP_WEB_URL: http://127.0.0.1:3100
           SHIP_WORKER_URL: http://127.0.0.1:3101
 
