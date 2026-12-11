@@ -17,24 +17,10 @@ import {
   protocolOrderingProblem,
   shippedWebVersionProblem,
 } from "./ship-gate-helpers";
+import { suite, assert, equal } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("ship-gate", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, same ? message : `${message} (expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)})`);
-}
 
 function throws(fn: () => void, message: string): void {
   try {
@@ -103,8 +89,7 @@ function main(): void {
   );
   assert(shippedWebVersionProblem(null) !== null, "a web image that reports no version is refused");
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main();
+await main();
+});

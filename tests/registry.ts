@@ -41,35 +41,37 @@ export interface SuiteEntry {
   serial?: boolean;
   /** One line for `--list` and filter matching. */
   description: string;
+  /** Test-only tsconfig the suite needs (the SSR-render suites use a JSX runtime). */
+  tsconfig?: string;
 }
 
 export const SUITES: SuiteEntry[] = [
   // Fast lane — pure, no database/network/Python/subprocess.
-  { id: "scoring", script: "test:scoring", file: "scripts/test-scoring.ts", lane: "fast", mode: "script", description: "Scoring engine, score explanation and canonical rule set" },
-  { id: "questions", script: "test:questions", file: "scripts/test-question-input.ts", lane: "fast", mode: "script", description: "Question input and validation rules" },
-  { id: "scoring-editor", script: "test:scoring-editor", file: "scripts/test-scoring-editor.ts", lane: "fast", mode: "script", description: "Scoring-tab ruler, library and edit forms" },
-  { id: "rubric-display", script: "test:rubric-display", file: "scripts/test-rubric-display.ts", lane: "fast", mode: "script", description: "Rubric table display words and related course map" },
+  { id: "scoring", script: "test:scoring", file: "scripts/test-scoring.ts", lane: "fast", mode: "harness", description: "Scoring engine, score explanation and canonical rule set" },
+  { id: "questions", script: "test:questions", file: "scripts/test-question-input.ts", lane: "fast", mode: "harness", description: "Question input and validation rules" },
+  { id: "scoring-editor", script: "test:scoring-editor", file: "scripts/test-scoring-editor.ts", lane: "fast", mode: "harness", description: "Scoring-tab ruler, library and edit forms" },
+  { id: "rubric-display", script: "test:rubric-display", file: "scripts/test-rubric-display.ts", lane: "fast", mode: "harness", description: "Rubric table display words and related course map" },
   { id: "split-pane", script: "test:split-pane", file: "scripts/test-split-pane.ts", lane: "fast", mode: "harness", description: "Split-pane clamp, pointer, keyboard and persistence maths" },
   { id: "parity", script: "test:parity", file: "scripts/parity/check.ts", lane: "fast", mode: "script", description: "Frozen scoring oracle, offline" },
-  { id: "config", script: "test:config", file: "scripts/test-config.ts", lane: "fast", mode: "script", description: "Boot configuration and provider catalog" },
-  { id: "question-bank", script: "test:question-bank", file: "scripts/test-question-bank.ts", lane: "fast", mode: "script", description: "Question-bank seed material and instruments" },
+  { id: "config", script: "test:config", file: "scripts/test-config.ts", lane: "fast", mode: "harness", description: "Boot configuration and provider catalog" },
+  { id: "question-bank", script: "test:question-bank", file: "scripts/test-question-bank.ts", lane: "fast", mode: "harness", description: "Question-bank seed material and instruments" },
   { id: "harness", script: "test:harness", file: "scripts/test-harness.ts", lane: "fast", mode: "harness", description: "Harness Agent-run contract (no DB/network/Python)" },
   { id: "runner", script: "test:runner", file: "scripts/test-runner.ts", lane: "fast", mode: "harness", description: "Suite registry, selection and harness contract" },
-  { id: "session-limits", script: "test:session-limits", file: "scripts/test-session-limits.ts", lane: "fast", mode: "script", description: "The one Session token-limit seam" },
-  { id: "transcript", script: "test:transcript", file: "scripts/test-transcript.ts", lane: "fast", mode: "script", description: "Conversation transcript reducer" },
-  { id: "vocabulary", script: "test:vocabulary", file: "scripts/test-vocabulary.ts", lane: "fast", mode: "script", description: "Central state vocabulary" },
-  { id: "chat-view-model", script: "test:chat-view-model", file: "scripts/test-chat-view-model.ts", lane: "fast", mode: "script", description: "Chat view-model projection" },
-  { id: "material-workspace", script: "test:material-workspace", file: "scripts/test-material-workspace.ts", lane: "fast", mode: "script", description: "Material viewer pure helpers" },
-  { id: "markdown", script: "test:markdown", file: "scripts/test-markdown.ts", lane: "fast", mode: "script", description: "Sanitising markdown renderer" },
-  { id: "submission", script: "test:submission", file: "scripts/test-submission.ts", lane: "fast", mode: "script", description: "Submission panel rules" },
-  { id: "peer-comparison", script: "test:peer-comparison", file: "scripts/test-peer-comparison.ts", lane: "fast", mode: "script", description: "Peer comparison presentation helper" },
-  { id: "refused-attempts", script: "test:refused-attempts", file: "scripts/test-refused-attempts.ts", lane: "fast", mode: "script", description: "Refused Turn attempt plate" },
-  { id: "provider", script: "test:provider", file: "scripts/test-provider.ts", lane: "fast", mode: "script", description: "Provider adapter contract, local stub" },
-  { id: "extraction", script: "test:extraction", file: "scripts/test-extraction.ts", lane: "fast", mode: "script", description: "Document extraction port, committed fixtures" },
-  { id: "legacy", script: "test:legacy", file: "scripts/test-legacy-guard.ts", lane: "fast", mode: "script", description: "G6 legacy-path build guard" },
-  { id: "acceptance-fixtures", script: "test:acceptance-fixtures", file: "scripts/test-acceptance-fixtures.ts", lane: "fast", mode: "script", description: "G5 acceptance provider fixture contract" },
-  { id: "assessor-context", script: "test:assessor-context", file: "scripts/test-assessor-context.ts", lane: "fast", mode: "script", description: "Assessor context and rubric Ready gates" },
-  { id: "ship-gate", script: "test:ship-gate", file: "scripts/test-ship-gate.ts", lane: "fast", mode: "script", description: "Ship-gate argv and protocol ordering" },
+  { id: "session-limits", script: "test:session-limits", file: "scripts/test-session-limits.ts", lane: "fast", mode: "harness", description: "The one Session token-limit seam" },
+  { id: "transcript", script: "test:transcript", file: "scripts/test-transcript.ts", lane: "fast", mode: "harness", description: "Conversation transcript reducer" },
+  { id: "vocabulary", script: "test:vocabulary", file: "scripts/test-vocabulary.ts", lane: "fast", mode: "harness", description: "Central state vocabulary" },
+  { id: "chat-view-model", script: "test:chat-view-model", file: "scripts/test-chat-view-model.ts", lane: "fast", mode: "harness", description: "Chat view-model projection" },
+  { id: "material-workspace", script: "test:material-workspace", file: "scripts/test-material-workspace.ts", lane: "fast", mode: "harness", description: "Material viewer pure helpers" },
+  { id: "markdown", script: "test:markdown", file: "scripts/test-markdown.ts", lane: "fast", mode: "harness", tsconfig: "scripts/tsconfig.test-render.json", description: "Sanitising markdown renderer" },
+  { id: "submission", script: "test:submission", file: "scripts/test-submission.ts", lane: "fast", mode: "harness", description: "Submission panel rules" },
+  { id: "peer-comparison", script: "test:peer-comparison", file: "scripts/test-peer-comparison.ts", lane: "fast", mode: "harness", description: "Peer comparison presentation helper" },
+  { id: "refused-attempts", script: "test:refused-attempts", file: "scripts/test-refused-attempts.ts", lane: "fast", mode: "harness", tsconfig: "scripts/tsconfig.test-render.json", description: "Refused Turn attempt plate" },
+  { id: "provider", script: "test:provider", file: "scripts/test-provider.ts", lane: "fast", mode: "harness", description: "Provider adapter contract, local stub" },
+  { id: "extraction", script: "test:extraction", file: "scripts/test-extraction.ts", lane: "fast", mode: "harness", description: "Document extraction port, committed fixtures" },
+  { id: "legacy", script: "test:legacy", file: "scripts/test-legacy-guard.ts", lane: "fast", mode: "harness", description: "G6 legacy-path build guard" },
+  { id: "acceptance-fixtures", script: "test:acceptance-fixtures", file: "scripts/test-acceptance-fixtures.ts", lane: "fast", mode: "harness", description: "G5 acceptance provider fixture contract" },
+  { id: "assessor-context", script: "test:assessor-context", file: "scripts/test-assessor-context.ts", lane: "fast", mode: "harness", description: "Assessor context and rubric Ready gates" },
+  { id: "ship-gate", script: "test:ship-gate", file: "scripts/test-ship-gate.ts", lane: "fast", mode: "harness", description: "Ship-gate argv and protocol ordering" },
 
   // Integration lane — Postgres, local services, the Python worker or a build.
   { id: "db", script: "test:db", file: "scripts/test-db.ts", lane: "integration", mode: "script", description: "Persistence foundation: migrations, schema, health" },

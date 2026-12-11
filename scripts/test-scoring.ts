@@ -45,19 +45,10 @@ import {
   type FieldResult,
   type RubricField,
 } from "../src/lib/types";
+import { suite, assert, equal } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("scoring", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 function close(actual: number | null, expected: number, tolerance = 0.05): boolean {
   return actual !== null && Math.abs(actual - expected) <= tolerance;
@@ -65,14 +56,6 @@ function close(actual: number | null, expected: number, tolerance = 0.05): boole
 
 function equalWeights(actual: unknown, expected: unknown, message: string): void {
   assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
 }
 
 function field(overrides: Partial<RubricField>): RubricField {
@@ -838,6 +821,4 @@ for (const kind of FIELD_KINDS) {
     `the canonical short-of-full-marks value misses full marks for ${kind}`,
   );
 }
-
-console.log(`\n${passed} passed, ${failed} failed`);
-if (failed > 0) process.exitCode = 1;
+});

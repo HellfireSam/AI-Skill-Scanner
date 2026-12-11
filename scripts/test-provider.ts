@@ -40,19 +40,10 @@ import type {
   ProviderEvent,
   ProviderRequest,
 } from "../src/lib/provider";
+import { suite, assert, withEnv, withEnvAsync } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("provider", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -849,14 +840,9 @@ async function main(): Promise<void> {
     await stub.close();
   }
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch((error: unknown) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
-  process.exit(1);
-});
+await main();
 
 /**
  * The catalog is the single source of truth for which Provider serves a Model.
@@ -1110,3 +1096,4 @@ async function testCatalogProviderResolution(stub: StubServer): Promise<void> {
     fs.rmSync(fixtureDir, { recursive: true, force: true });
   }
 }
+});

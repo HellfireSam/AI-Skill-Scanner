@@ -32,19 +32,10 @@ import type {
   ExtractionConfig,
   ExtractionResult,
 } from "../src/lib/extraction";
+import { AssertionFailure, suite, assert } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("extraction", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 const FIXTURES = path.join(process.cwd(), "data", "extraction-fixtures");
 
@@ -58,12 +49,8 @@ function fixture(name: string): Uint8Array {
 
 function expectOk(result: ExtractionResult, label: string): Extract<ExtractionResult, { ok: true }> {
   if (!result.ok) {
-    failed += 1;
-    console.error(`  ✗ ${label} — expected success, got ${result.code}: ${result.error}`);
-    throw new Error(`${label} did not extract`);
+    throw new AssertionFailure(`${label} — expected success, got ${result.code}: ${result.error}`);
   }
-  passed += 1;
-  console.log(`  ✓ ${label}`);
   return result;
 }
 
@@ -74,9 +61,7 @@ function expectError(
   messageIncludes?: string,
 ): Extract<ExtractionResult, { ok: false }> {
   if (result.ok) {
-    failed += 1;
-    console.error(`  ✗ ${label} — expected ${code}, got success`);
-    throw new Error(`${label} unexpectedly extracted`);
+    throw new AssertionFailure(`${label} — expected ${code}, got success`);
   }
   assert(result.code === code, label);
   if (messageIncludes !== undefined) {
@@ -434,11 +419,7 @@ async function main(): Promise<void> {
   await testUnsupportedTypes();
   await testLimits();
   await testOffline();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch((error: unknown) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
-  process.exit(1);
+await main();
 });

@@ -31,6 +31,9 @@ import {
 } from "../src/lib/engine/refused-attempts";
 import { blockedMessageNotice } from "../src/lib/guardrail-notices";
 import type { RecordedGuardrailVerdict, SessionEvent } from "../src/lib/engine/types";
+import { suite, assert, equal } from "../tests/harness/index";
+
+suite("refused-attempts", async () => {
 
 /** The rendered text of a shipping component, with React's SSR comments removed. */
 function renderedText(element: ReactElement): string {
@@ -41,26 +44,6 @@ function renderedText(element: ReactElement): string {
     .trim();
 }
 
-let passed = 0;
-let failed = 0;
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 function event(seq: number, kind: SessionEvent["kind"], payload: Record<string, unknown>): SessionEvent {
   return {
@@ -363,8 +346,7 @@ function main(): void {
   testBlockedMessageNotice();
   testInlineGuardrailRendering();
   testInterruptedReportRendering();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exit(1);
 }
 
-main();
+await main();
+});

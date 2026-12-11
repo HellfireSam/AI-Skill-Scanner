@@ -27,19 +27,10 @@ import {
 } from "../src/lib/vocabulary";
 import type { ArtifactKind, ArtifactScanStatus, AttemptStatus, GuardrailOutcome, SessionStatus } from "../src/lib/engine/types";
 import type { ValidationStatus } from "../src/lib/types";
+import { suite, assert } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("vocabulary", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 const TONES: StateTone[] = ["ready", "pending", "danger", "neutral"];
 
@@ -160,8 +151,7 @@ function main(): void {
     "no copy label is itself a raw stored token",
   );
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exit(1);
 }
 
-main();
+await main();
+});

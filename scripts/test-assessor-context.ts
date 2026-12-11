@@ -38,28 +38,10 @@ import {
   DEFAULT_GUARDRAIL_POLICY,
   HARNESS_LIMIT_DEFAULTS,
 } from "../src/lib/types";
+import { suite, assert, equal } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("assessor-context", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 const QUESTION_KEY = "assessor-context-pin";
 const GLOBAL_STATEMENT = "GLOBAL STATEMENT SENTINEL: the task the examinee was given.";
@@ -468,8 +450,7 @@ function main(): void {
   testReadyGate();
   testInstrumentShape();
   testScoringArithmetic();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main();
+await main();
+});

@@ -17,19 +17,10 @@ import { ChatRail } from "../src/components/examinee/ChatRail";
 import { materialViews, type ExamineeMaterialItem } from "../src/lib/examinee-view";
 import { RubricFieldEditor } from "../src/components/config/RubricFieldEditor";
 import type { MaterialItem, QuestionAssetRecord } from "../src/lib/types";
+import { suite, assert } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("markdown", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 function render(markdown: string): string {
   return renderToStaticMarkup(createElement(ChatMarkdown, null, markdown));
@@ -297,8 +288,7 @@ function main(): void {
   assert(render(reply) === html, "the same reply renders the same markup every time");
   assert(!render("").includes("<p"), "an empty reply renders no paragraph");
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exit(1);
 }
 
-main();
+await main();
+});

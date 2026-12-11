@@ -18,39 +18,10 @@ import {
   resolveProviderCatalog,
   resetProviderCatalogCache,
 } from "../src/lib/provider/catalog";
+import { suite, assert, withEnv } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("config", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function withEnv(vars: Record<string, string | undefined>, run: () => void): void {
-  const previous = new Map<string, string | undefined>();
-  for (const [key, value] of Object.entries(vars)) {
-    previous.set(key, process.env[key]);
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-  try {
-    run();
-  } finally {
-    for (const [key, value] of previous) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-    // The catalog memoises on its shaping env vars; a test's env churn must not
-    // leak a cached catalog into the next case.
-    resetProviderCatalogCache();
-  }
-}
 
 function configError(run: () => void): ConfigError | null {
   try {
@@ -452,8 +423,6 @@ assert(
   "a compatible Model/Capability pair reports no gap",
 );
 
-console.log(`\n${passed} passed, ${failed} failed`);
-if (failed > 0) process.exitCode = 1;
 
 console.log("Auth.js runtime configuration");
 withEnv(
@@ -621,4 +590,5 @@ withEnv(
 );
 withEnv({ DATABASE_URL: "postgres://pfe:pfe@127.0.0.1:5432/pfe_dev", JUDGE_TIMEOUT_SECONDS: "1" }, () => {
   assert(configError(loadServerConfig) !== null, "rejects a judge timeout below the 5s floor");
+});
 });

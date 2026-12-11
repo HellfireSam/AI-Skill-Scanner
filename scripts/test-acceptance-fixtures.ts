@@ -12,48 +12,29 @@
 
 import { FIXTURE_REPLY_MARKER } from "../e2e/acceptance-inputs";
 import { verifyAcceptanceFixtures } from "./acceptance-fixtures";
+import { suite, assert } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("acceptance-fixtures", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 async function main(): Promise<void> {
   console.log("acceptance provider fixtures");
-  try {
-    const { exchanges, turns, validationTurns, composedValidationDeliverable } =
-      await verifyAcceptanceFixtures();
-    assert(turns > 0, `replays all ${turns} journey Turns through the production harness path`);
-    assert(exchanges > 0, `the committed bundle holds ${exchanges} recorded exchanges`);
-    assert(
-      validationTurns > 0,
-      `the bundle replays all ${validationTurns} Reference Conversation Validation Turns`,
-    );
-    // #145: the acceptance path composes the deliverable from the replay's own
-    // Active Path — the final Agent reply — with no authored submission. The
-    // marker identifies text that came from a recorded acceptance exchange.
-    assert(
-      composedValidationDeliverable !== null && composedValidationDeliverable.includes(FIXTURE_REPLY_MARKER),
-      "the Validation replay's composed deliverable is the replayed final Agent reply",
-    );
-  } catch (error) {
-    failed += 1;
-    console.error(`  ✗ ${error instanceof Error ? error.message : error}`);
-  }
-
-  console.log(`\n${passed} passed, ${failed} failed.`);
-  if (failed > 0) process.exitCode = 1;
+  const { exchanges, turns, validationTurns, composedValidationDeliverable } =
+    await verifyAcceptanceFixtures();
+  assert(turns > 0, `replays all ${turns} journey Turns through the production harness path`);
+  assert(exchanges > 0, `the committed bundle holds ${exchanges} recorded exchanges`);
+  assert(
+    validationTurns > 0,
+    `the bundle replays all ${validationTurns} Reference Conversation Validation Turns`,
+  );
+  // #145: the acceptance path composes the deliverable from the replay's own
+  // Active Path — the final Agent reply — with no authored submission. The
+  // marker identifies text that came from a recorded acceptance exchange.
+  assert(
+    composedValidationDeliverable !== null && composedValidationDeliverable.includes(FIXTURE_REPLY_MARKER),
+    "the Validation replay's composed deliverable is the replayed final Agent reply",
+  );
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
+await main();
 });

@@ -19,27 +19,10 @@ import {
 import { buildConversationEvidence } from "../src/lib/engine/conversation";
 import { reduceSessionEvents } from "../src/lib/engine/projections";
 import { finishBlocker, SUBMISSION_TURNS_MESSAGE } from "../src/lib/submission-draft";
+import { suite, assert, equal } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("submission", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 const AT = "2026-02-02T09:30:00.000Z";
 
@@ -295,6 +278,4 @@ equal(
   null,
   "a Session that has not finished has no Submission",
 );
-
-console.log(`\n${passed} passed, ${failed} failed`);
-if (failed > 0) process.exitCode = 1;
+});

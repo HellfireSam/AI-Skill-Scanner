@@ -55,27 +55,10 @@ import {
 } from "../src/lib/guardrail-notices";
 import type { QuestionCapabilities } from "../src/lib/types";
 import type { ExamineeMaterialItem } from "../src/lib/examinee-view";
+import { suite, assert, equal } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("chat-view-model", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 const CAPABILITIES: QuestionCapabilities = {
   filesIn: true,
@@ -1074,8 +1057,7 @@ function main(): void {
     "the no-limit ring's accessible name carries the used figure",
   );
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exit(1);
 }
 
-main();
+await main();
+});

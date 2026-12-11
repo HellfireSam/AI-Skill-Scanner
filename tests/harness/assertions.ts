@@ -25,8 +25,15 @@ function format(value: unknown): string {
   }
 }
 
-/** Asserts a truthy condition, narrowing it for the compiler. */
-export function assert(condition: unknown, message: string): asserts condition {
+/**
+ * Asserts a truthy condition.
+ *
+ * Deliberately not an `asserts` predicate: the pre-harness suites were written
+ * against a plain boolean assertion, so narrowing here would change TypeScript's
+ * flow analysis inside converted scenarios (and reject otherwise valid
+ * re-assertions about the same value).
+ */
+export function assert(condition: unknown, message: string): void {
   if (!condition) throw new AssertionFailure(message);
 }
 

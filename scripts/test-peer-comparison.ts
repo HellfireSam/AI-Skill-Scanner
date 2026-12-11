@@ -19,30 +19,10 @@ import {
   PEER_COMPARISON_MIN_ATTEMPTS,
 } from "../src/lib/peer-comparison-track";
 import type { PeerAttemptFact } from "../src/lib/types";
+import { suite, assert, equal } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("peer-comparison", async () => {
 
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const ok = JSON.stringify(actual) === JSON.stringify(expected);
-  if (ok) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message} (expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)})`);
-  }
-}
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 // ---------------------------------------------------------------------------
 console.log("The single-track peer presentation");
@@ -462,6 +442,4 @@ equal(
   },
   "an explicit empty sample is the below-threshold state, not an omission",
 );
-
-console.log(`\n${passed} passed, ${failed} failed`);
-if (failed > 0) process.exitCode = 1;
+});

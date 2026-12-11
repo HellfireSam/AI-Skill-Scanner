@@ -12,19 +12,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { scanLegacy } from "./guard-legacy";
+import { suite, assert } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("legacy", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 function writeFile(root: string, relative: string, content: string): void {
   const full = path.join(root, relative);
@@ -116,8 +107,7 @@ function main(): void {
     fs.rmSync(fixtureRoot, { recursive: true, force: true });
   }
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main();
+await main();
+});

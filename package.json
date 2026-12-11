@@ -27,7 +27,7 @@
     "db:migrate": "tsx scripts/db-migrate.ts",
     "prelint": "npm run guard:legacy",
     "lint": "eslint .",
-    "test": "tsx scripts/test-scoring.ts && tsx scripts/test-question-input.ts && tsx scripts/test-scoring-editor.ts && tsx scripts/test-split-pane.ts",
+    "test": "tsx scripts/test-run.ts --lane fast",
     "test:all": "tsx scripts/test-run.ts --lane all",
     "test:run": "tsx scripts/test-run.ts",
     "test:runner": "tsx scripts/test-runner.ts",

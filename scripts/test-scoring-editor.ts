@@ -67,26 +67,10 @@ import {
   type DimensionWeights,
 } from "../src/lib/types";
 import conversationCatalogue from "../data/instruments/conversation-default.json";
+import { suite, assert, equal } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("scoring-editor", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(
-    JSON.stringify(actual) === JSON.stringify(expected),
-    `${message} (expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)})`,
-  );
-}
 
 const THREE: Dimension[] = ["output", "prompt", "token_efficiency"];
 const MC: Dimension[] = ["output"];
@@ -1113,6 +1097,4 @@ equal(
   "The target must be less than or equal to the session token limit",
   "the group states the target ≤ limit rule",
 );
-
-console.log(`\n${passed} passed, ${failed} failed`);
-if (failed > 0) process.exitCode = 1;
+});

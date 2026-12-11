@@ -69,8 +69,14 @@ function commandFor(entry: SuiteEntry): { command: string; args: string[] } {
 }
 
 /** The environment a suite process runs with. */
-function environmentFor(): NodeJS.ProcessEnv {
-  return { ...process.env, OBJECT_STORAGE: process.env.OBJECT_STORAGE ?? "memory" };
+function environmentFor(entry?: SuiteEntry): NodeJS.ProcessEnv {
+  const environment: NodeJS.ProcessEnv = {
+    ...process.env,
+    OBJECT_STORAGE: process.env.OBJECT_STORAGE ?? "memory",
+  };
+  // The SSR-render suites need the test-only JSX runtime; tsx reads it from here.
+  if (entry?.tsconfig) environment.TSX_TSCONFIG_PATH = entry.tsconfig;
+  return environment;
 }
 
 function effectiveWorkers(options: RunOptions, selected: SuiteEntry[]): number {
@@ -89,7 +95,7 @@ function spawnSuite(entry: SuiteEntry, capture: boolean): Promise<SuiteResult> {
   return new Promise((resolve) => {
     const child = spawn(command, args, {
       stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit",
-      env: environmentFor(),
+      env: environmentFor(entry),
       shell: process.platform === "win32",
     });
     let output = "";
@@ -181,7 +187,10 @@ function watchFastLane(selected: SuiteEntry[]): Promise<number> {
     `--test-timeout=${DEFAULT_SUITE_TIMEOUT_MS}`,
     ...harness.map((entry) => entry.file),
   ];
-  const child = spawn(process.execPath, args, { stdio: "inherit", env: environmentFor() });
+  const child = spawn(process.execPath, args, {
+    stdio: "inherit",
+    env: environmentFor(harness.find((entry) => entry.tsconfig)),
+  });
   return new Promise<number>((resolve) => child.on("close", (code) => resolve(code ?? 0)));
 }
 

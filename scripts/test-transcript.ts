@@ -22,27 +22,10 @@ import {
 import type { SessionEvent, SessionState, SessionTurnState } from "../src/lib/engine/types";
 import { sessionTokenUsage } from "../src/lib/session-limits";
 import type { QuestionCapabilities, TokenUsage } from "../src/lib/types";
+import { suite, assert, equal } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("transcript", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 const CAPABILITIES: QuestionCapabilities = {
   filesIn: false,
@@ -707,8 +690,7 @@ function main(): void {
   equal(turnSucceeded.activePathTurnIds, [1, 2], "the POST response carries the authoritative active path");
   equal(turnSucceeded.lastEventSeq, 2, "the POST response does not advance the Event watermark (the stream still owns it)");
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main();
+await main();
+});

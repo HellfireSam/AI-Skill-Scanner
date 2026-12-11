@@ -38,6 +38,9 @@ import { PeerComparisonTrack } from "../src/components/report/PeerComparisonTrac
 import { ReportScorePlate } from "../src/components/report/ReportScoreSection";
 import { validationScorePresentation } from "../src/lib/validation-report";
 import type { FieldResult, ValidationDimensionRollup } from "../src/lib/types";
+import { suite, assert, equal } from "../tests/harness/index";
+
+suite("rubric-display", async () => {
 
 /**
  * The scripts' tsconfig keeps Next's `jsx: preserve`; the shipping `.tsx`
@@ -50,19 +53,6 @@ import type { FieldResult, ValidationDimensionRollup } from "../src/lib/types";
  */
 (globalThis as unknown as { React: typeof React }).React = React;
 
-let passed = 0;
-let failed = 0;
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const ok = JSON.stringify(actual) === JSON.stringify(expected);
-  if (ok) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message} (expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)})`);
-  }
-}
 
 // ---------------------------------------------------------------------------
 console.log("Scoring type wording");
@@ -376,16 +366,6 @@ function renderedText(element: React.ReactElement): string {
 
 function renderedHtml(element: React.ReactElement): string {
   return renderToStaticMarkup(element);
-}
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
 }
 
 function breakdown(
@@ -787,6 +767,4 @@ const fundedRuler = renderedHtml(
   }),
 );
 assert(fundedRuler.includes('role="slider"'), "a funded split restores the interactive drag boundaries");
-
-console.log(`\n${passed} passed, ${failed} failed`);
-if (failed > 0) process.exitCode = 1;
+});

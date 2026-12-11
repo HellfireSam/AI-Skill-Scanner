@@ -6,19 +6,10 @@
 
 import { parseQuestionBody } from "../src/lib/question-input";
 import type { DimensionWeights, McOption, QuestionRecord, RubricField } from "../src/lib/types";
+import { suite, assert } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("questions", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 const openWeights: DimensionWeights = {
   output: 50,
@@ -405,6 +396,4 @@ const badWeights = parseQuestionBody(
 assert(!badWeights.ok, "weights that do not sum to 100 are rejected on conversion");
 const badRuns = parseQuestionBody({ title: "Runs", functionId: 1, type: "multiple_choice", statement: "Test the runs clamp ok.", nRuns: 99, dimensionWeights: mcWeights, options: options([0]) }, mcRecord);
 assert(badRuns.ok && badRuns.value.nRuns === 5, "repeat count is clamped to 5");
-
-console.log(`\n${passed} passed, ${failed} failed`);
-if (failed > 0) process.exitCode = 1;
+});
