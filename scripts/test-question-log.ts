@@ -18,7 +18,6 @@
  *
  * Run with: npm run test:question-log
  */
-
 import { closeDb } from "../src/lib/db/client";
 import {
   getLatestValidation,
@@ -44,28 +43,10 @@ import {
   registerOutcome,
   type QuestionLogFilters,
 } from "../src/lib/question-log";
-import { prepareTestDatabase } from "./test-helpers";
+import { suite, assert, equal, database } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("question-log", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 /** Pure URL contract: parsing, degradation, composition and round-tripping. */
 function testUrlContract(): void {
@@ -495,18 +476,13 @@ async function main(): Promise<void> {
   console.log("Question log filters (#105) and Session register display (#184)\n");
   testUrlContract();
   testRegisterDisplay();
-  const { databaseName, summary: pilot } = await prepareTestDatabase("pilot");
+  const { databaseName, summary: pilot } = await database("pilot");
   console.log(`Test database "${databaseName}"\n`);
   await testPilotBank(pilot.organization.id);
-  const summary = (await prepareTestDatabase("full")).summary;
+  const summary = (await database("full")).summary;
   await testDataLayer(summary.organization.id);
   await closeDb();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch(async (error) => {
-  console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-  await closeDb().catch(() => undefined);
-  process.exit(1);
+await main();
 });

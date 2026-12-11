@@ -20,7 +20,6 @@
  *
  * Run with: npm run test:peer-comparison-seam
  */
-
 import { and, eq } from "drizzle-orm";
 import { closeDb, getDb } from "../src/lib/db/client";
 import { attempts } from "../src/lib/db/schema";
@@ -28,31 +27,10 @@ import { finishSession, getPeerComparison, startSession, submitTurn } from "../s
 import { closeQueueClient } from "../src/lib/queue/client";
 import { getQuestionByKey, insertAttempt, listEmployees } from "../src/lib/repository";
 import type { PeerComparison, PeerSample } from "../src/lib/peer-comparison";
-import { prepareTestDatabase } from "./test-helpers";
+import { suite, assert, equal, database } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("peer-comparison-seam", async () => {
 
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const ok = JSON.stringify(actual) === JSON.stringify(expected);
-  if (ok) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message} (expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)})`);
-  }
-}
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 function emptySample(): PeerSample {
   return { average: null, count: 0 };
@@ -69,7 +47,7 @@ function emptyComparison(): PeerComparison {
 
 async function main(): Promise<void> {
   console.log("The Organization- and Question-scoped peer seam");
-  const { databaseName, summary } = await prepareTestDatabase("pilot");
+  const { databaseName, summary } = await database("pilot");
   console.log(`Test database "${databaseName}"`);
   const organizationId = summary.organization.id;
   const conversationQuestion = await getQuestionByKey(organizationId, "operations-fix-prioritisation-evidence");
@@ -277,11 +255,7 @@ async function main(): Promise<void> {
 
   await closeQueueClient();
   await closeDb();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
+await main();
 });

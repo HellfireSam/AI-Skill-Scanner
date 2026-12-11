@@ -17,7 +17,6 @@
  *
  * Run with: npm run test:operator-console
  */
-
 import { count, eq } from "drizzle-orm";
 import { closeDb, getDb } from "../src/lib/db/client";
 import { functions, organizations, questions } from "../src/lib/db/schema";
@@ -28,21 +27,11 @@ import { isOperatorConsoleEnabled } from "../src/lib/operator-console";
 import { createQuestion, getQuestionByKey } from "../src/lib/repository";
 import { defaultWeights } from "../src/lib/question-config";
 import type { SeedSummary } from "../src/lib/seed";
-import { prepareTestDatabase } from "./test-helpers";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
+import { suite, assert, database, withEnv } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("operator-console", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 function withEnv<T>(vars: Record<string, string | undefined>, run: () => T): T {
   const previous = new Map<string, string | undefined>();
@@ -318,16 +307,11 @@ async function testRegister(summary: SeedSummary): Promise<void> {
 async function main(): Promise<void> {
   console.log("Operator console read model test (ticket #27, Phases 1-3)\n");
   testPlatformRecord();
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`\nTest database "${databaseName}"`);
   await testRegister(summary);
   await closeDb();
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main().catch(async (error) => {
-  console.error(error);
-  await closeDb().catch(() => undefined);
-  process.exitCode = 1;
+await main();
 });

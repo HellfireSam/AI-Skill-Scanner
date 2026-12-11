@@ -18,7 +18,6 @@
  *
  * Run with: npm run test:cost
  */
-
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
 import {
@@ -52,33 +51,15 @@ import { createSessionCookie } from "../src/lib/auth/session";
 import { GET as costRoute } from "../src/app/api/admin/cost/route";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import type { HarnessProfile, QuestionRecord } from "../src/lib/types";
-import { rebaselineCertificate, prepareTestDatabase, withEnvAsync } from "./test-helpers";
+import { rebaselineCertificate } from "./test-helpers";
+import { suite, assert, equal, database, withEnvAsync } from "../tests/harness/index";
+
+suite("cost", async () => {
 
 const CONVERSATION_KEY = "sales-northwind-client-brief";
 const OPEN_ENDED_KEY = "finance-vendor-invoice-audit";
 const BASE = "http://127.0.0.1:3100";
 
-let passed = 0;
-let failed = 0;
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 function near(actual: number, expected: number, tolerance: number, message: string): void {
   assert(Math.abs(actual - expected) <= tolerance, `${message} (actual ${actual}, expected ${expected}±${tolerance})`);
@@ -157,7 +138,7 @@ async function main(): Promise<void> {
   // The Usage & cost surface is one of the pilot-hidden Settings pages (#120):
   // the read model is unchanged, so the suite only needs the visibility flag on.
   process.env.SETTINGS_PAGES_ENABLED = "true";
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Cost test against database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
   const adminIdentity = await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD);
@@ -553,15 +534,9 @@ async function main(): Promise<void> {
     "the Attempt cost total survives a projection rebuild",
   );
 
-  console.log(`\n${passed} passed, ${failed} failed`);
   await closeQueueClient().catch(() => undefined);
   await closeDb();
-  if (failed > 0) process.exit(1);
 }
 
-main().catch(async (error) => {
-  console.error(error);
-  await closeQueueClient().catch(() => undefined);
-  await closeDb();
-  process.exit(1);
+await main();
 });

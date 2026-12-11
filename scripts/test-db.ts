@@ -17,7 +17,6 @@
  *
  * Run with: npm run test:db
  */
-
 import fs from "node:fs";
 import path from "node:path";
 import { eq, sql } from "drizzle-orm";
@@ -26,19 +25,10 @@ import { checkDatabase, closeDb, getDb, getPool } from "../src/lib/db/client";
 import { MIGRATIONS_FOLDER, runMigrations } from "../src/lib/db/migrate";
 import * as schema from "../src/lib/db/schema";
 import { resetTestDatabase } from "./test-helpers";
+import { suite, assert } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("db", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 async function tableNames(): Promise<string[]> {
   const result = await getPool().query<{ table_name: string }>(
@@ -357,17 +347,7 @@ async function main(): Promise<void> {
     "the Functions migration is repeatable-safe: a second run changes nothing",
   );
 
-  console.log(
-    `\n${passed} passed, ${failed} failed${failed > 0 ? " — persistence foundation is NOT verified" : ""}`,
-  );
-  if (failed > 0) process.exitCode = 1;
 }
 
-main()
-  .catch((error) => {
-    console.error(`\n✗ ${error instanceof Error ? error.message : error}`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeDb();
-  });
+await main();
+});

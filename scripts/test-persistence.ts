@@ -16,7 +16,6 @@
  *
  * Run with: npm run test:persistence
  */
-
 import fs from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
@@ -47,21 +46,11 @@ import { defaultWeights } from "../src/lib/question-config";
 import { defaultPromptFields } from "../src/lib/question-config";
 import type { RubricField } from "../src/lib/types";
 import { scanLegacy } from "./guard-legacy";
-import { prepareTestDatabase } from "./test-helpers";
 import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/seed-content";
+import { suite, assert, database } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("persistence", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 function testFields(): RubricField[] {
   return defaultPromptFields().map((field, index) => ({ ...field, sortOrder: index }));
@@ -69,7 +58,7 @@ function testFields(): RubricField[] {
 
 async function main(): Promise<void> {
   console.log("database preparation (seeded template clone + one real reseed)");
-  const { databaseName, summary: pilot } = await prepareTestDatabase("pilot");
+  const { databaseName, summary: pilot } = await database("pilot");
   console.log(`Persistence port test against database "${databaseName}"\n`);
 
   console.log("offline demo seed: the default pilot profile (#168)");
@@ -223,7 +212,7 @@ async function main(): Promise<void> {
   );
 
   console.log("offline demo seed: the full-bank profile (#168)");
-  const summary = (await prepareTestDatabase("full")).summary;
+  const summary = (await database("full")).summary;
   assert(summary.profile === "full", "the full-bank summary reports its profile");
   assert(summary.organization.slug === DEMO_ORGANIZATION_SLUG, "the seed creates the demo Organization");
   assert(summary.functions === 2, "the seed creates 2 Functions (Business and IT)");
@@ -578,15 +567,7 @@ async function main(): Promise<void> {
     `no runtime source references node:sqlite (${sqliteViolations.map((violation) => violation.file).join(", ") || "none"})`,
   );
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main()
-  .catch((error) => {
-    console.error(`\n✗ ${error instanceof Error ? error.stack ?? error.message : error}`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeDb();
-  });
+await main();
+});

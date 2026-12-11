@@ -30,7 +30,6 @@
  *
  * Run with: npm run test:workspace
  */
-
 import { closeDb } from "../src/lib/db/client";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
 import { closeQueueClient } from "../src/lib/queue/client";
@@ -59,39 +58,10 @@ import {
 } from "../src/lib/repository";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { defaultWeights } from "../src/lib/question-config";
-import { prepareTestDatabase } from "./test-helpers";
+import { suite, assert, equal, database, makeClock } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("workspace", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  const same = JSON.stringify(actual) === JSON.stringify(expected);
-  assert(same, message);
-  if (!same) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
-
-function makeClock(startIso: string) {
-  let current = new Date(startIso).getTime();
-  return {
-    clock: (): string => new Date(current).toISOString(),
-    advance(ms: number): void {
-      current += ms;
-    },
-  };
-}
 
 function conversationRunner(outputFor: (turnIndex: number) => string): ConversationAgentRunner {
   return async ({ turnIndex }) => ({
@@ -147,7 +117,7 @@ async function createExaminee(
 
 async function main(): Promise<void> {
   console.log("Employee View test (ticket #24)");
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`Test database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
   const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
@@ -539,16 +509,7 @@ async function main(): Promise<void> {
     );
   }
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main()
-  .catch((error) => {
-    console.error(`\n✗ ${error instanceof Error ? (error.stack ?? error.message) : error}`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeQueueClient().catch(() => undefined);
-    await closeDb();
-  });
+await main();
+});

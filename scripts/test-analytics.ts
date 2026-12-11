@@ -20,15 +20,16 @@
  *
  * Run with: npm run test:analytics
  */
-
 import { closeDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
 import { finishSession, startSession, submitTurn } from "../src/lib/engine";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { buildDashboard } from "../src/lib/analytics";
 import { getQuestionByKey, listEmployees } from "../src/lib/repository";
-import { prepareTestDatabase } from "./test-helpers";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
+import { suite, assert, equal, database, makeClock } from "../tests/harness/index";
+
+suite("analytics", async () => {
 
 /**
  * The committed demo seed: the pre-instrument and instrumented Conversation
@@ -54,38 +55,8 @@ const SEEDED_BUSINESS_SCORED_ATTEMPTS = 131;
 /** IT keeps the Multiple Choice Question and its two file-work Conversations. */
 const SEEDED_IT_SCORED_ATTEMPTS = 30;
 
-let passed = 0;
-let failed = 0;
-
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
-
-function equal(actual: unknown, expected: unknown, message: string): void {
-  assert(JSON.stringify(actual) === JSON.stringify(expected), message);
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    console.error(`    expected: ${JSON.stringify(expected)}`);
-    console.error(`    actual:   ${JSON.stringify(actual)}`);
-  }
-}
 
 /** Scripted clock; the engine never sleeps. */
-function makeClock(startIso: string) {
-  let current = new Date(startIso).getTime();
-  return {
-    clock: (): string => new Date(current).toISOString(),
-    advance(ms: number): void {
-      current += ms;
-    },
-  };
-}
-
 function fakeRunner(reply: (turnIndex: number) => string): ConversationAgentRunner {
   return async ({ turnIndex }) => ({
     agentOutput: reply(turnIndex),
@@ -97,7 +68,7 @@ function fakeRunner(reply: (turnIndex: number) => string): ConversationAgentRunn
 
 async function main(): Promise<void> {
   console.log("Pilot dashboard analytics test");
-  const { databaseName, summary: pilot } = await prepareTestDatabase("pilot");
+  const { databaseName, summary: pilot } = await database("pilot");
   console.log(`Test database "${databaseName}"\n`);
 
   console.log("The default pilot profile (#168)");
@@ -171,7 +142,7 @@ async function main(): Promise<void> {
   );
 
   console.log("The full-bank profile (#168)");
-  const summary = (await prepareTestDatabase("full")).summary;
+  const summary = (await database("full")).summary;
   const organizationId = summary.organization.id;
 
   const conversationQuestion = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
@@ -417,17 +388,5 @@ async function main(): Promise<void> {
   );
 }
 
-main()
-  .then(async () => {
-    await closeDb();
-    console.log(`\n${passed} passed, ${failed} failed`);
-    if (failed > 0) process.exitCode = 1;
-  })
-  .catch(async (error) => {
-    console.error(error);
-    await closeDb();
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeQueueClient().catch(() => undefined);
-  });
+await main();
+});

@@ -21,7 +21,6 @@
  *
  * Run with: npm run test:engine-parity
  */
-
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -51,20 +50,10 @@ import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
 import { fieldResultsFor } from "../src/lib/scoring";
 import type { AttemptRunResult, FieldJudgement, FieldResult, QuestionRecord, ValidationCaseResult } from "../src/lib/types";
 import { repoPath } from "./parity/paths";
-import { prepareTestDatabase } from "./test-helpers";
+import { suite, assert, database } from "../tests/harness/index";
 
-let passed = 0;
-let failed = 0;
+suite("engine-parity", async () => {
 
-function assert(condition: boolean, message: string): void {
-  if (condition) {
-    passed += 1;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failed += 1;
-    console.error(`  ✗ ${message}`);
-  }
-}
 
 function equalJson(actual: unknown, expected: unknown, message: string): void {
   const actualJson = JSON.stringify(actual);
@@ -190,7 +179,7 @@ async function main(): Promise<void> {
     throw new Error("The engine parity replay must not use the network.");
   }) as unknown as typeof fetch;
 
-  const { databaseName, summary } = await prepareTestDatabase("full");
+  const { databaseName, summary } = await database("full");
   console.log(`G2 engine parity against database "${databaseName}"\n`);
   const organizationId = summary.organization.id;
 
@@ -446,28 +435,20 @@ async function main(): Promise<void> {
   assert(repeatOracle.cases.length === 9, "the replay covers all 9 frozen Repeat Count cases");
 
   console.log("Replay isolation");
-  const database = getDb();
-  const [other] = await database
+  const db = getDb();
+  const [other] = await db
     .insert(organizations)
     .values({ slug: "parity-other-tenant", name: "Parity Other Tenant", createdAt: new Date().toISOString() })
     .returning();
-  const otherSessions = await database
+  const otherSessions = await db
     .select()
     .from(sessions)
     .where(and(eq(sessions.organizationId, other.id)));
   assert(otherSessions.length === 0, "another Organization's Session rows are invisible");
-  const demo = await database.select().from(organizations).where(eq(organizations.slug, DEMO_ORGANIZATION_SLUG)).limit(1);
+  const demo = await db.select().from(organizations).where(eq(organizations.slug, DEMO_ORGANIZATION_SLUG)).limit(1);
   assert(demo.length === 1, "the demo Organization exists after the replay");
 
-  console.log(`\n${passed} passed, ${failed} failed`);
-  if (failed > 0) process.exitCode = 1;
 }
 
-main()
-  .catch((error) => {
-    console.error(`\n✗ ${error instanceof Error ? error.stack ?? error.message : error}`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeDb();
-  });
+await main();
+});
