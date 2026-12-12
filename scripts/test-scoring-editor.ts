@@ -40,8 +40,8 @@ import {
 } from "../src/lib/conversation-template";
 import {
   alwaysOnGuardrailPolicy,
-  configTabsFor,
-  initialConfigTab,
+  configSectionsFor,
+  initialConfigSection,
   limitsFormState,
   limitsResetFormState,
   limitsSavePayload,
@@ -717,35 +717,68 @@ try {
 }
 
 // ---------------------------------------------------------------------------
-console.log("the Config View tab list is a pure Question-Type decision (#181)");
+console.log("the Config View section list is a pure Question-Type decision (#181, #318)");
 equal(
-  configTabsFor("conversation").map((tab) => tab.id),
-  ["question", "assessment", "agent", "validation"],
-  "a Conversation keeps all four tabs",
+  configSectionsFor("conversation").map((section) => section.id),
+  [
+    "question-design",
+    "capabilities",
+    "guardrails",
+    "attempt-policy",
+    "scoring-dimensions",
+    "rubric-fields",
+    "agent-configuration",
+    "limits",
+    "reference-conversation",
+  ],
+  "a Conversation exposes its question, scoring, agent and reference surfaces",
 );
 equal(
-  configTabsFor("open_ended").map((tab) => tab.id),
-  ["question", "assessment", "agent", "validation"],
-  "a Single prompt keeps all four tabs",
+  configSectionsFor("open_ended").map((section) => section.id),
+  [
+    "question-design",
+    "attempt-policy",
+    "scoring-dimensions",
+    "rubric-fields",
+    "agent-configuration",
+    "limits",
+    "reference-prompt",
+  ],
+  "a Single prompt exposes its question, scoring, agent and Reference Prompt surfaces",
 );
 equal(
-  configTabsFor("multiple_choice").map((tab) => tab.id),
-  ["question", "assessment"],
-  "Multiple Choice has no Agent or Validation tab",
+  configSectionsFor("multiple_choice").map((section) => section.id),
+  ["question-design", "attempt-policy", "answer-options"],
+  "Multiple Choice has no Agent or Reference surface",
 );
 equal(
-  configTabsFor("conversation").map((tab) => tab.label),
-  ["Question", "Scoring", "Agent", "Reference conversation"],
-  "the Conversation tab labels are the approved words (#183 renames the Validation tab)",
+  configSectionsFor("conversation").map((section) => section.label),
+  [
+    "Question design",
+    "Capabilities",
+    "Guardrails",
+    "Attempt policy",
+    "Scoring dimensions",
+    "Rubric fields",
+    "Agent configuration",
+    "Limits",
+    "Reference conversation",
+  ],
+  "the Conversation section labels are the approved words (#183 renames the reference surface)",
 );
 equal(
-  configTabsFor("open_ended").map((tab) => tab.label),
-  ["Question", "Scoring", "Agent", "Reference Prompt"],
-  "a Single prompt keeps the Reference Prompt tab label: its tab stores Test cases, not a conversation",
+  configSectionsFor("open_ended").at(-1)?.label,
+  "Reference Prompt",
+  "a Single prompt keeps the Reference Prompt label: its surface stores Test cases, not a conversation",
 );
-equal(initialConfigTab("multiple_choice"), "assessment", "a Multiple Choice Question still opens on Scoring");
-equal(initialConfigTab("open_ended"), "question", "a Single prompt opens on Question");
-equal(initialConfigTab("conversation"), "question", "a Conversation opens on Question");
+equal(
+  [...new Set(configSectionsFor("conversation").map((section) => section.group))],
+  ["question", "scoring", "agent", "reference"],
+  "the groups are the Index headings, in reading order",
+);
+equal(initialConfigSection("multiple_choice"), "answer-options", "a Multiple Choice Question opens on its answer key");
+equal(initialConfigSection("open_ended"), "question-design", "a Single prompt opens on Question design");
+equal(initialConfigSection("conversation"), "question-design", "a Conversation opens on Question design");
 
 // ---------------------------------------------------------------------------
 console.log("The replay log carries exactly the three edit links (#183)");
@@ -757,9 +790,9 @@ equal(
   "the edit links are the approved words, in reading order",
 );
 equal(
-  conversationEditTargets.map((target) => target.tab),
-  ["assessment", "agent", "validation"],
-  "each edit link switches to the matching tab",
+  conversationEditTargets.map((target) => target.section),
+  ["rubric-fields", "agent-configuration", "reference-conversation"],
+  "each edit link switches to the matching section",
 );
 equal(
   conversationEditTargets.map((target) => target.sectionId),

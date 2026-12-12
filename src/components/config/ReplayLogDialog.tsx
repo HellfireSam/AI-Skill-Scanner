@@ -26,7 +26,7 @@
  * #183 adds exactly three edit links in the dialog footer — **Edit scoring
  * rubric**, **Edit system prompt** and **Edit reference turns**. Each closes the
  * log, switches the workbench to the matching tab through the page-level tab
- * navigation seam (`useConfigTabNavigation`) and scrolls the matching section into
+ * navigation seam (`useConfigNavigation`) and scrolls the matching section into
  * view. The footer adds no second Close: the header keeps the one Close, and the
  * Dialog primitive's focus containment and Escape behaviour are untouched.
  *
@@ -50,7 +50,7 @@ import {
   validationScorePresentation,
 } from "@/lib/validation-report";
 import { replayLogEditTargets } from "@/lib/question-config";
-import { useConfigTabNavigation } from "@/components/config/ConfigEditor";
+import { useConfigNavigation } from "@/components/config/ConfigEditor";
 import { Dialog } from "@/components/Dialog";
 import { ReportScorePlate } from "@/components/report/ReportScoreSection";
 import {
@@ -284,7 +284,7 @@ export function ReplayLogDialog({
   // #183: exactly three edit links, the only way into the configuration sections
   // from a stored replay. Each closes the log, switches the matching tab through
   // the page-level shell and scrolls that section into view.
-  const { navigateToConfigTab } = useConfigTabNavigation();
+  const { navigateToConfigSection } = useConfigNavigation();
   const editTargets = replayLogEditTargets(questionType);
 
   const failedNote = failureReason ? (
@@ -497,7 +497,7 @@ export function ReplayLogDialog({
               className="btn btn-secondary btn-sm"
               onClick={() => {
                 onClose();
-                navigateToConfigTab(target.tab, target.sectionId);
+                navigateToConfigSection(target.section, target.sectionId);
               }}
             >
               {target.label}

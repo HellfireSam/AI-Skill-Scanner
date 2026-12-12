@@ -17,18 +17,23 @@ import {
   positiveWholeInput,
   type ConfigurationDraft,
 } from "@/components/config/useConfigurationDraft";
+import type { ConfigSectionId } from "@/lib/question-config";
 
 interface Props {
   draft: ConfigurationDraft;
   approvedModels: string[];
+  /** The section the workbench Index has open (T-R1-273 #318). */
+  section: ConfigSectionId;
 }
 
-export function AgentTab({ draft, approvedModels }: Props) {
+/** The Agent surfaces; the workbench Index mounts one at a time (T-R1-273 #318). */
+export function AgentSection({ draft, approvedModels, section }: Props) {
   const { question } = draft;
   const type = question.type;
 
   return (
     <div className="space-y-6">
+      {section === "agent-configuration" ? (
       <section className="plate scroll-mt-20" id="agent">
         <div className="plate-head">
           <SectionHeading title="Agent configuration" />
@@ -136,15 +141,17 @@ export function AgentTab({ draft, approvedModels }: Props) {
           ) : null}
         </div>
       </section>
+      ) : null}
 
-      {/* One always-visible Limits section (#138): the Session token limit cap
+      {section === "limits" ? (
+      /* One always-visible Limits section (#138): the Session token limit cap
           leads (#144), then the per-Turn/Submission character and file caps. The
           Target token usage moved to the Scoring tab's Token Efficiency group
           (#182), so this section no longer authors it — and Reset to defaults
           leaves it untouched (#183). The retired hide/edit disclosure hid the
           very numbers an Admin comes here to read, and the stale read-only "Tool
           steps (reserved)" row is gone — `maxSteps` stays stored and enforced by
-          the Engine. */}
+          the Engine. */
       <section className="plate scroll-mt-20" id="limits">
         <div className="plate-head">
           <SectionHeading title="Limits" />
@@ -207,6 +214,7 @@ export function AgentTab({ draft, approvedModels }: Props) {
           ))}
         </div>
       </section>
+      ) : null}
     </div>
   );
 }

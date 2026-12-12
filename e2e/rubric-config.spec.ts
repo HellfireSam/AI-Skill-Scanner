@@ -33,8 +33,8 @@ async function signIn(page: Page): Promise<void> {
   await page.waitForURL(/\/admin\/dashboard/, { timeout: 120_000 });
 }
 
-async function openScoringTab(page: Page): Promise<void> {
-  await page.getByRole("tab", { name: "Scoring", exact: true }).click();
+async function openRubricFields(page: Page): Promise<void> {
+  await page.getByRole("tab", { name: "Rubric fields", exact: true }).click();
   await expect(page.locator("#rubric")).toBeVisible({ timeout: 60_000 });
 }
 
@@ -45,7 +45,7 @@ test("rubric read/edit model: locked five, guidance save, Ready gate and Token E
   // -------------------------------------------------------------------------
   await test.step("the five fixed Conversation rubrics are read-only rule blocks", async () => {
     await page.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
-    await openScoringTab(page);
+    await openRubricFields(page);
     const scoring = page.locator("#rubric");
     await scoring.getByRole("tab", { name: /^Conversation \(5\)$/ }).click();
 
@@ -105,7 +105,7 @@ test("rubric read/edit model: locked five, guidance save, Ready gate and Token E
     ]);
     // The report may re-render from the saved version; a fresh navigation proves it.
     await page.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
-    await openScoringTab(page);
+    await openRubricFields(page);
     const reread = page.locator("#rubric");
     await reread.getByRole("tab", { name: /^Conversation \(5\)$/ }).click();
     await expect(reread.getByText("Question-specific guidance:", { exact: false })).toBeVisible();
@@ -149,7 +149,7 @@ test("rubric read/edit model: locked five, guidance save, Ready gate and Token E
     await expect(validation.getByText("Not ready", { exact: true })).toBeVisible();
 
     // Adding one authored Deliverable field moves the reason on to revalidation.
-    await openScoringTab(page);
+    await openRubricFields(page);
     const deliverableSection = page.locator("#rubric").getByRole("tab", { name: /^Deliverable \(0\)$/ });
     await deliverableSection.click();
     await page.locator("#rubric").getByRole("button", { name: "Add field" }).click();
@@ -175,7 +175,7 @@ test("rubric read/edit model: locked five, guidance save, Ready gate and Token E
   // -------------------------------------------------------------------------
   await test.step("Token Efficiency shows the target beside the read-only Session limit", async () => {
     await page.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
-    await openScoringTab(page);
+    await openRubricFields(page);
     await page.locator("#rubric").getByRole("tab", { name: "Token Efficiency" }).click();
     const target = page.getByLabel("Target token usage");
     await expect(target).toBeVisible();

@@ -12,62 +12,100 @@ import { DEFAULT_FIELD_KIND, isFieldKind } from "./scoring-rules";
 import { resolveTokenGoals } from "./session-limits";
 
 // ---------------------------------------------------------------------------
-// Config View tabs (#181)
+// Config View sections (#181, T-R1-273 #318)
 // ---------------------------------------------------------------------------
 
-/** The workbench's task tabs. Question, Scoring, Agent and Reference conversation. */
-export type ConfigTab = "question" | "assessment" | "agent" | "validation";
+/** The group a workbench section sits in; the Index prints these as headings. */
+export type ConfigSectionGroup = "question" | "scoring" | "agent" | "reference";
 
-export interface ConfigTabDefinition {
-  id: ConfigTab;
+export const CONFIG_SECTION_GROUP_LABELS: Record<ConfigSectionGroup, string> = {
+  question: "Question",
+  scoring: "Scoring",
+  agent: "Agent",
+  reference: "Reference",
+};
+
+/**
+ * The workbench's surfaces (T-R1-273 #318). The Index opens exactly one at a
+ * time; each id is the section the main column renders.
+ */
+export type ConfigSectionId =
+  | "question-design"
+  | "capabilities"
+  | "guardrails"
+  | "attempt-policy"
+  | "scoring-dimensions"
+  | "rubric-fields"
+  | "answer-options"
+  | "agent-configuration"
+  | "limits"
+  | "reference-conversation"
+  | "reference-prompt";
+
+export interface ConfigSectionDefinition {
+  id: ConfigSectionId;
   label: string;
+  group: ConfigSectionGroup;
 }
 
 /**
- * The fourth tab's words for a Conversation (#183): the tab stores the reference
- * turns Validation replays, so it reads **Reference conversation** with that one
- * line of description. One source for the tab label and the section title.
+ * The fourth surface's words for a Conversation (#183): it stores the reference
+ * turns Validation replays, so it reads **Reference conversation**. One source for
+ * the Index row, the section title and the route label.
  */
 export const REFERENCE_CONVERSATION_LABEL = "Reference conversation";
-/** The Single prompt tab label: it stores Test cases and Reference Answers (#227). */
+/** The Single prompt equivalent: it stores Test cases and Reference Answers (#227). */
 export const REFERENCE_PROMPT_LABEL = "Reference Prompt";
 export const REFERENCE_CONVERSATION_DESCRIPTION = "Validation replays this conversation";
 
 /**
- * The tabs a Question Type offers, in reading order (#181).
+ * The sections a Question Type offers, in reading order (#318).
  *
- * A pure, type-dependent helper: the page-level shell owns the active tab and the
- * workbench renders this list. Multiple Choice has no Agent or Validation tab, so
- * it keeps Question and Scoring only. A Conversation's fourth tab is **Reference
- * conversation** (#183) because that is what it stores, and the right-hand rail
- * keeps the name **Validation**. An Open-Ended Prompt's fourth tab keeps
- * **Validation**: it stores Test cases and Reference Answers, not a conversation,
- * so the Conversation wording would be untrue there.
+ * A pure, type-dependent helper: the page-level shell owns the active section and
+ * the Index renders this list. Multiple Choice has no Agent or Reference surface
+ * and keeps Question design and Answer options only. **Interim state:** for every
+ * type this still includes the per-Question Capabilities, Attempt policy and
+ * Scoring dimensions surfaces; the Assessment-owned ticket (#325) removes them once
+ * the Assessments feature lands.
  */
-export function configTabsFor(type: QuestionType): ConfigTabDefinition[] {
-  const tabs: ConfigTabDefinition[] = [
-    { id: "question", label: "Question" },
-    // Scoring serves every Question Type (ADR-0036, #59).
-    { id: "assessment", label: "Scoring" },
+export function configSectionsFor(type: QuestionType): ConfigSectionDefinition[] {
+  const question: ConfigSectionDefinition[] = [
+    { id: "question-design", label: "Question design", group: "question" },
   ];
-  if (type === "multiple_choice") return tabs;
+  if (type === "conversation") {
+    question.push(
+      { id: "capabilities", label: "Capabilities", group: "question" },
+      { id: "guardrails", label: "Guardrails", group: "question" },
+    );
+  }
+  question.push({ id: "attempt-policy", label: "Attempt policy", group: "question" });
+
+  if (type === "multiple_choice") {
+    return [...question, { id: "answer-options", label: "Answer options", group: "scoring" }];
+  }
+
   return [
-    ...tabs,
-    { id: "agent", label: "Agent" },
-    { id: "validation", label: type === "conversation" ? REFERENCE_CONVERSATION_LABEL : REFERENCE_PROMPT_LABEL },
+    ...question,
+    { id: "scoring-dimensions", label: "Scoring dimensions", group: "scoring" },
+    { id: "rubric-fields", label: "Rubric fields", group: "scoring" },
+    { id: "agent-configuration", label: "Agent configuration", group: "agent" },
+    { id: "limits", label: "Limits", group: "agent" },
+    type === "conversation"
+      ? { id: "reference-conversation", label: REFERENCE_CONVERSATION_LABEL, group: "reference" }
+      : { id: "reference-prompt", label: REFERENCE_PROMPT_LABEL, group: "reference" },
   ];
 }
 
-/** The tab a Question Type opens on: Scoring for Multiple Choice, else Question. */
-export function initialConfigTab(type: QuestionType): ConfigTab {
-  return type === "multiple_choice" ? "assessment" : "question";
+/** The section a Question Type opens on: Answer options for Multiple Choice, else Question design. */
+export function initialConfigSection(type: QuestionType): ConfigSectionId {
+  return type === "multiple_choice" ? "answer-options" : "question-design";
 }
 
 /** One edit link in the Validation replay log (#183). */
 export interface ReplayLogEditTarget {
   label: string;
-  tab: ConfigTab;
-  /** The id of the workbench section the link scrolls into view. */
+  section: ConfigSectionId;
+  /** The id of the workbench plate the link scrolls into view. */
   sectionId: string;
 }
 
@@ -75,27 +113,40 @@ export interface ReplayLogEditTarget {
  * The edit links the Validation replay log offers (#183).
  *
  * Pure so the dialog does not hardcode section ids: each link closes the log,
- * switches the workbench to the tab that owns the section and scrolls it into
- * view. A Conversation stores reference turns, so its third link says **Edit
- * reference turns** and targets the Reference conversation plate; an Open-Ended
- * Prompt stores Test cases with Reference Answers, so its links name those and
- * target the Test cases plate instead. A Multiple Choice Question has no
- * Validation, so it never opens a replay log and gets no links.
+ * switches the workbench to the section that owns the plate and scrolls it into
+ * view. A Conversation stores reference turns, so its third link targets the
+ * Reference conversation plate; an Open-Ended Prompt stores Test cases with
+ * Reference Answers. A Multiple Choice Question has no Validation, so it never
+ * opens a replay log and gets no links.
  */
 export function replayLogEditTargets(type: QuestionType): ReplayLogEditTarget[] {
   if (type === "multiple_choice") return [];
   if (type === "open_ended") {
     return [
-      { label: "Edit scoring rubric", tab: "assessment", sectionId: "rubric" },
-      { label: "Edit agent configuration", tab: "agent", sectionId: "agent" },
-      { label: "Edit test cases", tab: "validation", sectionId: "test-cases" },
+      { label: "Edit scoring rubric", section: "rubric-fields", sectionId: "rubric" },
+      { label: "Edit agent configuration", section: "agent-configuration", sectionId: "agent" },
+      { label: "Edit test cases", section: "reference-prompt", sectionId: "test-cases" },
     ];
   }
   return [
-    { label: "Edit scoring rubric", tab: "assessment", sectionId: "rubric" },
-    { label: "Edit system prompt", tab: "agent", sectionId: "agent" },
-    { label: "Edit reference turns", tab: "validation", sectionId: "reference-conversation" },
+    { label: "Edit scoring rubric", section: "rubric-fields", sectionId: "rubric" },
+    { label: "Edit system prompt", section: "agent-configuration", sectionId: "agent" },
+    { label: "Edit reference turns", section: "reference-conversation", sectionId: "reference-conversation" },
   ];
+}
+
+/**
+ * The per-type explainer under the compact page head (T-R1-273 round 8). Product
+ * help copy for the Admin, not review annotation.
+ */
+export function configLedeFor(type: QuestionType): string {
+  if (type === "multiple_choice") {
+    return "A deterministic check: the examinee picks from a fixed option set and the answer key decides the score. There is no agent, no materials, no weights and no Insert control. Use it for recall and rule-based decisions.";
+  }
+  if (type === "open_ended") {
+    return "A one-shot assessment: the examinee writes a single prompt, the guardrails check it, then the agent runs it and returns the output. The assessor scores the output, the prompt's quality and token efficiency. The same materials, guardrails and optional system prompt apply, configured for a single submission.";
+  }
+  return "A multi-turn assessment: the examinee works with an AI agent in chat, then submits a final deliverable. The assessor scores the deliverable, the prompting across the turns and token efficiency. Author the problem statement, the materials, the agent and the optional system prompt here.";
 }
 
 // ---------------------------------------------------------------------------

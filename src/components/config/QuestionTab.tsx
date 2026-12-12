@@ -20,19 +20,28 @@ import {
 import { SectionHeading } from "@/components/ui";
 import { MaterialsEditor } from "@/components/config/MaterialsEditor";
 import { CONFIG_COPY } from "@/components/config/config-copy";
+import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
 
 interface Props {
   draft: ConfigurationDraft;
   functions: { id: number; name: string }[];
+  /** The section the workbench Index has open (T-R1-273 #318). */
+  section: ConfigSectionId;
 }
 
-export function QuestionTab({ draft, functions }: Props) {
+/**
+ * The Question surfaces of the workbench. Each one renders alone: the shell owns
+ * the Index and mounts exactly the open section (T-R1-273 #318).
+ */
+export function QuestionSection({ draft, functions, section }: Props) {
   const { question } = draft;
   const type = question.type;
 
   return (
     <div className="space-y-6">
+      {section === "question-design" ? (
+        <>
       <section className="plate scroll-mt-20" id="design">
         <div className="plate-head">
           <SectionHeading title={CONFIG_COPY.questionDesign.title} subtitle={CONFIG_COPY.questionDesign.subtitle} />
@@ -136,10 +145,13 @@ export function QuestionTab({ draft, functions }: Props) {
           onError={(text) => draft.setMessage({ kind: "error", text })}
         />
       ) : null}
+        </>
+      ) : null}
 
-      {type === "conversation" ? <CapabilitiesSection draft={draft} /> : null}
-      {type === "conversation" ? <GuardrailsSection draft={draft} /> : null}
+      {section === "capabilities" && type === "conversation" ? <CapabilitiesSection draft={draft} /> : null}
+      {section === "guardrails" && type === "conversation" ? <GuardrailsSection draft={draft} /> : null}
 
+      {section === "attempt-policy" ? (
       <section className="plate scroll-mt-20" id="attempt-policy">
         <div className="plate-head">
           <SectionHeading title={CONFIG_COPY.attemptPolicy.title} />
@@ -188,6 +200,7 @@ export function QuestionTab({ draft, functions }: Props) {
           </div>
         </div>
       </section>
+      ) : null}
     </div>
   );
 }

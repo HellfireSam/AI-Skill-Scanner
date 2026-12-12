@@ -62,11 +62,14 @@ export function StatusStamp({ status, reason }: { status: "ready" | "not_ready";
 }
 
 export function PageHeader({
+  kicker,
   title,
   subtitle,
   actions,
   meta,
 }: {
+  /** A quiet line above the title (type chip, page name). */
+  kicker?: React.ReactNode;
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
@@ -76,6 +79,7 @@ export function PageHeader({
     <>
       <div className="page-head">
         <div className="min-w-0">
+          {kicker ? <div className="page-kicker">{kicker}</div> : null}
           <h1 className="page-title">{title}</h1>
           {subtitle ? <p className="page-lede">{subtitle}</p> : null}
           {meta ? <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 helper">{meta}</div> : null}

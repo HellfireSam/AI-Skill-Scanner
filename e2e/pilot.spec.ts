@@ -275,9 +275,16 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // Toggle the time limit so the config hash always changes, even on a re-run
       // against a database that already carries the previous acceptance edit.
       const timeLimit = admin.locator("#time");
+      // #318: the workbench Index opens one section at a time and starts on
+      // Question design.
+      await expect(admin.getByRole("tab", { name: "Question design" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
       // #120: hidden pilot surfaces are absent from the Config View, while the
       // workbench itself stays reachable. #181: Capabilities use plain names and
       // branching is always available, so there is no branching toggle.
+      await admin.getByRole("tab", { name: "Capabilities" }).click();
       const capabilities = admin.locator("#capabilities");
       await expect(capabilities.getByText("Skills", { exact: true })).toHaveCount(0);
       await expect(capabilities.getByText("Attach documents", { exact: true })).toBeVisible();
@@ -285,6 +292,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(capabilities.getByText("Download files the agent creates", { exact: true })).toBeVisible();
       await expect(capabilities.getByText(/^branching /)).toHaveCount(0);
       await expect(admin.locator("#egress-relevance")).toHaveCount(0);
+      await admin.getByRole("tab", { name: "Guardrails" }).click();
       // #181/#183/#214: both guardrails are always enforced — no checkbox, no
       // badge, no classifier choice and no reset. The relevance guardrail reads
       // Relevance check and authors the required task-relevant statement.
@@ -297,12 +305,14 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(guardrails.getByRole("button", { name: "Reset to the derived default" })).toHaveCount(0);
       await expect(guardrails.getByLabel("Classification model")).toHaveCount(0);
       await expect(admin.locator("#screening")).toHaveCount(0);
+      await admin.getByRole("tab", { name: "Attempt policy" }).click();
       // #128: the Attempt Policy maximum is a typed non-negative number with an
       // explicit Unlimited attempts option (no 1–5 preset list).
       const attemptPolicy = admin.locator("#attempt-policy");
       await expect(attemptPolicy.locator("#max-attempts")).toHaveAttribute("type", "number");
       await expect(attemptPolicy.getByLabel("Unlimited attempts")).toBeVisible();
       await expect(attemptPolicy.locator("#max-attempts")).toBeEnabled();
+      await admin.getByRole("tab", { name: "Question design" }).click();
       // #138: the worked-example field is labelled for what the admin authors, and
       // the section-head stamps that repeated their own controls are gone.
       await expect(admin.getByLabel("Expected output")).toBeVisible();
@@ -330,10 +340,8 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // Efficiency, so the Agent tab authors only the cap and the size caps.
       await expect(admin.getByRole("tab", { name: "Reference conversation" })).toBeVisible();
       await expect(admin.getByRole("tablist").getByRole("tab", { name: "Validation" })).toHaveCount(0);
-      await admin.getByRole("tab", { name: "Agent" }).click();
-      await expect(admin.locator("#limit-goalSessionTokens")).toHaveCount(0);
-      await expect(admin.locator("#limit-maxSessionTokens")).toBeVisible();
-      await expect(admin.getByRole("button", { name: "Reset to defaults" })).toBeVisible();
+      await admin.getByRole("tab", { name: "Agent configuration" }).click();
+      await expect(admin.locator("#agent")).toBeVisible();
       // #212: Temperature carries the one-line range hint, tied to its input, and
       // the stated default matches a newly created Question's real default.
       await expect(admin.locator("#agent-temperature")).toHaveAttribute(
@@ -343,20 +351,24 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.locator("#agent-temperature-hint")).toHaveText(
         "0 = deterministic, 2 = creative · Default 0.3",
       );
-      await admin.getByRole("tab", { name: "Question" }).click();
+      await admin.getByRole("tab", { name: "Limits" }).click();
+      await expect(admin.locator("#limit-goalSessionTokens")).toHaveCount(0);
+      await expect(admin.locator("#limit-maxSessionTokens")).toBeVisible();
+      await expect(admin.getByRole("button", { name: "Reset to defaults" })).toBeVisible();
+      await admin.getByRole("tab", { name: "Question design" }).click();
       const currentMinutes = (await timeLimit.inputValue()).trim();
       const targetMinutes = currentMinutes === "14" ? "13" : "14";
       await timeLimit.fill(targetMinutes);
       // Saving remains the way out of the editor, and its feedback still lands.
       const saveButton = admin.getByRole("button", { name: "Save", exact: true }).first();
       await expect(saveButton).toBeVisible();
-      // #218: the save action bar sits above the tab strip, which sits above the
-      // active tab panel.
-      const saveBarBox = await saveButton.boundingBox();
-      const tabStripBox = await admin
+      // #318: Save lives in the sticky Validation rail, which is the right-hand
+      // third column beside the Index.
+      const saveRailBox = await admin.locator("#validation").boundingBox();
+      const indexBox = await admin
         .getByRole("tablist", { name: "Configuration sections" })
         .boundingBox();
-      expect(saveBarBox !== null && tabStripBox !== null && saveBarBox.y < tabStripBox.y).toBe(true);
+      expect(saveRailBox !== null && indexBox !== null && saveRailBox.x > indexBox.x).toBe(true);
       // Wait for the save response before navigating again: the follow-up
       // router.refresh must not race the assertion.
       await Promise.all([
@@ -466,10 +478,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
     await test.step("admin replays the Reference conversation validation and Ready is restored", async () => {
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
-      // The validation action is offered under its plain name, even with an
-      // earlier result already stored.
+      // #318: the rail offers Save and Save & validate; validation is the save
+      // seam, not a separate Run validation button.
       await expect(
-        admin.locator("#validation").getByRole("button", { name: "Run validation" }),
+        admin.locator("#validation").getByRole("button", { name: "Save & validate" }),
       ).toBeVisible();
       // #158: the Validation rail opens the right-hand column, so it carries no
       // rule above it (the modifier is applied to this panel only).
@@ -575,7 +587,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       };
       await (await revisitReplay()).getByRole("button", { name: "Edit scoring rubric" }).click();
       await expect(admin.getByRole("dialog", { name: "Replay log" })).toHaveCount(0);
-      await expect(admin.getByRole("tab", { name: "Scoring" })).toHaveAttribute("aria-selected", "true");
+      await expect(admin.getByRole("tab", { name: "Rubric fields" })).toHaveAttribute("aria-selected", "true");
       await expect(admin.locator("#rubric")).toBeInViewport();
       // #210/#213: the group tabs carry live field counts and the old rubric table
       // (with its Title / Scoring rule / Weight / Actions header row) is gone; each
@@ -585,7 +597,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(rubricSection.getByRole("columnheader")).toHaveCount(0);
       await expect(rubricSection.getByRole("button", { name: /^Edit / }).first()).toBeVisible();
       await (await revisitReplay()).getByRole("button", { name: "Edit system prompt" }).click();
-      await expect(admin.getByRole("tab", { name: "Agent" })).toHaveAttribute("aria-selected", "true");
+      await expect(admin.getByRole("tab", { name: "Agent configuration" })).toHaveAttribute("aria-selected", "true");
       await expect(admin.locator("#agent")).toBeInViewport();
       await (await revisitReplay()).getByRole("button", { name: "Edit reference turns" }).click();
       await expect(admin.getByRole("tab", { name: "Reference conversation" })).toHaveAttribute(

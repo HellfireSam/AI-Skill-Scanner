@@ -6,6 +6,7 @@ import { isOperatorConsoleEnabled, approvedAgentModels } from "@/lib/operator-co
 import { buildConfigurationWorkbench } from "@/lib/configuration-service";
 import { fourDLibraryFields } from "@/lib/conversation-instrument";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
+import { configLedeFor } from "@/lib/question-config";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
 import { PageHeader, TypeMark } from "@/components/ui";
 import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
@@ -55,12 +56,21 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
       </nav>
 
       <PageHeader
-        title={question.title}
-        meta={
+        kicker={
           <>
             <TypeMark type={question.type} />
-            {question.archived ? <span className={statusMarkerClass(ARCHIVED_STATE.tone)}>{ARCHIVED_STATE.label}</span> : null}
+            <span className="page-kicker-sep" aria-hidden="true">
+              ·
+            </span>
+            <span>Question configuration</span>
           </>
+        }
+        title={question.title}
+        subtitle={configLedeFor(question.type)}
+        meta={
+          question.archived ? (
+            <span className={statusMarkerClass(ARCHIVED_STATE.tone)}>{ARCHIVED_STATE.label}</span>
+          ) : undefined
         }
         actions={
           <>

@@ -7,12 +7,12 @@ import {
   isValidationInFlight,
   type ValidationRecord,
 } from "@/lib/types";
-import { triggerValidation } from "@/lib/validation-trigger";
 
 import { referenceScoreOfValidation } from "@/lib/validation-report";
 import { SectionHeading, StatusStamp } from "@/components/ui";
 import { statusMarkerClass, VALIDATION_STATUS_COPY } from "@/lib/vocabulary";
 import { formatScore } from "@/lib/format";
+import { useConfigSave } from "@/components/config/ConfigEditor";
 import { ReplayLogDialog } from "./ReplayLogDialog";
 
 interface Props {
@@ -64,9 +64,10 @@ export function ValidatePanel({
   const replayTriggerRef = useRef<HTMLButtonElement>(null);
   const [servedReason, setServedReason] = useState(reason);
   const [servedStatus, setServedStatus] = useState(status);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // The Save / Save & validate actions live here (T-R1-273 #318); the draft's save
+  // seam still owns the request and reports its message above this rail.
+  const { save, saveAndValidate, saving } = useConfigSave();
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Server props are the source of truth after a refresh; keep local state in sync.
@@ -125,26 +126,6 @@ export function ValidatePanel({
     };
   }, [questionKey, router, running, runId, runStatus]);
 
-  const start = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await triggerValidation(questionKey);
-      if (result.kind === "queued") {
-        setRun(result.validation);
-      } else if (result.kind === "in-flight") {
-        // A run already exists; the poll effect picks it up after a refresh.
-        router.refresh();
-      } else {
-        setError(result.message);
-      }
-    } catch (caught) {
-      setError((caught as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const referenceScore = referenceScoreOfValidation(validation);
 
   return (
@@ -158,6 +139,27 @@ export function ValidatePanel({
         <p className="text-[12px] leading-relaxed text-graphite">{servedReason}</p>
         {running ? <p className="text-[12px] leading-relaxed text-measure">{VALIDATION_IN_PROGRESS_REASON}</p> : null}
 
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={saving}
+            onClick={() => void save()}
+          >
+            {saving ? "Saving…" : "Save"}
+          </button>
+          {questionType === "multiple_choice" ? null : (
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={saving || running || !structuralOk}
+              onClick={() => void saveAndValidate()}
+            >
+              {saving ? "Saving…" : "Save & validate"}
+            </button>
+          )}
+        </div>
+
         {questionType === "multiple_choice" ? null : (
           <>
             {!structuralOk ? (
@@ -165,27 +167,15 @@ export function ValidatePanel({
                 <span className="note-title">Structurally blocked</span>
                 {structuralReason}
               </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className="btn btn-secondary btn-sm" disabled={busy || running} onClick={() => void start()}>
-                  {running ? "Validation running…" : "Run validation"}
-                </button>
-                {running && run ? (
-                  <span className="inline-flex items-center gap-2">
-                    <span className={statusMarkerClass(VALIDATION_STATUS_COPY[run.status].tone)}>
-                      {VALIDATION_STATUS_COPY[run.status].label}
-                    </span>
-                    <span className="text-[13px] text-muted">{elapsedLabel(run.createdAt, now)}</span>
-                  </span>
-                ) : null}
-              </div>
-            )}
+            ) : null}
 
-            {error ? (
-              <div className="note note-danger">
-                <span className="note-title">Validation was not queued</span>
-                {error}
-              </div>
+            {running && run ? (
+              <span className="inline-flex items-center gap-2">
+                <span className={statusMarkerClass(VALIDATION_STATUS_COPY[run.status].tone)}>
+                  {VALIDATION_STATUS_COPY[run.status].label}
+                </span>
+                <span className="text-[13px] text-muted">{elapsedLabel(run.createdAt, now)}</span>
+              </span>
             ) : null}
 
             {run && (running || run.status === "failed") ? (

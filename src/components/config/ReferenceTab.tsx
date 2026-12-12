@@ -22,19 +22,23 @@ import {
   REFERENCE_CONVERSATION_DESCRIPTION,
   REFERENCE_CONVERSATION_LABEL,
 } from "@/lib/question-config";
+import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
 
 interface Props {
   draft: ConfigurationDraft;
+  /** The section the workbench Index has open (T-R1-273 #318). */
+  section: ConfigSectionId;
 }
 
-export function ReferenceTab({ draft }: Props) {
+/** The Reference surface; the workbench Index mounts exactly one section (#318). */
+export function ReferenceSection({ draft, section }: Props) {
   const type = draft.question.type;
   if (type === "multiple_choice") return null;
 
   return (
     <div className="space-y-6">
-      {type === "open_ended" ? (
+      {section === "reference-prompt" && type === "open_ended" ? (
         <section className="plate scroll-mt-20" id="test-cases">
           <div className="plate-head">
             <SectionHeading title="Test cases and Reference Answers" />
@@ -139,7 +143,7 @@ export function ReferenceTab({ draft }: Props) {
         </section>
       ) : null}
 
-      {type === "conversation" ? (
+      {section === "reference-conversation" && type === "conversation" ? (
         <section className="plate scroll-mt-20" id="reference-conversation">
           <div className="plate-head">
             <SectionHeading
