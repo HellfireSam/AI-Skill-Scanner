@@ -31,7 +31,8 @@ space** (`docs/review/rework/`, confirmed tickets only) and the **ticket board**
 rework, and a confirmed rework enters the source tree only after the src change ships. AI agents work
 only inside `docs/review/tickets/<id>/` and never change ticket status. The retired flow and round-1
 revisions, and the tickets that produced them, are archived on the `repo-archive` branch — see
-`docs/review/ARCHIVE.md`; do not copy them back. Serve with
+`docs/review/ARCHIVE.md`; do not copy them back wholesale, except a ticket explicitly revived for
+continued work and recorded there. Serve with
 `npm run review:serve` (port 4175, home `/docs/review/`); the code-server proxy is optional. Ticket
 titles and descriptions are edited by a person on the ticket board behind an Edit button, not by
 agents. Never merge review HTML into product code.

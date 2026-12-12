@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-R1-242 — Assessments list</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* T-R1-242 proposal — the Assessments list, migrated from the archived round-1
+     surface to the current review assets. Local styles only; product chrome and
+     tokens come from captured.css, the review bar from kit.css. */
+  .al-wrap { max-width: none; padding: 16px 32px 64px; }
+  .al-filters {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 14px 0; border-bottom: 1px solid var(--line);
+  }
+  .al-search .input { width: 330px; height: 32px; }
+  .al-tabs { display: flex; align-items: baseline; gap: 20px; font-size: 12.5px; }
+  .al-tabs a { color: var(--muted); text-decoration: none; padding-bottom: 3px; border-bottom: 2px solid transparent; }
+  .al-tabs a.is-active { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+  .al-count { margin: 14px 0 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+  .al-table { width: 100%; border-collapse: collapse; }
+  .al-table th {
+    padding: 9px 10px; border-bottom: 1px solid var(--line-strong);
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--faint); text-align: left; white-space: nowrap;
+  }
+  .al-table td { padding: 14px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 13px; }
+  .al-table tr:hover td { background: var(--grey-50); }
+  .al-table td.num, .al-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .al-table td.actions { width: 44px; text-align: right; }
+  .al-title { font-size: 14px; font-weight: 700; color: var(--ink); text-decoration: none; }
+  .al-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .al-sub { margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+  .al-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+    border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer;
+  }
+  .al-icon-btn:hover { border-color: var(--line-strong); color: var(--ink); }
+  .al-icon-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .al-icon-btn svg { width: 14px; height: 14px; display: block; }
+</style>
+</head>
+<body class="review">
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-R1-242</span>
+    <span class="kit-rb-title">Assessments — list, builder, assessment-wide scoring and attempt policy</span>
+    <div class="kit-rb-controls">
+      <span class="kit-rb-note">The list keeps one separator, search and icon actions · open a row or "New assessment" to see the builder</span>
+      <a href="assessment-builder.html">Open builder</a>
+      <a href="?chrome=0">Hide chrome</a>
+    </div>
+  </div>
+</div>
+
+<header class="site-header kit-header">
+  <div class="site-header-inner">
+    <a class="brand" href="#" onclick="return false;">
+      <span data-kit-logo></span>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-word">AI Skill Scanner</span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a class="nav-link" href="#" onclick="return false;">Dashboard</a>
+      <a class="nav-link" href="#" onclick="return false;">Question log</a>
+      <a class="nav-link" aria-current="page" href="#" onclick="return false;">Assessments</a>
+      <a class="nav-link" href="#" onclick="return false;">Manage Accounts</a>
+    </nav>
+    <div class="header-utils">
+      <button type="button" class="avatar" aria-label="Account menu"><span aria-hidden="true">PA</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="al-wrap">
+  <nav class="breadcrumb" aria-label="Breadcrumb"><span>Question log</span><span>/</span><span>Assessments</span></nav>
+
+  <div class="page-head">
+    <div class="min-w-0">
+      <h1 class="page-title">Assessments</h1>
+      <p class="page-lede">Assessments delivered to Functions and named Examinees, with one shared Attempt policy and report granularity.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-primary" href="assessment-builder.html">New assessment</a>
+    </div>
+  </div>
+  <hr class="rule-orange" />
+
+  <div class="al-filters">
+    <label class="al-search"><span class="sr-only">Search assessments</span><input class="input" placeholder="Search assessments" /></label>
+    <div class="al-tabs" role="navigation" aria-label="Assessment status">
+      <a class="is-active" href="#" onclick="return false;">All</a>
+      <a href="#" onclick="return false;">Published</a>
+      <a href="#" onclick="return false;">Draft</a>
+      <a href="#" onclick="return false;">Closed</a>
+    </div>
+  </div>
+
+  <p class="al-count">4 assessments</p>
+  <table class="al-table">
+    <thead>
+      <tr>
+        <th scope="col">Assessment</th>
+        <th scope="col" class="num">Examinees</th>
+        <th scope="col" class="num">Questions</th>
+        <th scope="col">Started</th>
+        <th scope="col">Status</th>
+        <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="al-title" href="assessment-builder.html">Prompt foundations</a><div class="al-sub">AI Prompting Assessment · Business</div></td>
+        <td class="num">66</td>
+        <td class="num">3</td>
+        <td>52 of 66</td>
+        <td><span class="status status-ready">Published</span></td>
+        <td class="actions"><a class="al-icon-btn" href="assessment-builder.html" aria-label="Edit Prompt foundations" title="Edit Prompt foundations"><span data-kit-icon="edit"></span></a></td>
+      </tr>
+      <tr>
+        <td><a class="al-title" href="assessment-builder.html">Vendor spend audit</a><div class="al-sub">AI Prompting Assessment · Finance</div></td>
+        <td class="num">46</td>
+        <td class="num">2</td>
+        <td>31 of 46</td>
+        <td><span class="status status-ready">Published</span></td>
+        <td class="actions"><a class="al-icon-btn" href="assessment-builder.html" aria-label="Edit Vendor spend audit" title="Edit Vendor spend audit"><span data-kit-icon="edit"></span></a></td>
+      </tr>
+      <tr>
+        <td><a class="al-title" href="assessment-builder.html">Incident response essentials</a><div class="al-sub">Engineering Enablement · IT</div></td>
+        <td class="num">20</td>
+        <td class="num">1</td>
+        <td>14 of 20</td>
+        <td><span class="status status-ready">Published</span></td>
+        <td class="actions"><a class="al-icon-btn" href="assessment-builder.html" aria-label="Edit Incident response essentials" title="Edit Incident response essentials"><span data-kit-icon="edit"></span></a></td>
+      </tr>
+      <tr>
+        <td><a class="al-title" href="assessment-builder.html">Q3 customer insight</a><div class="al-sub">AI Prompting Assessment · Business</div></td>
+        <td class="num">43</td>
+        <td class="num">3</td>
+        <td>—</td>
+        <td><span class="status status-pending">Draft</span></td>
+        <td class="actions"><a class="al-icon-btn" href="assessment-builder.html" aria-label="Edit Q3 customer insight" title="Edit Q3 customer insight"><span data-kit-icon="edit"></span></a></td>
+      </tr>
+    </tbody>
+  </table>
+</main>
+
+<script src="../../../kit/kit.js"></script>
+<script>KIT.init();</script>
+</body>
+</html>

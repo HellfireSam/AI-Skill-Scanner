@@ -1,0 +1,28 @@
+{
+  "id": "T-R1-273",
+  "title": "Question configuration — three config views with materials, guardrails and system prompts",
+  "status": "consideration",
+  "target": "uiux",
+  "issuedBy": "Review round 1",
+  "nodes": [
+    "admin-config-mcq",
+    "admin-config-single",
+    "admin-config-conversation"
+  ],
+  "brief": "The three config views (Conversation / Single prompt / Multiple choice) sit on the shipped panel, one section per page. One Insert control serves the token-bearing fields (guardrails relevance scope, authored Deliverable criteria, locked Prompting-rubric guidance, and the optional system prompt). Round 6 added the Materials section, function-agnostic Question design, the {{problemStatement}}/{{materials}} identifiers, optional system prompts, Single-prompt guardrails, info-hint tooltips and reorder. Round 7 (2026-12-11): locks the labelled-blocks Prompting anatomy; replaces the page head with a compact design (plus two alternatives) and makes the Index column grey for the full page height; makes the config actions export-only, using a download icon, with three switchable placements, and removes Import config from this page — Import belongs on the New question page (gap for that page); makes the system prompt an always-visible optional field on Single prompt and Conversation (empty = no system prompt); and offers three professional designs for the agent file-creation capability that puts CSV/TXT/MD/XLSX files into the deliverable. Gap for a follow-up session-UI ticket: the session surfaces must tell the examinee the agent can create files and list the created files in the deliverable/submission. Covers GitHub #274.",
+  "summary": "The three config views (Conversation / Single prompt / Multiple choice) on one section-per-page shell. Round 7: the labelled-blocks Prompting anatomy is locked in; the page head and the full-height grey Index column are redesigned (three switchable head designs); config actions are export-only with a download icon (three switchable placements) and the Import config action is removed from this page — it belongs on New question (noted gap); the Single prompt system prompt is an always-visible optional field (empty means none) for both weighted types; the agent file-creation capability has three professional design options; Questions are Function-agnostic; Materials, rubric bodies, identifiers, guardrails, info hints and reorder from round 6 remain. Question configs still carry no scoring weights or Attempt policy — the Assessment owns both. Gap: the session UI must show that the agent can create files and list them as deliverable attachments — a separate session-UI ticket.",
+  "createdAt": "2026-12-10T09:30:06.000Z",
+  "updatedAt": "2026-12-12T09:30:00.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "admin-config-conversation": "proposal/material-picker.html?config=conversation",
+      "admin-config-single": "proposal/material-picker.html?config=single",
+      "admin-config-mcq": "proposal/material-picker.html?config=mcq"
+    },
+    "nodes": {},
+    "groups": null
+  },
+  "notes": "Round 7 (2026-12-11): labelled-blocks anatomy locked (B/C removed); page-head designs A/B/C and full-height grey Index column; export-only config actions with a download icon (A design footer, B page-head icon, C validation rail) and Import config removed — gap: Import config belongs on the New question page; single-prompt and conversation system prompts are always-visible optional fields; files capability designs A/B/C; Function-free design and agent file-creation capability from round 6. Session-UI gap for created files recorded. Specs: agent-created-deliverable-files.md, question-config-v2-variables-and-guardrails.md, assessment-owned-scoring-and-attempt-policy.md. See notes.md. Revived from repo-archive on 2026-12-12 for continued work."
+}
