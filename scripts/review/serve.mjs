@@ -11,6 +11,9 @@ import { basename, extname, join, normalize, resolve } from "node:path";
 import { buildTickets, createTicket, setTicketStatus, updateTicket } from "./build-tickets.mjs";
 
 const ROOT = resolve(process.cwd());
+// Optional checkout of the repo-archive branch: when set, archived legacy paths
+// (round-1, flow, archived tickets) are served from it instead of 404ing.
+const ARCHIVE_ROOT = process.env.REVIEW_ARCHIVE_DIR ? resolve(process.env.REVIEW_ARCHIVE_DIR) : null;
 const PORT = Number(process.env.REVIEW_PORT || 4175);
 // Binds every interface (dual-stack) so code-server's path proxy can reach it
 // whether it dials 127.0.0.1 or ::1. `REVIEW_HOST` narrows it if needed.
@@ -120,17 +123,20 @@ const server = createServer(async (request, response) => {
     }
     let pathname = decodeURIComponent(url.pathname);
     if (pathname.endsWith("/")) pathname += "index.html";
-    const filePath = normalize(join(ROOT, pathname));
+    const roots = ARCHIVE_ROOT ? [ROOT, ARCHIVE_ROOT] : [ROOT];
+    const filePath = roots
+      .map((root) => normalize(join(root, pathname)))
+      .find((candidate) => (candidate.startsWith(ROOT) || (ARCHIVE_ROOT && candidate.startsWith(ARCHIVE_ROOT))) && existsSync(candidate));
     // A directory without its trailing slash must redirect before the browser
     // resolves relative review links against the wrong parent. The Location is
     // deliberately relative so it survives the code-server path proxy prefix.
-    if (existsSync(filePath) && statSync(filePath).isDirectory()) {
+    if (filePath && statSync(filePath).isDirectory()) {
       const location = `${basename(pathname)}/${url.search}`;
       response.writeHead(302, { location });
       response.end();
       return;
     }
-    if (!filePath.startsWith(ROOT) || !existsSync(filePath) || !statSync(filePath).isFile()) {
+    if (!filePath || !statSync(filePath).isFile()) {
       // Convenience: the artifact root redirects to the review home.
       if (pathname === "/" || pathname === "/index.html") {
         response.writeHead(302, { location: "docs/review/" });
@@ -154,6 +160,12 @@ const server = createServer(async (request, response) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`Wireframe Reworker review home: http://127.0.0.1:${PORT}/docs/review/`);
-  console.log(`Flow:                           http://127.0.0.1:${PORT}/docs/review/flow/`);
+  if (ARCHIVE_ROOT) {
+    console.log(`Archive mounted at:            ${ARCHIVE_ROOT}`);
+    console.log(`Legacy flow:                   http://127.0.0.1:${PORT}/docs/review/flow/`);
+    console.log(`Legacy round 1:                http://127.0.0.1:${PORT}/docs/review/round-1/`);
+  } else {
+    console.log("Archive:                       not mounted (set REVIEW_ARCHIVE_DIR to a repo-archive checkout)");
+  }
   console.log(`Under the code-server proxy:    http://127.0.0.1:8080/proxy/${PORT}/docs/review/`);
 });

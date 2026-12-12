@@ -2,7 +2,8 @@
 
 Read this file before creating, editing or confirming any review artefact. **Wireframe Reworker** is
 the name of this UI rework workflow in this repo; this file is its contract. The older round-1 flow
-remains as legacy and is not the working surface.
+and design revisions are retired from the working tree and preserved on the `repo-archive` branch
+(see [`ARCHIVE.md`](ARCHIVE.md)); they are not a working surface.
 
 **Starting up?** Read [`BOOTUP.md`](BOOTUP.md) for the direct (no-proxy) boot, the VS Code
 web / code-server proxy boot, and the everyday loop. This file defines the rules; the bootup guide
@@ -43,12 +44,11 @@ The home page is `docs/review/index.html`. Run the server with `npm run review:s
 
 ### Legacy round-1 tickets
 
-The old review round is imported as **consideration** tickets with ids `T-R1-228`, `T-R1-236`, etc.
-They appear on the ticket board with issuer **Review round 1** and point at the existing round-1
-surfaces; they do not enter the rework space until confirmed. To continue work, treat the legacy
-surface as the starting point, create the new proposal under
-`docs/review/tickets/<id>/proposal/`, and update the ticket's `proposal.screens` to the new file.
-Do not edit the legacy `round-1/` artefacts themselves.
+The round-1 reviews (`T-R1-228` … `T-R1-273`) and the surfaces they pointed at are **archived** on the
+`repo-archive` branch, together with the implemented site-header ticket and the legacy round-1 flow.
+They are not on the current board and must not be re-added; the live board contains current tickets
+only. If a past proposal is needed as reference, open the archive branch ([`ARCHIVE.md`](ARCHIVE.md))
+and cite it from the new ticket's notes — never copy the legacy artefacts back into the live tree.
 
 ## Ticket lifecycle
 
@@ -109,19 +109,17 @@ docs/review/
 - `target` is `uiux`, `tree-flow` or `both`.
 - `proposal.screens` maps a **rework node id** to a proposal HTML file relative to the ticket
   directory. The screen is shown in the ticket viewer and, once confirmed, becomes that node's screen
-  in the rework tree. A value beginning with `round-1/` is an existing legacy review artefact; the
-  ticket viewer and rework manifest resolve it from the review root. Imported round-1 tickets use that
-  form as their starting point; an AI iterating on one should create a new proposal screen under the
-  ticket directory and update `proposal.screens` to point at it.
+  in the rework tree. Only current tickets are on the board; archived legacy screens are not
+  resolvable from here.
 - `proposal.nodes` adds or overrides node entries (`label`, `group`, `parent`, `src`, …) for tree-flow
   changes.
 - `proposal.groups` replaces the rework groups array when the tree structure itself changes.
 - A confirmed ticket's screen is referenced as
   `../tickets/<id>/<proposal.screens[node]>` from the rework manifest. The file stays in the ticket
   directory; it is copied nowhere.
-- Proposal screens must use relative assets that resolve from their own location, normally
-  `../../../round-1/assets/app.css`, `../../../round-1/assets/review.css` and
-  `../../../round-1/assets/review.js`.
+- Proposal screens must use relative assets that resolve from their own location: normally
+  `../../../src/assets/captured.css`, `../../../kit/kit.css` and `../../../kit/kit.js` (the kit's
+  recipe), never an archived round-1 asset.
 
 ## How a person edits a ticket's title or description
 
@@ -244,8 +242,8 @@ exploratory rounds, one final write, and promotion handled by the Lead.
 The source tree is a static capture of the shipped UI, not a live application. The capture requires
 the app and seeded login only at refresh time; reviewing it requires neither. See
 [`SOURCE-CAPTURE.md`](SOURCE-CAPTURE.md) for credentials, the command, the Admin/Employee split and
-the interaction adapter. Template settings are design-only and live in the rework space, not the
-source tree.
+the interaction adapter. The reviewed template-settings pages were design-only and are archived with
+the round-1 flow, not part of the live rework space.
 
 ## Source tree refresh (after implementation)
 
@@ -272,12 +270,12 @@ npm run review:capture-src     # refresh the static source tree from the running
 npm run review:test-src        # smoke-test the captured source tree and interactions
 npm run review:reset-src-demo  # reset the two demo employees before recapturing sessions
 npm run review:build-tickets  # regenerate ticket index + confirmed-only rework manifest
-npm run review:import-round1  # import legacy round-1 review artefacts as consideration tickets
-npm run review:sync-css       # src/app/globals.css -> review app.css copy
-npm run review:check-css      # fail if the review CSS copy has drifted
+npm run review:check-tickets  # fail if the generated ticket index/rework manifest is stale
 npx playwright install chromium
-npm run review:capture        # render the legacy round artefacts to PNG
 ```
+
+The legacy round-1 tooling (artefact capture, round-1 import and the round-1 CSS mirror) moved to the
+`repo-archive` branch with the artefacts it produces; see [`ARCHIVE.md`](ARCHIVE.md).
 
 ## API used by the board (local review server)
 
@@ -340,11 +338,13 @@ assign ticket ownership in the ticket notes or the issue.
   branches per ticket if you want isolated review (`ticket/<id>`).
 - `tickets/index.json` and `rework/manifest.json` are generated. If two people change them at once,
   take either side, run `npm run review:build-tickets`, and commit the regenerated result. Never
-  hand-merge generated JSON.
-- `src/app/globals.css` is the canonical stylesheet. Run `npm run review:sync-css` and commit the
-  generated review CSS separately; do not hand-edit `docs/review/round-1/assets/app.css`.
+  hand-merge generated JSON. `npm run review:check-tickets` fails on a stale index and runs from
+  `prelint`.
+- `src/app/globals.css` is the canonical stylesheet; the source tree's `captured.css` is regenerated
+  with `npm run review:capture-src`. Do not hand-edit a captured stylesheet.
 - Do not put review HTML into product code. Product changes and review artefacts merge to `main`
-  independently.
+  independently. Archived round-1 artefacts are cited from the `repo-archive` branch, never copied
+  back.
 
 ### Local/proxy differences
 

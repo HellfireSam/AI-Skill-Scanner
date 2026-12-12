@@ -81,9 +81,9 @@ need those credentials; they see the saved pages.
 
 ## Template settings
 
-Question-configuration template settings have no shipped source page yet. They are **not** in the
-source tree. The three reviewed template pages live in the rework space under
-**Template settings · design only (not shipped)** until they are implemented in `src/`.
+Question-configuration template settings are **not** part of the current source tree. The reviewed
+template pages were design-only and were archived with the round-1 flow; they are not in the live
+rework space. See [`ARCHIVE.md`](ARCHIVE.md).
 
 ## Interactions
 

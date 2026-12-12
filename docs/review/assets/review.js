@@ -29,9 +29,9 @@
     reviewNav.className = "review-nav";
     reviewNav.innerHTML =
       '<a href="' + reviewRoot + '">Review home</a><span class="rv-sep">·</span>' +
-      '<a href="' + reviewRoot + 'round-1/">Design revisions</a><span class="rv-sep">·</span>' +
-      '<a href="' + reviewRoot + 'flow/">Flow</a><span class="rv-sep">·</span>' +
-      '<a href="' + reviewRoot + 'README.md">Workflow</a>';
+      '<a href="' + reviewRoot + 'tickets/">Ticket board</a><span class="rv-sep">·</span>' +
+      '<a href="' + reviewRoot + 'ARCHIVE.md">Archive</a><span class="rv-sep">·</span>' +
+      '<a href="' + reviewRoot + 'WORKFLOW.md">Workflow</a>';
     reviewBar.appendChild(reviewNav);
   }
   if (params.get("chrome") === "0") {

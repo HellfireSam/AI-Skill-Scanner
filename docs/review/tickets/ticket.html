@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Ticket — Wireframe Reworker</title>
-<link rel="stylesheet" href="../round-1/assets/app.css" />
+<link rel="stylesheet" href="../src/assets/captured.css" />
 <link rel="stylesheet" href="../assets/tickets.css" />
 </head>
 <body class="ticket-body">
@@ -44,7 +44,7 @@
     return prefix + "/api/review/" + path;
   }
   function screenUrl(path) {
-    return path.startsWith("round-1/") ? "../" + path : ticket.id + "/" + path;
+    return ticket.id + "/" + path;
   }
   var statusLabels = { consideration: "In consideration", confirmed: "Confirmed", implemented: "Implemented", rejected: "Rejected" };
   function escapeHtml(value) {
