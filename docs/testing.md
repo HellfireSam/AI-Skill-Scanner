@@ -1,6 +1,6 @@
 # Testing and quality gates
 
-This repository runs the Session Engine; the legacy single-turn path is deleted and a build guard keeps it deleted. The non-negotiable gates are defined in [implementation-plan.md](./implementation-plan.md); this page records what is actually built, how to run it, and what each gate proves.
+This repository runs the Session Engine; the legacy single-turn path is deleted and a build guard keeps it deleted. Gate membership, the suites serving each gate and the CI jobs they run in are generated in [STATUS.md](../STATUS.md); this page records what each gate proves and how to run it. The delivery plan the gates came from is archived as [history](./history/implementation-plan.md).
 
 ## Gates and current status
 

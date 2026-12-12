@@ -38,7 +38,7 @@ The platform needs an explicit rule for the defect-count shape: each occurrence 
 - No score, Validation Reference Score or stored Attempt changes: the curve for the retired rule is untouched and the catalogue migration is provably score-identical.
 - The Session report can explain the new rule without special-casing prose: the full-marks and measurement sentences are part of the canonical rule definition.
 - The protocol carries one more `kind` token; the Python worker's full-marks rule must stay in step with TypeScript, pinned by the conversation-assessment parity test.
-- Documentation records the curve and convention: `docs/pipeline-contract.md`, `docs/tech-stack-walkthrough.md`, `CONTEXT.md` and this record.
+- Documentation records the curve and convention: `docs/pipeline-contract.md`, `docs/history/tech-stack-walkthrough.md`, `CONTEXT.md` and this record.
 
 ## Amendment (#207, December 2026): Count at most is retired from authoring, not from the platform
 

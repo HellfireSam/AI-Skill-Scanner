@@ -281,7 +281,7 @@ function main(): number {
     const generated = isGenerated(file);
     violations.push(
       ...checkLinks(file, lines, mask),
-      ...(generated ? [] : checkReferences(file, lines, mask)),
+      ...(generated || isHistorical(file) ? [] : checkReferences(file, lines, mask)),
       ...checkAdrStatus(file, lines),
       ...(generated ? [] : checkRetiredTokens(file, lines, mask)),
       ...(generated ? [] : checkSeedCounts(file, lines, mask)),

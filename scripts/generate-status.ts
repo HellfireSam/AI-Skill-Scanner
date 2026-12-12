@@ -141,9 +141,15 @@ function adrFileFor(_adr: AdrRecord, target: string): string {
   return ADR_FILES.find((candidate) => candidate.number === target)?.file ?? `${target}-missing.md`;
 }
 
+/** ADR status lines link sibling ADR files relative to docs/adr/; rewrite for the host page. */
+function statusFor(status: string, linkPrefix: string): string {
+  if (linkPrefix === "") return status;
+  return status.replace(/\]\((\d{4}-[^)\s]+\.md)\)/g, `](${linkPrefix}$1)`);
+}
+
 function decisionRows(adrs: AdrRecord[], linkPrefix: string): string[] {
   return adrs.map((adr) => {
-    const status = adr.status === null ? "**missing**" : shortStatus(adr.status);
+    const status = adr.status === null ? "**missing**" : statusFor(shortStatus(adr.status), linkPrefix);
     const related = adr.relations.length
       ? adr.relations
           .map((relation) => `${relation.kind} [${relation.target}](${linkPrefix}${adrFileFor(adr, relation.target)})`)

@@ -237,7 +237,7 @@ Rules that keep tuning safe:
 | [ADR-0036](adr/0036-conversation-assessment-instrument.md) | the decision: configuration-driven instrument, certificate, phasing (ADR-0057 amends it to protocol v5) |
 | [CONTEXT.md](../CONTEXT.md) | the vocabulary this instrument uses (Rubric Field, Assessment, Not elicited, Judge agreement) |
 | [docs/pipeline-contract.md](pipeline-contract.md) | the developer-material contract and the built conversation protocol |
-| [docs/implementation-plan.md](implementation-plan.md) | Phase 6 slices, gates and status |
+| [STATUS.md](../STATUS.md) | **Generated** — current status, gates and the decisions index |
 | [docs/research/conversation-assessment.md](research/conversation-assessment.md) | the research and the implementation direction this instrument comes from |
 
 ---
