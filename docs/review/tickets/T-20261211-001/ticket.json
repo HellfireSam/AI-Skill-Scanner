@@ -1,0 +1,24 @@
+{
+  "id": "T-20261211-001",
+  "title": "Employee home — AI-fluency portal, assessment workspace and learning plan",
+  "status": "consideration",
+  "target": "uiux",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "employee-home"
+  ],
+  "brief": "Replace the placeholder Employee home (a Ready-Questions list with an empty attempt table) with the employee's AI-fluency portal. The home must: (1) act as an assessment portal — outstanding assigned assessments with status, due date, attempts left and start/resume, plus past Attempt history with Session-report links; (2) open with an executive summary of the employee's own AI fluency derived from stored records — their score, where they sit in the company and Function score distribution, and progress against a learning path; (3) state demonstrated strengths and main gaps from dimension/field evidence; (4) recommend concrete next steps (courses, practice, the next assessment). The AI Skill Scanner is not limited to the current AI-prompting assessments: the design must accommodate other assessment types and a learning library. Propose three directions — A The Brief (recommended), B The Profile, C The Plan — over the same data model, for the issuer to choose. UIUX proposal only: assignments, courses and recommendation rules are dummy data; their schema/rules need a separate spec.",
+  "summary": "Employee home as an AI-fluency portal: score and position in the company/Function distribution, outstanding assignments and Attempt history, learning progress, strengths and gaps, and a dated next-steps plan. Three switchable directions — A The Brief (recommended), B The Profile, C The Plan — over the same data and modules.",
+  "createdAt": "2026-12-11T03:51:07.269Z",
+  "updatedAt": "2026-12-11T04:33:11.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "employee-home": "proposal/employee-home.html?direction=A"
+    },
+    "nodes": {},
+    "groups": null
+  },
+  "notes": "Proposal screens: proposal/employee-home.html (directions A/B/C, distribution scope company/business). Related GitHub issues #260–#262 (closed as not planned, not rejected). Assignment, course and recommendation schema need a spec before build. See notes.md."
+}

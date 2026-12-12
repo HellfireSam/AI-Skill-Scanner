@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261211-001 — Employee home · AI-fluency portal</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* ==========================================================================
+     T-20261211-001 — Employee home proposal.
+     The shipped shell comes from captured.css. This file only styles the two
+     pages' modules and the three direction arrangements. No iframe CSS.
+     Header: the confirmed direction A of T-20261210-001 (full-bleed bar).
+     ========================================================================== */
+  html, body { margin: 0; min-height: 100%; background: var(--white); }
+  body { font-family: var(--sans); color: var(--text); }
+  .site-header-inner { max-width: none; margin: 0; } /* T-20261210-001 direction A */
+  .shell { min-height: 100vh; }
+  .eh-meta { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 12px; }
+  .eh-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .eh-link:hover { color: var(--orange-deep); }
+
+  /* ----------------------------------------------------------- page layout */
+  .eh-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 56px 40px; align-items: start; }
+  .eh-grid > .mod { min-width: 0; }
+  .eh-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 24px; padding-bottom: 16px; }
+  .eh-head .section-sub { margin: 6px 0 0; max-width: 78ch; }
+  .eh-foot { margin: 14px 0 0; }
+  .eh-sub { display: block; margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--faint); }
+
+  /* --------------------------------------------------------------- hero */
+  .eh-hero { border-top: 2px solid var(--ink); padding-top: 18px; display: grid; align-items: end; gap: 24px 40px; }
+  .eh-kicker { margin: 0; font-size: 12px; font-weight: 700; color: var(--faint); }
+  .eh-score { margin: 6px 0 0; font-family: var(--serif); font-weight: 400; line-height: .95; color: var(--ink); }
+  .eh-score .num { font-variant-numeric: tabular-nums; }
+  .eh-score-den { margin-left: 6px; font-family: var(--sans); font-size: 15px; font-weight: 400; color: var(--muted); }
+  .eh-hero-line { margin: 8px 0 0; font-size: 16px; line-height: 1.55; color: var(--text); }
+  .eh-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+  .eh-fact { padding: 2px 0 2px 20px; border-left: 1px solid var(--line); }
+  .eh-fact:first-child { padding-left: 20px; }
+  .eh-fact-value { display: block; font-family: var(--serif); font-size: 26px; line-height: 1.1; color: var(--ink); }
+  .eh-fact-label { display: block; margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+  .eh-fact-delta { color: var(--ink); }
+
+  /* A · summary band */
+  body[data-direction="A"] .eh-hero {
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-top-width: 1px;
+    background: var(--grey-50); padding: 22px 28px;
+    grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)); gap: 16px 24px; align-items: center;
+  }
+  body[data-direction="A"] .eh-facts { grid-column: span 4; }
+  body[data-direction="A"] .eh-score { font-size: 44px; }
+  body[data-direction="A"] .eh-hero-line { font-size: 14px; color: var(--muted); }
+  /* B · portrait hero */
+  body[data-direction="B"] .eh-hero { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); padding-top: 24px; }
+  body[data-direction="B"] .eh-score { font-size: 108px; }
+  body[data-direction="B"] .eh-hero-line { font-size: 20px; line-height: 1.45; color: var(--ink); max-width: 36ch; }
+  body[data-direction="B"] .eh-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 0; }
+  body[data-direction="B"] .eh-fact:nth-child(3) { border-left: 0; padding-left: 0; }
+  /* C · compact snapshot */
+  body[data-direction="C"] .eh-hero { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  body[data-direction="C"] .eh-score { font-size: 56px; }
+  body[data-direction="C"] .eh-hero-line { font-size: 14px; }
+  body[data-direction="C"] .eh-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; border-top: 1px solid var(--line); padding-top: 14px; }
+  body[data-direction="C"] .eh-fact:nth-child(3) { border-left: 0; padding-left: 0; }
+
+  /* ------------------------------------------------------- distribution */
+  .eh-scope { display: block; }
+  body[data-scope="company"] .eh-scope-business { display: none; }
+  body[data-scope="business"] .eh-scope-company { display: none; }
+  .eh-hist { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 26px 0 26px; border-bottom: 1px solid var(--line-strong); }
+  .eh-col { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 160px; }
+  .eh-bar { display: block; height: 6%; background: var(--series-4); }
+  .eh-col.is-you .eh-bar { background: var(--series-2); }
+  .eh-count { position: absolute; left: 0; right: 0; top: -20px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .eh-bucket { position: absolute; left: 0; right: 0; bottom: -22px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .eh-you { position: absolute; left: 50%; top: -46px; transform: translateX(-50%); z-index: 1; padding: 2px 6px; border: 1px solid var(--orange); background: var(--orange-wash); color: var(--ink); font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .eh-hist-foot { display: flex; flex-wrap: wrap; gap: 6px 28px; padding-top: 14px; }
+  .eh-dist-note { margin-top: 14px; max-width: 78ch; }
+  body[data-direction="B"] .eh-col { height: 220px; }
+  body[data-direction="B"] .eh-bar { max-width: 132px; margin: 0 auto; width: 100%; }
+  body[data-direction="B"] .eh-hist { gap: 20px; }
+  body[data-direction="C"] .eh-col { height: 96px; }
+
+  /* --------------------------------------------------------- dimensions */
+  .eh-dims { display: grid; gap: 16px; }
+  .eh-dim-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .eh-dim-top .num { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .eh-track { height: 6px; margin-top: 6px; background: var(--grey-50); border: 1px solid var(--line); }
+  .eh-track > span { display: block; height: 100%; background: var(--series-1); }
+  .eh-dim.is-low .eh-track > span { background: var(--series-2); }
+  .eh-dim-note { margin: 5px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+
+  /* ----------------------------------------------------------- tables */
+  .eh-table td, .eh-table th { vertical-align: top; }
+  .eh-table td:last-child { white-space: nowrap; }
+  .eh-table .row-title { display: block; }
+  .eh-mini-track { display: inline-block; width: 76px; height: 6px; margin-right: 8px; vertical-align: middle; background: var(--grey-50); border: 1px solid var(--line); }
+  .eh-mini-track > span { display: block; height: 100%; background: var(--series-1); }
+  .eh-score-cell { font-weight: 700; color: var(--ink); }
+
+  /* ----------------------------------------------------------- lists */
+  .eh-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .eh-list > li { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .eh-list > li:last-child { border-bottom: 0; }
+  .eh-list-title { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+  .eh-list p { margin: 5px 0 0; font-size: 14px; line-height: 1.65; color: var(--text); }
+  .eh-list .eh-evidence { display: block; margin-top: 6px; font-size: 12.5px; color: var(--faint); }
+  .eh-list .eh-link { display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 700; }
+
+  /* ------------------------------------------------------ next steps */
+  .eh-steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .eh-step { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .eh-step:last-child { border-bottom: 0; }
+  .eh-step-num { padding-top: 1px; font-size: 12px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .eh-step-when { display: block; font-size: 11.5px; font-weight: 700; color: var(--pending); }
+  .eh-step-title { display: block; margin-top: 2px; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+  .eh-step p { margin: 5px 0 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+  .eh-step .btn { margin-top: 2px; }
+  body[data-direction="C"] .eh-step { grid-template-columns: 118px minmax(0, 1fr) auto; }
+  body[data-direction="C"] .eh-step-when { color: var(--ink); font-size: 12px; }
+
+  /* --------------------------------------------------------- learning */
+  .eh-learning-top { padding: 4px 0 18px; }
+  .eh-track-lg { height: 10px; margin-top: 0; }
+  .eh-course { display: grid; grid-template-columns: minmax(0, 1fr) 110px 44px; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .eh-course:first-child { border-top: 0; }
+  .eh-course .num { text-align: right; color: var(--muted); font-size: 13px; }
+  .eh-course-meta { display: block; font-size: 12px; line-height: 1.45; color: var(--faint); margin-top: 2px; }
+
+  /* ------------------------------------------------- direction arrangement */
+  /* A · The Brief — report-first, every module at reading density */
+  body[data-direction="A"] .mod-hero { order: 1; grid-column: span 12; }
+  body[data-direction="A"] .mod-dist { order: 2; grid-column: span 7; }
+  body[data-direction="A"] .mod-dims { order: 3; grid-column: span 5; }
+  body[data-direction="A"] .mod-outstanding { order: 4; grid-column: span 12; }
+  body[data-direction="A"] .mod-history { order: 5; grid-column: span 7; }
+  body[data-direction="A"] .mod-learning { order: 6; grid-column: span 5; }
+  body[data-direction="A"] .mod-strengths { order: 7; grid-column: span 6; }
+  body[data-direction="A"] .mod-gaps { order: 8; grid-column: span 6; }
+  body[data-direction="A"] .mod-next { order: 9; grid-column: span 12; }
+
+  /* B · The Profile — the self-review is the hero; work due follows it */
+  body[data-direction="B"] .mod-hero { order: 1; grid-column: span 12; }
+  body[data-direction="B"] .mod-dist { order: 2; grid-column: span 7; }
+  body[data-direction="B"] .mod-dims { order: 3; grid-column: span 5; }
+  body[data-direction="B"] .mod-strengths { order: 4; grid-column: span 6; }
+  body[data-direction="B"] .mod-gaps { order: 5; grid-column: span 6; }
+  body[data-direction="B"] .mod-next { order: 6; grid-column: span 7; }
+  body[data-direction="B"] .mod-learning { order: 7; grid-column: span 5; }
+  body[data-direction="B"] .mod-outstanding { order: 8; grid-column: span 12; }
+  body[data-direction="B"] .mod-history { order: 9; grid-column: span 12; }
+
+  /* C · The Plan — the dated plan opens the page; the profile is the rail */
+  body[data-direction="C"] .mod-next { order: 1; grid-column: span 7; }
+  body[data-direction="C"] .mod-hero { order: 2; grid-column: span 5; }
+  body[data-direction="C"] .mod-outstanding { order: 3; grid-column: span 7; }
+  body[data-direction="C"] .mod-learning { order: 4; grid-column: span 5; }
+  body[data-direction="C"] .mod-dist { order: 5; grid-column: span 5; }
+  body[data-direction="C"] .mod-dims { order: 6; grid-column: span 7; }
+  body[data-direction="C"] .mod-strengths { order: 7; grid-column: span 6; }
+  body[data-direction="C"] .mod-gaps { order: 8; grid-column: span 6; }
+  body[data-direction="C"] .mod-history { order: 9; grid-column: span 12; }
+
+  @media (max-width: 1023px) {
+    .eh-grid { gap: 40px 24px; }
+    [class*="mod-"] { grid-column: span 12 !important; }
+    body[data-direction="A"] .eh-hero { grid-template-columns: minmax(0, 1fr); }
+    body[data-direction="A"] .eh-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
+    body[data-direction="A"] .eh-fact:nth-child(3) { border-left: 0; padding-left: 0; }
+    body[data-direction="B"] .eh-hero { grid-template-columns: minmax(0, 1fr); }
+    body[data-direction="B"] .eh-score { font-size: 72px; }
+    .eh-course { grid-template-columns: minmax(0, 1fr) 88px; }
+    .eh-course .num { display: none; }
+  }
+  @media (max-width: 639px) {
+    .eh-step { grid-template-columns: 26px minmax(0, 1fr); }
+    .eh-step .btn { grid-column: 2; justify-self: start; }
+    body[data-direction="C"] .eh-step { grid-template-columns: 26px minmax(0, 1fr); }
+    .eh-hist { gap: 6px; }
+  }
+</style>
+</head>
+<body data-direction="A" data-scope="company">
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261211-001</span>
+    <span class="kit-rb-title">Employee home — AI-fluency portal</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Direction</span>
+        <button type="button" data-kit-set="direction:A" aria-pressed="true">A · The Brief</button>
+        <button type="button" data-kit-set="direction:B" aria-pressed="false">B · The Profile</button>
+        <button type="button" data-kit-set="direction:C" aria-pressed="false">C · The Plan</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Distribution</span>
+        <button type="button" data-kit-set="scope:company" aria-pressed="true">Company</button>
+        <button type="button" data-kit-set="scope:business" aria-pressed="false">Business</button>
+      </span>
+      <span class="kit-rb-note">A recommended · same data and modules in every direction</span>
+      <a href="?chrome=0" onclick="event.preventDefault(); document.body.classList.toggle('kit-chrome-off');">Hide chrome</a>
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/employee">
+        <svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="brand-logo"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-word">AI Skill Scanner</span>
+      </a>
+      <div class="header-utils">
+        <button type="button" class="avatar" aria-label="Account menu" aria-expanded="false"><span aria-hidden="true">AO</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="page-head">
+      <div class="min-w-0">
+        <h1 class="page-title">Welcome, Amara Okafor</h1>
+        <p class="page-lede">Your AI fluency at a glance, the assessments you still need to finish, and what to do next. The summary is built from your finished Attempts; assignments, courses and the wider catalogue are demo data for this proposal</p>
+        <div class="eh-meta helper"><span>PwC Hong Kong</span><span>Business</span><span>Employee</span><span>Updated 28 Nov 2026</span></div>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-secondary" href="#">Learning library</a>
+        <a class="btn btn-primary" href="#">Resume assessment</a>
+      </div>
+    </div>
+    <hr class="rule-orange" />
+
+    <div class="eh-grid" style="margin-top: 40px;">
+
+      <!-- ============================================================ HERO -->
+      <section class="mod mod-hero" aria-labelledby="eh-hero-title">
+        <h2 id="eh-hero-title" class="sr-only">Your AI fluency</h2>
+        <div class="eh-hero">
+          <div class="eh-hero-main">
+            <p class="eh-kicker">AI fluency · Q4 2026</p>
+            <p class="eh-score"><span class="num">78</span><span class="eh-score-den">/100</span></p>
+            <p class="eh-hero-line">14th of 46 in Business · above the Business median of 72.4</p>
+            <p class="helper" style="margin:10px 0 0;">From 3 finished Attempts across Multiple choice, Single prompt and Conversation</p>
+          </div>
+          <div class="eh-facts">
+            <div class="eh-fact"><span class="eh-fact-value num eh-fact-delta">+6</span><span class="eh-fact-label">points since August</span></div>
+            <div class="eh-fact"><span class="eh-fact-value num">72.4</span><span class="eh-fact-label">Business median</span></div>
+            <div class="eh-fact"><span class="eh-fact-value num">68</span><span class="eh-fact-label">Company median</span></div>
+            <div class="eh-fact"><span class="eh-fact-value num">84</span><span class="eh-fact-label">Business top quartile</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================================== DISTRIBUTION -->
+      <section class="mod mod-dist" aria-labelledby="eh-dist-title">
+        <div class="eh-head">
+          <div>
+            <h2 id="eh-dist-title" class="section-title">Where you sit</h2>
+            <p class="section-sub">AI fluency score of assessed employees, in ordered buckets · your score is marked · not a leaderboard</p>
+          </div>
+        </div>
+
+        <div class="eh-scope eh-scope-company">
+          <div class="eh-hist" role="img" aria-label="Company score distribution, n = 64 of 66 assessed: 0 to 19 scores 2 people, 20 to 39 scores 7, 40 to 59 scores 17, 60 to 79 scores 24, 80 to 100 scores 14. Your score of 78 is in the 60 to 79 bucket.">
+            <div class="eh-col"><span class="eh-count num">2</span><span class="eh-bar" style="height:6%"></span><span class="eh-bucket num">0–19</span></div>
+            <div class="eh-col"><span class="eh-count num">7</span><span class="eh-bar" style="height:21%"></span><span class="eh-bucket num">20–39</span></div>
+            <div class="eh-col"><span class="eh-count num">17</span><span class="eh-bar" style="height:51%"></span><span class="eh-bucket num">40–59</span></div>
+            <div class="eh-col is-you"><span class="eh-you">You · 78</span><span class="eh-count num">24</span><span class="eh-bar" style="height:100%"></span><span class="eh-bucket num">60–79</span></div>
+            <div class="eh-col"><span class="eh-count num">14</span><span class="eh-bar" style="height:58%"></span><span class="eh-bucket num">80–100</span></div>
+          </div>
+          <div class="eh-hist-foot">
+            <span class="helper">n = 64 of 66 assessed</span>
+            <span class="helper">Median 68</span>
+            <span class="helper">Bottom quartile 48</span>
+            <span class="helper">Top quartile 84</span>
+            <span class="helper">2 not yet assessed</span>
+          </div>
+        </div>
+
+        <div class="eh-scope eh-scope-business">
+          <div class="eh-hist" role="img" aria-label="Business Function score distribution, n = 45 of 46 assessed: 0 to 19 scores 0 people, 20 to 39 scores 2, 40 to 59 scores 9, 60 to 79 scores 18, 80 to 100 scores 16. Your score of 78 is in the 60 to 79 bucket.">
+            <div class="eh-col"><span class="eh-count num">0</span><span class="eh-bar" style="height:2%"></span><span class="eh-bucket num">0–19</span></div>
+            <div class="eh-col"><span class="eh-count num">2</span><span class="eh-bar" style="height:11%"></span><span class="eh-bucket num">20–39</span></div>
+            <div class="eh-col"><span class="eh-count num">9</span><span class="eh-bar" style="height:50%"></span><span class="eh-bucket num">40–59</span></div>
+            <div class="eh-col is-you"><span class="eh-you">You · 78</span><span class="eh-count num">18</span><span class="eh-bar" style="height:100%"></span><span class="eh-bucket num">60–79</span></div>
+            <div class="eh-col"><span class="eh-count num">16</span><span class="eh-bar" style="height:89%"></span><span class="eh-bucket num">80–100</span></div>
+          </div>
+          <div class="eh-hist-foot">
+            <span class="helper">n = 45 of 46 assessed</span>
+            <span class="helper">Median 72.4</span>
+            <span class="helper">Bottom quartile 54</span>
+            <span class="helper">Top quartile 86</span>
+            <span class="helper">1 not yet assessed</span>
+          </div>
+        </div>
+
+        <p class="helper eh-dist-note">Built from stored Final Scores, not from a survey or a self-rating. Two colleagues have not taken an assessment yet, so they are left out of the distribution until they do</p>
+      </section>
+
+      <!-- ====================================================== DIMENSIONS -->
+      <section class="mod mod-dims" aria-labelledby="eh-dims-title">
+        <div class="eh-head">
+          <div>
+            <h2 id="eh-dims-title" class="section-title">Your skills, by dimension</h2>
+            <p class="section-sub">Average across your finished Attempts · 0–100</p>
+          </div>
+        </div>
+        <div class="eh-dims">
+          <div class="eh-dim">
+            <div class="eh-dim-top"><span class="row-title">Diligence</span><span class="num">88</span></div>
+            <div class="eh-track"><span style="width:88%"></span></div>
+            <p class="eh-dim-note">Checking the output against the source before accepting it</p>
+          </div>
+          <div class="eh-dim">
+            <div class="eh-dim-top"><span class="row-title">Delegation</span><span class="num">82</span></div>
+            <div class="eh-track"><span style="width:82%"></span></div>
+            <p class="eh-dim-note">Choosing the right task for the agent and setting it up to succeed</p>
+          </div>
+          <div class="eh-dim">
+            <div class="eh-dim-top"><span class="row-title">Discernment</span><span class="num">74</span></div>
+            <div class="eh-track"><span style="width:74%"></span></div>
+            <p class="eh-dim-note">Judging which answer is good and when to ask again</p>
+          </div>
+          <div class="eh-dim is-low">
+            <div class="eh-dim-top"><span class="row-title">Description</span><span class="num">61</span></div>
+            <div class="eh-track"><span style="width:61%"></span></div>
+            <p class="eh-dim-note">Saying exactly what you want: task, format, audience and constraints <span class="faint">· weakest</span></p>
+          </div>
+        </div>
+        <p class="helper eh-foot">Dimension scores come from the rubric fields the assessor recorded on each Attempt</p>
+      </section>
+
+      <!-- ================================================= OUTSTANDING WORK -->
+      <section class="mod mod-outstanding" aria-labelledby="eh-outstanding-title">
+        <div class="eh-head">
+          <div>
+            <h2 id="eh-outstanding-title" class="section-title">Outstanding assessments</h2>
+            <p class="section-sub">Assigned to you · finish each Question before the assessment deadline · 4 of 7 Questions takeable now, 2 more open in January</p>
+          </div>
+          <span class="helper">Next deadline 19 Dec 2026</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data eh-table">
+            <thead>
+              <tr>
+                <th scope="col">Assessment</th>
+                <th scope="col">Questions</th>
+                <th scope="col" class="right">Due</th>
+                <th scope="col">Progress</th>
+                <th scope="col" class="right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <span class="row-title">AI Prompting Fundamentals</span>
+                  <span class="eh-sub">Multiple choice · Single prompt · Conversation</span>
+                </td>
+                <td><span class="num">1 of 3</span><span class="eh-sub">2 remaining</span></td>
+                <td class="right"><span class="num">19 Dec 2026</span><span class="eh-sub">8 days left</span></td>
+                <td><span class="eh-mini-track"><span style="width:33%"></span></span><span class="helper">33%</span></td>
+                <td class="right"><a class="btn btn-primary btn-sm" href="#">Continue</a></td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="row-title">Responsible AI &amp; Data Handling</span>
+                  <span class="eh-sub">Data privacy · Hallucination detection</span>
+                </td>
+                <td><span class="num">0 of 2</span><span class="eh-sub">2 remaining</span></td>
+                <td class="right"><span class="num">9 Jan 2027</span><span class="eh-sub">29 days left</span></td>
+                <td><span class="eh-mini-track"><span style="width:0%"></span></span><span class="helper">0%</span></td>
+                <td class="right"><a class="btn btn-primary btn-sm" href="#">Start</a></td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="row-title">Agentic Workflows</span>
+                  <span class="eh-sub">Agent design · Tool use</span>
+                </td>
+                <td><span class="num">0 of 2</span><span class="eh-sub">2 remaining</span></td>
+                <td class="right"><span class="num">Opens 12 Jan 2027</span><span class="eh-sub">Window not open</span></td>
+                <td><span class="eh-mini-track"><span style="width:0%"></span></span><span class="helper">—</span></td>
+                <td class="right"><span class="helper">Not yet available</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="helper eh-foot">Only a finished Attempt counts against an assessment's Attempt Policy; a Session abandoned before its first Turn does not</p>
+      </section>
+
+      <!-- ========================================================= HISTORY -->
+      <section class="mod mod-history" aria-labelledby="eh-history-title">
+        <div class="eh-head">
+          <div>
+            <h2 id="eh-history-title" class="section-title">Attempt history</h2>
+            <p class="section-sub">Finished Attempts are read-only evidence · open the Session report to see the rubric behind each score</p>
+          </div>
+          <a class="helper eh-link" href="#">All Attempts</a>
+        </div>
+        <div class="table-wrap">
+          <table class="data eh-table">
+            <thead>
+              <tr>
+                <th scope="col">Question</th>
+                <th scope="col">Type</th>
+                <th scope="col" class="right">Score</th>
+                <th scope="col" class="right">Finished</th>
+                <th scope="col" class="right">Report</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="row-title">Prioritisation of engineering fixes supported by evidence</span></td>
+                <td><span class="helper">Conversation</span></td>
+                <td class="right num eh-score-cell">74</td>
+                <td class="right num">28 Nov 2026</td>
+                <td class="right"><a class="eh-link" href="#">Open report</a></td>
+              </tr>
+              <tr>
+                <td><span class="row-title">Vendor invoice discrepancy audit</span></td>
+                <td><span class="helper">Single prompt</span></td>
+                <td class="right num eh-score-cell">81</td>
+                <td class="right num">12 Nov 2026</td>
+                <td class="right"><a class="eh-link" href="#">Open report</a></td>
+              </tr>
+              <tr>
+                <td><span class="row-title">JSON incident extraction prompt</span></td>
+                <td><span class="helper">Multiple choice</span></td>
+                <td class="right num eh-score-cell">92</td>
+                <td class="right num">30 Oct 2026</td>
+                <td class="right"><a class="eh-link" href="#">Open report</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="helper eh-foot">A scored Conversation carries the “Not calibrated” label until its instrument is calibrated; the evidence is attached to the score in both cases</p>
+      </section>
+
+      <!-- ======================================================== STRENGTHS -->
+      <section class="mod mod-strengths" aria-labelledby="eh-strengths-title">
+        <div class="eh-head">
+          <div>
+            <h2 id="eh-strengths-title" class="section-title">What you do well</h2>
+            <p class="section-sub">Demonstrated across your finished Attempts</p>
+          </div>
+        </div>
+        <ul class="eh-list">
+          <li>
+            <span class="eh-list-title">Diligence · 88</span>
+            <p>You verify the agent's numbers against the source before using them, and you say what you checked. Both the invoice audit and the fix-prioritisation session recorded a verification step</p>
+            <span class="eh-evidence">Evidence: 3 of 4 recent Attempts carried explicit verification</span>
+          </li>
+          <li>
+            <span class="eh-list-title">Delegation · 82</span>
+            <p>You break a task into steps the agent can take one at a time, and you hand over the part that suits an agent rather than the whole job</p>
+            <span class="eh-evidence">Evidence: the Conversation scored full marks on task scoping</span>
+          </li>
+          <li>
+            <span class="eh-list-title">Judgement under ambiguity · Discernment 74</span>
+            <p>When the evidence was thin you asked the agent to name its assumption instead of accepting a confident answer</p>
+            <span class="eh-evidence">Evidence: 2 of 2 flagged assumptions were accepted by the assessor</span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- ============================================================= GAPS -->
+      <section class="mod mod-gaps" aria-labelledby="eh-gaps-title">
+        <div class="eh-head">
+          <div>
+            <h2 id="eh-gaps-title" class="section-title">Where to improve</h2>
+            <p class="section-sub">Ranked by the lift available, not by how easy the fix is</p>
+          </div>
+        </div>
+        <ul class="eh-list">
+          <li>
+            <span class="eh-list-title">Description · 61 · largest gap</span>
+            <p>Your prompts name the task but leave the output format implicit, so the agent chooses it. Stating the format, audience and units is the single biggest lift available to you</p>
+            <span class="eh-evidence">Evidence: 2 of 3 Single prompt Attempts lost marks on Output format</span>
+            <a class="eh-link" href="#">Course · Writing precise instructions · 45 min</a>
+          </li>
+          <li>
+            <span class="eh-list-title">Discernment · 74 · the pattern to watch</span>
+            <p>You verify well once a claim is in front of you, but you accept a plausible first answer more often than you push for a second one. Asking for the reasoning before the answer would close most of the gap</p>
+            <span class="eh-evidence">Evidence: 1 Conversation Turn was accepted after a warning the assessor had recorded</span>
+            <a class="eh-link" href="#">Course · Verifying AI output · 30 min</a>
+          </li>
+          <li>
+            <span class="eh-list-title">Multiple choice · 92 · no gap</span>
+            <p>Your strongest area. Keep it current with the short refresher before the next assessment window rather than spending learning time here</p>
+            <a class="eh-link" href="#">Practice set · Multiple choice refresher</a>
+          </li>
+        </ul>
+      </section>
+
+      <!-- ======================================================== NEXT STEPS -->
+      <section class="mod mod-next" aria-labelledby="eh-next-title">
+        <div class="eh-head">
+          <div>
+            <h2 id="eh-next-title" class="section-title">Your next steps</h2>
+            <p class="section-sub">Drawn from the deadlines and the gaps above · 90 days</p>
+          </div>
+          <a class="helper eh-link" href="#">See the full plan</a>
+        </div>
+        <ol class="eh-steps">
+          <li class="eh-step">
+            <span class="eh-step-num num">01</span>
+            <div>
+              <span class="eh-step-when">Due 19 Dec 2026 · 8 days</span>
+              <a class="eh-step-title eh-link" href="#">Finish AI Prompting Fundamentals</a>
+              <p>One Question left: the Conversation on prioritising engineering fixes. Leave 45 minutes and use the evidence notes from the last Attempt</p>
+            </div>
+            <a class="btn btn-primary btn-sm" href="#">Continue</a>
+          </li>
+          <li class="eh-step">
+            <span class="eh-step-num num">02</span>
+            <div>
+              <span class="eh-step-when">This week · 45 min</span>
+              <a class="eh-step-title eh-link" href="#">Take the course Writing precise instructions</a>
+              <p>Targets your Description gap. The next module is “Specifying output format”, which is the field you lost the most marks on</p>
+            </div>
+            <a class="btn btn-secondary btn-sm" href="#">Start course</a>
+          </li>
+          <li class="eh-step">
+            <span class="eh-step-num num">03</span>
+            <div>
+              <span class="eh-step-when">By 20 Dec · 1 Attempt left</span>
+              <a class="eh-step-title eh-link" href="#">Re-take the Vendor invoice discrepancy audit</a>
+              <p>Apply the format rule from the course to a Single prompt you have already taken. A higher Final Score replaces the 81 under the highest-Attempt policy</p>
+            </div>
+            <a class="btn btn-secondary btn-sm" href="#">Re-take</a>
+          </li>
+          <li class="eh-step">
+            <span class="eh-step-num num">04</span>
+            <div>
+              <span class="eh-step-when">By 9 Jan 2027 · 2 Questions</span>
+              <a class="eh-step-title eh-link" href="#">Start Responsible AI &amp; Data Handling</a>
+              <p>New assessment window. Take it after the Description course so the privacy rules and the format habit land together</p>
+            </div>
+            <a class="btn btn-secondary btn-sm" href="#">Start</a>
+          </li>
+        </ol>
+      </section>
+
+      <!-- ======================================================= LEARNING -->
+      <section class="mod mod-learning" aria-labelledby="eh-learning-title">
+        <div class="eh-head">
+          <div>
+            <h2 id="eh-learning-title" class="section-title">Learning progress</h2>
+            <p class="section-sub">Prompting path · 8 of 20 modules complete</p>
+          </div>
+        </div>
+        <div class="eh-learning-top">
+          <div class="eh-track eh-track-lg"><span style="width:40%"></span></div>
+          <p class="helper" style="margin:10px 0 0;">40% complete · next module “Specifying output format” · 18 min</p>
+        </div>
+        <div class="eh-courses">
+          <div class="eh-course">
+            <div><span class="eh-list-title">Prompting Foundations</span><span class="eh-course-meta">7 of 10 modules · in progress</span></div>
+            <span class="eh-mini-track"><span style="width:70%"></span></span>
+            <span class="num">70%</span>
+          </div>
+          <div class="eh-course">
+            <div><span class="eh-list-title">Structuring context for AI</span><span class="eh-course-meta">1 of 6 modules · in progress</span></div>
+            <span class="eh-mini-track"><span style="width:17%"></span></span>
+            <span class="num">17%</span>
+          </div>
+          <div class="eh-course">
+            <div><span class="eh-list-title">Judgement and verification</span><span class="eh-course-meta">Not started · 4 modules · 1 hr 10</span></div>
+            <span class="eh-mini-track"><span style="width:0%"></span></span>
+            <span class="num">0%</span>
+          </div>
+        </div>
+        <p class="eh-foot"><a class="eh-link" href="#">Open the learning library</a> <span class="helper">· 12 modules and 3 practice sets for your Function</span></p>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>PwC Hong Kong · AI Skill Scanner · Employee home</span>
+      <span>Scores derive from stored Attempts; assignments, courses and the wider catalogue are demo data for this proposal</span>
+    </div>
+  </footer>
+</div>
+
+<script src="../../../kit/kit.js"></script>
+<script>KIT.init();</script>
+</body>
+</html>

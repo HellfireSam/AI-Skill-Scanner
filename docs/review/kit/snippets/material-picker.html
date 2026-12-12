@@ -1,0 +1,47 @@
+<!-- Material insertion: toolbar + floating picker + hover content preview.
+     The row click inserts data-token at the caret of [data-kit-editor]. -->
+<div class="kit-guidance" style="position:relative">
+  <div class="kit-guidance-head">
+    <span class="kit-guidance-label">Question-specific guidance</span>
+    <span class="kit-guidance-optional">optional · per Question</span>
+    <span class="kit-guidance-tools">
+      <button type="button" class="kit-btn-tool" data-kit-picker-toggle>
+        Insert <span data-kit-icon="chevronDown" data-size="sm"></span>
+      </button>
+    </span>
+  </div>
+  <textarea data-kit-editor>Context: {{problemStatement}} — the planted error is the 71% utilisation claim in {{Client email}}.</textarea>
+  <div class="kit-picker" data-kit-picker data-design="A" hidden>
+    <div class="kit-picker-head">
+      <span class="kit-picker-title">Insert</span>
+      <span class="kit-picker-sub">Materials and question variables</span>
+    </div>
+    <div class="kit-picker-list">
+      <div class="kit-picker-group">Materials</div>
+      <button type="button" class="kit-picker-row" data-kit-pick="Vendor policy" data-token="{{Vendor policy}}"
+        data-preview-title="Vendor policy · {{Vendor policy}}" data-preview-meta="PDF · shared with the agent"
+        data-preview="Clause 4.2 — a job is safety-critical where failure could injure a worker or member of the public.">
+        <span class="kit-picker-row-title">Vendor policy</span>
+        <span class="kit-picker-row-meta">PDF · uploaded file · shared with the agent</span>
+      </button>
+      <button type="button" class="kit-picker-row" data-kit-pick="Client email" data-token="{{Client email}}"
+        data-preview-title="Client email · {{Client email}}" data-preview-meta="Markdown · shared with the agent"
+        data-preview="Calder's finance team flagged the utilisation figure in last quarter's report — 71%, which does not reconcile with the timesheet export.">
+        <span class="kit-picker-row-title">Client email</span>
+        <span class="kit-picker-row-meta">Markdown · uploaded file · shared with the agent</span>
+      </button>
+      <div class="kit-picker-group">Question variables</div>
+      <button type="button" class="kit-picker-row" data-kit-pick="Problem statement" data-token="{{problemStatement}}"
+        data-preview-title="{{problemStatement}}" data-preview-meta="Question variable · reserved"
+        data-preview="You lead customer operations at Rivermark. Pick the one customer fix to fund next quarter and write a one-page note.">
+        <span class="kit-picker-row-title">Problem statement · {{problemStatement}}</span>
+        <span class="kit-picker-row-meta">Question variable · inserts the problem statement</span>
+      </button>
+    </div>
+  </div>
+  <div class="kit-preview" data-kit-preview hidden>
+    <p class="kit-preview-title" data-kit-preview-title></p>
+    <p class="kit-preview-meta" data-kit-preview-meta></p>
+    <p class="kit-preview-body" data-kit-preview-body></p>
+  </div>
+</div>

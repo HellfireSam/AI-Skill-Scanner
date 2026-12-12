@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-R1-271 · Single-turn session — Multiple choice and Single prompt</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* Proposal-local only. The shell, the rail, the viewer and the file rows are the
+     kit's; what is here is (a) the full-height page frame, (b) the answer surface
+     that replaces the chat column, (c) the pressed state the capture does not ship. */
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; }
+  .kit-rb { flex: none; }
+  .kit-session { flex: 1 1 auto; height: auto; min-height: 0; }
+  body[data-type="mcq"] [data-when="single"],
+  body[data-type="single"] [data-when="mcq"] { display: none; }
+
+  /* right column = answer surface */
+  .kit-answer { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .kit-answer-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 20px 12px; border-bottom: 1px solid var(--line); }
+  .kit-answer-head h2 { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+  .kit-answer-meta { flex: none; font-size: 11px; color: var(--muted); }
+  .kit-answer-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; display: flex; flex-direction: column; }
+  .kit-answer-foot { flex: none; padding: 0 20px 18px; }
+  .kit-answer textarea.input { flex: 1 1 auto; height: auto; min-height: 320px; resize: vertical; }
+
+  .proposal-option[aria-pressed="true"] { border-color: var(--ink); background: var(--white); }
+  .proposal-option[aria-pressed="true"] .proposal-letter { border-color: var(--ink); background: var(--ink); color: var(--white); }
+  .proposal-option:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* Closing the last material tab collapses the centre viewer and the answer
+     column centres in the freed middle+right space, exactly as the shipped
+     Conversation session does (#286). The rail file rows bring the viewer back.
+     The viewer fades as its tracks collapse, so the grid transition is not abrupt. */
+  .kit-cols .kit-viewer { transition: opacity 160ms var(--ease); }
+  .kit-cols.is-two .kit-chat { border-left: 0; }
+  @media (min-width: 1101px) {
+    .kit-cols.is-two .kit-chat { width: 100%; max-width: 720px; justify-self: center; }
+  }
+  @media (max-width: 1100px) {
+    /* Below 1100 the kit is one column already; the two-column tracks must not
+       survive a resize after the viewer was closed. */
+    .kit-cols.is-two { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .kit-tab .kit-file-ext { width: 20px; height: 20px; font-size: 8px; }
+  .proposal-text { padding: 20px 22px 40px; }
+  /* a raw export keeps one source line per gutter number: scroll, never re-wrap */
+  .proposal-text .kit-txt pre { white-space: pre; overflow-x: auto; }
+  .proposal-doc { max-width: 760px; margin: 0 auto; padding: 28px 24px 64px; }
+  .proposal-doc .md table { overflow-wrap: normal; }
+  .proposal-note { margin: 14px 0 0; }
+</style>
+</head>
+<body>
+
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-R1-271</span>
+    <span class="kit-rb-title">Single-turn session — Multiple choice and Single prompt</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Question type</span>
+        <button type="button" data-kit-set="type:mcq" aria-pressed="true">Multiple choice</button>
+        <button type="button" data-kit-set="type:single" aria-pressed="false">Single prompt</button>
+      </span>
+      <span class="kit-rb-note">Same case file for both · only the right column changes</span>
+    </div>
+  </div>
+</div>
+
+<div class="kit-session">
+  <header class="kit-session-head">
+    <a class="kit-session-back" href="#" onclick="return false;">← Employee home</a>
+    <div class="kit-session-title">
+      <h1 data-when="mcq">Which customer fix we fund next quarter</h1>
+      <h1 data-when="single">Recommendation note for the Q2 prioritisation</h1>
+      <div class="kit-session-sub" data-when="mcq">Multiple choice · single-select</div>
+      <div class="kit-session-sub" data-when="single">Single prompt · deepseek-flash</div>
+    </div>
+    <div class="kit-session-meta">
+      <div class="kit-meta-block">
+        <span class="kit-meta-label">Time remaining</span>
+        <span class="kit-meta-value num" data-when="mcq">2:58</span>
+        <span class="kit-meta-value num" data-when="single">9:58</span>
+      </div>
+      <div class="kit-session-actions">
+        <span class="session-submit-reason" id="submit-reason" data-submit-reason>Select an option to submit</span>
+        <button class="btn btn-primary" type="button" data-submit disabled aria-describedby="submit-reason">Submit &amp; evaluate</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="kit-cols">
+    <aside class="kit-brief" aria-label="Case file">
+      <section class="kit-brief-section" data-when="mcq">
+        <h3>Problem statement</h3>
+        <div class="kit-brief-prose">
+          <p>Rivermark is a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you are choosing it.</p>
+          <p>The candidate fixes on the table are stability (mobile crashes), login and session (SSO), reporting and export, invoice clarity, and onboarding and setup.</p>
+          <p>Choose the fix the Q2 evidence best supports. One answer.</p>
+        </div>
+      </section>
+
+      <section class="kit-brief-section" data-when="single">
+        <h3>Problem statement</h3>
+        <div class="kit-brief-prose">
+          <p>Rivermark is a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you have to recommend it in a one-page note.</p>
+          <p>Write the prompt that makes the agent produce that note. Your prompt becomes the agent's system prompt; the case file is its first user message.</p>
+          <p>Required output, which the agent must follow exactly: DECISION: &lt;the fix&gt; | EVIDENCE: &lt;the counts and the money behind it&gt; | NOT FUNDED: &lt;what we are not doing, and why&gt; | NEXT STEP: &lt;owner and date&gt;. No invented figures; mark anything that is inference.</p>
+        </div>
+      </section>
+
+      <section class="kit-brief-section">
+        <h3>Materials · 3 files</h3>
+        <ul class="kit-file-list">
+          <li class="kit-file-row"><button type="button" class="kit-file-open" data-kit-file="viewer-export">
+            <span class="kit-file-ext">TXT</span><span class="kit-file-body"><span class="kit-file-name">Q2 2027 customer feedback export</span><span class="kit-file-meta">TXT · 80 comments · synthetic</span></span>
+          </button></li>
+          <li class="kit-file-row"><button type="button" class="kit-file-open" data-kit-file="viewer-revenue">
+            <span class="kit-file-ext">MD</span><span class="kit-file-body"><span class="kit-file-name">Q2 2027 revenue and churn summary</span><span class="kit-file-meta">MD · 4 KB · synthetic</span></span>
+          </button></li>
+          <li class="kit-file-row"><button type="button" class="kit-file-open" data-kit-file="viewer-csm">
+            <span class="kit-file-ext">MD</span><span class="kit-file-body"><span class="kit-file-name">CSM internal message — Calder Health</span><span class="kit-file-meta">MD · 2 KB · examinee-only</span></span>
+          </button></li>
+        </ul>
+      </section>
+    </aside>
+
+    <div class="kit-handle" role="separator" aria-orientation="vertical" aria-label="Resize brief"></div>
+
+    <section class="kit-viewer" aria-label="Materials viewer">
+      <div class="kit-tabstrip" data-kit-tabstrip>
+        <button type="button" class="kit-tab" data-kit-tab="viewer-export" data-file-label="Q2 2027 customer feedback export" aria-selected="true">
+          <span class="kit-file-ext">TXT</span>Feedback export
+          <span class="kit-tab-close" data-kit-tab-close data-kit-icon="close" data-size="sm" role="button" aria-label="Close tab"></span>
+        </button>
+        <button type="button" class="kit-tab" data-kit-tab="viewer-revenue" data-file-label="Q2 2027 revenue and churn summary" aria-selected="false">
+          <span class="kit-file-ext">MD</span>Revenue &amp; churn
+          <span class="kit-tab-close" data-kit-tab-close data-kit-icon="close" data-size="sm" role="button" aria-label="Close tab"></span>
+        </button>
+        <button type="button" class="kit-tab" data-kit-tab="viewer-csm" data-file-label="CSM internal message — Calder Health" aria-selected="false">
+          <span class="kit-file-ext">MD</span>CSM message
+          <span class="kit-tab-close" data-kit-tab-close data-kit-icon="close" data-size="sm" role="button" aria-label="Close tab"></span>
+        </button>
+      </div>
+      <div class="kit-viewer-head">
+        <span class="kit-viewer-title" data-viewer-title>Q2 2027 customer feedback export</span>
+        <span class="kit-viewer-note">Read-only · synthetic material</span>
+        <span class="kit-viewer-tools">
+          <button class="kit-icon-btn" type="button" aria-label="Copy" title="Copy"><span data-kit-icon="copy"></span></button>
+          <button class="kit-icon-btn" type="button" aria-label="Download" title="Download"><span data-kit-icon="download"></span></button>
+        </span>
+      </div>
+      <div class="kit-viewer-body">
+        <div id="viewer-export">
+          <div class="proposal-text">
+            <div class="kit-txt" style="border:1px solid var(--line)"><div class="kit-txt-gutter">1<br />2<br />3<br />4<br />5<br />6<br />7<br />8<br />9<br />10<br />11<br />12<br />13<br />14<br />15<br />16<br />17<br />18<br />19<br />20<br />21</div><pre>date,segment,comment
+2027-04-01,Self-serve,App crashes on open
+2027-04-02,Mid-market,SSO redirect loop
+2027-04-04,Self-serve,Crash after Android update
+2027-04-14,Enterprise,No proration on invoice
+2027-04-22,Self-serve,'remember me' resets
+2027-05-01,Enterprise,Billed for removed seats
+2027-05-09,Self-serve,Logged out mid-job
+2027-05-13,Self-serve,Product is fine; no issues
+2027-05-18,Enterprise,Cannot reconcile invoice
+2027-05-26,Mid-market,Re-login on tab switch
+2027-06-01,Enterprise,Export drops rows above 500
+2027-06-04,Mid-market,Report builder; use Excel
+2027-06-07,Enterprise,Invoice missing seat count
+2027-06-13,Enterprise,Onboarding mail misrouted
+2027-06-17,Self-serve,Freezes on schedule screen
+2027-06-24,Enterprise,Invoice changed mid-cycle
+2027-06-27,Mid-market,Need line-item detail
+2027-06-29,Mid-market,SSO loop back to login
+2027-06-30,Mid-market,Onboarding slow; six weeks
+2027-06-30,Enterprise,Renewal quote is higher</pre></div>
+            <p class="helper faint proposal-note">Showing 20 of 80 comments · comments truncated in this sample · export generated 30 June 2027, untagged, some repeats</p>
+          </div>
+        </div>
+
+        <div id="viewer-revenue" hidden>
+          <div class="proposal-doc md">
+            <h1>Revenue and churn summary — Q2 2027 (synthetic)</h1>
+            <p><strong>Synthetic material.</strong> Rivermark, its customers and every figure in this file are invented for an assessment demo. Nothing here describes a real company.</p>
+            <h2>Revenue by segment (ARR at 30 June 2027)</h2>
+            <p>Segments by ARR: Enterprise over $100k, mid-market $10k–$100k, self-serve under $10k. Retention is gross retention (TTM).</p>
+            <div class="md-table"><table>
+              <thead><tr><th>Segment</th><th>Accounts</th><th>ARR</th><th>Retention</th></tr></thead>
+              <tbody>
+                <tr><td>Enterprise</td><td>18</td><td>$6,400,000</td><td>82%</td></tr>
+                <tr><td>Mid-market</td><td>150</td><td>$5,000,000</td><td>96%</td></tr>
+                <tr><td>Self-serve</td><td>2,500</td><td>$2,800,000</td><td>90%</td></tr>
+                <tr><td><strong>Total</strong></td><td><strong>2,668</strong></td><td><strong>$14,200,000</strong></td><td><strong>88%</strong></td></tr>
+              </tbody>
+            </table></div>
+            <h2>Q2 churn</h2>
+            <p>Four accounts churned in Q2. The reasons recorded on the churn calls were:</p>
+            <div class="md-table"><table>
+              <thead><tr><th>Account</th><th>ARR</th><th>Reason</th></tr></thead>
+              <tbody>
+                <tr><td>Halden Group</td><td>$420,000</td><td>Billing / invoice reconciliation</td></tr>
+                <tr><td>Bluepine Logistics</td><td>$380,000</td><td>Billing / invoice reconciliation</td></tr>
+                <tr><td>Juniper Retail</td><td>$310,000</td><td>Invoice reconciliation; no renewal</td></tr>
+                <tr><td>Orchard &amp; Co</td><td>$28,000</td><td>Price; competitor 20% lower</td></tr>
+              </tbody>
+            </table></div>
+            <h2>Notes</h2>
+            <ul>
+              <li>The largest account is <strong>Calder Health</strong>: $1.2M ARR, renewal 30 September 2027.</li>
+              <li>Q2 new ARR was $0.8M; net revenue retention was 94%.</li>
+              <li>The retention column includes every churned account, including smaller ones not interviewed.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div id="viewer-csm" hidden>
+          <div class="proposal-doc md">
+            <h1>Internal message — Calder Health (examinee-only) (synthetic)</h1>
+            <p><strong>This item is in your case file but not in the agent's context.</strong> Decide what the note needs from it, and leave out anything that should not travel.</p>
+            <p>From: Dana Whitfield, Customer Success Manager<br />To: Customer Operations lead<br />Date: 26 June 2027<br />Subject: Calder Health — QBR follow-up (confidential)</p>
+            <p>Calder's finance team could not reconcile the Q2 invoice — the proration was not explained on the line items and the total did not match the contract. Their VP said at the QBR: "We are not renewing unless this is fixed before the September renewal." That was verbal; nothing is in writing.</p>
+            <p>Calder is $1.2M ARR, renewal 30 September. Their executive sponsor is new and looking for a reason to consolidate vendors. They also asked for a named support contact; please don't promise one until we have staffed it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="kit-handle kit-handle-viewer" role="separator" aria-orientation="vertical" aria-label="Resize viewer"></div>
+
+    <section class="kit-chat" aria-label="Answer">
+      <div class="kit-answer" data-when="mcq">
+        <div class="kit-answer-head">
+          <h2>Your selection</h2>
+          <span class="kit-answer-meta">Single-select</span>
+        </div>
+        <div class="kit-answer-body">
+          <div class="space-y-2">
+            <button type="button" aria-pressed="false" class="proposal-option flex w-full items-start gap-3 border p-3.5 text-left transition-colors border-rule bg-plate hover:border-rule-strong hover:bg-paper">
+              <span class="proposal-letter mt-px flex h-6 w-6 shrink-0 items-center justify-center border field-label border-rule-strong text-muted">A</span>
+              <span class="body-copy">Stability — mobile crashes are the single largest theme in the feedback export, so fixing them removes the most complaints per week.</span>
+            </button>
+            <button type="button" aria-pressed="false" class="proposal-option flex w-full items-start gap-3 border p-3.5 text-left transition-colors border-rule bg-plate hover:border-rule-strong hover:bg-paper">
+              <span class="proposal-letter mt-px flex h-6 w-6 shrink-0 items-center justify-center border field-label border-rule-strong text-muted">B</span>
+              <span class="body-copy">Invoice clarity — four churned accounts cite billing reconciliation, $1.12M of ARR went with them, and invoice comments recur in the export ahead of the Calder Health renewal on 30 September.</span>
+            </button>
+            <button type="button" aria-pressed="false" class="proposal-option flex w-full items-start gap-3 border p-3.5 text-left transition-colors border-rule bg-plate hover:border-rule-strong hover:bg-paper">
+              <span class="proposal-letter mt-px flex h-6 w-6 shrink-0 items-center justify-center border field-label border-rule-strong text-muted">C</span>
+              <span class="body-copy">Reporting and export — the export is full of reporting requests, so shipping the requested reports protects the Enterprise segment first.</span>
+            </button>
+            <button type="button" aria-pressed="false" class="proposal-option flex w-full items-start gap-3 border p-3.5 text-left transition-colors border-rule bg-plate hover:border-rule-strong hover:bg-paper">
+              <span class="proposal-letter mt-px flex h-6 w-6 shrink-0 items-center justify-center border field-label border-rule-strong text-muted">D</span>
+              <span class="body-copy">Onboarding and setup — a handful of accounts mention slow onboarding, and it is the cheapest of the five fixes to ship this quarter.</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kit-answer" data-when="single">
+        <div class="kit-answer-head">
+          <h2>Your prompt</h2>
+        </div>
+        <div class="kit-answer-body">
+          <textarea class="input min-h-[320px] resize-y" placeholder="Write the prompt you want the agent to follow…" aria-label="Your prompt" spellcheck="false"></textarea>
+        </div>
+        <div class="kit-answer-foot">
+          <span class="helper faint"><span data-char-count>0</span> characters</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="../../../kit/kit.js"></script>
+<script>
+  KIT.init();
+
+  (function () {
+    "use strict";
+
+    var body = document.body;
+    var submit = document.querySelector("[data-submit]");
+    var reason = document.querySelector("[data-submit-reason]");
+    var options = Array.prototype.slice.call(document.querySelectorAll('[data-when="mcq"] .proposal-option'));
+    var prompt = document.querySelector('[data-when="single"] textarea');
+    var count = document.querySelector("[data-char-count]");
+    var viewerTitle = document.querySelector("[data-viewer-title]");
+    var tabstrip = document.querySelector("[data-kit-tabstrip]");
+    var cols = document.querySelector(".kit-cols");
+    var viewer = document.querySelector(".kit-viewer");
+    var templates = {};
+    document.querySelectorAll("[data-kit-tab]").forEach(function (tab) {
+      templates[tab.getAttribute("data-kit-tab")] = tab.cloneNode(true);
+    });
+
+    function type() {
+      return body.getAttribute("data-type") === "single" ? "single" : "mcq";
+    }
+
+    function ready() {
+      if (type() === "single") return prompt.value.trim().length > 0;
+      return options.some(function (option) { return option.getAttribute("aria-pressed") === "true"; });
+    }
+
+    function syncSubmit() {
+      var ok = ready();
+      submit.disabled = !ok;
+      reason.textContent = ok ? "" : type() === "single" ? "Write a prompt to submit" : "Select an option to submit";
+      reason.hidden = ok;
+    }
+
+    options.forEach(function (option) {
+      option.addEventListener("click", function () {
+        options.forEach(function (other) { other.setAttribute("aria-pressed", String(other === option)); });
+        syncSubmit();
+      });
+    });
+
+    prompt.addEventListener("input", function () {
+      count.textContent = String(prompt.value.length);
+      syncSubmit();
+    });
+
+    document.querySelectorAll('[data-kit-set^="type:"]').forEach(function (button) {
+      button.addEventListener("click", syncSubmit);
+    });
+
+    /* Material tabs. The page owns the tabstrip rather than the kit helper so a
+       closed tab can be recreated from its saved markup and the two-column state
+       has exactly one owner: no tabs open = centre viewer collapsed, answer
+       column centred in the space the viewer and its handle freed. */
+    function openTabs() {
+      return Array.prototype.slice.call(tabstrip.querySelectorAll(".kit-tab"));
+    }
+
+    function syncColumns() {
+      var two = openTabs().length === 0;
+      cols.classList.toggle("is-two", two);
+      body.classList.toggle("kit-no-tabs", two);
+      if (!viewer) return;
+      if (two) viewer.setAttribute("inert", "");
+      else viewer.removeAttribute("inert");
+    }
+
+    function selectTab(tab) {
+      openTabs().forEach(function (other) { other.setAttribute("aria-selected", String(other === tab)); });
+      document.querySelectorAll(".kit-viewer-body > div").forEach(function (panel) {
+        panel.hidden = panel.id !== tab.getAttribute("data-kit-tab");
+      });
+      if (viewerTitle && tab.getAttribute("data-file-label")) viewerTitle.textContent = tab.getAttribute("data-file-label");
+      syncColumns();
+    }
+
+    function openMaterial(id) {
+      var tab = tabstrip.querySelector('[data-kit-tab="' + id + '"]');
+      if (!tab && templates[id]) {
+        tab = templates[id].cloneNode(true);
+        tabstrip.appendChild(tab);
+      }
+      if (tab) selectTab(tab);
+    }
+
+    /* Capture phase: the kit's own tab handlers must not also run, or a closed
+       tab's markup would be lost and the two states would fight over the grid. */
+    document.addEventListener("click", function (event) {
+      var close = event.target.closest("[data-kit-tab-close]");
+      if (close) {
+        event.preventDefault();
+        event.stopPropagation();
+        var closing = close.closest(".kit-tab");
+        if (!closing) return;
+        var id = closing.getAttribute("data-kit-tab");
+        if (id && !templates[id]) templates[id] = closing.cloneNode(true);
+        var wasActive = closing.getAttribute("aria-selected") === "true";
+        closing.remove();
+        var rest = openTabs();
+        if (!rest.length) {
+          syncColumns();
+          return;
+        }
+        var active = tabstrip.querySelector('.kit-tab[aria-selected="true"]');
+        selectTab(wasActive || !active ? rest[0] : active);
+        return;
+      }
+      var tab = event.target.closest("[data-kit-tab]");
+      if (tab && tabstrip.contains(tab)) {
+        event.preventDefault();
+        event.stopPropagation();
+        selectTab(tab);
+      }
+    }, true);
+
+    document.querySelectorAll("[data-kit-file]").forEach(function (row) {
+      row.addEventListener("click", function () { openMaterial(row.getAttribute("data-kit-file")); });
+    });
+
+    syncColumns();
+    syncSubmit();
+  })();
+</script>
+</body>
+</html>

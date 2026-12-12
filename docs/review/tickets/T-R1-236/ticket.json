@@ -1,0 +1,37 @@
+{
+  "id": "T-R1-236",
+  "title": "Configuration templates — selected default top and template editor",
+  "status": "rejected",
+  "target": "both",
+  "issuedBy": "Review round 1",
+  "nodes": [
+    "configuration-templates",
+    "template-config-conversation"
+  ],
+  "brief": "Keep the selected default at the top of the library with no promoted indicator; use the one-page template editor with the left navigator and no validation.",
+  "summary": "Round-1 ticket #236. Library and template editor imported for continued review.",
+  "createdAt": "2026-12-10T09:30:01.000Z",
+  "updatedAt": "2026-12-11T02:02:51.086Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "configuration-templates": "round-1/236-platform-defaults/surface.html?view=list&chrome=0&controls=0",
+      "template-config-conversation": "round-1/236-platform-defaults/surface.html?view=editor&chrome=0&controls=0"
+    },
+    "nodes": {
+      "configuration-templates": {
+        "label": "Configuration templates",
+        "group": "Content",
+        "parent": "question-log"
+      },
+      "template-config-conversation": {
+        "label": "Template config · Conversation",
+        "group": "Content",
+        "parent": "configuration-templates"
+      }
+    },
+    "groups": null
+  },
+  "notes": "Round-1 review #236. The second screen is the template editor. Source: round-1/236-platform-defaults/notes.md."
+}

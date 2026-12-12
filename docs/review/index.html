@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Review home — Wireframe Reworker</title>
+<link rel="stylesheet" href="round-1/assets/app.css" />
+<link rel="stylesheet" href="round-1/assets/review.css" />
+<style>
+  .hub { max-width: 1040px; margin: 0 auto; padding: 40px 32px 80px; }
+  .hub-nav { display: flex; flex-wrap: wrap; gap: 8px 20px; padding-bottom: 24px; border-bottom: 1px solid var(--line); margin-bottom: 34px; font-size: 12px; }
+  .hub-nav a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .hub-nav .current { font-weight: 700; color: var(--muted); text-decoration: none; }
+  .hub-kicker { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .hub h1 { font-family: var(--serif); font-size: 48px; font-weight: 400; line-height: 1.08; margin: 8px 0 12px; color: var(--ink); }
+  .hub .lede { max-width: 68ch; margin: 0 0 34px; font-size: 15px; line-height: 1.7; color: var(--text); }
+  .hub .features { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .hub .feature { border: 1px solid var(--line-strong); padding: 24px 24px 22px; display: flex; flex-direction: column; min-height: 260px; }
+  .hub .feature-label { font-size: 12px; font-weight: 700; color: var(--orange-deep); }
+  .hub .feature h2 { font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.15; margin: 6px 0 8px; color: var(--ink); }
+  .hub .feature p { margin: 0 0 18px; font-size: 14px; line-height: 1.65; color: var(--muted); }
+  .hub .feature .btn { align-self: flex-start; margin-top: auto; }
+  .hub .secondary { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .hub .secondary a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 760px) { .hub { padding: 34px 20px 60px; } .hub h1 { font-size: 36px; } .hub .features { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body class="review">
+<main class="hub">
+  <nav class="hub-nav" aria-label="Review navigation">
+    <span class="current">Review home</span>
+    <a href="src/">Source tree</a>
+    <a href="rework/">Rework space</a>
+    <a href="tickets/">Ticket board</a>
+    <a href="BOOTUP.md">Bootup guide</a>
+    <a href="WORKFLOW.md">Workflow</a>
+  </nav>
+  <p class="hub-kicker">Wireframe Reworker · source → ticket → rework → source</p>
+  <h1>Review what ships, rework what should change.</h1>
+  <p class="lede"><strong>Wireframe Reworker</strong> is the review workflow for this product. The source tree is the current implementation truth: read-only snapshots with no proposed edits. The rework space is the same tree plus only the changes you have confirmed through tickets. The ticket board is where every proposal waits — unconfirmed tickets never enter rework, and a rework only enters the source tree after the src change ships.</p>
+
+  <div class="features">
+    <section class="feature">
+      <span class="feature-label">Source truth</span>
+      <h2>Source tree</h2>
+      <p>Current shipped screens and flow, node by node. This tree changes only after an implemented src rework lands; it is the reference the rework starts from.</p>
+      <a class="btn btn-primary" href="src/">Open the source tree →</a>
+    </section>
+
+    <section class="feature">
+      <span class="feature-label">Confirmed only</span>
+      <h2>Rework space</h2>
+      <p>The source tree plus confirmed tickets. Create a brief here for an AI to work on tree flow or UI/UX; unconfirmed proposals stay on the ticket board, not here.</p>
+      <a class="btn btn-primary" href="rework/">Open the rework space →</a>
+    </section>
+
+    <section class="feature">
+      <span class="feature-label">Proposals &amp; review</span>
+      <h2>Ticket board</h2>
+      <p>Every edit enters as a ticket with a proposal screen. Open an iteration, request changes, confirm it to move it into rework, and mark it implemented only after src ships.</p>
+      <a class="btn btn-primary" href="tickets/">Open the ticket board →</a>
+    </section>
+
+    <section class="feature">
+      <span class="feature-label">Hand-off</span>
+      <h2>Workflow</h2>
+      <p>The AI-readable contract: source tree, rework space, ticket lifecycle, file layout and confirmation rules. Read this before any agent touches a review artefact.</p>
+      <a class="btn btn-primary" href="WORKFLOW.md">Read the workflow →</a>
+    </section>
+  </div>
+
+  <div class="secondary">
+    <a href="flow/">Legacy application flow</a>
+    <a href="round-1/">Legacy design revisions (round 1)</a>
+    <a href="README.md">Developer notes</a>
+    <a href="BOOTUP.md">Bootup guide (direct or VS Code web proxy)</a>
+    <span>Serve locally with <code>npm run review:serve</code>; no proxy required.</span>
+  </div>
+</main>
+</body>
+</html>

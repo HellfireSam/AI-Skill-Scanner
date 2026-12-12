@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261210-003 — Question tab, Materials authored as files</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../round-1/assets/review.css" />
+<style>
+  /* =====================================================================
+     T-20261210-003 proposal — Question tab, Materials plate.
+     Config workbench chrome is the shipped capture; only the Materials
+     plate is restructured for text-as-file authoring.
+     ===================================================================== */
+  html, body { margin: 0; background: var(--grey-50); }
+  .review-bar { position: sticky; top: 0; z-index: 60; }
+  .proto-controls { position: sticky; top: 0; z-index: 55; }
+  .review-stage { padding: 0; background: var(--grey-50); }
+  .ma-app { background: var(--white); min-height: 100vh; }
+
+  .ma-note {
+    border-left: 3px solid var(--orange); background: var(--grey-50);
+    padding: 11px 14px; font-size: 12.5px; line-height: 1.6; color: var(--text);
+  }
+  .ma-note b { color: var(--ink); }
+  .ma-note code { font-family: var(--mono); font-size: 11.5px; }
+  .ma-identifiers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .ma-chip {
+    border: 1px solid var(--line-strong); background: var(--white); color: var(--ink);
+    font-family: var(--sans); font-size: 11.5px; line-height: 1.5; padding: 2px 8px; white-space: nowrap;
+  }
+
+  /* authoring form */
+  .ma-form { border: 1px solid var(--ink); background: var(--paper); }
+  .ma-form-head {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px;
+    padding: 10px 14px; border-bottom: 1px solid var(--line-strong); background: var(--grey-50);
+  }
+  .ma-form-head h3 { margin: 0; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .ma-form-body { padding: 14px; display: grid; gap: 14px; }
+  .ma-grid-2 { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) 220px; }
+  .ma-field .hint { margin: 4px 0 0; }
+  .ma-content textarea { min-height: 156px; font-size: 12.5px; }
+  .ma-channels { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ma-channel {
+    display: flex; align-items: flex-start; gap: 8px; border: 1px solid var(--line);
+    background: var(--white); padding: 8px 10px; font-size: 12px; color: var(--text);
+  }
+  .ma-channel span { line-height: 1.5; }
+  .ma-channel small { display: block; color: var(--faint); font-size: 11px; }
+  .ma-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ma-form-actions .ma-form-note { margin-left: auto; font-size: 11.5px; color: var(--faint); }
+  .ma-form[hidden] { display: none !important; }
+
+  /* file list */
+  .ma-list { display: flex; flex-direction: column; gap: 10px; }
+  .ma-item { border: 1px solid var(--line); background: var(--white); }
+  .ma-item-head {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 9px 12px; border-bottom: 1px solid var(--line);
+  }
+  .ma-item-ext {
+    flex: none; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line-strong); font-size: 10px; font-weight: 700; color: var(--muted);
+  }
+  .ma-item-name { min-width: 0; flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; }
+  .ma-item-name b { font-size: 12.5px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ma-item-name span { font-size: 11px; color: var(--faint); }
+  .ma-item-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+  .ma-item-body { padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+  .ma-item-meta { font-size: 12px; color: var(--muted); }
+  .ma-item-channels { display: flex; flex-wrap: wrap; gap: 14px; margin-left: auto; }
+  .ma-channel-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--graphite, #4a4f54); }
+  .ma-tag { font-size: 9.5px; font-weight: 700; letter-spacing: .03em; color: var(--muted); border: 1px solid var(--line-strong); padding: 2px 5px; }
+  .ma-tag.is-text { border-color: var(--ink); color: var(--ink); }
+
+  @media (max-width: 900px) {
+    .ma-grid-2 { grid-template-columns: minmax(0, 1fr); }
+    .ma-channels { grid-template-columns: minmax(0, 1fr); }
+    .ma-item-channels { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="review-bar">
+  <span class="review-ticket">T-20261210-003</span>
+  <span class="review-title">Materials authored as files — Question tab</span>
+  <span class="review-kind">Proposal · Config View · Question</span>
+  <span class="review-hint">Text materials gain a filename and a file type</span>
+</div>
+
+<div class="proto-controls">
+  <span class="proto-group" role="group" aria-label="Authoring form">
+    <span class="proto-label">Text material form</span>
+    <button type="button" class="proto-btn" data-form-toggle="open" aria-pressed="true">Open</button>
+    <button type="button" class="proto-btn" data-form-toggle="closed" aria-pressed="false">Closed</button>
+  </span>
+  <span class="proto-group" role="group" aria-label="Material list">
+    <button type="button" class="proto-btn" data-add-row>Save the draft and add it to the list</button>
+  </span>
+  <span class="proto-status" id="proto-status">Every material is a file · text is authored as a .txt/.md/.csv asset</span>
+</div>
+
+<div class="review-stage">
+<div class="ma-app">
+<div class="shell">
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/admin/dashboard">
+        <svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="brand-logo"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-word">AI Skill Scanner</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a class="nav-link" href="/admin/dashboard">Dashboard</a>
+        <a aria-current="page" class="nav-link" href="/admin/questions">Question log</a>
+        <a class="nav-link" href="/admin/people">Manage Accounts</a>
+      </nav>
+      <div class="header-utils">
+        <div class="menu-wrap"><button type="button" class="avatar" aria-label="Account menu" aria-expanded="false"><span aria-hidden="true">PA</span></button></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div>
+      <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/admin/questions">Question log</a><span>/</span><span>Business</span></nav>
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">Prioritisation of engineering fixes supported by evidence</h1>
+          <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 helper"><span class="helper">Conversation</span></div>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary" href="/admin/questions/operations-fix-prioritisation-evidence/sessions">Reports (5)</a>
+          <a class="btn btn-primary" href="/admin/questions/operations-fix-prioritisation-evidence/examinee">Open examinee view</a>
+        </div>
+      </div>
+      <hr class="rule-orange">
+
+      <div class="grid items-start gap-6 xl:grid-cols-12">
+        <div class="order-2 min-w-0 xl:order-1 xl:col-span-8">
+          <div class="min-w-0 space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-plate px-4 py-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="btn btn-secondary">Save</button>
+                <button type="button" class="btn btn-primary">Save &amp; validate</button>
+                <button type="button" class="btn btn-quiet text-[13px]">Archive / delete</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="btn btn-secondary cursor-pointer">Import config<input type="file" accept=".json" class="sr-only" aria-label="Configuration file to import"></label>
+                <a class="btn btn-secondary" href="#" download>Export config</a>
+              </div>
+            </div>
+
+            <div class="mode-strip" role="tablist" aria-label="Configuration sections">
+              <button id="mode-tab-question" type="button" role="tab" aria-selected="true" tabindex="0" class="mode-tab">Question</button>
+              <button id="mode-tab-assessment" type="button" role="tab" aria-selected="false" tabindex="-1" class="mode-tab">Scoring</button>
+              <button id="mode-tab-agent" type="button" role="tab" aria-selected="false" tabindex="-1" class="mode-tab">Agent</button>
+              <button id="mode-tab-validation" type="button" role="tab" aria-selected="false" tabindex="-1" class="mode-tab">Reference conversation</button>
+            </div>
+
+            <div role="tabpanel" id="mode-panel-question" aria-labelledby="mode-tab-question" class="space-y-6">
+              <div class="space-y-6">
+
+                <!-- ============================== MATERIALS PLATE -->
+                <section class="plate scroll-mt-20" id="materials">
+                  <div class="plate-head">
+                    <div>
+                      <div class="flex items-baseline gap-2">
+                        <h2 class="section-title">Materials</h2>
+                        <span class="helper" id="materialCount">3 files</span>
+                      </div>
+                      <p class="section-sub">Supporting materials that examinees and the agent can access while working on this question</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button type="button" class="btn btn-secondary btn-sm" id="addTextBtn" aria-expanded="true">Add text material</button>
+                      <label class="btn btn-secondary btn-sm cursor-pointer">Upload file or image<input type="file" class="sr-only"></label>
+                    </div>
+                  </div>
+                  <div class="plate-body space-y-4">
+
+                    <div class="ma-note">
+                      <b>Every material is a file.</b> Text is authored here as a real <code>.txt</code>, <code>.md</code> or <code>.csv</code> file with a filename, and is stored as an immutable Question Asset like an upload. The former inline text Material item is retired for new configuration versions; historical pinned versions stay readable.
+                    </div>
+                    <div class="ma-note">
+                      <b>The Agent still receives extracted text.</b> <code>{{materials}}</code> and <code>{{&lt;title&gt;}}</code> keep today's content-injection contract: every in-context file's extracted text is injected under a filename header, and one title inserts one item. The session viewer is a UI change; the model contract is not.
+                    </div>
+
+                    <div class="ma-identifiers">
+                      <span>Identifiers available in the system prompt and assessment criteria</span>
+                      <span class="ma-chip">{{questionContext}}</span>
+                      <span class="ma-chip">{{materials}}</span>
+                      <span class="ma-chip" id="titleChip">{{Utilisation Brief}}</span>
+                    </div>
+
+                    <!-- authoring form -->
+                    <div class="ma-form" id="textForm">
+                      <div class="ma-form-head">
+                        <h3>New text material</h3>
+                        <span class="helper">Unsaved draft</span>
+                      </div>
+                      <div class="ma-form-body">
+                        <div class="ma-field">
+                          <label class="label" for="maFilename">File name</label>
+                          <input class="input" id="maFilename" value="utilisation-brief.md" aria-describedby="maFilenameHint">
+                          <p class="hint" id="maFilenameHint">Letters, digits, dash, underscore and one extension. The extension follows the file type on save.</p>
+                        </div>
+                        <div class="ma-grid-2">
+                          <div class="ma-field">
+                            <label class="label" for="maType">File type</label>
+                            <select class="select" id="maType">
+                              <option value="txt">Plain text (.txt)</option>
+                              <option value="md" selected>Markdown (.md)</option>
+                              <option value="csv">Comma-separated (.csv)</option>
+                            </select>
+                            <p class="hint">Determines extraction and how the session viewer renders it.</p>
+                          </div>
+                          <div class="ma-field">
+                            <label class="label" for="maTitle">Title</label>
+                            <input class="input" id="maTitle" value="Utilisation Brief" aria-describedby="maTitleHint">
+                            <p class="hint" id="maTitleHint">Used as the <code>{{&lt;title&gt;}}</code> identifier. Defaults to the filename.</p>
+                          </div>
+                        </div>
+                        <div class="ma-field ma-content">
+                          <label class="label" for="maContent">Content</label>
+                          <textarea class="textarea" id="maContent" aria-describedby="maContentHint"># Utilisation brief
+
+The field team is 82% utilised this quarter, down from 88% in Q1.
+
+- Two engineers are below 70%: J. Chen (64%) and P. Novak (72%).
+- Both sit on the Calder Health account, where job volume fell after the March incident.
+- Recovering one full engineer-week on Calder would lift utilisation by roughly 2 points.
+
+Do not share the internal billing rate with the client.</textarea>
+                          <p class="hint" id="maContentHint">Saved verbatim as the file's contents. The Agent receives this text through {{materials}}; the examinee can download the file.</p>
+                        </div>
+                        <div class="ma-channels">
+                          <label class="ma-channel"><input type="checkbox" class="checkbox" checked><span><b>Shown to examinee</b><small>Appears in the brief rail and the session viewer</small></span></label>
+                          <label class="ma-channel"><input type="checkbox" class="checkbox" checked><span><b>Shared with agent</b><small>Extracted text joins the Agent's {{materials}} context</small></span></label>
+                        </div>
+                        <div class="ma-form-actions">
+                          <button type="button" class="btn btn-secondary btn-sm" id="cancelText">Cancel</button>
+                          <button type="button" class="btn btn-primary btn-sm" id="saveText">Save material</button>
+                          <span class="ma-form-note">Saving creates a new immutable Question Asset and a configuration version.</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- file list -->
+                    <div class="ma-list" id="materialList">
+                      <div class="ma-item">
+                        <div class="ma-item-head">
+                          <span class="ma-item-ext">MD</span>
+                          <span class="ma-item-name"><b>utilisation-brief.md</b><span>Text file · authored in this Question</span></span>
+                          <span class="ma-tag is-text">Text file</span>
+                          <span class="ma-item-actions">
+                            <button type="button" class="btn btn-secondary btn-sm" aria-label="Move utilisation-brief.md up" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path></svg></button>
+                            <button type="button" class="btn btn-secondary btn-sm" aria-label="Move utilisation-brief.md down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M12 5v14"></path><path d="M6 13l6 6 6-6"></path></svg></button>
+                            <button type="button" class="btn btn-quiet btn-sm" aria-label="Remove utilisation-brief.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M5 5l14 14"></path><path d="M19 5L5 19"></path></svg></button>
+                          </span>
+                        </div>
+                        <div class="ma-item-body">
+                          <span class="ma-item-meta">Markdown · 3 KB · 1,842 characters extracted</span>
+                          <span class="ma-item-channels">
+                            <label class="ma-channel-inline"><input type="checkbox" class="checkbox" checked>Shown to examinee</label>
+                            <label class="ma-channel-inline"><input type="checkbox" class="checkbox" checked>Shared with agent</label>
+                          </span>
+                        </div>
+                      </div>
+
+                      <div class="ma-item">
+                        <div class="ma-item-head">
+                          <span class="ma-item-ext">CSV</span>
+                          <span class="ma-item-name"><b>Q2 2027 revenue and churn summary.csv</b><span>Uploaded file · original kept for download</span></span>
+                          <span class="ma-tag">Upload</span>
+                          <span class="ma-item-actions">
+                            <button type="button" class="btn btn-secondary btn-sm" aria-label="Move Q2 2027 revenue and churn summary.csv up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path></svg></button>
+                            <button type="button" class="btn btn-secondary btn-sm" aria-label="Move Q2 2027 revenue and churn summary.csv down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M12 5v14"></path><path d="M6 13l6 6 6-6"></path></svg></button>
+                            <button type="button" class="btn btn-quiet btn-sm" aria-label="Remove Q2 2027 revenue and churn summary.csv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M5 5l14 14"></path><path d="M19 5L5 19"></path></svg></button>
+                          </span>
+                        </div>
+                        <div class="ma-item-body">
+                          <span class="ma-item-meta">CSV · 12 KB · 2,406 characters extracted · 42 rows</span>
+                          <span class="ma-item-channels">
+                            <label class="ma-channel-inline"><input type="checkbox" class="checkbox" checked>Shown to examinee</label>
+                            <label class="ma-channel-inline"><input type="checkbox" class="checkbox" checked>Shared with agent</label>
+                          </span>
+                        </div>
+                      </div>
+
+                      <div class="ma-item">
+                        <div class="ma-item-head">
+                          <span class="ma-item-ext">PDF</span>
+                          <span class="ma-item-name"><b>Vendor policy.pdf</b><span>Uploaded file · original kept for download</span></span>
+                          <span class="ma-tag">Upload</span>
+                          <span class="ma-item-actions">
+                            <button type="button" class="btn btn-secondary btn-sm" aria-label="Move Vendor policy.pdf up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path></svg></button>
+                            <button type="button" class="btn btn-secondary btn-sm" aria-label="Move Vendor policy.pdf down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M12 5v14"></path><path d="M6 13l6 6 6-6"></path></svg></button>
+                            <button type="button" class="btn btn-quiet btn-sm" aria-label="Remove Vendor policy.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M5 5l14 14"></path><path d="M19 5L5 19"></path></svg></button>
+                          </span>
+                        </div>
+                        <div class="ma-item-body">
+                          <span class="ma-item-meta">PDF · 214 KB · 18,320 characters extracted · 3 pages</span>
+                          <span class="ma-item-channels">
+                            <label class="ma-channel-inline"><input type="checkbox" class="checkbox" checked>Shown to examinee</label>
+                            <label class="ma-channel-inline"><input type="checkbox" class="checkbox">Shared with agent</label>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                  </div>
+                </section>
+                <!-- ============================ /MATERIALS PLATE -->
+
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="order-1 min-w-0 lg:mb-2 xl:order-2 xl:col-span-4">
+          <div class="space-y-6">
+            <section class="plate-focus plate-focus-flush scroll-mt-20" id="validation">
+              <div class="plate-head">
+                <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                  <div><h2 class="section-title">Validation</h2></div>
+                </div>
+                <span class="status status-ready" title="Ready — last validated 10 Dec, 02:06.">Ready</span>
+              </div>
+              <div class="plate-body space-y-3">
+                <p class="text-[12px] leading-relaxed text-graphite">Ready — last validated 10 Dec, 02:06.</p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="btn btn-secondary btn-sm">Run validation</button>
+                </div>
+              </div>
+              <div class="border-t border-rule">
+                <div class="rail-result-head">
+                  <span class="text-[13px] font-bold text-ink">Result</span>
+                  <span class="status status-ready">Executed</span>
+                </div>
+                <div class="kv mx-4 mb-4 border-x-0 sm:mx-5">
+                  <div class="kv-row"><span class="kv-key">Issued</span><span class="kv-val">12/10/2026, 2:06:06 AM</span></div>
+                  <div class="kv-row"><span class="kv-key">Assessor model</span><span class="kv-val text-[12px]">deepseek-flash</span></div>
+                  <div class="kv-row"><span class="kv-key">Reference score</span><span class="kv-val num font-medium">100</span></div>
+                </div>
+                <div class="px-4 pb-4 sm:px-5">
+                  <button type="button" class="btn btn-secondary btn-sm">View replay log</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+</div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var params = new URLSearchParams(location.search);
+  var bar = document.querySelector(".review-bar");
+  var controls = document.querySelector(".proto-controls");
+  var stage = document.querySelector(".review-stage");
+  if (params.get("chrome") === "0") {
+    if (bar) bar.hidden = true;
+    if (controls) controls.hidden = true;
+    if (stage) stage.style.padding = "0";
+  }
+
+  var form = document.getElementById("textForm");
+  var addButton = document.getElementById("addTextBtn");
+  var cancelButton = document.getElementById("cancelText");
+  var saveButton = document.getElementById("saveText");
+  var list = document.getElementById("materialList");
+  var count = document.getElementById("materialCount");
+  var filename = document.getElementById("maFilename");
+  var title = document.getElementById("maTitle");
+  var type = document.getElementById("maType");
+  var status = document.getElementById("proto-status");
+  var titleChip = document.getElementById("titleChip");
+
+  function setStatus(text) { if (status) status.textContent = text; }
+  function humanTitle(base) {
+    var words = base.replace(/[-_]+/g, " ").trim().split(/\s+/);
+    return words.map(function (word) { return word.charAt(0).toUpperCase() + word.slice(1); }).join(" ");
+  }
+  function setForm(open) {
+    form.hidden = !open;
+    addButton.setAttribute("aria-expanded", String(open));
+    document.querySelectorAll("[data-form-toggle]").forEach(function (button) {
+      button.setAttribute("aria-pressed", String((button.dataset.formToggle === "open") === open));
+    });
+    if (open) filename.focus({ preventScroll: true });
+  }
+  function syncFromFilename() {
+    var base = filename.value.replace(/\.[^.]+$/, "") || "material";
+    titleChip.textContent = "{{" + humanTitle(base) + "}}";
+  }
+  filename.addEventListener("input", syncFromFilename);
+  type.addEventListener("change", function () {
+    var base = filename.value.replace(/\.[^.]+$/, "") || "material";
+    filename.value = base + "." + type.value;
+    syncFromFilename();
+  });
+  addButton.addEventListener("click", function () { setForm(form.hidden); });
+  cancelButton.addEventListener("click", function () { setForm(false); setStatus("Draft discarded; the saved list is unchanged"); });
+  document.querySelectorAll("[data-form-toggle]").forEach(function (button) {
+    button.addEventListener("click", function () { setForm(button.dataset.formToggle === "open"); });
+  });
+
+  function updateCount() {
+    var total = list.querySelectorAll(".ma-item").length;
+    count.textContent = total + (total === 1 ? " file" : " files");
+  }
+  function addRow(filenameValue, typeValue, sizeKb, chars) {
+    var ext = typeValue.toUpperCase();
+    var label = typeValue === "md" ? "Markdown" : typeValue === "csv" ? "CSV" : "Plain text";
+    var item = document.createElement("div");
+    item.className = "ma-item";
+    item.innerHTML =
+      '<div class="ma-item-head">' +
+        '<span class="ma-item-ext">' + ext + '</span>' +
+        '<span class="ma-item-name"><b>' + filenameValue + '</b><span>Text file · authored in this Question</span></span>' +
+        '<span class="ma-tag is-text">Text file</span>' +
+        '<span class="ma-item-actions">' +
+          '<button type="button" class="btn btn-secondary btn-sm" aria-label="Move ' + filenameValue + ' up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path></svg></button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" aria-label="Move ' + filenameValue + ' down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M12 5v14"></path><path d="M6 13l6 6 6-6"></path></svg></button>' +
+          '<button type="button" class="btn btn-quiet btn-sm" aria-label="Remove ' + filenameValue + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-sm"><path d="M5 5l14 14"></path><path d="M19 5L5 19"></path></svg></button>' +
+        '</span>' +
+      '</div>' +
+      '<div class="ma-item-body">' +
+        '<span class="ma-item-meta">' + label + ' · ' + sizeKb + ' KB · ' + chars + ' characters extracted</span>' +
+        '<span class="ma-item-channels">' +
+          '<label class="ma-channel-inline"><input type="checkbox" class="checkbox" checked>Shown to examinee</label>' +
+          '<label class="ma-channel-inline"><input type="checkbox" class="checkbox" checked>Shared with agent</label>' +
+        '</span>' +
+      '</div>';
+    list.appendChild(item);
+    item.querySelectorAll(".ma-item-actions button").forEach(function (button) {
+      button.addEventListener("click", function () {
+        if (button.getAttribute("aria-label").indexOf("Remove") === 0) {
+          item.remove();
+          updateCount();
+          setStatus("Removed " + filenameValue + " from the draft list");
+        } else {
+          setStatus("Reorder is static in this proposal");
+        }
+      });
+    });
+    updateCount();
+  }
+
+  saveButton.addEventListener("click", function () {
+    var name = filename.value.trim();
+    if (!name) { setStatus("A file name is required"); filename.focus(); return; }
+    var text = document.getElementById("maContent").value.trim();
+    var chars = text.length.toLocaleString("en-GB");
+    addRow(name, type.value, Math.max(1, Math.round(text.length / 1024)), chars);
+    setForm(false);
+    setStatus("Saved " + name + " as an immutable Question Asset and added it to the list");
+  });
+  var quickAdd = document.querySelector("[data-add-row]");
+  if (quickAdd) quickAdd.addEventListener("click", function () { saveButton.click(); });
+
+  setForm(true);
+})();
+</script>
+<script>window.__REVIEW_ASSET_BASE = "../../../round-1/assets/";</script>
+<script src="../../../round-1/assets/review.js"></script>
+
+</body>
+</html>

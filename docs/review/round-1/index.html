@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Review round 1 — AI Skill Scanner</title>
+<link rel="stylesheet" href="assets/app.css" />
+<link rel="stylesheet" href="assets/review.css" />
+<style>
+  .idx { max-width: 1080px; margin: 0 auto; padding: 40px 32px 80px; }
+  .idx h1 { font-family: var(--serif); font-size: 40px; font-weight: 400; line-height: 1.1; margin: 0 0 10px; color: var(--ink); }
+  .idx .lede { font-size: 15px; color: var(--text); max-width: 70ch; margin: 0 0 26px; line-height: 1.7; }
+  .idx .meta { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--muted); padding: 12px 0 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: 34px; }
+  .idx section { padding-top: 26px; margin-top: 26px; border-top: 1px solid var(--line); }
+  .idx section:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+  .idx h2 { margin: 0; font-size: 20px; font-weight: 700; color: var(--ink); }
+  .idx h2 .ticket { color: var(--orange-deep); font-variant-numeric: tabular-nums; margin-right: 8px; }
+  .idx .sub { margin: 4px 0 14px; font-size: 14px; color: var(--muted); max-width: 78ch; }
+  .idx .links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .idx a { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line-strong); padding: 8px 12px; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .idx a:hover { border-color: var(--ink); }
+  .idx a .kind { font-weight: 400; color: var(--muted); }
+  .idx .note { margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .idx .note b { color: var(--ink); }
+  .idx .inline-link { display: inline; border: 0; padding: 0; font-weight: 400; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+</style>
+</head>
+<body class="review">
+<div class="review-bar">
+  <span class="review-ticket">Review round 1</span>
+  <span class="review-title">Design and prototype artefacts</span>
+  <span class="review-kind">Throwaway review material · not production</span>
+  <span class="review-hint">#228 · #236 · #242 · #263 · #269 · #271 · #273</span>
+</div>
+
+<main class="idx">
+  <h1>Review round 1</h1>
+  <p class="lede">Seven artefacts for the first design-approval and prototype-review batch. Each link opens the reviewable surface; the PNGs are the rendered product screen (the review chrome is cropped off). The notes in each folder say what the artefact asks you to approve.</p>
+  <div class="meta">
+    <span><b>Serve:</b> <code>npm run review:serve</code></span>
+    <span><b>Regenerate PNGs:</b> <code>npm run review:capture</code></span>
+    <span><b>Index:</b> <code>README.md</code></span>
+  </div>
+  <p class="note"><b>Review home:</b> <a class="inline-link" href="../">Flow + Design revisions</a> · <a class="inline-link" href="../flow/">Application flow</a> · <b>Workflow:</b> each round offers one safe direction and two bold directions, is reviewed through the proxy server, and becomes implementation tickets only after approval. <a class="inline-link" href="../README.md">How design review rounds work</a>.</p>
+
+  <section>
+    <h2><span class="ticket">#228</span>Rubric rule metadata row</h2>
+    <p class="sub">One row: title left, inline metadata (Direction A, chosen) right-aligned beside the buttons, criteria aligned under the title after the grip. Direction B is kept for reference; drag grips reorder the rubric fields; Browse defaults is removed from the Scoring tab.</p>
+    <div class="links">
+      <a href="228-rubric-rule-row/surface.html?view=scoring">Desktop &amp; narrow surface <span class="kind">scoring</span></a>
+      <a href="228-rubric-rule-row/surface.html?view=anatomy">Comparison <span class="kind">current vs proposed</span></a>
+      <a href="228-rubric-rule-row/surface.html?view=directions">Metadata directions <span class="kind">two bold options</span></a>
+      <a href="228-rubric-rule-row/228-metadata-directions-1440.png">Metadata directions PNG</a>
+      <a href="228-rubric-rule-row/228-rubric-rule-row-1440.png">Desktop PNG</a>
+      <a href="228-rubric-rule-row/228-rubric-rule-row-390.png">Narrow PNG</a>
+      <a href="228-rubric-rule-row/notes.md">Notes</a>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="ticket">#236</span>Configuration templates — the chosen Ledger library</h2>
+    <p class="sub">Reached from the <b>Question log</b>. The <b>selected default is the top row</b>; the rest are alphabetical. <b>Make default</b> moves a row to the top; there is no promoted indicator, tag, column or inspector. Rows span the full width with <b>Edit</b>, <b>Export</b>, <b>Remove</b>; search sits under the Question-type tabs. The editor is revamped to the question-config pattern: light left navigator and one long page of plates. Templates do **not** have validation; specific Question configuration pages do.</p>
+    <div class="links">
+      <a href="236-platform-defaults/surface.html">Template library</a>
+      <a href="236-platform-defaults/surface.html?default=2">Promoted default</a>
+      <a href="236-platform-defaults/surface.html?view=editor">Template editor</a>
+      <a href="236-platform-defaults/236-templates-list-390.png">Narrow PNG</a>
+      <a href="236-platform-defaults/236-templates-list-1440.png">Library PNG</a>
+      <a href="236-platform-defaults/236-templates-default-promoted-1440.png">Promoted default PNG</a>
+    </div>
+    <div class="links" style="margin-top:8px">
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Decisions</strong>
+      <a href="236-platform-defaults/adr-draft.md">ADR draft rev. 2</a>
+      <a href="236-platform-defaults/vocabulary.md">Vocabulary</a>
+      <a href="236-platform-defaults/notes.md">Notes</a>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="ticket">#242</span>Assessments, Examinees and the report preview</h2>
+    <p class="sub">The user-facing noun is <b>Assessment</b> (no Assignments page): one searchable Assessments list with edit-icon row actions and one separator under the filter row, then a builder using <b>Light · ruled sections</b> with <b>Publish at the top</b>. Compact Examinee rows, assessment-level Attempt policy, a full Preview report, and Assessment import/export. The preview is a static representative report, not yet granularity-driven.</p>
+    <div class="links">
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Navigator</strong>
+      <a href="242-assignment-spike/surface.html?view=list">Assessments + search</a>
+      <a href="242-assignment-spike/surface.html?view=builder&nav=light">Light · ruled sections (chosen)</a>
+      <a href="242-assignment-spike/242-builder-serif-1440.png">Serif alternative PNG</a>
+      <a href="242-assignment-spike/surface.html?view=preview&nav=light">Report preview</a>
+    </div>
+    <div class="links" style="margin-top:8px">
+      <strong style="align-self:center;font-size:13px;color:var(--muted)">Decisions</strong>
+      <a href="242-assignment-spike/adr-draft.md">ADR draft</a>
+      <a href="242-assignment-spike/taxonomy.md">Taxonomy</a>
+      <a href="242-assignment-spike/vocabulary.md">Vocabulary</a>
+      <a href="242-assignment-spike/notes.md">Notes</a>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="ticket">#263</span>Consolidated Multiple Choice workbench</h2>
+    <p class="sub">Question-config page with the #242 vertical left panel: one long page of Question design, product-style draggable Materials, draggable answer options and the rationale merged into Answer options (no visibility helper). No Function config; Enable multiple selection; ready line.</p>
+    <div class="links">
+      <a href="263-mcq-workbench/surface.html?view=desktop">Workbench</a>
+      <a href="263-mcq-workbench/surface.html?view=multiselect">Multi-select state</a>
+      <a href="263-mcq-workbench/surface.html?view=blocked">Not-ready state</a>
+      <a href="263-mcq-workbench/263-mcq-workbench-1440.png">Desktop PNG</a>
+      <a href="263-mcq-workbench/263-mcq-workbench-390.png">Narrow PNG</a>
+      <a href="263-mcq-workbench/notes.md">Notes</a>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="ticket">#269</span>Guardrails on Single prompt Questions</h2>
+    <p class="sub">Clickable prototype: authoring with a vertical config navigator and one long page (Question design, Materials with Shown to examinee / Shared with agent, Guardrails, Scoring, Agent, Reference prompt, Validation at the end) → blocked submission → safe submission → report evidence. Take is full-screen with Question + Materials left and prompt right.</p>
+    <div class="links">
+      <a href="269-guardrails-prototype/index.html">Open the prototype</a>
+      <a href="269-guardrails-prototype/adr-amendment-draft.md">ADR amendment draft</a>
+      <a href="269-guardrails-prototype/notes.md">Notes</a>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="ticket">#271</span>Unified single-turn session experience</h2>
+    <p class="sub">Clickable prototype on the full screen: Question with Materials below it on the left, the answer surface on the right, the focus-mode header with the timer and one submit action, and finishing directly to the Session report.</p>
+    <div class="links">
+      <a href="271-single-turn-session-prototype/index.html">Open the prototype</a>
+      <a href="271-single-turn-session-prototype/notes.md">Notes</a>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="ticket">#273</span>Material picker for template insertion</h2>
+    <p class="sub">One Insert button replaces the chip row and the separate variables control. Its floating window groups Materials and Question variables; the problem statement variable is renamed and its content window shows the problem statement text, while `{{materials}}` shows the full Material content the agent sees. Click a row to insert; no Enter/Esc. The same control serves Assessment criteria.</p>
+    <div class="links">
+      <a href="273-material-picker/surface.html?view=prompt-closed">Closed toolbar</a>
+      <a href="273-material-picker/surface.html?view=prompt-picker">Picker open</a>
+      <a href="273-material-picker/surface.html?view=prompt-inserted">Inserted</a>
+      <a href="273-material-picker/surface.html?view=criteria-picker">Assessment criteria</a>
+      <a href="273-material-picker/surface.html?view=empty">No insertable material</a>
+      <a href="273-material-picker/273-material-picker-open-1440.png">Picker PNG</a>
+      <a href="273-material-picker/notes.md">Notes</a>
+    </div>
+  </section>
+
+  <p class="note"><b>Where the PNGs live:</b> each folder carries its rendered PNGs. The ticket issues link the same files. <b>How the mocks are built:</b> the shipped design system (<code>assets/app.css</code>, self-hosted Charis SIL/Arimo) plus the few proposed components in <code>assets/review.css</code>; no product code is changed by this round.</p>
+</main>
+
+<script src="assets/review.js"></script>
+</body>
+</html>

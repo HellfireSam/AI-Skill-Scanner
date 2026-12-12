@@ -1,0 +1,102 @@
+/* Flow screens — dummy product pages for the application-flow reviewer.
+   Review scaffolding only; not product code. */
+
+.flow-page { padding-top: 18px; }
+.flow-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+  margin: 18px 0 22px;
+}
+.flow-tab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 10px 18px 9px 0;
+  margin-right: 26px;
+  border-bottom: 2px solid transparent;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+  text-decoration: none;
+}
+.flow-tab:hover { color: var(--ink); }
+.flow-tab[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
+.flow-tab .n { font-size: 12px; font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+.flow-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  margin: 6px 0 28px;
+}
+.flow-metric {
+  padding: 16px 18px 15px;
+  border-right: 1px solid var(--line);
+  text-decoration: none;
+  color: inherit;
+  display: block;
+}
+.flow-metric:last-child { border-right: 0; }
+.flow-metric:hover { background: var(--grey-50); }
+.flow-metric-label { display: block; font-size: 12px; color: var(--muted); }
+.flow-metric-value { display: block; margin-top: 4px; font-family: var(--serif); font-size: 32px; line-height: 1.1; color: var(--ink); }
+.flow-metric-meta { display: block; margin-top: 2px; font-size: 12px; color: var(--faint); }
+
+.flow-section { margin-top: 30px; }
+.flow-section:first-of-type { margin-top: 0; }
+.flow-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 20px; margin-bottom: 10px; }
+.flow-section-head h2 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.flow-section-head a { font-size: 13px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.flow-section-note { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+
+.flow-table { border-top: 1px solid var(--line-strong); }
+.flow-table-head,
+.flow-table-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, .8fr) 28px;
+  gap: 18px;
+  align-items: start;
+}
+.flow-table-head { padding: 8px 0; border-bottom: 1px solid var(--line-strong); }
+.flow-table-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.flow-table-row:hover { background: var(--grey-50); }
+.flow-col-label { font-size: 12px; color: var(--faint); }
+.flow-row-title { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+.flow-row-title a { color: inherit; text-decoration: none; }
+.flow-row-title a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.flow-row-sub { margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--faint); }
+.flow-row-text { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.flow-row-end { display: flex; justify-content: flex-end; color: var(--faint); }
+.flow-empty-note { margin: 8px 0 0; font-size: 12px; color: var(--faint); }
+
+.flow-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; padding: 10px 0 14px; }
+.flow-toolbar .field { margin: 0; }
+.flow-toolbar .input { height: 38px; }
+.flow-toolbar .search { flex: 1 1 260px; max-width: 360px; }
+.flow-toolbar .spacer { flex: 1; }
+.flow-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.flow-note-box {
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  padding: 14px 0;
+  margin: 18px 0 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px 24px;
+}
+.flow-note-box p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); max-width: 70ch; }
+
+@media (max-width: 780px) {
+  .flow-metrics { grid-template-columns: 1fr 1fr; }
+  .flow-metric:nth-child(2) { border-right: 0; }
+  .flow-metric:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+  .flow-table-head, .flow-table-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, .8fr) 24px; }
+  .flow-table-head > :nth-child(3), .flow-table-row > :nth-child(3),
+  .flow-table-head > :nth-child(4), .flow-table-row > :nth-child(4) { display: none; }
+}

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dashboard — AI Skill Scanner</title>
+<link rel="stylesheet" href="../../round-1/assets/app.css" />
+<link rel="stylesheet" href="../../round-1/assets/review.css" />
+<link rel="stylesheet" href="flow-screens.css" />
+<script>window.__REVIEW_ASSET_BASE = "../../round-1/assets/";</script>
+</head>
+<body class="review">
+<div class="capture-root app">
+  <div data-app-header data-active="dashboard" data-nav="assessments"></div>
+  <main class="r-page flow-page">
+    <div class="page-head">
+      <div class="min-w-0">
+        <h1 class="page-title">Dashboard</h1>
+        <p class="page-lede">A working view of the platform with dummy data. Follow the tree on the left, or use the links below.</p>
+      </div>
+      <div class="flow-actions">
+        <a class="btn btn-secondary" href="#" data-flow="question-log">Question log</a>
+        <a class="btn btn-primary" href="#" data-flow="assessment-builder">New assessment</a>
+      </div>
+    </div>
+    <hr class="rule-orange" />
+
+    <div class="flow-metrics">
+      <a class="flow-metric" href="#" data-flow="question-log"><span class="flow-metric-label">Questions</span><span class="flow-metric-value">24</span><span class="flow-metric-meta">3 not ready</span></a>
+      <a class="flow-metric" href="#" data-flow="assessments"><span class="flow-metric-label">Assessments</span><span class="flow-metric-value">3</span><span class="flow-metric-meta">AI Prompting · Baseline · Engineering</span></a>
+      <a class="flow-metric" href="#" data-flow="assessments"><span class="flow-metric-label">Assessments</span><span class="flow-metric-value">5</span><span class="flow-metric-meta">2 draft · 2 published · 1 closed</span></a>
+      <a class="flow-metric" href="#" data-flow="accounts"><span class="flow-metric-label">Accounts</span><span class="flow-metric-value">12</span><span class="flow-metric-meta">9 employees · 3 admins</span></a>
+    </div>
+
+    <section class="flow-section">
+      <div class="flow-section-head">
+        <div><h2>Recently edited Questions</h2><p class="flow-section-note">The last changes across the Question log</p></div>
+        <a href="#" data-flow="question-log">All Questions</a>
+      </div>
+      <div class="flow-table">
+        <div class="flow-table-head">
+          <span class="flow-col-label">Question</span><span class="flow-col-label">Type</span><span class="flow-col-label">Function</span><span class="flow-col-label">State</span><span></span>
+        </div>
+        <div class="flow-table-row">
+          <div><div class="flow-row-title"><a href="#" data-flow="question-config-mcq">JSON incident extraction prompt</a></div><div class="flow-row-sub">Multiple choice · single-select</div></div>
+          <span class="flow-row-text">Multiple choice</span><span class="flow-row-text">IT</span><span class="flow-row-text">Ready</span><span class="flow-row-end">→</span>
+        </div>
+        <div class="flow-table-row">
+          <div><div class="flow-row-title"><a href="#" data-flow="question-config-conversation">Q2 revenue and churn summary</a></div><div class="flow-row-sub">Conversation · material-heavy</div></div>
+          <span class="flow-row-text">Conversation</span><span class="flow-row-text">Business</span><span class="flow-row-text">Ready</span><span class="flow-row-end">→</span>
+        </div>
+        <div class="flow-table-row">
+          <div><div class="flow-row-title"><a href="#" data-flow="question-config-conversation">Prioritisation of engineering fixes supported by evidence</a></div><div class="flow-row-sub">Conversation · needs revalidation</div></div>
+          <span class="flow-row-text">Conversation</span><span class="flow-row-text">Business</span><span class="flow-row-text">Not ready</span><span class="flow-row-end">→</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="flow-section">
+      <div class="flow-section-head">
+        <div><h2>Assessments in progress</h2><p class="flow-section-note">Drafts and the assessments currently reaching Examinees</p></div>
+        <a href="#" data-flow="assessments">All assessments</a>
+      </div>
+      <div class="flow-table">
+        <div class="flow-table-head">
+          <span class="flow-col-label">Assessment</span><span class="flow-col-label">Assessment</span><span class="flow-col-label">Examinees</span><span class="flow-col-label">State</span><span></span>
+        </div>
+        <div class="flow-table-row">
+          <div><div class="flow-row-title"><a href="#" data-flow="assessment-builder">Q2 prompting foundations</a></div><div class="flow-row-sub">3 Questions · draft</div></div>
+          <span class="flow-row-text">AI Prompting Assessment</span><span class="flow-row-text">43</span><span class="flow-row-text">Draft</span><span class="flow-row-end">→</span>
+        </div>
+        <div class="flow-table-row">
+          <div><div class="flow-row-title"><a href="#" data-flow="assessment-builder">Engineering prompt check</a></div><div class="flow-row-sub">4 Questions · published</div></div>
+          <span class="flow-row-text">Engineering Enablement</span><span class="flow-row-text">12</span><span class="flow-row-text">Published</span><span class="flow-row-end">→</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="../../round-1/assets/chrome.js"></script>
+<script src="../../round-1/assets/review.js"></script>
+</body>
+</html>

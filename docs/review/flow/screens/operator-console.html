@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Operator console — AI Skill Scanner</title>
+<link rel="stylesheet" href="../../round-1/assets/app.css" />
+<link rel="stylesheet" href="../../round-1/assets/review.css" />
+<link rel="stylesheet" href="flow-screens.css" />
+<script>window.__REVIEW_ASSET_BASE = "../../round-1/assets/";</script>
+</head>
+<body class="review">
+<div class="capture-root app">
+  <div data-app-header data-active="" data-nav="assessments"></div>
+  <main class="r-page flow-page">
+    <div class="page-head">
+      <div class="min-w-0">
+        <h1 class="page-title" id="panel-title">Platform defaults</h1>
+        <p class="page-lede" id="panel-lede">Deployment-wide settings owned by the operator.</p>
+      </div>
+      <div class="flow-actions"><button class="btn btn-secondary" type="button">Export record</button></div>
+    </div>
+    <hr class="rule-orange" />
+    <div id="panel-body"></div>
+  </main>
+</div>
+<script>
+const params = new URLSearchParams(location.search);
+const panel = params.get("panel") || "defaults";
+const content = {
+  defaults: {
+    title: "Platform defaults",
+    lede: "Deployment-wide settings owned by the operator. The template library lives with the Organisation's assessments, not here.",
+    rows: [["Default assessor model", "deepseek-flash"], ["Default file capabilities", "Enabled"], ["Default report retention", "24 months"]],
+  },
+  cost: {
+    title: "Usage & cost",
+    lede: "Token and model spend across the Organisation.",
+    rows: [["Sessions this month", "1,284"], ["Tokens this month", "18.4M"], ["Estimated cost", "$412.80"]],
+  },
+  register: {
+    title: "Configuration register",
+    lede: "The configuration versions pinned by Sessions in this deployment.",
+    rows: [["Configuration versions", "38"], ["Current versions", "12"], ["Superseded versions", "26"]],
+  },
+  platform: {
+    title: "Platform record",
+    lede: "The deployment identity and the records that describe it.",
+    rows: [["Deployment", "AI Skill Scanner · demo"], ["Environment", "Review proxy · dummy data"], ["Operator", "Platform team"]],
+  },
+}[panel] || null;
+if (content) {
+  document.getElementById("panel-title").textContent = content.title;
+  document.getElementById("panel-lede").textContent = content.lede;
+  document.getElementById("panel-body").innerHTML = `<div class="flow-table" style="margin-top:18px">${content.rows.map(([key, value]) => `<div class="flow-table-row" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);"><span class="flow-row-text">${key}</span><span class="flow-row-text" style="color:var(--ink);font-weight:700">${value}</span></div>`).join("")}</div>`;
+}
+</script>
+<script src="../../round-1/assets/chrome.js"></script>
+<script src="../../round-1/assets/review.js"></script>
+</body>
+</html>

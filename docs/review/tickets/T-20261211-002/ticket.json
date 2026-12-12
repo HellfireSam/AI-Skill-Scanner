@@ -1,0 +1,24 @@
+{
+  "id": "T-20261211-002",
+  "title": "Admin dashboard — company AI-literacy overview for L&D",
+  "status": "consideration",
+  "target": "uiux",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "admin-dashboard"
+  ],
+  "brief": "Replace the placeholder admin Dashboard (one per-Function averages table) with the HR/L&D overview of the Organization's AI literacy. The dashboard must let an L&D lead answer, on one page: how literate is the company and is it improving; who is participating and who is not; how scores are distributed and where the gaps are by Function and skill dimension; how each assessment programme is progressing across multiple assessment types; whether learning (courses) is being taken up and whether it moves the score; which cohorts need intervention now; and what the recommended next actions are. Use stored Attempt/Session data where it exists and clearly-dummy data for courses, assignments and future assessment types. Propose three directions — A The Ledger (recommended), B The Radar, C The Programme — over the same data model, for the issuer to choose. UIUX proposal only: analytics queries and course/recommendation schema need a separate spec.",
+  "summary": "Admin dashboard as a full-width, single-screen Organisation overview: four cards in one aligned 2×2 grid — two ring-stat capability tiles over a score distribution bar chart with pattern-coded company/Business/IT benchmarks, a row of large area-progress rings, a function/team heat map, and an Employees list whose names open assigned-work progress. Static demo data; no page scroll at desktop sizes.",
+  "createdAt": "2026-12-11T03:51:07.450Z",
+  "updatedAt": "2026-12-11T08:08:18.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "admin-dashboard": "proposal/admin-dashboard.html"
+    },
+    "nodes": {},
+    "groups": null
+  },
+  "notes": "Round 6 (2026-12-11): the four cards now share one 2x2 grid so the middle separator aligns across both columns (heat table and area rings scale to the shared rows). Round 5: bar chart restored. Round 4: ring-stat tiles and area-progress rings from the issuer reference. Round 3: dashboard-scale type, pattern-coded benchmarks, Employees rename and assigned-work pop-up. Capture evidence in proposal/captures. Level bands and card language are a DESIGN.md exception needing an ADR if confirmed; analytics/programme/course models need a spec. See notes.md."
+}

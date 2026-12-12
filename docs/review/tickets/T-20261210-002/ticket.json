@@ -1,0 +1,26 @@
+{
+  "id": "T-20261210-002",
+  "title": "Conversation rubric model — five locked binary rubrics and opt-in question context",
+  "status": "confirmed",
+  "target": "both",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "admin-config-conversation",
+    "admin-session-report-conversation"
+  ],
+  "brief": "Replace the Conversation instrument's default template with five compulsory Yes/No rubrics (weight 1 each) whose titles and descriptions are locked in the UI and data-owned as a versioned platform default, plus an optional per-Question guidance box per rubric. Deliverable keeps no default; the admin authors exact fields per Question and Ready requires at least one. Review round 2 offers three rubric-row designs (adopting the approved #228 rule-row language) and three material-insertion designs (adopting the #273 picker). Backend-shaped decisions are specified separately in docs/specs/assessor-context-gating.md; this ticket reviews the UI surface only.",
+  "summary": "Five compulsory binary Conversation rubrics with opt-in per-rubric question context; Deliverable authored from blank. Inline ledger rows are read-only by default with a per-row edit action that opens bounded inputs and the Insert toolbar; the Add-field editor is collapsed until requested; Token Efficiency uses the Target token usage + read-only Session token limit control with the formula in a tooltip.",
+  "createdAt": "2026-12-10T11:45:00.000Z",
+  "updatedAt": "2026-12-10T19:09:30.223Z",
+  "confirmedAt": "2026-12-10T19:09:30.223Z",
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "admin-config-conversation": "proposal/scoring-config.html",
+      "admin-session-report-conversation": "proposal/session-report-scoring.html"
+    },
+    "nodes": {},
+    "groups": null
+  },
+  "notes": "Proposal screens: scoring-config.html (row designs A–D, Token Efficiency target + session limit, two-column material dropdown) and session-report-scoring.html. Backend decisions: docs/specs/assessor-context-gating.md."
+}

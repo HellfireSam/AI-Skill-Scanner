@@ -1,0 +1,18 @@
+<!-- Review bar: one per proposal. Controls use data-kit-set="group:value" and
+     selector buttons get aria-pressed automatically (kit.js). ?chrome=0 hides it. -->
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261210-XXX</span>
+    <span class="kit-rb-title">Short proposal title</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Direction</span>
+        <button type="button" data-kit-set="design:A" aria-pressed="true">A · Inline ledger</button>
+        <button type="button" data-kit-set="design:B" aria-pressed="false">B · Metric stack</button>
+        <button type="button" data-kit-set="design:C" aria-pressed="false">C · Record line</button>
+      </span>
+      <span class="kit-rb-note">A recommended · switching is instant, no reload</span>
+      <a href="#" onclick="return false;">Hide chrome</a>
+    </div>
+  </div>
+</div>

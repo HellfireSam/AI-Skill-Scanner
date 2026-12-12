@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ticket board — Wireframe Reworker</title>
+<link rel="stylesheet" href="../round-1/assets/app.css" />
+<link rel="stylesheet" href="../assets/tickets.css" />
+</head>
+<body class="ticket-body">
+<header class="ticket-top">
+  <div class="ticket-top-links"><span class="ticket-brand">AI Skill Scanner</span><span class="ticket-status ticket-status--consideration">Wireframe Reworker · Ticket board</span></div>
+  <nav class="ticket-top-links" aria-label="Review navigation">
+    <a href="../">Review home</a>
+    <a href="../src/">Source tree</a>
+    <a href="../rework/">Rework space</a>
+    <a href="../BOOTUP.md">Bootup guide</a>
+    <a href="../WORKFLOW.md">Workflow</a>
+  </nav>
+</header>
+<main class="ticket-shell">
+  <div class="ticket-head">
+    <div><h1>Ticket board</h1><p class="ticket-sub">Every rework brief is a ticket. Open a proposal, iterate on it, then confirm it to move the change into the rework space. Only confirmed tickets enter rework; only implemented reworks enter the source tree. Pull before raising a ticket; push the ticket and generated indexes after raising so the board state is shared. <strong>Edit</strong> corrects a ticket’s title or description — status, target, affected nodes and proposal screens are unchanged.</p></div>
+    <a class="btn btn-primary" href="../rework/">New rework brief</a>
+  </div>
+  <div class="ticket-tabs" role="tablist" aria-label="Ticket status">
+    <button class="ticket-tab" role="tab" data-status="consideration" aria-selected="true">In consideration</button>
+    <button class="ticket-tab" role="tab" data-status="confirmed" aria-selected="false">Confirmed</button>
+    <button class="ticket-tab" role="tab" data-status="implemented" aria-selected="false">Implemented</button>
+    <button class="ticket-tab" role="tab" data-status="rejected" aria-selected="false">Rejected</button>
+  </div>
+  <div class="ticket-grid" id="ticket-list"></div>
+  <p class="ticket-message" id="ticket-message" role="status" aria-live="polite"></p>
+</main>
+
+<aside class="ticket-drawer" id="edit-drawer" hidden aria-labelledby="edit-drawer-title">
+  <button class="btn btn-secondary btn-sm ticket-close" id="close-edit" type="button">Close</button>
+  <h2 id="edit-drawer-title">Edit ticket</h2>
+  <p>Change the title and description. Saving rewrites <code>ticket.json</code>, refreshes the board index and bumps <code>updatedAt</code>. Status, target, affected nodes and proposal screens stay as they are.</p>
+  <form id="edit-form">
+    <input type="hidden" id="edit-id" />
+    <div class="field"><label for="edit-title-input">Title</label><input class="input" id="edit-title-input" required /></div>
+    <div class="field"><label for="edit-summary-input">Summary (one line shown on this board)</label><input class="input" id="edit-summary-input" /></div>
+    <div class="field"><label for="edit-brief-input">Description / brief (the Brief in the AI prompt)</label><textarea id="edit-brief-input" required></textarea></div>
+    <div class="ticket-drawer-actions">
+      <button class="btn btn-primary" type="submit">Save changes</button>
+      <button class="btn btn-secondary" id="cancel-edit" type="button">Cancel</button>
+    </div>
+    <p class="ticket-message" id="edit-message" role="status" aria-live="polite"></p>
+  </form>
+</aside>
+
+<script>
+(function () {
+  var tickets = [];
+  var status = "consideration";
+  var labels = { consideration: "In consideration", confirmed: "Confirmed", implemented: "Implemented", rejected: "Rejected" };
+  var drawer = document.getElementById("edit-drawer");
+  var form = document.getElementById("edit-form");
+  var editMessage = document.getElementById("edit-message");
+  var boardMessage = document.getElementById("ticket-message");
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
+  }
+  /* Same prefix discovery as the ticket detail page, so the API resolves under
+     the code-server path proxy as well as on a direct localhost boot. */
+  function apiPath(path) {
+    var marker = "/docs/review/";
+    var markerIndex = location.pathname.indexOf(marker);
+    var prefix = markerIndex >= 0 ? location.pathname.slice(0, markerIndex) : "";
+    return prefix + "/api/review/" + path;
+  }
+  function setMessage(node, text, isError) {
+    node.textContent = text;
+    if (isError) node.setAttribute("data-tone", "error");
+    else node.removeAttribute("data-tone");
+  }
+  function render() {
+    var list = document.getElementById("ticket-list");
+    var filtered = tickets.filter(function (ticket) { return ticket.status === status; });
+    document.querySelectorAll(".ticket-tab").forEach(function (tab) {
+      var count = tickets.filter(function (ticket) { return ticket.status === tab.dataset.status; }).length;
+      tab.textContent = labels[tab.dataset.status] + " · " + count;
+      tab.setAttribute("aria-selected", String(tab.dataset.status === status));
+    });
+    if (!filtered.length) {
+      list.innerHTML = '<div class="ticket-empty">No tickets in ' + labels[status].toLowerCase() + '. <a href="../rework/">Create a rework brief</a> to start one.</div>';
+      return;
+    }
+    list.innerHTML = filtered.map(function (ticket) {
+      return '<div class="ticket-row">' +
+        '<div><div class="ticket-row-title-line"><a class="ticket-title" href="' + escapeHtml(ticket.url) + '">' + escapeHtml(ticket.title) + '</a>' +
+          '<button class="btn btn-secondary btn-sm ticket-edit-btn" type="button" data-edit="' + escapeHtml(ticket.id) + '">Edit</button></div>' +
+          '<div class="ticket-summary">' + escapeHtml(ticket.summary || ticket.brief).slice(0, 220) + '</div></div>' +
+        '<div class="ticket-meta"><strong>' + escapeHtml(ticket.id) + '</strong>' + escapeHtml(labels[ticket.status] || ticket.status) + '</div>' +
+        '<div class="ticket-meta"><strong>' + escapeHtml(ticket.target) + '</strong>' + escapeHtml((ticket.nodes || []).join(', ') || 'No nodes specified') + '</div>' +
+        '<div class="ticket-meta"><strong>' + escapeHtml(ticket.issuedBy || 'Unattributed') + '</strong>Issued · ' + escapeHtml(ticket.updatedAt ? new Date(ticket.updatedAt).toLocaleDateString() : '—') + '</div>' +
+      '</div>';
+    }).join("");
+    list.querySelectorAll("[data-edit]").forEach(function (button) {
+      button.addEventListener("click", function () { openEditor(button.dataset.edit); });
+    });
+  }
+  function openEditor(id) {
+    var ticket = tickets.filter(function (item) { return item.id === id; })[0];
+    if (!ticket) return;
+    document.getElementById("edit-id").value = ticket.id;
+    document.getElementById("edit-title-input").value = ticket.title || "";
+    document.getElementById("edit-summary-input").value = ticket.summary || "";
+    document.getElementById("edit-brief-input").value = ticket.brief || "";
+    setMessage(editMessage, "");
+    drawer.hidden = false;
+    var titleInput = document.getElementById("edit-title-input");
+    titleInput.focus();
+    titleInput.select();
+  }
+  function closeEditor() {
+    drawer.hidden = true;
+    setMessage(editMessage, "");
+  }
+  function load() {
+    return fetch("index.json", { cache: "no-store" })
+      .then(function (response) { if (!response.ok) throw new Error("The ticket index could not be loaded"); return response.json(); })
+      .then(function (payload) { tickets = payload.tickets || []; render(); });
+  }
+  document.getElementById("close-edit").addEventListener("click", closeEditor);
+  document.getElementById("cancel-edit").addEventListener("click", closeEditor);
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !drawer.hidden) closeEditor();
+  });
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var id = document.getElementById("edit-id").value;
+    var body = {
+      title: document.getElementById("edit-title-input").value,
+      summary: document.getElementById("edit-summary-input").value,
+      brief: document.getElementById("edit-brief-input").value
+    };
+    setMessage(editMessage, "Saving…");
+    var submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      var response = await fetch(apiPath("tickets/" + encodeURIComponent(id)), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      var payload = await response.json().catch(function () { return {}; });
+      if (!response.ok || !payload.ok) throw new Error(payload.error || "The ticket could not be updated");
+      await load();
+      closeEditor();
+      setMessage(boardMessage, "Saved " + id + ".");
+    } catch (error) {
+      setMessage(editMessage, String(error.message || error), true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  document.querySelectorAll(".ticket-tab").forEach(function (tab) {
+    tab.addEventListener("click", function () { status = tab.dataset.status; render(); });
+  });
+  load().catch(function (error) { setMessage(boardMessage, String(error.message || error), true); });
+})();
+</script>
+</body>
+</html>

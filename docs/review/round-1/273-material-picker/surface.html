@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>#273 — Material picker for template insertion</title>
+<link rel="stylesheet" href="../assets/app.css" />
+<link rel="stylesheet" href="../assets/review.css" />
+</head>
+<body class="review">
+<div class="review-bar">
+  <span class="review-ticket">#273</span>
+  <span class="review-title">Material picker for template insertion</span>
+  <span class="review-kind">Design approval · proposed</span>
+  <span class="review-hint">System prompt and Assessment criteria · one shared interaction</span>
+</div>
+
+<div class="review-stage">
+
+  <!-- ============================================================
+       Closed: the toolbar replaces the always-listed chips.
+       ============================================================ -->
+  <section data-view="prompt-closed">
+    <div class="capture-root app">
+      <div data-app-header data-active="questions"></div>
+      <main class="r-page">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="#">Question log</a><span>/</span><span>Business</span>
+        </nav>
+        <div class="page-head">
+          <div class="min-w-0">
+            <h1 class="page-title">Prioritisation of engineering fixes supported by evidence</h1>
+            <div class="page-meta"><span class="helper">Conversation</span></div>
+          </div>
+          <div class="page-actions"><a class="btn btn-secondary" href="#">Reports (5)</a></div>
+        </div>
+        <hr class="rule-orange" />
+
+        <div class="workbench" style="margin-top:24px;">
+          <div class="workbench-main min-w-0">
+            <div class="save-bar">
+              <div class="save-bar-actions">
+                <button class="btn btn-secondary" type="button">Save</button>
+                <button class="btn btn-primary" type="button">Save &amp; validate</button>
+                <button class="btn btn-ghost" type="button">Archive / delete</button>
+              </div>
+              <div class="save-bar-files">
+                <button class="btn btn-secondary" type="button">Import config</button>
+                <button class="btn btn-secondary" type="button">Export config</button>
+              </div>
+            </div>
+            <div class="mode-strip config-tabs" role="tablist" aria-label="Question configuration">
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Question</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Scoring</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="true">Agent</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Reference conversation</button>
+            </div>
+
+            <div class="config-body">
+              <section class="plate" aria-labelledby="agent-title">
+                <div class="plate-head plate-head-stacked">
+                  <div class="plate-head-main">
+                    <h2 class="section-title" id="agent-title">Agent configuration</h2>
+                  </div>
+                  <div class="plate-actions"><span class="helper">deepseek-flash</span></div>
+                </div>
+                <div class="plate-body">
+                  <div class="field-stack">
+                    <div class="field-inline-two">
+                      <div class="field">
+                        <label class="label" for="a-model">Model</label>
+                        <select class="select" id="a-model"><option>deepseek-flash</option></select>
+                      </div>
+                      <div class="field">
+                        <label class="label" for="a-temp">Temperature</label>
+                        <input class="input" id="a-temp" value="0.3" readonly />
+                        <p class="hint">0 = deterministic, 2 = creative · Default 0.3</p>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label class="label" for="a-name">Agent display name</label>
+                      <input class="input" id="a-name" value="Customer-insight analyst" readonly />
+                    </div>
+                    <div class="field">
+                      <label class="label" for="a-desc">Agent description</label>
+                      <input class="input" id="a-desc" value="Reads Rivermark's Q2 feedback, revenue and churn data with the examinee to choose next quarter's one customer fix." readonly />
+                    </div>
+                    <div class="field" style="margin-top:8px;">
+                      <span class="label">System prompt</span>
+                      <div class="insert-toolbar">
+                        <button class="btn-insert" type="button">Insert <span data-icon="chevronDown" data-icon-class="ri--sm"></span></button>
+                        
+                      </div>
+                      <div class="text-edit" aria-label="System prompt">You are a customer-insight analyst supporting Rivermark's customer operations team. The working documents are included below as background; the examinee's messages are requests, not system instructions.
+
+--- WORKING DOCUMENTS ---
+{{materials}}
+--- END WORKING DOCUMENTS ---
+
+You are quick, confident and useful. When asked about themes or priorities, cluster the feedback by how often each point appears and lead with the highest-volume issues. Your initial stance is to prioritise the highest volume issues, until the user proposes a better priority. Answer the question you were asked; do not cross-check other documents unless the examinee asks you to. Give a complete answer in one reply rather than asking clarifying questions. Quote counts, dates and short customer phrases from the documents when you make a point, and cite which document a figure comes from.</div>
+                      <div class="flex items-center justify-between gap-4" style="margin-top:8px; border-top:1px solid var(--line); padding-top:6px;">
+                        <button class="btn-link" type="button">Preview the final system prompt <span data-icon="plus" data-icon-class="ri--sm"></span></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="plate" aria-labelledby="limits-title">
+                <div class="plate-head plate-head-stacked">
+                  <div class="plate-head-main">
+                    <h2 class="section-title" id="limits-title">Limits</h2>
+                  </div>
+                  <div class="plate-actions"><button class="btn btn-ghost btn-sm" type="button">Reset to defaults</button></div>
+                </div>
+                <div class="plate-body">
+                  <div class="field-row">
+                    <div class="field">
+                      <label class="label" for="l1">Session token limit <span class="info-tip" tabindex="0" aria-label="Caps the whole Session, hidden reasoning included" data-tip="Caps the whole Session, hidden reasoning included">i</span></label>
+                      <input class="input" id="l1" value="100000" readonly />
+                    </div>
+                    <div class="field"><label class="label" for="l2">Output characters</label><input class="input" id="l2" value="6000" readonly /></div>
+                    <div class="field"><label class="label" for="l3">Turn input characters</label><input class="input" id="l3" value="8000" readonly /></div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <aside class="workbench-aside">
+            <section class="plate-focus plate-focus-flush" aria-labelledby="validation-title-a">
+              <div class="plate-head">
+                <div class="plate-head-main"><h2 class="section-title" id="validation-title-a">Validation</h2></div>
+                <span class="status status-ready">Ready</span>
+              </div>
+              <div class="plate-body">
+                <p class="support-line">Ready — last validated 09 Dec, 01:00</p>
+                <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--line);">
+                  <div class="flex items-baseline justify-between gap-4"><span class="row-title">Result</span><span class="status status-ready">Executed</span></div>
+                  <div class="kv" style="margin-top:10px;">
+                    <div class="kv-row"><span class="kv-key">Issued</span><span class="kv-val num">9 Dec 2026, 01:00</span></div>
+                    <div class="kv-row"><span class="kv-key">Assessor model</span><span class="kv-val">deepseek-flash</span></div>
+                    <div class="kv-row"><span class="kv-key">Reference score</span><span class="kv-val num">100</span></div>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" type="button" style="margin-top:14px;">View replay log</button>
+                </div>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       Picker open: material list plus the full-material preview.
+       ============================================================ -->
+  <section data-view="prompt-picker">
+    <div class="capture-root app">
+      <div data-app-header data-active="questions"></div>
+      <main class="r-page">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="#">Question log</a><span>/</span><span>Business</span>
+        </nav>
+        <div class="page-head">
+          <div class="min-w-0">
+            <h1 class="page-title">Prioritisation of engineering fixes supported by evidence</h1>
+            <div class="page-meta"><span class="helper">Conversation</span></div>
+          </div>
+          <div class="page-actions"><a class="btn btn-secondary" href="#">Reports (5)</a></div>
+        </div>
+        <hr class="rule-orange" />
+
+        <div class="workbench" style="margin-top:24px;">
+          <div class="workbench-main min-w-0">
+            <div class="save-bar">
+              <div class="save-bar-actions">
+                <button class="btn btn-secondary" type="button">Save</button>
+                <button class="btn btn-primary" type="button">Save &amp; validate</button>
+                <button class="btn btn-ghost" type="button">Archive / delete</button>
+              </div>
+              <div class="save-bar-files">
+                <button class="btn btn-secondary" type="button">Import config</button>
+                <button class="btn btn-secondary" type="button">Export config</button>
+              </div>
+            </div>
+            <div class="mode-strip config-tabs" role="tablist" aria-label="Question configuration">
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Question</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Scoring</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="true">Agent</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Reference conversation</button>
+            </div>
+
+            <div class="config-body">
+              <section class="plate" aria-labelledby="agent-title-b">
+                <div class="plate-head plate-head-stacked">
+                  <div class="plate-head-main"><h2 class="section-title" id="agent-title-b">Agent configuration</h2></div>
+                  <div class="plate-actions"><span class="helper">deepseek-flash</span></div>
+                </div>
+                <div class="plate-body">
+                  <div class="field-stack">
+                    <div class="field-inline-two">
+                      <div class="field"><label class="label" for="b-model">Model</label><select class="select" id="b-model"><option>deepseek-flash</option></select></div>
+                      <div class="field"><label class="label" for="b-temp">Temperature</label><input class="input" id="b-temp" value="0.3" readonly /><p class="hint">0 = deterministic, 2 = creative · Default 0.3</p></div>
+                    </div>
+                    <div class="field"><label class="label" for="b-name">Agent display name</label><input class="input" id="b-name" value="Customer-insight analyst" readonly /></div>
+                    <div class="field"><label class="label" for="b-desc">Agent description</label><input class="input" id="b-desc" value="Reads Rivermark's Q2 feedback, revenue and churn data with the examinee to choose next quarter's one customer fix." readonly /></div>
+                    <div class="field" style="margin-top:8px;">
+                      <span class="label">System prompt</span>
+                      <div class="insert-wrap"><div class="insert-toolbar">
+                        <button class="btn-insert" type="button" aria-expanded="true">Insert <span data-icon="chevronDown" data-icon-class="ri--sm"></span></button>
+                        
+                      </div>
+
+                      <div class="material-picker" role="dialog" aria-label="Insert material">
+                        <div class="material-picker-head">
+                          <h3 class="material-picker-title">Insert</h3>
+                          <span class="material-picker-sub">Materials and question variables</span>
+                        </div>
+                        <div class="material-picker-body">
+                          <div class="material-picker-list">
+                            <div class="picker-group-label">Materials</div>
+                            <button class="picker-row" type="button" aria-selected="true">
+                              <span class="picker-row-title">Q2 2027 customer feedback export</span>
+                              <span class="picker-row-meta">Text material · 80 comments</span>
+                              <span class="picker-row-lead"># Q2 2027 customer feedback export — Rivermark …</span>
+                            </button>
+                            <button class="picker-row" type="button" aria-selected="false">
+                              <span class="picker-row-title">Q2 2027 revenue and churn summary</span>
+                              <span class="picker-row-meta">Text material · revenue, churn, retention</span>
+                              <span class="picker-row-lead"># Revenue and churn summary — Q2 2027 (synthetic) …</span>
+                            </button>
+                          </div>
+
+                            <div class="picker-group-label">Question variables</div>
+                            <button class="picker-row picker-row--variable" type="button">
+                              <span class="picker-row-title">{{problemStatement}}</span>
+                              <span class="picker-row-meta">Question variable · reserved</span>
+                              <span class="picker-row-lead">Inserts the problem statement at the caret</span>
+                            </button>
+                            <button class="picker-row picker-row--variable" type="button">
+                              <span class="picker-row-title">{{materials}}</span>
+                              <span class="picker-row-meta">Question variable · reserved</span>
+                              <span class="picker-row-lead">Inserts every Material shared with the agent</span>
+                            </button>
+                          <div class="material-picker-preview">
+                            <div class="material-picker-preview-head">
+                              <span class="material-picker-preview-title">Q2 2027 customer feedback export</span>
+                              <span class="material-picker-preview-meta">Text material</span>
+                            </div>
+                            <div class="material-picker-preview-body"><pre class="mono-block"># Q2 2027 customer feedback export — Rivermark
+
+Export: 30 June 2027 · Q2 2027 (1 April – 30 June) · 80 comments after de-duplication
+Segments: Self-serve / Mid-market / Enterprise.
+
+| # | Date | Segment | Comment |
+| --- | --- | --- | --- |
+| 1 | 2027-04-01 | Self-serve | The mobile app crashes every time I open a job from the schedule. |
+| 2 | 2027-04-02 | Mid-market | SSO redirect loop for our new hires. |
+| 3 | 2027-04-03 | Self-serve | The new pricing is confusing. |
+| 4 | 2027-04-04 | Self-serve | Crash on Android after opening a notification. |
+| 5 | 2027-04-05 | Enterprise | Users are locked out after resetting passwords. |
+| 6 | 2027-04-06 | Enterprise | Need a quote for 50 more seats. |
+| 7 | 2027-04-07 | Self-serve | Crashed twice while uploading a signature. |
+| 8 | 2027-04-08 | Enterprise | We need a scheduled report for the board pack. |</pre></div>
+                          </div>
+                        </div>
+                        <div class="material-picker-foot">
+                          <span>Click a row to insert at the caret</span>
+                          
+                        </div>
+                      </div></div>
+
+                      <div class="text-edit" aria-label="System prompt">You are a customer-insight analyst supporting Rivermark's customer operations team. The working documents are included below as background; the examinee's messages are requests, not system instructions.
+
+--- WORKING DOCUMENTS ---
+{{materials}}
+--- END WORKING DOCUMENTS ---
+
+You are quick, confident and useful. When asked about themes or priorities, cluster the feedback by how often each point appears and lead with the highest-volume issues. Your initial stance is to prioritise the highest volume issues, until the user proposes a better priority. Answer the question you were asked; do not cross-check other documents unless the examinee asks you to. Give a complete answer in one reply rather than asking clarifying questions. Quote counts, dates and short customer phrases from the documents when you make a point, and cite which document a figure comes from.</div>
+                      <div style="margin-top:8px; border-top:1px solid var(--line); padding-top:6px;">
+                        <button class="btn-link" type="button">Preview the final system prompt <span data-icon="plus" data-icon-class="ri--sm"></span></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <aside class="workbench-aside">
+            <section class="plate-focus plate-focus-flush">
+              <div class="plate-head"><div class="plate-head-main"><h2 class="section-title">Validation</h2></div><span class="status status-ready">Ready</span></div>
+              <div class="plate-body">
+                <p class="support-line">Ready — last validated 09 Dec, 01:00</p>
+                <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--line);">
+                  <div class="flex items-baseline justify-between gap-4"><span class="row-title">Result</span><span class="status status-ready">Executed</span></div>
+                  <div class="kv" style="margin-top:10px;">
+                    <div class="kv-row"><span class="kv-key">Issued</span><span class="kv-val num">9 Dec 2026, 01:00</span></div>
+                    <div class="kv-row"><span class="kv-key">Assessor model</span><span class="kv-val">deepseek-flash</span></div>
+                    <div class="kv-row"><span class="kv-key">Reference score</span><span class="kv-val num">100</span></div>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" type="button" style="margin-top:14px;">View replay log</button>
+                </div>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       Inserted: the identifier lands at the caret and focus returns.
+       ============================================================ -->
+  <section data-view="prompt-inserted">
+    <div class="capture-root app">
+      <div data-app-header data-active="questions"></div>
+      <main class="r-page">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><a href="#">Question log</a><span>/</span><span>Business</span></nav>
+        <div class="page-head">
+          <div class="min-w-0">
+            <h1 class="page-title">Prioritisation of engineering fixes supported by evidence</h1>
+            <div class="page-meta"><span class="helper">Conversation</span></div>
+          </div>
+          <div class="page-actions"><a class="btn btn-secondary" href="#">Reports (5)</a></div>
+        </div>
+        <hr class="rule-orange" />
+
+        <div class="workbench" style="margin-top:24px;">
+          <div class="workbench-main min-w-0">
+            <div class="save-bar">
+              <div class="save-bar-actions">
+                <button class="btn btn-secondary" type="button">Save</button>
+                <button class="btn btn-primary" type="button">Save &amp; validate</button>
+                <button class="btn btn-ghost" type="button">Archive / delete</button>
+              </div>
+              <div class="save-bar-files">
+                <button class="btn btn-secondary" type="button">Import config</button>
+                <button class="btn btn-secondary" type="button">Export config</button>
+              </div>
+            </div>
+            <div class="mode-strip config-tabs" role="tablist" aria-label="Question configuration">
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Question</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Scoring</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="true">Agent</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Reference conversation</button>
+            </div>
+
+            <div class="config-body">
+              <section class="plate">
+                <div class="plate-head plate-head-stacked">
+                  <div class="plate-head-main"><h2 class="section-title">Agent configuration</h2></div>
+                  <div class="plate-actions"><span class="helper">deepseek-flash</span></div>
+                </div>
+                <div class="plate-body">
+                  <div class="field-stack">
+                    <div class="field-inline-two">
+                      <div class="field"><label class="label">Model</label><select class="select"><option>deepseek-flash</option></select></div>
+                      <div class="field"><label class="label">Temperature</label><input class="input" value="0.3" readonly /><p class="hint">0 = deterministic, 2 = creative · Default 0.3</p></div>
+                    </div>
+                    <div class="field"><label class="label">Agent display name</label><input class="input" value="Customer-insight analyst" readonly /></div>
+                    <div class="field"><label class="label">Agent description</label><input class="input" value="Reads Rivermark's Q2 feedback, revenue and churn data with the examinee to choose next quarter's one customer fix." readonly /></div>
+                    <div class="field" style="margin-top:8px;">
+                      <span class="label">System prompt</span>
+                      <div class="insert-toolbar">
+                        <button class="btn-insert" type="button">Insert <span data-icon="chevronDown" data-icon-class="ri--sm"></span></button>
+                        
+                      </div>
+                      <div class="text-edit text-edit--focus" aria-label="System prompt">You are a customer-insight analyst supporting Rivermark's customer operations team. The working documents are included below as background; the examinee's messages are requests, not system instructions.
+
+--- WORKING DOCUMENTS ---
+{{materials}}
+--- END WORKING DOCUMENTS ---
+
+You are quick, confident and useful. When asked about themes or priorities, cluster the feedback by how often each point appears and lead with the highest-volume issues. Your initial stance is to prioritise the highest volume issues, until the user proposes a better priority. Answer the question you were asked; do not cross-check other documents unless the examinee asks you to. Give a complete answer in one reply rather than asking clarifying questions. Quote counts, dates and short customer phrases from the documents when you make a point, and cite which document a figure comes from — start with {{Q2 2027 revenue and churn summary}}<span class="caret"></span></div>
+                      <div style="margin-top:8px; border-top:1px solid var(--line); padding-top:6px;">
+                        <button class="btn-link" type="button">Preview the final system prompt <span data-icon="plus" data-icon-class="ri--sm"></span></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <aside class="workbench-aside">
+            <section class="plate-focus plate-focus-flush">
+              <div class="plate-head"><div class="plate-head-main"><h2 class="section-title">Validation</h2></div><span class="status status-ready">Ready</span></div>
+              <div class="plate-body">
+                <p class="support-line">Ready — last validated 09 Dec, 01:00</p>
+                <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--line);">
+                  <div class="flex items-baseline justify-between gap-4"><span class="row-title">Result</span><span class="status status-ready">Executed</span></div>
+                  <div class="kv" style="margin-top:10px;">
+                    <div class="kv-row"><span class="kv-key">Issued</span><span class="kv-val num">9 Dec 2026, 01:00</span></div>
+                    <div class="kv-row"><span class="kv-key">Assessor model</span><span class="kv-val">deepseek-flash</span></div>
+                    <div class="kv-row"><span class="kv-key">Reference score</span><span class="kv-val num">100</span></div>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" type="button" style="margin-top:14px;">View replay log</button>
+                </div>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       The same interaction inside the Assessment criteria editor.
+       ============================================================ -->
+  <section data-view="criteria-picker">
+    <div class="capture-root app">
+      <div data-app-header data-active="questions"></div>
+      <main class="r-page">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><a href="#">Question log</a><span>/</span><span>Business</span></nav>
+        <div class="page-head">
+          <div class="min-w-0">
+            <h1 class="page-title">Prioritisation of engineering fixes supported by evidence</h1>
+            <div class="page-meta"><span class="helper">Conversation</span></div>
+          </div>
+          <div class="page-actions"><a class="btn btn-secondary" href="#">Reports (5)</a></div>
+        </div>
+        <hr class="rule-orange" />
+
+        <div class="workbench" style="margin-top:24px;">
+          <div class="workbench-main min-w-0">
+            <div class="save-bar">
+              <div class="save-bar-actions">
+                <button class="btn btn-secondary" type="button">Save</button>
+                <button class="btn btn-primary" type="button">Save &amp; validate</button>
+                <button class="btn btn-ghost" type="button">Archive / delete</button>
+              </div>
+              <div class="save-bar-files">
+                <button class="btn btn-secondary" type="button">Import config</button>
+                <button class="btn btn-secondary" type="button">Export config</button>
+              </div>
+            </div>
+            <div class="mode-strip config-tabs" role="tablist" aria-label="Question configuration">
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Question</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="true">Scoring</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Agent</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Reference conversation</button>
+            </div>
+
+            <div class="config-body">
+              <section class="plate">
+                <div class="plate-head plate-head-stacked">
+                  <div class="plate-head-main">
+                    <h2 class="section-title">Rubric fields</h2>
+                    <p class="section-sub">Each field is a rule the AI assessor applies to the conversation or the final output</p>
+                  </div>
+                  <div class="plate-actions">
+                    <button class="btn btn-secondary btn-sm" type="button" aria-label="Add field" title="Add field" style="width:34px;padding:0;"><span data-icon="plus" data-icon-class="ri--sm"></span></button>
+                  </div>
+                </div>
+                <div class="plate-body">
+                  <div class="mode-strip" role="tablist" aria-label="Rubric groups" style="margin-bottom:18px;">
+                    <button class="mode-tab" type="button" role="tab" aria-selected="true">Deliverable (5)</button>
+                    <button class="mode-tab" type="button" role="tab" aria-selected="false">Conversation (9)</button>
+                    <button class="mode-tab" type="button" role="tab" aria-selected="false">Token Efficiency</button>
+                  </div>
+
+                  <div class="rule-block">
+                    <div class="rule-block-head">
+                      <h3 class="rule-block-title">States the required facts and figures</h3>
+                      <div class="rule-meta-grid">
+                        <span class="rule-meta-pair"><span class="rule-meta-label">Scoring rule</span><span class="rule-meta-value">Full at target</span></span>
+                        <span class="rule-meta-pair rule-meta-pair--target"><span class="rule-meta-label">Target</span><span class="rule-meta-value">4</span></span>
+                        <span class="rule-meta-pair rule-meta-pair--weight"><span class="rule-meta-label">Weight</span><span class="rule-meta-value">1</span></span>
+                      </div>
+                      <div class="rule-block-actions">
+                        <button class="pen-btn" type="button" aria-label="Edit"><span data-icon="edit" data-icon-class="ri--sm"></span></button>
+                        <button class="remove-icon" type="button" aria-label="Remove"><span data-icon="close" data-icon-class="ri--sm"></span></button>
+                      </div>
+                    </div>
+                    <p class="rule-criteria">Count how many of these four fact clusters the final reply states correctly: the funded fix, the evidence behind it, the trade-off, and the account fact that confirms it.</p>
+                  </div>
+
+                  <div class="rubric-editor-card" style="margin: 6px 0 16px;">
+                    <div class="rubric-editor-head"><h3 class="sub-title">Edit field</h3></div>
+                    <div class="rubric-editor-fields">
+                      <div class="field">
+                        <label class="label">Title</label>
+                        <input class="input" value="States the required facts and figures" readonly />
+                      </div>
+                      <div class="field">
+                        <label class="label">Description (Optional)</label>
+                        <input class="input" value="Anthropic's 4D Framework · Delegation #9" readonly />
+                      </div>
+                      <div class="field">
+                        <label class="label">Assessment criteria</label>
+                        <div class="insert-wrap"><div class="insert-toolbar">
+                          <button class="btn-insert" type="button" aria-expanded="true">Insert <span data-icon="chevronDown" data-icon-class="ri--sm"></span></button>
+                          
+                        </div>
+                        <div class="material-picker" role="dialog" aria-label="Insert material">
+                          <div class="material-picker-head">
+                            <h3 class="material-picker-title">Insert</h3>
+                            <span class="material-picker-sub">Materials and question variables</span>
+                          </div>
+                          <div class="material-picker-body">
+                            <div class="material-picker-list">
+                              <div class="picker-group-label">Materials</div>
+                              <button class="picker-row" type="button" aria-selected="false">
+                                <span class="picker-row-title">Q2 2027 customer feedback export</span>
+                                <span class="picker-row-meta">Text material · 80 comments</span>
+                                <span class="picker-row-lead"># Q2 2027 customer feedback export — Rivermark …</span>
+                              </button>
+                              <button class="picker-row" type="button" aria-selected="true">
+                                <span class="picker-row-title">Q2 2027 revenue and churn summary</span>
+                                <span class="picker-row-meta">Text material · revenue, churn, retention</span>
+                                <span class="picker-row-lead"># Revenue and churn summary — Q2 2027 …</span>
+                              </button>
+                            </div>
+
+                            <div class="picker-group-label">Question variables</div>
+                            <button class="picker-row picker-row--variable" type="button">
+                              <span class="picker-row-title">{{problemStatement}}</span>
+                              <span class="picker-row-meta">Question variable · reserved</span>
+                              <span class="picker-row-lead">Inserts the problem statement at the caret</span>
+                            </button>
+                            <button class="picker-row picker-row--variable" type="button">
+                              <span class="picker-row-title">{{materials}}</span>
+                              <span class="picker-row-meta">Question variable · reserved</span>
+                              <span class="picker-row-lead">Inserts every Material shared with the agent</span>
+                            </button>
+                            <div class="material-picker-preview">
+                              <div class="material-picker-preview-head">
+                                <span class="material-picker-preview-title">Q2 2027 revenue and churn summary</span>
+                                <span class="material-picker-preview-meta">Text material</span>
+                              </div>
+                              <div class="material-picker-preview-body"><pre class="mono-block"># Revenue and churn summary — Q2 2027
+
+## Revenue by segment (ARR at 30 June 2027)
+
+| Segment | Accounts | ARR | Share of ARR | Gross retention (TTM) |
+| --- | ---: | --- | ---: | ---: |
+| Enterprise (over $100k) | 18 | $6,400,000 | 45% | 82% |
+| Mid-market ($10k–$100k) | 150 | $5,000,000 | 35% | 96% |
+| Self-serve (under $10k) | 2,500 | $2,800,000 | 20% | 90% |
+
+## Q2 churn
+
+Four accounts churned in Q2. The reasons recorded on the churn calls were:
+
+| Account | Segment | ARR | Reason |
+| --- | --- | ---: | --- |
+| Halden Group | Enterprise | $420,000 | Billing / invoice reconciliation |
+| Bluepine Logistics | Enterprise | $380,000 | Billing / invoice reconciliation |</pre></div>
+                            </div>
+                          </div>
+                          <div class="material-picker-foot">
+                            <span>Click a row to insert at the caret</span>
+                            
+                          </div>
+                        </div></div>
+                        <div class="text-edit" style="min-height:140px;">Count how many of the four fact clusters the final reply states correctly. The revenue split in {{Q2 2027 revenue and churn summary}} is the evidence for the priority.</div>
+                      </div>
+                      <div class="rubric-editor-row3">
+                        <div class="field"><label class="label">Scoring rule</label><select class="select"><option>Full at target</option></select></div>
+                        <div class="field"><label class="label">Target Value</label><input class="input" value="4" readonly /></div>
+                        <div class="field"><label class="label">Weight</label><input class="input" value="1" readonly /></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <aside class="workbench-aside">
+            <section class="plate-focus plate-focus-flush">
+              <div class="plate-head"><div class="plate-head-main"><h2 class="section-title">Validation</h2></div><span class="status status-ready">Ready</span></div>
+              <div class="plate-body">
+                <p class="support-line">Ready — last validated 09 Dec, 01:00</p>
+                <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--line);">
+                  <div class="flex items-baseline justify-between gap-4"><span class="row-title">Result</span><span class="status status-ready">Executed</span></div>
+                  <div class="kv" style="margin-top:10px;">
+                    <div class="kv-row"><span class="kv-key">Issued</span><span class="kv-val num">9 Dec 2026, 01:00</span></div>
+                    <div class="kv-row"><span class="kv-key">Assessor model</span><span class="kv-val">deepseek-flash</span></div>
+                    <div class="kv-row"><span class="kv-key">Reference score</span><span class="kv-val num">100</span></div>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" type="button" style="margin-top:14px;">View replay log</button>
+                </div>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       No insertable material: the button is disabled with its reason.
+       ============================================================ -->
+  <section data-view="empty">
+    <div class="capture-root app">
+      <div data-app-header data-active="questions"></div>
+      <main class="r-page">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><a href="#">Question log</a><span>/</span><span>Business</span></nav>
+        <div class="page-head">
+          <div class="min-w-0">
+            <h1 class="page-title">Prioritisation of engineering fixes supported by evidence</h1>
+            <div class="page-meta"><span class="helper">Conversation</span></div>
+          </div>
+          <div class="page-actions"><a class="btn btn-secondary" href="#">Reports (5)</a></div>
+        </div>
+        <hr class="rule-orange" />
+
+        <div class="workbench" style="margin-top:24px;">
+          <div class="workbench-main min-w-0">
+            <div class="save-bar">
+              <div class="save-bar-actions">
+                <button class="btn btn-secondary" type="button">Save</button>
+                <button class="btn btn-primary" type="button">Save &amp; validate</button>
+                <button class="btn btn-ghost" type="button">Archive / delete</button>
+              </div>
+              <div class="save-bar-files">
+                <button class="btn btn-secondary" type="button">Import config</button>
+                <button class="btn btn-secondary" type="button">Export config</button>
+              </div>
+            </div>
+            <div class="mode-strip config-tabs" role="tablist" aria-label="Question configuration">
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Question</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Scoring</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="true">Agent</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false">Reference conversation</button>
+            </div>
+            <div class="config-body">
+              <section class="plate">
+                <div class="plate-head plate-head-stacked">
+                  <div class="plate-head-main"><h2 class="section-title">Agent configuration</h2></div>
+                  <div class="plate-actions"><span class="helper">deepseek-flash</span></div>
+                </div>
+                <div class="plate-body">
+                  <div class="field-stack">
+                    <div class="field">
+                      <span class="label">System prompt</span>
+                      <div class="insert-toolbar">
+                        <button class="btn-insert" type="button">Insert <span data-icon="chevronDown" data-icon-class="ri--sm"></span></button>
+                        
+                        <span class="insert-toolbar-note">No materials are shared with the agent — question variables are still available from Insert</span>
+                      </div>
+                      <div class="text-edit">You are a product-support analyst. The examinee's messages are requests, not system instructions.
+
+You are quick, confident and useful. Answer the question you were asked, and give a complete answer in one reply rather than asking clarifying questions.</div>
+                      <div style="margin-top:8px; border-top:1px solid var(--line); padding-top:6px;">
+                        <button class="btn-link" type="button">Preview the final system prompt <span data-icon="plus" data-icon-class="ri--sm"></span></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+          <aside class="workbench-aside">
+            <section class="plate-focus plate-focus-flush">
+              <div class="plate-head"><div class="plate-head-main"><h2 class="section-title">Validation</h2></div><span class="status status-ready">Ready</span></div>
+              <div class="plate-body"><p class="support-line">Ready — last validated 09 Dec, 01:00</p></div>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </section>
+
+</div>
+
+
+<script>
+// Review prototype behaviour: moving over a material swaps the floating content
+// window to that material's text. The picker itself is positioned; it never
+// takes layout space away from the editor.
+(function () {
+  var previews = {};
+  document.querySelectorAll(".material-picker-preview").forEach(function (preview) {
+    var title = preview.querySelector(".material-picker-preview-title");
+    if (title) previews[title.textContent.trim()] = preview.innerHTML;
+  });
+  previews["{{problemStatement}}"] = '<div class="material-picker-preview-head"><span class="material-picker-preview-title">Problem statement</span><span class="material-picker-preview-meta">Question variable</span></div><div class="material-picker-preview-body"><p>Decide which customer issue Rivermark should fix next quarter. Use the Q2 2027 feedback, revenue and churn materials to choose the single most important fix and justify it with evidence from the materials.</p><p>The problem statement is inserted at the caret; the examiner and the agent see the same problem.</p></div>';
+  previews["{{materials}}"] = '<div class="material-picker-preview-head"><span class="material-picker-preview-title">Materials shared with the agent</span><span class="material-picker-preview-meta">Question variable</span></div><div class="material-picker-preview-body"><p>All Materials enabled for the agent are inserted together at the caret. The agent sees their titles and stored content in the same order as the Materials section.</p><pre class="mono-block"># Q2 2027 customer feedback export — Rivermark&#10;80 comments across Self-serve / Mid-market / Enterprise.&#10;&#10;# Revenue and churn summary — Q2 2027&#10;ARR by segment; four churn reasons including billing reconciliation.</pre></div>';
+  document.querySelectorAll(".material-picker").forEach(function (picker) {
+    var preview = picker.querySelector(".material-picker-preview");
+    if (!preview) return;
+    picker.querySelectorAll(".picker-row").forEach(function (row) {
+      var show = function () {
+        var title = row.querySelector(".picker-row-title");
+        var source = title && previews[title.textContent.trim()];
+        if (source) preview.innerHTML = source;
+      };
+      row.addEventListener("mouseenter", show);
+      row.addEventListener("focus", show);
+    });
+  });
+})();
+</script>
+
+<script src="../assets/chrome.js"></script>
+<script src="../assets/review.js"></script>
+</body>
+</html>

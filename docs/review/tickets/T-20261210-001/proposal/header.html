@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261210-001 — Site header: full-bleed, left-aligned</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<style>
+  /* ==========================================================================
+     T-20261210-001 proposal — review chrome + the three full-bleed header
+     directions. Everything below the review bar is the captured product shell;
+     only the header row and the review bar are styled here.
+     ========================================================================== */
+  :root { --review-bar-h: 56px; }
+
+  html, body { margin: 0; min-height: 100%; background: var(--white); }
+  body { font-family: var(--sans); }
+  body.chrome-off { --review-bar-h: 0px; }
+  body.chrome-off #review-bar { display: none; }
+
+  /* ---------------------------------------------------------- review bar */
+  #review-bar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 100;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+    height: var(--review-bar-h);
+    box-sizing: border-box;
+    padding: 0 16px;
+    background: #101214;
+    color: #ffffff;
+    font-family: var(--sans);
+    font-size: 12.5px;
+    line-height: 1;
+    overflow-x: auto;
+  }
+  #review-bar .rb-ticket { flex: none; font-weight: 700; color: var(--orange); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+  #review-bar .rb-title { flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; font-family: var(--serif); font-size: 14px; line-height: 1.2; white-space: nowrap; }
+  #review-bar .rb-sep { flex: none; width: 1px; height: 22px; background: rgba(255,255,255,.22); }
+  #review-bar .rb-label { flex: none; color: rgba(255,255,255,.55); font-size: 11px; font-weight: 700; }
+  #review-bar .rb-rationale { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(255,255,255,.72); font-size: 11.5px; }
+  #review-bar .rb-hide { flex: none; color: #ffffff; font-size: 11.5px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+
+  .rb-seg { display: inline-flex; flex: none; border: 1px solid rgba(255,255,255,.28); }
+  .rb-seg button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 11px;
+    border: 0;
+    border-right: 1px solid rgba(255,255,255,.22);
+    background: transparent;
+    color: #ffffff;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .rb-seg button:last-child { border-right: 0; }
+  .rb-seg button:hover { background: rgba(255,255,255,.08); }
+  .rb-seg button[aria-pressed="true"] { background: var(--orange); color: #000000; }
+  .rb-reco { display: inline-block; padding: 2px 5px; border: 1px solid currentColor; font-size: 9px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+  .rb-seg button[aria-pressed="true"] .rb-reco { border-color: #000000; }
+
+  .rb-select {
+    flex: none;
+    height: 30px;
+    padding: 0 26px 0 9px;
+    border: 1px solid rgba(255,255,255,.28);
+    border-radius: 0;
+    background-color: transparent;
+    color: #ffffff;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, #ffffff 50%), linear-gradient(135deg, #ffffff 50%, transparent 50%);
+    background-position: calc(100% - 13px) 13px, calc(100% - 9px) 13px;
+    background-size: 4px 4px, 4px 4px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+  .rb-select option { color: #101214; background: #ffffff; }
+
+  .rb-btn {
+    flex: none;
+    height: 30px;
+    padding: 0 11px;
+    border: 1px solid rgba(255,255,255,.28);
+    background: transparent;
+    color: #ffffff;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .rb-btn:hover { border-color: #ffffff; }
+  .rb-btn[aria-pressed="true"] { background: #ffffff; color: #101214; border-color: #ffffff; }
+
+  /* --------------------------------------------------------- review stage */
+  .review-stage { padding-top: var(--review-bar-h); }
+  .ctx { display: none; }
+  body[data-context="admin"] #ctx-admin,
+  body[data-context="employee"] #ctx-employee,
+  body[data-context="login"] #ctx-login { display: block; }
+
+  /* --------------------------------------------------- grid guide overlay */
+  .grid-guide { display: none; position: fixed; top: var(--review-bar-h); bottom: 0; width: 0; z-index: 90; pointer-events: none; }
+  .grid-guide::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: repeating-linear-gradient(to bottom, var(--orange) 0 6px, transparent 6px 12px); opacity: .85; }
+  .grid-guide .grid-guide-label {
+    position: absolute; bottom: 12px; left: 4px;
+    padding: 3px 6px;
+    background: #101214; color: var(--orange);
+    font-family: var(--sans); font-size: 9.5px; font-weight: 700; letter-spacing: .02em;
+    white-space: nowrap;
+  }
+  .grid-guide-left { left: max(0px, calc(50% - 640px)); }
+  .grid-guide-right { left: min(calc(100% - 1px), calc(50% + 640px)); }
+  body[data-grid="on"] .grid-guide { display: block; }
+  @media (max-width: 1279px) { .grid-guide { display: none !important; } }
+
+  /* ==========================================================================
+     The product header, full-bleed and left-aligned.
+     The captured page keeps `.site-header-inner { max-width: 1280px; margin:
+     0 auto }`; every direction removes that constraint and keeps the shipped
+     bar height, gutters, lockup, nav typography and active underline.
+     ========================================================================== */
+  .site-header { position: relative; }
+  .site-header-inner {
+    max-width: none;
+    margin: 0;
+    padding: 0 var(--pad);
+    min-height: var(--header-h);
+    display: flex;
+    align-items: center;
+    gap: 40px;
+    position: relative;
+  }
+  .site-header-inner .brand { flex: none; }
+  .site-header-inner .header-utils { margin-left: auto; }
+
+  /* A · Left cluster (recommended) — the base flex row. */
+
+  /* B · Spread — the primary navigation is centred in the viewport. */
+  body[data-direction="B"] .site-header-inner > .nav {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    height: var(--header-h);
+    transform: translateX(-50%);
+    margin: 0;
+  }
+
+  /* C · Rail-aligned — the brand owns a 336px rail column after the gutter. */
+  body[data-direction="C"] .site-header-inner {
+    display: grid;
+    grid-template-columns: calc(var(--pad) + 336px) 1fr auto;
+    gap: 0;
+    padding: 0;
+  }
+  body[data-direction="C"] .site-header-inner > .brand {
+    height: var(--header-h);
+    padding: 0 var(--pad);
+    border-right: 1px solid var(--line-strong);
+    box-sizing: border-box;
+  }
+  body[data-direction="C"] .site-header-inner > .nav { padding-left: 24px; }
+  body[data-direction="C"] .site-header-inner > .header-utils { padding-right: var(--pad); }
+
+  @media (max-width: 1099px) {
+    body[data-direction="B"] .site-header-inner > .nav { position: static; transform: none; height: auto; }
+  }
+
+  /* Keep the shipped narrow-screen wrap; the directions converge there. */
+  @media (max-width: 1023px) {
+    .site-header-inner { flex-wrap: wrap; gap: 0 24px; padding: 10px 28px 0; }
+    .site-header-inner > .nav { order: 3; width: 100%; height: 44px; gap: 24px; overflow-x: auto; }
+    .site-header-inner > .nav.nav { position: static; transform: none; padding-left: 0; }
+    .site-header-inner > .header-utils { margin-left: auto; gap: 14px; padding-right: 0; }
+    body[data-direction="C"] .site-header-inner { display: flex; padding: 10px 28px 0; }
+    body[data-direction="C"] .site-header-inner > .brand { height: auto; min-height: 52px; width: auto; padding: 0; border-right: 0; }
+  }
+  @media (max-width: 639px) {
+    .site-header-inner { padding: 10px 20px 0; gap: 0 16px; }
+    body[data-direction="C"] .site-header-inner { padding: 10px 20px 0; }
+  }
+
+  /* Ticket-viewer preview: the board embeds this page in a ~800px iframe, which is
+     below the shipped 1023px wrap breakpoint. In the frame the page is scaled to a
+     desktop width, so keep the desktop header instead of the narrow-screen wrap;
+     opening the screen directly still shows the real responsive behaviour. */
+  
+  
+
+  /* The review-only guide needs the product shell to reach the viewport edges. */
+  .review-stage .shell { min-height: calc(100vh - var(--review-bar-h)); }
+</style>
+</head>
+<body data-context="admin" data-direction="A" data-grid="off">
+<div id="review-bar">
+  <span class="rb-ticket">T-20261210-001</span>
+  <span class="rb-title">Site header (full-bleed)</span>
+  <span class="rb-sep" aria-hidden="true"></span>
+  <div class="rb-seg" role="group" aria-label="Header direction">
+    <button type="button" data-direction="A" aria-pressed="true">A · Left cluster <span class="rb-reco">Recommended</span></button>
+    <button type="button" data-direction="B" aria-pressed="false">B · Spread</button>
+    <button type="button" data-direction="C" aria-pressed="false">C · Rail-aligned</button>
+  </div>
+  <span class="rb-sep" aria-hidden="true"></span>
+  <select id="rb-context" class="rb-select" aria-label="Page context">
+    <option value="admin" selected>Admin dashboard</option>
+    <option value="employee">Employee home</option>
+    <option value="login">Signed out</option>
+  </select>
+  <button type="button" id="rb-grid" class="rb-btn" aria-pressed="false" aria-label="Show 1280 content grid">Show 1280 grid</button>
+  <span class="rb-rationale" id="rb-rationale">Bar edge-to-edge, brand and nav one left cluster, utilities flush right; page content stays on the 1280px container.</span>
+  <a href="#" class="rb-hide" id="rb-hide">Hide chrome</a>
+</div>
+
+<div class="review-stage">
+  <div class="grid-guide grid-guide-left" aria-hidden="true"><span class="grid-guide-label">1280 content edge</span></div>
+  <div class="grid-guide grid-guide-right" aria-hidden="true"></div>
+
+  <section class="ctx" id="ctx-admin" aria-label="Admin dashboard context">
+    <div class="shell">
+      <header class="site-header"><div class="site-header-inner"><a class="brand" href="/admin/dashboard"><svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="brand-logo"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg><span class="brand-divider" aria-hidden="true"></span><span class="brand-word">AI Skill Scanner</span></a><nav class="nav" aria-label="Primary"><a aria-current="page" class="nav-link" href="/admin/dashboard">Dashboard</a><a class="nav-link" href="/admin/questions">Question log</a><a class="nav-link" href="/admin/people">Manage Accounts</a></nav><div class="header-utils"><div class="menu-wrap"><button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M4 7h10"></path><path d="M18 7h2"></path><path d="M4 17h4"></path><path d="M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span>Settings</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M6 9l6 6 6-6"></path></svg></button></div><button type="button" class="avatar" aria-label="Account menu" aria-expanded="false">PA</button></div></div></header>
+      <main class="wrap"><div><div class="page-head"><div class="min-w-0"><h1 class="page-title">Dashboard</h1></div><div class="page-actions"><a class="btn btn-primary" href="/admin/questions/new">New question</a><a class="btn btn-secondary" href="/admin/questions">Question log</a></div></div><hr class="rule-orange"><section aria-labelledby="ledger-title"><h2 id="ledger-title" class="sr-only">Weighted total by Function</h2><div class="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 pt-7 pb-3.5"><p class="helper">Average Weighted Total out of 100 · sorted highest first</p><p class="helper">n = <!-- -->69<!-- --> scored Attempts</p></div><div class="table-wrap"><table class="data min-w-full"><caption class="sr-only">Weighted total, Attempts, employees assessed and Questions ready, by Function, with all-functions totals</caption><thead><tr><th scope="col">Function</th><th scope="col" class="right">Average</th><th scope="col" class="right">Attempts</th><th scope="col" class="right hidden sm:table-cell">Assessed</th><th scope="col" class="right hidden sm:table-cell">Questions ready</th></tr></thead><tbody><tr><td><span class="row-title inline-flex items-center gap-2.5"><span class="swatch" style="background-color:var(--series-1)"></span>Business</span></td><td class="right"><span class="inline-flex items-center justify-end gap-3.5"><span class="relative hidden h-1.5 w-[88px] bg-track sm:inline-block"><span class="absolute inset-y-0 left-0" style="width:84.3%;background-color:var(--series-1)"></span></span><span class="num row-title inline-block min-w-[46px] text-right">84.3</span></span></td><td class="num right">50</td><td class="num right hidden sm:table-cell">45<!-- --> of <!-- -->46</td><td class="num right hidden sm:table-cell">2 of 2</td></tr><tr><td><span class="row-title inline-flex items-center gap-2.5"><span class="swatch" style="background-color:var(--series-2)"></span>IT</span></td><td class="right"><span class="inline-flex items-center justify-end gap-3.5"><span class="relative hidden h-1.5 w-[88px] bg-track sm:inline-block"><span class="absolute inset-y-0 left-0" style="width:47.4%;background-color:var(--series-2)"></span></span><span class="num row-title inline-block min-w-[46px] text-right">47.4</span></span></td><td class="num right">19</td><td class="num right hidden sm:table-cell">19<!-- --> of <!-- -->20</td><td class="num right hidden sm:table-cell">1 of 1</td></tr></tbody><tfoot><tr><td>All functions</td><td class="num right">74.1</td><td class="num right">69</td><td class="num right hidden sm:table-cell">64<!-- --> of <!-- -->66</td><td class="num right hidden sm:table-cell">3<!-- --> of <!-- -->3</td></tr></tfoot></table></div></section></div><!--$--><!--/$--></main>
+    </div>
+  </section>
+
+  <section class="ctx" id="ctx-employee" aria-label="Employee home context">
+    <div class="shell">
+      <header class="site-header"><div class="site-header-inner"><a class="brand" href="/employee"><svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="brand-logo"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg><span class="brand-divider" aria-hidden="true"></span><span class="brand-word">AI Skill Scanner</span></a><div class="header-utils"><button type="button" class="avatar" aria-label="Account menu" aria-expanded="false">PA</button></div></div></header>
+      <main class="wrap"><div class="page-head"><div class="min-w-0"><h1 class="page-title">Welcome, Amara Okafor</h1><p class="page-lede">These are the validated Questions for your Function. Start one when you are ready, or resume a Session you already have open; your finished Attempts are listed read-only below</p><div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 helper"><span class="helper">PwC Hong Kong</span><span class="helper">2<!-- --> ready · <!-- -->Business</span></div></div></div><hr class="rule-orange"><section class="plate mt-6 scroll-mt-24" aria-labelledby="ready-title" id="ready"><div class="plate-head"><div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2"><div><h2 class="section-title">Ready Questions</h2><p class="section-sub">Only Questions that pass their readiness gate are takeable. Attempt counts are finished Attempts; abandoned starts do not count. An open Session stays resumable even if its Question is being revalidated</p></div></div><div class="flex flex-wrap items-center gap-2"><span class="helper">2<!-- --> available</span><span class="helper">2<!-- --> attempts left</span></div></div><div class="table-wrap hidden md:block"><table class="data-table min-w-[860px]"><thead><tr><th>Assessment</th><th class="hidden lg:table-cell">Type</th><th>Attempts</th><th class="hidden sm:table-cell">Final score</th><th class="text-right">Action</th></tr></thead><tbody><tr><td><span class="row-title">Vendor invoice discrepancy audit</span><span class="mt-1 flex flex-wrap items-center gap-2"><span class="micro faint">finance-vendor-invoice-audit</span></span></td><td class="hidden lg:table-cell"><span class="helper">Single prompt</span></td><td class="whitespace-nowrap"><span class="num font-medium text-ink">0 of 1</span><span class="helper faint">1 remaining</span></td><td class="hidden whitespace-nowrap sm:table-cell"><span class="helper faint">—</span></td><td class="text-right"><a class="btn btn-primary btn-sm" href="/employee/questions/finance-vendor-invoice-audit">Start</a></td></tr><tr><td><span class="row-title">Prioritisation of engineering fixes supported by evidence</span><span class="mt-1 flex flex-wrap items-center gap-2"><span class="micro faint">operations-fix-prioritisation-evidence</span></span></td><td class="hidden lg:table-cell"><span class="helper">Conversation</span></td><td class="whitespace-nowrap"><span class="num font-medium text-ink">0 of 1</span><span class="helper faint">1 remaining</span></td><td class="hidden whitespace-nowrap sm:table-cell"><span class="helper faint">—</span></td><td class="text-right"><a class="btn btn-primary btn-sm" href="/employee/questions/operations-fix-prioritisation-evidence">Start</a></td></tr></tbody></table></div><div class="divide-y divide-rule md:hidden"><div class="px-4 py-3"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><div class="row-title">Vendor invoice discrepancy audit</div><div class="mt-1 flex flex-wrap items-center gap-2"><span class="helper">Single prompt</span></div></div><a class="btn btn-primary btn-sm" href="/employee/questions/finance-vendor-invoice-audit">Start</a></div><div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 helper faint"><span>0 of 1 attempts</span><span>1 remaining</span></div></div><div class="px-4 py-3"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><div class="row-title">Prioritisation of engineering fixes supported by evidence</div><div class="mt-1 flex flex-wrap items-center gap-2"><span class="helper">Conversation</span></div></div><a class="btn btn-primary btn-sm" href="/employee/questions/operations-fix-prioritisation-evidence">Start</a></div><div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 helper faint"><span>0 of 1 attempts</span><span>1 remaining</span></div></div></div><div class="plate-foot"><p class="helper">Your admin sets each Question's Attempt Policy. Only a finished Attempt counts against it; a Session abandoned before its first Turn does not</p></div></section><div class="mt-6 grid gap-6 xl:grid-cols-12"><section class="plate min-w-0 xl:col-span-8" aria-labelledby="history-title" id="history"><div class="plate-head"><div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2"><div><h2 class="section-title">Your Attempts</h2><p class="section-sub">Every finished Attempt, read-only. An instrumented Conversation is scored asynchronously behind the Not calibrated label; a Conversation with no instrument reads No score rather than being given a fabricated score</p></div></div><span class="helper">0<!-- --> recorded</span></div><div class="table-wrap"><table class="data-table min-w-[720px]"><thead><tr><th>Question</th><th class="hidden sm:table-cell">Type</th><th class="hidden sm:table-cell">Outcome</th><th>Finished</th><th class="text-right">Report</th></tr></thead><tbody><tr><td colspan="5" class="text-muted">No finished Attempts yet. Finish a Question and its record appears here</td></tr></tbody></table></div><div class="plate-foot"><p class="helper">Read-only. You see only your own reports; Preview Sessions are admin-only and never Attempts</p></div></section><aside class="min-w-0 xl:col-span-4"><section class="panel"><div class="plate-head"><div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2"><div><h2 class="section-title">How a Session works</h2><p class="section-sub">What the engine guarantees while you work</p></div></div></div><div class="plate-body space-y-3 body-copy muted"><p><span class="font-medium text-graphite">One Session at a time.</span> Only one live Session per Question is allowed, and it survives a refresh, a dropped connection or a deployment — open this page again and the Session resumes from its last recorded event</p><p><span class="font-medium text-graphite">Time limits are real.</span> A Session that runs out of time with no Turns is abandoned and uses no Attempt. One that already has Turns is finished as an Attempt so your work is assessed rather than discarded</p><p><span class="font-medium text-graphite">Caps are explained.</span> If a Turn, token, file-size or rate limit is hit, the Session says what happened and what to do instead of failing silently</p><p><span class="font-medium text-graphite">Conversations are assessed behind a label.</span> An instrumented Conversation is judged asynchronously and scored with its field evidence attached; the label says the instrument is not calibrated yet. A Conversation with no instrument reads<!-- --> <!-- -->No score</p></div><div class="plate-foot"><span class="helper faint">Session reports are frozen at finish</span></div></section></aside></div></main><footer class="footer"><div class="footer-inner"><span>Employee view · Ready Questions for your Function</span><span>Preview Sessions are stored but never become Attempts</span></div></footer>
+    </div>
+  </section>
+
+  <section class="ctx" id="ctx-login" aria-label="Signed-out context">
+    <div class="shell">
+      <header class="site-header"><div class="site-header-inner"><a class="brand" href="/"><svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="brand-logo"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg><span class="brand-divider" aria-hidden="true"></span><span class="brand-word">AI Skill Scanner</span></a></div></header>
+      <main class="flex flex-1 items-start justify-center px-6 py-16 sm:py-24"><section class="w-full max-w-[420px]" aria-labelledby="login-heading"><h1 id="login-heading" class="page-title">Sign in</h1><p class="page-lede">Measured assessment of employee AI-prompting fluency. Accounts are created by your admin</p><hr class="rule-orange mt-7"><div class="mt-8"><form class="space-y-5" action="" enctype="multipart/form-data" method="POST"><input type="hidden" name="$ACTION_ID_408aea630516320c48684497b6655b1a86cf31b0fb"><label class="field"><span class="label">Email</span><input class="input" type="email" autocomplete="username" required="" autofocus="" name="email"></label><label class="field"><span class="label">Password</span><input class="input" type="password" autocomplete="current-password" required="" name="password"></label><button type="submit" class="btn btn-primary w-full">Sign in</button></form><p class="hint mt-5">Your admin sends a one-time invite link. There is no self sign-up and no email is sent by the platform</p></div></section></main>
+    </div>
+  </section>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const RATIONALE = {
+    A: 'Bar edge-to-edge; brand + nav left; utilities right.',
+    B: 'Bar edge-to-edge; nav centred; utilities right.',
+    C: 'Bar edge-to-edge; 336px brand rail; nav after hairline.',
+  };
+  const CONTEXTS = { admin: 'Admin dashboard', employee: 'Employee home', login: 'Signed out' };
+  let state = {
+    direction: (params.get('direction') || 'A').toUpperCase(),
+    context: params.get('context') || 'admin',
+    grid: params.get('grid') === '1' ? 'on' : 'off',
+    chrome: params.get('chrome') === '0' ? 'off' : 'on',
+  };
+  if (!['A','B','C'].includes(state.direction)) state.direction = 'A';
+  if (!CONTEXTS[state.context]) state.context = 'admin';
+
+  const segButtons = Array.prototype.slice.call(document.querySelectorAll('.rb-seg [data-direction]'));
+  const contextSelect = document.getElementById('rb-context');
+  const gridButton = document.getElementById('rb-grid');
+  const hideLink = document.getElementById('rb-hide');
+
+  function syncUrl() {
+    const next = new URLSearchParams(location.search);
+    next.set('context', state.context);
+    next.set('direction', state.direction);
+    if (state.grid === 'on') next.set('grid', '1'); else next.delete('grid');
+    if (state.chrome === 'off') next.set('chrome', '0'); else next.delete('chrome');
+    try { history.replaceState(null, '', '?' + next.toString()); } catch (error) {}
+  }
+  function apply() {
+    document.body.dataset.context = state.context;
+    document.body.dataset.direction = state.direction;
+    document.body.dataset.grid = state.grid;
+    document.body.classList.toggle('chrome-off', state.chrome === 'off');
+    segButtons.forEach(function (button) {
+      const active = button.dataset.direction === state.direction;
+      button.setAttribute('aria-pressed', String(active));
+      button.tabIndex = active ? 0 : -1;
+    });
+    contextSelect.value = state.context;
+    gridButton.setAttribute('aria-pressed', String(state.grid === 'on'));
+    gridButton.textContent = state.grid === 'on' ? 'Hide 1280 grid' : 'Show 1280 grid';
+    document.getElementById('rb-rationale').textContent = RATIONALE[state.direction];
+    document.title = 'T-20261210-001 — ' + state.direction + ' · ' + CONTEXTS[state.context];
+    syncUrl();
+  }
+  segButtons.forEach(function (button) {
+    button.addEventListener('click', function () { state.direction = button.dataset.direction; apply(); });
+    button.addEventListener('keydown', function (event) {
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+      event.preventDefault();
+      const order = ['A','B','C'];
+      const at = order.indexOf(state.direction);
+      const next = order[(at + (event.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
+      state.direction = next; apply(); document.querySelector('.rb-seg [data-direction="' + next + '"]').focus();
+    });
+  });
+  contextSelect.addEventListener('change', function () { state.context = contextSelect.value; apply(); });
+  gridButton.addEventListener('click', function () { state.grid = state.grid === 'on' ? 'off' : 'on'; apply(); });
+  hideLink.addEventListener('click', function (event) { event.preventDefault(); state.chrome = 'off'; apply(); });
+  apply();
+</script>
+
+</body>
+</html>

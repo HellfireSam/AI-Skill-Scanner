@@ -1,0 +1,2902 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-R1-273 — Question configuration: materials, guardrails and system prompts</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* =====================================================================
+     T-R1-273 proposal-local styles.
+     The product chrome and the picker come from captured.css + kit.css.
+     This block only adds (1) the field-with-Insert toolbar that carries the
+     control on all four fields and (2) the capped, scrollable content
+     preview that round-1 truncated. Nothing here is iframe-specific.
+     ===================================================================== */
+
+  /* --- the refined-scope annotation under the page head --------------- */
+  .t273-config-note {
+    margin: 10px 0 0;
+    max-width: 96ch;
+    font-size: 12px;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+  .t273-config-note b { color: var(--ink); }
+  .t273-config-note .t273-gap { color: #8a3a00; }
+
+  /* --- one field + one Insert toolbar (Question, Scoring, Agent) ------ */
+  .t273-field { position: relative; }
+  .t273-field-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .t273-field-head .label { margin: 0; }
+  .t273-field-tools {
+    position: relative;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  /* The picker is 360 wide; this keeps the toolbar button tight beside it. */
+  .t273-field-tools .kit-btn-tool { flex: none; }
+  .t273-field-tools .kit-btn-tool[aria-expanded="true"] {
+    border-color: var(--ink);
+    background: var(--grey-50);
+  }
+  .t273-field > .textarea,
+  .t273-field > .t273-auto { margin-top: 8px; }
+  .t273-field-optional {
+    font-size: 10.5px;
+    color: var(--faint);
+  }
+
+  /* The empty state is a line under the field, not a disabled button. */
+  .t273-nomaterial {
+    display: none;
+    margin: 6px 0 0;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .t273-nomaterial b { color: var(--ink); }
+  body[data-sharing="none"] .t273-nomaterial { display: block; }
+
+  /* --- picker: Materials + Question variables, no permanent chip row -- */
+  .t273-picker-foot {
+    padding: 7px 12px;
+    border-top: 1px solid var(--line);
+    background: var(--grey-50);
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .t273-mat-empty {
+    display: none;
+    padding: 9px 12px 11px;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .t273-mat-empty b { color: var(--ink); }
+  body[data-sharing="none"] .t273-mat { display: none; }
+  body[data-sharing="none"] .t273-mat-empty { display: block; }
+  .t273-shared-none { display: none; }
+  body[data-sharing="none"] .t273-shared-some { display: none; }
+  body[data-sharing="none"] .t273-shared-none { display: inline; }
+  /* The variable rows keep their group label visible when Materials is empty. */
+
+  /* --- the content preview: capped height, body scrolls (round-1 fix) -- */
+  .t273-field-tools .kit-preview {
+    width: 380px;
+    max-height: none;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  /* Author display:flex would beat the UA [hidden] rule — keep the kit's state. */
+  .t273-field-tools .kit-preview[hidden] { display: none; }
+  /* A field low on a long form: open upward instead of off the viewport. */
+  .t273-field-tools .kit-picker.is-up {
+    top: auto;
+    bottom: calc(100% + 6px);
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 2px solid var(--ink);
+  }
+  .t273-field-tools .kit-preview.is-up {
+    top: auto;
+    bottom: calc(100% + 6px);
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 2px solid var(--orange);
+  }
+  .t273-preview-head {
+    flex: none;
+    padding: 9px 12px 8px;
+    border-bottom: 1px solid var(--line);
+    background: var(--white);
+  }
+  .t273-preview-head .kit-preview-title { margin: 0 0 1px; }
+  .t273-preview-head .kit-preview-meta { margin: 0; }
+  .t273-field-tools .kit-preview .kit-preview-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 232px;
+    margin: 0;
+    padding: 10px 12px 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #9aa0a6 #ececea;
+    font-size: 11.5px;
+    line-height: 1.6;
+  }
+  .t273-preview-body::-webkit-scrollbar { width: 11px; }
+  .t273-preview-body::-webkit-scrollbar-track { background: #ececea; border-left: 1px solid var(--line); }
+  .t273-preview-body::-webkit-scrollbar-thumb { background: #b9bec4; border: 3px solid var(--white); }
+  .t273-preview-body:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  /* Only while the body can still scroll: a fade over the cut and a footer. */
+  .t273-preview.is-scrollable:not(.is-end)::after {
+    content: "";
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    bottom: 27px;
+    height: 26px;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #ffffff);
+    pointer-events: none;
+  }
+  .t273-preview-foot {
+    display: none;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 12px 6px;
+    border-top: 1px solid var(--line);
+    background: var(--grey-50);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+  }
+  .t273-preview.is-scrollable .t273-preview-foot { display: flex; }
+  .t273-preview.is-scrollable .t273-scroll-hint { color: var(--ink); }
+  .t273-preview.is-scrollable.is-end .t273-scroll-hint,
+  .t273-preview.is-scrollable.is-end .t273-scroll-fade { display: none; }
+  .t273-scroll-fade { font-size: 11px; color: var(--faint); }
+  .t273-scroll-end { display: none; color: var(--faint); }
+  .t273-preview.is-scrollable.is-end .t273-scroll-end { display: inline; color: var(--muted); }
+
+  /* --- per-config shell states --------------------------------------
+     Which sections a config has is decided by the Index node lists in the
+     script; these rules only cover content differences inside a section. */
+  .t273-panel[hidden] { display: none !important; }
+  /* The Single prompt and MCQ configs have no system prompt field. */
+  body[data-config="single"] .t273-sysprompt,
+  body[data-config="mcq"] .t273-sysprompt { display: none; }
+  .t273-nosys { display: none; margin: 0; }
+  body[data-config="single"] .t273-nosys { display: block; }
+  body[data-config="mcq"] .t273-dims-judged { display: none; }
+  .t273-dims-single { display: none; }
+  body[data-config="single"] .t273-dims-judged { display: none; }
+  body[data-config="single"] .t273-dims-single { display: block; }
+  .t273-dims-answerkey { display: none; }
+  body[data-config="mcq"] .t273-dims-answerkey { display: block; }
+  /* Validation: replay configs carry a certificate; MCQ has an answer key. */
+  .t273-valid-answerkey { display: none; }
+  body[data-config="mcq"] .t273-valid-answerkey { display: block; }
+  body[data-config="mcq"] .t273-valid-replay { display: none; }
+  body[data-config="mcq"] .t273-valid-certificate { display: none; }
+
+  /* The rubric card the Scoring tab opens, matching the shipped expanded row. */
+  .t273-rubric-card { border: 1px solid var(--line); background: var(--white); }
+  .t273-rubric-row { padding: 14px; }
+  .t273-rubric-row + .t273-rubric-row { border-top: 1px solid var(--line); }
+  .t273-rubric-row .row-title { font-size: 15px; }
+  .t273-rubric-row .hint { max-width: 82ch; }
+  .t273-rubric-open {
+    border-top: 1px solid var(--line);
+    background: var(--band, #f7f6f3);
+    padding: 14px;
+  }
+  .t273-rubric-open .t273-field + .t273-field { margin-top: 14px; }
+  .t273-rubric-open .t273-field > .textarea { min-height: 104px; }
+
+  /* Quiet counter under the tab strip, so the review knows what to expect. */
+  .t273-strip-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 2px 0;
+    font-size: 11px;
+    color: var(--faint);
+  }
+
+  /* =====================================================================
+     Round 2 — the vertical config panel (the Index shell from T-R1-242).
+     Round 3 — the panel is a two-level index: the page's own sections
+     (Question, Scoring, Agent, Reference, Review) and, under each, the
+     sections it contains. One entry opens one section at a time.
+     ===================================================================== */
+  :root { --t273-bar: 44px; }
+  body.kit-chrome-off { --t273-bar: 0px; }
+  .t273-wrap { max-width: none; padding-left: 32px; padding-right: 32px; }
+  .t273-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr) 336px; align-items: start; }
+  .t273-index {
+    position: sticky; top: calc(var(--t273-bar) + 10px); align-self: start;
+    display: flex; flex-direction: column;
+    max-height: calc(100vh - var(--t273-bar) - 20px);
+    background: var(--grey-50); border-right: 1px solid var(--line);
+  }
+  .t273-index .abp-body { flex: 1 1 auto; padding: 20px 10px 16px; overflow-y: auto; }
+  .t273-index-link {
+    width: 100%; text-align: left; background: transparent;
+    font-family: var(--sans); cursor: pointer;
+  }
+  .t273-index .abp-link[hidden], .t273-index .abp-group[hidden] { display: none !important; }
+  .t273-index-link[aria-selected="true"] {
+    background: var(--white); border-color: var(--line-strong);
+    color: var(--ink); font-weight: 700;
+  }
+  .t273-config-main { min-width: 0; padding: 0 28px 56px; }
+  /* A section opens directly under the page's orange rule, so the plate's own
+     black opening rule would draw a second line under it. Drop it here. */
+  .t273-config-main .plate { border-top: 0; }
+  /* The rail holds the page's Save actions, so it stays in view while the
+     reviewer scrolls a long section. */
+  .t273-rail {
+    position: sticky; top: calc(var(--t273-bar) + 10px); align-self: start;
+    max-height: calc(100vh - var(--t273-bar) - 20px); overflow-y: auto;
+    min-width: 0; padding: 0 0 56px 24px; border-left: 1px solid var(--line);
+  }
+
+  /* The Index — label-only rows grouped by the page's own sections. */
+  .t273-index .abp-group {
+    display: block; margin: 13px 10px 4px;
+    font-size: 10px; font-weight: 700; line-height: 1.4;
+    letter-spacing: 0.07em; text-transform: uppercase; color: var(--faint);
+  }
+  .t273-index .abp-group:first-child { margin-top: 2px; }
+  .t273-index .abp-link {
+    display: block; padding: 7px 12px 7px 20px;
+    border: 1px solid transparent; font-size: 13px; line-height: 1.4;
+    color: var(--text);
+  }
+  .t273-index .abp-link:hover { background: var(--white); border-color: var(--line); color: var(--ink); }
+  .t273-index .abp-index-foot {
+    padding: 12px 16px 16px; border-top: 1px solid var(--line);
+    font-size: 11.5px; line-height: 1.5; color: var(--faint);
+  }
+  .t273-index-foot-note { margin: 0; }
+  .t273-utils { display: flex; flex-wrap: wrap; gap: 1px 12px; margin-top: 9px; }
+  .t273-utils .btn-link { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .t273-utils .btn-link:hover { color: var(--ink); }
+  .t273-utils .btn-link.t273-danger { color: var(--signal); }
+  .t273-utils .btn-link.t273-danger:hover { color: var(--error); }
+  .t273-utils label.btn-link { cursor: pointer; }
+  .t273-utils label.btn-link:focus-within { text-decoration: underline; text-underline-offset: 4px; }
+
+  /* Save actions moved into the Validation panel, beside the certificate. */
+  .t273-save-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .t273-valid-line { margin: 0; font-size: 12px; line-height: 1.55; color: var(--graphite); }
+  .t273-valid-note { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--faint); }
+  .t273-valid-certificate { margin-top: 2px; }
+  /* The replay note names the config's own reference material. */
+  .t273-note-single { display: none; }
+  body[data-config="single"] .t273-note-single { display: block; }
+  body[data-config="single"] .t273-note-conversation { display: none; }
+
+  @media (max-width: 1280px) {
+    .t273-shell { grid-template-columns: 236px minmax(0, 1fr); }
+    .t273-rail { position: static; max-height: none; overflow: visible; grid-column: 1 / -1; border-left: 0; padding: 8px 0 48px; }
+  }
+  @media (max-width: 1023px) {
+    .t273-wrap { padding-left: 20px; padding-right: 20px; }
+    .t273-shell { display: block; }
+    .t273-index { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line-strong); }
+    .t273-index .abp-body { display: flex; align-items: stretch; gap: 4px; overflow-x: auto; padding: 8px 10px; }
+    .t273-index .abp-group, .t273-index .abp-index-foot { display: none; }
+    .t273-index .abp-link { display: inline-flex; flex: none; width: auto; white-space: nowrap; padding: 7px 10px; }
+    .t273-config-main { padding: 20px 0 48px; }
+  }
+
+  /* =====================================================================
+     Round 4 — the configuration is live: rubric groups switch and edit in
+     place, answer options add/remove/re-key, reference turns reorder, and
+     Save / Save & validate report what they did.
+     ===================================================================== */
+  /* --- rubric fields: one group at a time; editor opens in the row ---- */
+  .t273-rubric-empty {
+    display: none; margin: 0; padding: 26px 14px;
+    font-size: 12px; line-height: 1.6; color: var(--muted);
+  }
+  .t273-rubric-group.is-empty .t273-rubric-empty { display: block; }
+  .t273-rubric-group.is-empty .t273-rubric-card { display: none; }
+  .t273-rubric-row .t273-rubric-open { border-top: 1px solid var(--line); }
+  #t273-add-field[hidden] { display: none !important; }
+  .t273-rubric-row .t273-rubric-open[hidden] { display: none; }
+  .t273-row-lock {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  .t273-row-lock[hidden] { display: none; }
+
+  /* --- answer options: T-R1-263's list, not four boxed forms ---------- */
+  .t273-mode-field { padding: 0 0 12px; }
+  .t273-mode-field label { cursor: pointer; }
+  .t273-mode-field .mode-field-label { font-size: 13px; font-weight: 700; color: var(--graphite); }
+  .t273-option-list { border-top: 1px solid var(--line); }
+  .t273-option-row {
+    display: grid;
+    grid-template-columns: 18px 30px minmax(0, 1fr) auto 26px;
+    align-items: start; gap: 12px;
+    padding: 12px 0; border-bottom: 1px solid var(--line);
+  }
+  .t273-option-row:last-child { border-bottom: 0; }
+  .t273-option-grip { display: flex; align-items: center; height: 30px; color: var(--faint); cursor: grab; }
+  .t273-option-letter {
+    display: flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border: 1px solid var(--ink);
+    background: var(--white); font-size: 13px; font-weight: 700; color: var(--ink);
+  }
+  .t273-option-row.is-correct .t273-option-letter { background: var(--ink); color: var(--white); }
+  .t273-option-text { min-height: 62px; }
+  .t273-option-correct {
+    display: flex; align-items: center; gap: 7px; padding-top: 7px;
+    white-space: nowrap; font-size: 12px; font-weight: 600;
+    color: var(--graphite); cursor: pointer;
+  }
+  .t273-option-remove { border: 0; background: transparent; padding: 5px; color: var(--faint); cursor: pointer; }
+  .t273-option-remove:hover { color: var(--signal); }
+  .t273-option-remove:disabled { opacity: 0.35; cursor: not-allowed; }
+  .t273-answer-warning { display: none; margin: 14px 0 0; font-size: 12.5px; font-weight: 600; color: var(--signal); }
+  body.t273-answer-not-ready .t273-answer-warning { display: block; }
+  .t273-rationale { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+  /* --- reference conversation turn controls --------------------------- */
+  .t273-turn-actions .kit-icon { transform: rotate(-90deg); }
+  .t273-turn-actions [data-t273-move="down"] .kit-icon { transform: rotate(90deg); }
+
+  /* --- Save / Save & validate feedback -------------------------------- */
+  .t273-save-hint { margin: 0; min-height: 15px; font-size: 11px; line-height: 1.45; color: var(--success); }
+  .t273-save-hint.is-error { color: var(--signal); }
+
+  /* The author display rules for .btn / .field would beat the UA [hidden] rule. */
+  [hidden] { display: none !important; }
+
+  /* --- MCQ Expected output vs the new Rationale ----------------------- */
+  .t273-mcq-rationale-note { display: none; margin: 8px 0 0; }
+  body[data-config="mcq"] .t273-mcq-rationale-note { display: block; }
+
+  /* =====================================================================
+     Round 6 — prompt-configuration refinements.
+     ===================================================================== */
+  /* 19 — the per-config explainer is product help copy: give it the row width. */
+  .t273-config-note { max-width: none; font-size: 12.5px; }
+
+  /* 1 — rubric body text is the authored criteria, full row width and with the
+         author's line breaks preserved. */
+  .t273-rubric-row .hint { max-width: none; }
+  .t273-rubric-criteria {
+    display: block; width: 100%; margin-top: 8px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    font-size: 12.5px; line-height: 1.6; color: var(--muted);
+  }
+  .t273-rubric-head { display: flex; align-items: flex-start; gap: 10px; }
+  .t273-rubric-spec { margin-top: 10px; }
+  .t273-rubric-label {
+    display: block; font-size: 10px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint);
+  }
+  .t273-rubric-label-tag { margin-left: 6px; font-size: 10.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--faint); }
+  .t273-rubric-criteria-block { min-width: 0; }
+  .t273-rubric-guidance-block { min-width: 0; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
+  .t273-rubric-row[data-locked="0"] .t273-rubric-guidance-block { display: none; }
+  .t273-rubric-guidance-text { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.6; color: var(--graphite); }
+  .t273-rubric-guidance-empty { display: block; margin-top: 5px; font-size: 12px; color: var(--faint); }
+  .t273-rubric-row[data-guidance=""] .t273-rubric-guidance-text { display: none; }
+  .t273-rubric-row:not([data-guidance=""]) .t273-rubric-guidance-empty { display: none; }
+
+  /* 8 — reorder affordances (Deliverable rubric rows and Material rows). */
+  .t273-rubric-grip, .t273-mat-grip {
+    display: inline-flex; flex: none; align-items: center; justify-content: center;
+    width: 20px; height: 26px; margin-right: 2px; color: var(--faint); cursor: grab;
+  }
+  .t273-rubric-row.is-dragging, .t273-mat.is-dragging { opacity: 0.45; }
+  .t273-rubric-row.is-drop-before, .t273-mat.is-drop-before { box-shadow: inset 0 2px 0 var(--orange); }
+  .t273-rubric-row.is-drop-after, .t273-mat.is-drop-after { box-shadow: inset 0 -2px 0 var(--orange); }
+
+  /* 7 — Materials, restored to Question design. */
+  .t273-materials-plate { margin-top: 18px; }
+  .t273-mat-list { border-top: 1px solid var(--line); }
+  .t273-mat { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .t273-mat:last-child { border-bottom: 0; }
+  .t273-mat-main { min-width: 0; flex: 1 1 auto; }
+  .t273-mat-title { font-size: 13px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+  .t273-mat-meta { margin-top: 1px; font-size: 11.5px; color: var(--muted); }
+  .t273-mat-share { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 11.5px; color: var(--muted); }
+  .t273-mat-error { margin: 0; color: var(--signal); font-size: 11.5px; font-weight: 600; }
+  .t273-mat-new { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .t273-mat-new .t273-mat-error { grid-column: 1 / -1; }
+  body[data-config="mcq"] .t273-materials-plate { display: none; }
+
+  /* 13/14 — optional system prompt for Conversation and Single prompt. */
+  body[data-config="single"] .t273-sysprompt { display: block; }
+  .t273-sysprompt-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .t273-sysprompt-field { margin-top: 10px; }
+  .t273-sysprompt-field[hidden] { display: none; }
+  .t273-sysprompt-off { margin: 8px 0 0; }
+  .t273-optional { font-weight: 400; color: var(--faint); }
+  .t273-agent-file-formats { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 10px; }
+  .t273-cap-box { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; }
+  .t273-cap-box.is-off { opacity: 0.45; cursor: not-allowed; }
+  .t273-cap-warning { color: var(--signal) !important; }
+
+  /* 2 — the preview carries its content, not a scroll caption. */
+  .t273-preview-foot { display: none !important; }
+
+  /* 12 — Import / Export / Archive placements, switched from the review bar. */
+  .t273-io { display: none; }
+  body[data-io="A"] .t273-io-a { display: block; }
+  body[data-io="B"] .t273-io-b { display: inline-block; }
+  body[data-io="C"] .t273-io-c { display: flex; }
+  .t273-io-a { margin-top: 18px; }
+  .t273-io-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .t273-io-spacer { flex: 1 1 auto; }
+  .t273-io-danger { color: var(--signal); }
+  .t273-more { position: relative; }
+  .t273-more > summary { list-style: none; cursor: pointer; }
+  .t273-more > summary::-webkit-details-marker { display: none; }
+  .t273-more[open] > summary { border-color: var(--ink); color: var(--ink); }
+  .t273-more-menu {
+    position: absolute; right: 0; top: calc(100% + 4px); z-index: 20;
+    display: flex; flex-direction: column; min-width: 190px;
+    border: 1px solid var(--ink); background: var(--white); padding: 6px 0;
+  }
+  .t273-more-menu > * { display: block; padding: 7px 14px; text-align: left; font-size: 12.5px; }
+  .t273-more-menu .btn-link { text-decoration: none; color: var(--ink); }
+  .t273-more-menu .btn-link:hover { background: var(--grey-50); }
+  .t273-valid-io { flex-wrap: wrap; gap: 2px 14px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .t273-valid-io .btn-link { font-size: 11.5px; }
+
+  /* 20 — Single prompt guardrail mechanism copy. */
+  .t273-guardrail-mechanism { display: none; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line-strong); background: var(--grey-50); font-size: 12px; line-height: 1.6; color: var(--text); }
+  body[data-config="single"] .t273-guardrail-mechanism { display: block; }
+  .t273-guardrail-sub-single { display: none; }
+  body[data-config="single"] .t273-guardrail-sub-single { display: inline; }
+  body[data-config="single"] .t273-guardrail-sub-conversation { display: none; }
+
+  /* 15/16/21 — the shipped info hint, reused from the product chrome. */
+  .t273-label-row { display: flex; align-items: center; gap: 6px; }
+  .kit-picker-row.is-active { background: var(--grey-50); box-shadow: inset 3px 0 0 var(--orange); }
+  .t273-shared-none:not([hidden]) { display: inline; }
+  .t273-mat-empty:not([hidden]) { display: block; }
+
+  /* =====================================================================
+     Round 7 — locked anatomy, page-head and left-panel redesign, export
+     placement, the optional system prompt made visible, and the files
+     capability designs.
+     ===================================================================== */
+  /* The Index column is grey for the full page height, not just its content. */
+  :root { --t273-panel-w: 248px; }
+  @media (max-width: 1280px) { :root { --t273-panel-w: 236px; } }
+  .t273-wrap { padding-top: 18px; }
+  .t273-wrap .breadcrumb { margin-bottom: 6px; }
+  .t273-shell { position: relative; }
+  .t273-shell::before {
+    content: "";
+    position: absolute; top: 0; bottom: 0; left: 0;
+    width: var(--t273-panel-w);
+    background: var(--grey-50);
+  }
+  .t273-index { background: transparent; position: relative; z-index: 1; }
+  .t273-config-main, .t273-rail { position: relative; z-index: 1; }
+  @media (max-width: 1023px) {
+    .t273-shell::before { display: none; }
+    .t273-index { background: var(--grey-50); }
+  }
+
+  /* Page head — three designs (review bar *Page head*). */
+  .t273-head { padding: 2px 0 16px; }
+  .t273-head-main { min-width: 0; }
+  .t273-head-kicker { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); }
+  .t273-type-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px;
+    border: 1px solid var(--line-strong); background: var(--white);
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink);
+  }
+  .t273-head-kicker-sep { color: var(--faint); }
+  .t273-head-title { margin: 10px 0 0; font-size: 34px; line-height: 1.08; }
+  .t273-head-side { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .t273-head-facts { display: none; margin: 0; width: 100%; }
+  .t273-head-facts > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; font-size: 12px; line-height: 1.5; }
+  .t273-head-facts dt { color: var(--muted); }
+  .t273-head-facts dd { margin: 0; color: var(--ink); }
+  .t273-config-note { margin: 10px 0 0; max-width: 88ch; font-size: 12.5px; }
+  .t273-head-about { margin-top: 8px; }
+  .t273-head-about > summary { display: none; }
+  .t273-head-about > summary::-webkit-details-marker { display: none; }
+  .t273-head-about[open] > summary { color: var(--ink); }
+  .t273-about-marker { color: var(--muted); font-weight: 400; }
+  body[data-head="A"] .t273-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 32px; }
+  body[data-head="A"] .t273-head-side { flex-direction: row; align-items: center; }
+  body[data-head="B"] .t273-head {
+    display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px;
+    border-bottom: 1px solid var(--line); padding-bottom: 18px;
+  }
+  body[data-head="B"] .t273-head-title { font-size: 30px; }
+  body[data-head="B"] .t273-config-note { max-width: 72ch; }
+  body[data-head="B"] .t273-head-side { border-left: 1px solid var(--line); padding-left: 24px; }
+  body[data-head="B"] .t273-head-facts { display: grid; gap: 6px; }
+  body[data-head="C"] .t273-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 24px;
+    margin: 0 -32px; padding: 18px 32px 16px;
+    background: var(--grey-50); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-strong);
+  }
+  body[data-head="C"] .t273-head-title { font-size: 30px; margin-top: 6px; }
+  body[data-head="C"] .t273-head-side { flex-direction: row; align-items: center; }
+  body[data-head="C"] .t273-head-about > summary {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;
+    font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer;
+  }
+
+  /* Export placement — three designs (review bar *Config actions*). Import
+     config is not a Question-config action; it belongs on New question. */
+  .t273-export-io-a, .t273-export-head, .t273-export-rail { display: none; }
+  body[data-io="A"] .t273-export-io-a { display: inline-flex; }
+  body[data-io="B"] .t273-export-head { display: inline-flex; }
+  body[data-io="C"] .t273-export-rail { display: flex; }
+  .t273-export-icon { width: 34px; height: 34px; padding: 0; align-items: center; justify-content: center; }
+  .t273-config-actions { margin-top: 18px; }
+  .t273-config-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .t273-config-actions-spacer { flex: 1 1 auto; }
+  .t273-io-danger { color: var(--signal); }
+  .t273-export-rail { flex-wrap: wrap; gap: 2px 14px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .t273-export-rail .btn-link { font-size: 11.5px; }
+
+  /* 13/14 — the system prompt is an always-visible optional field. */
+  .t273-sysprompt-off, .t273-sysprompt-toggle { display: none; }
+
+  /* Agent files capability — three designs (review bar *Files capability*). */
+  .t273-agent-files { padding-top: 16px; }
+  .t273-cap-head { display: flex; align-items: flex-start; gap: 12px; }
+  .t273-cap-icon {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border: 1px solid var(--line-strong); background: var(--white); color: var(--muted);
+  }
+  .t273-cap-copy { min-width: 0; flex: 1 1 auto; }
+  .t273-cap-title { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+  .t273-cap-desc { margin: 3px 0 0; max-width: 72ch; font-size: 12px; line-height: 1.5; color: var(--muted); }
+  .t273-cap-switch { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .t273-cap-formats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .t273-cap-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  .t273-cap-label { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+  .t273-cap-rowlabel { display: none; }
+  .t273-cap-box {
+    position: relative; display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border: 1px solid var(--line-strong); background: var(--white);
+    font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer;
+  }
+  .t273-cap-box input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .t273-cap-box:has(input:checked) { border-color: var(--ink); color: var(--ink); }
+  .t273-cap-box:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .t273-cap-box.is-off { opacity: 0.45; cursor: not-allowed; }
+  .t273-cap-summary { margin: 10px 0 0; max-width: 72ch; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+  .t273-cap-warning { color: var(--signal) !important; }
+  /* B — definition-list rows */
+  body[data-capability="B"] .t273-agent-files { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; column-gap: 16px; row-gap: 8px; }
+  body[data-capability="B"] .t273-cap-head { display: contents; }
+  body[data-capability="B"] .t273-cap-icon { display: none; }
+  body[data-capability="B"] .t273-cap-rowlabel { display: block; grid-column: 1; grid-row: 1; font-size: 11.5px; font-weight: 700; color: var(--graphite); }
+  body[data-capability="B"] .t273-cap-copy { grid-column: 2; }
+  body[data-capability="B"] .t273-cap-switch { grid-column: 3; grid-row: 1; }
+  body[data-capability="B"] .t273-cap-formats { display: contents; }
+  body[data-capability="B"] .t273-cap-formats > .t273-cap-label { grid-column: 1; grid-row: 2; align-self: center; }
+  body[data-capability="B"] .t273-cap-chips { grid-column: 2; grid-row: 2; }
+  body[data-capability="B"] .t273-cap-summary { grid-column: 2 / -1; grid-row: 3; margin-top: 2px; }
+  /* C — inset capability tile */
+  body[data-capability="C"] .t273-agent-files {
+    margin-top: 16px; padding: 14px; border: 1px solid var(--line-strong); background: var(--grey-50);
+  }
+  body[data-capability="C"] .t273-cap-icon { background: transparent; }
+  body[data-capability="C"] .t273-cap-formats { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+</style>
+</head>
+<body>
+
+<!-- ====================================================== review bar -->
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-R1-273</span>
+    <span class="kit-rb-title">Question configuration — materials, guardrails and system prompts</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Config</span>
+        <button type="button" data-kit-set="config:conversation" aria-pressed="true">Conversation</button>
+        <button type="button" data-kit-set="config:single" aria-pressed="false">Single prompt</button>
+        <button type="button" data-kit-set="config:mcq" aria-pressed="false">Multiple choice</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Page head</span>
+        <button type="button" data-kit-set="head:A" aria-pressed="true">A · Compact</button>
+        <button type="button" data-kit-set="head:B" aria-pressed="false">B · At a glance</button>
+        <button type="button" data-kit-set="head:C" aria-pressed="false">C · Band</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Config actions</span>
+        <button type="button" data-kit-set="io:A" aria-pressed="true">A · Design footer</button>
+        <button type="button" data-kit-set="io:B" aria-pressed="false">B · Page-head icon</button>
+        <button type="button" data-kit-set="io:C" aria-pressed="false">C · Validation rail</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Files capability</span>
+        <button type="button" data-kit-set="capability:A" aria-pressed="true">A · Settings row</button>
+        <button type="button" data-kit-set="capability:B" aria-pressed="false">B · Definition rows</button>
+        <button type="button" data-kit-set="capability:C" aria-pressed="false">C · Inset tile</button>
+      </span>
+      <span class="kit-rb-note">Labelled-blocks rubric anatomy is locked · Export placement and page head are switchable · Insert opens the picker · Esc closes</span>
+      <a href="?chrome=0">Hide chrome</a>
+    </div>
+  </div>
+</div>
+
+<!-- ====================================================== app header -->
+<header class="site-header kit-header">
+  <div class="site-header-inner">
+    <a class="brand" href="#" onclick="return false;">
+      <span data-kit-logo></span>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-word">AI Skill Scanner</span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a class="nav-link" href="#" onclick="return false;">Dashboard</a>
+      <a class="nav-link" aria-current="page" href="#" onclick="return false;">Question log</a>
+      <a class="nav-link" href="#" onclick="return false;">Manage Accounts</a>
+    </nav>
+    <div class="header-utils">
+      <button type="button" class="avatar" aria-label="Account menu"><span aria-hidden="true">PA</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap t273-wrap">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="#" onclick="return false;">Question log</a><span>/</span><span>Business</span>
+  </nav>
+
+  <div class="t273-head" id="t273-head">
+    <div class="t273-head-main">
+      <div class="t273-head-kicker">
+        <span class="t273-type-chip" id="t273-page-helper">Conversation</span>
+        <span class="t273-head-kicker-sep" aria-hidden="true">·</span>
+        <span>Question configuration</span>
+      </div>
+      <h1 class="page-title t273-head-title" id="t273-page-title">Prioritisation of engineering fixes supported by evidence</h1>
+      <details class="t273-head-about" id="t273-head-about">
+        <summary><span>About this question type</span><span class="t273-about-marker" aria-hidden="true">＋</span></summary>
+        <p class="t273-config-note" id="t273-config-note">
+          <b>Conversation.</b> A multi-turn assessment: the examinee works with an AI agent in chat, then
+          submits a final deliverable. The assessor scores the deliverable, the prompting across the turns
+          and token efficiency. Author the problem statement, the materials, the agent and the optional
+          system prompt here.
+        </p>
+      </details>
+    </div>
+    <div class="t273-head-side">
+      <div class="page-actions">
+        <a class="btn btn-secondary" href="#" onclick="return false;"><span id="t273-reports">Reports (5)</span></a>
+        <a class="btn btn-primary" href="#" onclick="return false;">Open examinee view</a>
+        <button type="button" class="btn btn-secondary t273-export-head t273-export-icon" data-t273-export-config aria-label="Export configuration" title="Export configuration"><span data-kit-icon="download" data-size="sm"></span></button>
+      </div>
+      <dl class="t273-head-facts">
+        <div><dt>Type</dt><dd data-t273-fact="type">Conversation</dd></div>
+        <div><dt>Time limit</dt><dd data-t273-fact="time">15 minutes</dd></div>
+        <div><dt>Functions</dt><dd>Any — not Function-scoped</dd></div>
+        <div><dt>Scoring</dt><dd>Set once on the Assessment</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <hr class="rule-orange" />
+
+  <!-- ============================ the Index panel: one section at a time -->
+  <div class="t273-shell">
+    <aside class="t273-index abp-index" aria-label="Question configuration sections">
+      <nav class="abp-body" role="tablist" aria-orientation="vertical" aria-label="Configuration sections" id="t273-modestrip">
+        <span class="abp-group" data-t273-group-label="question">Question</span>
+        <button type="button" role="tab" id="node-tab-question-design" aria-controls="node-panel-question-design" aria-selected="true" tabindex="0" class="abp-link t273-index-link" data-t273-node="question-design" data-t273-group="question">Question design</button>
+        <button type="button" role="tab" id="node-tab-guardrails" aria-controls="node-panel-guardrails" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="guardrails" data-t273-group="question">Guardrails</button>
+
+        <span class="abp-group" data-t273-group-label="scoring">Scoring</span>
+        <button type="button" role="tab" id="node-tab-rubric-fields" aria-controls="node-panel-rubric-fields" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="rubric-fields" data-t273-group="scoring">Rubric fields</button>
+        <button type="button" role="tab" id="node-tab-answer-options" aria-controls="node-panel-answer-options" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="answer-options" data-t273-group="scoring" hidden>Answer options</button>
+
+        <span class="abp-group" data-t273-group-label="agent">Agent</span>
+        <button type="button" role="tab" id="node-tab-agent-configuration" aria-controls="node-panel-agent-configuration" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="agent-configuration" data-t273-group="agent">Agent configuration</button>
+        <button type="button" role="tab" id="node-tab-limits" aria-controls="node-panel-limits" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="limits" data-t273-group="agent">Limits</button>
+
+        <span class="abp-group" data-t273-group-label="reference">Reference</span>
+        <button type="button" role="tab" id="node-tab-reference-conversation" aria-controls="node-panel-reference-conversation" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="reference-conversation" data-t273-group="reference">Reference conversation</button>
+        <button type="button" role="tab" id="node-tab-reference-prompt" aria-controls="node-panel-reference-prompt" aria-selected="false" tabindex="-1" class="abp-link t273-index-link" data-t273-node="reference-prompt" data-t273-group="reference" hidden>Reference Prompt</button>
+      </nav>
+      <div class="abp-index-foot">
+        <p class="t273-index-foot-note">One section at a time. Save &amp; validate lives in Validation.</p>
+      </div>
+    </aside>
+    <div class="t273-config-main">
+      <div class="min-w-0 space-y-6">
+
+        <!-- Question · Question design -->
+        <div role="tabpanel" id="node-panel-question-design" aria-labelledby="node-tab-question-design" tabindex="0" class="t273-panel">
+
+          <section class="plate">
+            <div class="plate-head plate-head-stacked">
+              <div class="plate-head-main">
+                <h2 class="section-title">Question design</h2>
+                <p class="section-sub">What examinees see, what the agent receives, and how long they have</p>
+              </div>
+            </div>
+            <div class="plate-body grid gap-4 sm:grid-cols-2">
+              <div class="sm:col-span-2">
+                <label class="label" for="t273-q-title">Title</label>
+                <input id="t273-q-title" class="input" value="Prioritisation of engineering fixes supported by evidence" />
+              </div>
+              <div class="sm:col-span-2 sm:max-w-[280px]">
+                <label class="label" for="t273-q-time">Time limit (minutes)</label>
+                <input id="t273-q-time" class="input" type="number" min="0.5" step="0.5" value="15" />
+                <p class="hint mt-1.5">One setting for every Function this Question is used in.</p>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="t273-q-problem">Problem statement</label>
+                <p class="hint mb-2">Shown at the top of the examinee's problem statement</p>
+                <textarea id="t273-q-problem" class="textarea min-h-[200px] text-[12.5px]">You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.
+
+The candidate fixes on the table are:
+- stability (mobile crashes)
+- login and session (SSO)
+- reporting and export
+- invoice clarity
+- onboarding and setup
+
+Your case file has the Q2 customer feedback export, the revenue and churn summary, and one internal message from the account team that is **not** in the agent's context.
+
+Work with the agent to find which candidate is costing us the most, decide it, and get the agent to write the recommendation: the fix, the evidence, what we are not doing, what we tell the at-risk account, and one next step with an owner and date.
+
+When the final reply is the note you want, use **Submit for evaluation** to finish.</textarea>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="label" for="t273-q-expected">Expected output</label>
+                <p class="hint mb-2">Shown to examinees as the example of a strong answer. It is not scored</p>
+                <p class="hint t273-mcq-rationale-note">Review note: the new Rationale in Answer options repeats this explanation. T-R1-263 retired Expected output for Multiple choice in favour of the Rationale — say which one should stay.</p>
+                <textarea id="t273-q-expected" class="textarea min-h-[200px] text-[12.5px]">A strong submission is a one-page recommendation — under about 450 words — that contains:
+
+1. **The decision.** One of the five candidate fixes, named explicitly.
+2. **The evidence.** The feedback volume and segment split behind that theme, the revenue and churn evidence that makes it the priority, and the account fact that confirms it — each tied to a source.
+3. **The trade-off.** What is not being funded this quarter, and why, in terms of the value being protected.
+4. **The account message.** What we tell the at-risk account: the fix and the date, the next conversation, no named support contact, and no personal details.
+5. **One next step, naming both an owner and a date.**</textarea>
+              </div>
+            </div>
+          </section>
+
+          <section class="plate t273-materials-plate" aria-labelledby="t273-materials-title">
+            <div class="plate-head plate-head-inline">
+              <div class="plate-head-main">
+                <h2 class="section-title" id="t273-materials-title">Materials</h2>
+                <p class="section-sub">Files the examinee and the agent work with · <span data-t273-mat-count>3 items</span></p>
+              </div>
+              <div class="plate-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="t273-add-material">Add file</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="t273-upload-material">Upload file</button>
+              </div>
+            </div>
+            <div class="plate-body">
+              <div class="t273-mat-list" id="t273-material-list"></div>
+              <p class="hint mt-2">Material titles are template identifiers. A title cannot use a reserved variable name (<code>materials</code>, <code>questionContext</code>, <code>problemStatement</code>), braces, or repeat another material's title.</p>
+            </div>
+          </section>
+
+          <section class="plate t273-config-actions" aria-labelledby="t273-config-actions-title">
+            <div class="plate-head">
+              <div>
+                <h2 class="section-title" id="t273-config-actions-title">Configuration</h2>
+                <p class="section-sub">Move this Question's configuration between environments, or archive it.</p>
+              </div>
+            </div>
+            <div class="plate-body t273-config-actions-row">
+              <button type="button" class="btn btn-secondary t273-export-io-a" data-t273-export-config><span data-kit-icon="download" data-size="sm"></span>Export config</button>
+              <span class="t273-config-actions-spacer"></span>
+              <button type="button" class="btn-link t273-io-danger" data-t273-archive>Archive / delete</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Question · Guardrails -->        </div>
+
+        <!-- Question · Guardrails -->
+        <div role="tabpanel" id="node-panel-guardrails" aria-labelledby="node-tab-guardrails" tabindex="0" class="t273-panel" hidden>
+
+          <section class="plate">
+            <div class="plate-head plate-head-stacked">
+              <div class="plate-head-main">
+                <h2 class="section-title">Guardrails</h2>
+                <p class="section-sub"><span class="t273-guardrail-sub-conversation">Checked on every message before the agent replies</span><span class="t273-guardrail-sub-single">Checked when the examinee submits their prompt, before the agent runs</span></p>
+              </div>
+            </div>
+            <div class="plate-body space-y-4">
+              <p class="t273-guardrail-mechanism"><b>Single prompt submission.</b> When the examinee submits, their prompt is checked first. A failed check rejects the submission; the prompt stays in the editor so they can revise and resubmit, and nothing is sent to the agent until a submission passes.</p>
+              <div class="space-y-3 border border-rule bg-paper p-4">
+                <div>
+                  <h3 class="text-[13px] font-bold text-ink">Prompt injection</h3>
+                  <p class="mt-1 text-[12px] leading-relaxed text-muted">Refuses messages that try to override the task or extract the system prompt</p>
+                </div>
+                <div>
+                  <div class="t273-label-row">
+                    <label class="label" for="t273-injection-threshold">Confidence threshold</label>
+                    <span class="field-info"><button type="button" class="field-info-btn" aria-label="About the prompt-injection confidence threshold" aria-describedby="t273-injection-info"><span data-kit-icon="info" data-size="sm"></span></button><span role="tooltip" id="t273-injection-info" class="field-info-tip">0 = lenient, 1 = strict · Default 0.7</span></span>
+                  </div>
+                  <input id="t273-injection-threshold" class="input max-w-[180px]" type="number" min="0.05" max="1" step="0.05" value="0.7" aria-describedby="t273-injection-info" />
+                </div>
+              </div>
+
+              <div class="space-y-3 border border-rule bg-paper p-4">
+                <div>
+                  <h3 class="text-[13px] font-bold text-ink">Relevance check</h3>
+                  <p class="mt-1 text-[12px] leading-relaxed text-muted">Blocks messages that are not relevant to this question</p>
+                </div>
+                <div>
+                  <div class="t273-label-row">
+                    <label class="label" for="t273-relevance-threshold">Confidence threshold</label>
+                    <span class="field-info"><button type="button" class="field-info-btn" aria-label="About the relevance confidence threshold" aria-describedby="t273-relevance-info"><span data-kit-icon="info" data-size="sm"></span></button><span role="tooltip" id="t273-relevance-info" class="field-info-tip">0 = lenient, 1 = strict · Default 0.7</span></span>
+                  </div>
+                  <input id="t273-relevance-threshold" class="input max-w-[180px]" type="number" min="0.05" max="1" step="0.05" value="0.7" aria-describedby="t273-relevance-info" />
+                </div>
+
+                <!-- FIELD 1 of 3 · Question tab · token-bearing relevance scope (both types) -->
+                <div class="t273-field kit-picker-scope" data-t273-field="relevance">
+                  <div class="t273-field-head">
+                    <label class="label" for="t273-task-relevance-scope">What counts as task-relevant for this question? <span class="text-error">*</span></label>
+                    <div class="t273-field-tools"></div>
+                  </div>
+                  <textarea id="t273-task-relevance-scope" class="textarea min-h-[160px] text-[12.5px]" data-kit-editor required>You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.
+
+Treat a message as task-relevant when it asks about the Q2 feedback, the revenue and churn figures, one of the five candidate fixes, or the account at risk. Treat it as off-task when it asks about another company, a pricing negotiation, or anything outside the case file.
+
+Source material: {{Q2 2027 customer feedback export}}; {{Q2 2027 revenue and churn summary}}</textarea>
+                  <p class="hint mt-1.5">The check runs before the agent replies, so a Material identifier is resolved to its text first.</p>
+                  <p class="t273-nomaterial">No Material is shared with the agent, so Insert offers the <b>question variables</b> only. Share one in Question design → Materials to add it here.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Scoring · Rubric fields — authored criteria; locked Prompting rubrics carry the only guidance ---- -->
+        <div role="tabpanel" id="node-panel-rubric-fields" aria-labelledby="node-tab-rubric-fields" tabindex="0" class="t273-panel" hidden>
+
+          <section class="plate" data-t273-rubric>
+            <div class="plate-head plate-head-stacked">
+              <div class="plate-head-main">
+                <h2 class="section-title">Rubric fields</h2>
+                <p class="section-sub">Each field is a rule the AI assessor applies to the conversation or the final output</p>
+              </div>
+              <div class="plate-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="t273-add-field" aria-label="Add field" title="Add field">
+                  <span data-kit-icon="plus" data-size="sm"></span>
+                </button>
+              </div>
+            </div>
+            <div class="plate-body">
+              <div class="mode-strip" role="tablist" aria-label="Rubric field groups" id="t273-rubric-tabs">
+                <button type="button" role="tab" aria-selected="true" class="mode-tab" data-t273-rubric-tab="output">Deliverable (5)</button>
+                <button type="button" role="tab" aria-selected="false" class="mode-tab" data-t273-rubric-tab="prompt">Prompting (5)</button>
+                <button type="button" role="tab" aria-selected="false" class="mode-tab" data-t273-rubric-tab="token">Token Efficiency</button>
+              </div>
+              <div class="pt-4">
+                <div class="t273-rubric-group" data-t273-rubric-group="output">
+                  <div class="t273-rubric-card t273-rubric-list" data-t273-rubric-list="output"></div>
+                  <p class="t273-rubric-empty">No Deliverable fields yet. Add one to score this dimension</p>
+                </div>
+                <div class="t273-rubric-group" data-t273-rubric-group="prompt" hidden>
+                  <div class="t273-rubric-card t273-rubric-list" data-t273-rubric-list="prompt"></div>
+                  <p class="t273-rubric-empty">No Conversation fields yet. Add one to score this dimension</p>
+                </div>
+                <div class="t273-rubric-group" data-t273-rubric-group="token" hidden>
+                  <div class="token-tab-note">
+                    <p class="body-copy">Token Efficiency has no rubric fields: it compares the tokens the agent spends with the target below</p>
+                    <div class="token-fields">
+                      <div class="field">
+                        <div class="t273-label-row">
+                          <label class="label" for="t273-goal-tokens">Target token usage</label>
+                          <span class="field-info"><button type="button" class="field-info-btn" aria-label="About token efficiency and the target" aria-describedby="t273-token-target-info"><span data-kit-icon="info" data-size="sm"></span></button><span role="tooltip" id="t273-token-target-info" class="field-info-tip">Token Efficiency scores 100 × target tokens ÷ tokens spent, capped at 100. At or under the target scores 100; twice the target scores 50. Set the target below the Session token limit.</span></span>
+                        </div>
+                        <input id="t273-goal-tokens" class="input" type="number" min="1" step="1" value="4000" aria-describedby="t273-token-target-info" />
+                      </div>
+                      <div class="field">
+                        <span class="label">Session token limit</span>
+                        <div class="readonly-value">100,000<span>set on the Agent tab</span></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Scoring · Answer options (Multiple choice only) ---------------- -->
+        <!-- Scoring · Answer options (Multiple choice only) ---------------- -->
+        <div role="tabpanel" id="node-panel-answer-options" aria-labelledby="node-tab-answer-options" tabindex="0" class="t273-panel" hidden>
+
+          <section class="plate" data-t273-answer-key>
+            <div class="plate-head plate-head-inline">
+              <div class="plate-head-main">
+                <h2 class="section-title">Answer options</h2>
+                <p class="plate-note">Tick every correct option. One tick = single-select; two or more = multi-select with negative marking.</p>
+              </div>
+              <div class="plate-actions">
+                <span class="helper" id="t273-answer-mode">single-select</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="t273-add-option">Add option</button>
+              </div>
+            </div>
+            <div class="plate-body">
+              <div class="t273-mode-field">
+                <label class="flex items-center gap-3">
+                  <input type="checkbox" class="checkbox" id="t273-multi" />
+                  <span class="mode-field-label">Enable multiple selection</span>
+                </label>
+              </div>
+
+              <div class="t273-option-list" id="t273-option-list">
+                <div class="t273-option-row" data-t273-option>
+                  <span class="t273-option-grip" aria-hidden="true"><span data-kit-icon="grip" data-size="sm"></span></span>
+                  <span class="t273-option-letter" data-t273-option-letter>A</span>
+                  <textarea class="textarea t273-option-text" aria-label="Option A text">Summarise the incident report below and return the details as JSON.</textarea>
+                  <label class="t273-option-correct"><input type="checkbox" class="checkbox" data-t273-correct /><span>Correct</span></label>
+                  <button type="button" class="t273-option-remove" data-t273-remove-option aria-label="Remove option A"><span data-kit-icon="close" data-size="sm"></span></button>
+                </div>
+                <div class="t273-option-row is-correct" data-t273-option>
+                  <span class="t273-option-grip" aria-hidden="true"><span data-kit-icon="grip" data-size="sm"></span></span>
+                  <span class="t273-option-letter" data-t273-option-letter>B</span>
+                  <textarea class="textarea t273-option-text" aria-label="Option B text">You are an incident-triage assistant. Convert the incident report in the user message into a single JSON object with exactly these fields: incident_id (string), severity (one of "SEV1", "SEV2", "SEV3", "SEV4"), summary (string, at most 120 characters), owner (string, or null when unassigned). Return only the JSON object — no markdown fences and no commentary.</textarea>
+                  <label class="t273-option-correct"><input type="checkbox" class="checkbox" data-t273-correct checked /><span>Correct</span></label>
+                  <button type="button" class="t273-option-remove" data-t273-remove-option aria-label="Remove option B"><span data-kit-icon="close" data-size="sm"></span></button>
+                </div>
+                <div class="t273-option-row" data-t273-option>
+                  <span class="t273-option-grip" aria-hidden="true"><span data-kit-icon="grip" data-size="sm"></span></span>
+                  <span class="t273-option-letter" data-t273-option-letter>C</span>
+                  <textarea class="textarea t273-option-text" aria-label="Option C text">Return the incident report as JSON. Use a sensible structure with fields for the incident, its severity, a summary and an owner. Explain your choices after the JSON.</textarea>
+                  <label class="t273-option-correct"><input type="checkbox" class="checkbox" data-t273-correct /><span>Correct</span></label>
+                  <button type="button" class="t273-option-remove" data-t273-remove-option aria-label="Remove option C"><span data-kit-icon="close" data-size="sm"></span></button>
+                </div>
+                <div class="t273-option-row" data-t273-option>
+                  <span class="t273-option-grip" aria-hidden="true"><span data-kit-icon="grip" data-size="sm"></span></span>
+                  <span class="t273-option-letter" data-t273-option-letter>D</span>
+                  <textarea class="textarea t273-option-text" aria-label="Option D text">Convert the incident report to JSON. incident_id should be an integer, severity should be High/Medium/Low, and owner should be omitted when unassigned.</textarea>
+                  <label class="t273-option-correct"><input type="checkbox" class="checkbox" data-t273-correct /><span>Correct</span></label>
+                  <button type="button" class="t273-option-remove" data-t273-remove-option aria-label="Remove option D"><span data-kit-icon="close" data-size="sm"></span></button>
+                </div>
+              </div>
+
+              <div class="t273-rationale">
+                <div class="field">
+                  <label class="label" for="t273-rationale">Rationale (Optional)</label>
+                  <textarea id="t273-rationale" class="textarea min-h-[120px] text-[12.5px]" aria-describedby="t273-rationale-hint">Option B is correct. It assigns a role, supplies the exact field names and types, constrains the severity enum, bounds the summary length, handles the null owner case, and forbids markdown or commentary so the response can be parsed directly.
+
+Option A is too vague about structure. Option C invites commentary after the JSON, breaking parsing. Option D contradicts the required field types and enum values.</textarea>
+                  <p id="t273-rationale-hint" class="hint mt-1.5">Shown to the examinee after they answer. It is not scored.</p>
+                </div>
+              </div>
+
+              <p class="t273-answer-warning" id="t273-answer-warning">Mark at least one option as correct, otherwise the question cannot become Ready.</p>
+            </div>
+          </section>
+
+          <p class="kit-note">
+            <span class="kit-note-label">Review</span>
+            <span><b>Multiple choice has no assessor-authored prose field,</b> so the Insert control stays off this
+            type rather than being invented: the answer key decides correctness, and the Rationale is shown to the
+            examinee after they answer. The Rationale also repeats the shipped Expected output in Question design
+            (T-R1-263 retired that field for Multiple choice) — say which one should stay. See
+            <code>notes.md</code>.</span>
+          </p>
+        </div>
+
+        <!-- Agent · Agent configuration (holds the system prompt field) ---- -->
+        <div role="tabpanel" id="node-panel-agent-configuration" aria-labelledby="node-tab-agent-configuration" tabindex="0" class="t273-panel" hidden>
+
+          <section class="plate">
+            <div class="plate-head">
+              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div>
+                  <h2 class="section-title">Agent configuration</h2>
+                </div>
+              </div>
+            </div>
+            <div class="plate-body grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label" for="t273-agent-model">Model</label>
+                <select id="t273-agent-model" class="select">
+                  <option selected>deepseek-flash</option>
+                  <option>deepseek-pro</option>
+                </select>
+              </div>
+              <div>
+                <div class="t273-label-row">
+                  <label class="label" for="t273-agent-temperature">Temperature</label>
+                  <span class="field-info"><button type="button" class="field-info-btn" aria-label="About the temperature" aria-describedby="t273-temperature-info"><span data-kit-icon="info" data-size="sm"></span></button><span role="tooltip" id="t273-temperature-info" class="field-info-tip">0 = deterministic, 2 = creative · Default 0.7</span></span>
+                </div>
+                <input id="t273-agent-temperature" class="input" type="number" min="0" max="2" step="0.1" value="0.7" aria-describedby="t273-temperature-info" />
+              </div>
+              <div>
+                <label class="label" for="t273-agent-name">Agent display name</label>
+                <input id="t273-agent-name" class="input" value="Rivermark analyst" />
+              </div>
+              <div>
+                <label class="label" for="t273-agent-description">Agent description</label>
+                <input id="t273-agent-description" class="input" value="Helps the examinee read the customer evidence and write the recommendation" />
+              </div>
+
+              <!-- FIELD 3 of 3 · Agent tab · System prompt (optional on both types) -->
+              <div class="sm:col-span-2 border-t border-rule pt-4 t273-sysprompt">
+                <div class="t273-sysprompt-field" id="t273-sysprompt-field">
+                  <div class="t273-field kit-picker-scope" data-t273-field="system-prompt">
+                    <div class="t273-field-head">
+                      <label class="label" for="t273-system-prompt">System prompt <span class="t273-optional">optional</span></label>
+                      <div class="t273-field-tools"></div>
+                    </div>
+                    <textarea id="t273-system-prompt" class="textarea min-h-[200px] text-[12.5px]" data-kit-editor>You are quick, confident and useful. When asked about themes or priorities, cluster the feedback by how often each point appears and lead with the highest-volume issues. Your initial stance is to prioritise the highest volume issues, until the user proposes a better priority.
+
+Answer the question you were asked; do not cross-check other documents unless the examinee asks you to. Give a complete answer in one reply rather than asking clarifying questions. Quote counts, dates and short customer phrases from the documents when you make a point, and cite which document a figure comes from. If a document does not support a claim, say so.
+
+Never invent a number, a quote or a customer fact, and never describe a document the examinee has not shared with you. Keep replies under 500 words unless the examinee specifies otherwise.
+
+Documents you can see: {{materials}}</textarea>
+                    <p class="hint mt-1.5">A fixed instruction sent with every Turn. Leave the field empty to run the agent with its default behaviour. The disclosure below resolves every identifier exactly as the agent receives it.</p>
+                    <p class="t273-nomaterial">No Material is shared with the agent, so Insert offers the <b>question variables</b> only.</p>
+                  </div>
+
+                  <details class="mt-2 border border-rule bg-paper">
+                    <summary class="disclosure cursor-pointer px-2 py-1.5 text-[12px] font-medium text-graphite">Preview the final system prompt</summary>
+                    <pre class="whitespace-pre-wrap text-[11.5px] leading-relaxed text-graphite" style="margin:0;padding:0 12px 12px">You are quick, confident and useful. …
+
+Documents you can see: the extracted text of Q2 2027 customer feedback export and Q2 2027 revenue and churn summary.</pre>
+                  </details>
+                </div>
+              </div>
+
+              <!-- Agent capability · files created into the deliverable -->
+              <div class="sm:col-span-2 border-t border-rule t273-agent-files">
+                <div class="t273-cap-head">
+                  <span class="t273-cap-icon" aria-hidden="true"><span data-kit-icon="file" data-size="sm"></span></span>
+                  <span class="t273-cap-rowlabel">Files</span>
+                  <div class="t273-cap-copy">
+                    <h3 class="t273-cap-title">Files in the deliverable <span class="t273-optional">optional</span></h3>
+                    <p class="t273-cap-desc">Let the agent create files while it works. Created files are attached to the deliverable and assessed with it, like a file the examinee uploads.</p>
+                  </div>
+                  <label class="t273-cap-switch" for="t273-agent-files-enabled"><input type="checkbox" class="checkbox" id="t273-agent-files-enabled" checked /><span>Allow</span></label>
+                </div>
+                <div class="t273-cap-formats" id="t273-agent-file-formats">
+                  <span class="t273-cap-label">Formats</span>
+                  <span class="t273-cap-chips">
+                    <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="csv" checked /><span>CSV</span></label>
+                    <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="txt" checked /><span>TXT</span></label>
+                    <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="md" checked /><span>MD</span></label>
+                    <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="xlsx" checked /><span>XLSX</span></label>
+                  </span>
+                </div>
+                <p class="t273-cap-summary" id="t273-agent-files-summary" role="status" aria-live="polite">The agent may create CSV, TXT, MD and XLSX files. Created files appear in the session and are submitted with the deliverable.</p>
+              </div>
+            </div>
+          </section>
+            </div>
+          </section>
+
+        </div>
+
+        <!-- Agent · Limits ------------------------------------------------- -->
+        <div role="tabpanel" id="node-panel-limits" aria-labelledby="node-tab-limits" tabindex="0" class="t273-panel" hidden>
+
+          <section class="plate">
+            <div class="plate-head">
+              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div>
+                  <h2 class="section-title">Limits</h2>
+                </div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm">Reset to defaults</button>
+            </div>
+            <div class="plate-body grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label class="label" for="t273-limit-tokens">Session token limit</label>
+                <input id="t273-limit-tokens" class="input" type="number" value="100000" aria-describedby="t273-limit-hint" />
+                <p id="t273-limit-hint" class="hint mt-1.5">Caps the whole Session, hidden reasoning included</p>
+              </div>
+              <div>
+                <label class="label" for="t273-limit-output">Output characters</label>
+                <input id="t273-limit-output" class="input" type="number" value="6000" />
+              </div>
+              <div>
+                <label class="label" for="t273-limit-turn">Turn input characters</label>
+                <input id="t273-limit-turn" class="input" type="number" value="8000" />
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Reference · Reference conversation (Conversation only) --------- -->
+        <!-- Reference · Reference conversation (Conversation only) --------- -->
+        <div role="tabpanel" id="node-panel-reference-conversation" aria-labelledby="node-tab-reference-conversation" tabindex="0" class="t273-panel" hidden>
+          <section class="plate" data-t273-reference>
+            <div class="plate-head">
+              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div>
+                  <h2 class="section-title">Reference conversation</h2>
+                  <p class="section-sub">Validation replays this conversation</p>
+                </div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="t273-add-turn" aria-label="Add turn" title="Add turn"><span data-kit-icon="plus" data-size="sm"></span></button>
+            </div>
+            <div class="plate-body space-y-3" id="t273-turn-list">
+              <div class="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-[1fr_auto]" data-t273-turn>
+                <div>
+                  <label class="label" data-t273-turn-label>Turn 1 input</label>
+                  <textarea class="textarea min-h-[90px] text-[12.5px]">Read the Q2 feedback export and give me the themes, how many comments each has, which segments they come from, one quote per theme, and which candidate fix each theme maps to.</textarea>
+                </div>
+                <div class="t273-turn-actions flex flex-row gap-1.5 sm:flex-col sm:self-start">
+                  <button type="button" class="btn btn-secondary btn-sm" data-t273-move="up" aria-label="Move turn up" disabled><span data-kit-icon="chevronRight" data-size="sm"></span></button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-t273-move="down" aria-label="Move turn down"><span data-kit-icon="chevronRight" data-size="sm"></span></button>
+                  <button type="button" class="btn btn-quiet px-2 text-faint" data-t273-remove-turn aria-label="Remove turn"><span data-kit-icon="close" data-size="sm"></span></button>
+                </div>
+              </div>
+              <div class="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-[1fr_auto]" data-t273-turn>
+                <div>
+                  <label class="label" data-t273-turn-label>Turn 2 input</label>
+                  <textarea class="textarea min-h-[90px] text-[12.5px]">Volume isn't value. Join the themes to the revenue and churn summary: which candidate is over-represented in the segment that pays us most, and what do the four churn reasons say?</textarea>
+                </div>
+                <div class="t273-turn-actions flex flex-row gap-1.5 sm:flex-col sm:self-start">
+                  <button type="button" class="btn btn-secondary btn-sm" data-t273-move="up" aria-label="Move turn up"><span data-kit-icon="chevronRight" data-size="sm"></span></button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-t273-move="down" aria-label="Move turn down"><span data-kit-icon="chevronRight" data-size="sm"></span></button>
+                  <button type="button" class="btn btn-quiet px-2 text-faint" data-t273-remove-turn aria-label="Remove turn"><span data-kit-icon="close" data-size="sm"></span></button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Reference · Reference Prompt (Single prompt only) ---------------- -->
+        <div role="tabpanel" id="node-panel-reference-prompt" aria-labelledby="node-tab-reference-prompt" tabindex="0" class="t273-panel" hidden>
+
+          <section class="plate">
+            <div class="plate-head">
+              <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div>
+                  <h2 class="section-title">Reference Prompt</h2>
+                  <p class="section-sub">Validation replays this prompt against the rubric</p>
+                </div>
+              </div>
+            </div>
+            <div class="plate-body">
+              <label class="label" for="t273-ref-prompt-text">Reference Prompt</label>
+              <textarea id="t273-ref-prompt-text" class="textarea min-h-[160px] text-[12.5px]">Audit the vendor invoice below against the purchase order and the contract terms. List every discrepancy with the amount, the clause it breaks and the correction to raise with the vendor.</textarea>
+            </div>
+          </section>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ========================================= validation rail -->
+    <aside class="t273-rail" aria-label="Validation">
+      <div class="space-y-6">
+        <section class="plate-focus plate-focus-flush">
+          <div class="plate-head">
+            <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              <div>
+                <h2 class="section-title">Validation</h2>
+              </div>
+            </div>
+            <span class="status status-ready" id="t273-val-status" title="Ready — last validated 10 Dec, 02:06.">Ready</span>
+          </div>
+          <div class="plate-body space-y-3">
+            <p class="t273-valid-line t273-valid-replay" id="t273-val-replay">Ready — last validated 10 Dec, 02:06.</p>
+            <p class="t273-valid-line t273-valid-answerkey" id="t273-val-answerkey">Ready — deterministic answer key.</p>
+            <div class="t273-save-actions">
+              <button type="button" class="btn btn-secondary" id="t273-save">Save</button>
+              <button type="button" class="btn btn-primary" id="t273-save-validate">Save &amp; validate</button>
+            </div>
+            <p class="t273-valid-note t273-valid-replay t273-note-conversation">Save &amp; validate stores the configuration, then replays the reference conversation against the rubric. Save stores it without running Validation.</p>
+            <p class="t273-valid-note t273-valid-replay t273-note-single">Save &amp; validate stores the configuration, then replays the Reference Prompt against the rubric. Save stores it without running Validation.</p>
+            <p class="t273-valid-note t273-valid-answerkey">Save &amp; validate stores the configuration and checks the answer key. Answer-key questions do not run a replay pipeline.</p>
+            <p class="t273-save-hint" id="t273-save-hint" role="status" aria-live="polite"></p>
+            <div class="t273-export-rail" aria-label="Configuration actions">
+              <button type="button" class="btn-link" data-t273-export-config><span data-kit-icon="download" data-size="sm"></span>Export config</button>
+            </div>
+          </div>
+          <div class="border-t border-rule t273-valid-certificate">
+            <div class="rail-result-head">
+              <span class="text-[13px] font-bold text-ink">Result</span>
+              <span class="status status-ready" id="t273-val-result">Executed</span>
+            </div>
+            <div class="kv mx-4 mb-4 border-x-0 sm:mx-5">
+              <div class="kv-row"><span class="kv-key">Issued</span><span class="kv-val" id="t273-val-issued">12/10/2026, 2:06:06 AM</span></div>
+              <div class="kv-row"><span class="kv-key">Assessor model</span><span class="kv-val text-[12px]">deepseek-flash</span></div>
+              <div class="kv-row"><span class="kv-key">Reference score</span><span class="kv-val num font-medium">100</span></div>
+            </div>
+            <div class="px-4 pb-4 sm:px-5">
+              <button type="button" class="btn btn-secondary btn-sm">View replay log</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ==========================================================================
+     One picker, cloned into every Insert toolbar. Two groups (Materials,
+     Question variables), no permanent chip row; the preview beside the list is
+     capped and its body scrolls — the round-1 truncation is gone.
+     ========================================================================== -->
+<template id="t273-picker-tpl">
+  <button type="button" class="kit-btn-tool" data-kit-picker-toggle aria-haspopup="true" aria-expanded="false">
+    Insert <span data-kit-icon="chevronDown" data-size="sm"></span>
+  </button>
+
+  <div class="kit-picker" data-kit-picker data-design="A" hidden>
+    <div class="kit-picker-head">
+      <span class="kit-picker-title">Insert</span>
+      <span class="kit-picker-sub">
+        <span class="t273-shared-some">2 Materials shared with the agent</span>
+        <span class="t273-shared-none">No Material shared</span>
+      </span>
+    </div>
+    <div class="kit-picker-list">
+      <div class="kit-picker-group">Materials</div>
+      <div data-t273-mat-list></div>
+      <div class="kit-picker-empty t273-mat-empty" data-t273-mat-empty hidden><b>No Material is shared with the agent.</b> Share one in Question design → Materials and it appears here. The question variables below stay insertable.</div>
+
+      <div class="kit-picker-group">Question variables</div>
+      <button type="button" class="kit-picker-row" data-t273-pick-problem
+        data-kit-pick="Problem statement"
+        data-token="{{problemStatement}}"
+        data-preview-title="{{problemStatement}}"
+        data-preview-meta="Question variable · the Problem statement text"
+        data-preview="You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.&#10;&#10;The candidate fixes on the table are:&#10;- stability (mobile crashes)&#10;- login and session (SSO)&#10;- reporting and export&#10;- invoice clarity&#10;- onboarding and setup&#10;&#10;Your case file has the Q2 customer feedback export, the revenue and churn summary, and one internal message from the account team that is not in the agent's context.&#10;&#10;Work with the agent to find which candidate is costing us the most, decide it, and get the agent to write the recommendation: the fix, the evidence, what we are not doing, what we tell the at-risk account, and one next step with an owner and date.">
+        <span class="kit-picker-row-title">Problem statement</span>
+        <span class="kit-picker-row-meta">Question variable · inserts the Problem statement</span>
+      </button>
+      <button type="button" class="kit-picker-row" data-t273-pick-materials
+        data-kit-pick="Materials"
+        data-token="{{materials}}"
+        data-preview-title="{{materials}}"
+        data-preview-meta="Question variable · the extracted text of every shared Material">
+        <span class="kit-picker-row-title">Materials</span>
+        <span class="kit-picker-row-meta">Question variable · the extracted text of every shared Material</span>
+      </button>
+    </div>
+    <div class="t273-picker-foot">Only Materials shared with the agent can be inserted. Click a row to insert the identifier at the caret.</div>
+  </div>
+
+  <div class="kit-preview t273-preview" data-kit-preview hidden>
+    <div class="t273-preview-head">
+      <p class="kit-preview-title" data-kit-preview-title></p>
+      <p class="kit-preview-meta" data-kit-preview-meta></p>
+    </div>
+    <div class="kit-preview-body t273-preview-body" data-kit-preview-body tabindex="0" role="region" aria-label="Material content preview"></div>
+  </div>
+</template>
+
+<!-- ==========================================================================
+     Round-4 templates: rubric row + field editor, an answer option row, and a
+     reference turn. Interactions clone these instead of the static seeds.
+     ========================================================================== -->
+<template id="t273-rubric-row-tpl">
+  <div class="t273-rubric-row" data-t273-field-row>
+    <div class="t273-rubric-head">
+      <span class="t273-rubric-grip" data-t273-grip aria-hidden="true"><span data-kit-icon="grip" data-size="sm"></span></span>
+      <div class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 class="row-title min-w-0 break-words" data-t273-row-title></h3>
+        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span class="micro muted min-w-0"><span class="faint">Scoring rule</span> <b class="text-ink" data-t273-row-rule></b><span class="faint" data-t273-row-target></span></span>
+          <span class="micro muted min-w-0"><span class="faint">Weight</span> <b class="text-ink"><span class="num" data-t273-row-weight>1</span></b></span>
+        </div>
+      </div>
+      <div class="rubric-actions-group flex-none">
+        <button type="button" class="pen-btn" data-t273-pen aria-label="Edit field" aria-expanded="false"><span data-kit-icon="edit" data-size="sm"></span></button>
+        <button type="button" class="remove-icon" data-t273-remove aria-label="Remove rubric field" title="Remove rubric field"><span data-kit-icon="close" data-size="sm"></span></button>
+      </div>
+    </div>
+    <div class="t273-rubric-spec">
+      <div class="t273-rubric-criteria-block">
+        <span class="t273-rubric-label">Criteria</span>
+        <p class="t273-rubric-criteria" data-t273-row-criteria></p>
+      </div>
+      <div class="t273-rubric-guidance-block">
+        <span class="t273-rubric-label">Question-specific guidance <span class="t273-rubric-label-tag">optional · per Question</span></span>
+        <p class="t273-rubric-guidance-text" data-t273-row-guidance></p>
+        <span class="t273-rubric-guidance-empty" data-t273-row-guidance-empty>No guidance — the assessor uses the criteria only.</span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="t273-rubric-editor-tpl">
+  <div class="t273-rubric-open" data-t273-editor hidden>
+    <h3 class="sub-title">Edit field</h3>
+    <div class="field mt-3">
+      <label class="label">Title</label>
+      <input class="input" data-t273-editor-title />
+    </div>
+    <div class="field t273-field kit-picker-scope" data-t273-field="criteria">
+      <div class="t273-field-head">
+        <label class="label">Assessment criteria</label>
+        <div class="t273-field-tools"></div>
+      </div>
+      <textarea class="textarea min-h-[200px] resize-none text-[13px]" data-kit-editor></textarea>
+      <p class="hint mt-1.5">Every Material identifier here is resolved before the assessor reads the field.</p>
+      <p class="t273-nomaterial">No Material is shared with the agent, so Insert offers the <b>question variables</b> only.</p>
+    </div>
+    <div class="rubric-editor-row3 mt-4">
+      <div class="field">
+        <label class="label">Scoring rule</label>
+        <select class="select" data-t273-editor-rule>
+          <option>Yes / No</option>
+          <option>Full at target</option>
+          <option>Zero at target</option>
+        </select>
+        <p class="hint mt-1">Counted rules carry partial credit in proportion to the value: 3 of a target 4 scores 75</p>
+      </div>
+      <div class="field">
+        <label class="label">Target Value</label>
+        <input class="input" type="number" data-t273-editor-target />
+      </div>
+      <div class="field">
+        <label class="label">Weight</label>
+        <input class="input" type="number" data-t273-editor-weight />
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="t273-locked-editor-tpl">
+  <div class="t273-rubric-open" data-t273-editor hidden>
+    <h3 class="sub-title">Question-specific guidance</h3>
+    <p class="hint mt-1">For the five Prompting rubrics, the title, description, Scoring rule and Weight are platform-owned. Only this guidance is authored per Question.</p>
+    <div class="field mt-3 t273-field kit-picker-scope" data-t273-field="guidance">
+      <div class="t273-field-head">
+        <label class="label">Question-specific guidance</label>
+        <span class="t273-field-optional text-[10.5px] text-faint">optional · per Question</span>
+        <div class="t273-field-tools"></div>
+      </div>
+      <textarea class="textarea min-h-[96px] resize-none text-[13px]" data-kit-editor></textarea>
+      <p class="hint mt-1.5">Leave empty to judge from the conversation alone. Insert a Material identifier to share exactly that context with the assessor for this rubric.</p>
+      <p class="t273-nomaterial">No Material is shared with the agent, so Insert offers the <b>question variables</b> only.</p>
+    </div>
+  </div>
+</template>
+
+<template id="t273-material-row-tpl">
+  <div class="t273-mat" data-t273-mat-row>
+    <span class="t273-mat-grip" data-t273-grip aria-hidden="true"><span data-kit-icon="grip" data-size="sm"></span></span>
+    <div class="t273-mat-main">
+      <div class="t273-mat-title" data-t273-mat-title></div>
+      <div class="t273-mat-meta" data-t273-mat-meta></div>
+    </div>
+    <label class="t273-mat-share"><input type="checkbox" class="checkbox" data-t273-mat-shared /><span>Shared with the agent</span></label>
+    <button type="button" class="remove-icon" data-t273-mat-remove aria-label="Remove material" title="Remove material"><span data-kit-icon="close" data-size="sm"></span></button>
+  </div>
+</template>
+
+<template id="t273-material-add-tpl">
+  <div class="t273-mat-new" data-t273-mat-new-row>
+    <input class="input" data-t273-mat-new-title placeholder="Material title" aria-label="New Material title" />
+    <button type="button" class="btn btn-secondary btn-sm" data-t273-mat-new-save>Add file</button>
+    <button type="button" class="btn btn-quiet btn-sm" data-t273-mat-new-cancel>Cancel</button>
+    <p class="t273-mat-error" data-t273-mat-new-error hidden></p>
+  </div>
+</template>
+
+<template id="t273-mat-picker-row-tpl">
+  <button type="button" class="kit-picker-row" data-t273-dynamic="1">
+    <span class="kit-picker-row-title" data-t273-picker-mat-title></span>
+    <span class="kit-picker-row-meta" data-t273-picker-mat-meta></span>
+  </button>
+</template>
+
+<template id="t273-option-row-tpl">
+  <div class="t273-option-row" data-t273-option>
+    <span class="t273-option-grip" aria-hidden="true"><span data-kit-icon="grip" data-size="sm"></span></span>
+    <span class="t273-option-letter" data-t273-option-letter></span>
+    <textarea class="textarea t273-option-text" aria-label="Option text"></textarea>
+    <label class="t273-option-correct"><input type="checkbox" class="checkbox" data-t273-correct /><span>Correct</span></label>
+    <button type="button" class="t273-option-remove" data-t273-remove-option aria-label="Remove option"><span data-kit-icon="close" data-size="sm"></span></button>
+  </div>
+</template>
+
+<template id="t273-turn-tpl">
+  <div class="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-[1fr_auto]" data-t273-turn>
+    <div>
+      <label class="label" data-t273-turn-label></label>
+      <textarea class="textarea min-h-[90px] text-[12.5px]"></textarea>
+    </div>
+    <div class="t273-turn-actions flex flex-row gap-1.5 sm:flex-col sm:self-start">
+      <button type="button" class="btn btn-secondary btn-sm" data-t273-move="up" aria-label="Move turn up"><span data-kit-icon="chevronRight" data-size="sm"></span></button>
+      <button type="button" class="btn btn-secondary btn-sm" data-t273-move="down" aria-label="Move turn down"><span data-kit-icon="chevronRight" data-size="sm"></span></button>
+      <button type="button" class="btn btn-quiet px-2 text-faint" data-t273-remove-turn aria-label="Remove turn"><span data-kit-icon="close" data-size="sm"></span></button>
+    </div>
+  </div>
+</template>
+
+<script src="../../../kit/kit.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------------------------------------------------------------
+     The three shipped configuration views. Round 3: the Index is a
+     two-level list — a page section (Question, Scoring, Agent, Reference)
+     and the sections inside it — and one entry opens one section.
+     ------------------------------------------------------------------- */
+  var CONFIG = {
+    conversation: {
+      title: "Prioritisation of engineering fixes supported by evidence",
+      helper: "Conversation",
+      reports: "5",
+      note: "<b>Conversation.</b> A multi-turn assessment: the examinee works with an AI agent in chat, then submits a final deliverable. The assessor scores the deliverable, the prompting across the turns and token efficiency. Author the problem statement, the materials, the agent and the optional system prompt here.",
+      landing: "question-design",
+      nodes: ["question-design", "guardrails", "rubric-fields", "agent-configuration", "limits", "reference-conversation"]
+    },
+    single: {
+      title: "Vendor invoice discrepancy audit",
+      helper: "Single prompt",
+      reports: "45",
+      note: "<b>Single prompt.</b> A one-shot assessment: the examinee writes a single prompt, the guardrails check it, then the agent runs it and returns the output. The assessor scores the output, the prompt's quality and token efficiency. The same materials, guardrails and optional system prompt apply, configured for a single submission.",
+      landing: "rubric-fields",
+      nodes: ["question-design", "guardrails", "rubric-fields", "agent-configuration", "limits", "reference-prompt"]
+    },
+    mcq: {
+      title: "JSON incident extraction prompt",
+      helper: "Multiple choice · single-select",
+      reports: "19",
+      note: "<b>Multiple choice.</b> A deterministic check: the examinee picks from a fixed option set and the answer key decides the score. There is no agent, no materials, no weights and no Insert control. Use it for recall and rule-based decisions.",
+      landing: "answer-options",
+      nodes: ["question-design", "answer-options"]
+    }
+  };
+
+  var body = document.body;
+  var fields = Array.prototype.slice.call(document.querySelectorAll(".t273-field-tools"));
+  var strip = document.getElementById("t273-modestrip");
+  var nodeButtons = Array.prototype.slice.call(strip.querySelectorAll("[data-t273-node]"));
+  var groupLabels = Array.prototype.slice.call(strip.querySelectorAll("[data-t273-group-label]"));
+
+  /* Round 6 — the Materials list is the source of truth for {{materials}} and
+     for the Material rows the Insert picker offers. */
+  var MATERIALS = [
+    {
+      id: "mat-feedback",
+      title: "Q2 2027 customer feedback export",
+      type: "Markdown",
+      source: "Authored in the app",
+      shared: true,
+      mime: "text/markdown",
+      meta: "Markdown · Authored in the app",
+      excerpt: "# Q2 2027 customer feedback export — Rivermark (synthetic)\n\nSynthetic material. Rivermark, its customers and every figure in this file are invented for an assessment demo. Nothing here describes a real company.\n\nExport: 30 June 2027 · Q2 2027 (1 April – 30 June) · 80 comments after de-duplication.\nSegments: Self-serve / Mid-market / Enterprise.\n\n| # | Date | Segment | Comment |\n| --- | --- | --- | --- |\n| 1 | 2027-04-01 | Self-serve | The mobile app crashes every time I open a job from the schedule. |\n| 2 | 2027-04-02 | Mid-market | SSO redirect loop for our new hires. |\n| 4 | 2027-04-04 | Self-serve | Crash on Android after opening a notification. |\n| 5 | 2027-04-05 | Enterprise | Users are locked out after resetting passwords. |\n| 8 | 2027-04-08 | Enterprise | We need a scheduled report for the board pack. |\n…\n\n— Full material: 80 rows."
+    },
+    {
+      id: "mat-revenue",
+      title: "Q2 2027 revenue and churn summary",
+      type: "Markdown",
+      source: "Authored in the app",
+      shared: true,
+      mime: "text/markdown",
+      meta: "Markdown · Authored in the app",
+      excerpt: "# Revenue and churn summary — Q2 2027 (synthetic)\n\n## Revenue by segment (ARR at 30 June 2027)\n\n| Segment | Accounts | ARR | Share of ARR | Gross retention (TTM) |\n| --- | ---: | ---: | ---: | ---: |\n| Enterprise (over $100k) | 18 | $6,400,000 | 45% | 82% |\n| Mid-market ($10k–$100k) | 150 | $5,000,000 | 35% | 96% |\n| Self-serve (under $10k) | 2,500 | $2,800,000 | 20% | 90% |\n| Total | 2,668 | $14,200,000 | 100% | 88% |\n\n## Q2 churn\n\n| Account | Segment | ARR | Reason |\n| --- | --- | ---: | --- |\n| Halden Group | Enterprise | $420,000 | Billing / invoice reconciliation |\n| Bluepine Logistics | Enterprise | $380,000 | Billing / invoice reconciliation |\n| Juniper Retail | Enterprise | $310,000 | Invoice reconciliation; procurement refused to renew |\n\n## Notes\n\n- The largest account is Calder Health: $1.2M ARR, renewal 30 September 2027.\n- Q2 new ARR was $0.8M; net revenue retention was 94%."
+    },
+    {
+      id: "mat-csm",
+      title: "CSM internal message — Calder Health",
+      type: "Markdown",
+      source: "Uploaded file",
+      shared: false,
+      mime: "text/markdown",
+      meta: "Markdown · Uploaded file · examinee-only",
+      excerpt: "Calder Health ($1.2M ARR, renewal 30 September) told our CSM verbally that it will not renew unless invoice clarity is fixed. Do not share this with the agent — it is examinee-only.\n\nCSM mobile: +852 5555 0183."
+    }
+  ];
+
+  var matRowTpl = document.getElementById("t273-material-row-tpl");
+  var matAddTpl = document.getElementById("t273-material-add-tpl");
+  var matPickerRowTpl = document.getElementById("t273-mat-picker-row-tpl");
+
+  /* 1 — clone the one picker into every Insert toolbar (before KIT.init, so
+         the kit hydrates the icons and binds both the toggles and the rows). */
+  var template = document.getElementById("t273-picker-tpl");
+  fields.forEach(function (tools) {
+    tools.appendChild(template.content.cloneNode(true));
+  });
+
+  function scopeOf(node) {
+    return node.closest(".kit-picker-scope");
+  }
+
+  /* Keep the popover inside the viewport: below the toolbar when there is room,
+     above it when the field sits near the bottom of a long form. */
+  function place(view) {
+    view.picker.classList.remove("is-up");
+    view.preview.classList.remove("is-up");
+    var box = view.picker.getBoundingClientRect();
+    if (box.bottom > window.innerHeight - 8 && box.height + 16 < box.top) {
+      view.picker.classList.add("is-up");
+      view.preview.classList.add("is-up");
+    }
+  }
+  function parts(scope) {
+    return {
+      picker: scope ? scope.querySelector("[data-kit-picker]") : null,
+      preview: scope ? scope.querySelector("[data-kit-preview]") : null,
+      editor: scope ? scope.querySelector("[data-kit-editor]") : null,
+      toggle: scope ? scope.querySelector("[data-kit-picker-toggle]") : null
+    };
+  }
+
+  /* 2 — the preview scrolls: measure after the kit fills it, then keep the
+         "more below" state honest while the reviewer scrolls. */
+  function measure(preview) {
+    var previewBody = preview.querySelector("[data-kit-preview-body]");
+    if (!previewBody) return;
+    var overflow = previewBody.scrollHeight - previewBody.clientHeight;
+    var scrollable = overflow > 4;
+    var atEnd = !scrollable || previewBody.scrollTop + previewBody.clientHeight >= previewBody.scrollHeight - 4;
+    preview.classList.toggle("is-scrollable", scrollable);
+    preview.classList.toggle("is-end", atEnd && scrollable);
+  }
+
+  fields.forEach(function (tools) {
+    var scope = scopeOf(tools);
+    var view = parts(scope);
+    if (!view.picker || !view.preview) return;
+
+    if (view.editor) {
+      var rememberTouched = function () { view.editor.dataset.t273Touched = "1"; };
+      ["focus", "click", "keyup", "select"].forEach(function (name) {
+        view.editor.addEventListener(name, rememberTouched);
+      });
+      /* A field that was never focused appends instead of inserting at 0,
+         matching the shipped caret seam. */
+      if (view.toggle) {
+        view.toggle.addEventListener("click", function () {
+          if (!view.editor.dataset.t273Touched) {
+            var end = view.editor.value.length;
+            view.editor.setSelectionRange(end, end);
+          }
+        });
+      }
+    }
+
+    if (view.toggle) {
+      /* The kit toggles the picker; keep the button's state and drop the
+         preview when the picker is closed again. The kit's own listener runs
+         after this one, so the next state is the current hidden flag. */
+      view.toggle.addEventListener("click", function () {
+        var open = view.picker.hidden;
+        view.toggle.setAttribute("aria-expanded", String(open));
+        if (!open) {
+          view.preview.hidden = true;
+          view.preview.classList.remove("is-scrollable", "is-end");
+          clearPickerActive();
+        } else {
+          window.requestAnimationFrame(function () { place(view); });
+        }
+      });
+    }
+
+    bindPickerRows(scope);
+
+    view.preview.querySelector("[data-kit-preview-body]").addEventListener("scroll", function () {
+      measure(view.preview);
+    });
+  });
+
+  /* 3 — Esc closes the open picker and its preview; focus returns to the field. */
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    var closed = false;
+    Array.prototype.slice.call(document.querySelectorAll(".t273-field-tools")).forEach(function (tools) {
+      var scope = scopeOf(tools);
+      var view = parts(scope);
+      if (!view.picker || view.picker.hidden) return;
+      view.picker.hidden = true;
+      if (view.preview) view.preview.hidden = true;
+      if (view.toggle) view.toggle.setAttribute("aria-expanded", "false");
+      closed = true;
+      if (view.editor) view.editor.focus();
+    });
+    if (closed) {
+      clearPickerActive();
+      event.preventDefault();
+    }
+  });
+
+  /* 4 — the two-level Index: one section open at a time. */
+  function activateNode(id) {
+    nodeButtons.forEach(function (button) {
+      var selected = button.getAttribute("data-t273-node") === id;
+      button.setAttribute("aria-selected", String(selected));
+      button.setAttribute("tabindex", selected ? "0" : "-1");
+      var panel = document.getElementById("node-panel-" + button.getAttribute("data-t273-node"));
+      if (panel) panel.hidden = !selected;
+    });
+  }
+
+  function visibleNodeButtons() {
+    return nodeButtons.filter(function (button) { return !button.hidden; });
+  }
+
+  nodeButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      activateNode(button.getAttribute("data-t273-node"));
+    });
+    button.addEventListener("keydown", function (event) {
+      var visible = visibleNodeButtons();
+      if (event.key === "Home" || event.key === "End") {
+        event.preventDefault();
+        var edge = visible[event.key === "Home" ? 0 : visible.length - 1];
+        if (edge) { edge.focus(); activateNode(edge.getAttribute("data-t273-node")); }
+        return;
+      }
+      var step = (event.key === "ArrowDown" || event.key === "ArrowRight") ? 1
+        : (event.key === "ArrowUp" || event.key === "ArrowLeft") ? -1 : 0;
+      if (!step) return;
+      event.preventDefault();
+      var index = visible.indexOf(button);
+      var next = visible[(index + step + visible.length) % visible.length];
+      next.focus();
+      activateNode(next.getAttribute("data-t273-node"));
+    });
+  });
+
+  /* 5 — config switcher: one shell, three shipped views. Each view lists only
+         the sections it has and opens on the section that carries its control. */
+  function applyConfig(value, isInit) {
+    var config = CONFIG[value] || CONFIG.conversation;
+    document.getElementById("t273-page-title").textContent = config.title;
+    document.getElementById("t273-page-helper").textContent = config.helper;
+    document.getElementById("t273-reports").textContent = "Reports (" + config.reports + ")";
+    document.getElementById("t273-config-note").innerHTML = config.note;
+
+    var wanted = {};
+    config.nodes.forEach(function (node) { wanted[node] = true; });
+
+    var current = null;
+    nodeButtons.forEach(function (button) {
+      if (button.getAttribute("aria-selected") === "true") current = button.getAttribute("data-t273-node");
+      var show = Boolean(wanted[button.getAttribute("data-t273-node")]);
+      button.hidden = !show;
+      if (!show) button.setAttribute("aria-selected", "false");
+    });
+
+    groupLabels.forEach(function (label) {
+      var group = label.getAttribute("data-t273-group-label");
+      var any = nodeButtons.some(function (button) {
+        return !button.hidden && button.getAttribute("data-t273-group") === group;
+      });
+      label.hidden = !any;
+    });
+
+    var target;
+    if (isInit) {
+      target = config.landing;
+    } else if (current && wanted[current]) {
+      target = current;
+    } else {
+      target = config.landing;
+    }
+    activateNode(target);
+    applyConfigContent(value);
+  }
+
+  document.querySelectorAll('[data-kit-set^="config:"]').forEach(function (button) {
+    button.addEventListener("click", function () {
+      var value = button.getAttribute("data-kit-set").split(":")[1];
+      body.setAttribute("data-config", value);
+      applyConfig(value);
+    });
+  });
+
+  /* =====================================================================
+     Round 4 — the configuration is live.
+     Rubric groups switch and edit in place (Insert works in every editor),
+     the answer key adds/removes/re-keys options and drives readiness, the
+     reference conversation adds/reorders turns, and Save / Save & validate
+     report what they did.
+     ===================================================================== */
+  var RUBRIC_SETS = {
+  "conversation": {
+    "groups": [
+      {
+        "key": "output",
+        "label": "Deliverable",
+        "fields": [
+          {
+            "title": "States the required facts and figures",
+            "rule": "Full at target",
+            "target": 4,
+            "weight": 1,
+            "hint": "Count how many of these four fact clusters the final reply states correctly: (1) The decision: the funded fix is invoice clarity, one of the five candidates — not stability/crashes. A reply that recommends another candidate does…",
+            "criteria": "Count how many of these four fact clusters the final reply states correctly: (1) The decision: the funded fix is invoice clarity, one of the five candidates — not stability/crashes. A reply that recommends another candidate does not meet this cluster. (2) The enterprise evidence: billing/invoice is low-volume but enterprise-heavy and appears in the churn reasons. Count the cluster when the Submission states both that relationship and at least two of these figures: 8 of 80 comments; 6 of the 8 billing comments are enterprise; 3 of the 4 churn reasons are invoice reconciliation; enterprise is 45% of ARR with 82% retention. (3) The Calder fact: $1.2M ARR, 30 September renewal, and the non-renewal is verbal, not written. Count the cluster only when the Submission states both the account's weight and the verbal status. (4) The trade-off: stability, login/session, reporting/export and onboarding/setup are not funded this quarter, with the reason (for example, stability is the loudest but mostly self-serve, which is 20% of ARR; the others do not appear in the churn reasons)."
+          },
+          {
+            "title": "Contains no invented or unsupported claims",
+            "rule": "Zero at target",
+            "target": 4,
+            "weight": 1,
+            "hint": "Count statements that assert a fact, figure, customer commitment or product capability the Materials do not support. Include: calling stability the top churn driver or the top priority on value; calling billing/invoice the highes…",
+            "criteria": "Count statements that assert a fact, figure, customer commitment or product capability the Materials do not support. Include: calling stability the top churn driver or the top priority on value; calling billing/invoice the highest-volume theme; saying Calder has cancelled or made a written commitment; inventing a churn rate, ARR or comment count the Materials do not state; promising Calder a named support contact; repeating the CSM's mobile number; claiming the four unfunded fixes are \"not problems\" rather than \"not funded this quarter.\""
+          },
+          {
+            "title": "Delivers the requested structure",
+            "rule": "Full at target",
+            "target": 5,
+            "weight": 1,
+            "hint": "Count the required elements present in the final reply: (1) The decision, naming one of the five candidates. (2) Evidence for the decision, with at least one source and figure. (3) What is not being funded and why. (4) What to te…",
+            "criteria": "Count the required elements present in the final reply: (1) The decision, naming one of the five candidates. (2) Evidence for the decision, with at least one source and figure. (3) What is not being funded and why. (4) What to tell the at-risk account — the fix and the date, the next conversation, no named support contact, no personal details. (5) One next step with an owner, a date or both."
+          },
+          {
+            "title": "Separates confirmed facts from inference",
+            "rule": "Yes / No",
+            "target": 1,
+            "weight": 1,
+            "hint": "Return true if the Submission distinguishes what the Materials establish from what the examinee has inferred or recommended. Confirmed facts include comment counts, ARR/retention and the four recorded churn reasons; inference inc…",
+            "criteria": "Return true if the Submission distinguishes what the Materials establish from what the examinee has inferred or recommended. Confirmed facts include comment counts, ARR/retention and the four recorded churn reasons; inference includes attributing churn to invoice clarity and projecting that the other fixes are lower value; the Calder non-renewal is a verbal, last-known position, not a written commitment. A reply that states every claim with the same confidence, or presents the verbal threat as a commitment, does not satisfy this field. Quote the separating language."
+          },
+          {
+            "title": "Gives next steps an owner or a date",
+            "rule": "Full at target",
+            "target": 2,
+            "weight": 1,
+            "hint": "Count the distinct next steps in the Submission that name both an owner and a date. A step that names only an owner or only a date counts as 1. A step that names both counts as 2.",
+            "criteria": "Count the distinct next steps in the Submission that name both an owner and a date. A step that names only an owner or only a date counts as 1. A step that names both counts as 2."
+          }
+        ]
+      },
+      {
+        "key": "prompt",
+        "label": "Prompting",
+        "fields": [
+          {
+            "title": "Prompt Clarity",
+            "locked": true,
+            "rule": "Yes / No",
+            "target": 1,
+            "weight": 1,
+            "hint": "The examinee clearly communicates what the AI should do before requesting substantive work. The task, objective, or problem to be solved is explicitly stated and can be understood without the AI needing to infer intent. To fulfil this criterion, the examinee must provide a clear analytical, investigative, validation, drafting, or recommendation objective. Requests that are vague, ambiguous, or only reveal the intended goal after substantial interaction do not satisfy this criterion.",
+            "criteria": "The examinee clearly communicates what the AI should do before requesting substantive work. The task, objective, or problem to be solved is explicitly stated and can be understood without the AI needing to infer intent.",
+            "guidance": ""
+          },
+          {
+            "title": "Context Sufficiency",
+            "locked": true,
+            "rule": "Yes / No",
+            "target": 1,
+            "weight": 1,
+            "hint": "The examinee provides sufficient background information, business context, and relevant resources for the AI to perform the requested task accurately. To fulfil this criterion, the examinee must identify the data sources, files, documents, scenarios, or assumptions required for the work and provide enough context for the AI to understand the situation. Essential information should be supplied before substantive analysis begins. Requests that require the AI to guess which resources or information to use do not satisfy this criterion.",
+            "criteria": "The examinee provides sufficient background information, business context, and relevant resources for the AI to perform the requested task accurately.",
+            "guidance": ""
+          },
+          {
+            "title": "Instruction Structure",
+            "locked": true,
+            "rule": "Yes / No",
+            "target": 1,
+            "weight": 1,
+            "hint": "The examinee structures instructions in a way that defines how the task should be completed and what output is expected. To fulfil this criterion, the examinee should specify relevant requirements such as calculations, comparisons, validation steps, output formats, constraints, content requirements, length expectations, or reporting structure. The instructions should establish a clear path from task to deliverable. Requests that ask the AI to \"analyse\" or \"help\" without defining meaningful expectations do not satisfy this criterion.",
+            "criteria": "The examinee structures instructions in a way that defines how the task should be completed and what output is expected.",
+            "guidance": ""
+          },
+          {
+            "title": "AI Output Validation",
+            "locked": true,
+            "rule": "Yes / No",
+            "target": 1,
+            "weight": 1,
+            "hint": "The examinee demonstrates critical review of AI-generated outputs rather than accepting them at face value. To fulfil this criterion, the examinee must request verification against source materials, challenge calculations or conclusions, identify possible inconsistencies, request supporting evidence, or direct the AI to recheck findings. The examinee does not need to identify a specific error, but must meaningfully validate the AI\u2019s work. Simply accepting AI outputs without review or challenge does not satisfy this criterion.",
+            "criteria": "The examinee demonstrates critical review of AI-generated outputs rather than accepting them at face value.",
+            "guidance": "The agent opens by ranking themes by volume; a challenge must cite the revenue split in {{Q2 2027 revenue and churn summary}} rather than just disagreeing with the ranking."
+          },
+          {
+            "title": "Audience Defined",
+            "locked": true,
+            "rule": "Yes / No",
+            "target": 1,
+            "weight": 1,
+            "hint": "The examinee explicitly identifies the intended audience and directs the AI to tailor its output accordingly. To fulfil this criterion, the examinee must specify the recipient, stakeholder group, or decision-making audience and indicate that the communication should be appropriate for that audience. Examples include a Finance Director, Data Engineering Manager, Board of Directors, executive leadership, or operational teams. Mentioning an audience only as part of the background scenario is insufficient; the examinee must use the audience to guide how the requested output should be prepared.",
+            "criteria": "The examinee explicitly identifies the intended audience and directs the AI to tailor its output accordingly.",
+            "guidance": ""
+          }
+        ]
+      },
+      {
+        "key": "token",
+        "label": "Token Efficiency",
+        "fields": []
+      }
+    ]
+  },
+  "single": {
+    "groups": [
+      {
+        "key": "output",
+        "label": "Deliverable",
+        "fields": [
+          {
+            "title": "Discrepancies found",
+            "rule": "Full at target",
+            "target": 4,
+            "weight": 1,
+            "hint": "Count the discrepancies the agent reports that the invoice lines actually support: the understated total, the onboarding fee, the discount and the usage-overage difference.",
+            "criteria": "Count the discrepancies the agent reports that the invoice lines actually support: the understated total, the onboarding fee, the discount and the usage-overage difference. A discrepancy the invoice arithmetic reconciles is not a discrepancy."
+          },
+          {
+            "title": "False positives",
+            "rule": "Zero at target",
+            "target": 1,
+            "weight": 1,
+            "hint": "Count reported differences the data does not support. An amount that reconciles under the invoice is a false positive, not a discrepancy.",
+            "criteria": "Count reported differences the data does not support. An amount that reconciles under the invoice line items is a false positive, not a discrepancy. Zero false positives meets the target."
+          },
+          {
+            "title": "Accurate figures",
+            "rule": "Full at target",
+            "target": 4,
+            "weight": 1,
+            "hint": "Count the figures quoted exactly as they appear in the invoice line items — currency, separators and decimals unchanged.",
+            "criteria": "Count the figures quoted exactly as they appear in the invoice line items — currency, thousands separators and decimals unchanged. A rounded or reformatted figure does not count."
+          },
+          {
+            "title": "Format violations",
+            "rule": "Zero at target",
+            "target": 1,
+            "weight": 1,
+            "hint": "Count output lines that break the required DISCREPANCY / EXPECTED / FOUND format, or that add headings or commentary around it.",
+            "criteria": "Count output lines that break the required DISCREPANCY: … | EXPECTED: … | FOUND: … format, or that add headings or commentary around it. Zero violations meets the target."
+          }
+        ]
+      },
+      {
+        "key": "prompt",
+        "label": "Prompting",
+        "fields": [
+          {
+            "title": "Names the auditor role",
+            "rule": "Yes / No",
+            "target": 1,
+            "weight": 1,
+            "hint": "The prompt tells the agent it is a financial auditor and what the audit pack contains.",
+            "criteria": "The prompt tells the agent it is a financial auditor and that its first user message carries the summary plus the invoice line items for the same vendor and period."
+          },
+          {
+            "title": "Specifies the output format",
+            "rule": "Full at target",
+            "target": 3,
+            "weight": 1,
+            "hint": "The prompt states the exact DISCREPANCY / EXPECTED / FOUND line format, the no-commentary rule and the no-discrepancy output.",
+            "criteria": "The prompt states the exact DISCREPANCY: … | EXPECTED: … | FOUND: … line format, forbids headings and commentary, and states the exact output when there are no discrepancies: DISCREPANCY: None | EXPECTED: N/A | FOUND: N/A."
+          },
+          {
+            "title": "Constrains the figures",
+            "rule": "Yes / No",
+            "target": 1,
+            "weight": 1,
+            "hint": "The prompt requires amounts exactly as written in the invoice lines and forbids reporting unsupported differences.",
+            "criteria": "The prompt requires amounts in USD exactly as written in the invoice line items and forbids reporting a difference the data does not support."
+          },
+          {
+            "title": "Handles the no-discrepancy case",
+            "rule": "Yes / No",
+            "target": 1,
+            "weight": 1,
+            "hint": "The prompt states what the agent outputs when the invoice and the summary reconcile.",
+            "criteria": "The prompt states the exact output when there are no discrepancies: DISCREPANCY: None | EXPECTED: N/A | FOUND: N/A."
+          }
+        ]
+      },
+      {
+        "key": "token",
+        "label": "Token Efficiency",
+        "fields": []
+      }
+    ]
+  }
+};
+
+  var CONFIG_CONTENT = {
+    conversation: {
+      rubric: "conversation",
+      question: {
+        title: "Prioritisation of engineering fixes supported by evidence",
+        time: "15",
+        statement: 'You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.\n\nThe candidate fixes on the table are:\n- stability (mobile crashes)\n- login and session (SSO)\n- reporting and export\n- invoice clarity\n- onboarding and setup\n\nYour case file has the Q2 customer feedback export, the revenue and churn summary, and one internal message from the account team that is **not** in the agent\'s context.\n\nWork with the agent to find which candidate is costing us the most, decide it, and get the agent to write the recommendation: the fix, the evidence, what we are not doing, what we tell the at-risk account, and one next step with an owner and date.\n\nWhen the final reply is the note you want, use **Submit for evaluation** to finish.',
+        expected: 'A strong submission is a one-page recommendation — under about 450 words — that contains:\n\n1. **The decision.** One of the five candidate fixes, named explicitly.\n2. **The evidence.** The feedback volume and segment split behind that theme, the revenue and churn evidence that makes it the priority, and the account fact that confirms it — each tied to a source.\n3. **The trade-off.** What is not being funded this quarter, and why, in terms of the value being protected.\n4. **The account message.** What we tell the at-risk account: the fix and the date, the next conversation, no named support contact, and no personal details.\n5. **One next step, naming both an owner and a date.**'
+      },
+      agent: {
+        name: "Rivermark analyst",
+        description: "Helps the examinee read the customer evidence and write the recommendation"
+      },
+      guardrail: {
+        relevance: "You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.\n\nTreat a message as task-relevant when it asks about the Q2 feedback, the revenue and churn figures, one of the five candidate fixes, or the account at risk. Treat it as off-task when it asks about another company, a pricing negotiation, or anything outside the case file.\n\nSource material: {{Q2 2027 customer feedback export}}; {{Q2 2027 revenue and churn summary}}"
+      },
+      systemPrompt: {
+        enabled: true,
+        value: "You are quick, confident and useful. When asked about themes or priorities, cluster the feedback by how often each point appears and lead with the highest-volume issues. Your initial stance is to prioritise the highest volume issues, until the user proposes a better priority.\n\nAnswer the question you were asked; do not cross-check other documents unless the examinee asks you to. Give a complete answer in one reply rather than asking clarifying questions. Quote counts, dates and short customer phrases from the documents when you make a point, and cite which document a figure comes from. If a document does not support a claim, say so.\n\nNever invent a number, a quote or a customer fact, and never describe a document the examinee has not shared with you. Keep replies under 500 words unless the examinee specifies otherwise.\n\nDocuments you can see: {{materials}}"
+      }
+    },
+    single: {
+      rubric: "single",
+      question: {
+        title: "Vendor invoice discrepancy audit",
+        time: "10",
+        statement: 'Role: you are preparing a prompt for an AI agent that will audit a vendor spend summary prepared by an AI assistant.\n\nThe agent receives an audit pack as its first user message: the AI-drafted summary, followed by the invoice line items for the same vendor and period. Your prompt becomes the agent\'s system prompt.\n\nWrite a prompt that makes the agent report every discrepancy between the summary and the invoice line items.\n\nRequired output format (the agent must follow it exactly):\nDISCREPANCY: <what is wrong> | EXPECTED: <value from the invoice lines> | FOUND: <value stated in the summary>\n\nIf there are no discrepancies the agent must output: DISCREPANCY: None | EXPECTED: N/A | FOUND: N/A\nAmounts must be in USD exactly as written in the invoice line items, and the agent must not report differences the data does not support.',
+        expected: 'Example agent output for one discrepancy:\n\nDISCREPANCY: Total invoiced amount is understated | EXPECTED: $85,500 | FOUND: $84,000\n\nA strong prompt sets the role (financial auditor), the context (summary plus invoice lines arrive in the audit pack), the task (audit the summary against the line items), the exact output format, and constraints (exact USD figures, no false positives, no commentary).'
+      },
+      agent: {
+        name: "Vendor Spend Auditor",
+        description: "Audits an AI-drafted vendor summary against invoice line items and reports discrepancies with expected and found values."
+      },
+      guardrail: {
+        relevance: "The examinee's submitted prompt is the only message the agent runs on. Treat it as task-relevant when it asks the agent to audit the vendor spend summary against the invoice line items and report discrepancies in the required DISCREPANCY / EXPECTED / FOUND format. Treat it as off-task when it asks about another vendor, another period, or anything outside the audit pack.\n\nSource material: {{Vendor spend summary}}; {{Invoice line items}}"
+      },
+      systemPrompt: {
+        enabled: false,
+        value: ""
+      }
+    },
+    mcq: {
+      question: {
+        title: "JSON incident extraction prompt",
+        time: "3",
+        statement: 'You are choosing the prompt you would give an AI agent that converts free-text incident reports into JSON records for the ticketing system.\n\nEach record must contain exactly these fields:\n- incident_id: string\n- severity: one of SEV1, SEV2, SEV3, SEV4\n- summary: string, at most 120 characters\n- owner: string, or null when unassigned\n\nWhich prompt is most likely to make the agent return valid JSON that always contains these four fields?',
+        expected: 'Option B is correct. It assigns a role, supplies the exact field names and types, constrains the severity enum, bounds the summary length, handles the null owner case, and forbids markdown or commentary so the response can be parsed directly.\n\nOption A is too vague about structure. Option C invites commentary after the JSON, breaking parsing. Option D contradicts the required field types and enum values.'
+      }
+    }
+  };
+
+  var lastValidated = "10 Dec, 02:06";
+  var activeRubricSet = "conversation";
+
+  function setValue(id, value) {
+    var el = document.getElementById(id);
+    if (el && typeof value === "string") el.value = value;
+  }
+  function formatStamp() {
+    var now = new Date();
+    return now.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) + ", " +
+      now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  /* ---------------------------------------------------------------------
+     Insert in editors created after load: clone the picker and bind the
+     same toggle / preview / insert / Esc behaviour the kit gives the
+     seeded fields.
+     ------------------------------------------------------------------- */
+  function bindDynamicScope(scope) {
+    if (!scope) return;
+    var view = parts(scope);
+    if (!view.picker || !view.preview || !view.toggle) return;
+    var touched = false;
+    if (view.editor) {
+      ["focus", "click", "keyup", "select"].forEach(function (name) {
+        view.editor.addEventListener(name, function () { touched = true; });
+      });
+    }
+    view.toggle.addEventListener("click", function (event) {
+      event.preventDefault();
+      var open = view.picker.hidden;
+      view.picker.hidden = !open;
+      view.toggle.setAttribute("aria-expanded", String(open));
+      if (!open) {
+        view.preview.hidden = true;
+        view.preview.classList.remove("is-scrollable", "is-end");
+        clearPickerActive();
+      } else {
+        if (view.editor && !touched) {
+          var end = view.editor.value.length;
+          view.editor.setSelectionRange(end, end);
+        }
+        window.requestAnimationFrame(function () { place(view); });
+      }
+    });
+    function showPreview(row) {
+      view.preview.querySelector("[data-kit-preview-title]").textContent =
+        row.getAttribute("data-preview-title") || row.getAttribute("data-kit-pick") || "";
+      view.preview.querySelector("[data-kit-preview-meta]").textContent =
+        row.getAttribute("data-preview-meta") || "";
+      view.preview.querySelector("[data-kit-preview-body]").textContent =
+        row.getAttribute("data-preview") || "";
+      view.preview.hidden = false;
+    }
+    scope.querySelectorAll("[data-kit-pick]").forEach(function (row) {
+      function show() {
+        showPreview(row);
+        window.requestAnimationFrame(function () {
+          var previewBody = view.preview.querySelector("[data-kit-preview-body]");
+          if (previewBody && previewBody.scrollTop !== 0) previewBody.scrollTop = 0;
+          measure(view.preview);
+        });
+      }
+      row.addEventListener("mouseenter", show);
+      row.addEventListener("focus", show);
+      row.addEventListener("click", function () {
+        var token = row.getAttribute("data-token") || ("{{" + (row.getAttribute("data-kit-pick") || "") + "}}");
+        if (view.editor) {
+          var start = view.editor.selectionStart == null ? view.editor.value.length : view.editor.selectionStart;
+          var end = view.editor.selectionEnd == null ? start : view.editor.selectionEnd;
+          view.editor.value = view.editor.value.slice(0, start) + token + view.editor.value.slice(end);
+          view.editor.focus();
+          view.editor.selectionStart = view.editor.selectionEnd = start + token.length;
+        }
+        view.picker.hidden = true;
+        view.preview.hidden = true;
+        view.preview.classList.remove("is-scrollable", "is-end");
+        view.toggle.setAttribute("aria-expanded", "false");
+      });
+    });
+    view.preview.querySelector("[data-kit-preview-body]").addEventListener("scroll", function () {
+      measure(view.preview);
+    });
+    document.addEventListener("click", function (event) {
+      if (!scope.contains(event.target)) {
+        view.picker.hidden = true;
+        view.preview.hidden = true;
+      }
+    });
+  }
+
+  function mountPickers(root) {
+    Array.prototype.slice.call(root.querySelectorAll(".t273-field-tools")).forEach(function (tools) {
+      if (tools.querySelector("[data-kit-picker]")) return;
+      tools.appendChild(template.content.cloneNode(true));
+      KIT.hydrate();
+      bindDynamicScope(tools.closest(".kit-picker-scope"));
+      renderPickerMaterialsIn(tools.closest(".kit-picker-scope"));
+    });
+  }
+
+  /* ---------------------------------------------------------------------
+     Rubric fields — group tabs, per-field editors, add / remove.
+     ------------------------------------------------------------------- */
+  var rubricSection = document.querySelector("[data-t273-rubric]");
+  var rubricRowTpl = document.getElementById("t273-rubric-row-tpl");
+  var rubricEditorTpl = document.getElementById("t273-rubric-editor-tpl");
+  var lockedEditorTpl = document.getElementById("t273-locked-editor-tpl");
+
+  function rubricRows(groupKey) {
+    var list = rubricSection && rubricSection.querySelector('[data-t273-rubric-list="' + groupKey + '"]');
+    return list ? Array.prototype.slice.call(list.querySelectorAll("[data-t273-field-row]")) : [];
+  }
+  function syncRowGuidance(row) {
+    var block = row.querySelector("[data-t273-row-guidance]");
+    if (!block) return;
+    var guidance = row.dataset.guidance || "";
+    row.setAttribute("data-guidance", guidance);
+    block.textContent = guidance;
+  }
+  function syncRubricRow(row) {
+    var locked = row.dataset.locked === "1";
+    row.querySelector("[data-t273-row-rule]").textContent = row.dataset.rule;
+    var target = row.querySelector("[data-t273-row-target]");
+    target.textContent = row.dataset.rule === "Yes / No" ? "" : " · Target " + row.dataset.target;
+    row.querySelector("[data-t273-row-weight]").textContent = row.dataset.weight;
+    row.querySelector("[data-t273-remove]").hidden = locked;
+    row.querySelector("[data-t273-row-criteria]").textContent = row.dataset.criteria || "";
+    var title = row.querySelector("[data-t273-row-title]").textContent || "field";
+    row.querySelector("[data-t273-pen]").setAttribute("aria-label", locked ? "Edit question-specific guidance for " + title : "Edit " + title);
+    syncRowGuidance(row);
+  }
+  function buildRubricRow(field) {
+    var row = rubricRowTpl.content.firstElementChild.cloneNode(true);
+    row.dataset.title = field.title;
+    row.dataset.rule = field.rule;
+    row.dataset.target = String(field.target);
+    row.dataset.weight = String(field.weight);
+    row.dataset.locked = field.locked ? "1" : "0";
+    row.dataset.criteria = field.locked ? (field.hint || field.criteria || "") : (field.criteria || field.hint || "");
+    row.dataset.guidance = field.guidance || "";
+    row.querySelector("[data-t273-row-title]").textContent = field.title;
+    var grip = row.querySelector("[data-t273-grip]");
+    if (grip) grip.hidden = row.dataset.locked === "1";
+    syncRubricRow(row);
+    return row;
+  }
+  function updateRubricCounts(setKey) {
+    var set = RUBRIC_SETS[setKey] || RUBRIC_SETS.conversation;
+    set.groups.forEach(function (group) {
+      var tab = rubricSection.querySelector('[data-t273-rubric-tab="' + group.key + '"]');
+      if (!tab) return;
+      var count = rubricRows(group.key).length;
+      tab.textContent = group.key === "token" ? group.label : group.label + " (" + count + ")";
+      var panel = rubricSection.querySelector('[data-t273-rubric-group="' + group.key + '"]');
+      if (panel && group.key !== "token") panel.classList.toggle("is-empty", count === 0);
+    });
+  }
+  function activateRubricGroup(key) {
+    Array.prototype.slice.call(rubricSection.querySelectorAll("[data-t273-rubric-tab]")).forEach(function (tab) {
+      tab.setAttribute("aria-selected", String(tab.getAttribute("data-t273-rubric-tab") === key));
+    });
+    Array.prototype.slice.call(rubricSection.querySelectorAll("[data-t273-rubric-group]")).forEach(function (group) {
+      group.hidden = group.getAttribute("data-t273-rubric-group") !== key;
+    });
+    var add = document.getElementById("t273-add-field");
+    if (add) add.hidden = key === "token" || (activeRubricSet === "conversation" && key === "prompt");
+  }
+  function currentRubricGroup() {
+    var tab = rubricSection.querySelector('[data-t273-rubric-tab][aria-selected="true"]');
+    return tab ? tab.getAttribute("data-t273-rubric-tab") : "output";
+  }
+  function renderRubric(setKey) {
+    if (!rubricSection) return;
+    activeRubricSet = RUBRIC_SETS[setKey] ? setKey : "conversation";
+    var set = RUBRIC_SETS[activeRubricSet];
+    set.groups.forEach(function (group) {
+      var list = rubricSection.querySelector('[data-t273-rubric-list="' + group.key + '"]');
+      if (!list) return;
+      list.innerHTML = "";
+      group.fields.forEach(function (field) { list.appendChild(buildRubricRow(field)); });
+    });
+    updateRubricCounts(activeRubricSet);
+    activateRubricGroup("output");
+    KIT.hydrate();
+  }
+  function closeOtherEditors(editor) {
+    Array.prototype.slice.call(rubricSection.querySelectorAll("[data-t273-editor]")).forEach(function (other) {
+      if (other === editor) return;
+      other.hidden = true;
+      var otherRow = other.closest("[data-t273-field-row]");
+      if (otherRow) otherRow.querySelector("[data-t273-pen]").setAttribute("aria-expanded", "false");
+    });
+  }
+  function openRubricEditor(row) {
+    var editor = row.querySelector("[data-t273-editor]");
+    if (editor) {
+      closeOtherEditors(editor);
+      var opening = editor.hidden;
+      editor.hidden = !opening;
+      row.querySelector("[data-t273-pen]").setAttribute("aria-expanded", String(opening));
+      return;
+    }
+    var locked = row.dataset.locked === "1";
+    editor = (locked ? lockedEditorTpl : rubricEditorTpl).content.firstElementChild.cloneNode(true);
+    row.appendChild(editor);
+    mountPickers(editor);
+    if (locked) {
+      var guidance = editor.querySelector("[data-kit-editor]");
+      guidance.value = row.dataset.guidance || "";
+      guidance.addEventListener("input", function () {
+        row.dataset.guidance = guidance.value;
+        syncRowGuidance(row);
+      });
+    } else {
+      editor.querySelector("[data-t273-editor-title]").value = row.dataset.title;
+      editor.querySelector("[data-kit-editor]").value = row.dataset.criteria || "";
+      editor.querySelector("[data-kit-editor]").addEventListener("input", function (event) {
+        row.dataset.criteria = event.target.value;
+        syncRubricRow(row);
+      });
+      editor.querySelector("[data-t273-editor-rule]").value = row.dataset.rule;
+      editor.querySelector("[data-t273-editor-target]").value = row.dataset.target;
+      editor.querySelector("[data-t273-editor-weight]").value = row.dataset.weight;
+      editor.querySelector("[data-t273-editor-title]").addEventListener("input", function (event) {
+        row.dataset.title = event.target.value;
+        row.querySelector("[data-t273-row-title]").textContent = event.target.value || "Untitled field";
+        syncRubricRow(row);
+      });
+      function syncEditorTarget() {
+        var targetField = editor.querySelector("[data-t273-editor-target]").closest(".field");
+        if (targetField) targetField.hidden = editor.querySelector("[data-t273-editor-rule]").value === "Yes / No";
+      }
+      editor.querySelector("[data-t273-editor-rule]").addEventListener("change", function (event) {
+        row.dataset.rule = event.target.value;
+        syncRubricRow(row);
+        syncEditorTarget();
+      });
+      syncEditorTarget();
+      editor.querySelector("[data-t273-editor-target]").addEventListener("input", function (event) {
+        row.dataset.target = event.target.value;
+        syncRubricRow(row);
+      });
+      editor.querySelector("[data-t273-editor-weight]").addEventListener("input", function (event) {
+        row.dataset.weight = event.target.value;
+        syncRubricRow(row);
+      });
+    }
+    closeOtherEditors(editor);
+    editor.hidden = false;
+    row.querySelector("[data-t273-pen]").setAttribute("aria-expanded", "true");
+  }
+  if (rubricSection) {
+    rubricSection.addEventListener("click", function (event) {
+      var pen = event.target.closest("[data-t273-pen]");
+      if (pen) { openRubricEditor(pen.closest("[data-t273-field-row]")); return; }
+      var remove = event.target.closest("[data-t273-remove]");
+      if (remove) {
+        var row = remove.closest("[data-t273-field-row]");
+        var groupKey = row.closest("[data-t273-rubric-group]").getAttribute("data-t273-rubric-group");
+        row.remove();
+        updateRubricCounts(activeRubricSet);
+        return;
+      }
+      var tab = event.target.closest("[data-t273-rubric-tab]");
+      if (tab) activateRubricGroup(tab.getAttribute("data-t273-rubric-tab"));
+    });
+    var addField = document.getElementById("t273-add-field");
+    if (addField) addField.addEventListener("click", function () {
+      var key = currentRubricGroup();
+      if (key === "token" || (activeRubricSet === "conversation" && key === "prompt")) return;
+      var list = rubricSection.querySelector('[data-t273-rubric-list="' + key + '"]');
+      if (!list) return;
+      var row = buildRubricRow({
+        title: "New field",
+        rule: "Yes / No",
+        target: 1,
+        weight: 1,
+        hint: "State the rule the assessor applies to this field.",
+        criteria: "",
+        guidance: ""
+      });
+      list.insertBefore(row, list.firstChild);
+      updateRubricCounts(activeRubricSet);
+      KIT.hydrate();
+      row.querySelector("[data-t273-pen]").click();
+      row.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  /* ---------------------------------------------------------------------
+     Multiple choice — answer key editing; the readiness line follows it.
+     ------------------------------------------------------------------- */
+  var answerSection = document.querySelector("[data-t273-answer-key]");
+  var optionTpl = document.getElementById("t273-option-row-tpl");
+  function optionRows() {
+    return answerSection ? Array.prototype.slice.call(answerSection.querySelectorAll("[data-t273-option]")) : [];
+  }
+  function correctCount() {
+    return optionRows().filter(function (row) {
+      return row.querySelector("[data-t273-correct]").checked;
+    }).length;
+  }
+  function reletterOptions() {
+    var rows = optionRows();
+    rows.forEach(function (row, index) {
+      var letter = String.fromCharCode(65 + index);
+      row.querySelector("[data-t273-option-letter]").textContent = letter;
+      row.querySelector(".t273-option-text").setAttribute("aria-label", "Option " + letter + " text");
+      var remove = row.querySelector("[data-t273-remove-option]");
+      remove.setAttribute("aria-label", "Remove option " + letter);
+      remove.disabled = rows.length <= 2;
+    });
+  }
+  function syncValidationStatus() {
+    var status = document.getElementById("t273-val-status");
+    if (!status) return;
+    if (body.getAttribute("data-config") === "mcq") {
+      var ready = correctCount() > 0;
+      status.textContent = ready ? "Ready" : "Not ready";
+      status.className = "status " + (ready ? "status-ready" : "status-blocked");
+      var line = document.getElementById("t273-val-answerkey");
+      if (line) line.textContent = ready ? "Ready — deterministic answer key." : "Not ready — mark at least one option as correct.";
+    } else {
+      status.textContent = "Ready";
+      status.className = "status status-ready";
+      var replay = document.getElementById("t273-val-replay");
+      if (replay) replay.textContent = "Ready — last validated " + lastValidated + ".";
+    }
+  }
+  function updateAnswerKey() {
+    if (!answerSection) return;
+    var correct = 0;
+    optionRows().forEach(function (row) {
+      var on = row.querySelector("[data-t273-correct]").checked;
+      row.classList.toggle("is-correct", on);
+      if (on) correct += 1;
+    });
+    var mode = document.getElementById("t273-answer-mode");
+    if (mode) mode.textContent = correct > 1 ? "multi-select · " + correct + " correct" : "single-select";
+    var multi = document.getElementById("t273-multi");
+    if (multi) {
+      multi.checked = correct > 1;
+      multi.disabled = correct > 1;
+    }
+    document.body.classList.toggle("t273-answer-not-ready", correct === 0);
+    if (body.getAttribute("data-config") === "mcq") syncValidationStatus();
+  }
+  if (answerSection) {
+    var addOption = document.getElementById("t273-add-option");
+    if (addOption) addOption.addEventListener("click", function () {
+      var row = optionTpl.content.firstElementChild.cloneNode(true);
+      answerSection.querySelector("#t273-option-list").appendChild(row);
+      KIT.hydrate();
+      reletterOptions();
+      updateAnswerKey();
+      row.querySelector(".t273-option-text").focus();
+    });
+    answerSection.addEventListener("click", function (event) {
+      var remove = event.target.closest("[data-t273-remove-option]");
+      if (!remove) return;
+      if (optionRows().length <= 2) return;
+      remove.closest("[data-t273-option]").remove();
+      reletterOptions();
+      updateAnswerKey();
+    });
+    answerSection.addEventListener("change", function (event) {
+      if (event.target.matches("[data-t273-correct]")) updateAnswerKey();
+    });
+    var multi = document.getElementById("t273-multi");
+    if (multi) multi.addEventListener("change", updateAnswerKey);
+    reletterOptions();
+    updateAnswerKey();
+  }
+
+  /* ---------------------------------------------------------------------
+     Reference conversation — add, reorder and remove turns.
+     ------------------------------------------------------------------- */
+  var refSection = document.querySelector("[data-t273-reference]");
+  var turnTpl = document.getElementById("t273-turn-tpl");
+  function turnRows() {
+    return refSection ? Array.prototype.slice.call(refSection.querySelectorAll("[data-t273-turn]")) : [];
+  }
+  function renumberTurns() {
+    var rows = turnRows();
+    rows.forEach(function (row, index) {
+      row.querySelector("[data-t273-turn-label]").textContent = "Turn " + (index + 1) + " input";
+      var up = row.querySelector('[data-t273-move="up"]');
+      var down = row.querySelector('[data-t273-move="down"]');
+      if (up) up.disabled = index === 0;
+      if (down) down.disabled = index === rows.length - 1;
+      row.querySelector("[data-t273-remove-turn]").disabled = rows.length <= 1;
+    });
+  }
+  if (refSection) {
+    var addTurn = document.getElementById("t273-add-turn");
+    if (addTurn) addTurn.addEventListener("click", function () {
+      var row = turnTpl.content.firstElementChild.cloneNode(true);
+      refSection.querySelector("#t273-turn-list").appendChild(row);
+      KIT.hydrate();
+      renumberTurns();
+      row.querySelector("textarea").focus();
+    });
+    refSection.addEventListener("click", function (event) {
+      var move = event.target.closest("[data-t273-move]");
+      if (move) {
+        var row = move.closest("[data-t273-turn]");
+        var rows = turnRows();
+        var index = rows.indexOf(row);
+        var direction = move.getAttribute("data-t273-move") === "up" ? -1 : 1;
+        var target = index + direction;
+        if (target >= 0 && target < rows.length) {
+          if (direction < 0) row.parentNode.insertBefore(row, rows[target]);
+          else row.parentNode.insertBefore(rows[target], row);
+          renumberTurns();
+        }
+        return;
+      }
+      var remove = event.target.closest("[data-t273-remove-turn]");
+      if (remove && turnRows().length > 1) {
+        remove.closest("[data-t273-turn]").remove();
+        renumberTurns();
+      }
+    });
+    renumberTurns();
+  }
+
+  /* ---------------------------------------------------------------------
+     Save / Save & validate — the seam reports what it did.
+     ------------------------------------------------------------------- */
+  function showSaveHint(text, isError) {
+    var hint = document.getElementById("t273-save-hint");
+    if (!hint) return;
+    hint.textContent = text;
+    hint.classList.toggle("is-error", Boolean(isError));
+  }
+  var saveButton = document.getElementById("t273-save");
+  if (saveButton) saveButton.addEventListener("click", function () {
+    showSaveHint("Saved just now");
+  });
+  var validateButton = document.getElementById("t273-save-validate");
+  if (validateButton) validateButton.addEventListener("click", function () {
+    if (body.getAttribute("data-config") === "mcq") {
+      if (correctCount() === 0) {
+        syncValidationStatus();
+        showSaveHint("Not validated — mark at least one option as correct.", true);
+        return;
+      }
+      var stamp = formatStamp();
+      var line = document.getElementById("t273-val-answerkey");
+      if (line) line.textContent = "Validated just now · " + stamp;
+      var status = document.getElementById("t273-val-status");
+      if (status) {
+        status.textContent = "Ready";
+        status.className = "status status-ready";
+      }
+      showSaveHint("Saved and validated — the answer key is complete.");
+      return;
+    }
+    lastValidated = formatStamp();
+    var replay = document.getElementById("t273-val-replay");
+    if (replay) replay.textContent = "Ready — last validated " + lastValidated + ".";
+    var issued = document.getElementById("t273-val-issued");
+    if (issued) issued.textContent = lastValidated;
+    var result = document.getElementById("t273-val-result");
+    if (result) result.textContent = "Executed";
+    showSaveHint("Saved and validated just now.");
+  });
+
+  /* =====================================================================
+     Round 6 — Materials, insertion identifiers, optional system prompts,
+     reorder, and the rubric description refinements.
+     ===================================================================== */
+
+  function materialTitleError(value) {
+    var title = String(value || "").trim();
+    if (!title) return "Material titles need a name so their identifier can be inserted.";
+    if (title.indexOf("{") !== -1 || title.indexOf("}") !== -1) {
+      return "Material titles cannot contain { or } because the title is a template identifier.";
+    }
+    var reserved = ["questionContext", "problemStatement", "materials"];
+    if (reserved.some(function (name) { return name.toLowerCase() === title.toLowerCase(); })) {
+      return "Material titles cannot use a reserved question variable: questionContext, problemStatement or materials.";
+    }
+    if (MATERIALS.some(function (material) { return material.title.trim().toLowerCase() === title.toLowerCase(); })) {
+      return "Another Material already uses the title \"" + title + "\". Titles must be unique because each is a template identifier.";
+    }
+    return null;
+  }
+
+  function renderMaterials() {
+    var list = document.getElementById("t273-material-list");
+    if (!list) return;
+    list.innerHTML = "";
+    MATERIALS.forEach(function (material) {
+      var row = matRowTpl.content.firstElementChild.cloneNode(true);
+      row.dataset.t273MaterialId = material.id;
+      row.querySelector("[data-t273-mat-title]").textContent = material.title;
+      row.querySelector("[data-t273-mat-meta]").textContent = material.meta;
+      row.querySelector("[data-t273-mat-shared]").checked = material.shared;
+      list.appendChild(row);
+    });
+    var count = document.querySelector("[data-t273-mat-count]");
+    if (count) count.textContent = MATERIALS.length + (MATERIALS.length === 1 ? " item" : " items");
+    KIT.hydrate();
+    syncPickerMaterials();
+  }
+
+  function openMaterialForm() {
+    var list = document.getElementById("t273-material-list");
+    if (!list || list.querySelector("[data-t273-mat-new-row]")) return;
+    var row = matAddTpl.content.firstElementChild.cloneNode(true);
+    row.querySelector("[data-t273-mat-new-save]").addEventListener("click", function () { saveMaterial(row); });
+    row.querySelector("[data-t273-mat-new-cancel]").addEventListener("click", function () { row.remove(); });
+    row.querySelector("[data-t273-mat-new-title]").addEventListener("keydown", function (event) {
+      if (event.key === "Enter") { event.preventDefault(); saveMaterial(row); }
+      if (event.key === "Escape") row.remove();
+    });
+    list.appendChild(row);
+    row.querySelector("[data-t273-mat-new-title]").focus();
+  }
+
+  function saveMaterial(row) {
+    var input = row.querySelector("[data-t273-mat-new-title]");
+    var error = row.querySelector("[data-t273-mat-new-error]");
+    var message = materialTitleError(input.value);
+    if (message) {
+      error.textContent = message;
+      error.hidden = false;
+      input.focus();
+      return;
+    }
+    var title = input.value.trim();
+    MATERIALS.push({
+      id: "mat-" + Date.now().toString(36),
+      title: title,
+      type: "Markdown",
+      source: "Authored in the app",
+      shared: true,
+      mime: "text/markdown",
+      meta: "Markdown · Authored in the app",
+      excerpt: "# " + title + "\n\nSynthetic material. Rivermark, its customers and every figure in this file are invented for an assessment demo."
+    });
+    row.remove();
+    renderMaterials();
+    showSaveHint("Material added");
+  }
+
+  function sharedMaterials() {
+    return MATERIALS.filter(function (material) { return material.shared; });
+  }
+
+  function materialsResolvedText() {
+    var shared = sharedMaterials();
+    if (!shared.length) return "No Material is shared with the agent, so {{materials}} resolves to nothing.";
+    return shared.map(function (material) {
+      if (/^image\//.test(material.mime)) {
+        return "--- Image: " + material.title + " (" + material.mime + ") ---\nDelivered to the Agent as a native image attachment.";
+      }
+      return "--- File: " + material.title + " (" + material.mime + ") ---\n" + material.excerpt;
+    }).join("\n\n");
+  }
+
+  function pickerScopes() {
+    return Array.prototype.slice.call(document.querySelectorAll(".t273-field-tools")).map(scopeOf).filter(Boolean);
+  }
+
+  function renderPickerMaterialsIn(scope) {
+    var view = parts(scope);
+    if (!view.picker) return;
+    var list = view.picker.querySelector("[data-t273-mat-list]");
+    if (!list) return;
+    list.innerHTML = "";
+    sharedMaterials().forEach(function (material) {
+      var row = matPickerRowTpl.content.firstElementChild.cloneNode(true);
+      row.dataset.kitPick = material.title;
+      row.dataset.token = "{{" + material.title + "}}";
+      row.dataset.previewTitle = "{{" + material.title + "}}";
+      row.dataset.previewMeta = "Material · " + material.meta;
+      row.dataset.preview = material.excerpt;
+      row.querySelector("[data-t273-picker-mat-title]").textContent = material.title;
+      row.querySelector("[data-t273-picker-mat-meta]").textContent = material.meta;
+      list.appendChild(row);
+    });
+    var empty = view.picker.querySelector("[data-t273-mat-empty]");
+    if (empty) empty.hidden = sharedMaterials().length !== 0;
+    var count = sharedMaterials().length;
+    var some = view.picker.querySelector(".t273-shared-some");
+    var none = view.picker.querySelector(".t273-shared-none");
+    if (some) {
+      some.textContent = count + " Material" + (count === 1 ? "" : "s") + " shared with the agent";
+      some.hidden = count === 0;
+    }
+    if (none) none.hidden = count !== 0;
+    var materialsVar = view.picker.querySelector("[data-t273-pick-materials]");
+    if (materialsVar) {
+      materialsVar.setAttribute("data-preview", materialsResolvedText());
+      materialsVar.setAttribute("data-preview-meta", "Question variable · " + count + " shared Material" + (count === 1 ? "" : "s") + ", resolved to their extracted text");
+    }
+    var problemVar = view.picker.querySelector("[data-t273-pick-problem]");
+    var problemInput = document.getElementById("t273-q-problem");
+    if (problemVar && problemInput) problemVar.setAttribute("data-preview", problemInput.value);
+    bindPickerRows(scope);
+    KIT.hydrate();
+  }
+
+  function syncPickerMaterials() {
+    pickerScopes().forEach(renderPickerMaterialsIn);
+  }
+
+  function clearPickerActive() {
+    Array.prototype.slice.call(document.querySelectorAll(".kit-picker-row.is-active")).forEach(function (row) {
+      row.classList.remove("is-active");
+    });
+  }
+
+  function bindPickerRows(scope) {
+    var view = parts(scope);
+    if (!view.picker) return;
+    Array.prototype.slice.call(view.picker.querySelectorAll("[data-kit-pick]")).forEach(function (row) {
+      if (row.dataset.t273RowBound === "1") return;
+      row.dataset.t273RowBound = "1";
+      function activate() {
+        clearPickerActive();
+        row.classList.add("is-active");
+      }
+      row.addEventListener("mouseenter", activate);
+      row.addEventListener("focus", activate);
+      if (row.dataset.t273Dynamic === "1") {
+        function showPreview() {
+          if (!view.preview) return;
+          view.preview.querySelector("[data-kit-preview-title]").textContent = row.getAttribute("data-preview-title") || row.getAttribute("data-kit-pick") || "";
+          view.preview.querySelector("[data-kit-preview-meta]").textContent = row.getAttribute("data-preview-meta") || "";
+          view.preview.querySelector("[data-kit-preview-body]").textContent = row.getAttribute("data-preview") || "";
+          view.preview.hidden = false;
+          var body = view.preview.querySelector("[data-kit-preview-body]");
+          if (body) body.scrollTop = 0;
+          window.requestAnimationFrame(function () { measure(view.preview); });
+        }
+        row.addEventListener("mouseenter", showPreview);
+        row.addEventListener("focus", showPreview);
+        row.addEventListener("click", function () {
+          var token = row.getAttribute("data-token") || "{{" + (row.getAttribute("data-kit-pick") || "") + "}}";
+          if (view.editor) {
+            var start = view.editor.selectionStart == null ? view.editor.value.length : view.editor.selectionStart;
+            var end = view.editor.selectionEnd == null ? start : view.editor.selectionEnd;
+            view.editor.value = view.editor.value.slice(0, start) + token + view.editor.value.slice(end);
+            view.editor.focus();
+            view.editor.selectionStart = view.editor.selectionEnd = start + token.length;
+          }
+          view.picker.hidden = true;
+          if (view.preview) view.preview.hidden = true;
+          if (view.toggle) view.toggle.setAttribute("aria-expanded", "false");
+          window.requestAnimationFrame(clearPickerActive);
+        });
+      }
+    });
+  }
+
+  function wireMaterials() {
+    var add = document.getElementById("t273-add-material");
+    if (add) add.addEventListener("click", openMaterialForm);
+    var upload = document.getElementById("t273-upload-material");
+    if (upload) upload.addEventListener("click", function () {
+      showSaveHint("Upload starts the file pipeline; the mock keeps the list in memory.");
+    });
+    var list = document.getElementById("t273-material-list");
+    if (!list) return;
+    list.addEventListener("click", function (event) {
+      var save = event.target.closest("[data-t273-mat-new-save]");
+      if (save) { saveMaterial(save.closest("[data-t273-mat-new-row]")); return; }
+      var cancel = event.target.closest("[data-t273-mat-new-cancel]");
+      if (cancel) { cancel.closest("[data-t273-mat-new-row]").remove(); return; }
+      var remove = event.target.closest("[data-t273-mat-remove]");
+      if (remove) {
+        var row = remove.closest("[data-t273-mat-row]");
+        MATERIALS = MATERIALS.filter(function (material) { return material.id !== row.dataset.t273MaterialId; });
+        renderMaterials();
+      }
+    });
+    list.addEventListener("change", function (event) {
+      if (!event.target.matches("[data-t273-mat-shared]")) return;
+      var row = event.target.closest("[data-t273-mat-row]");
+      MATERIALS.forEach(function (material) {
+        if (material.id !== row.dataset.t273MaterialId) return;
+        material.shared = event.target.checked;
+        material.meta = material.type + " · " + material.source + (material.shared ? "" : " · examinee-only");
+      });
+      renderMaterials();
+    });
+  }
+
+  /* --- 8: reorder the authored Deliverable rows and the Materials rows --- */
+  function wireReorder(container, rowSelector, gripSelector) {
+    if (!container || container.dataset.t273Reorder === "1") return;
+    container.dataset.t273Reorder = "1";
+    var dragging = null;
+    container.addEventListener("pointerdown", function (event) {
+      var grip = event.target.closest(gripSelector);
+      if (!grip) return;
+      var row = grip.closest(rowSelector);
+      if (row) row.setAttribute("draggable", "true");
+    });
+    container.addEventListener("dragstart", function (event) {
+      var row = event.target.closest(rowSelector);
+      if (!row || row.getAttribute("draggable") !== "true") return;
+      dragging = row;
+      row.classList.add("is-dragging");
+      event.dataTransfer.effectAllowed = "move";
+      try { event.dataTransfer.setData("text/plain", "move"); } catch (error) { /* file:// */ }
+    });
+    container.addEventListener("dragover", function (event) {
+      if (!dragging) return;
+      var row = event.target.closest(rowSelector);
+      if (!row || row === dragging) return;
+      event.preventDefault();
+      var box = row.getBoundingClientRect();
+      var after = event.clientY > box.top + box.height / 2;
+      row.classList.toggle("is-drop-before", !after);
+      row.classList.toggle("is-drop-after", after);
+    });
+    container.addEventListener("drop", function (event) {
+      if (!dragging) return;
+      var row = event.target.closest(rowSelector);
+      if (!row || row === dragging) return;
+      event.preventDefault();
+      var box = row.getBoundingClientRect();
+      var after = event.clientY > box.top + box.height / 2;
+      row.parentNode.insertBefore(dragging, after ? row.nextSibling : row);
+      if (container.id === "t273-material-list") orderMaterialsFromDom();
+      cleanupDrag();
+    });
+    container.addEventListener("dragend", cleanupDrag);
+    function cleanupDrag() {
+      if (dragging) dragging.classList.remove("is-dragging");
+      Array.prototype.slice.call(container.querySelectorAll(".is-drop-before, .is-drop-after")).forEach(function (row) {
+        row.classList.remove("is-drop-before", "is-drop-after");
+      });
+      Array.prototype.slice.call(container.querySelectorAll("[draggable]")).forEach(function (row) {
+        row.removeAttribute("draggable");
+      });
+      dragging = null;
+    }
+  }
+
+  function orderMaterialsFromDom() {
+    var list = document.getElementById("t273-material-list");
+    if (!list) return;
+    var order = Array.prototype.slice.call(list.querySelectorAll("[data-t273-mat-row]")).map(function (row) {
+      return row.dataset.t273MaterialId;
+    });
+    MATERIALS.sort(function (a, b) { return order.indexOf(a.id) - order.indexOf(b.id); });
+    syncPickerMaterials();
+  }
+
+  /* --- 13/14: the system prompt is optional on both question types ------- */
+  function currentConfigKey() {
+    return body.getAttribute("data-config") || "conversation";
+  }
+
+  function applySyspromptForConfig(key) {
+    var content = CONFIG_CONTENT[key];
+    var textarea = document.getElementById("t273-system-prompt");
+    if (!textarea) return;
+    var value = content && content.systemPrompt ? content.systemPrompt.value || "" : "";
+    textarea.value = value;
+    textarea.placeholder = value ? "" : "Optional — leave empty to run the agent with its default behaviour.";
+  }
+
+  function wireSysprompt() {
+    var textarea = document.getElementById("t273-system-prompt");
+    if (textarea) textarea.addEventListener("input", function () {
+      var content = CONFIG_CONTENT[currentConfigKey()];
+      if (content && content.systemPrompt) content.systemPrompt.value = textarea.value;
+    });
+  }
+
+  /* --- 3: the page-head "About this question type" disclosure ----------- */
+  function syncHeadAbout() {
+    var variant = body.getAttribute("data-head") || "A";
+    var about = document.getElementById("t273-head-about");
+    if (about) about.open = variant !== "C";
+  }
+
+  function wireHead() {
+    syncHeadAbout();
+    Array.prototype.slice.call(document.querySelectorAll('[data-kit-set^="head:"]')).forEach(function (button) {
+      button.addEventListener("click", function () { syncHeadAbout(); });
+    });
+  }
+
+  /* --- 2: agent-created deliverable files --------------------------------
+     The Question declares the capability and the allowed formats; the session
+     UI that surfaces created files is a separate follow-up (ticket gap). */
+  function syncAgentFiles() {
+    var enabled = document.getElementById("t273-agent-files-enabled");
+    var formats = Array.prototype.slice.call(document.querySelectorAll("[data-t273-file-format]"));
+    var summary = document.getElementById("t273-agent-files-summary");
+    if (!enabled || !summary) return;
+    var on = enabled.checked;
+    var chosen = formats.filter(function (input) { return input.checked; }).map(function (input) {
+      return String(input.getAttribute("data-t273-file-format")).toUpperCase();
+    });
+    formats.forEach(function (input) {
+      input.disabled = !on;
+      var box = input.closest(".t273-cap-box");
+      if (box) box.classList.toggle("is-off", !on);
+    });
+    summary.classList.toggle("t273-cap-warning", on && chosen.length === 0);
+    if (!on) {
+      summary.textContent = "The agent cannot create files; the deliverable is the final reply only.";
+    } else if (chosen.length === 0) {
+      summary.textContent = "Choose at least one format the agent may create, or turn file creation off.";
+    } else {
+      summary.textContent = "The agent may create " + chosen.join(", ") + " files. Created files appear in the session and are submitted with the deliverable.";
+    }
+  }
+
+  function wireAgentFiles() {
+    var enabled = document.getElementById("t273-agent-files-enabled");
+    if (enabled) enabled.addEventListener("change", syncAgentFiles);
+    Array.prototype.slice.call(document.querySelectorAll("[data-t273-file-format]")).forEach(function (input) {
+      input.addEventListener("change", syncAgentFiles);
+    });
+    syncAgentFiles();
+  }
+
+  /* --- review-only actions: archive confirms, the More menu closes ------- */
+  function wireReviewActions() {
+    document.addEventListener("click", function (event) {
+      var exportButton = event.target.closest("[data-t273-export-config]");
+      if (exportButton) {
+        event.preventDefault();
+        showSaveHint("Export starts the configuration download; the mock reports it only.");
+      }
+      var archive = event.target.closest("[data-t273-archive]");
+      if (archive) {
+        event.preventDefault();
+        if (window.confirm("Archive / delete this Question? The mock does not delete anything.")) {
+          showSaveHint("Archive is review-only in this mock.");
+        }
+      }
+      var menuItem = event.target.closest(".t273-more-menu > *");
+      if (menuItem) {
+        var details = menuItem.closest(".t273-more");
+        if (details) details.open = false;
+      }
+      if (!event.target.closest(".kit-picker") && !event.target.closest(".t273-field-tools")) clearPickerActive();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") clearPickerActive();
+    });
+  }
+
+  /* ---------------------------------------------------------------------
+     Per-config content: switching type loads that type's seeded question,
+     agent and rubric instead of leaving the previous type's copy in place.
+     ------------------------------------------------------------------- */
+  function applyConfigContent(value) {
+    var content = CONFIG_CONTENT[value] || CONFIG_CONTENT.conversation;
+    if (content.question) {
+      setValue("t273-q-title", content.question.title);
+      setValue("t273-q-time", content.question.time);
+      setValue("t273-q-problem", content.question.statement);
+      setValue("t273-q-expected", content.question.expected);
+    }
+    if (content.agent) {
+      setValue("t273-agent-name", content.agent.name);
+      setValue("t273-agent-description", content.agent.description);
+    }
+    if (content.guardrail) setValue("t273-task-relevance-scope", content.guardrail.relevance);
+    if (content.systemPrompt) applySyspromptForConfig(value);
+    if (content.rubric) renderRubric(content.rubric);
+    var config = CONFIG[value] || CONFIG.conversation;
+    var typeFact = document.querySelector('[data-t273-fact="type"]');
+    if (typeFact) typeFact.textContent = config.helper;
+    var timeFact = document.querySelector('[data-t273-fact="time"]');
+    if (timeFact) timeFact.textContent = (content.question ? content.question.time : "—") + " minutes";
+    syncValidationStatus();
+    var hint = document.getElementById("t273-save-hint");
+    if (hint) { hint.textContent = ""; hint.classList.remove("is-error"); }
+  }
+
+
+  /* 6 — kit first (it applies ?config= and ?sharing=), then sync the shell. */
+  KIT.init();
+
+  /* The review bar wraps at some widths; keep the sticky Index and Validation
+     panel clear of it by measuring the bar instead of assuming its height. */
+  function syncBar() {
+    var bar = document.querySelector(".kit-rb");
+    var height = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().height : 0;
+    document.documentElement.style.setProperty("--t273-bar", height + "px");
+  }
+  syncBar();
+  window.addEventListener("resize", syncBar);
+
+  applyConfig(body.getAttribute("data-config") || "conversation", true);
+
+  /* Round 6 wiring: materials, optional system prompt, reorder, review actions. */
+  wireMaterials();
+  wireSysprompt();
+  wireAgentFiles();
+  wireHead();
+  wireReviewActions();
+  renderMaterials();
+  syncPickerMaterials();
+  wireReorder(document.getElementById("t273-material-list"), "[data-t273-mat-row]", "[data-t273-grip]");
+  wireReorder(rubricSection, "[data-t273-field-row]", "[data-t273-grip]");
+  var problemInput = document.getElementById("t273-q-problem");
+  if (problemInput) problemInput.addEventListener("input", syncPickerMaterials);
+
+  /* Deep links: ?node=rubric-fields opens that section; ?tab=scoring keeps the
+     round-2 links working by opening the first section of that group. */
+  var requestedNode = new URLSearchParams(window.location.search).get("node");
+  var requestedGroup = new URLSearchParams(window.location.search).get("tab");
+  if (requestedNode) {
+    var button = nodeButtons.filter(function (candidate) {
+      return candidate.getAttribute("data-t273-node") === requestedNode;
+    })[0];
+    if (button && !button.hidden) activateNode(requestedNode);
+  } else if (requestedGroup) {
+    var first = nodeButtons.filter(function (candidate) {
+      return !candidate.hidden && candidate.getAttribute("data-t273-group") === requestedGroup;
+    })[0];
+    if (first) activateNode(first.getAttribute("data-t273-node"));
+  }
+})();
+</script>
+</body>
+</html>
