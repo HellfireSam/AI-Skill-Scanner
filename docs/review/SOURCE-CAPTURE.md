@@ -87,7 +87,7 @@ source tree. The three reviewed template pages live in the rework space under
 
 ## Interactions
 
-`assets/mock.js` provides the static interaction layer:
+`docs/review/src/assets/mock.js` provides the static interaction layer:
 
 - tab buttons swap the pre-captured tab states;
 - native `<select>`, checkbox, radio and `<details>` interactions work;

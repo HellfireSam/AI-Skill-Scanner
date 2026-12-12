@@ -1,17 +1,21 @@
 /**
- * The default Conversation assessment instrument (ADR-0036, #59; #165).
+ * The default Conversation assessment instrument (ADR-0036; ADR-0057; #59, #165, #281).
  *
- * The default instrument is **one constant documented template**, independent of
- * the Question: `data/instruments/conversation-default.json` declares its
- * `template: true` fields, and every new Question and type switch resolves that
- * same catalogue whatever the Question key (#165). Browse defaults is a narrower,
- * global view of the catalogue: its pure-4D process fields only (#188, ADR-0052).
+ * The current Conversation instrument is the **fixed five locked prompt rubrics**
+ * (`src/lib/conversation-fixed-rubrics.ts`) plus each Question's own case-specific
+ * Deliverable rows: the Deliverable dimension has no platform default, so a
+ * Conversation with no Deliverable field is Not Ready. The committed developer
+ * catalogue `data/instruments/conversation-default.json` now declares only the
+ * five locked rubrics; it is the seed's starting source, never an authoring
+ * default. The current per-Question instrument is generated in
+ * `docs/question-bank/instrument-catalogue.md`.
  *
  * A per-Question `questions/<key>/rubric.json` is a **seed-authored revision**
- * only: the seed applies it when it creates that Question
- * (`conversationInstrumentFromCatalogue`) and it is never a default or a library
+ * only: the seed applies its Deliverable rows when it creates that Question
+ * (`conversationInstrumentFromCatalogue`), and it is never a default or a library
  * source for authoring. The runtime scores from the pinned database
- * configuration; it never reads a catalogue file.
+ * configuration; it never reads a catalogue file. The legacy `template`/opt-in
+ * declarations remain readable for grandfathered developer material only.
  */
 
 import {
@@ -27,11 +31,11 @@ import { DEFAULT_WEIGHTS, type DimensionWeights, type RubricField } from "./type
 export interface ConversationInstrumentDefaults {
   instrumentVersion: string;
   dimensionWeights: DimensionWeights;
-  /** The fields the catalogue declares as the template (13 by default: 8 prompt + 5 output). */
+  /** The catalogue's enabled fields — for the current developer catalogue, the five locked prompt rubrics. */
   fields: RubricField[];
 }
 
-/** The whole pinned catalogue for the Rubric Field library (template + opt-in). */
+/** The whole pinned developer catalogue for the Rubric Field library (fixed rubrics plus any legacy opt-in fields). */
 export interface ConversationInstrumentCatalogue {
   instrumentVersion: string;
   fields: ConversationRubricCatalogueField[];
@@ -78,20 +82,19 @@ export function conversationInstrumentFromCatalogue(
 }
 
 /**
- * The constant documented default instrument for every new Conversation Question
- * and every switch to Conversation (#165). It never
- * depends on the Question key: a Question whose key collides with a seeded
- * authored revision still starts from this template.
+ * The constant developer catalogue for a seeded Conversation Question: the five
+ * locked prompt rubrics plus whatever case-specific Deliverable rows the caller
+ * supplies. It never depends on the Question key.
  */
 export function conversationInstrumentDefaults(): ConversationInstrumentDefaults {
   return conversationInstrumentFromCatalogue(loadDefaultConversationRubricCatalogue());
 }
 
 /**
- * Every field in the constant documented default catalogue, including the opt-in
- * ones. This is the template/seed source, not the Browse-defaults library: the
- * library filters it to the pure-4D process fields below (ADR-0052). The runtime
- * never reads the file, it scores from the pinned database configuration.
+ * Every field in the constant developer catalogue, including any legacy opt-in
+ * fields. This is the seed source, not the Browse-defaults library: the library
+ * filters it to the pure-4D process fields below (ADR-0052). The runtime never
+ * reads the file; it scores from the pinned database configuration.
  */
 export function conversationInstrumentCatalogue(): ConversationInstrumentCatalogue {
   const catalogue = loadDefaultConversationRubricCatalogue();

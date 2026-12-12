@@ -110,13 +110,48 @@ const KNOWN_ATTEMPT_COUNTS = new Set<number>([
   SEED_COUNTS.full.scoredAttempts,
   SEED_COUNTS.full.awaitingAttempts,
   SEED_COUNTS.full.conversationScoredAttempts,
-  SEED_DEMO_BREAKDOWN.multipleChoiceScored,
-  SEED_DEMO_BREAKDOWN.businessScored,
-  SEED_DEMO_BREAKDOWN.itScored,
-  SEED_DEMO_BREAKDOWN.pilotConversationScored,
-  SEED_DEMO_BREAKDOWN.demoConversationScored,
-  SEED_DEMO_BREAKDOWN.demoConversationAwaiting,
+  SEED_DEMO_BREAKDOWN.full.multipleChoiceScored,
+  SEED_DEMO_BREAKDOWN.full.businessScored,
+  SEED_DEMO_BREAKDOWN.full.itScored,
+  SEED_DEMO_BREAKDOWN.both.pilotConversationScored,
+  SEED_DEMO_BREAKDOWN.full.demoConversationScored,
+  SEED_DEMO_BREAKDOWN.full.demoConversationAwaiting,
 ]);
+
+/** A line must be talking about the demo/seed catalogue before its counts are checked. */
+const SEED_CONTEXT = /\b(?:seed|seeded|demo|catalogue|full|pilot)\b/i;
+
+/**
+ * The other demo totals a live doc may quote by hand. Each value must be one of
+ * the canonical profile counts; the gate cannot tell pilot from full, but it can
+ * tell a stale number from a real one.
+ */
+const KNOWN_COUNT_RULES: Array<{ label: string; pattern: RegExp; values: ReadonlySet<number>; context: RegExp }> = [
+  {
+    label: "Questions",
+    pattern: /\b(\d{1,3})\s+Questions\b/g,
+    values: new Set([SEED_COUNTS.pilot.questions, SEED_COUNTS.full.questions]),
+    context: SEED_CONTEXT,
+  },
+  {
+    label: "Validation",
+    pattern: /\b(\d{1,3})\s+Validations?\b/g,
+    values: new Set([SEED_COUNTS.pilot.validations, SEED_COUNTS.full.validations]),
+    context: SEED_CONTEXT,
+  },
+  {
+    label: "Employees",
+    pattern: /\b(\d{1,3})\s+Employees\b/g,
+    values: new Set([SEED_COUNTS.pilot.employees, SEED_COUNTS.full.employees]),
+    context: SEED_CONTEXT,
+  },
+  {
+    label: "Functions",
+    pattern: /\b(\d{1,3})\s+Functions\b/g,
+    values: new Set([SEED_COUNTS.pilot.functions, SEED_COUNTS.full.functions]),
+    context: SEED_CONTEXT,
+  },
+];
 
 /** Pages generated from validated sources; their copied text is not re-checked here. */
 const GENERATED_FILES = new Set(GENERATED_PAGES);
@@ -183,7 +218,7 @@ function checkLinks(file: string, lines: string[], mask: boolean[]): Violation[]
 }
 
 const REFERENCE_PATTERN =
-  /((?:src|scripts|tests|workers|questions|data|e2e|infra|docs)\/[A-Za-z0-9_./[\]@-]+\.(?:tsx|ts|jsx|js|mjs|cjs|json|py|yml|yaml|md|sql|css|toml))(?::(\d+)(?:-(\d+))?)?(?![A-Za-z0-9])/g;
+  /(?<![\w./~-])((?:src|scripts|tests|workers|questions|data|e2e|infra|docs)\/[A-Za-z0-9_./[\]@-]+\.(?:tsx|ts|jsx|js|mjs|cjs|json|py|yml|yaml|md|sql|css|toml))(?::(\d+)(?:-(\d+))?)?(?![A-Za-z0-9])/g;
 
 function checkReferences(file: string, lines: string[], mask: boolean[]): Violation[] {
   const violations: Violation[] = [];
@@ -257,6 +292,21 @@ function checkSeedCounts(file: string, lines: string[], mask: boolean[]): Violat
           line: index + 1,
           detail: `documented Attempt count ${value} is not one of the canonical seed counts`,
         });
+      }
+    }
+    for (const { label, pattern, values, context } of KNOWN_COUNT_RULES) {
+      if (!context.test(line)) continue;
+      pattern.lastIndex = 0;
+      for (const match of line.matchAll(pattern)) {
+        const value = Number(match[1]);
+        if (!values.has(value)) {
+          violations.push({
+            rule: "seed-count",
+            file,
+            line: index + 1,
+            detail: `documented ${label} count ${value} is not one of the canonical demo counts (${[...values].join(", ")})`,
+          });
+        }
       }
     }
   }

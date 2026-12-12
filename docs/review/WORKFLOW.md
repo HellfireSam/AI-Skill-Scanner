@@ -180,7 +180,7 @@ proposal, one writer per file, sketch in ≤20 minutes, candidate in ≤45, no s
 2. Load the relevant source screen from `docs/review/src/manifest.json`. The source screen is the
    starting truth; do not restyle it unless the brief asks.
 3. Compose the proposal from the **review kit**, not from scratch: link
-   `../../../assets/captured.css`, `../../../kit/kit.css` and `../../../kit/kit.js`, and copy
+   `../../../src/assets/captured.css`, `../../../kit/kit.css` and `../../../kit/kit.js`, and copy
    the components you need from `docs/review/kit/snippets/`. Use the real product copy. If a
    component is missing, add it to the kit (snippet + `kit-` styles) before using it. If a design
    decision is not in the brief or the current source, ask first.
@@ -206,7 +206,7 @@ config shells, rubric field rows (designs A/B/C), material-insert picker, three-
 shell, standard file viewers, icon chat actions and annotations. The live gallery is
 `/docs/review/kit/`.
 
-- Every proposal links `../../../assets/captured.css`, `../../../kit/kit.css` and
+- Every proposal links `../../../src/assets/captured.css`, `../../../kit/kit.css` and
   `../../../kit/kit.js` and copies its structure from `kit/snippets/`.
 - The kit only grows: if something is missing, add a snippet and its `kit-` styles, and add it to
   the gallery. Never fork the kit into a ticket.

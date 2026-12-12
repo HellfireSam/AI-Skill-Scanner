@@ -22,7 +22,7 @@ This brief replaces the Evidence Plate direction (version 2). The visual world i
 
 ## Content, proof, constraints
 
-- Real seeded data: scored demo Attempts (including instrumented Conversation Attempts), 4 Functions, three Scoring Dimensions, execution certificates, Test Cases and Reference Answers.
+- Real seeded data: scored demo Attempts (including instrumented Conversation Attempts), the two Functions (Business and IT), three Scoring Dimensions, execution certificates, Test Cases and Reference Answers.
 - Governance proof preserved: **Ready** requires a settled execution certificate for the current configuration; a low Reference Answer score is a displayed baseline with a drift flag, never a pass line; every instrument change is an immutable configuration version with an actor; Preview Runs are never Attempts; judging code and scoring constants are developer-owned.
 - Constraint: routes, behaviour, terminology and synthetic-data labelling are preserved. No invented claims. The PwC Hong Kong theme is emulated; no PwC logo, wordmark or trademark asset ships without licensing confirmation. No marketing hero patterns, no mega-menu, no gamification, no KPI-card grid, no shadows, no rounded data surfaces.
 

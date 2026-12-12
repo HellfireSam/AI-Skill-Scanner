@@ -678,12 +678,13 @@ export function loadQuestionRubricCatalogue(questionKey: string): ConversationRu
 }
 
 /**
- * The catalogue's enabled default: the fields that declare `template: true` — the
- * one documented set a new Conversation Question starts from (#164, #165). The
- * Browse-defaults library is the narrower global view of the catalogue's pure-4D
- * process fields (#188, ADR-0052), not the template set. A field that omits the
- * declaration in an explicit-template catalogue is opt-in (#166). The retired `elicitation` fallback
- * exists only for a seed-authored revision that predates the declaration.
+ * The catalogue's enabled fields: those declaring `template: true`. The current
+ * developer catalogue declares the five locked prompt rubrics; the retired
+ * template/opt-in split stays readable for grandfathered material only, because
+ * the live instrument is the fixed five plus each Question's authored Deliverable
+ * rows (ADR-0057). The Browse-defaults library is the narrower global view of the
+ * catalogue's pure-4D process fields (#188, ADR-0052). The retired `elicitation`
+ * fallback exists only for a seed-authored revision that predates the declaration.
  */
 export function defaultEnabledInstrumentFields(
   catalogue: ConversationRubricCatalogue,
