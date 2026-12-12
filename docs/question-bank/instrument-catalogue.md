@@ -186,7 +186,11 @@ Northwind renewal client brief
 - Authored revision: `fixed instrument only (no authored revision file)` · dimension weights: output 45 / prompt 45 / token efficiency 10
 - Prompt rows: the fixed five with their locked descriptions; no per-Question guidance.
 
-- Deliverable rows: none authored — this Question carries no judged output field.
+- Deliverable rows: the seed adds its one demo-authoring fallback row (not a platform default) so this demo Question is Ready:
+
+| Key | Label | Kind / target | Description (verbatim judge decision rule) | Provenance |
+|---|---|---|---|---|
+| `del_delivers_response` | Delivers the requested response | `boolean` / 1 | The submission delivers the response the task asked for, in the requested form, using the case facts rather than generic advice. | This case's brief |
 
 ## `sales-pipeline-commit-model-workbook`
 

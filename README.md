@@ -13,8 +13,8 @@ npm install
 cp .env.example .env.local                            # set DATABASE_URL; add LLM_API_KEY only for live runs
 docker compose -f infra/compose.yml up -d postgres    # Postgres 16 on :5432 (pfe_dev + pfe_test)
 npm run db:migrate                                    # versioned Drizzle migrations; repeatable deploy step
-npm run seed                                          # pilot bank: 3 Questions, one per type (offline)
-npm run seed:full                                     # full 19-Question demo catalogue (offline)
+npm run seed                                          # pilot bank: one Question per Type (offline)
+npm run seed:full                                     # full demo catalogue (offline)
 npm run dev                                           # http://127.0.0.1:3100
 npm run worker                                        # second terminal: queue consumer, health on :3101
 curl http://127.0.0.1:3100/api/health                 # {"status":"ok","database":"up",...}
@@ -26,7 +26,7 @@ The whole stack in containers, which is how it deploys:
 docker compose -f infra/compose.yml up -d --build
 ```
 
-The server validates its typed configuration at boot and refuses to start without a Postgres `DATABASE_URL`; there is no SQLite runtime. Give the seed, web and worker processes one shared object store for local file-work demos (`.env.example` sets the filesystem store). `npm run doctor` checks Node, env, Postgres, fixtures, the seeded dataset, Python and developer material; `npm run clean` resets build output, caches and the local object store (`--dry-run` lists it). See [docs/deployment.md](docs/deployment.md) for secrets, migrations, worker scaling and shutdown.
+The server validates its typed configuration at boot and refuses to start without a Postgres `DATABASE_URL`; there is no SQLite runtime. If Python is not on `PATH`, set `PYTHON_BIN` to the interpreter before starting the worker or dev server. The exact demo counts for both seed profiles are generated in [STATUS.md](STATUS.md). Give the seed, web and worker processes one shared object store for local file-work demos (`.env.example` sets the filesystem store). `npm run doctor` checks Node, env, Postgres, fixtures, the seeded dataset, Python and developer material; `npm run clean` resets build output, caches and the local object store (`--dry-run` lists it). See [docs/deployment.md](docs/deployment.md) for secrets, migrations, worker scaling and shutdown.
 
 ## Test it
 

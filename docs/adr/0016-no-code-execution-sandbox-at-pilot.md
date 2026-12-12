@@ -1,6 +1,6 @@
 # No arbitrary code execution in the pilot; files are produced by deterministic builders
 
-**Status:** accepted (2026-12-02).
+**Status:** accepted (2026-12-02); the no-network reading is amended by [ADR-0037](0037-governed-egress.md) — a Tool may reach the network only through the governed egress port. The no-code-execution/sandbox decision stands.
 
 `filesOut` can be delivered by a sandboxed code-execution tool (arbitrary Python or JavaScript writing files) or by deterministic document builders (docx/xlsx/pdf templating driven by structured model output). The sandbox is the largest new security surface in the target architecture — no network, resource limits, ephemeral filesystem, isolation that actually holds — and it cannot be verified quickly. We considered building a Docker sandbox now (unverifiable isolation with a small team), using a managed sandbox such as E2B or Fly Machines (a new vendor and cost before the capability is needed), and deferring code execution entirely (chosen). In the pilot, downloadable files are produced only by document builders in a locked-down worker, with the Artifact and tool interfaces designed so a sandboxed tool can be added later as a new capability without changing the domain model. A workspace-style agentic question type is out of scope for the same reason. Consequences: no code-generation work-sample at pilot; files out are documents, not arbitrary outputs; the sandbox decision — including whether to build or buy isolation — needs its own ADR before Phase 4 completes.
 

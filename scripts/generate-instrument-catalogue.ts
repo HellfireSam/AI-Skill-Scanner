@@ -15,13 +15,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  DEMO_FALLBACK_DELIVERABLE,
   FIXED_CONVERSATION_KEYS,
   FIXED_CONVERSATION_RUBRICS,
 } from "../src/lib/conversation-fixed-rubrics";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
 import { DEFAULT_WEIGHTS } from "../src/lib/types";
+import { INSTRUMENT_CATALOGUE_PATH } from "./docs/generated-pages";
 
-const OUTPUT_PATH = path.join("docs", "question-bank", "instrument-catalogue.md");
+const OUTPUT_PATH = INSTRUMENT_CATALOGUE_PATH;
 const QUESTIONS_DIR = path.join("questions");
 
 interface RubricRow {
@@ -109,7 +111,15 @@ function promptRows(rubric: AuthoredRubric | null): string[] {
 
 function deliverableRows(rubric: AuthoredRubric | null): string[] {
   const fields = (rubric?.fields ?? []).filter((field) => field.dimension === "output");
-  if (fields.length === 0) return ["- Deliverable rows: none authored — this Question carries no judged output field."];
+  if (fields.length === 0) {
+    return [
+      "- Deliverable rows: the seed adds its one demo-authoring fallback row (not a platform default) so this demo Question is Ready:",
+      "",
+      "| Key | Label | Kind / target | Description (verbatim judge decision rule) | Provenance |",
+      "|---|---|---|---|---|",
+      `| \`${DEMO_FALLBACK_DELIVERABLE.key}\` | ${cell(DEMO_FALLBACK_DELIVERABLE.label)} | \`${DEMO_FALLBACK_DELIVERABLE.kind}\` / ${DEMO_FALLBACK_DELIVERABLE.target} | ${cell(DEMO_FALLBACK_DELIVERABLE.description)} | ${cell(DEMO_FALLBACK_DELIVERABLE.sourceRef ?? "This case's brief")} |`,
+    ];
+  }
   return [
     "- Deliverable rows (case-specific, authored for this Question):",
     "",

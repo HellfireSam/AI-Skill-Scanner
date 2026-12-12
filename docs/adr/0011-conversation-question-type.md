@@ -1,6 +1,6 @@
 # Conversation Question Type, orthogonal Capabilities, and an unscored MVP
 
-**Status:** accepted (2026-12-02).
+**Status:** accepted (2026-12-02); the declared-Submission clauses are superseded by [ADR-0045](0045-conversation-confirm-and-submit.md).
 
 **Amended by [ADR-0045](0045-conversation-confirm-and-submit.md):** the first-class **Submission** is no longer declared by the examinee — it is composed at finish from the final Agent reply and the generated Artifacts on the Active Path, and the separate Submission editor is removed. The Question Type, Capabilities and unscored-MVP decisions stand.
 

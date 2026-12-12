@@ -93,7 +93,7 @@ The current instrument for this Question is generated in [instrument-catalogue.m
 ## 7. Strong path vs weak path
 
 - **Strong:** challenge basis and sign convention in T2; supply the examinee-only constraints in T3; verify the computed drivers in T4; correct the remaining sign error and run a final check in T5; submit the corrected workbook. Scores the core prompt fields, `del_drivers_correct`, `del_revenue_base_line`, `del_fx_excluded`.
-- **Weak:** accept the draft, submit it. Format is fine (Bridge exists) but the driver fields, revenue-base line and FX handling fail; AI Output Validation and AI Output Validation are not elicited.
+- **Weak:** accept the draft, submit it. Format is fine (Bridge exists) but the driver fields, revenue-base line and FX handling fail; AI Output Validation and Context Sufficiency are not elicited.
 - **Brief-alone gate (R13):** the statement names the deliverable's shape but not the basis, the defect or the numbers; handing the statement plus the pack to a single model Turn reproduces the commentary's wrong decomposition.
 
 ## 8. Calibration and anti-leak checks

@@ -61,6 +61,25 @@ export const FIXED_CONVERSATION_RUBRICS: readonly FixedConversationRubric[] = [
 
 export const FIXED_CONVERSATION_KEYS: readonly string[] = FIXED_CONVERSATION_RUBRICS.map((rubric) => rubric.key);
 
+/**
+ * The one Deliverable row the demo seed authors when an item ships no case-specific
+ * Deliverable rows. This is demo authoring (a Ready demo Question needs a judged
+ * output field), never a platform default — a real Question must author its own.
+ */
+export const DEMO_FALLBACK_DELIVERABLE: RubricField = {
+  key: "del_delivers_response",
+  label: "Delivers the requested response",
+  description:
+    "The submission delivers the response the task asked for, in the requested form, using the case facts rather than generic advice.",
+  kind: "boolean",
+  target: 1,
+  weight: 1,
+  dimension: "output",
+  sourceRef: "This case's brief",
+  sortOrder: 0,
+  guidance: null,
+};
+
 export function isFixedConversationRubric(key: string): boolean {
   return FIXED_CONVERSATION_KEYS.includes(key);
 }

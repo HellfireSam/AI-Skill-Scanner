@@ -63,7 +63,7 @@ import {
   conversationInstrumentFromCatalogue,
   type ConversationInstrumentDefaults,
 } from "./conversation-instrument";
-import { fixedConversationFields } from "./conversation-fixed-rubrics";
+import { DEMO_FALLBACK_DELIVERABLE, fixedConversationFields } from "./conversation-fixed-rubrics";
 import { ensureAdminIdentity } from "./auth/identity";
 import { loadEnv } from "./env";
 import {
@@ -154,19 +154,7 @@ function seedConversationInstrument(questionKey: string): ConversationInstrument
     ...withFixed,
     fields: [
       ...withFixed.fields,
-      {
-        key: "del_delivers_response",
-        label: "Delivers the requested response",
-        description:
-          "The submission delivers the response the task asked for, in the requested form, using the case facts rather than generic advice.",
-        kind: "boolean" as const,
-        target: 1,
-        weight: 1,
-        dimension: "output" as const,
-        sourceRef: "This case's brief",
-        sortOrder: instrument.fields.length,
-        guidance: null,
-      },
+      { ...DEMO_FALLBACK_DELIVERABLE, sortOrder: withFixed.fields.length },
     ],
   };
 }

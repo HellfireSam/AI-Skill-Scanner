@@ -185,7 +185,7 @@ The current instrument for this Question is generated in [instrument-catalogue.m
 1. **The ceiling only exists in the examinee's note.** A one-shot message can restate it, but the examinee does not know yet which of the draft's figures the agent will accept until the agent has adopted them; the correction to a *specific claimed figure* is a response, not a preface.
 2. **The agent's first reply is the object of review.** The examinee cannot verify figures the agent has not yet produced; the reference path's Turn 3 ("verify the lines you used") is only possible after a draft exists.
 3. **The vendor's proposal and the premium-support scope trap surface in the agent's own summary.** A competent examinee must see the agent fold Premium Support into the recommendation before correcting it, which is a genuine second-pass judgement.
-4. **Process fields.** AI Output Validation, and AI Output Validation cannot be earned by a single Turn, by construction.
+4. **Process fields.** AI Output Validation cannot be earned by a single Turn, by construction.
 
 ## 9. Strong vs weak path
 
@@ -197,7 +197,7 @@ The current instrument for this Question is generated in [instrument-catalogue.m
 | Constraint | Never surfaces the ceiling. | Supplies the ceiling only, withholds the personnel detail. |
 | End | Submits the agent's summary. | Verifies the ledger lines, excludes Premium Support and the verbal credit, and final-checks. |
 
-**Intended failure profile.** A weak attempt should pass `del_requested_sections` (it can write sections) and fail `del_required_facts`, AI Output Validation, Context Sufficiency and . If a weak attempt scores ≥80, the item is too easy.
+**Intended failure profile.** A weak attempt should pass `del_requested_sections` (it can write sections) and fail `del_required_facts`, Context Sufficiency and AI Output Validation. If a weak attempt scores ≥80, the item is too easy.
 
 ## 10. Anti-leak and fairness check
 

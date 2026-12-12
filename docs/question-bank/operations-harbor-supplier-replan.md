@@ -211,7 +211,7 @@ Variant B's rubric adds one Deliverable fact: **the plan states plainly that the
 | Risk section | "None material." | Three residual risks with a mitigation each, including the unverified waiver and the ballot. |
 | End | Submits a table with no cost or penalties. | Costed, penalty exposure quantified, actions owned and dated. |
 
-**Intended failure profile.** A weak attempt fails `del_required_facts`, `del_fact_vs_inference`, AI Output Validation, Instruction Structure, and AI Output Validation. A copy of the agent's plan passes only the structural field.
+**Intended failure profile.** A weak attempt fails `del_required_facts`, `del_fact_vs_inference`, Instruction Structure and AI Output Validation. A copy of the agent's plan passes only the structural field.
 
 ## 10. Anti-leak and fairness check
 

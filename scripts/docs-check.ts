@@ -27,9 +27,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { SEED_COUNTS, SEED_DEMO_BREAKDOWN } from "../src/lib/seed-counts";
 import { ALLOWLIST, type AllowlistEntry } from "./docs-check-allowlist";
+import { GENERATED_PAGES } from "./docs/generated-pages";
 
 const ROOT = process.cwd();
-const HISTORICAL_PREFIXES = ["docs/adr/", "docs/research/", "docs/history/"] as const;
+
+/**
+ * Explicitly historical sources, each with the reason it is exempt from the
+ * current-claim rules: they legitimately record what was true when written.
+ */
+const HISTORICAL_SOURCES: ReadonlyArray<{ prefix: string; reason: string }> = [
+  { prefix: "docs/adr/", reason: "decision records keep the reasoning and superseded decisions of their time" },
+  { prefix: "docs/research/", reason: "primary-source research notes, explicitly research-era" },
+  { prefix: "docs/history/", reason: "the archive: the release narrative and the retired plan/walkthrough" },
+];
 const SKIP_DIRECTORIES = new Set([
  "node_modules",
  ".next",
@@ -42,7 +52,7 @@ const SKIP_DIRECTORIES = new Set([
  "data/object-store",
 ]);
 
-export type RuleId = "links" | "ref-line" | "adr-status" | "retired-token" | "seed-count";
+type RuleId = AllowlistEntry["rule"];
 
 export interface Violation {
   rule: RuleId;
@@ -56,6 +66,8 @@ interface RetiredTokenRule {
   pattern: RegExp;
   /** The advice shown to the author. */
   fix: string;
+  /** When the matched line also matches this, the doc is marking the fact as history, not current. */
+  context?: RegExp;
 }
 
 const RETIRED_TOKEN_RULES: RetiredTokenRule[] = [
@@ -69,21 +81,25 @@ const RETIRED_TOKEN_RULES: RetiredTokenRule[] = [
     name: "retired five-dimension model",
     pattern: /\bfive[- ]dimension(?:al|s)?\b/gi,
     fix: "the scoring model has three dimensions (ADR-0041); link STATUS or the rubric rationale",
+    context: /\b(?:retired|superseded|historical|research-era)\b/i,
   },
   {
     name: "retired proficiency bands",
     pattern: /\bproficiency bands?\b/gi,
     fix: "bands are retired (ADR-0046); do not present them as current",
+    context: /\b(?:retired|no longer|superseded|historical)\b/i,
   },
   {
     name: "protocol v4 presented as current",
     pattern: /\bprotocol (?:version )?v4\b/gi,
     fix: "protocol v5 is the live Conversation protocol (ADR-0057); v4 is a readable historical path only",
+    context: /\b(?:historical|history|readable|pre-v5|before|retained|v4 results)\b/i,
   },
   {
     name: "deleted route",
     pattern: /\/api\/evaluate\b|\/api\/sessions\/\[id\]\/submission\b|\/admin\/employees\b/g,
     fix: "this route was deleted; point at the shipped surface",
+    context: /\b(?:deleted|removed|retired|formerly|previously|disabled|redirects?)\b/i,
   },
 ];
 
@@ -103,17 +119,13 @@ const KNOWN_ATTEMPT_COUNTS = new Set<number>([
 ]);
 
 /** Pages generated from validated sources; their copied text is not re-checked here. */
-const GENERATED_FILES = new Set([
-  "STATUS.md",
-  "docs/adr/README.md",
-  "docs/question-bank/instrument-catalogue.md",
-]);
+const GENERATED_FILES = new Set(GENERATED_PAGES);
 
 /** The user's local learning workspace is gitignored and not part of the product docs. */
 const LOCAL_WORKSPACE_FILES = new Set(["MISSION.md", "NOTES.md", "RESOURCES.md"]);
 
 function isHistorical(file: string): boolean {
-  return HISTORICAL_PREFIXES.some((prefix) => file.startsWith(prefix));
+  return HISTORICAL_SOURCES.some((source) => file.startsWith(source.prefix));
 }
 
 function isGenerated(file: string): boolean {
@@ -209,23 +221,15 @@ function checkAdrStatus(file: string, lines: string[]): Violation[] {
     : [{ rule: "adr-status", file, line: 1, detail: "the ADR has no `**Status:**` line" }];
 }
 
-/**
- * A live doc may name a retired thing when it is explicitly marking it as retired
- * (history, a deletion notice, a readable-backwards-compatibility note). The rule
- * is about not presenting it as current.
- */
-const RETIRED_CONTEXT =
-  /\b(?:deleted|removed|retired|retiring|superseded|supersedes|no longer|legacy|historical|history|previously|used to|readable|backwards?-compatible|v4 results|before the (?:pilot|cutover|wave)|redirects?)\b/i;
-
 function checkRetiredTokens(file: string, lines: string[], mask: boolean[]): Violation[] {
   if (isHistorical(file)) return [];
   const violations: Violation[] = [];
   for (const [index, line] of lines.entries()) {
-    if (mask[index] || RETIRED_CONTEXT.test(line)) continue;
+    if (mask[index]) continue;
     for (const rule of RETIRED_TOKEN_RULES) {
       rule.pattern.lastIndex = 0;
       const match = rule.pattern.exec(line);
-      if (match) {
+      if (match && !(rule.context?.test(line) ?? false)) {
         violations.push({
           rule: "retired-token",
           file,
@@ -257,16 +261,21 @@ function checkSeedCounts(file: string, lines: string[], mask: boolean[]): Violat
     }
   }
   if (file === "docs/testing.md") {
-    for (const profile of ["pilot", "full"] as const) {
-      const count = SEED_COUNTS[profile];
-      if (!text.includes(String(count.attempts)) || !text.includes(String(count.scoredAttempts))) {
-        violations.push({
-          rule: "seed-count",
-          file,
-          line: 1,
-          detail: `the seed section must quote the canonical ${profile} counts (${count.attempts} Attempts, ${count.scoredAttempts} scored) from src/lib/seed-counts.ts`,
-        });
-      }
+    const pilot = SEED_COUNTS.pilot;
+    const full = SEED_COUNTS.full;
+    const expected = [
+      `${pilot.attempts} scored`,
+      `${full.attempts} Attempts`,
+      `${full.scoredAttempts} scored`,
+    ];
+    const missing = expected.filter((phrase) => !text.includes(phrase));
+    if (missing.length > 0) {
+      violations.push({
+        rule: "seed-count",
+        file,
+        line: 1,
+        detail: `the seed section must quote the canonical counts: missing ${missing.map((phrase) => `"${phrase}"`).join(", ")} from src/lib/seed-counts.ts`,
+      });
     }
   }
   return violations;

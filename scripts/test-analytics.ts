@@ -132,7 +132,7 @@ async function main(): Promise<void> {
   );
   equal(
     pilotDashboard.questionUsage.find((row) => row.questionKey === pilotConversationQuestion.key)?.scoredAttempts,
-    5,
+    SEED_DEMO_BREAKDOWN.pilotConversationScored,
     "the pilot Conversation Question reports its five scored Attempts",
   );
 

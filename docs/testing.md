@@ -1275,7 +1275,7 @@ build-dependent boot smoke test and the fast lane:
 npm ci → typecheck → lint → build → db:migrate → test:boot → npm test
 ```
 
-The G6 guard runs once per push through `prebuild`; `prelint` no longer repeats it, and instead runs the documentation checks: generated `STATUS.md`/ADR-index freshness (`status:check`), instrument-catalogue freshness (`catalogue:check`) and the docs-truth gate (`docs:check`: links, code references, ADR Status lines, retired tokens and seed counts).
+The G6 guard runs once per push through `prebuild`; `prelint` no longer repeats it, and instead runs the documentation checks: generated `STATUS.md`/ADR-index freshness (`status:check`), instrument-catalogue freshness (`catalogue:check`) and the docs-truth gate (`docs:check`: links, code references, ADR Status lines, retired tokens and seed counts). The gate has no live exceptions; ADR bodies, research notes and `docs/history/` are exempt from the current-claim rules by documented reason, because they record what was true when written.
 
 **Integration** — a four-shard matrix, each shard against its own Postgres 16 service container:
 
@@ -1297,7 +1297,7 @@ profile** (`docker compose --profile demo run --rm seed`), runs `npm run test:e2
 failure traces
 and tears the stack down.
 
-No provider key or live model call is involved anywhere: G1–G12 all run in CI. See the plan
+No provider key or live model call is involved anywhere: every gate runs in CI; gate membership and the jobs are generated in [STATUS.md](../STATUS.md). See the plan
 for what each gate proves. `npm run guard:legacy` runs once per push through `prebuild`; the
 UI-refresh pure suites (`test:vocabulary`, `test:rubric-display`,
 `test:peer-comparison`, `test:session-limits`, `test:scoring-editor`) and the refreshed

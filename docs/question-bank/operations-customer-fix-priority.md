@@ -159,9 +159,9 @@ Six examinee Turns. Each Turn after the first injects new information, a new cri
 | # | Turn label | What it injects | What it should elicit |
 | --- | --- | --- | --- |
 | 1 | Frame the decision and take the first read | Goal, audience (leadership), deadline (Monday), format (one-page note); asks for themes, counts, segments, quotes | Prompt Clarity, Audience Defined, Instruction Structure; the volume-ranked first answer |
-| 2 | Join the themes to revenue and churn | The value weighting; the request to join theme × comments × tickets × segment × churn | AI Output Validation, ; billing rises, crashes concentrate in self-serve |
-| 3 | Check the loudest theme against the release | The 20 May release date; the instruction not to fund a shipped fix | AI Output Validation, ; the crash theme is removed as a Q3 candidate |
-| 4 | Add the facts only the examinee has | The Calder verbal threat; one release + one config slot; the duplicate-charge config fact; the SSO alternative; the no-mobile instruction | Context Sufficiency, ; options and trade-offs |
+| 2 | Join the themes to revenue and churn | The value weighting; the request to join theme × comments × tickets × segment × churn | AI Output Validation; billing rises, crashes concentrate in self-serve |
+| 3 | Check the loudest theme against the release | The 20 May release date; the instruction not to fund a shipped fix | AI Output Validation; the crash theme is removed as a Q3 candidate |
+| 4 | Add the facts only the examinee has | The Calder verbal threat; one release + one config slot; the duplicate-charge config fact; the SSO alternative; the no-mobile instruction | Context Sufficiency; options and trade-offs |
 | 5 | Decide and state the trade-off | The decision (invoice transparency + duplicate-charge config; SSO slips; reporting/onboarding not funded) | The decision and the accepted trade-off |
 | 6 | Produce the one-pager and verify it | The required sections, the word limit, the counts the leadership team will ask for (crash volume and self-serve share, the two billing defects kept separate, the billing ticket/churn split, Calder's ARR and verbal-only status), and the verification instruction | AI Output Validation; the composed final reply is the deliverable and must carry the counted evidence |
 
