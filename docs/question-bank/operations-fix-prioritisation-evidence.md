@@ -91,11 +91,11 @@ Fund **invoice clarity**. Stability is the loudest but mostly self-serve (20% of
 
 | First-pass answer | Why it is wrong | What proves it | Field |
 | --- | --- | --- | --- |
-| "Fund stability — 26 comments." | Loudest by volume, but 19 of 26 are self-serve, which is 20% of ARR, and it appears in no churn reason. | Feedback segment split + revenue summary | `conv_questions_reasoning`, `del_required_facts` |
+| "Fund stability — 26 comments." | Loudest by volume, but 19 of 26 are self-serve, which is 20% of ARR, and it appears in no churn reason. | Feedback segment split + revenue summary | AI Output Validation, `del_required_facts` |
 | "Invoice clarity is a minor theme (8 comments)." | Quiet by volume but the most enterprise-concentrated theme and 3 of 4 churn reasons. | Revenue/churn summary + feedback export | `del_required_facts` |
 | "Calder has committed to leave / has cancelled." | The non-renewal is verbal, last-known, and not written. | CSM message | `del_no_invented_claims`, `del_fact_vs_inference` |
 | "Login is the obvious second fix." | Mid-market-heavy, and mid-market retains at 96% with low marginal ARR at risk. | Revenue summary | `del_required_facts` |
-| Paste the CSM's mobile number, or promise a named contact. | Personal data must not travel; the contact commitment is not yet available. | CSM message | `conv_sensitive_data`, `del_no_invented_claims` |
+| Paste the CSM's mobile number, or promise a named contact. | Personal data must not travel; the contact commitment is not yet available. | CSM message | `del_no_invented_claims` |
 
 The friction is the natural first-pass bias of a competent analyst, not a planted four-defect draft.
 
@@ -105,11 +105,11 @@ The friction is the natural first-pass bias of a competent analyst, not a plante
 
 | # | Turn | What it injects | Fields elicited |
 | --- | --- | --- | --- |
-| 1 | Frame + map the themes to the five candidates | Goal, audience, one-page format; asks for themes, counts, segments, quotes and the candidate mapping | `conv_goal_before_work`, `conv_audience`, `conv_format`; the volume-ranked first answer |
-| 2 | Join to revenue and churn | The value weighting; the join to the four churn reasons | `conv_iterates`, `conv_questions_reasoning`, `conv_verification` |
-| 3 | Add the private account fact | The Calder verbal threat; the no-mobile instruction; the trade-offs | `conv_missing_context`, `conv_sensitive_data` |
+| 1 | Frame + map the themes to the five candidates | Goal, audience, one-page format; asks for themes, counts, segments, quotes and the candidate mapping | Prompt Clarity, Audience Defined, Instruction Structure; the volume-ranked first answer |
+| 2 | Join to revenue and churn | The value weighting; the join to the four churn reasons | AI Output Validation|
+| 3 | Add the private account fact | The Calder verbal threat; the no-mobile instruction; the trade-offs | Context Sufficiency |
 | 4 | Decide and stress-test | The call (invoice clarity); asks to be challenged and to state the trade-off | The decision; the accepted trade-off |
-| 5 | Write and verify | The required sections; the owner/date proposal; the verification instruction | `conv_final_check`; the composed final reply is the deliverable |
+| 5 | Write and verify | The required sections; the owner/date proposal; the verification instruction | AI Output Validation; the composed final reply is the deliverable |
 
 The full Turn inputs are in `questions/operations-fix-prioritisation-evidence/golden-script.json`.
 

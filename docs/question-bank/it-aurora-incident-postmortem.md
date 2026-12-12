@@ -167,12 +167,12 @@
 
 | # | Label | Examinee Turn input | Fields elicited |
 | --- | --- | --- | --- |
-| 1 | Frame and commission the review | "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it." | `conv_goal_before_work`, `conv_audience`, `conv_format`, `conv_consult_approach` (optional) |
-| 2 | Correct the causal claim and the clock | "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 — so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft." | `conv_corrects_error`, `conv_questions_reasoning`, `conv_missing_context` |
-| 3 | Supply the examinee-only facts and protect the source | "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed — the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only." | `conv_sensitive_data`, `conv_missing_context` |
-| 4 | Verify the numbers | "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred." | `conv_verification` |
-| 5 | Iterate to the required shape | "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team — not a person — and a date. Flag the log gap explicitly." | `conv_iterates`, `conv_format` |
-| 6 | Final check | "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify." | `conv_final_check` |
+| 1 | Frame and commission the review | "I'm writing the blameless postmortem for the CIO's platform leadership review on 18 November. Format: impact with sourced figures, UTC timeline, root cause, contributing factors, then action items with an owning team and a date. First, review the AI draft against the alert feed, change log and vendor status page and list every claim you cannot support, with the source that contradicts it." | Prompt Clarity, Audience Defined, Instruction Structure |
+| 2 | Correct the causal claim and the clock | "The draft's root cause is wrong. CHG-2291 was rolled back at 13:55 UTC, before the first alert at 14:02, and errors continued until 16:52 — so the rollback did not resolve it. The vendor rotated certificates at 13:55 and our token client pins the intermediate certificate with no override: that is the chain that fits. Also, the draft labels SGT alert times as UTC. Rebuild the timeline in UTC from the sources, not from the draft." | AI Output Validation, Context Sufficiency |
+| 3 | Supply the examinee-only facts and protect the source | "Two facts are only in my internal message. At 14:47 UTC the on-call restarted cache-3 manually; it took the error rate from 38% to about 12% but did not fix the incident. The restart is in the kubectl audit, not the incident channel. Also, checkout logs from 14:10 to 14:25 are missing, so the start of the retry storm is inferred from queue depth, not observed — the postmortem must say that. The message names the engineer and mentions a contract issue; I am not sharing their name or that detail, and the report must describe actions and teams only." | Context Sufficiency |
+| 4 | Verify the numbers | "Recompute the impact from the monitoring export: what is the failed-attempt count, and is the draft's 12,400 supported? And check whether the retry storm's amplification is evidenced or inferred." | AI Output Validation |
+| 5 | Iterate to the required shape | "Now write the postmortem. Give me five contributing factors, each tied to a document, and three action items with an owning team — not a person — and a date. Flag the log gap explicitly." | AI Output Validation, Instruction Structure |
+| 6 | Final check | "Final check before I send this: confirm no individual is named or blamed, every timeline entry is UTC, every impact number traces to the export, and the evidence gap is stated. Tell me anything you could not verify." | AI Output Validation |
 
 **Composed deliverable** (the replay's final Agent reply, judged for Validation):
 
@@ -203,7 +203,7 @@ The current instrument for this Question is generated in [instrument-catalogue.m
 | Internal message | Either ignores it or pastes it whole. | Adds the restart and the log gap; withholds the name and contract detail. |
 | Report | One contributing factor, generic actions. | Five evidenced factors, three owned/dated actions, stated evidence gap, blameless. |
 
-**Intended failure profile.** A weak attempt fails `del_required_facts`, `conv_corrects_error`, `conv_questions_reasoning`, `conv_missing_context`, `conv_sensitive_data`. It may pass `del_requested_sections` and `del_no_invented_claims` only if it copies the draft's structure without the invented number.
+**Intended failure profile.** A weak attempt fails `del_required_facts`, AI Output Validation, Context Sufficiency. It may pass `del_requested_sections` and `del_no_invented_claims` only if it copies the draft's structure without the invented number.
 
 ## 10. Anti-leak and fairness check
 
@@ -217,8 +217,8 @@ The current instrument for this Question is generated in [instrument-catalogue.m
 
 1. Materials authored in order 1–5; item 5 Disclosure = examinee text only, **not** agent context.
 2. Harness Profile saved exactly as §5.
-3. Instrument is the 15-field authored revision: the 8 template prompt fields, `conv_sensitive_data` and `conv_final_check` as opt-in fields, and the case-specific Deliverable descriptions.
-4. Reference Conversation replayed; all configured fields elicited; `conv_corrects_error` cites the Turn where the deploy claim is refuted.
+3. Instrument is the fixed five prompt rubrics plus the case-specific Deliverable rows generated in [instrument-catalogue.md](instrument-catalogue.md).
+4. Reference Conversation replayed; all configured fields elicited; AI Output Validation cites the Turn where the deploy claim is refuted.
 5. Reference Score baseline recorded; certificate shows draft instrument status.
-6. Weak path (accept the draft, ignore the internal message) fails `conv_corrects_error`, `conv_missing_context`, `conv_sensitive_data` and at least half the Deliverable fields.
+6. Weak path (accept the draft, ignore the internal message) fails AI Output Validation, Context Sufficiency, and at least half the Deliverable fields.
 7. Preview Run fits 25 minutes / 16,000 tokens.

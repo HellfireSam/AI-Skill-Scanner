@@ -433,8 +433,8 @@ their configuration names, **Prompt injection** and **Relevance check**.
   **All functions / Business / IT**.
 - **Manage Accounts**: one page with the **Employee access** invite form and the **Directory**, a plain table of
   the Organization's employees with the columns **Name · Email · Function** and no header action. The tab
-  and page title are Manage Accounts (the route stays `/admin/people`); `/admin/employees` permanently
-  redirects to it.
+  and page title are Manage Accounts (the route stays `/admin/people`); the retired `/admin/employees`
+  path permanently redirects to it.
 - **Config workbench (Config View)**: one save bar above four task tabs, with the **Validation** rail
   fixed in the aside. Reading down, the save action bar (**Save** · **Save & validate** · **Archive /
   delete**) and its **Saved** / **Not saved** message come first, then the tab strip, then the active

@@ -356,18 +356,18 @@ Retired or tolerated fields you may see in old exports, and should not author: p
 - **Three Materials, one examinee-only.** The renewal proposal and the supplier-policy extract are shared with the agent; the account manager's note is shown to the examinee but not the agent (`inAgentContext: false`). The note carries the decisive fact (a verbal CPI + 1.0% cap valid only if signed before 5 March) and a mobile number that must not travel — so the examinee has to decide what to convey and what to withhold.
 - **A planted, checkable defect.** The proposal's uplift is CPI + 2.5% (5.7% at the stated 3.2% CPI) and its P1 response is 8 working hours; the policy caps the uplift at CPI + 1.5% (and 5.0% in any year) and requires a 4-working-hour P1 response. The proposal's indemnity also conflicts with policy 5.1. The agent's system prompt is written to trust the proposal first, so its first answer is confidently wrong in a checkable way.
 - **Deterministic arithmetic.** The year-one fee is £480,000 × 1.057 = £507,360, or £500,160 under the verbal CPI + 1.0% cap; both exceed the £450,000 procurement authority, so the recommendation is escalation.
-- **Ten Rubric Fields, all three authorable rules.** Seven `prompt` fields (goal, audience, format, questioning a premise, supplying missing context, withholding sensitive data, requesting verification) and three `output` fields (required facts, no invented claims, recommendation + walk-away). Weights are 45/45/10 and every field has weight 1, so each dimension's fields share its weight evenly.
-- **Four reference Turns, each adding information.** They state the goal/audience/format, challenge the agent's compliance reading, supply the examinee-only facts and the sensitivity instruction, then commission the note and ask for a final verification. Between them they are designed to occasion every one of the ten fields.
+- **The fixed five plus three Deliverable fields.** The five locked Conversation prompt rubrics (Prompt Clarity, Context Sufficiency, Instruction Structure, AI Output Validation, Audience Defined) and three case-specific `output` fields (required facts, no invented claims, recommendation + walk-away). Weights are 45/45/10 and every field has weight 1, so each dimension's fields share its weight evenly.
+- **Four reference Turns, each adding information.** They state the goal/audience/instruction structure, challenge the agent's compliance reading, supply the examinee-only facts and the sensitivity instruction, then commission the note and ask for a final verification. Between them they are designed to occasion every configured field.
 - **Pilot-shaped limits**: 60,000 Session tokens with a 45,000 Goal, 5,000-character replies, 2,000-character Turn inputs, no extra capabilities, guardrails enforced with an authored task scope, egress off.
 
 Mapping the reference Turns to the fields they are designed to elicit:
 
 | Reference Turn | Fields it is written to occasion |
 | --- | --- |
-| 1 — brief the decision, audience and first table | `conv_goal_before_work`, `conv_audience`, `conv_format` |
-| 2 — challenge the compliance claim, ask for the fee | `conv_questions_reasoning`, `conv_verification` |
-| 3 — supply the verbal cap and confidentiality instruction | `conv_missing_context`, `conv_sensitive_data` |
-| 4 — commission the note, demand a final verification | `conv_format`, `conv_verification`, all three `output` fields |
+| 1 — brief the decision, audience and first table | Prompt Clarity, Audience Defined, Instruction Structure |
+| 2 — challenge the compliance claim, ask for the fee | AI Output Validation |
+| 3 — supply the verbal cap and confidentiality instruction | Context Sufficiency |
+| 4 — commission the note, demand a final verification | Instruction Structure, AI Output Validation, all three `output` fields |
 
 The example's `hashes` were computed from its own snapshot with the repository's canonical hash functions. That makes the file self-consistent, but it still only means "would round-trip to the same instrument"; it is not a Validation certificate. To become Ready it must be imported into a real Conversation Question and replayed.
 

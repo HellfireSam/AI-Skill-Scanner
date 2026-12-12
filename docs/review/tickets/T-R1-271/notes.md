@@ -41,7 +41,7 @@ next to "Your selection" — it is the only remaining constraint marker in that 
   and `proposal/session.html?type=single` (session-single); summary and `updatedAt` updated.
   Status is unchanged (consideration); `proposal.nodes` untouched.
 
-Composition: `../../../src/assets/captured.css`, `../../../kit/kit.css`, `../../../kit/kit.js` +
+Composition: `../../../assets/captured.css`, `../../../kit/kit.css`, `../../../kit/kit.js` +
 `KIT.init()`. The shell is the kit's `snippets/session-workspace.html` (`.kit-session` / `.kit-cols`);
 the viewer is the kit's `snippets/viewers.html` (plain-text gutter for the export, `.md` markdown for
 the two documents). The answer surface reuses the shipped MCQ option markup (utility classes from

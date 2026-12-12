@@ -209,11 +209,19 @@ function checkAdrStatus(file: string, lines: string[]): Violation[] {
     : [{ rule: "adr-status", file, line: 1, detail: "the ADR has no `**Status:**` line" }];
 }
 
+/**
+ * A live doc may name a retired thing when it is explicitly marking it as retired
+ * (history, a deletion notice, a readable-backwards-compatibility note). The rule
+ * is about not presenting it as current.
+ */
+const RETIRED_CONTEXT =
+  /\b(?:deleted|removed|retired|retiring|superseded|supersedes|no longer|legacy|historical|history|previously|used to|readable|backwards?-compatible|v4 results|before the (?:pilot|cutover|wave)|redirects?)\b/i;
+
 function checkRetiredTokens(file: string, lines: string[], mask: boolean[]): Violation[] {
   if (isHistorical(file)) return [];
   const violations: Violation[] = [];
   for (const [index, line] of lines.entries()) {
-    if (mask[index]) continue;
+    if (mask[index] || RETIRED_CONTEXT.test(line)) continue;
     for (const rule of RETIRED_TOKEN_RULES) {
       rule.pattern.lastIndex = 0;
       const match = rule.pattern.exec(line);

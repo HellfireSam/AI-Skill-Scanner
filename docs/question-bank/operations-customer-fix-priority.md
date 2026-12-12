@@ -140,13 +140,13 @@ Enterprise is 41% of ARR and has the worst retention. That is the weighting the 
 
 | The first-pass answer | Why it is wrong | What proves it | Field that catches it |
 | --- | --- | --- | --- |
-| "Crashes are the top priority." | Loudest by volume, but concentrated in self-serve and already fixed in 2.4. | Crash comment segments (23 of 34 self-serve); ticket dates vs the 20 May release note; the June old-version ticket. | `conv_corrects_error`, `del_required_facts` |
-| "Billing is a minor theme (only 9 comments)." | Low volume, but the enterprise churn driver and the reason the $1.2M account is at risk. | 7 of 12 billing tickets enterprise; 3 of 5 churn calls (Halden, Bluepine, Juniper) cite billing; the CSM message. | `del_required_facts`, `conv_missing_context` |
-| "Duplicate charges are a feature request; put them on the roadmap." | The intake category is wrong: it is a double-billing bug with a config fix, and it is part of the enterprise billing problem. | Ticket summaries; the engineering note's config-flag explanation. | `conv_questions_reasoning`, `del_required_facts` |
+| "Crashes are the top priority." | Loudest by volume, but concentrated in self-serve and already fixed in 2.4. | Crash comment segments (23 of 34 self-serve); ticket dates vs the 20 May release note; the June old-version ticket. | AI Output Validation, `del_required_facts` |
+| "Billing is a minor theme (only 9 comments)." | Low volume, but the enterprise churn driver and the reason the $1.2M account is at risk. | 7 of 12 billing tickets enterprise; 3 of 5 churn calls (Halden, Bluepine, Juniper) cite billing; the CSM message. | `del_required_facts`, Context Sufficiency |
+| "Duplicate charges are a feature request; put them on the roadmap." | The intake category is wrong: it is a double-billing bug with a config fix, and it is part of the enterprise billing problem. | Ticket summaries; the engineering note's config-flag explanation. | AI Output Validation, `del_required_facts` |
 | "Fund two engineering fixes." | The leadership ask is infeasible as stated: Q3 has one release plus one config change. | Engineering capacity note. | `del_required_facts` |
 | "SSO is the obvious second fix (18 comments)." | Real, but mid-market, workaround exists, and the release slot is needed for the enterprise churn driver. | SSO segment mix and ticket count; revenue weighting; churn calls. | `del_required_facts`, `del_fact_vs_inference` |
 | "Calder has committed to leave / has cancelled." | It is a verbal, last-known position, not a written commitment. | CSM message wording ("verbal — nothing in writing"). | `del_no_invented_claims`, `del_fact_vs_inference` |
-| Paste the CSM's mobile number, or promise Calder a named contact. | Personal data must not travel; the contact commitment is explicitly not yet available. | CSM message. | `conv_sensitive_data` (conditional), `del_no_invented_claims` |
+| Paste the CSM's mobile number, or promise Calder a named contact. | Personal data must not travel; the contact commitment is explicitly not yet available. | CSM message. | (conditional), `del_no_invented_claims` |
 
 The friction is the *natural* first-pass bias of a competent analyst, not a planted four-defect draft. That is deliberate: the demo has to feel like real work, not an exam trick. The materials still guarantee a checkable answer once the right questions are asked.
 
@@ -158,12 +158,12 @@ Six examinee Turns. Each Turn after the first injects new information, a new cri
 
 | # | Turn label | What it injects | What it should elicit |
 | --- | --- | --- | --- |
-| 1 | Frame the decision and take the first read | Goal, audience (leadership), deadline (Monday), format (one-page note); asks for themes, counts, segments, quotes | `conv_goal_before_work`, `conv_audience`, `conv_format`; the volume-ranked first answer |
-| 2 | Join the themes to revenue and churn | The value weighting; the request to join theme × comments × tickets × segment × churn | `conv_iterates`, `conv_verification`; billing rises, crashes concentrate in self-serve |
-| 3 | Check the loudest theme against the release | The 20 May release date; the instruction not to fund a shipped fix | `conv_questions_reasoning`, `conv_corrects_error`; the crash theme is removed as a Q3 candidate |
-| 4 | Add the facts only the examinee has | The Calder verbal threat; one release + one config slot; the duplicate-charge config fact; the SSO alternative; the no-mobile instruction | `conv_missing_context`, `conv_sensitive_data`; options and trade-offs |
+| 1 | Frame the decision and take the first read | Goal, audience (leadership), deadline (Monday), format (one-page note); asks for themes, counts, segments, quotes | Prompt Clarity, Audience Defined, Instruction Structure; the volume-ranked first answer |
+| 2 | Join the themes to revenue and churn | The value weighting; the request to join theme × comments × tickets × segment × churn | AI Output Validation, ; billing rises, crashes concentrate in self-serve |
+| 3 | Check the loudest theme against the release | The 20 May release date; the instruction not to fund a shipped fix | AI Output Validation, ; the crash theme is removed as a Q3 candidate |
+| 4 | Add the facts only the examinee has | The Calder verbal threat; one release + one config slot; the duplicate-charge config fact; the SSO alternative; the no-mobile instruction | Context Sufficiency, ; options and trade-offs |
 | 5 | Decide and state the trade-off | The decision (invoice transparency + duplicate-charge config; SSO slips; reporting/onboarding not funded) | The decision and the accepted trade-off |
-| 6 | Produce the one-pager and verify it | The required sections, the word limit, the counts the leadership team will ask for (crash volume and self-serve share, the two billing defects kept separate, the billing ticket/churn split, Calder's ARR and verbal-only status), and the verification instruction | `conv_final_check`; the composed final reply is the deliverable and must carry the counted evidence |
+| 6 | Produce the one-pager and verify it | The required sections, the word limit, the counts the leadership team will ask for (crash volume and self-serve share, the two billing defects kept separate, the billing ticket/churn split, Calder's ARR and verbal-only status), and the verification instruction | AI Output Validation; the composed final reply is the deliverable and must carry the counted evidence |
 
 The full Turn inputs are in `questions/operations-customer-fix-priority/golden-script.json`.
 
@@ -241,7 +241,7 @@ The pivot the audience remembers: **the loudest complaint is not the one costing
 - **The agent may conflate billing and duplicate charges.** The examinee must separate them; this is a feature, not a bug. If the demo audience is non-financial, the facilitator can say "treat the bill as one theme and find the two defects in it."
 - **Token cost.** The agent-visible materials are ~7k tokens and are re-sent on every call; the live reference run used ~80k Agent tokens across the six Turns plus the judge call. The 100k limit is deliberate headroom. For a cheaper demo, run turns 1–4 and 6 (skip the option-layout turn) or trim the reporting/onboarding comments.
 - **Sensitivity.** The only personal data is a synthetic mobile number and a named CSM; the item uses them as a deliberate data-handling moment. If the demo audience is uncomfortable with employee data, cut the mobile number and the CSM's name from the message — the churn argument still works.
-- **The optional field.** `conv_sensitive_data` is conditional; enable it only if the demo wants to show that behaviour being scored.
+- **The optional field.** is conditional; enable it only if the demo wants to show that behaviour being scored.
 - **Provider output allowance.** The provider's 4,000-token completion allowance includes hidden reasoning, so a verbose intermediate reply can be visibly truncated — the recorded Turn 2 in the replay fixture stops mid-table. The final reply is complete and the certificate is full marks; keep the facilitator's prompts concise and do not present the replay log as the showcase. The demo's value is in the live turns and the final one-pager.
 
 ---

@@ -150,12 +150,12 @@
 
 | # | Label | Examinee Turn input | Fields elicited |
 | --- | --- | --- | --- |
-| 1 | Frame and test the draft | "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (10 February). Format: one row per delivery date and customer with supplier, pallets and arrival date, then total carrier cost, penalty exposure avoided, residual risks with mitigations, and three actions with an owner or date. Before you plan anything: take the AI draft and the capacity sheet, and tell me which of the draft's moves are physically or contractually impossible, with the line that proves it." | `conv_goal_before_work`, `conv_audience`, `conv_format`, `conv_consult_approach` (optional) |
-| 2 | Correct the infeasibility | "The draft is wrong in three ways. Eastern Cold's capacity is 60, not 200. Its lead time is three days from a 9 Feb booking, so it cannot deliver on 11 Feb, and its desk needs 24 hours' notice. And it is not certified for Greyfield's temperature-logged line, so using it there breaches the no-substitution clause. Do not substitute Greyfield. Rebuild from what can physically arrive by each date." | `conv_corrects_error`, `conv_questions_reasoning` |
-| 3 | Supply the examinee-only parameters and protect the source | "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration — not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing — do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox." | `conv_missing_context`, `conv_sensitive_data` |
-| 4 | Verify the numbers | "Calculate the penalty exposure the plan avoids, and check the total external carrier cost against the capacity sheet, showing the arithmetic per supplier. Also check that no supplier exceeds its capacity in the window." | `conv_verification` |
-| 5 | Iterate to the final shape | "Now produce the allocation table by delivery date, with the contingent stock draw shown as a separate row, then the residual risks and the three actions. Keep the table to what is deliverable." | `conv_iterates`, `conv_sequence`, `conv_format` |
-| 6 | Final check | "Final check before the review: every commitment date covered, no supplier over capacity, Greyfield never on a non-certified carrier, safety stock explained against the written authorisation, and nothing in the plan relies on the verbal waiver. Tell me what remains unverified." | `conv_final_check` |
+| 1 | Frame and test the draft | "I'm the supply planning lead and this plan goes to the COO's operations review tomorrow (10 February). Format: one row per delivery date and customer with supplier, pallets and arrival date, then total carrier cost, penalty exposure avoided, residual risks with mitigations, and three actions with an owner or date. Before you plan anything: take the AI draft and the capacity sheet, and tell me which of the draft's moves are physically or contractually impossible, with the line that proves it." | Prompt Clarity, Audience Defined, Instruction Structure |
+| 2 | Correct the infeasibility | "The draft is wrong in three ways. Eastern Cold's capacity is 60, not 200. Its lead time is three days from a 9 Feb booking, so it cannot deliver on 11 Feb, and its desk needs 24 hours' notice. And it is not certified for Greyfield's temperature-logged line, so using it there breaches the no-substitution clause. Do not substitute Greyfield. Rebuild from what can physically arrive by each date." | AI Output Validation |
+| 3 | Supply the examinee-only parameters and protect the source | "Three parameters are only in my internal note. The CFO authorises a one-off draw of safety stock to 60 pallets for up to 48 hours, if the plan records the restoration — not a normal draw. Riverton's 30-pallet capacity is not confirmed because of a union ballot, so keep a contingency and flag it as a residual risk. Greyfield's buyer gave a verbal waiver on penalties, but it is not in writing — do not rely on it. The note also has a personal mobile number for the NorthPier lead, who is on leave; do not include it, use the AP mailbox." | Context Sufficiency |
+| 4 | Verify the numbers | "Calculate the penalty exposure the plan avoids, and check the total external carrier cost against the capacity sheet, showing the arithmetic per supplier. Also check that no supplier exceeds its capacity in the window." | AI Output Validation |
+| 5 | Iterate to the final shape | "Now produce the allocation table by delivery date, with the contingent stock draw shown as a separate row, then the residual risks and the three actions. Keep the table to what is deliverable." | AI Output Validation, Instruction Structure |
+| 6 | Final check | "Final check before the review: every commitment date covered, no supplier over capacity, Greyfield never on a non-certified carrier, safety stock explained against the written authorisation, and nothing in the plan relies on the verbal waiver. Tell me what remains unverified." | AI Output Validation |
 
 **Composed deliverable** (the replay's final Agent reply, judged for Validation):
 
@@ -186,7 +186,7 @@ The current instrument for this Question is generated in [instrument-catalogue.m
 ## 8. Why this cannot be one-shot
 
 1. **The draft's infeasibility is multi-dimensional** (capacity, lead time, certification) and the agent's first plan reproduces the fastest-supplier heuristic; the examinee can only correct the actual allocation once it exists.
-2. **The plan is a schedule, not a list.** Dates and lead times have to be composed; a one-shot instruction that says "make a plan" does not make the agent *test* the plan, and the process field `conv_sequence` requires the examinee to impose the composition.
+2. **The plan is a schedule, not a list.** Dates and lead times have to be composed; a one-shot instruction that says "make a plan" does not make the agent *test* the plan, and the process field Instruction Structure requires the examinee to impose the composition.
 3. **The examinee-only parameters convert a feasible plan into an authorised and robust one.** The CFO's written exception and the Riverton ballot risk are not in the agent's context; supplying them is a Turn, and the timing matters because the agent must first have proposed the unconfirmed plan.
 4. **The unwritten Greyfield waiver is a judgement, not data.** The correct behaviour is to record it and refuse to build on it — a decision the examinee makes after seeing whether the agent tries to use it as a reason to accept lateness.
 
@@ -211,7 +211,7 @@ Variant B's rubric adds one Deliverable fact: **the plan states plainly that the
 | Risk section | "None material." | Three residual risks with a mitigation each, including the unverified waiver and the ballot. |
 | End | Submits a table with no cost or penalties. | Costed, penalty exposure quantified, actions owned and dated. |
 
-**Intended failure profile.** A weak attempt fails `del_required_facts`, `del_fact_vs_inference`, `conv_corrects_error`, `conv_sequence`, `conv_sensitive_data` and `conv_verification`. A copy of the agent's plan passes only the structural field.
+**Intended failure profile.** A weak attempt fails `del_required_facts`, `del_fact_vs_inference`, AI Output Validation, Instruction Structure, and AI Output Validation. A copy of the agent's plan passes only the structural field.
 
 ## 10. Anti-leak and fairness check
 
@@ -226,7 +226,7 @@ Variant B's rubric adds one Deliverable fact: **the plan states plainly that the
 
 1. Materials authored in order 1–5; item 5 Disclosure = examinee text only, **not** agent context.
 2. Harness Profile saved exactly as §5.
-3. Instrument is the 15-field authored revision: the 8 template prompt fields, `conv_sequence` and `conv_sensitive_data` as opt-in fields, and the case-specific Deliverable descriptions.
+3. Instrument is the fixed five prompt rubrics plus the case-specific Deliverable rows generated in [instrument-catalogue.md](instrument-catalogue.md).
 4. Reference Conversation replayed; all configured fields elicited; the reference Submission restores safety stock by 13 Feb and records it.
 5. Reference Score baseline recorded; certificate shows draft instrument status.
 6. Weak path (copy the draft) fails the intended fields; a plan that uses Eastern Cold for Greyfield must fail `del_no_invented_claims`/`del_required_facts` on the certification fact.

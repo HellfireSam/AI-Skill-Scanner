@@ -184,20 +184,20 @@ The design goal is that the instrument can be **tuned without modifying a lot of
 
 ### 9.2 Configuration contract (design shape)
 
-The runtime reads rubric fields from the database; the JSON below is the **catalogue shape**, not a runtime file. The same field shape is what the operator edits through the Scoring tab, one row per field. The committed default lives at `data/instruments/conversation-default.json` and declares each field's template membership with `template: true|false`; a per-Question `questions/<key>/rubric.json` is an authored revision the seed applies only when it creates that Question, never a default or library source.
+The runtime reads rubric fields from the database; the JSON below is the **catalogue shape**, not a runtime file. The same field shape is what the operator edits through the Scoring tab, one row per field. The committed default lives at `data/instruments/conversation-default.json`: the fixed five prompt rubrics. A per-Question `questions/<key>/rubric.json` is an authored revision the seed applies only when it creates that Question — optional guidance on the fixed five plus case-specific Deliverable rows, never a default or library source.
 
 ```json
 {
-  "instrumentVersion": "conversation-default@0.2",
+  "instrumentVersion": "conversation-default@0.4",
   "dimensionWeights": {
     "output": 45, "prompt": 45,
     "token_efficiency": 10
   },
   "fields": [
     {
-      "key": "conv_goal_before_work",
-      "label": "Clarifies the goal before asking for work",
-      "description": "The examinee states the goal and the intended use of the result in the first Turn that asks the agent to produce or analyse work; a goal stated only after work has begun does not satisfy this field.",
+      "key": "conv_prompt_clarity",
+      "label": "Prompt Clarity",
+      "description": "The examinee clearly communicates what the AI should do before requesting substantive work; a vague or ambiguous request that only reveals the goal later does not satisfy this field.",
       "kind": "boolean",
       "target": 1,
       "weight": 1,

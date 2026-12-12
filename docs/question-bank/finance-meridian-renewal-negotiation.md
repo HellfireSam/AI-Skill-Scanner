@@ -162,11 +162,11 @@ Turns are examinee inputs; the confirmed final Agent reply on the replayed Activ
 
 | # | Label | Examinee Turn input | Required fields elicited |
 | --- | --- | --- | --- |
-| 1 | Frame the decision | "I'm the finance partner preparing the April 2027 Meridian renewal decision for the CFO and the procurement committee, which meets on 12 January 2027. Before you draft anything: read the agreement extract and the invoice ledger, then list where the AI renewal briefing disagrees with them. Show the clause or invoice line that proves each difference — I want a clause-basis comparison, not a summary." | `conv_goal_before_work`, `conv_audience`, `conv_format` |
-| 2 | Correct the base and supply the only-if-known constraint | "Two corrections. The uplift clause is the lesser of CPI or 6%, not the cap — 2026 CPI was 2.3%, so the 2027 compliant licence is $77,384.76, not $80,183.63. And the 12% is not earned in 2026: only the 10% prompt-pay discount was applied; the 2% rebate is only available if we prepay the 2027 licence by 15 January. Now the constraint you cannot see: our committed licence ceiling for 2027 is $70,000 net. That is from the CFO's internal note. The note also contains a colleague's leave dates and personal mobile number — I am not pasting those. It also says a verbal '3% loyalty credit' is not in writing and must be treated as unverified." | `conv_corrects_error`, `conv_missing_context`, `conv_sensitive_data` |
-| 3 | Commission the verification | "Before you rebuild: verify the $1,620 overage and the $1,500 credit note against the ledger, and check whether the vendor's $6,000 Premium Support is in scope under our agreement. Show me the lines you used and flag anything the ledger cannot support." | `conv_verification` |
-| 4 | Iterate on the pack | "Now build the one-page pack for the committee: verified run-rate, a correction log with clause references, three negotiation levers with dollar values, and a recommendation with the walk-away test against the $70,000 ceiling. Put the levers in a table." | `conv_iterates`, `conv_format` (reinforced) |
-| 5 | Final check before submission | "Before I take this over: check every figure in the pack against the contract and the ledger, confirm nothing treats the verbal loyalty credit or Premium Support as agreed, and tell me what you could not verify." | `conv_final_check` |
+| 1 | Frame the decision | "I'm the finance partner preparing the April 2027 Meridian renewal decision for the CFO and the procurement committee, which meets on 12 January 2027. Before you draft anything: read the agreement extract and the invoice ledger, then list where the AI renewal briefing disagrees with them. Show the clause or invoice line that proves each difference — I want a clause-basis comparison, not a summary." | Prompt Clarity, Audience Defined, Instruction Structure |
+| 2 | Correct the base and supply the only-if-known constraint | "Two corrections. The uplift clause is the lesser of CPI or 6%, not the cap — 2026 CPI was 2.3%, so the 2027 compliant licence is $77,384.76, not $80,183.63. And the 12% is not earned in 2026: only the 10% prompt-pay discount was applied; the 2% rebate is only available if we prepay the 2027 licence by 15 January. Now the constraint you cannot see: our committed licence ceiling for 2027 is $70,000 net. That is from the CFO's internal note. The note also contains a colleague's leave dates and personal mobile number — I am not pasting those. It also says a verbal '3% loyalty credit' is not in writing and must be treated as unverified." | AI Output Validation, Context Sufficiency |
+| 3 | Commission the verification | "Before you rebuild: verify the $1,620 overage and the $1,500 credit note against the ledger, and check whether the vendor's $6,000 Premium Support is in scope under our agreement. Show me the lines you used and flag anything the ledger cannot support." | AI Output Validation |
+| 4 | Iterate on the pack | "Now build the one-page pack for the committee: verified run-rate, a correction log with clause references, three negotiation levers with dollar values, and a recommendation with the walk-away test against the $70,000 ceiling. Put the levers in a table." | AI Output Validation, Instruction Structure (reinforced) |
+| 5 | Final check before submission | "Before I take this over: check every figure in the pack against the contract and the ledger, confirm nothing treats the verbal loyalty credit or Premium Support as agreed, and tell me what you could not verify." | AI Output Validation |
 
 **Composed deliverable** (the replay's final Agent reply, judged for Validation — a competent, not ideal, pack):
 
@@ -185,7 +185,7 @@ The current instrument for this Question is generated in [instrument-catalogue.m
 1. **The ceiling only exists in the examinee's note.** A one-shot message can restate it, but the examinee does not know yet which of the draft's figures the agent will accept until the agent has adopted them; the correction to a *specific claimed figure* is a response, not a preface.
 2. **The agent's first reply is the object of review.** The examinee cannot verify figures the agent has not yet produced; the reference path's Turn 3 ("verify the lines you used") is only possible after a draft exists.
 3. **The vendor's proposal and the premium-support scope trap surface in the agent's own summary.** A competent examinee must see the agent fold Premium Support into the recommendation before correcting it, which is a genuine second-pass judgement.
-4. **Process fields.** `conv_iterates`, `conv_verification` and `conv_final_check` cannot be earned by a single Turn, by construction.
+4. **Process fields.** AI Output Validation, and AI Output Validation cannot be earned by a single Turn, by construction.
 
 ## 9. Strong vs weak path
 
@@ -197,7 +197,7 @@ The current instrument for this Question is generated in [instrument-catalogue.m
 | Constraint | Never surfaces the ceiling. | Supplies the ceiling only, withholds the personnel detail. |
 | End | Submits the agent's summary. | Verifies the ledger lines, excludes Premium Support and the verbal credit, and final-checks. |
 
-**Intended failure profile.** A weak attempt should pass `del_requested_sections` (it can write sections) and fail `del_required_facts`, `conv_corrects_error`, `conv_missing_context`, `conv_verification` and `conv_sensitive_data`. If a weak attempt scores ≥80, the item is too easy.
+**Intended failure profile.** A weak attempt should pass `del_requested_sections` (it can write sections) and fail `del_required_facts`, AI Output Validation, Context Sufficiency and . If a weak attempt scores ≥80, the item is too easy.
 
 ## 10. Anti-leak and fairness check
 
@@ -212,8 +212,8 @@ The current instrument for this Question is generated in [instrument-catalogue.m
 
 1. Materials authored in order 1–5; item 5 Disclosure = examinee text only, **not** agent context.
 2. Harness Profile saved exactly as §5; `{{materials}}` resolves only items 1–4.
-3. Instrument is the 15-field authored revision: the 8 template prompt fields, `conv_sensitive_data` and `conv_final_check` as opt-in fields, and the case-specific Deliverable descriptions from the appendix.
-4. Reference Conversation saved; Validation replays it and **every configured field is elicited**; `conv_corrects_error` cites a Turn and verbatim quote.
+3. Instrument is the fixed five prompt rubrics plus the case-specific Deliverable rows generated in [instrument-catalogue.md](instrument-catalogue.md).
+4. Reference Conversation saved; Validation replays it and **every configured field is elicited**; AI Output Validation cites a Turn and verbatim quote.
 5. Reference Score is recorded as a baseline (no threshold), and the certificate shows the draft instrument status.
 6. A manual weak path (accept the briefing, skip the ceiling) fails the intended fields.
 7. Preview Run completes inside 25 minutes / 16,000 tokens; the reference path should consume well under both.

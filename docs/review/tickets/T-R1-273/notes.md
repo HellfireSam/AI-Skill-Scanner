@@ -351,7 +351,7 @@ implements the surface).
 ## Files
 
 - `proposal/material-picker.html` — the whole proposal, one file. Links
-  `../../../src/assets/captured.css`, `../../../kit/kit.css`, `../../../kit/kit.js` + `KIT.init()`;
+  `../../../assets/captured.css`, `../../../kit/kit.css`, `../../../kit/kit.js` + `KIT.init()`;
   proposal-local CSS and a small local script live in the file. **No kit file, captured file, src
   file, round-1 file or other ticket was touched.**
 - `ticket.json` — title, summary, brief and notes updated; `proposal.screens` registers
