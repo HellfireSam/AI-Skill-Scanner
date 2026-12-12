@@ -28,32 +28,23 @@ import { buildDashboard } from "../src/lib/analytics";
 import { getQuestionByKey, listEmployees } from "../src/lib/repository";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
 import { suite, assert, equal, database, makeClock } from "../tests/harness/index";
+import { SEED_COUNTS, SEED_DEMO_BREAKDOWN } from "../src/lib/seed-counts";
 
 suite("analytics", async () => {
 
 /**
- * The committed demo seed: the pre-instrument and instrumented Conversation
- * Attempts scored through the protocol v4 path (#62), the pilot Conversation's
- * five scored Attempts (#169), the 20 question-bank demo Attempts (4 Questions ×
- * 5), and the eight pre-instrument Conversation Attempts that stay unscored (no
- * backfill).
- *
- * #175 folded Sales, Finance and Operations into one Business Function, so each
- * Business Open-Ended Question now seeds one Attempt per Business employee (46)
- * instead of one per retired-Function employee. The full bank is 161 scored
- * Attempts — 131 Business (the 46-employee risk register and invoice audit, the
- * capped forecast audit and the 34 scored Conversation Attempts) plus 30 IT —
- * and 8 awaiting-assessment Attempts, 169 in total.
+ * The committed demo seed counts come from the canonical `src/lib/seed-counts.ts`
+ * module: the full bank is 161 scored Attempts (131 Business, 30 IT) plus 8
+ * pre-instrument Conversation Attempts kept unscored (no backfill), 169 in total.
+ * The pilot Conversation's five scored demo Attempts are part of both profiles.
  */
-const SEEDED_SCORED_ATTEMPTS = 161;
-const SEEDED_AWAITING_ATTEMPTS = 8;
-const SEEDED_TOTAL_ATTEMPTS = SEEDED_SCORED_ATTEMPTS + SEEDED_AWAITING_ATTEMPTS;
-const SEEDED_CONVERSATION_SCORED = 4;
+const SEEDED_SCORED_ATTEMPTS = SEED_COUNTS.full.scoredAttempts;
+const SEEDED_AWAITING_ATTEMPTS = SEED_COUNTS.full.awaitingAttempts;
+const SEEDED_TOTAL_ATTEMPTS = SEED_COUNTS.full.attempts;
+const SEEDED_CONVERSATION_SCORED = SEED_DEMO_BREAKDOWN.demoConversationScored;
 const SEEDED_CONVERSATION_TOTAL = SEEDED_CONVERSATION_SCORED + SEEDED_AWAITING_ATTEMPTS;
-/** Business scores every folded Function's Attempts: 131 of the 161 scored Attempts. */
-const SEEDED_BUSINESS_SCORED_ATTEMPTS = 131;
-/** IT keeps the Multiple Choice Question and its two file-work Conversations. */
-const SEEDED_IT_SCORED_ATTEMPTS = 30;
+const SEEDED_BUSINESS_SCORED_ATTEMPTS = SEED_DEMO_BREAKDOWN.businessScored;
+const SEEDED_IT_SCORED_ATTEMPTS = SEED_DEMO_BREAKDOWN.itScored;
 
 
 /** Scripted clock; the engine never sleeps. */
@@ -76,9 +67,9 @@ async function main(): Promise<void> {
   // three Questions: the 20 IT Multiple Choice and 46 Business Open-Ended demo
   // Attempts plus the pilot Conversation's five scored demo Attempts (#169).
   equal(pilot.profile, "pilot", "the summary reports the profile it seeded");
-  equal(pilot.attempts, 71, "the pilot seed produces 71 scored Attempts offline (20 + 46 + 5)");
+  equal(pilot.attempts, SEED_COUNTS.pilot.attempts, `the pilot seed produces ${SEED_COUNTS.pilot.attempts} scored Attempts offline (20 + 46 + 5)`);
   const pilotDashboard = await buildDashboard(pilot.organization.id, null);
-  equal(pilotDashboard.kpis.attempts, 71, "the pilot dashboard analyses the 71 scored Attempts");
+  equal(pilotDashboard.kpis.attempts, SEED_COUNTS.pilot.scoredAttempts, `the pilot dashboard analyses the ${SEED_COUNTS.pilot.scoredAttempts} scored Attempts`);
   equal(pilotDashboard.kpis.awaitingAssessment, 0, "the pilot dashboard has no awaiting-assessment Attempts");
   equal(pilotDashboard.functions.length, 2, "the pilot dashboard groups the two seeded Functions");
   const pilotFunctionAttempts = Object.fromEntries(
@@ -129,7 +120,11 @@ async function main(): Promise<void> {
   const pilotConversationFinals = pilotDashboard.finalScores.filter(
     (row) => row.questionKey === pilotConversationQuestion.key,
   );
-  equal(pilotConversationFinals.length, 5, "the pilot Conversation carries its five scored demo Attempts");
+  equal(
+    pilotConversationFinals.length,
+    SEED_DEMO_BREAKDOWN.pilotConversationScored,
+    "the pilot Conversation carries its five scored demo Attempts",
+  );
   equal(
     pilotConversationFinals.filter((row) => row.finalScore !== null).length,
     5,

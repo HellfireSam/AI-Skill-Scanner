@@ -25,6 +25,7 @@ import {
   withEnvAsync,
 } from "../tests/harness/index";
 import {
+  GATES,
   SUITES,
   parseRunArgs,
   registryProblems,
@@ -86,6 +87,20 @@ suite("registry", async () => {
     SUITES.filter((entry) => entry.serial).length > 0,
     "at least one suite is marked serial (the queue/judge/worker suites share process-level state)",
   );
+
+  console.log("gate taxonomy");
+  assert(GATES.length === 12, "the twelve quality gates are declared once");
+  for (const gate of GATES) {
+    assert(
+      SUITES.some((entry) => (entry.gates ?? []).includes(gate)),
+      `gate ${gate} is served by at least one suite`,
+    );
+  }
+  for (const entry of SUITES) {
+    for (const gate of entry.gates ?? []) {
+      assert(GATES.includes(gate), `suite ${entry.id} names a real gate (${gate})`);
+    }
+  }
 
   console.log("lane and text selection");
   equal(ids(selectSuites({ lane: "fast", filter: "split" })), ["split-pane"], "a text filter narrows the lane");

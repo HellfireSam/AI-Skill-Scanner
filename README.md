@@ -12,53 +12,7 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 
 ## Status
 
-| Area | Status |
-|---|---|
-| Design of record, ADRs, implementation plan | **Settled** — see the docs below |
-| G2 parity oracle (legacy scoring snapshot) | **Captured** — `data/parity/oracle.json`, checked offline |
-| Postgres runtime foundation (schema, migrations, config, health, CI) | **Built** |
-| Persistence port + demo seed + Organization scoping | **Built** — repository, seed and tenancy seam on Postgres; SQLite removed |
-| Containerised web + worker, pg-boss queue, structured logs | **Built** — image, compose stack, health checks and queue integration test |
-| Provider adapter with offline fixture mode | **Built** — streaming, tool loop, retries/timeouts, recorded-response replay |
-| Developer material contract, judge-only worker and judging queue | **Built** — `questions/<key>/` material, protocol v2 Python worker, pg-boss judging queue with retries/dead-letter/replay |
-| Auth.js login, roles and route-level tenancy enforcement | **Built** — invite-based credentials, admin/employee roles, session-derived Organization scope |
-| Object storage port + upload pipeline: validation, scanning, content addressing, signed downloads | **Built** — Phase 3 (#18) |
-| Session Engine spine: Sessions, Turns, hash-chained Event log, projections + rebuild, lifecycle, guardrails, Multiple Choice end-to-end | **Built** — Phase 2 (#9) |
-| Single prompt on the engine with asynchronous queued judging, Repeat Count execution and G2 engine replay | **Built** — Phase 2 (#12) |
-| Queued Ready/Validation for existing types | **Built** — derived Ready with harness/model drift, queued worker Validation, archive lifecycle (Phase 2, #14) |
-| Phase 2 cutover: legacy path deleted, demo seeded through the engine, G6 build guard | **Built** — ticket #15 |
-| Conversation type: branching Turn tree + active path, guardrail caps, Submission engine, unscored evidence Attempts, seeded Conversation Question | **Built** — Phase 3 (#16) |
-| Conversation chat surface: transcript records, composer, branch controls, timer, Standard-harness stamp, guardrail messages, pure reconnect-safe reducer | **Built** — Phase 3 (#17) |
-| Conversation composer drafting while a Turn runs, a Stop control that cancels the pending model run, and interrupted attempts kept as evidence (never Turns) | **Built** — #108 |
-| Conversation authoring: shell + Capabilities, Reference Conversation, queued replay with derived expectations, admin preview of not-ready | **Built** — Phase 3 (#20); configuration moved into the console by #27 |
-| Operator console: deployment flag, read-only Configuration Register and masked Platform record | **Built** — ticket #27 Phase 1 |
-| Execution-validated Ready: replay completes and every Rubric Field is judged, Reference Score per Test Case, drift flag, generic judging fallback | **Built** — ticket #27 Phase 2 |
-| Database-backed configuration: immutable versions with actor, DB-resolved harness/test cases/reference conversation, four-tab workbench, `Save & validate`, history and rollback, evidence provenance | **Built** — ticket #27 Phase 3 |
-| Attempt Policy (`maxAttempts`, aggregation), attempt-limit enforcement, per-Attempt snapshots, derived Final Score | **Built** — Phase 3 (#21) |
-| Session SSE event stream (Event sequence as frame id, resumable after a sequence) and idempotent Turn submission | **Built** — Phase 3 (#16) |
-| Submission: the confirmed final response (final Agent reply + generated Active-Path files) composed at finish, shared with the engine, read-only stored evidence | **Built** — Phase 3 (#19), reshaped by #143/#145 |
-| Pilot dashboard analytics: scored vs not-assessed Attempts, derived Final Scores (bands retired, ADR-0046), per-Question counts and token usage, Preview exclusion | **Built** — Phase 3 (#23) |
-| Session report: shared read-only record for Attempts and Preview Sessions with provenance, active-path transcript, per-Turn tokens/latency, tool calls, Artifacts, guardrail verdicts, Submission downloads and scored field evidence; admin Session register separates Attempts from Previews | **Built** — Phase 3 (#22) |
-| Employee View: Ready-only Question list for the Function with attempt counts/remaining attempts/Final Score, start and resume, take/resume Sessions, own read-only Attempt history, awaiting-assessment Conversations | **Built** — Phase 3 (#24) |
-| G4 hardening: CSRF on every mutating route, per-user rate limiting, route-by-route auth/role/ownership/tenancy proof, one error contract, G4 HTTP-boundary suite in CI | **Built** — Phase 3 (#25) |
-| G5 acceptance (Playwright over the fixture-mode stack, **seeded with the pilot profile** and driving the retained Conversation end to end), all gates wired into CI, pilot release docs and the internal-only retention statement | **Built** — Phase 3 (#26); retargeted to the pilot cut by #170 |
-| Provider/Model catalog: declarative Providers and Models with capabilities, context window and pricing; one resolution function for the Agent, judge and fixture generator; boot and save validation; masked Platform record | **Built** — Phase 4 (#31, ADR-0030) |
-| Document extraction port: local PDF/DOCX/XLSX/CSV/TSV/TXT/MD/JSON adapters with extractor provenance, limits, truncation and needs-OCR failure | **Built** — Phase 4 (#32, ADR-0029) |
-| Material Items, Question Assets (documents and PNG/JPEG images, the latter delivered natively to a vision-capable Model), Material upload/download, configuration pinning and Material-title prompt identifiers (`{{Vendor policy}}`, with a hidden `{{material_N}}` alias) | **Built** — Phase 4/5 (#34, ADR-0028; #41–#44; G7 `test:materials`) |
-| Files Out: bounded Tool loop, deterministic DOCX/XLSX/CSV/Markdown builders and generated Artifacts | **Built** — Phase 4 (#33, ADR-0032; `test:tools`) |
-| Files In/Images In Turn inputs (documents as text, images as native parts, forwarded document/image Materials, evidence, G7) | **Built** — Phase 4/5 (#35, ADR-0031; #45; `test:files`) |
-| Skills: registered packages, per-Question whitelist, recorded Tool invocations, G8; sample `table-analysis`, `business-dates` and `data-extraction` packages | **Built** — Phase 5 (#36, ADR-0035; #46–#48; `test:skills`) |
-| Governed network egress: one auditable port (HTTPS/DNS/redirect/timeout/caps), `network: true` + async Skill contract, offline fixture replay, masked Platform record, G6 network guard; `web-research` `search_web` + `fetch_page`; per-Question `EgressPolicy` relevance warning, fail-closed untrusted-content screening, `egress_call` evidence and `egress` usage/cost activity | **Built** — #50–#54, ADR-0037; `test:egress` |
-| Screening: deterministic + classifier, fail-closed, Material-save and Tool-argument screening, advisory duplicate/padding, opt-in off-task use detection, G9 | **Built** — Phase 5 (#37, ADR-0033; #92/#94, ADR-0039; `test:screening`) |
-| Usage/cost snapshots, denormalised totals and read-only cost dashboards | **Built** — Phase 5 (#38, ADR-0034; `test:cost`, manual `load:cost`) |
-| Retention and deletion | **Deferred** — ADR-0018; the pilot stays internal only |
-| Conversation assessment framework | **Built — ADR-0036/ADR-0057** (fixed five-rubric instrument, [scoring rubric](docs/conversation-scoring-rubric.md), per-field assessor context / protocol v5, execution certificate); calibration pending (spec #55, tickets #56–#62). Pilot-cut authoring model recorded in the ADR amendment (#164–#167) |
-| Seed profiles: default **pilot bank** vs explicit **full** catalogue; per-profile demo data; suites pin the profile they need | **Built** — #168; `npm run seed` / `npm run seed:full` |
-| Pilot-cut rubric model: one constant documented template, per-Question authored revision, plain-word provenance, every configured field required, no admin hashes or duplicated Agent-context preview | **Built** — #164–#167; ADR-0036 amendment |
-| UI/UX revamp Wave 1: PwC-HK-inspired visual world (Charis SIL/Arimo, white ground, grey bands, flat hairlines, four-job orange, zero radius/shadow, sentence case only), conventional app chrome (three-link primary nav, Settings + account menus), Manage Accounts surface (permanent `/admin/employees` → `/admin/people` redirect), restyled dashboard, Question Log, Configuration Register, Platform Record, Usage & cost, login, invite and 404 | **Built** — spec #63 |
-| UI/UX revamp Wave 2a: chatbot Examinee View (Variant A focus shell, case-file rail, sanitising markdown replies, inline system messages, quiet SSE rotation), chat view-model and markdown seams | **Built** — spec #63, #64–#65 |
-| UI/UX revamp Wave 2b: config workbench cleanup and state sweep (one vocabulary for state copy, group headings only with content, one provenance disclosure) | **Built** — spec #63, #66 |
-| UI/UX revamp Wave 2c: Session report and employee surfaces, `DESIGN.md` rewritten from the built world, finish QA (captures at 1440/390, acceptance journey, full suites) | **Built** — spec #63, #67 |
+The current implementation status — quality gates and their CI truth, demo seed counts, test lanes and the decisions index — is generated in [STATUS.md](STATUS.md). This page never restates it.
 
 ## Documentation
 
@@ -72,7 +26,7 @@ An enterprise platform for assessing employees' AI prompting fluency across busi
 - **Vocabulary:** [CONTEXT.md](CONTEXT.md)
 - **Product truth:** [PRODUCT.md](PRODUCT.md)
 - **Visual design system:** [DESIGN.md](DESIGN.md)
-- **Decisions:** [docs/adr/](docs/adr/) (ADRs 0001–0007 are the legacy record; several are superseded — read the Status line on each. The current design is captured across ADRs 0008–0058; ADR-0033 covers screening, ADR-0034 usage/cost reporting, ADR-0035 Skills, ADR-0036/ADR-0057 the Conversation assessment instrument, ADR-0037 network egress for Tools, ADR-0038 covers the reasoning budget and the bounded empty-reply retry (**superseded by ADR-0043 and, by reference, ADR-0044**), ADR-0039 adds the opt-in off-task screening category, ADR-0043 retires the separately authored Turn and per-Turn token budgets, and ADR-0058 makes Materials files.)
+- **Decisions:** the generated [ADR index](docs/adr/README.md) — every record with its own Status line, supersession and amendment links; the current-decision set is also summarized in [STATUS.md](STATUS.md#decisions).
 - Market research that informed the UX: [docs/research/reference-platforms.md](docs/research/reference-platforms.md)
 
 ## Running locally

@@ -152,43 +152,6 @@ Single strangler release per phase, no parallel production run:
 
 Tree-wide versus active-path assessment (resolved: the Active Path and its composed Submission, ADR-0036/ADR-0045); separating the judge model from the agent model for Single prompt v2 (Conversation protocol v4 is separated in Phase 6); Test/cohort assignment entity; per-customer deployments, SSO and data residency; sandbox build-or-buy; gateway adoption; extraction provider choices; retention window.
 
-## Status table
+## Status
 
-| Area | Designed | Built |
-|---|---|---|
-| Documentation set, ADRs, this plan | Yes | Yes |
-| G2 parity oracle (legacy scoring snapshot) | Yes | Yes (captured + offline check + engine replay) |
-| Postgres runtime foundation (schema, migrations, boot config, health, CI) | Yes | Yes (Phase 1 baseline) |
-| Persistence port + demo seed + Organization scoping | Yes | Yes (repository, seed, tenancy seam; SQLite deleted) |
-| Containerised web + worker, pg-boss queue, structured logging, health | Yes | Yes |
-| Provider adapter + offline fixture mode | Yes | Yes (streaming, tool loop, retries, fixture replay; contract-tested) |
-| Auth.js login, roles and route-level tenancy | Yes | Yes (invite credentials, session-derived Organization, HTTP-seam suite) |
-| Object storage adapter + upload/scan/signed-download pipeline (#18) | Yes | Yes (Phase 3) |
-| Session Engine spine + Multiple Choice end-to-end (Events, projections + G3, guardrails, session endpoints) | Yes | Yes (#9) |
-| Single prompt on the engine with async queued judging, Repeat Count execution and G2 engine replay | Yes | Yes (#12) |
-| Queued Ready/Validation for existing types | Yes | Yes (#14) |
-| Phase 2 cutover: legacy path deleted, demo seeded through the engine, G6 build guard | Yes | Yes (#15) |
-| Conversation type: branching Turn tree, caps, Submission engine, unscored evidence Attempts, SSE session API (#16) | Yes | Yes (Phase 3) |
-| Conversation surface, authoring, Ready replay, preview allowance (#17, #20) | Yes | Yes (Phase 3) |
-| Attempt Policy, attempt limit enforcement and derived Final Score (#21) | Yes | Yes (Phase 3) |
-| Submission panel: text + file revisions, remove/replace, shared finish rule, read-only stored evidence (#19) | Yes | Yes (Phase 3) |
-| Pilot dashboard analytics: scored vs awaiting assessment, Final Scores/bands, per-Question usage, Preview exclusion (#23) | Yes | Yes (Phase 3) |
-| Conversation Session report and admin Session register: read-only Attempt/Preview record, provenance, transcript/turn evidence, guardrail verdicts, Submission downloads, scored field evidence, Attempt/Preview separation (#22) | Yes | Yes (Phase 3) |
-| Employee View: Ready-only list with attempt counts/remaining, start and resume, take/resume on the Examinee View, own read-only Attempt history, awaiting-assessment Conversations (#24) | Yes | Yes (Phase 3) |
-| Hardening: CSRF on mutating routes, per-user rate limiting, route-by-route auth/role/ownership/tenancy proof and one error contract, the G4 HTTP-boundary suite (#25) | Yes | Yes (Phase 3) |
-| G5 acceptance run, all gates wired into CI and the pilot release docs (#26) | Yes | Yes (pilot cut — fixture-mode Playwright journey, G5 CI job, internal-only retention statement) |
-| Operator console Phase 1: flag, Configuration Register, masked Platform record (#27) | Yes | Yes (`test:operator-console`, `test:security`) |
-| Execution-validated Ready, Reference Score and drift, generic judging fallback (#27 Phase 2) | Yes | Yes (`test:validation`, `test:judge`) |
-| Database-backed configuration: versions + actor, DB-resolved material, workbench, history/rollback, provenance (#27 Phase 3) | Yes | Yes (`test:configuration`, `test:persistence`, `test:engine`) |
-| Provider/Model catalog, capability metadata and OpenRouter-compatible seam (#31, ADR-0030) | Yes | Yes (Phase 4) |
-| Document extraction port with local adapters and provenance (#32, ADR-0029) | Yes | Yes (Phase 4) |
-| Material Items, Question Assets (documents and PNG/JPEG images), Material upload/download and Session configuration pinning (#34/#43, ADR-0028) | Yes | Yes (Phase 4/5, G7 `test:materials`) |
-| Files Out: bounded Tool loop, `create_document`, deterministic DOCX/XLSX/CSV/Markdown builders and generated Artifacts (#33, ADR-0032) | Yes | Yes (Phase 4, `test:tools`) |
-| Files In/Images In Turn inputs and in-context/forwarded image Materials (#35/#44/#45, ADR-0031) | Yes | Yes (Phase 4/5, G7 `test:files`) |
-| Skills: registry, per-Question whitelist and recorded invocations (#36, ADR-0035) | Yes | Yes (Phase 5, G8 `test:skills`) |
-| Screening: deterministic + classifier, fail-closed, Material-save and Tool-argument screening, advisory duplicate/padding (#37, ADR-0033) | Yes | Yes (Phase 5, G9 `test:screening`) |
-| Usage/cost snapshots, denormalised totals and read-only cost dashboards (#38, ADR-0034) | Yes | Yes (Phase 5, `test:cost`, manual `load:cost`) |
-| Governed network egress: one auditable port (HTTPS/DNS/redirect/timeout/caps, budgets, fixture replay), `network: true` + async Skill contract, `web-research` `search_web`/`fetch_page`, masked Platform record, G6 network guard (#50–#52, ADR-0037) | Yes | Yes (`test:egress`; the recorded guardrails below are not) |
-| Egress guardrails: per-Question relevance policy and examinee warning, untrusted-content page screening, `egress` evidence/usage/cost split (#54, ADR-0037) | Yes | Yes (#54, `test:egress`) |
-| Retention and deletion | Deferred (ADR-0018) | No — the pilot stays internal only |
-| Conversation assessment | Yes (ADR-0036; [instrument](./conversation-scoring-rubric.md)) | Yes (Phase 6, `test:conversation-assessment` G11; calibration pending) |
+Current implementation status, quality gates, seed counts and decisions are generated in [STATUS.md](../STATUS.md). This document keeps the plan — phases, gates and deferred decisions; the ledger lives in one generated place.

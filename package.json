@@ -26,6 +26,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "lint": "eslint .",
+    "prelint": "npm run status:check",
     "test": "tsx scripts/test-run.ts --lane fast --workers 4",
     "test:all": "tsx scripts/test-run.ts --lane all",
     "test:run": "tsx scripts/test-run.ts",
@@ -103,7 +104,9 @@
     "review:capture-src": "node scripts/review/capture-src.mjs",
     "review:reset-src-demo": "node scripts/review/reset-src-demo.mjs",
     "review:test-src": "node scripts/review/test-source-tree.mjs",
-    "test:ship-gate": "tsx scripts/test-ship-gate.ts"
+    "test:ship-gate": "tsx scripts/test-ship-gate.ts",
+    "status:generate": "tsx scripts/generate-status.ts",
+    "status:check": "tsx scripts/generate-status.ts --check"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

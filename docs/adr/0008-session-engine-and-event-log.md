@@ -1,5 +1,7 @@
 # Session Engine with an authoritative event log
 
+**Status:** accepted (2026-12-02).
+
 Real AI use is iterative, but the MVP is built around one `POST /api/evaluate` per submission: there is no Session, Turn or branch, no durable per-turn state, and question logic branches on type inside a single function. We considered extending the per-request pipeline in place (every new type adds more conditionals, and multi-turn state still has nowhere to live), a separate Python service owning the domain (a second runtime and a second source of truth for domain rules), and a gateway plus an off-the-shelf chat UI (weak control of harness, integrity and evidence). We chose a TypeScript Session Engine: one domain model for all Question Types (a `QuestionStrategy` per type with `start`/`handleUserTurn`/`finalize`), one append-only hash-chained event log per Session, and one guardrail chain around every model call. The event log is authoritative for assessment and replay; relational tables are projections written in the same transaction as the events, rebuildable from zero, and no session mutation may bypass the event store. Existing `multiple_choice` and `open_ended` questions are re-expressed on the engine and must not change scores. Consequences: session endpoints with SSE replace the single evaluate call; the browser sees turns appear as events rather than one blocking response; the future assessment framework reads the event log only; every projection needs a rebuild test.
 
 **Supersedes:** the interactive-execution half of ADR-0002.

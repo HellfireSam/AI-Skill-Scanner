@@ -1,5 +1,7 @@
 # Postgres, object storage and a containerised deployment
 
+**Status:** accepted (2026-12-02).
+
 A SQLite file on local disk, local-file artifacts and a Python subprocess per request cannot serve concurrent sessions, uploaded files or migrations. We considered staying on SQLite with WAL (single-writer, no migration story, artifacts still on local disk), an embedded/self-hosted Postgres (more ops than a pilot needs), and SQLite in a managed volume (the same single-writer limits, now with cloud cost). We chose managed Postgres with a real migration tool (Drizzle, typed schema and versioned migrations), S3-compatible object storage for every Artifact with short-lived signed links, and a containerised Node deployment running a web process and a worker process on a PaaS or VM. Serverless hosting was rejected: SSE streams and background judging need long-lived processes, and serverless function duration caps would cut streams and judge jobs. Consequences: the demo seed re-seeds Postgres from committed fixtures and no SQLite data migration is needed (there is no real data yet); local development uses docker-compose with Postgres and object storage; backups and point-in-time recovery are a launch requirement; the app is no longer runnable from a bare `npm run dev` without infrastructure.
 
 **Supersedes:** ADR-0001's embedded-SQLite persistence decision. The single Next.js application and Tailwind UI decisions stand.
