@@ -2,7 +2,8 @@
 
 Research date: 2026-12-05. Method: headless Chromium (Playwright) against the live sites,
 reading **computed styles** from the rendered DOM plus the served CSS bundles — not
-screenshots alone. Screenshots in `docs/research/pwc-hk-shots/`.
+screenshots alone. Two provenance screenshots are kept in `docs/research/pwc-hk-shots/`; the rest of
+the captured set is archived on the [`repo-archive` branch](https://github.com/HellfireSam/AI-Skill-Scanner/tree/repo-archive/docs/research/pwc-hk-shots).
 
 Everything is labelled **[LIVE]** (measured on the live site), **[CSS]** (read from PwC's own
 served stylesheet), **[2ND]** (third-party/brand-guideline source) or **[INF]** (my inference).
