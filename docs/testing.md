@@ -1275,7 +1275,7 @@ build-dependent boot smoke test and the fast lane:
 npm ci → typecheck → lint → build → db:migrate → test:boot → npm test
 ```
 
-The G6 guard runs once per push through `prebuild`; `pretypecheck`/`prelint` no longer repeat it.
+The G6 guard runs once per push through `prebuild`; `prelint` no longer repeats it, and instead runs the documentation checks: generated `STATUS.md`/ADR-index freshness (`status:check`), instrument-catalogue freshness (`catalogue:check`) and the docs-truth gate (`docs:check`: links, code references, ADR Status lines, retired tokens and seed counts).
 
 **Integration** — a four-shard matrix, each shard against its own Postgres 16 service container:
 

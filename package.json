@@ -26,7 +26,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "lint": "eslint .",
-    "prelint": "npm run status:check && npm run catalogue:check",
+    "prelint": "npm run status:check && npm run catalogue:check && npm run docs:check",
     "test": "tsx scripts/test-run.ts --lane fast --workers 4",
     "test:all": "tsx scripts/test-run.ts --lane all",
     "test:run": "tsx scripts/test-run.ts",
@@ -108,7 +108,8 @@
     "status:generate": "tsx scripts/generate-status.ts",
     "status:check": "tsx scripts/generate-status.ts --check",
     "catalogue:generate": "tsx scripts/generate-instrument-catalogue.ts",
-    "catalogue:check": "tsx scripts/generate-instrument-catalogue.ts --check"
+    "catalogue:check": "tsx scripts/generate-instrument-catalogue.ts --check",
+    "docs:check": "tsx scripts/docs-check.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
