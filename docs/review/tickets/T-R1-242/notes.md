@@ -47,7 +47,7 @@ Three changes since the previous round:
 
 The ticket was retired to `repo-archive` with the rest of the review history and has been brought
 back onto `main` for continued work, together with T-R1-271 and T-R1-273 (see
-[`docs/review/ARCHIVE.md`](../../../ARCHIVE.md)).
+[`docs/review/ARCHIVE.md`](../../ARCHIVE.md)).
 
 What changed on restore:
 

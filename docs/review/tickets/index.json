@@ -49,7 +49,7 @@
     {
       "id": "T-R1-273",
       "title": "Question configuration — three config views with materials, guardrails and system prompts",
-      "status": "consideration",
+      "status": "confirmed",
       "target": "uiux",
       "issuedBy": "Review round 1",
       "nodes": [
@@ -57,11 +57,11 @@
         "admin-config-single",
         "admin-config-conversation"
       ],
-      "summary": "The three config views (Conversation / Single prompt / Multiple choice) on one section-per-page shell. Round 7: the labelled-blocks Prompting anatomy is locked in; the page head and the full-height grey Index column are redesigned (three switchable head designs); config actions are export-only with a download icon (three switchable placements) and the Import config action is removed from this page — it belongs on New question (noted gap); the Single prompt system prompt is an always-visible optional field (empty means none) for both weighted types; the agent file-creation capability has three professional design options; Questions are Function-agnostic; Materials, rubric bodies, identifiers, guardrails, info hints and reorder from round 6 remain. Question configs still carry no scoring weights or Attempt policy — the Assessment owns both. Gap: the session UI must show that the agent can create files and list them as deliverable attachments — a separate session-UI ticket.",
+      "summary": "The three config views (Conversation / Single prompt / Multiple choice) on one section-per-page shell, confirmed in round 9 (2026-12-12) with option A locked for the last two variant groups: Visual treatment A · Current and Files capability A · Inset title. Round 8 stands: Validation is the third column on the right and the left Index is sticky, top-aligned and grey for the full page height; page head A · Compact and config actions B · Page-head icon are locked; the inset-title files capability declares CSV/TXT/MD/XLSX with created files delivered as part of the deliverable. Materials, guardrails, identifiers, system prompts, rubric bodies and reorder remain; Question configs carry no scoring weights or Attempt policy (the Assessment owns both); the session UI for agent-created files is a separate-ticket gap.",
       "brief": "The three config views (Conversation / Single prompt / Multiple choice) sit on the shipped panel, one section per page. One Insert control serves the token-bearing fields (guardrails relevance scope, authored Deliverable criteria, locked Prompting-rubric guidance, and the optional system prompt). Round 6 added the Materials section, function-agnostic Question design, the {{problemStatement}}/{{materials}} identifiers, optional system prompts, Single-prompt guardrails, info-hint tooltips and reorder. Round 7 (2026-12-11): locks the labelled-blocks Prompting anatomy; replaces the page head with a compact design (plus two alternatives) and makes the Index column grey for the full page height; makes the config actions export-only, using a download icon, with three switchable placements, and removes Import config from this page — Import belongs on the New question page (gap for that page); makes the system prompt an always-visible optional field on Single prompt and Conversation (empty = no system prompt); and offers three professional designs for the agent file-creation capability that puts CSV/TXT/MD/XLSX files into the deliverable. Gap for a follow-up session-UI ticket: the session surfaces must tell the examinee the agent can create files and list the created files in the deliverable/submission. Covers GitHub #274.",
       "createdAt": "2026-12-10T09:30:06.000Z",
-      "updatedAt": "2026-12-12T09:30:00.000Z",
-      "confirmedAt": null,
+      "updatedAt": "2026-12-12T16:40:39.000Z",
+      "confirmedAt": "2026-12-12T16:40:39.000Z",
       "implementedAt": null,
       "proposalScreens": {
         "admin-config-conversation": "proposal/material-picker.html?config=conversation",
@@ -70,54 +70,6 @@
       },
       "url": "ticket.html?id=T-R1-273",
       "directory": "tickets/T-R1-273"
-    },
-    {
-      "id": "T-20261210-002",
-      "title": "Conversation rubric model — five locked binary rubrics and opt-in question context",
-      "status": "confirmed",
-      "target": "both",
-      "issuedBy": "HellfireSam",
-      "nodes": [
-        "admin-config-conversation",
-        "admin-session-report-conversation"
-      ],
-      "summary": "Five compulsory binary Conversation rubrics with opt-in per-rubric question context; Deliverable authored from blank. Inline ledger rows are read-only by default with a per-row edit action that opens bounded inputs and the Insert toolbar; the Add-field editor is collapsed until requested; Token Efficiency uses the Target token usage + read-only Session token limit control with the formula in a tooltip.",
-      "brief": "Replace the Conversation instrument's default template with five compulsory Yes/No rubrics (weight 1 each) whose titles and descriptions are locked in the UI and data-owned as a versioned platform default, plus an optional per-Question guidance box per rubric. Deliverable keeps no default; the admin authors exact fields per Question and Ready requires at least one. Review round 2 offers three rubric-row designs (adopting the approved #228 rule-row language) and three material-insertion designs (adopting the #273 picker). Backend-shaped decisions are specified separately in docs/specs/assessor-context-gating.md; this ticket reviews the UI surface only.",
-      "createdAt": "2026-12-10T11:45:00.000Z",
-      "updatedAt": "2026-12-10T19:09:30.223Z",
-      "confirmedAt": "2026-12-10T19:09:30.223Z",
-      "implementedAt": null,
-      "proposalScreens": {
-        "admin-config-conversation": "proposal/scoring-config.html",
-        "admin-session-report-conversation": "proposal/session-report-scoring.html"
-      },
-      "url": "ticket.html?id=T-20261210-002",
-      "directory": "tickets/T-20261210-002"
-    },
-    {
-      "id": "T-20261210-003",
-      "title": "Three-column Conversation workspace — file-only brief, tabbed material viewer",
-      "status": "confirmed",
-      "target": "both",
-      "issuedBy": "HellfireSam",
-      "nodes": [
-        "employee-session-conversation",
-        "admin-demo-conversation",
-        "admin-config-conversation-materials"
-      ],
-      "summary": "Three-column Conversation session: file-only brief rail, tabbed material viewer, resizable columns; text materials authored as files. Round 5 removes two helper copy lines; TXT, MD, XLSX, CSV and image render, PDF is not rendered for now, the dragged tab takes focus and the two-column chat stays centred at 720px.",
-      "brief": "Redesign the Conversation session into three resizable columns: left brief (problem statement, expected output and materials as file rows only), centre tabbed read-only material viewer (CSV/XLSX grids, Markdown, text, images, PDF extracted text) and the right chatbot. Text materials are authored as real files. Review round 2 widens the brief, collapses to two columns when no material is open, makes tab reorder follow the pointer, replaces the file views with standard viewer chrome and turns chat actions into icons. The materials-as-files model is specified separately in docs/specs/materials-as-files.md.",
-      "createdAt": "2026-12-10T11:45:00.000Z",
-      "updatedAt": "2026-12-10T19:09:30.254Z",
-      "confirmedAt": "2026-12-10T19:09:30.255Z",
-      "implementedAt": null,
-      "proposalScreens": {
-        "employee-session-conversation": "proposal/session-workspace.html?mode=employee",
-        "admin-demo-conversation": "proposal/session-workspace.html?mode=preview",
-        "admin-config-conversation-materials": "proposal/material-authoring.html"
-      },
-      "url": "ticket.html?id=T-20261210-003",
-      "directory": "tickets/T-20261210-003"
     },
     {
       "id": "T-20261211-001",

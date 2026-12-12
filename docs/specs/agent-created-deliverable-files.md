@@ -1,8 +1,9 @@
 # Agent-created deliverable files
 
-**Status:** **draft** · 11 December 2026 · related UIUX ticket **T-R1-273** (Question
-configuration — three config views with materials, guardrails and system prompts). Surfaced by the
-round-6 config work; do not implement against this until it is accepted.
+**Status:** **accepted** · 12 December 2026 · related UIUX ticket **T-R1-273** (Question
+configuration — three config views with materials, guardrails and system prompts). Accepted with
+the round-9 confirmation of T-R1-273; the session-UI surface remains a separate UIUX ticket, and
+the durable decision moves to an ADR when the behaviour ships.
 
 ## Decision
 

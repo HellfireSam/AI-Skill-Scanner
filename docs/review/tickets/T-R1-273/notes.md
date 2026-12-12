@@ -10,6 +10,105 @@ registered on the source-tree node ids — `admin-config-conversation` (`?config
 
 Covers GitHub **#274 Implement the Material picker for template insertion**.
 
+**Provenance (2026-12-12):** the shipped Conversation rubric model these config views build on — five
+locked Yes/No rubrics with per-rubric question-specific guidance, and the Deliverable-from-blank Ready
+gate — was confirmed in **T-20261210-002** and implemented in `src/lib/conversation-fixed-rubrics.ts`
+(ADR-0057; #281–#284, #287, #289, #292). That ticket was removed from the live board on 2026-12-12
+after its implementation shipped, together with T-20261210-003; their directories remain recoverable
+from git history. The decision record is [`docs/specs/assessor-context-gating.md`](../../../specs/assessor-context-gating.md)
+plus ADR-0057, and the config UI proposed here follows that shipped default.
+
+## Implementation issues (2026-12-12)
+
+Confirmed for implementation on the same day. The GitHub issue set (all labelled `ready-for-agent`,
+blocking edges recorded natively):
+
+- **#318** workbench shell — Index navigation, compact head and Validation rail.
+- **#319** config-file actions — Export in the page head, Import on New question.
+- **#320** rubric fields — locked Prompting anatomy and Deliverable editing.
+- **#321** Materials — authoring rows, sharing and drag reorder.
+- **#322** identifiers — `problemStatement`, legacy alias and reserved Material titles.
+- **#323** optional system prompt on Conversation and Single prompt.
+- **#324** agent-created deliverable files capability.
+- **#325** Assessment-owned scoring, attempt policy and Function-free Questions (blocked by
+  T-R1-242; the assessment-owned spec stays draft until that work).
+- **#326** Multiple choice answer options — compact lettered list.
+- **#327** close-out — refresh the source-tree snapshot and mark this ticket implemented.
+- Reused tracker items: **#274** Insert control (this ticket extends it to the four token-bearing
+  fields), **#270** Single prompt guardrails, **#266** Rationale, **#268** multi-select (still blocked
+  on the #267 scoring decision).
+
+The [question-config-v2](../../../specs/question-config-v2-variables-and-guardrails.md) and
+[agent-created-deliverable-files](../../../specs/agent-created-deliverable-files.md) specs were
+accepted with this confirmation. The
+[assessment-owned-scoring spec](../../../specs/assessment-owned-scoring-and-attempt-policy.md) stays
+draft and lands with T-R1-242.
+
+## Round 9 — choices locked (2026-12-12, issuer review)
+
+The issuer chose **option A for both** remaining variant groups, and asked for the ticket to be
+confirmed and implemented in `src/`:
+
+- **Visual treatment A · Current.** The shipped monochrome language stays; the B · Tinted layers,
+  C · Dark rail and D · Editorial proposals are removed from the review surface and their captures
+  deleted. Their designs remain in this file's history and in git.
+- **Files capability A · Inset title.** The inset-title tile is the one capability design; the
+  B · Format cards, C · Deliverable preview and D · Settings row alternatives are removed.
+
+The proposal therefore carries one design, not a variant switch: page head A · Compact, config
+actions B · Page-head icon, Validation as the third column, files capability A · Inset title, and the
+current visual language. The ticket is **confirmed** and moves into the rework space; implementation
+is tracked on GitHub issues (see the implementation issue set linked from the ticket board) and the
+build follows the [round-8 implementation issue breakdown](https://github.com/HellfireSam/AI-Skill-Scanner/issues).
+
+## Round 8 scope change (2026-12-12, issuer review) — layout fixes, locked decisions, bolder proposals
+
+Six issuer requests on the round-7 proposal. This round supersedes round 7 wherever they conflict; the
+ticket scope (the three config views, one Insert control, assessment-owned scoring and attempts) is
+unchanged.
+
+1. **Validation is the third column on the right again.** The round-7 markup had a tag-nesting defect
+   — an extra `</div>` after the Question design panel and two stray closing tags in the Agent
+   configuration panel — so `.t273-shell` closed early and the Validation rail rendered as a
+   full-width block *below* the page instead of the third column. The DOM is repaired:
+   `.t273-shell` is `Index | section | Validation` again and Validation is a sticky right-hand
+   column. The three-column layout now holds down to 1080 px (it used to collapse at 1280), so both
+   the ticket viewer (~1390) and a 1280 laptop show it; below that the rail stacks under the section
+   and below 1024 the Index becomes the horizontal strip.
+2. **The Index column is placed and aligned.** A round-7 override (`position: relative; top: 10px`)
+   had replaced the panel's sticky positioning, dropping it 10 px below the shell top and letting it
+   scroll away. It is sticky again, aligned with the top of the shell, grey for the full page height
+   (full-height divider), and it gains a small **On this page** header with a `1 of 6` position hint
+   that follows the open section.
+3. **Config actions: B · Page-head icon is locked.** Export is the download icon in the page actions
+   (tooltip "Export configuration"); the A · Design footer and C · Validation rail variants are
+   removed. The Configuration plate carries Archive / delete only and says where Export lives.
+   Import config stays off this page (New question gap).
+4. **Page head: A · Compact is locked.** The B · At a glance and C · Band variants are removed. The
+   compact block stays: kicker + type chip, title, normal-width lede, page actions right.
+5. **Files capability: A · Inset title is the chosen direction, with new designs proposed on top.**
+   A is the round-7 inset tile, tightened so the title sits in an inset header band (file icon,
+   title, optional marker, Allow) with the formats as chips beneath. New proposals:
+   - **B · Format cards** — one colour-coded card per format (extension, use-case hint, selected
+     state), the boldest of the four.
+   - **C · Deliverable preview** — the deliverable's would-be files rendered as cards under the
+     format chips, so the outcome is visible; the example files follow the format state and collapse
+     to "final reply only" when the capability is off.
+   - **D · Settings row** — the quiet round-7 baseline, kept for comparison.
+   Behaviour is unchanged: CSV/TXT/MD/XLSX, created files are part of the deliverable, and the
+   session UI for showing created files remains the round-6 gap for a separate ticket.
+6. **Bolder visual proposals on top of the current view.** A new review-bar group *Visual treatment*
+   adds three alternatives that change only colour, surfaces and type scale — layout, copy and every
+   interaction is identical:
+   - **B · Tinted layers** — question-type colour on the type chip, page-head wash and rule;
+     colour-coded section-header bands and Index groups (Question / Scoring / Agent / Reference);
+     green-tinted Validation panel.
+   - **C · Dark rail** — a full-bleed dark page-head band, a dark Index column with the orange active
+     row, and a dark Validation column with an orange rule.
+   - **D · Editorial** — warm paper surface, serif display and section titles, a 4 px orange rule,
+     orange-washed Validation panel and an ink primary action.
+   A · Current remains the shipped monochrome language. The locked decisions above hold in all four.
+
 ## Round 3 scope change (2026-12-11, issuer review)
 
 Three fixes from the issuer's comments on the round-2 proposal:
@@ -351,20 +450,18 @@ implements the surface).
 ## Files
 
 - `proposal/material-picker.html` — the whole proposal, one file. Links
-  `../../../src/assets/captured.css`, `../../../kit/kit.css`, `../../../kit/kit.js` + `KIT.init()`;
+  `../../src/assets/captured.css`, `../../../kit/kit.css`, `../../../kit/kit.js` + `KIT.init()`;
   proposal-local CSS and a small local script live in the file. **No kit file, captured file, src
   file, round-1 file or other ticket was touched.**
 - `ticket.json` — title, summary, brief and notes updated; `proposal.screens` registers
   `admin-config-conversation`, `admin-config-single` and `admin-config-mcq`; status unchanged
   (`consideration`).
 - `notes.md` — this file.
-- `proposal/captures/config-index-1440.png` — round-7 evidence: compact page head (A), full-height grey
-  Index column, Function-free Question design.
-- `proposal/captures/head-b-1440.png` / `head-c-1440.png` — the at-a-glance and band page-head designs.
-- `proposal/captures/config-actions-a-1440.png`, `config-actions-b-1440.png`, `config-actions-c-1440.png` —
-  the three export-action placements (design footer, page-head icon, Validation rail), Export only.
-- `proposal/captures/files-a-1440.png`, `files-b-1440.png`, `files-c-1440.png` — the three agent
-  file-creation capability designs.
+- `proposal/captures/config-index-1440.png` — round-8 evidence: compact page head (A), page-head
+  Export icon (B), full-height grey Index column, Validation as the third column.
+- `proposal/captures/config-actions-b-1440.png` — the locked B · Page-head icon export action.
+- `proposal/captures/validation-column-1440.png` — the sticky Validation rail while a section scrolls.
+- `proposal/captures/files-inset-title-1440.png` — A · Inset title (the locked capability design).
 - `proposal/captures/locked-guidance-1440.png` — the locked labelled-blocks Prompting anatomy.
 - `proposal/captures/system-prompt-single-1440.png` — Single prompt Agent configuration with the
   always-visible optional system prompt and the files capability.
@@ -373,14 +470,17 @@ implements the surface).
 - `proposal/captures/rubric-editor-1440.png`, `scoring-rule-1440.png` — the authored Deliverable editor.
 - `proposal/captures/config-single-1440.png` — Single prompt Guardrails and the submission mechanism.
 - `proposal/captures/answer-options-1440.png` — Multiple choice answer options.
-- `proposal/captures/validation-actions-1440.png` — the Validation panel with the export action in design C.
+
+The round-7 head B/C, config-actions A/C and files A/B/C captures were removed with the variants they
+showed; they remain in git history (round-7 commit).
 
 ## How to review
 
 Open the ticket viewer (`http://127.0.0.1:4175/docs/review/tickets/ticket.html?id=T-R1-273`) or the
 proposal directly at 1440.
 
-- **Config switcher** — review bar, *Config*: Conversation / Single prompt / Multiple choice. It loads
+- **Config switcher** — review bar, *Config*: Conversation / Single / Multiple (the page's type chip
+  shows the full type name). It loads
   that type's seeded question content (title, function, time limit, statement, expected output,
   agent copy, rubric set), swaps the page head and the section list. Switching keeps the section you
   are on when the new config has it; otherwise it lands on the section that carries that config's
@@ -410,12 +510,15 @@ proposal directly at 1440.
   (Optional)** field sits under the list; T-R1-263's *Why this is correct* sub-heading is gone.
 - **Reference conversation is live** — Add turn appends a turn; each turn moves up/down and can be
   removed; turns renumber and the move buttons disable at the ends.
-- **Save / Save & validate** — right-hand Validation panel, sticky. *Save* shows *Saved just now*.
-  *Save & validate* updates the certificate's Issued time and last-validated line on Conversation /
-  Single prompt, and on Multiple choice refuses an empty key then reports the validated answer key.
-  **Import config / Export config / Archive / delete** are in the foot of the Index panel and stay
-  static.
-- **Empty state** — review bar, *Materials*: 2 shared / None shared. `?sharing=none` is linkable.
+- **Save / Save & validate** — right-hand Validation panel, the sticky third column. *Save* shows
+  *Saved just now*. *Save & validate* updates the certificate's Issued time and last-validated line
+  on Conversation / Single prompt, and on Multiple choice refuses an empty key then reports the
+  validated answer key. **Export** is the download icon in the page head; **Archive / delete** is in
+  the Configuration plate at the end of Question design. Import config is not on this page.
+- **Locked choices** — visual treatment A · Current and files capability A · Inset title are settled
+  (round 9); there are no treatment or capability variant switches. Open Agent configuration to see
+  the inset-title capability tile; toggling Allow or a format updates its summary.
+- **Empty state** — review bar, *Materials*: 2 shared / None. `?sharing=none` is linkable.
 - **The Insert control** — on each field the compact **Insert ⌄** button sits above the textarea,
   right aligned. On the Guardrails relevance scope and the Agent system prompt it is visible in the
   section; on Assessment criteria and Question-specific guidance it is inside a rubric field editor,
@@ -533,8 +636,23 @@ proposal directly at 1440.
 ## Verification
 
 Playwright, headless Chromium, against the proposal directly at 1440 × 1000 and against
-`tickets/ticket.html?id=T-R1-273` (1390 px iframe): 97 assertions across the core, interaction and
-editor passes, zero console/page errors. Covered:
+`tickets/ticket.html?id=T-R1-273` (1390 px iframe): 46 round-8 assertions, zero console/page errors,
+plus the round-7 core/interaction/editor passes (unchanged by this round's markup and JS edits).
+Round 8 covered:
+
+- the shell DOM is exactly `Index | section | Validation`; the Validation rail is the right-hand
+  third column and is sticky; the Index is sticky, its top is aligned with the shell top and the grey
+  column runs the full page height; the `1 of 6` hint follows the open section;
+- three columns hold at 1390, 1280, 1180, 1120 and 1090; no horizontal overflow at 1440, 1280, 1024,
+  900 or 390; the rail stacks below 1080 and the Index becomes a horizontal strip below 1024;
+- the page head and config-actions variant switches are gone: Export is the page-head icon (and
+  reports the seam), the Configuration plate holds Archive / delete only, Page head is compact;
+- the four files-capability designs switch; C's deliverable preview follows the checked formats and
+  collapses to the empty state when the capability is off; the summary reports the state;
+- the four visual treatments switch with identical layout and no overflow;
+- the Insert picker still opens, previews and inserts at the caret; the sticky Index and rail sit
+  immediately under the sticky review bar while scrolling;
+- each config's sections, page title, type chip and Index hint update on a type switch.
 
 - the page loads with no errors in a tab and in the ticket viewer, no horizontal overflow at 1440,
   1280 or 1024;
@@ -577,6 +695,10 @@ Screenshots are in `proposal/captures/`.
   preview into the same popover — a one-line design change, not a rebuild.
 - The popover flip above the toolbar is an addition beyond the brief; it only triggers near the
   viewport bottom.
+- Visual treatment A · Current is chosen: no colour/type treatment ships from this ticket. The mock's
+  B/C/D explorations stay in git history only.
+- Below 1080 px the Validation rail stacks under the section, and below 1024 px the Index becomes the
+  horizontal strip. That is the product's own responsive behaviour, not a desktop regression.
 - Import / Export / Archive stay static, and Save / Save & validate only simulate the seam — this
   ticket decides the Insert control, the navigation and the editing surface, not persistence or the
   real validation pipeline.

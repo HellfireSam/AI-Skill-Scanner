@@ -1,9 +1,9 @@
 # Question config v2 — identifiers, optional system prompts and single-prompt guardrails
 
-**Status:** **draft** · 11 December 2026 · related UIUX ticket **T-R1-273** (Question
+**Status:** **accepted** · 12 December 2026 · related UIUX ticket **T-R1-273** (Question
 configuration — three config views with materials, guardrails, system prompts and rubric
-display). Backend-shaped decisions surfaced by the round-6 UIUX review; do not implement
-against this until it is accepted.
+display). Accepted with the round-9 confirmation of T-R1-273; implementation issues carry this
+spec link, and the durable decision moves to an ADR when the behaviour ships.
 
 ## Decision
 

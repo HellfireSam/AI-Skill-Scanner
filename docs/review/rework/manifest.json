@@ -24,8 +24,7 @@
       "nodes": [
         "admin-config-mcq",
         "admin-config-single",
-        "admin-config-conversation",
-        "admin-config-conversation-materials"
+        "admin-config-conversation"
       ]
     },
     {
@@ -104,21 +103,23 @@
     "admin-config-mcq": {
       "label": "Question config · Multiple choice",
       "group": "Admin · Question config",
-      "src": "../src/pages/admin-config-mcq.html",
-      "path": "/admin/questions/it-json-incident-extraction/config"
+      "src": "../tickets/T-R1-273/proposal/material-picker.html?config=mcq",
+      "path": "/admin/questions/it-json-incident-extraction/config",
+      "reworkTicket": "T-R1-273"
     },
     "admin-config-single": {
       "label": "Question config · Single prompt",
       "group": "Admin · Question config",
-      "src": "../src/pages/admin-config-single.html",
-      "path": "/admin/questions/finance-vendor-invoice-audit/config"
+      "src": "../tickets/T-R1-273/proposal/material-picker.html?config=single",
+      "path": "/admin/questions/finance-vendor-invoice-audit/config",
+      "reworkTicket": "T-R1-273"
     },
     "admin-config-conversation": {
       "label": "Question config · Conversation",
       "group": "Admin · Question config",
-      "src": "../tickets/T-20261210-002/proposal/scoring-config.html",
+      "src": "../tickets/T-R1-273/proposal/material-picker.html?config=conversation",
       "path": "/admin/questions/operations-fix-prioritisation-evidence/config",
-      "reworkTicket": "T-20261210-002"
+      "reworkTicket": "T-R1-273"
     },
     "admin-demo-mcq": {
       "label": "Examinee preview · Multiple choice",
@@ -135,9 +136,8 @@
     "admin-demo-conversation": {
       "label": "Examinee preview · Conversation",
       "group": "Admin · Session demos",
-      "src": "../tickets/T-20261210-003/proposal/session-workspace.html?mode=preview",
-      "path": "/admin/questions/operations-fix-prioritisation-evidence/examinee",
-      "reworkTicket": "T-20261210-003"
+      "src": "../src/pages/admin-demo-conversation.html",
+      "path": "/admin/questions/operations-fix-prioritisation-evidence/examinee"
     },
     "admin-question-sessions-mcq": {
       "label": "Question sessions · Multiple choice",
@@ -172,9 +172,8 @@
     "admin-session-report-conversation": {
       "label": "Session report · Conversation",
       "group": "Admin · Reports",
-      "src": "../tickets/T-20261210-002/proposal/session-report-scoring.html",
-      "path": "/sessions/8607",
-      "reworkTicket": "T-20261210-002"
+      "src": "../src/pages/admin-session-report-conversation.html",
+      "path": "/sessions/8607"
     },
     "admin-accounts": {
       "label": "Manage accounts",
@@ -227,20 +226,11 @@
     "employee-session-conversation": {
       "label": "Session · Conversation",
       "group": "Employee · Sessions",
-      "src": "../tickets/T-20261210-003/proposal/session-workspace.html?mode=employee",
-      "path": "/employee/questions/operations-fix-prioritisation-evidence",
-      "reworkTicket": "T-20261210-003"
-    },
-    "admin-config-conversation-materials": {
-      "label": "Question config · Conversation materials",
-      "group": "Admin · Question config",
-      "parent": "admin-config-conversation",
-      "src": "../tickets/T-20261210-003/proposal/material-authoring.html",
-      "reworkTicket": "T-20261210-003"
+      "src": "../src/pages/employee-session-conversation.html",
+      "path": "/employee/questions/operations-fix-prioritisation-evidence"
     }
   },
   "confirmedTickets": [
-    "T-20261210-002",
-    "T-20261210-003"
+    "T-R1-273"
   ]
 }

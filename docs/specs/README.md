@@ -41,5 +41,5 @@ draft ──(reviewed and agreed)──▶ accepted ──(implemented)──▶
 | [Assessor context gating](assessor-context-gating.md) | **accepted / implemented** (#281–#284, #287, #289, #292) | T-20261210-002 (Conversation rubric model) | [ADR-0057](../adr/0057-per-field-assessor-context-protocol-v5.md) |
 | [Materials as files](materials-as-files.md) | **accepted / implemented** (#285, #286, #291, #293) | T-20261210-003 (three-column workspace) | [ADR-0058](../adr/0058-materials-as-files.md) |
 | [Assessment-owned scoring weights and attempt policy](assessment-owned-scoring-and-attempt-policy.md) | **draft** | T-R1-242 (assessments builder) · T-R1-273 (question configs) | — (ADR when accepted) |
-| [Question config v2 — identifiers, optional system prompts and single-prompt guardrails](question-config-v2-variables-and-guardrails.md) | **draft** | T-R1-273 (question configs) | — (ADR when accepted) |
-| [Agent-created deliverable files](agent-created-deliverable-files.md) | **draft** | T-R1-273 (question configs); session UI ticket to be raised | — (ADR when accepted) |
+| [Question config v2 — identifiers, optional system prompts and single-prompt guardrails](question-config-v2-variables-and-guardrails.md) | **accepted** | T-R1-273 (question configs) | — (ADR when implemented) |
+| [Agent-created deliverable files](agent-created-deliverable-files.md) | **accepted** | T-R1-273 (question configs); session UI ticket to be raised | — (ADR when implemented) |

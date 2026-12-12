@@ -223,17 +223,43 @@
      (Question, Scoring, Agent, Reference, Review) and, under each, the
      sections it contains. One entry opens one section at a time.
      ===================================================================== */
-  :root { --t273-bar: 44px; }
+  :root { --t273-bar: 44px; --t273-panel-w: 248px; --t273-rail-w: 336px; --t273-gutter: 32px; }
   body.kit-chrome-off { --t273-bar: 0px; }
-  .t273-wrap { max-width: none; padding-left: 32px; padding-right: 32px; }
-  .t273-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr) 336px; align-items: start; }
+  .t273-wrap { max-width: none; padding-left: var(--t273-gutter); padding-right: var(--t273-gutter); }
+  /* Round 8 — the workbench is a true three-column grid: Index | section |
+     Validation. Validation is the page's third column on the right at desktop
+     widths; it only stacks when there is genuinely no room for it. */
+  .t273-shell {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--t273-panel-w) minmax(0, 1fr) var(--t273-rail-w);
+    align-items: start;
+  }
+  /* The Index column is grey for the full page height: a column background
+     runs from the top of the shell to its bottom, under the sticky Index. */
+  .t273-shell::before {
+    content: ""; position: absolute; z-index: 0; top: 0; bottom: 0; left: 0;
+    width: var(--t273-panel-w);
+    background: var(--grey-50);
+    border-right: 1px solid var(--line);
+  }
+  .t273-config-main, .t273-rail { position: relative; z-index: 1; }
   .t273-index {
     position: sticky; top: calc(var(--t273-bar) + 10px); align-self: start;
     display: flex; flex-direction: column;
     max-height: calc(100vh - var(--t273-bar) - 20px);
-    background: var(--grey-50); border-right: 1px solid var(--line);
+    background: transparent; z-index: 1;
   }
-  .t273-index .abp-body { flex: 1 1 auto; padding: 20px 10px 16px; overflow-y: auto; }
+  .t273-index-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    padding: 16px 20px 10px;
+  }
+  .t273-index-title {
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--graphite);
+  }
+  .t273-index-hint { font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint); }
+  .t273-index .abp-body { flex: 1 1 auto; padding: 4px 10px 16px; overflow-y: auto; }
   .t273-index-link {
     width: 100%; text-align: left; background: transparent;
     font-family: var(--sans); cursor: pointer;
@@ -247,8 +273,8 @@
   /* A section opens directly under the page's orange rule, so the plate's own
      black opening rule would draw a second line under it. Drop it here. */
   .t273-config-main .plate { border-top: 0; }
-  /* The rail holds the page's Save actions, so it stays in view while the
-     reviewer scrolls a long section. */
+  /* The Validation rail is the third column: it holds the page's Save actions,
+     so it stays in view while the reviewer scrolls a long section. */
   .t273-rail {
     position: sticky; top: calc(var(--t273-bar) + 10px); align-self: start;
     max-height: calc(100vh - var(--t273-bar) - 20px); overflow-y: auto;
@@ -292,13 +318,36 @@
   body[data-config="single"] .t273-note-conversation { display: none; }
 
   @media (max-width: 1280px) {
-    .t273-shell { grid-template-columns: 236px minmax(0, 1fr); }
-    .t273-rail { position: static; max-height: none; overflow: visible; grid-column: 1 / -1; border-left: 0; padding: 8px 0 48px; }
+    :root { --t273-panel-w: 216px; --t273-rail-w: 300px; }
+    .t273-config-main { padding: 0 22px 56px; }
+    .t273-rail { padding-left: 18px; }
+    .t273-index-head { padding-left: 16px; padding-right: 16px; }
+  }
+  /* Keep the three columns down to laptop widths; stack only when the middle
+     column would get too narrow to work in. */
+  @media (max-width: 1080px) {
+    .t273-shell { grid-template-columns: var(--t273-panel-w) minmax(0, 1fr); }
+    .t273-rail {
+      position: static; max-height: none; overflow: visible;
+      grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line);
+      padding: 24px 0 48px;
+    }
+  }
+  @media (max-width: 900px) {
+    .t273-head { flex-wrap: wrap; gap: 14px; }
+    .t273-head-side { flex: 1 1 100%; width: 100%; }
+    .t273-head-side .page-actions { flex-wrap: wrap; }
+    .t273-config-note { max-width: none; }
   }
   @media (max-width: 1023px) {
-    .t273-wrap { padding-left: 20px; padding-right: 20px; }
+    :root { --t273-gutter: 20px; }
     .t273-shell { display: block; }
-    .t273-index { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line-strong); }
+    .t273-shell::before { display: none; }
+    .t273-index {
+      position: static; max-height: none;
+      background: var(--grey-50); border-bottom: 1px solid var(--line-strong);
+    }
+    .t273-index-head { display: none; }
     .t273-index .abp-body { display: flex; align-items: stretch; gap: 4px; overflow-x: auto; padding: 8px 10px; }
     .t273-index .abp-group, .t273-index .abp-index-foot { display: none; }
     .t273-index .abp-link { display: inline-flex; flex: none; width: auto; white-space: nowrap; padding: 7px 10px; }
@@ -441,29 +490,8 @@
   /* 2 — the preview carries its content, not a scroll caption. */
   .t273-preview-foot { display: none !important; }
 
-  /* 12 — Import / Export / Archive placements, switched from the review bar. */
-  .t273-io { display: none; }
-  body[data-io="A"] .t273-io-a { display: block; }
-  body[data-io="B"] .t273-io-b { display: inline-block; }
-  body[data-io="C"] .t273-io-c { display: flex; }
-  .t273-io-a { margin-top: 18px; }
-  .t273-io-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .t273-io-spacer { flex: 1 1 auto; }
-  .t273-io-danger { color: var(--signal); }
-  .t273-more { position: relative; }
-  .t273-more > summary { list-style: none; cursor: pointer; }
-  .t273-more > summary::-webkit-details-marker { display: none; }
-  .t273-more[open] > summary { border-color: var(--ink); color: var(--ink); }
-  .t273-more-menu {
-    position: absolute; right: 0; top: calc(100% + 4px); z-index: 20;
-    display: flex; flex-direction: column; min-width: 190px;
-    border: 1px solid var(--ink); background: var(--white); padding: 6px 0;
-  }
-  .t273-more-menu > * { display: block; padding: 7px 14px; text-align: left; font-size: 12.5px; }
-  .t273-more-menu .btn-link { text-decoration: none; color: var(--ink); }
-  .t273-more-menu .btn-link:hover { background: var(--grey-50); }
-  .t273-valid-io { flex-wrap: wrap; gap: 2px 14px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-  .t273-valid-io .btn-link { font-size: 11.5px; }
+  /* 12 — Config actions are settled: export is the page-head download icon
+         (round 8), archive/delete stays in the Configuration plate. */
 
   /* 20 — Single prompt guardrail mechanism copy. */
   .t273-guardrail-mechanism { display: none; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line-strong); background: var(--grey-50); font-size: 12px; line-height: 1.6; color: var(--text); }
@@ -479,31 +507,27 @@
   .t273-mat-empty:not([hidden]) { display: block; }
 
   /* =====================================================================
-     Round 7 — locked anatomy, page-head and left-panel redesign, export
-     placement, the optional system prompt made visible, and the files
-     capability designs.
+     Round 8 — issuer review (2026-12-12).
+
+     Locked this round: the compact page head (A) and the page-head export
+     icon (B). Validation is the third column, the Index column is aligned
+     to the shell and grey for the full height (layout rules above). New:
+       · Files capability A · Inset title (the chosen direction) plus new,
+         bolder proposals on top of it (B · Format cards, C · Deliverable
+         preview); D keeps the quiet settings-row baseline for comparison.
+         three bolder proposals: B · Tinted layers, C · Dark rail,
+         D · Editorial colour. Treatment only changes colour and type — the
+         layout, copy, controls and interactions are identical in all four.
      ===================================================================== */
-  /* The Index column is grey for the full page height, not just its content. */
-  :root { --t273-panel-w: 248px; }
-  @media (max-width: 1280px) { :root { --t273-panel-w: 236px; } }
   .t273-wrap { padding-top: 18px; }
   .t273-wrap .breadcrumb { margin-bottom: 6px; }
-  .t273-shell { position: relative; }
-  .t273-shell::before {
-    content: "";
-    position: absolute; top: 0; bottom: 0; left: 0;
-    width: var(--t273-panel-w);
-    background: var(--grey-50);
-  }
-  .t273-index { background: transparent; position: relative; z-index: 1; }
-  .t273-config-main, .t273-rail { position: relative; z-index: 1; }
-  @media (max-width: 1023px) {
-    .t273-shell::before { display: none; }
-    .t273-index { background: var(--grey-50); }
-  }
 
-  /* Page head — three designs (review bar *Page head*). */
-  .t273-head { padding: 2px 0 16px; }
+  /* Page head — A · Compact is locked. One tight block: kicker + title +
+     normal-width lede on the left, page actions on the right. */
+  .t273-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 32px; padding: 2px 0 16px;
+  }
   .t273-head-main { min-width: 0; }
   .t273-head-kicker { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); }
   .t273-type-chip {
@@ -513,106 +537,81 @@
   }
   .t273-head-kicker-sep { color: var(--faint); }
   .t273-head-title { margin: 10px 0 0; font-size: 34px; line-height: 1.08; }
-  .t273-head-side { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-  .t273-head-facts { display: none; margin: 0; width: 100%; }
-  .t273-head-facts > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; font-size: 12px; line-height: 1.5; }
-  .t273-head-facts dt { color: var(--muted); }
-  .t273-head-facts dd { margin: 0; color: var(--ink); }
-  .t273-config-note { margin: 10px 0 0; max-width: 88ch; font-size: 12.5px; }
-  .t273-head-about { margin-top: 8px; }
-  .t273-head-about > summary { display: none; }
-  .t273-head-about > summary::-webkit-details-marker { display: none; }
-  .t273-head-about[open] > summary { color: var(--ink); }
-  .t273-about-marker { color: var(--muted); font-weight: 400; }
-  body[data-head="A"] .t273-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 32px; }
-  body[data-head="A"] .t273-head-side { flex-direction: row; align-items: center; }
-  body[data-head="B"] .t273-head {
-    display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px;
-    border-bottom: 1px solid var(--line); padding-bottom: 18px;
-  }
-  body[data-head="B"] .t273-head-title { font-size: 30px; }
-  body[data-head="B"] .t273-config-note { max-width: 72ch; }
-  body[data-head="B"] .t273-head-side { border-left: 1px solid var(--line); padding-left: 24px; }
-  body[data-head="B"] .t273-head-facts { display: grid; gap: 6px; }
-  body[data-head="C"] .t273-head {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 24px;
-    margin: 0 -32px; padding: 18px 32px 16px;
-    background: var(--grey-50); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-strong);
-  }
-  body[data-head="C"] .t273-head-title { font-size: 30px; margin-top: 6px; }
-  body[data-head="C"] .t273-head-side { flex-direction: row; align-items: center; }
-  body[data-head="C"] .t273-head-about > summary {
-    display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;
-    font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer;
-  }
+  .t273-head-side { flex: none; }
+  .t273-head-side .page-actions { padding-bottom: 0; }
+  .t273-config-note { margin: 10px 0 0; max-width: 88ch; font-size: 12.5px; line-height: 1.65; }
 
-  /* Export placement — three designs (review bar *Config actions*). Import
-     config is not a Question-config action; it belongs on New question. */
-  .t273-export-io-a, .t273-export-head, .t273-export-rail { display: none; }
-  body[data-io="A"] .t273-export-io-a { display: inline-flex; }
-  body[data-io="B"] .t273-export-head { display: inline-flex; }
-  body[data-io="C"] .t273-export-rail { display: flex; }
-  .t273-export-icon { width: 34px; height: 34px; padding: 0; align-items: center; justify-content: center; }
+  /* Config actions — B · Page-head icon is locked. Export is the download
+     icon in the page actions; Import belongs on the New question page, so
+     this page only archives/retires the Question. */
+  .t273-export-head { display: inline-flex; }
+  .t273-export-icon { width: 44px; height: 44px; padding: 0; align-items: center; justify-content: center; }
+  .t273-export-icon:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .t273-config-actions { margin-top: 18px; }
   .t273-config-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .t273-config-actions-spacer { flex: 1 1 auto; }
   .t273-io-danger { color: var(--signal); }
-  .t273-export-rail { flex-wrap: wrap; gap: 2px 14px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-  .t273-export-rail .btn-link { font-size: 11.5px; }
 
   /* 13/14 — the system prompt is an always-visible optional field. */
   .t273-sysprompt-off, .t273-sysprompt-toggle { display: none; }
 
-  /* Agent files capability — three designs (review bar *Files capability*). */
+  /* =====================================================================
+     Agent files capability.
+     A · Inset title (chosen) — the title sits in an inset header band of a
+         bordered capability tile; formats are chips in the body.
+     B · Format cards — same inset header, then one card per format with a
+         short use-case hint and a colour accent; the boldest of the four.
+     C · Deliverable preview — same inset header, then the deliverable's
+         would-be files rendered as cards, so the outcome is visible.
+     D · Settings row — the quiet round-7 baseline, kept for comparison.
+     ===================================================================== */
   .t273-agent-files { padding-top: 16px; }
-  .t273-cap-head { display: flex; align-items: flex-start; gap: 12px; }
+  .t273-cap-shell {
+    border: 1px solid var(--line-strong);
+    background: var(--white);
+  }
+  .t273-cap-head {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px 14px;
+    background: var(--grey-50);
+    border-bottom: 1px solid var(--line);
+  }
   .t273-cap-icon {
     flex: none; display: inline-flex; align-items: center; justify-content: center;
-    width: 30px; height: 30px; border: 1px solid var(--line-strong); background: var(--white); color: var(--muted);
+    width: 30px; height: 30px; border: 1px solid var(--line-strong); background: var(--white);
+    color: var(--orange);
   }
   .t273-cap-copy { min-width: 0; flex: 1 1 auto; }
   .t273-cap-title { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--ink); }
   .t273-cap-desc { margin: 3px 0 0; max-width: 72ch; font-size: 12px; line-height: 1.5; color: var(--muted); }
   .t273-cap-switch { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer; }
-  .t273-cap-formats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .t273-cap-formats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px 0; }
   .t273-cap-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
   .t273-cap-label { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
   .t273-cap-rowlabel { display: none; }
   .t273-cap-box {
     position: relative; display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 10px; border: 1px solid var(--line-strong); background: var(--white);
-    font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer;
+    padding: 6px 12px; border: 1px solid var(--line-strong); background: var(--white);
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); cursor: pointer;
   }
   .t273-cap-box input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .t273-cap-box:has(input:checked) { border-color: var(--ink); color: var(--ink); }
   .t273-cap-box:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
   .t273-cap-box.is-off { opacity: 0.45; cursor: not-allowed; }
-  .t273-cap-summary { margin: 10px 0 0; max-width: 72ch; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+  .t273-cap-summary { margin: 0; padding: 10px 14px 14px; max-width: 82ch; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
   .t273-cap-warning { color: var(--signal) !important; }
-  /* B — definition-list rows */
-  body[data-capability="B"] .t273-agent-files { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; column-gap: 16px; row-gap: 8px; }
-  body[data-capability="B"] .t273-cap-head { display: contents; }
-  body[data-capability="B"] .t273-cap-icon { display: none; }
-  body[data-capability="B"] .t273-cap-rowlabel { display: block; grid-column: 1; grid-row: 1; font-size: 11.5px; font-weight: 700; color: var(--graphite); }
-  body[data-capability="B"] .t273-cap-copy { grid-column: 2; }
-  body[data-capability="B"] .t273-cap-switch { grid-column: 3; grid-row: 1; }
-  body[data-capability="B"] .t273-cap-formats { display: contents; }
-  body[data-capability="B"] .t273-cap-formats > .t273-cap-label { grid-column: 1; grid-row: 2; align-self: center; }
-  body[data-capability="B"] .t273-cap-chips { grid-column: 2; grid-row: 2; }
-  body[data-capability="B"] .t273-cap-summary { grid-column: 2 / -1; grid-row: 3; margin-top: 2px; }
-  /* C — inset capability tile */
-  body[data-capability="C"] .t273-agent-files {
-    margin-top: 16px; padding: 14px; border: 1px solid var(--line-strong); background: var(--grey-50);
-  }
-  body[data-capability="C"] .t273-cap-icon { background: transparent; }
-  body[data-capability="C"] .t273-cap-formats { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+  /* A — inset-title tile: the band is the inset, the chips stay quiet. */
+  .t273-cap-box:has(input:checked) { background: var(--orange-wash); border-color: var(--ink); }
+
+  /* B — format cards: one colour-coded card per format. */
 
 </style>
 </head>
 <body>
 
 <!-- ====================================================== review bar -->
-<div class="kit-rb" role="note" aria-label="Proposal review controls">
+<div class="kit-rb" role="note" aria-label="Proposal review controls" title="Round 9 · the issuer locked Visual treatment A · Current and Files capability A · Inset title. Page head A · Compact and config actions B · Page-head icon remain locked; Validation is the third column.">
   <div class="kit-rb-inner">
     <span class="kit-rb-id">T-R1-273</span>
     <span class="kit-rb-title">Question configuration — materials, guardrails and system prompts</span>
@@ -620,28 +619,13 @@
       <span class="kit-seg">
         <span class="kit-seg-label">Config</span>
         <button type="button" data-kit-set="config:conversation" aria-pressed="true">Conversation</button>
-        <button type="button" data-kit-set="config:single" aria-pressed="false">Single prompt</button>
-        <button type="button" data-kit-set="config:mcq" aria-pressed="false">Multiple choice</button>
+        <button type="button" data-kit-set="config:single" aria-pressed="false">Single</button>
+        <button type="button" data-kit-set="config:mcq" aria-pressed="false">Multiple</button>
       </span>
       <span class="kit-seg">
-        <span class="kit-seg-label">Page head</span>
-        <button type="button" data-kit-set="head:A" aria-pressed="true">A · Compact</button>
-        <button type="button" data-kit-set="head:B" aria-pressed="false">B · At a glance</button>
-        <button type="button" data-kit-set="head:C" aria-pressed="false">C · Band</button>
+        <span class="kit-seg-label">Files</span>
+        <button type="button" aria-pressed="true">A · Inset title (chosen)</button>
       </span>
-      <span class="kit-seg">
-        <span class="kit-seg-label">Config actions</span>
-        <button type="button" data-kit-set="io:A" aria-pressed="true">A · Design footer</button>
-        <button type="button" data-kit-set="io:B" aria-pressed="false">B · Page-head icon</button>
-        <button type="button" data-kit-set="io:C" aria-pressed="false">C · Validation rail</button>
-      </span>
-      <span class="kit-seg">
-        <span class="kit-seg-label">Files capability</span>
-        <button type="button" data-kit-set="capability:A" aria-pressed="true">A · Settings row</button>
-        <button type="button" data-kit-set="capability:B" aria-pressed="false">B · Definition rows</button>
-        <button type="button" data-kit-set="capability:C" aria-pressed="false">C · Inset tile</button>
-      </span>
-      <span class="kit-rb-note">Labelled-blocks rubric anatomy is locked · Export placement and page head are switchable · Insert opens the picker · Esc closes</span>
       <a href="?chrome=0">Hide chrome</a>
     </div>
   </div>
@@ -679,15 +663,14 @@
         <span>Question configuration</span>
       </div>
       <h1 class="page-title t273-head-title" id="t273-page-title">Prioritisation of engineering fixes supported by evidence</h1>
-      <details class="t273-head-about" id="t273-head-about">
-        <summary><span>About this question type</span><span class="t273-about-marker" aria-hidden="true">＋</span></summary>
+      <div class="t273-head-about">
         <p class="t273-config-note" id="t273-config-note">
           <b>Conversation.</b> A multi-turn assessment: the examinee works with an AI agent in chat, then
           submits a final deliverable. The assessor scores the deliverable, the prompting across the turns
           and token efficiency. Author the problem statement, the materials, the agent and the optional
           system prompt here.
         </p>
-      </details>
+      </div>
     </div>
     <div class="t273-head-side">
       <div class="page-actions">
@@ -695,12 +678,6 @@
         <a class="btn btn-primary" href="#" onclick="return false;">Open examinee view</a>
         <button type="button" class="btn btn-secondary t273-export-head t273-export-icon" data-t273-export-config aria-label="Export configuration" title="Export configuration"><span data-kit-icon="download" data-size="sm"></span></button>
       </div>
-      <dl class="t273-head-facts">
-        <div><dt>Type</dt><dd data-t273-fact="type">Conversation</dd></div>
-        <div><dt>Time limit</dt><dd data-t273-fact="time">15 minutes</dd></div>
-        <div><dt>Functions</dt><dd>Any — not Function-scoped</dd></div>
-        <div><dt>Scoring</dt><dd>Set once on the Assessment</dd></div>
-      </dl>
     </div>
   </div>
 
@@ -709,6 +686,10 @@
   <!-- ============================ the Index panel: one section at a time -->
   <div class="t273-shell">
     <aside class="t273-index abp-index" aria-label="Question configuration sections">
+      <div class="t273-index-head">
+        <span class="t273-index-title">On this page</span>
+        <span class="t273-index-hint" id="t273-index-hint">1 of 6</span>
+      </div>
       <nav class="abp-body" role="tablist" aria-orientation="vertical" aria-label="Configuration sections" id="t273-modestrip">
         <span class="abp-group" data-t273-group-label="question">Question</span>
         <button type="button" role="tab" id="node-tab-question-design" aria-controls="node-panel-question-design" aria-selected="true" tabindex="0" class="abp-link t273-index-link" data-t273-node="question-design" data-t273-group="question">Question design</button>
@@ -807,18 +788,14 @@ When the final reply is the note you want, use **Submit for evaluation** to fini
             <div class="plate-head">
               <div>
                 <h2 class="section-title" id="t273-config-actions-title">Configuration</h2>
-                <p class="section-sub">Move this Question's configuration between environments, or archive it.</p>
+                <p class="section-sub">Export the configuration from the download icon in the page head. Archive or delete this Question here.</p>
               </div>
             </div>
             <div class="plate-body t273-config-actions-row">
-              <button type="button" class="btn btn-secondary t273-export-io-a" data-t273-export-config><span data-kit-icon="download" data-size="sm"></span>Export config</button>
-              <span class="t273-config-actions-spacer"></span>
               <button type="button" class="btn-link t273-io-danger" data-t273-archive>Archive / delete</button>
             </div>
           </section>
         </div>
-
-        <!-- Question · Guardrails -->        </div>
 
         <!-- Question · Guardrails -->
         <div role="tabpanel" id="node-panel-guardrails" aria-labelledby="node-tab-guardrails" tabindex="0" class="t273-panel" hidden>
@@ -1072,33 +1049,34 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
                 </div>
               </div>
 
-              <!-- Agent capability · files created into the deliverable -->
+              <!-- Agent capability · files created into the deliverable.
+                   A · Inset title (chosen) · B · Format cards · C · Deliverable
+                   preview · D · Settings row — switched from the review bar. -->
               <div class="sm:col-span-2 border-t border-rule t273-agent-files">
-                <div class="t273-cap-head">
-                  <span class="t273-cap-icon" aria-hidden="true"><span data-kit-icon="file" data-size="sm"></span></span>
-                  <span class="t273-cap-rowlabel">Files</span>
-                  <div class="t273-cap-copy">
-                    <h3 class="t273-cap-title">Files in the deliverable <span class="t273-optional">optional</span></h3>
-                    <p class="t273-cap-desc">Let the agent create files while it works. Created files are attached to the deliverable and assessed with it, like a file the examinee uploads.</p>
+                <div class="t273-cap-shell">
+                  <div class="t273-cap-head">
+                    <span class="t273-cap-icon" aria-hidden="true"><span data-kit-icon="file" data-size="sm"></span></span>
+                    <span class="t273-cap-rowlabel">Files</span>
+                    <div class="t273-cap-copy">
+                      <h3 class="t273-cap-title">Files in the deliverable <span class="t273-optional">optional</span></h3>
+                      <p class="t273-cap-desc">Let the agent create files while it works. Created files are attached to the deliverable and assessed with it, like a file the examinee uploads.</p>
+                    </div>
+                    <label class="t273-cap-switch" for="t273-agent-files-enabled"><input type="checkbox" class="checkbox" id="t273-agent-files-enabled" checked /><span>Allow</span></label>
                   </div>
-                  <label class="t273-cap-switch" for="t273-agent-files-enabled"><input type="checkbox" class="checkbox" id="t273-agent-files-enabled" checked /><span>Allow</span></label>
+                  <div class="t273-cap-formats" id="t273-agent-file-formats">
+                    <span class="t273-cap-label">Formats</span>
+                    <span class="t273-cap-chips">
+                      <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="csv" checked /><span class="t273-cap-box-name">CSV</span></label>
+                      <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="txt" checked /><span class="t273-cap-box-name">TXT</span></label>
+                      <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="md" checked /><span class="t273-cap-box-name">MD</span></label>
+                      <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="xlsx" checked /><span class="t273-cap-box-name">XLSX</span></label>
+                    </span>
+                  </div>
+                  <p class="t273-cap-summary" id="t273-agent-files-summary" role="status" aria-live="polite">The agent may create CSV, TXT, MD and XLSX files. Created files appear in the session and are submitted with the deliverable.</p>
                 </div>
-                <div class="t273-cap-formats" id="t273-agent-file-formats">
-                  <span class="t273-cap-label">Formats</span>
-                  <span class="t273-cap-chips">
-                    <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="csv" checked /><span>CSV</span></label>
-                    <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="txt" checked /><span>TXT</span></label>
-                    <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="md" checked /><span>MD</span></label>
-                    <label class="t273-cap-box"><input type="checkbox" class="checkbox" data-t273-file-format="xlsx" checked /><span>XLSX</span></label>
-                  </span>
-                </div>
-                <p class="t273-cap-summary" id="t273-agent-files-summary" role="status" aria-live="polite">The agent may create CSV, TXT, MD and XLSX files. Created files appear in the session and are submitted with the deliverable.</p>
               </div>
             </div>
           </section>
-            </div>
-          </section>
-
         </div>
 
         <!-- Agent · Limits ------------------------------------------------- -->
@@ -1216,9 +1194,6 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
             <p class="t273-valid-note t273-valid-replay t273-note-single">Save &amp; validate stores the configuration, then replays the Reference Prompt against the rubric. Save stores it without running Validation.</p>
             <p class="t273-valid-note t273-valid-answerkey">Save &amp; validate stores the configuration and checks the answer key. Answer-key questions do not run a replay pipeline.</p>
             <p class="t273-save-hint" id="t273-save-hint" role="status" aria-live="polite"></p>
-            <div class="t273-export-rail" aria-label="Configuration actions">
-              <button type="button" class="btn-link" data-t273-export-config><span data-kit-icon="download" data-size="sm"></span>Export config</button>
-            </div>
           </div>
           <div class="border-t border-rule t273-valid-certificate">
             <div class="rail-result-head">
@@ -1635,6 +1610,7 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
       var panel = document.getElementById("node-panel-" + button.getAttribute("data-t273-node"));
       if (panel) panel.hidden = !selected;
     });
+    syncIndexHint(id);
   }
 
   function visibleNodeButtons() {
@@ -2746,18 +2722,16 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
     });
   }
 
-  /* --- 3: the page-head "About this question type" disclosure ----------- */
-  function syncHeadAbout() {
-    var variant = body.getAttribute("data-head") || "A";
-    var about = document.getElementById("t273-head-about");
-    if (about) about.open = variant !== "C";
-  }
-
-  function wireHead() {
-    syncHeadAbout();
-    Array.prototype.slice.call(document.querySelectorAll('[data-kit-set^="head:"]')).forEach(function (button) {
-      button.addEventListener("click", function () { syncHeadAbout(); });
-    });
+  /* --- 8: the Index heading reports where the reviewer is ------------- */
+  function syncIndexHint(activeId) {
+    var hint = document.getElementById("t273-index-hint");
+    if (!hint) return;
+    var visible = visibleNodeButtons();
+    var index = -1;
+    for (var i = 0; i < visible.length; i++) {
+      if (visible[i].getAttribute("data-t273-node") === activeId) { index = i; break; }
+    }
+    hint.textContent = index >= 0 ? (index + 1) + " of " + visible.length : visible.length + " sections";
   }
 
   /* --- 2: agent-created deliverable files --------------------------------
@@ -2811,11 +2785,6 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
           showSaveHint("Archive is review-only in this mock.");
         }
       }
-      var menuItem = event.target.closest(".t273-more-menu > *");
-      if (menuItem) {
-        var details = menuItem.closest(".t273-more");
-        if (details) details.open = false;
-      }
       if (!event.target.closest(".kit-picker") && !event.target.closest(".t273-field-tools")) clearPickerActive();
     });
     document.addEventListener("keydown", function (event) {
@@ -2842,11 +2811,6 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
     if (content.guardrail) setValue("t273-task-relevance-scope", content.guardrail.relevance);
     if (content.systemPrompt) applySyspromptForConfig(value);
     if (content.rubric) renderRubric(content.rubric);
-    var config = CONFIG[value] || CONFIG.conversation;
-    var typeFact = document.querySelector('[data-t273-fact="type"]');
-    if (typeFact) typeFact.textContent = config.helper;
-    var timeFact = document.querySelector('[data-t273-fact="time"]');
-    if (timeFact) timeFact.textContent = (content.question ? content.question.time : "—") + " minutes";
     syncValidationStatus();
     var hint = document.getElementById("t273-save-hint");
     if (hint) { hint.textContent = ""; hint.classList.remove("is-error"); }
@@ -2865,6 +2829,12 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
   }
   syncBar();
   window.addEventListener("resize", syncBar);
+  window.addEventListener("load", syncBar);
+  if (window.ResizeObserver) {
+    var rb = document.querySelector(".kit-rb");
+    if (rb) new ResizeObserver(syncBar).observe(rb);
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncBar);
 
   applyConfig(body.getAttribute("data-config") || "conversation", true);
 
@@ -2872,7 +2842,6 @@ Documents you can see: the extracted text of Q2 2027 customer feedback export an
   wireMaterials();
   wireSysprompt();
   wireAgentFiles();
-  wireHead();
   wireReviewActions();
   renderMaterials();
   syncPickerMaterials();
