@@ -1584,7 +1584,11 @@ async function testConstantConversationDefault(): Promise<void> {
   const authored = loadQuestionRubricCatalogue(authoredKey);
   if (!authored) throw new Error(`The ${authoredKey} seed revision is required for the collision test.`);
   const authoredInstrument = conversationInstrumentFromCatalogue(authored);
-  equal(authoredInstrument.fields.length, 15, "the colliding key has a committed 15-field seed-authored revision");
+  assert(
+    authoredInstrument.fields.length > 0 &&
+      authoredInstrument.fields.every((field) => field.dimension === "output"),
+    "the colliding key has a committed seed-authored Deliverable revision (prompt rows are the fixed five, not per-Question)",
+  );
   const constant = conversationInstrumentDefaults();
   equal(constant.fields.length, 5, "the constant default template is the fixed five Conversation rubrics");
 

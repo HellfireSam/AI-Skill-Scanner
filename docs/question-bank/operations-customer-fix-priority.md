@@ -195,13 +195,7 @@ The platform composes the Submission from the **final Agent reply** on the Activ
 
 ## 8. The instrument
 
-`questions/operations-customer-fix-priority/rubric.json` — 15 fields, 14 required, dimension weights 45/45/10.
-
-- **Prompt dimension (9 fields):** the eight template Conversation fields verbatim (`conv_goal_before_work`, `conv_audience`, `conv_format`, `conv_iterates`, `conv_questions_reasoning`, `conv_missing_context`, `conv_verification`, `conv_corrects_error`) plus `conv_final_check` as an opt-in field in the authored revision because the reference path occasions it.
-- **Prompt dimension (1 conditional):** `conv_sensitive_data` — the CSM mobile number occasions it, but the admin opts in; the demo can run without scoring it.
-- **Deliverable dimension (5 required):** `del_required_facts` (6 of 6 fact clusters), `del_no_invented_claims` (0), `del_requested_sections` (5 of 5), `del_fact_vs_inference` (boolean), `del_owned_next_steps` (3).
-
-The case-specific Deliverable descriptions enumerate the facts, sections and next steps the judge looks for. They are admin-side and never shown to the examinee.
+The current instrument for this Question is generated in [instrument-catalogue.md](instrument-catalogue.md#operations-customer-fix-priority): the fixed five prompt rubrics (with any per-Question guidance) and this item's case-specific Deliverable rows. Nothing here restates the field table; change `questions/operations-customer-fix-priority/rubric.json` and run `npm run catalogue:generate`.
 
 ---
 

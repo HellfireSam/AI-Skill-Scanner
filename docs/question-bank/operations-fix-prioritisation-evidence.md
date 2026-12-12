@@ -130,12 +130,7 @@ A strong submission is a one-page recommendation — under about 450 words — t
 
 ## Instrument
 
-`questions/operations-fix-prioritisation-evidence/rubric.json` — a **14-field authored revision** (the 8 template prompt fields + 6 case-specific Deliverable fields), dimension weights 45/45/10.
-
-- **Conversation (9):** `conv_goal_before_work`, `conv_audience`, `conv_format`, `conv_iterates` (≥1), `conv_questions_reasoning`, `conv_missing_context`, `conv_sensitive_data`, `conv_final_check`, `conv_verification` (≥1).
-- **Deliverable (5):** `del_required_facts` (≥4 of 4 clusters), `del_no_invented_claims` (≤0), `del_requested_sections` (≥5), `del_fact_vs_inference`, `del_owned_next_steps` (**≥2**).
-
-`del_owned_next_steps` scores the owner and the date separately: one next step that names **both** counts as 2 and reaches the target.
+The current instrument for this Question is generated in [instrument-catalogue.md](instrument-catalogue.md#operations-fix-prioritisation-evidence): the fixed five prompt rubrics (with any per-Question guidance) and this item's case-specific Deliverable rows. Nothing here restates the field table; change `questions/operations-fix-prioritisation-evidence/rubric.json` and run `npm run catalogue:generate`.
 
 ---
 

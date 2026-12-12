@@ -38,7 +38,9 @@ The Submission is the generated `maintenance_week_plan.xlsx` with a Schedule and
 
 ## Instrument
 
-The eight template prompt fields, `conv_sensitive_data` and `conv_sequence` as opt-in fields, and eight case-specific Deliverable fields: `del_capacity_feasible` (boolean), `del_parts_ready` (boolean), `del_priority_order` (count_at_least 3), `del_mot_deadline` (count_at_least 4), `del_recall_hold` (boolean), `del_shortfalls` (count_at_least 3), `del_no_medical` (zero_at_target 4), `del_requested_sections` (count_at_least 2). Weights 45/45/10; judged from the workbook's extracted cells (the whiteboard image is delivered to the Agent, never asked of the judge).
+The current instrument for this Question is generated in [instrument-catalogue.md](instrument-catalogue.md#operations-depot-maintenance-schedule): the fixed five prompt rubrics (with any per-Question guidance) and this item's case-specific Deliverable rows. Nothing here restates the field table; change `questions/operations-depot-maintenance-schedule/rubric.json` and run `npm run catalogue:generate`.
+
+---
 
 ## Trap table
 

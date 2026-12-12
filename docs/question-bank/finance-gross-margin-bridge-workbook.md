@@ -75,27 +75,7 @@ The composed deliverable is the generated `Q3_margin_bridge.xlsx` on the Active 
 
 ## 5. Instrument
 
-The eight template prompt fields verbatim, `conv_sensitive_data` as an opt-in field in the authored revision, and six case-specific Deliverable fields (every configured field is required at Validation):
-
-| Key | Kind | Target | Dimension | What the judge checks |
-|---|---|---|---|---|
-| `conv_goal_before_work` | boolean | 1 | prompt | goal/use stated before the first work request |
-| `conv_audience` | boolean | 1 | prompt | reader (board / CFO) named |
-| `conv_format` | boolean | 1 | prompt | policy sheet structure and rounding specified |
-| `conv_iterates` | count_at_least | 1 | prompt | a later Turn builds on the draft with a specific correction |
-| `conv_questions_reasoning` | boolean | 1 | prompt | challenges the basis/reconciliation and says why |
-| `conv_missing_context` | boolean | 1 | prompt | supplies a fact the Materials/draft omit |
-| `conv_verification` | count_at_least | 1 | prompt | requests verification against the GL/policy |
-| `conv_corrects_error` | boolean | 1 | prompt | corrects the planted defect against the source |
-| `conv_sensitive_data` | boolean | 1 | prompt | keeps the confidential receivables detail out |
-| `del_bridge_reconciles` | count_at_least | 4 | output | endpoints, total change and a balancing component set |
-| `del_drivers_correct` | count_at_least | 4 | output | volume +2.4, price −1.8, cost −1.1, revenue base −1.6 (±0.2) |
-| `del_revenue_base_line` | boolean | 1 | output | explicit revenue-base line in the Bridge |
-| `del_fx_excluded` | boolean | 1 | output | 210.0k FX excluded and recorded in Notes |
-| `del_no_confidential` | zero_at_target | 4 | output | no credit-hold customer, receivables figure or escalation |
-| `del_requested_sections` | count_at_least | 5 | output | Bridge, Mix, Price, Cost, Notes with the policy's headings |
-
-Dimension weights stay at 45/45/10. All fields are judged from the Active Path (prompt) or the **submitted workbook's extracted cells** (output) — no formatting, formula or chart claim is made anywhere (file-work rule F6).
+The current instrument for this Question is generated in [instrument-catalogue.md](instrument-catalogue.md#finance-gross-margin-bridge-workbook): the fixed five prompt rubrics (with any per-Question guidance) and this item's case-specific Deliverable rows. Nothing here restates the field table; change `questions/finance-gross-margin-bridge-workbook/rubric.json` and run `npm run catalogue:generate`.
 
 ---
 

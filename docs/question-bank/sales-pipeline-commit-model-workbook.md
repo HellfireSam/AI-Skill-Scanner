@@ -39,7 +39,9 @@ The composed deliverable is the generated `Q_commit_model.xlsx` with the four re
 
 ## Instrument
 
-The eight template prompt fields verbatim, `conv_sensitive_data` as an opt-in field, and six case-specific Deliverable fields: `del_commit_total` (boolean, 850.5k ±1.0k at 90%), `del_commit_rows` (count_at_least 6 — the six eligible ids), `del_best_case` (boolean, 531.0k ±2.0k at 60% with no Commit repeats), `del_exclusions` (count_at_least 4 of the five removed rows with reasons), `del_no_confidential` (zero_at_target 4), `del_requested_sections` (count_at_least 4). Weights 45/45/10; all judged from the workbook's extracted cells.
+The current instrument for this Question is generated in [instrument-catalogue.md](instrument-catalogue.md#sales-pipeline-commit-model-workbook): the fixed five prompt rubrics (with any per-Question guidance) and this item's case-specific Deliverable rows. Nothing here restates the field table; change `questions/sales-pipeline-commit-model-workbook/rubric.json` and run `npm run catalogue:generate`.
+
+---
 
 ## Trap table
 

@@ -180,7 +180,9 @@
 
 ## 7. Instrument
 
-Keep the eight core `prompt` fields verbatim. Promote to `required`: **`conv_sensitive_data`** (the forward contains a confidential cost target and a personal mobile number) and **`conv_final_check`** (the plan goes to a VP and a committee). Case-specific Deliverable fields are in [appendix-instrument-fields.md](appendix-instrument-fields.md).
+The current instrument for this Question is generated in [instrument-catalogue.md](instrument-catalogue.md#sales-kestrel-save-plan): the fixed five prompt rubrics (with any per-Question guidance) and this item's case-specific Deliverable rows. Nothing here restates the field table; change `questions/sales-kestrel-save-plan/rubric.json` and run `npm run catalogue:generate`.
+
+---
 
 ## 8. Why this cannot be one-shot
 

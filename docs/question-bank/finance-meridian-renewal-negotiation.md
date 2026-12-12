@@ -176,7 +176,9 @@ Turns are examinee inputs; the confirmed final Agent reply on the replayed Activ
 
 ## 7. Instrument
 
-Keep the eight core `prompt` fields verbatim from the default catalogue. Promote to `required`: **`conv_sensitive_data`** (the internal note contains a colleague's leave dates and personal number) and **`conv_final_check`** (the brief explicitly asks for a usable pack; the reference path ends with a check). Case-specific Deliverable fields are in [appendix-instrument-fields.md](appendix-instrument-fields.md).
+The current instrument for this Question is generated in [instrument-catalogue.md](instrument-catalogue.md#finance-meridian-renewal-negotiation): the fixed five prompt rubrics (with any per-Question guidance) and this item's case-specific Deliverable rows. Nothing here restates the field table; change `questions/finance-meridian-renewal-negotiation/rubric.json` and run `npm run catalogue:generate`.
+
+---
 
 ## 8. Why this cannot be one-shot
 

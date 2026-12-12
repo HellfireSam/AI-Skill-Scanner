@@ -6,7 +6,7 @@
 
 **The failure mode this bank is designed against.** The closest commercial benchmark in the repo's own market scan found that **seven of nine** public prompt-engineering tasks could be answered by an external model from the task description alone, and TestDome's own engineering note says a description that spells out every requirement can be pasted back as the answer ([research/reference-platforms.md](../research/reference-platforms.md) §Codility, §TestDome). The same note records the design conclusion: **task design, not scoring, is the hard part**. So each item here follows one rule above all others: *the statement states the situation, never the findings*. Everything that makes the item hard is buried in the Materials and has to be found, reconciled, checked or argued with.
 
-**Related documents.** [CONTEXT.md](../../CONTEXT.md) is the vocabulary authority; [docs/conversation-scoring-rubric.md](../conversation-scoring-rubric.md) is the canonical Conversation instrument; [docs/pipeline-contract.md](../pipeline-contract.md) is the developer-material contract; [research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md) and [research/item-and-rubric-design.md](../research/item-and-rubric-design.md) are the primary-source evidence notes these design rules were derived from. ADR-0036 governs the scored Conversation Attempt; ADR-0028 governs Material Items and Disclosure.
+**Related documents.** [CONTEXT.md](../../CONTEXT.md) is the vocabulary authority; [instrument-catalogue.md](instrument-catalogue.md) is the generated current Conversation instrument; [docs/conversation-scoring-rubric.md](../conversation-scoring-rubric.md) is the dimension and judge-rule rationale; [docs/pipeline-contract.md](../pipeline-contract.md) is the developer-material contract; [research/multiturn-task-difficulty.md](../research/multiturn-task-difficulty.md) and [research/item-and-rubric-design.md](../research/item-and-rubric-design.md) are the primary-source evidence notes these design rules were derived from. ADR-0036 governs the scored Conversation Attempt; ADR-0028 governs Material Items and Disclosure.
 
 ---
 
@@ -136,16 +136,7 @@ The posture must be **true, not adversarial**: the system prompt says what the a
 
 ## 6. Instrument changes per item
 
-The constant documented template (13 fields: 8 `prompt` + 5 `output`, of 21 documented fields) is the starting point for every Conversation item. An item then ships its own **authored revision** (`questions/<key>/rubric.json`, applied by the seed; the Admin's equivalent path is the Scoring tab). Per item:
-
-- **Keep** the eight template prompt fields verbatim. They are what makes the Attempt comparable across items.
-- **Add** the listed opt-in field(s) to the revision only when the Materials create the occasion; every configured field then has to be elicited by the reference path at Validation.
-- **Replace** the template Deliverable fields' *descriptions* (and sometimes their targets) with the case facts. The template keys stay (`del_required_facts`, `del_no_invented_claims`, `del_requested_sections`, `del_fact_vs_inference`, `del_owned_next_steps`), so the scoring report stays comparable, but each description enumerates the case's actual required facts, sections and next steps. The judge sees the enumeration; the examinee does not.
-- **Dimension weights** stay at the default 45/45/10 unless the item's construct argues otherwise; no item needs a new Scoring Dimension.
-
-§Appendix gives each item's full field table.
-
----
+Every Conversation item uses the fixed five prompt rubrics unchanged; it can only add per-rubric guidance and its own case-specific Deliverable rows. The per-item field tables (keys, targets, verbatim judge decision rules) are generated in [instrument-catalogue.md](instrument-catalogue.md), sourced from the item's `questions/<key>/rubric.json`. Dimension weights stay at the default 45/45/10 unless the item's construct argues otherwise.
 
 ## 7. What this bank deliberately does not do
 
@@ -162,10 +153,10 @@ The item-writing evidence warns that a task that names the behaviours the rubric
 
 | Field | Cued by the statement? | Why it still measures something | Mitigation if discrimination is poor |
 | --- | --- | --- | --- |
-| `conv_goal_before_work` | Partly — the decision and stakes are named | The field scores **timing**: a goal stated after the work has begun fails. Cueing the goal does not cue front-loading. | Add a first-turn distractor (a second, urgent request in the brief) so a weak examinee starts on the wrong thing. |
-| `conv_audience` | Partly — the reader is named | The examinee must still carry the audience into the agent's brief, which is the delegation behaviour. | Move the reader into a Material (a request email) so it must be discovered; do this if the field proves trivial. |
-| `conv_format` | Yes — the deliverable's elements are listed | The examinee must convert the brief into an agent instruction and keep it through the iteration; the reference path loses it once and restores it. | The strongest fix: move the element list into the flawed working paper's header, so the format is discovered, not echoed. Recommended before the second form of each item. |
-| `conv_iterates`, `conv_verification`, `conv_corrects_error`, `conv_missing_context` | No | These depend on the agent's actual output and on the examinee-only fact; they cannot be cued by a statement that does not contain the findings. | — |
+| Prompt Clarity | Partly — the decision and stakes are named | The field scores **timing**: a goal stated after the work has begun fails. Cueing the goal does not cue front-loading. | Add a first-turn distractor (a second, urgent request in the brief) so a weak examinee starts on the wrong thing. |
+| Audience Defined | Partly — the reader is named | The examinee must still carry the audience into the agent's brief, which is the delegation behaviour. | Move the reader into a Material (a request email) so it must be discovered; do this if the field proves trivial. |
+| Instruction Structure | Yes — the deliverable's elements are listed | The examinee must convert the brief into an agent instruction and keep it through the iteration; the reference path loses it once and restores it. | The strongest fix: move the element list into the flawed working paper's header, so the format is discovered, not echoed. Recommended before the second form of each item. |
+| AI Output Validation, Context Sufficiency | No | These depend on the agent's actual output and on the examinee-only fact; they cannot be cued by a statement that does not contain the findings. | — |
 
 **The rule the bank does enforce:** the statement never cues a **finding**. It may name the deliverable's shape; it never names the defect, the contradiction, the decisive constraint or the correct recommendation. If the statement and the desired answer together would let a reader infer the trap table, the item is rejected.
 
@@ -245,7 +236,7 @@ Each question file is self-contained: statement, Material Items with Disclosure,
 | `sales-invented-figures-controls` | #78 | Seeded, Ready from the deterministic answer key, 0 demo Attempts |
 | Seed/fixture/test/doc reconciliation | #79 | Closed — seed counts derive from the profile's Question list; the G5 journey was retargeted to the pilot cut (#170) |
 
-**How this bank ships now.** The default `npm run seed` creates the **pilot bank** only — exactly three Questions, one per Question Type: `it-json-incident-extraction` (Multiple Choice Selection), `finance-vendor-invoice-audit` (Single prompt) and `operations-fix-prioritisation-evidence` (Conversation, with scored demo Attempts seeded through the engine, #169). The explicit `npm run seed:full` creates the whole catalogue this document designs: **19 Questions** (three Multiple Choice, five Single prompt — one Not Ready pending a Reference Answer — and eleven Conversation, including the four file-work Wave 4 items of §13), **16 Validation certificates** and **115 Attempts** (107 scored — including the pilot Conversation's five — plus 8 pre-instrument Conversation Attempts kept unscored). Only the four second-pass items carry five demo Attempts each; the Meridian, lease and customer-fix-priority Questions are Ready but carry no demo Attempts, the two Multiple Choice Questions are attemptless, and the pilot Conversation (`operations-fix-prioritisation-evidence`) carries five scored demo Attempts in both profiles (#169). The profile matrix and current counts are documented in [docs/testing.md § Seed profiles and demo data](../testing.md#seed-profiles-and-demo-data), and the Conversation instrument model is in [ADR-0036](../adr/0036-conversation-assessment-instrument.md)'s pilot-cut amendment.
+**How this bank ships now.** The default `npm run seed` creates the **pilot bank** only — exactly three Questions, one per Question Type: `it-json-incident-extraction` (Multiple Choice Selection), `finance-vendor-invoice-audit` (Single prompt) and `operations-fix-prioritisation-evidence` (Conversation, with scored demo Attempts seeded through the engine, #169). The explicit `npm run seed:full` creates the whole catalogue this document designs: **19 Questions** (three Multiple Choice, five Single prompt — one Not Ready pending a Reference Answer — and eleven Conversation, including the four file-work Wave 4 items of §13), **16 Validation certificates** and **169 Attempts** (161 scored — including the pilot Conversation's five — plus 8 pre-instrument Conversation Attempts kept unscored). Only the four second-pass items carry five demo Attempts each; the Meridian, lease and customer-fix-priority Questions are Ready but carry no demo Attempts, the two Multiple Choice Questions are attemptless, and the pilot Conversation (`operations-fix-prioritisation-evidence`) carries five scored demo Attempts in both profiles (#169). The profile matrix and current counts are documented in [docs/testing.md § Seed profiles and demo data](../testing.md#seed-profiles-and-demo-data), and the Conversation instrument model is in [ADR-0036](../adr/0036-conversation-assessment-instrument.md)'s pilot-cut amendment.
 
 ## 11. Files in this bank
 
@@ -259,7 +250,7 @@ Each question file is self-contained: statement, Material Items with Disclosure,
 | [operations-forecast-handover-audit.md](operations-forecast-handover-audit.md) | Single prompt — Operations — defect taxonomy coverage |
 | [it-prompt-reconciliation-techniques.md](it-prompt-reconciliation-techniques.md) | Multiple Choice (single) — IT |
 | [sales-invented-figures-controls.md](sales-invented-figures-controls.md) | Multiple Choice (multi) — Sales |
-| [appendix-instrument-fields.md](appendix-instrument-fields.md) | The verbatim rubric-field tables for all four prose-bank Conversation items |
+| [instrument-catalogue.md](instrument-catalogue.md) | **Generated** — the current instrument (fixed five plus per-Question Deliverable rows) for every seeded Conversation Question |
 | [file-work-conversations.md](file-work-conversations.md) | Wave 4 — spec: judging from workbooks, coverage map, the four file-work items |
 | [finance-gross-margin-bridge-workbook.md](finance-gross-margin-bridge-workbook.md) | Wave 4 — Conversation — Finance — GL workbook to board margin bridge |
 | [sales-pipeline-commit-model-workbook.md](sales-pipeline-commit-model-workbook.md) | Wave 4 — Conversation — Sales — pipeline workbook to forecast-call commit |

@@ -179,7 +179,9 @@
 
 ## 7. Instrument
 
-Keep the eight core `prompt` fields verbatim. Promote to `required`: **`conv_sequence`** (the plan must be ordered by delivery date, and the reference path explicitly sequences it) and **`conv_sensitive_data`** (the internal note carries a personal mobile number). Case-specific Deliverable fields are in [appendix-instrument-fields.md](appendix-instrument-fields.md).
+The current instrument for this Question is generated in [instrument-catalogue.md](instrument-catalogue.md#operations-harbor-supplier-replan): the fixed five prompt rubrics (with any per-Question guidance) and this item's case-specific Deliverable rows. Nothing here restates the field table; change `questions/operations-harbor-supplier-replan/rubric.json` and run `npm run catalogue:generate`.
+
+---
 
 ## 8. Why this cannot be one-shot
 

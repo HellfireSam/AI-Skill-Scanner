@@ -37,7 +37,9 @@ The Submission is the generated `licence_rationalisation.xlsx` with Baseline, Re
 
 ## Instrument
 
-The eight template prompt fields, `conv_sensitive_data` and `conv_sequence` as opt-in fields, and seven case-specific Deliverable fields: `del_reclaimable` (boolean, 90 seats above floors), `del_savings` (boolean, 90.0k annualised), `del_notice` (boolean, 2 June 2026 + 4 days), `del_hold` (boolean, three holds retained), `del_bundle` (boolean, Security ≥ 300 + term), `del_no_pii` (zero_at_target 4), `del_requested_sections` (count_at_least 5). Weights 45/45/10; judged from the workbook's extracted cells.
+The current instrument for this Question is generated in [instrument-catalogue.md](instrument-catalogue.md#it-saas-licence-rationalisation-workbook): the fixed five prompt rubrics (with any per-Question guidance) and this item's case-specific Deliverable rows. Nothing here restates the field table; change `questions/it-saas-licence-rationalisation-workbook/rubric.json` and run `npm run catalogue:generate`.
+
+---
 
 ## Trap table
 
