@@ -29,8 +29,9 @@ Supporting live documents:
 
 ## Non-live corpora (kept, not authority)
 
-- [review/BOOTUP.md](review/BOOTUP.md) — the Wireframe Reworker design-review workflow. Nothing under
-  `docs/review/` ships; the workflow contract is [review/WORKFLOW.md](review/WORKFLOW.md).
+- [review/WORKFLOW.md](review/WORKFLOW.md) — the Wireframe Reworker design-review workflow contract;
+  [review/BOOTUP.md](review/BOOTUP.md) boots the review surfaces. Nothing under `docs/review/` ships;
+  the retired history is on the `repo-archive` branch ([review/ARCHIVE.md](review/ARCHIVE.md)).
 - [history/README.md](history/README.md) — the historical release narrative and the retired plan and
   walkthrough.
 - [research/](research/) — primary-source research notes, explicitly research-era.
@@ -49,7 +50,7 @@ Supporting live documents:
 | What does the interface look like and why | [DESIGN.md](../DESIGN.md) |
 | How is the system built | [architecture-session-engine.md](architecture-session-engine.md) |
 | How do I author a Question, a Material or a Skill | [question-config/conversation-question-config.md](question-config/conversation-question-config.md), [question-bank/README.md](question-bank/README.md), [skill-catalogue.md](skill-catalogue.md) |
-| How does the design-review workflow work | [review/BOOTUP.md](review/BOOTUP.md), [review/WORKFLOW.md](review/WORKFLOW.md) |
+| How does the design-review workflow work | [review/WORKFLOW.md](review/WORKFLOW.md) (contract), [review/BOOTUP.md](review/BOOTUP.md) (boot) |
 | What did the documentation look like before | [history/README.md](history/README.md) |
 
 If a fact is missing from this map, add it to the document that owns it and link that document

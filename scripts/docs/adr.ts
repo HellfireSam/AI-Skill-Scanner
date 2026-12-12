@@ -86,7 +86,7 @@ function clauses(text: string): string[] {
     .filter((clause) => clause.length > 0);
 }
 
-function relationsIn(texts: RelationText[]): AdrRelation[] {
+function relationsIn(texts: RelationText[], selfNumber?: string): AdrRelation[] {
   const relations: AdrRelation[] = [];
   for (const { text, defaultKind } of texts) {
     const parts = clauses(text);
@@ -96,12 +96,16 @@ function relationsIn(texts: RelationText[]): AdrRelation[] {
       );
       for (const link of clause.matchAll(/\[?ADR-(\d{4})\]?/g)) {
         const linkIndex = link.index ?? 0;
+        // A record cannot relate to itself: a prose mention of "ADR-0044 decision 1"
+        // inside ADR-0044's own amendment is a reference, not a relation.
+        if (link[1] === selfNumber) continue;
         const preceding = kinds
           .filter((kind) => kind.index < linkIndex)
           .sort((left, right) => right.index - left.index)[0];
-        // A meta prefix names the direction for the paragraph's opening clause; later
-        // links are often just references, so they need their own relation phrase.
-        const kind = preceding?.kind ?? (clauseIndex === 0 ? defaultKind : undefined);
+        // A meta prefix names the direction for the paragraph's opening clause, but only
+        // for real markdown links; bare ADR numbers need their own relation phrase.
+        const isMarkdownLink = link[0].startsWith("[");
+        const kind = preceding?.kind ?? (clauseIndex === 0 && isMarkdownLink ? defaultKind : undefined);
         if (!kind) continue;
         const relation = { kind, target: link[1] };
         if (!relations.some((entry) => entry.kind === relation.kind && entry.target === relation.target)) {
@@ -165,7 +169,7 @@ export function readAdrs(repositoryRoot = process.cwd()): AdrRecord[] {
       title,
       file,
       status,
-      relations: relationsIn(relationTexts),
+      relations: relationsIn(relationTexts, file.slice(0, 4)),
     };
   });
 }

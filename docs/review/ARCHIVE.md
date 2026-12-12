@@ -1,7 +1,8 @@
 # Review archive
 
 The retired review history lives on the **`repo-archive` branch**, not on `main`. The branch is a
-single commit carrying the artefacts exactly as they were when they left the live tree:
+small orphan branch (two commits: the review history, then the capture corpus) carrying the
+artefacts exactly as they were when they left the live tree:
 
 | Path | What it is |
 |---|---|

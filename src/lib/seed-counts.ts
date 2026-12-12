@@ -59,27 +59,21 @@ export const SEED_COUNTS: Readonly<Record<SeedProfileName, SeedProfileCounts>> =
 } as const;
 
 /**
- * Per-Question demo shapes the analytics suite pins, grouped by the profile they
- * describe. The `full` slices overlap on purpose (the analytics suite pins each
- * dashboard cut separately); they are not meant to sum to `SEED_COUNTS.full`.
+ * Per-Question demo shapes the analytics suite pins. The full-profile slices
+ * overlap on purpose (the suite pins each dashboard cut separately) and are not
+ * meant to sum to `SEED_COUNTS.full`; each comment names the profile it belongs to.
  */
 export const SEED_DEMO_BREAKDOWN = {
-  /** Shapes shared by both profiles. */
-  both: {
-    /** The retained pilot Conversation's scored demo Attempts (#169). */
-    pilotConversationScored: 5,
-  },
-  /** Full-profile slices the analytics suite pins. */
-  full: {
-    /** IT Multiple Choice Question demo Attempts (20 of the 161 scored). */
-    multipleChoiceScored: 20,
-    /** Folded Business Functions' Single prompt Attempts (131 of the 161 scored). */
-    businessScored: 131,
-    /** IT's Multiple Choice plus file-work Conversation Attempts (30 of the 161 scored). */
-    itScored: 30,
-    /** The demo `sales-northwind-client-brief` Conversation's instrumented Attempts. */
-    demoConversationScored: 4,
-    /** Its pre-instrument Attempts, kept unscored. */
-    demoConversationAwaiting: 8,
-  },
+  /** Both profiles: the retained pilot Conversation's scored demo Attempts (#169). */
+  pilotConversationScored: 5,
+  /** Full profile: IT Multiple Choice Question demo Attempts (20 of the 161 scored). */
+  multipleChoiceScored: 20,
+  /** Full profile: folded Business Functions' Single prompt Attempts (131 of the 161 scored). */
+  businessScored: 131,
+  /** Full profile: IT's Multiple Choice plus file-work Conversation Attempts (30 of the 161 scored). */
+  itScored: 30,
+  /** Full profile: the demo `sales-northwind-client-brief` Conversation's instrumented Attempts. */
+  demoConversationScored: 4,
+  /** Full profile: its pre-instrument Attempts, kept unscored (not a scored slice). */
+  demoConversationAwaiting: 8,
 } as const;

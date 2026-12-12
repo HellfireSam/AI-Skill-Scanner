@@ -117,9 +117,9 @@ docs/review/
 - A confirmed ticket's screen is referenced as
   `../tickets/<id>/<proposal.screens[node]>` from the rework manifest. The file stays in the ticket
   directory; it is copied nowhere.
-- Proposal screens must use relative assets that resolve from their own location: normally
-  `../../../src/assets/captured.css`, `../../../kit/kit.css` and `../../../kit/kit.js` (the kit's
-  recipe), never an archived round-1 asset.
+- Proposal screens must link the captured stylesheet at `docs/review/src/assets/captured.css` and the
+  kit's `kit.css` and `kit.js` with relative paths from their own location (the kit's recipe), never
+  an archived round-1 asset.
 
 ## How a person edits a ticket's title or description
 
@@ -178,7 +178,8 @@ proposal, one writer per file, sketch in ≤20 minutes, candidate in ≤45, no s
 2. Load the relevant source screen from `docs/review/src/manifest.json`. The source screen is the
    starting truth; do not restyle it unless the brief asks.
 3. Compose the proposal from the **review kit**, not from scratch: link
-   `../../../src/assets/captured.css`, `../../../kit/kit.css` and `../../../kit/kit.js`, and copy
+   the captured stylesheet at `docs/review/src/assets/captured.css`, the kit's `kit.css` and
+   `kit.js` (with relative paths from the proposal file), and copy
    the components you need from `docs/review/kit/snippets/`. Use the real product copy. If a
    component is missing, add it to the kit (snippet + `kit-` styles) before using it. If a design
    decision is not in the brief or the current source, ask first.
@@ -204,8 +205,8 @@ config shells, rubric field rows (designs A/B/C), material-insert picker, three-
 shell, standard file viewers, icon chat actions and annotations. The live gallery is
 `/docs/review/kit/`.
 
-- Every proposal links `../../../src/assets/captured.css`, `../../../kit/kit.css` and
-  `../../../kit/kit.js` and copies its structure from `kit/snippets/`.
+- Every proposal links the captured stylesheet at `docs/review/src/assets/captured.css` and the kit's
+  `kit.css` and `kit.js` with relative paths, and copies its structure from `kit/snippets/`.
 - The kit only grows: if something is missing, add a snippet and its `kit-` styles, and add it to
   the gallery. Never fork the kit into a ticket.
 - The product chrome is the captured shipped CSS, not a reimplementation.

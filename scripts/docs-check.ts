@@ -110,12 +110,12 @@ const KNOWN_ATTEMPT_COUNTS = new Set<number>([
   SEED_COUNTS.full.scoredAttempts,
   SEED_COUNTS.full.awaitingAttempts,
   SEED_COUNTS.full.conversationScoredAttempts,
-  SEED_DEMO_BREAKDOWN.full.multipleChoiceScored,
-  SEED_DEMO_BREAKDOWN.full.businessScored,
-  SEED_DEMO_BREAKDOWN.full.itScored,
-  SEED_DEMO_BREAKDOWN.both.pilotConversationScored,
-  SEED_DEMO_BREAKDOWN.full.demoConversationScored,
-  SEED_DEMO_BREAKDOWN.full.demoConversationAwaiting,
+  SEED_DEMO_BREAKDOWN.multipleChoiceScored,
+  SEED_DEMO_BREAKDOWN.businessScored,
+  SEED_DEMO_BREAKDOWN.itScored,
+  SEED_DEMO_BREAKDOWN.pilotConversationScored,
+  SEED_DEMO_BREAKDOWN.demoConversationScored,
+  SEED_DEMO_BREAKDOWN.demoConversationAwaiting,
 ]);
 
 /** A line must be talking about the demo/seed catalogue before its counts are checked. */
@@ -126,32 +126,19 @@ const SEED_CONTEXT = /\b(?:seed|seeded|demo|catalogue|full|pilot)\b/i;
  * the canonical profile counts; the gate cannot tell pilot from full, but it can
  * tell a stale number from a real one.
  */
-const KNOWN_COUNT_RULES: Array<{ label: string; pattern: RegExp; values: ReadonlySet<number>; context: RegExp }> = [
-  {
-    label: "Questions",
-    pattern: /\b(\d{1,3})\s+Questions\b/g,
-    values: new Set([SEED_COUNTS.pilot.questions, SEED_COUNTS.full.questions]),
-    context: SEED_CONTEXT,
-  },
-  {
-    label: "Validation",
-    pattern: /\b(\d{1,3})\s+Validations?\b/g,
-    values: new Set([SEED_COUNTS.pilot.validations, SEED_COUNTS.full.validations]),
-    context: SEED_CONTEXT,
-  },
-  {
-    label: "Employees",
-    pattern: /\b(\d{1,3})\s+Employees\b/g,
-    values: new Set([SEED_COUNTS.pilot.employees, SEED_COUNTS.full.employees]),
-    context: SEED_CONTEXT,
-  },
-  {
-    label: "Functions",
-    pattern: /\b(\d{1,3})\s+Functions\b/g,
-    values: new Set([SEED_COUNTS.pilot.functions, SEED_COUNTS.full.functions]),
-    context: SEED_CONTEXT,
-  },
-];
+const KNOWN_COUNT_RULES = (
+  [
+    { label: "Questions", field: "questions", pattern: /\b(\d{1,3})\s+Questions\b/g },
+    { label: "Validation", field: "validations", pattern: /\b(\d{1,3})\s+Validations?\b/g },
+    { label: "Employees", field: "employees", pattern: /\b(\d{1,3})\s+Employees\b/g },
+    { label: "Functions", field: "functions", pattern: /\b(\d{1,3})\s+Functions\b/g },
+  ] as const
+).map(({ label, field, pattern }) => ({
+  label,
+  pattern,
+  values: new Set([SEED_COUNTS.pilot[field], SEED_COUNTS.full[field]]),
+  context: SEED_CONTEXT,
+}));
 
 /** Pages generated from validated sources; their copied text is not re-checked here. */
 const GENERATED_FILES = new Set(GENERATED_PAGES);
@@ -218,22 +205,28 @@ function checkLinks(file: string, lines: string[], mask: boolean[]): Violation[]
 }
 
 const REFERENCE_PATTERN =
-  /(?<![\w./~-])((?:src|scripts|tests|workers|questions|data|e2e|infra|docs)\/[A-Za-z0-9_./[\]@-]+\.(?:tsx|ts|jsx|js|mjs|cjs|json|py|yml|yaml|md|sql|css|toml))(?::(\d+)(?:-(\d+))?)?(?![A-Za-z0-9])/g;
+  /(?<![\w~-])((?:\.{1,2}\/)+)?((?:src|scripts|tests|workers|questions|data|e2e|infra|docs)\/[A-Za-z0-9_./[\]@-]+\.(?:tsx|ts|jsx|js|mjs|cjs|json|py|yml|yaml|md|sql|css|toml))(?::(\d+)(?:-(\d+))?)?(?![A-Za-z0-9])/g;
 
 function checkReferences(file: string, lines: string[], mask: boolean[]): Violation[] {
   const violations: Violation[] = [];
   for (const [index, line] of lines.entries()) {
     if (mask[index]) continue;
     for (const match of line.matchAll(REFERENCE_PATTERN)) {
-      const target = match[1];
+      const prefix = match[1] ?? "";
+      const target = match[2];
       if (target.includes("*") || target.includes("$")) continue;
-      const absolute = path.join(ROOT, target);
+      // A `./` or `../` reference resolves from the document that contains it (review
+      // asset paths do this); a bare path is repository-relative.
+      const absolute = prefix
+        ? path.resolve(path.dirname(path.join(ROOT, file)), prefix + target)
+        : path.join(ROOT, target);
+      const detailTarget = `${prefix}${target}`;
       if (!fs.existsSync(absolute)) {
-        violations.push({ rule: "ref-line", file, line: index + 1, detail: `code reference missing: ${target}` });
+        violations.push({ rule: "ref-line", file, line: index + 1, detail: `code reference missing: ${detailTarget}` });
         continue;
       }
-      const start = match[2] ? Number(match[2]) : undefined;
-      const end = match[3] ? Number(match[3]) : undefined;
+      const start = match[3] ? Number(match[3]) : undefined;
+      const end = match[4] ? Number(match[4]) : undefined;
       if (start === undefined) continue;
       const targetLineCount = fs.readFileSync(absolute, "utf8").split("\n").length;
       if (start < 1 || start > targetLineCount || (end !== undefined && (end < start || end > targetLineCount))) {
@@ -241,7 +234,7 @@ function checkReferences(file: string, lines: string[], mask: boolean[]): Violat
           rule: "ref-line",
           file,
           line: index + 1,
-          detail: `code reference out of range: ${target}:${start}${end === undefined ? "" : `-${end}`} (file has ${targetLineCount} lines)`,
+          detail: `code reference out of range: ${detailTarget}:${start}${end === undefined ? "" : `-${end}`} (file has ${targetLineCount} lines)`,
         });
       }
     }

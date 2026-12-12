@@ -7,10 +7,15 @@
  */
 import { createServer } from "node:http";
 import { createReadStream, existsSync, statSync } from "node:fs";
-import { basename, extname, join, normalize, resolve } from "node:path";
+import { basename, extname, join, normalize, resolve, sep } from "node:path";
 import { buildTickets, createTicket, setTicketStatus, updateTicket } from "./build-tickets.mjs";
 
 const ROOT = resolve(process.cwd());
+
+/** True when `candidate` is inside `root` (not merely a sibling sharing the prefix). */
+function within(root, candidate) {
+  return candidate === root || candidate.startsWith(root + sep);
+}
 // Optional checkout of the repo-archive branch: when set, archived legacy paths
 // (round-1, flow, archived tickets) are served from it instead of 404ing.
 const ARCHIVE_ROOT = process.env.REVIEW_ARCHIVE_DIR ? resolve(process.env.REVIEW_ARCHIVE_DIR) : null;
@@ -126,7 +131,7 @@ const server = createServer(async (request, response) => {
     const roots = ARCHIVE_ROOT ? [ROOT, ARCHIVE_ROOT] : [ROOT];
     const filePath = roots
       .map((root) => normalize(join(root, pathname)))
-      .find((candidate) => (candidate.startsWith(ROOT) || (ARCHIVE_ROOT && candidate.startsWith(ARCHIVE_ROOT))) && existsSync(candidate));
+      .find((candidate) => roots.some((root) => within(root, candidate)) && existsSync(candidate));
     // A directory without its trailing slash must redirect before the browser
     // resolves relative review links against the wrong parent. The Location is
     // deliberately relative so it survives the code-server path proxy prefix.

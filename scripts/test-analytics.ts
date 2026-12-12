@@ -41,10 +41,10 @@ suite("analytics", async () => {
 const SEEDED_SCORED_ATTEMPTS = SEED_COUNTS.full.scoredAttempts;
 const SEEDED_AWAITING_ATTEMPTS = SEED_COUNTS.full.awaitingAttempts;
 const SEEDED_TOTAL_ATTEMPTS = SEED_COUNTS.full.attempts;
-const SEEDED_CONVERSATION_SCORED = SEED_DEMO_BREAKDOWN.full.demoConversationScored;
+const SEEDED_CONVERSATION_SCORED = SEED_DEMO_BREAKDOWN.demoConversationScored;
 const SEEDED_CONVERSATION_TOTAL = SEEDED_CONVERSATION_SCORED + SEEDED_AWAITING_ATTEMPTS;
-const SEEDED_BUSINESS_SCORED_ATTEMPTS = SEED_DEMO_BREAKDOWN.full.businessScored;
-const SEEDED_IT_SCORED_ATTEMPTS = SEED_DEMO_BREAKDOWN.full.itScored;
+const SEEDED_BUSINESS_SCORED_ATTEMPTS = SEED_DEMO_BREAKDOWN.businessScored;
+const SEEDED_IT_SCORED_ATTEMPTS = SEED_DEMO_BREAKDOWN.itScored;
 
 
 /** Scripted clock; the engine never sleeps. */
@@ -122,7 +122,7 @@ async function main(): Promise<void> {
   );
   equal(
     pilotConversationFinals.length,
-    SEED_DEMO_BREAKDOWN.both.pilotConversationScored,
+    SEED_DEMO_BREAKDOWN.pilotConversationScored,
     "the pilot Conversation carries its five scored demo Attempts",
   );
   equal(
@@ -132,7 +132,7 @@ async function main(): Promise<void> {
   );
   equal(
     pilotDashboard.questionUsage.find((row) => row.questionKey === pilotConversationQuestion.key)?.scoredAttempts,
-    SEED_DEMO_BREAKDOWN.both.pilotConversationScored,
+    SEED_DEMO_BREAKDOWN.pilotConversationScored,
     "the pilot Conversation Question reports its five scored Attempts",
   );
 
