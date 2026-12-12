@@ -44,6 +44,17 @@ accepted with this confirmation. The
 [assessment-owned-scoring spec](../../../specs/assessment-owned-scoring-and-attempt-policy.md) stays
 draft and lands with T-R1-242.
 
+## Implementation status (2026-12-12)
+
+- **#318 workbench shell — implemented** on branch `ui/question-config-workbench` (commit
+  `a3db030`), pending merge. Three-column Index | section | Validation shell, compact head, Save /
+  Save & validate in the Validation rail, Configuration plate, section-level navigation; typecheck,
+  lint, fast suite, production build and the config e2e pass.
+- Remaining implementation issues (#319–#327, plus the reused #274/#270/#266) are open on the tracker
+  with native blocking edges. **#319** (file actions) is next; **#325** stays blocked by T-R1-242,
+  which the issuer chose to confirm and implement before the Question config can drop the Function,
+  weights and Attempt policy surfaces.
+
 ## Round 9 — choices locked (2026-12-12, issuer review)
 
 The issuer chose **option A for both** remaining variant groups, and asked for the ticket to be
