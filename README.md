@@ -15,6 +15,8 @@ history stays recoverable without paying for it on every clone of `main`. Do not
 | `docs/review/README-round-1.md` | The old review README, including the retired round-loop, flow wiring and round-index sections |
 | `docs/review/` (rest) | A frozen snapshot of the live review surfaces at archive time, so the archived pages resolve their relative assets |
 | `scripts/review/capture.mjs`, `import-round1.mjs`, `sync-css.mjs` | The legacy tooling that produced the round-1 artefacts and its CSS mirror |
+| `docs/research/pwc-hk-shots/` | The third-party PwC-HK reference screenshots, except two provenance shots kept on `main` |
+| `docs/screenshots/` | The hand-captured product screenshots, except two provenance shots kept on `main`; no script ever produced this set |
 
 ## Serving it
 
