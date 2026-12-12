@@ -1,5 +1,7 @@
 # Testing and quality gates
 
+**Authoritative for:** how to run each suite and what each gate proves. Gate membership, the suites serving each gate and the CI jobs they run in are generated in [STATUS.md](../STATUS.md); the canonical demo seed counts are generated there too. Start at the [documentation map](README.md).
+
 This repository runs the Session Engine; the legacy single-turn path is deleted and a build guard keeps it deleted. Gate membership, the suites serving each gate and the CI jobs they run in are generated in [STATUS.md](../STATUS.md); this page records what each gate proves and how to run it. The delivery plan the gates came from is archived as [history](./history/implementation-plan.md).
 
 ## Gates and current status

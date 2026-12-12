@@ -1,5 +1,7 @@
 # Deployment and operations (pilot)
 
+**Authoritative for:** running and operating the pilot — configuration, migrations, worker scaling, shutdown and rollback. For test procedure see [testing.md](testing.md); for local setup commands see the root [README](../README.md); current status is generated in [STATUS.md](../STATUS.md).
+
 The pilot runs as **one image, two long-lived processes** — `web` (Next.js, via
 `scripts/web.ts`) and `worker` (pg-boss jobs, via `scripts/worker.ts`) — against
 Postgres. It is deliberately not serverless: SSE and background judging need

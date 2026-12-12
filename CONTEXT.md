@@ -2,6 +2,8 @@
 
 An enterprise platform for assessing employees' AI prompting fluency across business functions. Administrators author and monitor Questions; employees answer them in Sessions that are single-turn or multi-turn.
 
+**Authoritative for:** the domain vocabulary used across the product, code and docs. For product intent see [PRODUCT.md](PRODUCT.md), for the visual system [DESIGN.md](DESIGN.md), for decisions the generated [ADR index](docs/adr/README.md), and for current status, gates and seed counts the generated [STATUS.md](STATUS.md). Start at the [documentation map](docs/README.md).
+
 ## Language
 
 ### Organization and people

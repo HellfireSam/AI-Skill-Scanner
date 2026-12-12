@@ -1,5 +1,7 @@
 # Developer material contract (seed source and Judging Pipeline)
 
+**Authoritative for:** the seed-source and judging contract between the repository `questions/` material and the runtime database configuration. The vocabulary is [CONTEXT.md](../CONTEXT.md) and the architecture is [architecture-session-engine.md](./architecture-session-engine.md); start at the [documentation map](README.md).
+
 **The database is the source of truth for configuration.** Since ADR-0026 the operator workbench authors the Harness Profile, Materials, Test Cases/Reference Answers and Reference Conversation, and every save is an immutable configuration version with an actor that the runtime resolves. The repository `questions/<key>/` files are the **seed-migration source** for the demo and the optional custom judging seam; they are not read at runtime for configuration. What remains genuinely developer-owned code is the shared generic judging engine and the optional per-Question `judge.py`, plus the scoring constants — none of it is entered through a web form.
 
 Vocabulary: [CONTEXT.md](../CONTEXT.md). Design: [architecture-session-engine.md](./architecture-session-engine.md), ADR-0012 (async judging), ADR-0013 (superseded by ADR-0024/ADR-0026), ADR-0029 (document extraction) and ADR-0030 (Provider/Model catalog).

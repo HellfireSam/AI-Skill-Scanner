@@ -44,8 +44,11 @@ Every non-e2e suite is a scenario under one harness with one runner and one regi
 
 ## Where truth lives
 
+The [documentation map](docs/README.md) names the four live document classes (Run, Vocabulary, Decisions, Contracts) and the authoritative document for each fact. The short version:
+
 | Topic | Authoritative |
 |---|---|
+| Documentation map | [docs/README.md](docs/README.md) |
 | Current status, gates, seed counts, decisions | [STATUS.md](STATUS.md) (generated) |
 | Decisions | the generated [ADR index](docs/adr/README.md) — every record with its own status |
 | Vocabulary | [CONTEXT.md](CONTEXT.md) |

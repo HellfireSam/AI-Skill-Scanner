@@ -126,6 +126,8 @@ components:
 
 # AI Skill Scanner — design record
 
+**Authoritative for:** the built visual world — tokens, surfaces, typography, component patterns and the state vocabulary. Product intent is [PRODUCT.md](PRODUCT.md), domain vocabulary is [CONTEXT.md](CONTEXT.md), decisions are indexed in the generated [ADR index](docs/adr/README.md), and current status is generated in [STATUS.md](STATUS.md). Start at the [documentation map](docs/README.md).
+
 **Status:** the built world, refreshed for the 2026 UI-refresh review set (spec #63 Waves 1–2, the
 #114/#124 direction, the #131 Impeccable pass, then tickets #173–#184). This document describes what
 ships in `src/app/globals.css`, `tailwind.config.ts` and `src/components/ui.tsx`; where prose and code

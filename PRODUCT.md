@@ -2,6 +2,8 @@
 
 <!-- impeccable:product-schema 1 -->
 
+**Authoritative for:** what the product promises — audience, commitments, evidence and limits. The vocabulary is [CONTEXT.md](CONTEXT.md), the visual system is [DESIGN.md](DESIGN.md), the architecture is [docs/architecture-session-engine.md](docs/architecture-session-engine.md), decisions are indexed in the generated [ADR index](docs/adr/README.md), and current status, gates and seed counts are generated in [STATUS.md](STATUS.md). Start at the [documentation map](docs/README.md).
+
 ## Platform
 
 web

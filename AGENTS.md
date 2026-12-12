@@ -1,18 +1,20 @@
 # Agent notes
 
+Start with the [documentation map](docs/README.md) — it says which document is authoritative for what.
+
 ## Agent skills
 
 ### Issue tracker
 
-Issues for this repo live in GitHub Issues (`HellfireSam/AI-Skill-Scanner`), managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues for this repo live in GitHub Issues (`HellfireSam/AI-Skill-Scanner`), managed with the `gh` CLI. See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
 
 ### Triage labels
 
-Five canonical triage labels, default strings: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+Five canonical triage labels, default strings: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
 
 ### Domain docs
 
-Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See [docs/agents/domain.md](docs/agents/domain.md).
 
 ### Wireframe Reworker (design review)
 
