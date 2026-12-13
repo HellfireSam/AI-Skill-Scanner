@@ -26,7 +26,7 @@
 import { useId, useRef } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { InfoIcon } from "@/components/icons";
-import { TemplateVariableChips } from "@/components/config/TemplateVariableChips";
+import { TemplateVariablePicker } from "@/components/config/TemplateVariablePicker";
 import { conversationTemplateContract, conversationTemplateError } from "@/lib/conversation-template";
 import { captureCaret, insertTemplateVariableIntoTextarea } from "@/components/config/template-caret";
 import type { CriteriaTemplateAssist } from "@/components/config/scoring/types";
@@ -164,7 +164,7 @@ export function RubricFieldEditor({
         <div className="field">
           <label className="label">Question-specific guidance</label>
           {criteriaTemplate === undefined ? null : (
-            <TemplateVariableChips
+            <TemplateVariablePicker
               names={criteriaTemplate.chips}
               values={criteriaTemplate.values}
               onInsert={insertGuidanceIdentifier}
@@ -207,7 +207,7 @@ export function RubricFieldEditor({
       <div className="field">
         <label className="label">{SCORING_COPY.editor.criteriaLabel}</label>
         {criteriaTemplate === undefined ? null : (
-          <TemplateVariableChips
+          <TemplateVariablePicker
             names={criteriaTemplate.chips}
             values={criteriaTemplate.values}
             onInsert={insertCriteriaIdentifier}

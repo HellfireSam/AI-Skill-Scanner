@@ -12,7 +12,7 @@
 
 import { SectionHeading, Stamp } from "@/components/ui";
 import { CONFIG_COPY } from "@/components/config/config-copy";
-import { TemplateVariableChips } from "@/components/config/TemplateVariableChips";
+import { TemplateVariablePicker } from "@/components/config/TemplateVariablePicker";
 import {
   positiveWholeInput,
   type ConfigurationDraft,
@@ -108,7 +108,7 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
                 Leave empty to send no system prompt: the agent runs with its default behaviour. When filled, the
                 identifiers below resolve before the agent sees it and the Question&apos;s guardrails still apply.
               </p>
-              <TemplateVariableChips
+              <TemplateVariablePicker
                 names={draft.templateChips}
                 values={draft.templateValues}
                 onInsert={draft.insertTemplateVariableAtCaret}

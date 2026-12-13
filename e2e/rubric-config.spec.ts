@@ -277,3 +277,56 @@ test("Multiple choice answer options and Rationale (#326)", async ({ page }) => 
   await expect(page.getByText("Rationale", { exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(rationale)).toBeVisible();
 });
+
+test("Insert picker: one shared picker, caret insertion and hover preview (#274)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+
+  await test.step("the system-prompt field opens the shared picker and inserts at the caret", async () => {
+    await page.goto("/admin/questions/finance-vendor-invoice-audit/config");
+    await page.getByRole("tab", { name: "Agent configuration", exact: true }).click();
+    const trigger = page.getByRole("button", { name: "Insert a template identifier into the system prompt" });
+    await trigger.click();
+    const panel = page.locator(".insert-picker-panel");
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText("Question variables", { exact: true })).toBeVisible();
+    // The Single prompt has no shared Material, so the picker says so.
+    await expect(panel.getByText(/No Material is shared with the agent/)).toBeVisible();
+
+    // Hovering a row previews exactly what it would insert.
+    await panel.getByRole("button", { name: /Problem statement/ }).hover();
+    await expect(panel.getByText("{{problemStatement}}", { exact: true })).toBeVisible();
+
+    // Escape closes and returns focus to the trigger.
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    // Selecting a row inserts the snippet into the system prompt.
+    const prompt = page.locator("#agent-system-prompt");
+    await prompt.fill("You are a vendor-audit assistant.");
+    await prompt.focus();
+    await page.keyboard.press("End");
+    await trigger.click();
+    await panel.getByRole("button", { name: /Problem statement/ }).click();
+    await expect(prompt).toHaveValue(/You are a vendor-audit assistant\.\{\{problemStatement\}\}/);
+  });
+
+  await test.step("the Assessment-criteria editor reuses the same picker", async () => {
+    await page.goto("/admin/questions/operations-fix-prioritisation-evidence/config");
+    await page.getByRole("tab", { name: "Rubric fields", exact: true }).click();
+    await page.locator("#rubric").getByRole("tab", { name: /^Deliverable/ }).click();
+    await page.getByRole("button", { name: /^Edit / }).first().click();
+    const criteriaTrigger = page.getByRole("button", {
+      name: /Insert a template identifier into .* assessment criteria/,
+    });
+    await criteriaTrigger.click();
+    const panel = page.locator(".insert-picker-panel").last();
+    await expect(panel).toBeVisible();
+    await expect(panel.locator(".insert-picker-group", { hasText: /^Materials$/ })).toBeVisible();
+    await panel.getByRole("button", { name: /customer feedback export/i }).click();
+    await expect(page.getByRole("textbox", { name: /assessment criteria$/ }).first()).toHaveValue(
+      /\{\{Q2 2027 customer feedback export\}\}/,
+    );
+  });
+});
