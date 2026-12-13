@@ -1586,6 +1586,16 @@
   .rubric-editor-card .textarea {
     font-size: var(--text-table-row);
   }
+  /* The locked rubric anatomy (#320): a small-caps Criteria / Question-specific
+     guidance label over the platform-owned wording and the authored guidance. */
+  .rubric-locked-label {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
   .rubric-empty {
     border: 1px dashed var(--line-strong);
     background: var(--grey-50);

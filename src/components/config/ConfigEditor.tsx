@@ -32,7 +32,6 @@ import { QuestionSection } from "@/components/config/QuestionTab";
 import { ReferenceSection } from "@/components/config/ReferenceTab";
 import { ScoringSection } from "@/components/config/ScoringTabPanel";
 import { useConfigurationDraft, type DraftMessage } from "@/components/config/useConfigurationDraft";
-import type { EditableField } from "@/components/config/scoring/types";
 import type { ConfigurationWorkbench } from "@/lib/configuration-service";
 
 /** The Index navigation seam the Validation replay log shares (#183, #318). */
@@ -80,8 +79,6 @@ interface Props {
   approvedModels: string[];
   /** Recorded Attempt count, so the archive / delete dialog can warn. */
   attempts: number;
-  /** The one global 4D rubric-field library, for the Scoring default library (#188). */
-  libraryFields: EditableField[];
   /** The Validation rail, rendered in the sticky third column. */
   children?: ReactNode;
 }
@@ -91,14 +88,7 @@ interface SectionRequest {
   plateId?: string;
 }
 
-export function ConfigEditor({
-  workbench,
-  functions,
-  approvedModels,
-  attempts,
-  libraryFields,
-  children,
-}: Props) {
+export function ConfigEditor({ workbench, functions, approvedModels, attempts, children }: Props) {
   const question = workbench.question;
   const sections = configSectionsFor(question.type);
   const draft = useConfigurationDraft({ workbench, approvedModels });
@@ -152,7 +142,7 @@ export function ConfigEditor({
       return <QuestionSection draft={draft} functions={functions} section={activeSection} />;
     }
     if (activeSection === "scoring-dimensions" || activeSection === "rubric-fields" || activeSection === "answer-options") {
-      return <ScoringSection draft={draft} libraryFields={libraryFields} section={activeSection} />;
+      return <ScoringSection draft={draft} section={activeSection} />;
     }
     if (activeSection === "agent-configuration" || activeSection === "limits") {
       return <AgentSection draft={draft} approvedModels={approvedModels} section={activeSection} />;

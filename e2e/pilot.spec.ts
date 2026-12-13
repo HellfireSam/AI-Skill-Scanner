@@ -330,10 +330,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       ).toBeVisible();
       await expect(questionMaterials.getByText(/ordered, disclosed items/)).toHaveCount(0);
       await expect(questionMaterials.getByText(/^\d+ items?$/)).toBeVisible();
-      await expect(questionMaterials.getByRole("button", { name: "Add text material" })).toBeVisible();
-      await expect(questionMaterials.getByText("Upload file or image")).toBeVisible();
+      await expect(questionMaterials.getByRole("button", { name: "Add file" })).toBeVisible();
+      await expect(questionMaterials.getByText("Upload file", { exact: true })).toBeVisible();
       await expect(questionMaterials.getByText("Shown to examinee", { exact: true }).first()).toBeVisible();
-      await expect(questionMaterials.getByText("Shared with agent", { exact: true }).first()).toBeVisible();
+      await expect(questionMaterials.getByText("Shared with the agent", { exact: true }).first()).toBeVisible();
       await expect(questionMaterials.getByText(/Downloadable/)).toHaveCount(0);
       // #183: the fourth tab is renamed Reference conversation; the Validation rail
       // keeps its name. The Goal token usage left the Agent Limits for Token

@@ -24,7 +24,6 @@ import {
   taskRelevanceScopeError,
 } from "@/lib/question-config";
 import { resolveTokenGoals, tokenGoalViolationOf } from "@/lib/session-limits";
-import { mergeLibraryFields } from "@/lib/scoring-editor";
 import { normaliseFieldTarget } from "@/lib/rubric-display";
 import { DEFAULT_FIELD_KIND_BY_DIMENSION, defaultFieldTarget } from "@/lib/scoring-rules";
 import { triggerValidation } from "@/lib/validation-trigger";
@@ -174,8 +173,8 @@ export interface ConfigurationDraft {
   fields: EditableField[];
   updateField: (index: number, patch: Partial<EditableField>) => void;
   removeField: (index: number) => void;
+  moveField: (from: number, to: number) => void;
   addField: (dimension: FieldDimension) => void;
-  addLibraryFields: (incoming: EditableField[]) => void;
   options: EditableOption[];
   updateOption: (index: number, patch: Partial<EditableOption>) => void;
   addOption: () => void;
@@ -372,10 +371,6 @@ export function useConfigurationDraft({
     });
   };
 
-  const addLibraryFields = (incoming: EditableField[]) => {
-    setFields((current) => mergeLibraryFields(current, incoming).fields);
-  };
-
   const updateField = (index: number, patch: Partial<EditableField>) => {
     setFields((current) =>
       current.map((field, fieldIndex) => {
@@ -406,6 +401,17 @@ export function useConfigurationDraft({
 
   const removeField = (index: number) => {
     setFields((current) => current.filter((_, fieldIndex) => fieldIndex !== index));
+  };
+
+  /** Reorder one authored field to another position (Deliverable drag, #320). */
+  const moveField = (from: number, to: number) => {
+    setFields((current) => {
+      if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return current;
+      const next = [...current];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
   };
 
   const updateOption = (index: number, patch: Partial<EditableOption>) => {
@@ -823,8 +829,8 @@ export function useConfigurationDraft({
     fields,
     updateField,
     removeField,
+    moveField,
     addField,
-    addLibraryFields,
     options,
     updateOption,
     addOption,

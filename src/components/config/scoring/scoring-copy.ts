@@ -32,7 +32,6 @@ export const SCORING_COPY = {
     title: "Rubric fields",
     subtitle: "Each field is a rule the AI assessor applies to the conversation or the final output",
     addField: "Add field",
-    browseDefaults: (count: number) => withCount("Browse defaults", count),
     /** The rule block's metadata labels and target note (#213). */
     ruleLabel: "Scoring rule",
     weightLabel: "Weight",

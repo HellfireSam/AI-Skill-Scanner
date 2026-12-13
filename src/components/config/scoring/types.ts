@@ -59,13 +59,11 @@ export interface RubricSectionProps extends TokenEfficiencyProps {
   fields: EditableField[];
   updateField: (index: number, patch: Partial<EditableField>) => void;
   removeField: (index: number) => void;
+  /** Reorder one authored field to another position (Deliverable drag, #320). */
+  moveField: (from: number, to: number) => void;
   addField: (dimension: FieldDimension) => void;
-  /** The documented default instrument fields for this Question Type. */
-  libraryFields: EditableField[];
   /** The Material-title identifier assist for Assessment criteria (#216). */
   criteriaTemplate?: CriteriaTemplateAssist;
-  /** Appends the selected documented fields as independent custom copies. */
-  onAddLibraryFields: (fields: EditableField[]) => void;
 }
 
 export interface AnswerOptionsSectionProps {

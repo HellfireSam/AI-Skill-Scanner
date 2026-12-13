@@ -1062,10 +1062,9 @@ equal(
   "the Rubric fields plate carries its approved subtitle",
 );
 equal(SCORING_COPY.rubric.addField, "Add field", "the section head offers Add field");
-equal(
-  SCORING_COPY.rubric.browseDefaults(15),
-  "Browse defaults (15)",
-  "Browse defaults shows the global 4D library's 15-field total on every Question Type (#188)",
+assert(
+  !("browseDefaults" in SCORING_COPY.rubric),
+  "Browse defaults is retired from the rubric view (#320)",
 );
 equal(SCORING_COPY.rubric.ruleLabel, "Scoring rule", "a rule block labels its scoring rule (#213)");
 equal(SCORING_COPY.rubric.weightLabel, "Weight", "a rule block labels its weight (#213)");

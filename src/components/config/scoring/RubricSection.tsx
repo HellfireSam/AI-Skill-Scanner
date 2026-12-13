@@ -25,11 +25,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CloseIcon, EditIcon, PlusIcon } from "@/components/icons";
 import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
 import { type FieldDimension, type QuestionType } from "@/lib/types";
-import { JUDGED_DIMENSIONS, customFieldFromLibrary } from "@/lib/scoring-editor";
+import { JUDGED_DIMENSIONS } from "@/lib/scoring-editor";
 import { SCORING_RULES } from "@/lib/scoring-rules";
 import { SCORING_TYPE_LABELS } from "@/lib/rubric-display";
 import { RubricFieldEditor } from "@/components/config/RubricFieldEditor";
-import { InstrumentLibrary } from "./InstrumentLibrary";
 import { TokenEfficiencyPanel } from "./TokenEfficiencyPanel";
 import { fieldDimensionLabel, rubricGroupLabel } from "./labels";
 import { SCORING_COPY } from "./scoring-copy";
@@ -83,9 +82,8 @@ export function RubricSection({
   fields,
   updateField,
   removeField,
+  moveField,
   addField,
-  libraryFields,
-  onAddLibraryFields,
   criteriaTemplate,
   goalTokens,
   sessionTokenLimit,
@@ -93,8 +91,7 @@ export function RubricSection({
 }: RubricSectionProps) {
   const [activeDimension, setActiveDimension] = useState<FieldDimension | null>("output");
   const [expanded, setExpanded] = useState<number[]>([]);
-  const [libraryOpen, setLibraryOpen] = useState(false);
-  const libraryTriggerRef = useRef<HTMLButtonElement>(null);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
 
   const toggleExpanded = (index: number) => {
     setExpanded((current) =>
@@ -108,19 +105,9 @@ export function RubricSection({
     setExpanded((current) => [...current, index]);
   };
 
-  /** One `+` on a default appends an independent keyless custom copy. */
-  const addFromLibrary = (field: (typeof libraryFields)[number]) => {
-    onAddLibraryFields([customFieldFromLibrary(field)]);
-  };
-
   const remove = (index: number) => {
     removeField(index);
     setExpanded((current) => current.filter((item) => item !== index).map((item) => (item > index ? item - 1 : item)));
-  };
-
-  const closeLibrary = () => {
-    setLibraryOpen(false);
-    requestAnimationFrame(() => libraryTriggerRef.current?.focus());
   };
 
   const rowsFor = (dimension: FieldDimension) =>
@@ -147,27 +134,51 @@ export function RubricSection({
             <div
               key={`${field.key ?? "new"}-${index}`}
               className={rowIndex === 0 ? undefined : "border-t border-rule"}
+              draggable={!locked}
+              onDragStart={() => {
+                if (!locked) setDraggedIndex(index);
+              }}
+              onDragOver={(event) => {
+                if (!locked) event.preventDefault();
+              }}
+              onDrop={() => {
+                if (!locked && draggedIndex !== null && rows.some((row) => row.index === draggedIndex)) {
+                  moveField(draggedIndex, index);
+                }
+                setDraggedIndex(null);
+              }}
             >
               <div className="px-3.5 pb-3.5 pt-3.5">
                 <div className="flex items-start gap-3">
+                  {locked ? null : (
+                    <span
+                      className="mt-0.5 cursor-grab select-none text-faint"
+                      title="Drag to reorder"
+                      aria-hidden="true"
+                    >
+                      ⋮⋮
+                    </span>
+                  )}
                   {/* The title line (#213): Title on the left, the rule's metadata
                       on the right. The two wrap together at narrow widths while
                       the actions stay pinned to the block's top-right corner. */}
                   <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <h3 className="row-title min-w-0 break-words">{rowTitle}</h3>
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <RuleMeta
-                        label={SCORING_COPY.rubric.ruleLabel}
-                        value={SCORING_TYPE_LABELS[field.kind]}
-                        {...(rule.authorsTarget
-                          ? { suffix: SCORING_COPY.rubric.targetValue(field.target) }
-                          : {})}
-                      />
-                      <RuleMeta
-                        label={SCORING_COPY.rubric.weightLabel}
-                        value={<span className="num">{field.weight}</span>}
-                      />
-                    </div>
+                    {locked ? null : (
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <RuleMeta
+                          label={SCORING_COPY.rubric.ruleLabel}
+                          value={SCORING_TYPE_LABELS[field.kind]}
+                          {...(rule.authorsTarget
+                            ? { suffix: SCORING_COPY.rubric.targetValue(field.target) }
+                            : {})}
+                        />
+                        <RuleMeta
+                          label={SCORING_COPY.rubric.weightLabel}
+                          value={<span className="num">{field.weight}</span>}
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="rubric-actions-group flex-none">
                     <button
@@ -193,19 +204,27 @@ export function RubricSection({
                     )}
                   </div>
                 </div>
-                {field.description.trim() !== "" ? (
-                  <p className="hint mt-1 whitespace-pre-line break-words">{field.description}</p>
-                ) : null}
                 {locked ? (
-                  (field.guidance ?? "").trim() !== "" ? (
-                    <p className="hint mt-1 whitespace-pre-line break-words">
-                      <span className="faint">Question-specific guidance:</span> {field.guidance}
-                    </p>
-                  ) : (
-                    <p className="hint mt-1 faint">
-                      No question-specific guidance — the assessor sees only this description and the conversation.
-                    </p>
-                  )
+                  <>
+                    <div className="mt-2">
+                      <span className="rubric-locked-label">Criteria</span>
+                      {field.description.trim() === "" ? null : (
+                        <p className="hint mt-1 whitespace-pre-line break-words">{field.description}</p>
+                      )}
+                    </div>
+                    <div className="mt-2 border-t border-rule pt-2">
+                      <span className="rubric-locked-label">Question-specific guidance</span>
+                      {(field.guidance ?? "").trim() !== "" ? (
+                        <p className="hint mt-1 whitespace-pre-line break-words">{field.guidance}</p>
+                      ) : (
+                        <p className="hint mt-1 faint">
+                          No question-specific guidance — the assessor sees only this description and the conversation.
+                        </p>
+                      )}
+                    </div>
+                  </>
+                ) : field.description.trim() !== "" ? (
+                  <p className="hint mt-1 whitespace-pre-line break-words">{field.description}</p>
                 ) : null}
               </div>
               {isOpen ? (
@@ -264,18 +283,7 @@ export function RubricSection({
   return (
     <section className="plate scroll-mt-20" id="rubric">
       <ScoringSectionHead title={SCORING_COPY.rubric.title} subtitle={SCORING_COPY.rubric.subtitle}>
-        {type !== "conversation" && libraryFields.length > 0 ? (
-          <button
-            ref={libraryTriggerRef}
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setLibraryOpen(true)}
-          >
-            {SCORING_COPY.rubric.browseDefaults(libraryFields.length)}
-          </button>
-        ) : null}
-        {/* Icon-only + (#198) to the right of Browse defaults; still offered when
-            the Question has no default catalogue. */}
+        {/* Icon-only + (#198): Browse defaults is retired from this view (#320). */}
         {activeDimension !== null && !(type === "conversation" && activeDimension === "prompt") ? (
           <button
             type="button"
@@ -297,10 +305,6 @@ export function RubricSection({
           panelClassName="pt-4"
         />
       </div>
-
-      {libraryOpen ? (
-        <InstrumentLibrary fields={libraryFields} onClose={closeLibrary} onAdd={addFromLibrary} />
-      ) : null}
     </section>
   );
 }

@@ -4,7 +4,6 @@ import { countAttempts, listFunctions } from "@/lib/repository";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled, approvedAgentModels } from "@/lib/operator-console";
 import { buildConfigurationWorkbench } from "@/lib/configuration-service";
-import { fourDLibraryFields } from "@/lib/conversation-instrument";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { configLedeFor } from "@/lib/question-config";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
@@ -41,13 +40,6 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const structuralOk = question.type === "multiple_choice" ? false : readiness.hasMaterial;
   const structuralReason = structuralOk ? "" : readiness.reason;
   const workbenchRevision = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
-  // The Scoring default library is one global list of fields adapted from
-  // Anthropic's 4D AI Fluency Framework behavioural indicators (#188): every
-  // rubric-authoring Question Type offers the same list, and no per-Question
-  // authored revision or case-specific field enters it (#165). Multiple Choice
-  // has no rubric, so it must not depend on the developer-material catalogue
-  // being readable.
-  const libraryFields = question.type === "multiple_choice" ? [] : fourDLibraryFields();
   // Export config (#208/#319): the page-head icon downloads the saved version. The
   // disabled state names the same reason the seam would refuse.
   const configurationVersion = question.configurationVersion;
@@ -127,16 +119,6 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
         functions={functions.map((fn) => ({ id: fn.id, slug: fn.slug, name: fn.name }))}
         approvedModels={approvedAgentModels()}
         attempts={attempts}
-        libraryFields={libraryFields.map((field) => ({
-          key: field.key,
-          label: field.label,
-          description: field.description,
-          kind: field.kind,
-          target: field.target,
-          weight: field.weight,
-          dimension: field.dimension,
-          sourceRef: field.sourceRef ?? "",
-        }))}
       >
         <ValidatePanel
           questionKey={question.key}
