@@ -160,6 +160,9 @@ export function scoringAttemptInsertValues(args: {
   return {
     organizationId: session.organizationId,
     questionId: question.id,
+    // The Attempt inherits the Assessment context the Session was delivered under (#334).
+    assessmentId: session.assessmentId ?? null,
+    assessmentVersionId: session.assessmentVersionId ?? null,
     employeeId: session.employeeId,
     sessionId: session.id,
     status: "scoring",
@@ -203,6 +206,9 @@ export function attemptInsertValues(args: {
   return {
     organizationId: session.organizationId,
     questionId: question.id,
+    // The Attempt inherits the Assessment context the Session was delivered under (#334).
+    assessmentId: session.assessmentId ?? null,
+    assessmentVersionId: session.assessmentVersionId ?? null,
     employeeId: session.employeeId,
     sessionId: session.id,
     status: "scored",
@@ -249,6 +255,9 @@ export function unscoredAttemptInsertValues(args: {
   return {
     organizationId: session.organizationId,
     questionId: question.id,
+    // The Attempt inherits the Assessment context the Session was delivered under (#334).
+    assessmentId: session.assessmentId ?? null,
+    assessmentVersionId: session.assessmentVersionId ?? null,
     employeeId: session.employeeId,
     sessionId: session.id,
     status: "unscored",
@@ -299,6 +308,9 @@ export function scoringConversationAttemptInsertValues(args: {
   return {
     organizationId: session.organizationId,
     questionId: question.id,
+    // The Attempt inherits the Assessment context the Session was delivered under (#334).
+    assessmentId: session.assessmentId ?? null,
+    assessmentVersionId: session.assessmentVersionId ?? null,
     employeeId: session.employeeId,
     sessionId: session.id,
     status: "scoring",

@@ -9,6 +9,8 @@ interface StartSessionBody {
   questionKey?: unknown;
   origin?: unknown;
   employeeId?: unknown;
+  /** The published Assessment to deliver the Session under (#334). */
+  assessmentId?: unknown;
 }
 
 /**
@@ -34,6 +36,15 @@ export async function POST(request: Request): Promise<NextResponse> {
     // The Employee is always the signed-in identity; never caller-supplied.
     return invalidInputResponse("employeeId is derived from the signed-in session.");
   }
+  if (
+    body.assessmentId !== undefined &&
+    (typeof body.assessmentId !== "number" || !Number.isInteger(body.assessmentId) || body.assessmentId < 1)
+  ) {
+    return invalidInputResponse("assessmentId must be a positive integer when supplied.");
+  }
+  if (body.assessmentId !== undefined && identity.role === "admin") {
+    return forbiddenResponse("Admins start Preview Sessions, which are not Assessment deliveries.");
+  }
 
   let origin: "examinee" | "preview";
   if (identity.role === "admin") {
@@ -56,6 +67,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       questionKey: body.questionKey.trim(),
       origin,
       employeeId: identity.role === "employee" ? identity.employeeId : null,
+      assessmentId: typeof body.assessmentId === "number" ? body.assessmentId : null,
       actor: identity.role === "admin" ? "admin" : "employee",
     });
     return NextResponse.json({ ok: true, session }, { status: 201 });

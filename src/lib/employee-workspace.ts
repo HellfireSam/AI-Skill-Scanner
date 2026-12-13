@@ -158,7 +158,10 @@ export async function buildEmployeeWorkspace(identity: AuthIdentity): Promise<Em
       // not-Ready reason itself stays admin-side.
       if (readiness.status !== "ready" && activeSession === null) return null;
       const facts = await listAttemptScoreFacts(identity.organizationId, employeeId, question.id);
-      const finalScore = resolveFinalScore(facts, question.attemptAggregation);
+      // The Attempt carries the policy it was created under (#334): a delivered
+      // Assessment Attempt resolves with its snapshot aggregation, not a later edit.
+      const aggregation = facts.at(-1)?.attemptAggregation ?? question.attemptAggregation;
+      const finalScore = resolveFinalScore(facts, aggregation);
       const attemptsUsed = finalScore.attemptCount;
       return {
         questionId: question.id,
@@ -210,7 +213,8 @@ export async function getEmployeeQuestionAccess(
     await getLatestValidation(identity.organizationId, question.id),
   );
   const facts = await listAttemptScoreFacts(identity.organizationId, identity.employeeId, question.id);
-  const finalScore = resolveFinalScore(facts, question.attemptAggregation);
+  const aggregation = facts.at(-1)?.attemptAggregation ?? question.attemptAggregation;
+  const finalScore = resolveFinalScore(facts, aggregation);
   const attemptsUsed = finalScore.attemptCount;
   return {
     question,

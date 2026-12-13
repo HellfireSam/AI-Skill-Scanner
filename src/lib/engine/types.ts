@@ -161,6 +161,10 @@ export interface SessionSnapshot {
   id: number;
   organizationId: number;
   questionId: number;
+  /** The published Assessment this Session ran under; null for direct delivery (#334). */
+  assessmentId?: number | null;
+  /** The frozen published version that supplied the weights and Attempt policy. */
+  assessmentVersionId?: number | null;
   employeeId: number | null;
   origin: SessionOrigin;
   status: SessionStatus;
@@ -309,6 +313,9 @@ export interface AttemptSnapshot {
   id: number;
   organizationId: number;
   questionId: number;
+  /** The published Assessment context this Attempt was scored under (#334). */
+  assessmentId?: number | null;
+  assessmentVersionId?: number | null;
   employeeId: number;
   sessionId: number;
   status: AttemptStatus;
@@ -466,6 +473,9 @@ export interface ConversationEvidence {
 export interface SessionState {
   id: number;
   organizationId: number;
+  /** The published Assessment context this Session ran under, if any (#334). */
+  assessmentId?: number | null;
+  assessmentVersionId?: number | null;
   questionKey: string;
   questionTitle: string;
   questionType: QuestionType;
@@ -539,6 +549,12 @@ export interface StartSessionInput {
   origin: SessionOrigin;
   /** Required for `origin = 'examinee'`; must be null for `preview`. */
   employeeId?: number | null;
+  /**
+   * The published Assessment to deliver this Session under (#334): its frozen
+   * weights and Attempt policy replace the Question's mutable columns. Examinee
+   * Sessions only; direct Question Sessions leave it null.
+   */
+  assessmentId?: number | null;
   actor?: EventActor;
 }
 
@@ -586,6 +602,7 @@ export function defaultClock(): string {
 
 export type SessionEngineErrorCode =
   | "QUESTION_NOT_FOUND"
+  | "ASSESSMENT_NOT_FOUND"
   | "NOT_READY"
   | "FORBIDDEN"
   | "INVALID_INPUT"
@@ -616,6 +633,7 @@ export type SessionEngineErrorCode =
 
 export const SESSION_ENGINE_ERROR_STATUS: Record<SessionEngineErrorCode, number> = {
   QUESTION_NOT_FOUND: 404,
+  ASSESSMENT_NOT_FOUND: 404,
   NOT_READY: 409,
   FORBIDDEN: 403,
   INVALID_INPUT: 422,

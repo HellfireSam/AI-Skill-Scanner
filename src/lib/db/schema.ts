@@ -417,6 +417,10 @@ export const sessions = pgTable(
     questionId: integer("question_id")
       .notNull()
       .references(() => questions.id),
+    /** The published Assessment this Session ran under (null for direct delivery). */
+    assessmentId: integer("assessment_id").references(() => assessments.id),
+    /** The frozen published version that supplied the weights and Attempt policy. */
+    assessmentVersionId: integer("assessment_version_id").references(() => assessmentVersions.id),
     /** Null for a Preview Session: the admin is not taking an Attempt. */
     employeeId: integer("employee_id").references(() => employees.id),
     origin: text("origin").notNull(),
@@ -577,6 +581,9 @@ export const attempts = pgTable(
     questionId: integer("question_id")
       .notNull()
       .references(() => questions.id),
+    /** The published Assessment context this Attempt was scored under (null when direct). */
+    assessmentId: integer("assessment_id").references(() => assessments.id),
+    assessmentVersionId: integer("assessment_version_id").references(() => assessmentVersions.id),
     employeeId: integer("employee_id")
       .notNull()
       .references(() => employees.id),

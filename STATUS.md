@@ -41,7 +41,7 @@ Every non-e2e suite runs under the one harness. Both lane commands default to fo
 | Lane | Default command | Suites | Membership |
 |---|---|---:|---|
 | `fast` | `npm test` | 25 | `scoring`, `questions`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate` |
-| `integration` | `npm run test:integration` | 30 | `db`, `template-db`, `persistence`, `assessments`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`<br>serial: `template-db`, `queue`, `boot`, `judge` |
+| `integration` | `npm run test:integration` | 31 | `db`, `template-db`, `persistence`, `assessments`, `assessment-delivery`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`<br>serial: `template-db`, `queue`, `boot`, `judge` |
 
 The parity oracle (`npm run test:parity`) is the one dependency-free script entry; it blocks the network and empties `PATH` before importing the scorer.
 
@@ -56,7 +56,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 
 ## Decisions
 
-61 ADRs, read from each record's own `Status:` line: 9 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
+62 ADRs, read from each record's own `Status:` line: 9 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
 
 | # | Decision | Status | Related |
 |---|---|---|---|
@@ -121,6 +121,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 | 0059 | [ADR-0059: The Assessment container owns scoring and the Attempt policy](docs/adr/0059-assessment-container-owned-scoring.md) | accepted (13 December 2026; UIUX ticket T-R1-242, implementation #328–#333). | amends [0017](docs/adr/0017-attempt-policy.md); extends [0036](docs/adr/0036-conversation-assessment-instrument.md); extends [0041](docs/adr/0041-three-dimension-scoring.md); extends [0023](docs/adr/0023-attempt-policy-snapshots-and-final-score.md) |
 | 0060 | [ADR-0060: Agent-created deliverable files](docs/adr/0060-agent-created-deliverable-files.md) | accepted (13 December 2026; UIUX ticket T-R1-273, implementation #324). | amends [0032](docs/adr/0032-files-out-tool-loop-and-builders.md); amends [0031](docs/adr/0031-file-capability-enforcement-and-turn-inputs.md); amends [0028](docs/adr/0028-material-items-assets-and-pinning.md) |
 | 0061 | [ADR-0061: Single-prompt submission guardrails](docs/adr/0061-single-prompt-submission-guardrails.md) | accepted (13 December 2026; UIUX ticket T-R1-273, implementation #270). | amends [0042](docs/adr/0042-two-independent-guardrails.md); extends [0033](docs/adr/0033-blocking-fail-closed-screening.md); extends [0039](docs/adr/0039-opt-in-off-task-screening.md) |
+| 0062 | [ADR-0062: Published-Assessment delivery](docs/adr/0062-published-assessment-delivery.md) | accepted (13 December 2026; T-R1-242 implementation, issue #334). | amends [0017](docs/adr/0017-attempt-policy.md) |
 
 ## Refresh
 

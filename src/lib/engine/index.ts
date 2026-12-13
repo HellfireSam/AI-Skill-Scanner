@@ -35,6 +35,11 @@ import { findCatalogModel, resolveProviderCatalog } from "../provider/catalog";
 import { getObjectStorage } from "../storage";
 import { extractionProvenance } from "../question-assets";
 import { createDocumentToolkit } from "../tools/create-document";
+import {
+  questionForDeliveredSession,
+  resolveAssessmentStart,
+  type AssessmentSessionStart,
+} from "../assessment-delivery";
 import { renderConversationSystemPrompt } from "../conversation-template";
 import { conversationTemplateValues } from "../material-items";
 import type { DocumentFormat } from "../tools/builders";
@@ -873,6 +878,8 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
   return {
     id: row.session.id,
     organizationId: row.session.organizationId,
+    assessmentId: row.session.assessmentId ?? null,
+    assessmentVersionId: row.session.assessmentVersionId ?? null,
     questionKey: row.questionKey,
     questionTitle: row.questionTitle,
     questionType: row.questionType,
@@ -958,23 +965,37 @@ export async function startSession(
 ): Promise<SessionState> {
   const { clock } = resolveOptions(options);
   const now = clock();
-  const question = await getQuestionByKey(organizationId, input.questionKey);
+  let question = await getQuestionByKey(organizationId, input.questionKey);
   if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
   const strategy = getStrategy(question.type);
 
   let employeeId: number | null = null;
+  // A Session delivered under a published Assessment (#334): the frozen version
+  // supplies the weights and Attempt policy; the Question's mutable columns do not.
+  let assessmentDelivery: AssessmentSessionStart | null = null;
   if (input.origin === "examinee") {
     if (typeof input.employeeId !== "number") {
       throw new SessionEngineError("INVALID_INPUT", "An examinee Session requires an Employee.");
     }
     const employee = await getEmployeeById(organizationId, input.employeeId);
     if (!employee) throw new SessionEngineError("FORBIDDEN", "Employee not found in this Organization.");
-    if (employee.functionId !== question.functionId) {
+    if (input.assessmentId !== undefined && input.assessmentId !== null) {
+      assessmentDelivery = await resolveAssessmentStart({
+        organizationId,
+        assessmentId: input.assessmentId,
+        employeeId: employee.id,
+        question,
+      });
+    } else if (employee.functionId !== question.functionId) {
+      // Function membership applies to a directly-delivered Question; an
+      // Assessment's published Examinee assignment is the delivery context.
       throw new SessionEngineError("FORBIDDEN", "This Question is not available to your Function.");
     }
     employeeId = employee.id;
   } else if (input.employeeId !== undefined && input.employeeId !== null) {
     throw new SessionEngineError("INVALID_INPUT", "A Preview Session is not tied to an Employee.");
+  } else if (input.assessmentId !== undefined && input.assessmentId !== null) {
+    throw new SessionEngineError("INVALID_INPUT", "An Assessment Session requires an examinee Employee.");
   }
 
   const validation = await getLatestValidation(organizationId, question.id);
@@ -994,11 +1015,21 @@ export async function startSession(
     }
   }
 
+  // The frozen published settings replace the Question's legacy columns for this
+  // Session only: snapshot, start gate, Attempt policy and scoring all see them.
+  if (assessmentDelivery) question = assessmentDelivery.question;
+
   const db = getDb();
   if (employeeId !== null) {
     // Only finished Attempts count against maxAttempts; Sessions that never
-    // produced one (including abandoned Sessions) never consume an attempt.
-    const attemptsUsed = await countAttemptsForEmployee(organizationId, employeeId, question.id);
+    // produced one (including abandoned Sessions) never consume an attempt. An
+    // Assessment context counts its own Attempts (#334).
+    const attemptsUsed = await countAttemptsForEmployee(
+      organizationId,
+      employeeId,
+      question.id,
+      assessmentDelivery?.assessmentId ?? null,
+    );
     if (!canStartAttempt(question, attemptsUsed)) {
       throw new SessionEngineError(
         "ATTEMPT_LIMIT_REACHED",
@@ -1061,6 +1092,8 @@ export async function startSession(
       const row = await insertSession(tx, {
         organizationId,
         questionId: question.id,
+        assessmentId: assessmentDelivery?.assessmentId ?? null,
+        assessmentVersionId: assessmentDelivery?.assessmentVersionId ?? null,
         employeeId,
         origin: input.origin,
         status: "active",
@@ -1166,8 +1199,11 @@ export async function submitTurn(
   const sessionRow = await findSessionWithQuestion(db, organizationId, sessionId);
   if (!sessionRow) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
   if (sessionRow.session.status !== "active") throw inactiveSessionError(sessionRow.session);
-  const question = await questionForSessionRow(organizationId, sessionRow);
+  let question = await questionForSessionRow(organizationId, sessionRow);
   if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
+  // A delivered Session's frozen published weights/policy are the source of truth
+  // for this finish: scoring and the Attempt snapshot never read a later draft.
+  question = await questionForDeliveredSession(organizationId, sessionRow.session, question);
   const strategy = getStrategy(question.type);
   const material = materialFor(question);
   const session = sessionRowToSnapshot(sessionRow.session);
@@ -2307,8 +2343,11 @@ async function finalizeSession(
   const db = getDb();
   const sessionRow = await findSessionWithQuestion(db, organizationId, sessionId);
   if (!sessionRow) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
-  const question = await questionForSessionRow(organizationId, sessionRow);
+  let question = await questionForSessionRow(organizationId, sessionRow);
   if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
+  // A delivered Session's frozen published weights/policy are the source of truth
+  // for this finish: scoring and the Attempt snapshot never read a later draft.
+  question = await questionForDeliveredSession(organizationId, sessionRow.session, question);
   const strategy = getStrategy(question.type);
   const material = materialFor(question);
   const { judgeDispatcher } = resolveOptions(options);

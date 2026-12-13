@@ -333,6 +333,19 @@ export async function listAssessmentVersions(
   return rows.map(mapVersionRow);
 }
 
+/** One published version by id (the frozen snapshot a delivered Session pins). */
+export async function getAssessmentVersion(
+  organizationId: number,
+  versionId: number,
+): Promise<AssessmentVersionRecord | null> {
+  const [row] = await getDb()
+    .select()
+    .from(assessmentVersions)
+    .where(and(eq(assessmentVersions.organizationId, organizationId), eq(assessmentVersions.id, versionId)))
+    .limit(1);
+  return row ? mapVersionRow(row) : null;
+}
+
 /** The newest published version, or null before the first publish. */
 export async function getLatestAssessmentVersion(
   organizationId: number,

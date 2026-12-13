@@ -133,7 +133,7 @@ The server-side component that owns Session lifecycle: it starts, accepts Turns,
 _Avoid_: runner, orchestrator, backend
 
 **Session**:
-One examinee's run at a Question from start to finish: the container for its Turns, Submission, Artifacts and Events. A Session taken by an employee becomes an Attempt when it finishes; a Preview Session never does. A Session pins the Configuration Version it started under; later configuration edits do not change what its Turns run against.
+One examinee's run at a Question from start to finish: the container for its Turns, Submission, Artifacts and Events. A Session taken by an employee becomes an Attempt when it finishes; a Preview Session never does. A Session pins the Configuration Version it started under; later configuration edits do not change what its Turns run against. A Session may be **delivered under a published Assessment**: it links the Assessment and the frozen published version, and that version's weights and Attempt policy are what the Session runs under — a direct Session (no link) uses the Question's stored settings instead (ADR-0062).
 _Avoid_: chat, thread, conversation
 
 **Turn**:
@@ -165,7 +165,7 @@ An immutable, ordered record of something that happened in a Session. The Event 
 _Avoid_: log entry, message
 
 **Attempt**:
-One examinee's finished Session of one Question, storing its Dimension Scores and Weighted Total where scoring applies, its confirmed Submission, and the evidence needed to assess it. A Preview Session is not an Attempt.
+One examinee's finished Session of one Question, storing its Dimension Scores and Weighted Total where scoring applies, its confirmed Submission, and the evidence needed to assess it. A Preview Session is not an Attempt. An Attempt delivered under an Assessment stores the Assessment/version link and the frozen weights and policy it ran under, so its stored total is never recomputed from a later draft.
 _Avoid_: submission, record, run
 
 **Preview Run**:
@@ -181,7 +181,7 @@ The per-Question admin list of terminal Sessions: Employee Attempts and Preview 
 _Avoid_: evidence register (the retired name), attempts list
 
 **Attempt Policy**:
-The per-Question rule that decides how many Attempts an employee may take and which of them determines their Final Score: first, latest, highest or average. The maximum is a typed non-negative whole number or **Unlimited attempts**, an explicit policy value rather than a very large number (#128); only finished Attempts count, and the policy is excluded from the configuration hash and snapshotted on every Attempt (ADR-0017).
+The rule that decides how many Attempts an employee may take and which of them determines their Final Score: first, latest, highest or average. The maximum is a typed non-negative whole number or **Unlimited attempts**, an explicit policy value rather than a very large number (#128); only finished Attempts count, and the policy is excluded from the configuration hash and snapshotted on every Attempt (ADR-0017). The **Assessment** owns the policy for delivered Sessions (its published version freezes it and the Attempt snapshots it, ADR-0059/ADR-0062); a directly-delivered Question still uses its stored policy until #325 retires that authoring. A delivered Session counts Attempts under its own Assessment.
 _Avoid_: retry setting, scoring mode
 
 ### Execution
@@ -313,7 +313,7 @@ The Session report's comparison of the viewed Attempt against the other employee
 _Avoid_: benchmark, leaderboard, percentile
 
 **Final Score**:
-The score a Question resolves to for an employee under its Attempt Policy, derived from that employee's Attempts. Dashboards aggregate Final Scores; each Attempt keeps its own stored Dimension Scores.
+The score a Question resolves to for an employee under its Attempt Policy, derived from that employee's stored Attempts. The aggregation is read from the Attempt's own snapshot (a delivered Assessment Attempt pins its version's policy), so a later draft or policy edit never changes history. Dashboards aggregate Final Scores; each Attempt keeps its own stored Dimension Scores.
 _Avoid_: aggregate score, best score
 
 **Repeat Count**:
@@ -339,7 +339,7 @@ The proportion of repeated assessor passes that return the same verdict for a Ru
 _Avoid_: confidence score, certainty, judge agreement
 
 **Assessment**:
-The admin-owned delivery container for a group of ordered Questions: a name and description, the assessment-wide scoring weights and Attempt policy, the Functions and named Examinees it is delivered to, the report granularity, and a `draft` / `published` lifecycle. Publishing freezes an immutable version — the Questions and their order, the weights, the Attempt policy, the Examinee snapshot and the report granularity — and later edits never rewrite a published version; every Attempt snapshots the policy and weights it ran under (ADR-0059). The Assessment owns the two settings a Question used to author: the Deliverable / Prompting / Token Efficiency dimension weights (whole percentages totalling 100, Multiple choice weighted by its answer key) and the Attempt policy. The Time limit stays on the Question, and a Question inside an Assessment is normalised to the Assessment's values on save.
+The admin-owned delivery container for a group of ordered Questions: a name and description, the assessment-wide scoring weights and Attempt policy, the Functions and named Examinees it is delivered to, the report granularity, and a `draft` / `published` lifecycle. Publishing freezes an immutable version — the Questions and their order, the weights, the Attempt policy, the Examinee snapshot and the report granularity — and later edits never rewrite a published version; every Attempt snapshots the policy and weights it ran under (ADR-0059). Delivery consumes that freeze: a Session started under the published Assessment runs with the version's weights and policy, the Attempt stores the link and snapshot, and a **Question may belong to more than one Assessment** because each Attempt's version is the source of truth for its settings (ADR-0062). The Assessment owns the two settings a Question used to author: the Deliverable / Prompting / Token Efficiency dimension weights (whole percentages totalling 100, Multiple choice weighted by its answer key) and the Attempt policy. The Time limit stays on the Question, and a Question inside an Assessment is normalised to the Assessment's values on save.
 _Avoid_: course, exam, test, question group
 
 **Conversation Assessment**:

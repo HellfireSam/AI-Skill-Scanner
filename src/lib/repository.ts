@@ -1448,6 +1448,7 @@ export async function countAttemptsForEmployee(
   organizationId: number,
   employeeId: number,
   questionId: number,
+  assessmentId: number | null = null,
 ): Promise<number> {
   const [row] = await getDb()
     .select({ value: count() })
@@ -1457,6 +1458,11 @@ export async function countAttemptsForEmployee(
         eq(attempts.organizationId, organizationId),
         eq(attempts.employeeId, employeeId),
         eq(attempts.questionId, questionId),
+        // A delivered Assessment has its own Attempt policy (#334); a direct
+        // Question keeps the pre-Assessment question-level count.
+        assessmentId === null
+          ? isNull(attempts.assessmentId)
+          : eq(attempts.assessmentId, assessmentId),
       ),
     );
   return Number(row?.value ?? 0);
@@ -1467,12 +1473,14 @@ export async function listAttemptScoreFacts(
   organizationId: number,
   employeeId: number,
   questionId: number,
+  assessmentId: number | null = null,
 ): Promise<AttemptScoreFact[]> {
   const rows = await getDb()
     .select({
       id: attempts.id,
       status: attempts.status,
       weightedTotal: attempts.weightedTotal,
+      attemptAggregation: attempts.attemptAggregation,
       createdAt: attempts.createdAt,
     })
     .from(attempts)
@@ -1481,6 +1489,9 @@ export async function listAttemptScoreFacts(
         eq(attempts.organizationId, organizationId),
         eq(attempts.employeeId, employeeId),
         eq(attempts.questionId, questionId),
+        assessmentId === null
+          ? isNull(attempts.assessmentId)
+          : eq(attempts.assessmentId, assessmentId),
       ),
     )
     .orderBy(asc(attempts.createdAt), asc(attempts.id));
@@ -1488,6 +1499,7 @@ export async function listAttemptScoreFacts(
     id: row.id,
     status: row.status as AttemptScoreFact["status"],
     weightedTotal: row.weightedTotal,
+    attemptAggregation: row.attemptAggregation as AttemptScoreFact["attemptAggregation"],
     createdAt: new Date(row.createdAt).toISOString(),
   }));
 }

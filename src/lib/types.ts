@@ -277,6 +277,8 @@ export interface AttemptScoreFact {
   id: number;
   status: "scored" | "scoring" | "failed" | "unscored";
   weightedTotal: number | null;
+  /** The Attempt Policy aggregation snapshotted on the Attempt (#334); absent on legacy rows. */
+  attemptAggregation?: AttemptAggregation;
   createdAt: string;
 }
 

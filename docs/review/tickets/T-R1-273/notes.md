@@ -88,8 +88,11 @@ accepted on 2026-12-13 with the T-R1-242 confirmation and lands with that work.
   one submission before the agent, keeps the prompt and reason for revision, records the refusal
   with no Turn or Attempt, and resolves identifiers in the authored relevance statement.
   ADR-0061 records the decision; the question-config-v2 spec is now fully implemented.
-- Remaining implementation issues: **#325** Assessment-owned removal (blocked by **#334**, the
-  attempt-time Assessment half); **#327** is the close-out. **#325** stays blocked by T-R1-242, which the issuer chose to
+- **#334 Assessment delivery (T-R1-242 attempt-time half) — implemented and merged to local
+  `main`** (not pushed). Sessions/Attempts carry nullable Assessment links; a delivered Session
+  resolves the frozen published version's weights and Attempt policy, snapshots them on the
+  Attempt, counts Attempts under its Assessment, and a Question may belong to several Assessments
+  (ADR-0062). This unblocks **#325**, the remaining implementation issue; **#327** is the close-out. **#325** stays blocked by T-R1-242, which the issuer chose to
   confirm and implement before the Question config can drop the Function, weights and Attempt policy
   surfaces (`ui/question-config-workbench` now carries the T-R1-242 Assessments work plus #318/#319).
 

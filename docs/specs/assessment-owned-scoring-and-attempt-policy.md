@@ -127,3 +127,20 @@ spec moves the **dimension** weights only.
    Assessment-result model is needed; this spec only moves the authored settings.)
 5. Should the per-Question `dimensionWeights` / `attemptPolicy` columns be removed in the
    same wave or after a deprecation window?
+
+## Resolutions (13 December 2026, with #334 implementation)
+
+1. **Starting values.** A new Assessment starts from 45 / 45 / 10 and one attempt; it does not
+   import an existing Question's weights. The builder can still be edited to any valid split.
+2. **Freeze point.** Publish only: the published `assessment_versions` snapshot is the frozen
+   source, and there is no separate draft lock.
+3. **Aggregation and Final Score scope.** The published Attempt policy's aggregation is
+   snapshotted on every Attempt and is the source for a Question-level Final Score; an
+   Assessment-level single score is still a later result model.
+4. **Multiple-choice combination.** Unchanged and still out of scope: the answer key scores a
+   Multiple choice Question; combining it into an Assessment-level result needs its own model.
+5. **Per-Question columns.** The Question's `dimension_weights` / `attempt_policy` (and Function)
+   stay readable for historical Attempts and direct delivery; #325 removes only the authoring
+   surface and normalises a Question inside an Assessment to the Assessment's values.
+
+See [ADR-0062](../adr/0062-published-assessment-delivery.md) for the delivery contract.
