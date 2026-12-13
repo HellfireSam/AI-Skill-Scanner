@@ -913,18 +913,56 @@ async function testSaveSemantics(organizationId: number, admin: AuthIdentity): P
     (badModelError as Error | null)?.message.includes("not on the approved list") === true,
     "a model outside the deployment allowlist is rejected",
   );
-  const badPrompt = configurationOf(current);
-  badPrompt.harness.systemPrompt = "You are a helpful assistant.";
-  const badPromptError = await saveQuestionConfiguration(organizationId, current.key, actor, {
+  console.log("the optional system prompt on a Single prompt (#323) and its Materials (#321)");
+  const openPrompt = configurationOf(current);
+  openPrompt.materials = [
+    {
+      id: "notes",
+      title: "Notes",
+      kind: "text",
+      text: "Supplier notes.",
+      disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: true },
+    },
+  ];
+  openPrompt.harness.systemPrompt = "You are a helpful assistant for {{problemStatement}}. Use {{Notes}}.";
+  const withPrompt = await saveQuestionConfiguration(organizationId, current.key, actor, {
     shell: shellOf(current),
+    configuration: openPrompt,
+  });
+  assert(
+    withPrompt.configuration?.harness.systemPrompt === "You are a helpful assistant for {{problemStatement}}. Use {{Notes}}.",
+    "an Open-Ended Prompt may author an optional system prompt and resolve its identifiers (#323)",
+  );
+  assert(
+    withPrompt.configuration?.harness.templateVariables.join(",") === "problemStatement,Notes",
+    "the Single prompt's system-prompt identifiers are derived like a Conversation's",
+  );
+  assert(
+    withPrompt.configuration?.materials.length === 1 && withPrompt.configuration?.materials[0]?.title === "Notes",
+    "a Single prompt may author Materials (#321)",
+  );
+  const blankPrompt = configurationOf(withPrompt);
+  blankPrompt.harness.systemPrompt = "   ";
+  const blankPromptSaved = await saveQuestionConfiguration(organizationId, current.key, actor, {
+    shell: shellOf(withPrompt),
+    configuration: blankPrompt,
+  });
+  assert(
+    blankPromptSaved.configuration?.harness.systemPrompt === null,
+    "a whitespace-only system prompt stores as none: the agent sends no empty system message (#323)",
+  );
+  const badPrompt = configurationOf(blankPromptSaved);
+  badPrompt.harness.systemPrompt = "Use {{unknownVariable}} to answer.";
+  const badPromptError = await saveQuestionConfiguration(organizationId, current.key, actor, {
+    shell: shellOf(blankPromptSaved),
     configuration: badPrompt,
   }).then(
     () => null,
     (error: unknown) => error,
   );
   assert(
-    (badPromptError as Error | null)?.message.includes("no harness system prompt") === true,
-    "an Open-Ended Prompt cannot gain a harness system prompt",
+    (badPromptError as Error | null)?.message.includes("Unknown template variable") === true,
+    "an unknown variable in the Single prompt system prompt is rejected like a Conversation's",
   );
   console.log("capability/model compatibility");
   const capabilityQuestion = await reload(organizationId, "sales-northwind-client-brief");

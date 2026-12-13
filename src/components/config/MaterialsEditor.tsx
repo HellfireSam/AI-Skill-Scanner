@@ -166,13 +166,16 @@ export function MaterialsEditor({
     update(index, { disclosure: { ...items[index].disclosure, [channel]: value } });
   };
 
-  const move = (index: number, direction: -1 | 1) => {
-    const target = index + direction;
-    if (target < 0 || target >= items.length) return;
+  const reorder = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return;
     const next = [...items];
-    [next[index], next[target]] = [next[target], next[index]];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
     onChange(next);
   };
+
+  const move = (index: number, direction: -1 | 1) => reorder(index, index + direction);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
 
   const remove = (index: number) => onChange(items.filter((_item, current) => current !== index));
 
@@ -580,6 +583,12 @@ export function MaterialsEditor({
         {items.map((item, index) => {
           const asset = item.assetId !== undefined ? assetsById.get(item.assetId) : undefined;
           const kindLabel = item.kind === "text" ? "text" : asset && isImageMimeType(asset.mimeType) ? "image" : "file";
+          // Provenance (#321): a legacy inline text item and a text-authored Asset
+          // are authored in the app; everything else arrived as an upload.
+          const provenance =
+            item.kind === "text" || (item.kind === "file" && asset !== undefined && authoredTextMaterialFileType(asset.filename) !== null)
+              ? "Authored in the app"
+              : "Uploaded file";
           // A text-authored Asset (TXT/MD/CSV) can have its content edited in place
           // through the explicit replace flow (#291); its identity stays put.
           const replaceable =
@@ -590,10 +599,29 @@ export function MaterialsEditor({
           const titleError = materialTitleError(items, index);
           const titleErrorId = `material-title-error-${index}`;
           return (
-            <div key={item.id} className="border border-rule bg-paper">
+            <div
+              key={item.id}
+              className="border border-rule bg-paper"
+              draggable
+              onDragStart={() => setDraggedIndex(index)}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={() => {
+                if (draggedIndex !== null) reorder(draggedIndex, index);
+                setDraggedIndex(null);
+              }}
+            >
               <div className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2">
+                <span
+                  className="cursor-grab select-none text-faint"
+                  title="Drag to reorder"
+                  aria-hidden="true"
+                >
+                  ⋮⋮
+                </span>
                 <span className="text-[10.5px] text-faint">
                   {String(index + 1).padStart(2, "0")} <span aria-hidden="true">·</span> {kindLabel}
+                  <span aria-hidden="true"> · </span>
+                  {provenance}
                 </span>
                 <input
                   className="input h-8 min-w-0 w-full text-[12.5px] sm:w-auto sm:flex-1"

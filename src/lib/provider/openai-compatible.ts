@@ -443,7 +443,12 @@ function mapTool(tool: ProviderTool): OpenAiTool {
 }
 
 function buildMessages(request: ProviderRequest): OpenAiMessage[] {
-  const messages: OpenAiMessage[] = [{ role: "system", content: request.systemPrompt }];
+  // A Question with no authored system prompt sends no system message rather than
+  // an empty one (#323).
+  const messages: OpenAiMessage[] = [];
+  if (request.systemPrompt !== null && request.systemPrompt.trim() !== "") {
+    messages.push({ role: "system", content: request.systemPrompt });
+  }
   for (const message of request.messages) messages.push(mapMessage(message));
   return messages;
 }

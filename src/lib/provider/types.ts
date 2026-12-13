@@ -39,8 +39,12 @@ export interface ProviderTool {
 }
 
 export interface ProviderRequest {
-  /** Prepended as the first `system` message on every model call. */
-  systemPrompt: string;
+  /**
+   * Prepended as the first `system` message on every model call, or `null` when
+   * the Question authors no system prompt (the agent runs with its own default
+   * behaviour — no empty system message is sent; T-R1-273 #323).
+   */
+  systemPrompt: string | null;
   messages: ProviderMessage[];
   /** Overrides the adapter's configured default model. */
   model?: string;

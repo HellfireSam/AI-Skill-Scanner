@@ -190,3 +190,38 @@ test("rubric read/edit model: locked five, guidance save, Ready gate and Token E
     await expect(page.locator("#token-efficiency-formula")).toHaveText(/Full marks at or below the target/);
   });
 });
+
+test("optional system prompt and Materials on the weighted Question types (#321/#323)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+
+  await test.step("a Single prompt authors an optional system prompt", async () => {
+    await page.goto("/admin/questions/finance-vendor-invoice-audit/config");
+    await page.getByRole("tab", { name: "Agent configuration", exact: true }).click();
+    const prompt = page.locator("#agent-system-prompt");
+    await expect(prompt).toBeVisible();
+    await expect(page.getByText("(optional)", { exact: false }).first()).toBeVisible();
+    await expect(prompt).toHaveAttribute("placeholder", /empty field sends no system prompt/);
+    await prompt.fill("You are a vendor-audit assistant for {{problemStatement}}.");
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
+    await page.reload();
+    await page.getByRole("tab", { name: "Agent configuration", exact: true }).click();
+    await expect(page.locator("#agent-system-prompt")).toHaveValue(
+      "You are a vendor-audit assistant for {{problemStatement}}.",
+    );
+    // Clearing it stores none and the save still succeeds: the prompt is optional.
+    await page.locator("#agent-system-prompt").fill("");
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  });
+
+  await test.step("a Single prompt has the Materials plate; Multiple choice does not", async () => {
+    await page.goto("/admin/questions/finance-vendor-invoice-audit/config");
+    await expect(page.getByRole("heading", { name: "Materials", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add file", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Upload file", exact: true })).toBeVisible();
+
+    await page.goto("/admin/questions/it-json-incident-extraction/config");
+    await expect(page.getByRole("heading", { name: "Answer options", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Materials", exact: true })).toHaveCount(0);
+  });
+});

@@ -355,7 +355,7 @@
     "harness": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "systemPrompt", "templateVariables", "model", "skills", "limits"],
+      "required": ["version", "templateVariables", "model", "skills", "limits"],
       "description": "The Harness Profile: the fixed configuration every examinee gets for this Question version. It is identical for every examinee and every run of this version.",
       "properties": {
         "version": {
@@ -364,9 +364,8 @@
           "description": "Recorded Harness Profile version (usually 1). Informational: the effective harness version is the file's `version`, which the runtime copies into the harness; neither value enters the configuration or harness fingerprint."
         },
         "systemPrompt": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Required for a Conversation: a non-blank template for the Agent Under Test's system prompt. It is sent at the start of every model call, ahead of the Active Path history. Supported placeholders: `{{problemStatement}}` (the Question statement; `{{questionContext}}` remains a read-only legacy alias), `{{materials}}` (every Material Item disclosed in the Agent's context, in authored order, joined by a blank line), and one identifier per in-context Material Item written as that item's exact title — `{{Supplier policy}}`. A hidden legacy alias `{{material_N}}` (1-based authored position) still resolves for an already-saved prompt but is not offered; a Material titled with that form is refused. Every placeholder must resolve or Save/Ready refuses with the available list. If the prompt omits `{{materials}}`, the in-context Materials are stored and shown to the examinee but never reach the model — a silent authoring trap."
+          "type": ["string", "null"],
+          "description": "Optional: the Agent Under Test's system prompt template (null or empty means none is sent and the agent runs with its default behaviour). It is sent at the start of every model call, ahead of the Active Path history. Supported placeholders: `{{problemStatement}}` (the Question statement; `{{questionContext}}` remains a read-only legacy alias), `{{materials}}` (every Material Item disclosed in the Agent's context, in authored order, joined by a blank line), and one identifier per in-context Material Item written as that item's exact title — `{{Supplier policy}}`. A hidden legacy alias `{{material_N}}` (1-based authored position) still resolves for an already-saved prompt but is not offered; a Material titled with that form is refused. Every placeholder must resolve or Save/Ready refuses with the available list. If the prompt omits `{{materials}}`, the in-context Materials are stored and shown to the examinee but never reach the model — a silent authoring trap."
         },
         "templateVariables": {
           "type": "array",

@@ -99,11 +99,15 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
             />
           </div>
 
-          {type === "conversation" ? (
+          {type !== "multiple_choice" ? (
             <div className="sm:col-span-2 border-t border-rule pt-4">
               <label className="label" htmlFor="agent-system-prompt">
-                System prompt
+                System prompt <span className="font-normal text-muted">(optional)</span>
               </label>
+              <p className="hint mb-2">
+                Leave empty to send no system prompt: the agent runs with its default behaviour. When filled, the
+                identifiers below resolve before the agent sees it and the Question&apos;s guardrails still apply.
+              </p>
               <TemplateVariableChips
                 names={draft.templateChips}
                 values={draft.templateValues}
@@ -114,6 +118,7 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
                 id="agent-system-prompt"
                 ref={draft.systemPromptRef}
                 className="textarea mt-2 min-h-[160px] text-[12.5px]"
+                placeholder="Optional. An empty field sends no system prompt."
                 value={draft.systemPrompt}
                 onChange={(event) => {
                   draft.setSystemPrompt(event.target.value);

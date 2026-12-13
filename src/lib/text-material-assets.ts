@@ -199,8 +199,8 @@ export async function createAuthoredTextMaterial(
 
   const question = await getQuestionByKey(organizationId, questionKey);
   if (!question) throw new QuestionAssetError("QUESTION_NOT_FOUND", "Question not found.", 404);
-  if (question.type !== "conversation") {
-    throw new QuestionAssetError("MATERIAL_TYPE_REJECTED", "Materials apply to Conversation Questions only.");
+  if (question.type === "multiple_choice") {
+    throw new QuestionAssetError("MATERIAL_TYPE_REJECTED", "Materials do not apply to Multiple choice Questions.");
   }
   // The server-side duplicate-title gate (#291). An idempotent re-author of the
   // same file under the same title is allowed, so the check exempts that pair.
@@ -286,8 +286,8 @@ export async function replaceAuthoredTextMaterial(
   }
   const question = await getQuestionByKey(organizationId, questionKey);
   if (!question) throw new QuestionAssetError("QUESTION_NOT_FOUND", "Question not found.", 404);
-  if (question.type !== "conversation") {
-    throw new QuestionAssetError("MATERIAL_TYPE_REJECTED", "Materials apply to Conversation Questions only.");
+  if (question.type === "multiple_choice") {
+    throw new QuestionAssetError("MATERIAL_TYPE_REJECTED", "Materials do not apply to Multiple choice Questions.");
   }
   const assets = await listQuestionAssets(organizationId, question.id);
   const current = assets.find((asset) => asset.id === input.assetId);

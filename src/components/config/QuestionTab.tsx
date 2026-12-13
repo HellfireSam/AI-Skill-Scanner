@@ -133,7 +133,7 @@ export function QuestionSection({ draft, functions, section }: Props) {
         </div>
       </section>
 
-      {type === "conversation" ? (
+      {type !== "multiple_choice" ? (
         <MaterialsEditor
           questionKey={question.key}
           items={draft.materialItems}

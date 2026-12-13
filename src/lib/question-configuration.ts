@@ -275,32 +275,34 @@ function normaliseHarness(
     maxFilesPerTurn: limit("maxFilesPerTurn", HARNESS_LIMIT_DEFAULTS.maxFilesPerTurn),
   };
 
+  // The system prompt is optional on BOTH weighted Question types (#323). Absent,
+  // empty or whitespace-only stores as no system prompt: the agent runs with its
+  // own default behaviour and no empty system message is sent.
   let systemPrompt: string | null = null;
-  if (type === "conversation") {
-    systemPrompt = stringValue(raw.systemPrompt, "System prompt");
-    // One derived contract feeds save validation, Ready and runtime rendering.
-    // The Material identifier context comes from the same document's items
-    // (#40–#41, #215), so a title reference is validated against the list the
-    // author can see, and a legacy `{{material_N}}` alias still validates while
-    // never being offered.
+  if (raw.systemPrompt !== undefined && raw.systemPrompt !== null) {
+    const text = stringValue(raw.systemPrompt, "System prompt", { allowEmpty: true });
+    if (text.trim() !== "") systemPrompt = text;
+  }
+  // One derived contract feeds save validation, Ready and runtime rendering. The
+  // Material identifier context comes from the same document's items (#40–#41,
+  // #215), so a title reference is validated against the list the author can see,
+  // and a legacy `{{material_N}}` / `{{questionContext}}` alias still validates
+  // while never being offered.
+  let templateVariables: string[] = [];
+  if (systemPrompt !== null) {
     const templateContract = conversationTemplateContract(systemPrompt, materialContext);
     const templateError = conversationTemplateError(templateContract);
     if (templateError !== null) throw new Error(templateError);
-    return {
-      version: 1,
-      systemPrompt,
-      templateVariables: templateContract.used,
-      model,
-      skills: normaliseSkills(raw.skills, type),
-      limits,
-    };
+    templateVariables = templateContract.used;
   }
-  // Open-Ended Prompt: the examinee's prompt is the system role, so a harness
-  // system prompt is rejected rather than silently ignored.
-  if (typeof raw.systemPrompt === "string" && raw.systemPrompt.trim() !== "") {
-    throw new Error("An Open-Ended Prompt Question has no harness system prompt: the examinee's prompt is the system role.");
-  }
-  return { version: 1, systemPrompt: null, templateVariables: [], model, skills: normaliseSkills(raw.skills, type), limits };
+  return {
+    version: 1,
+    systemPrompt,
+    templateVariables,
+    model,
+    skills: normaliseSkills(raw.skills, type),
+    limits,
+  };
 }
 
 function normaliseSkills(raw: unknown, type: QuestionType): string[] {
@@ -542,14 +544,15 @@ export function deriveTaskScope(
 }
 
 /**
- * Validates the ordered Material Items (ADR-0028). Materials apply to Conversation
- * Questions only; an Open-Ended or Multiple Choice document resolves to an empty
- * list rather than carrying unreachable content.
+ * Validates the ordered Material Items (ADR-0028). Materials apply to both
+ * weighted Question types (Conversation and Single prompt, #321); a Multiple
+ * choice document resolves to an empty list rather than carrying unreachable
+ * content.
  */
 export function normaliseMaterialItems(raw: unknown, type: QuestionType): MaterialItem[] {
   if (raw === undefined || raw === null) return [];
-  if (type !== "conversation") {
-    if (Array.isArray(raw) && raw.length > 0) throw new Error("Materials apply to Conversation Questions only.");
+  if (type === "multiple_choice") {
+    if (Array.isArray(raw) && raw.length > 0) throw new Error("Materials do not apply to Multiple choice Questions.");
     return [];
   }
   if (!Array.isArray(raw)) throw new Error("Materials must be an ordered array of Material Items.");
@@ -615,7 +618,7 @@ export function upgradeLegacyMaterials(
     configuration.guardrails ??
     (legacyScreening ? guardrailPolicyFromScreening(legacyScreening) : { ...DEFAULT_GUARDRAIL_POLICY });
   const egress = configuration.egress ?? { ...DEFAULT_EGRESS_POLICY };
-  if (type !== "conversation") {
+  if (type === "multiple_choice") {
     return {
       ...document,
       guardrails: { ...DEFAULT_GUARDRAIL_POLICY },
@@ -624,13 +627,20 @@ export function upgradeLegacyMaterials(
     };
   }
   const legacy = configuration.materials;
-  if (Array.isArray(legacy)) return { ...document, guardrails, egress, materials: legacy };
-  return {
-    ...document,
-    guardrails,
-    egress,
-    materials: materialItemsFromLegacyText(typeof legacy === "string" ? legacy : ""),
-  };
+  const materials = Array.isArray(legacy)
+    ? legacy
+    : materialItemsFromLegacyText(typeof legacy === "string" ? legacy : "");
+  // A Single prompt has no guardrail enforcement point yet (#270), so its stored
+  // policies stay neutral; Materials are real on both weighted types (#321).
+  if (type === "open_ended") {
+    return {
+      ...document,
+      guardrails: { ...DEFAULT_GUARDRAIL_POLICY },
+      egress: { ...DEFAULT_EGRESS_POLICY },
+      materials,
+    };
+  }
+  return { ...document, guardrails, egress, materials };
 }
 
 function normaliseReferenceConversation(raw: unknown): ConfigurationReferenceConversation | null {
@@ -687,7 +697,9 @@ export function normaliseQuestionConfiguration(
     // Materials normalise first: the Harness Profile's system prompt references
     // their identifiers (`{{material_N}}`), so save validation checks one document
     // contract against the same items the author authored (#40–#41).
-    const materials = context.type === "conversation" ? normaliseMaterialItems(raw.materials, context.type) : [];
+    // Both weighted types can author Materials (#321/#323); Multiple choice keeps
+    // none because it has no agent and no template-bearing field.
+    const materials = normaliseMaterialItems(raw.materials, context.type);
     // A Material title is the system-prompt identifier (#215): refuse an unusable
     // one here, with the same words the Materials editor shows inline.
     const titleError = firstMaterialTitleError(materials);
@@ -730,7 +742,7 @@ export function normaliseQuestionConfiguration(
         agent,
         guardrails: normaliseGuardrailPolicy(raw.guardrails ?? raw.screening, context.type),
         egress: normaliseEgressPolicy(raw.egress, context.type),
-        materials: [],
+        materials,
         testCases: normaliseTestCases(raw.testCases),
         referenceConversation: null,
       },

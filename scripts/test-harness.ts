@@ -303,6 +303,48 @@ async function main(): Promise<void> {
     );
   }
 
+  console.log("\nAn authored system prompt moves the examinee prompt to the first user message (#323)");
+  {
+    const { provider, calls } = stubProvider([visibleReply("Done.")]);
+    await runHarnessAgent({
+      harness: {
+        ...harness(),
+        systemPrompt: "You are working on {{problemStatement}}.",
+        templateVariables: ["problemStatement"],
+      },
+      examineePrompt: "Audit the vendor file.",
+      testCaseInput: "Vendor pack.",
+      templateVariables: { problemStatement: "a vendor audit" },
+      provider,
+    });
+    assert(
+      calls[0]?.request.systemPrompt === "You are working on a vendor audit.",
+      "the authored template is the system message and its identifiers resolve",
+    );
+    const messages = calls[0]?.request.messages ?? [];
+    assert(
+      messages[0]?.role === "user" && String(messages[0]?.content).includes("Audit the vendor file."),
+      "the examinee prompt becomes the first user message when the Question authors a system prompt",
+    );
+    assert(messages[1]?.role === "user", "the material follows as the next user message");
+  }
+
+  console.log("\nA Question with no system prompt sends no system message (#323)");
+  {
+    const { provider, calls } = stubProvider([visibleReply("Done.")]);
+    await runHarnessAgent({
+      harness: { ...harness(), systemPrompt: null },
+      examineePrompt: "",
+      testCaseInput: "Next message.",
+      provider,
+    });
+    assert(calls[0]?.request.systemPrompt === null, "a Conversation with no authored prompt sends no system message");
+    assert(
+      calls[0]?.request.messages[0]?.role === "user",
+      "the first message is the user content, never an empty system message",
+    );
+  }
+
 }
 
 suite("harness", main);

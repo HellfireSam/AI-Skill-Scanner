@@ -114,8 +114,8 @@ export async function uploadQuestionAsset(
   }
   const question = await getQuestionByKey(organizationId, questionKey);
   if (!question) throw new QuestionAssetError("QUESTION_NOT_FOUND", "Question not found.", 404);
-  if (question.type !== "conversation") {
-    throw new QuestionAssetError("MATERIAL_TYPE_REJECTED", "Materials apply to Conversation Questions only.");
+  if (question.type === "multiple_choice") {
+    throw new QuestionAssetError("MATERIAL_TYPE_REJECTED", "Materials do not apply to Multiple choice Questions.");
   }
   const maxBytes = question.material?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes;
   const validation = validateArtifactUpload({

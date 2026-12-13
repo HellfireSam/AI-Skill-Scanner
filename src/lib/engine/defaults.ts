@@ -4,15 +4,29 @@ import { runHarnessAgent } from "../harness";
 import { conversationTemplateValues } from "../material-items";
 import type { AgentRunner, ConversationAgentRunner } from "./ports";
 
-/** The Agent Under Test runs through the provider adapter from the Harness Profile. */
-export const defaultAgentRunner: AgentRunner = (args) =>
-  runHarnessAgent({
+/**
+ * The Agent Under Test runs through the provider adapter from the Harness Profile.
+ *
+ * A Single prompt may now author an optional system prompt (#323). When it does,
+ * the examinee's prompt becomes the first user message instead of the system role
+ * and the same Material identifiers the prompt offers resolve from the pinned
+ * Question.
+ */
+export const defaultAgentRunner: AgentRunner = (args) => {
+  const templateVariables = conversationTemplateValues(
+    args.question.statement,
+    args.question.materials,
+    args.question.materialAssets,
+  );
+  return runHarnessAgent({
     harness: args.material.harness,
     examineePrompt: args.prompt,
     testCaseInput: args.testCase.input,
+    templateVariables: { ...templateVariables, materials: args.testCase.input },
     sessionTokenLimit: args.sessionTokenLimit,
     sessionTokensUsed: args.sessionTokensUsed,
   });
+};
 
 /**
  * The Conversation Agent Under Test: one model call per Turn, with the active
@@ -40,8 +54,8 @@ export const defaultConversationAgentRunner: ConversationAgentRunner = (args) =>
     fixtureMaterials !== undefined && fixtureMaterials !== "" ? fixtureMaterials : materialValues.materials;
   return runHarnessAgent({
     harness: args.material.harness,
-    // A Conversation harness always has its own system prompt; the examinee's
-    // input is never the system role.
+    // The examinee's input is never the system role in a Conversation; a missing
+    // authored system prompt simply sends no system message (#323).
     examineePrompt: "",
     testCaseInput: last?.content ?? "",
     history,

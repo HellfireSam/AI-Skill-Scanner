@@ -543,8 +543,8 @@ export function useConfigurationDraft({
     return {
       harness: {
         version: configuration?.harness.version ?? 1,
-        systemPrompt: type === "conversation" ? systemPrompt : null,
-        templateVariables: type === "conversation" ? templateVariables : [],
+        systemPrompt: systemPrompt.trim() === "" ? null : systemPrompt,
+        templateVariables,
         model,
         // Legacy Harness Profile field: `capabilities.skills` is the whitelist
         // (ADR-0035), so the harness copy is left as stored and never authored here.

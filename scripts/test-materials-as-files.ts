@@ -79,6 +79,7 @@ const BASE = "http://127.0.0.1:3100";
 const EVIL_ORIGIN = "https://evil.example";
 const KEY = "operations-fix-prioritisation-evidence";
 const OPEN_ENDED_KEY = "finance-vendor-invoice-audit";
+const MCQ_KEY = "mcq-materials-probe";
 const LEGACY_KEY = "operations-fix-prioritisation-evidence-legacy";
 
 
@@ -346,9 +347,15 @@ async function testRouteBoundary(
     filename: "open-ended.md",
     content: "Body",
   });
+  assert(openEnded.status === 201, "a Single prompt can author a Material (#321)");
+  const multipleChoice = await authorTextMaterial(adminCookie, MCQ_KEY, {
+    title: "Wrong type",
+    filename: "wrong-type.md",
+    content: "Body",
+  });
   assert(
-    openEnded.status === 422 && (await body<TextMaterialResponse>(openEnded)).code === "MATERIAL_TYPE_REJECTED",
-    "Materials apply to Conversation Questions only",
+    multipleChoice.status === 422 && (await body<TextMaterialResponse>(multipleChoice)).code === "MATERIAL_TYPE_REJECTED",
+    "Multiple choice cannot author Materials",
   );
 
   const maxBytes = question.material?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes;
@@ -940,12 +947,28 @@ async function main(): Promise<void> {
     functionId,
     title: "Materials as files open-ended probe",
     type: "open_ended",
-    statement: "An Open-Ended Prompt carries no Materials.",
+    statement: "A Single prompt can carry Materials (#321).",
     desiredAnswer: "An answer.",
     timeLimitSeconds: 600,
     nRuns: 1,
     dimensionWeights: defaultWeights("open_ended"),
     fields: [],
+  });
+  await createQuestion(organizationId, {
+    key: MCQ_KEY,
+    functionId,
+    title: "Materials as files multiple choice probe",
+    type: "multiple_choice",
+    statement: "Which option is right?",
+    desiredAnswer: "",
+    timeLimitSeconds: 120,
+    nRuns: 1,
+    dimensionWeights: defaultWeights("multiple_choice"),
+    fields: [],
+    options: [
+      { label: "A", text: "One", isCorrect: true },
+      { label: "B", text: "Two", isCorrect: false },
+    ],
   });
 
   testAuthoringRules();

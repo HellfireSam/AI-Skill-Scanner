@@ -207,7 +207,7 @@ The deployment-owned declarative list of Providers and Models, each Model's capa
 _Avoid_: model list, provider config
 
 **Harness Profile**:
-The operator-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt (Conversation only), model and sampling, allowed Skills and Tools, and the token and file limits. It authors two admin-authored token numbers (ADR-0044): the **Session token limit**, which caps the whole Session, hidden reasoning included, and the **Target token usage**, the Token Efficiency scoring target, which must not exceed the limit and never blocks anything. A Question with no recorded goal resolves it to its Session token limit, which is exactly the old single-number budget; there is no Turn cap and no per-Turn token block (ADR-0043). Every examinee on the same Question version runs the same Harness Profile.
+The operator-owned, versioned configuration that defines how the Agent Under Test is run for a Question: system prompt (optional on Conversation and Single prompt; absent or empty means no system message is sent), model and sampling, allowed Skills and Tools, and the token and file limits. It authors two admin-authored token numbers (ADR-0044): the **Session token limit**, which caps the whole Session, hidden reasoning included, and the **Target token usage**, the Token Efficiency scoring target, which must not exceed the limit and never blocks anything. A Question with no recorded goal resolves it to its Session token limit, which is exactly the old single-number budget; there is no Turn cap and no per-Turn token block (ADR-0043). Every examinee on the same Question version runs the same Harness Profile.
 _Avoid_: config, settings, prompt template
 
 **Configuration Version**:

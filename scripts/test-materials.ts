@@ -264,13 +264,18 @@ function testMaterialContract(): void {
     }
     assert(threw, `rejects invalid Materials: ${label}`);
   }
-  let nonConversationThrew = false;
+  equal(
+    normaliseMaterialItems([{ id: "x", kind: "text", title: "A", text: "1" }], "open_ended").length,
+    1,
+    "a Single prompt document can carry Materials (#321)",
+  );
+  let multipleChoiceThrew = false;
   try {
-    normaliseMaterialItems([{ id: "x", kind: "text", title: "A", text: "1" }], "open_ended");
+    normaliseMaterialItems([{ id: "x", kind: "text", title: "A", text: "1" }], "multiple_choice");
   } catch {
-    nonConversationThrew = true;
+    multipleChoiceThrew = true;
   }
-  assert(nonConversationThrew, "a non-Conversation document cannot carry Materials");
+  assert(multipleChoiceThrew, "a Multiple choice document cannot carry Materials");
 
   console.log("Rendered {{materials}}");
   const assets = [

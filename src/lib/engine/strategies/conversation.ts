@@ -40,9 +40,8 @@ export const conversationStrategy: QuestionStrategy = {
     if (!material) {
       throw new SessionEngineError("NOT_READY", "Conversation requires a configured Harness Profile and Reference Conversation.");
     }
-    if (!material.harness.systemPrompt) {
-      throw new SessionEngineError("NOT_READY", "Conversation requires a Harness Profile system prompt.");
-    }
+    // The system prompt is optional (#323): with none, the agent runs with its own
+    // default behaviour and the provider sends no system message.
     if (!material.goldenScript) {
       throw new SessionEngineError("NOT_READY", "Conversation requires a Reference Conversation for Validation.");
     }

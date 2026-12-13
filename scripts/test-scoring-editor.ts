@@ -951,15 +951,15 @@ equal(
 );
 equal(
   CONFIG_COPY.materials.addTextMaterial,
-  "Add text material",
-  "the text action authors a file and reads Add text material",
+  "Add file",
+  "the text action authors a file and reads Add file (#321)",
 );
 equal(CONFIG_COPY.materials.textForm.save, "Save material", "the inline form action reads Save material");
 equal(CONFIG_COPY.materials.textForm.fileType, "File type", "the inline form labels the file type");
-equal(CONFIG_COPY.materials.upload, "Upload file or image", "the upload action reads Upload file or image");
+equal(CONFIG_COPY.materials.upload, "Upload file", "the upload action reads Upload file (#321)");
 equal(
   [...CONFIG_COPY.materials.channels],
-  ["Shown to examinee", "Shared with agent"],
+  ["Shown to examinee", "Shared with the agent"],
   "only the two approved material channels remain",
 );
 equal(

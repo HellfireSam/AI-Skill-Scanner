@@ -180,18 +180,29 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
     });
   }
   const provider = args.provider ?? resolved!.provider;
+  // The authored template wins when present; otherwise a Single prompt's examinee
+  // input is the system role (score parity) and a Conversation with no authored
+  // prompt sends no system message at all (#323).
+  const hasAuthoredSystemPrompt = harness.systemPrompt !== null && harness.systemPrompt.trim() !== "";
+  const renderedSystemPrompt = hasAuthoredSystemPrompt
+    ? renderHarnessSystemPrompt(harness.systemPrompt as string, {
+        ...args.templateVariables,
+        problemStatement:
+          args.templateVariables?.problemStatement ?? args.templateVariables?.questionContext ?? "",
+        questionContext: args.templateVariables?.questionContext ?? args.templateVariables?.problemStatement ?? "",
+        materials:
+          args.templateVariables?.materials ??
+          (typeof args.testCaseInput === "string" ? args.testCaseInput : ""),
+      })
+    : "";
   const systemPrompt =
-    harness.systemPrompt === null
-      ? args.examineePrompt
-      : renderHarnessSystemPrompt(harness.systemPrompt, {
-          ...args.templateVariables,
-          problemStatement:
-            args.templateVariables?.problemStatement ?? args.templateVariables?.questionContext ?? "",
-          questionContext: args.templateVariables?.questionContext ?? args.templateVariables?.problemStatement ?? "",
-          materials:
-            args.templateVariables?.materials ??
-            (typeof args.testCaseInput === "string" ? args.testCaseInput : ""),
-        });
+    hasAuthoredSystemPrompt
+      ? renderedSystemPrompt.trim() === ""
+        ? null
+        : renderedSystemPrompt
+      : args.examineePrompt.trim() === ""
+        ? null
+        : args.examineePrompt;
 
   const started = Date.now();
   // The image materials ride in one leading user message; an image-free Question
@@ -199,6 +210,11 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
   const messages = [
     ...(args.materialImages && args.materialImages.length > 0
       ? [{ role: "user" as const, content: args.materialImages }]
+      : []),
+    // When the Question authors a system prompt, an examinee prompt (Single
+    // prompt) is the first user message; a Conversation passes none.
+    ...(hasAuthoredSystemPrompt && args.examineePrompt.trim() !== ""
+      ? [{ role: "user" as const, content: args.examineePrompt }]
       : []),
     ...(args.history ?? []),
     { role: "user" as const, content: args.testCaseInput },

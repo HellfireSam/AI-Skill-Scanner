@@ -33,10 +33,10 @@ export const CONFIG_COPY = {
     title: "Materials",
     /** The supporting-materials line under the plate head. */
     subtitle: "Supporting materials that examinees and the agent can access while working on this question",
-    addTextMaterial: "Add text material",
-    upload: "Upload file or image",
-    channels: ["Shown to examinee", "Shared with agent"] as const,
-    empty: "No materials yet. Add a text material or upload a file or image",
+    addTextMaterial: "Add file",
+    upload: "Upload file",
+    channels: ["Shown to examinee", "Shared with the agent"] as const,
+    empty: "No materials yet. Add a file or upload one. Materials can be shared with the agent and shown to the examinee.",
     /** The New text material form (#285): every text material is a real file. */
     textForm: {
       heading: "New text material",
