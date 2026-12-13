@@ -461,8 +461,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
     await test.step("the not-Ready Conversation is unavailable to the employee", async () => {
       await expect(employee.getByRole("heading", { name: "Ready Questions" })).toBeVisible();
-      // Ready Questions only: the Conversation dropped out of Ready above.
-      await expect(employee.getByText(CONVERSATION_TITLE)).toHaveCount(0);
+      // Ready Questions only: the Conversation dropped out of Ready above. The
+      // Assessment delivery section (#336) still lists it under the published
+      // Assessments that freeze it, so this asserts the direct-delivery list.
+      await expect(employee.locator("#ready").getByText(CONVERSATION_TITLE)).toHaveCount(0);
       // Even a direct link cannot start it — the gate is server-side.
       await employee.goto(`/employee/questions/${CONVERSATION_KEY}`);
       await expect(employee.getByText("This Question is not available yet")).toBeVisible();

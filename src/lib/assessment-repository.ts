@@ -121,6 +121,10 @@ function mapQuestionSummary(row: {
  * parent Assessment, not by the Organization: the caller has already loaded the
  * parent through an Organization-scoped read, so a cross-tenant Assessment id
  * cannot reach this query.
+ *
+ * The Function join is a LEFT JOIN: since #325 a Question is Function-free, and a
+ * Function-free Question added to an Assessment must stay a member (and freeze
+ * into the published version) even though it has no stored Function (#336).
  */
 async function loadAssessmentQuestions(assessmentId: number): Promise<AssessmentQuestionSummary[]> {
   const rows = await getDb()
@@ -130,12 +134,12 @@ async function loadAssessmentQuestions(assessmentId: number): Promise<Assessment
       title: questions.title,
       type: questions.type,
       sortOrder: assessmentQuestions.sortOrder,
-      functionSlug: functions.slug,
-      functionName: functions.name,
+      functionSlug: sql<string>`coalesce(${functions.slug}, 'unassigned')`,
+      functionName: sql<string>`coalesce(${functions.name}, 'Unassigned')`,
     })
     .from(assessmentQuestions)
     .innerJoin(questions, eq(questions.id, assessmentQuestions.questionId))
-    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .leftJoin(functions, eq(functions.id, questions.functionId))
     .where(eq(assessmentQuestions.assessmentId, assessmentId))
     .orderBy(asc(assessmentQuestions.sortOrder), asc(assessmentQuestions.id));
   return rows.map(mapQuestionSummary);

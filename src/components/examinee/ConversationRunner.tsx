@@ -76,6 +76,17 @@ interface Props {
   backLabel?: string;
   /** Where Exit goes — the admin Question log or the employee home. */
   exitHref?: string;
+  /**
+   * The published Assessment this Session is delivered under (#336): the start
+   * body carries it so the engine freezes the version's weights and Attempt
+   * policy. Null for a direct Session and every Preview.
+   */
+  assessmentId?: number | null;
+  /**
+   * The Assessment context to show on the take surface (published name/version,
+   * Attempt policy and weights), already rendered as one line by the page.
+   */
+  deliveryContext?: string | null;
 }
 
 const EVENT_KINDS = CONVERSATION_STREAM_EVENT_KINDS;
@@ -100,6 +111,8 @@ export function ConversationRunner({
   backHref = "/employee",
   backLabel = "Employee home",
   exitHref,
+  assessmentId = null,
+  deliveryContext = null,
 }: Props) {
   const router = useRouter();
   const [state, dispatch] = useReducer(reduceTranscript, initialTranscriptState);
@@ -405,7 +418,10 @@ export function ConversationRunner({
         }
         const started = await requestJson<{ session: SessionState }>("/api/sessions", {
           method: "POST",
-          body: JSON.stringify({ questionKey: question.key }),
+          body: JSON.stringify({
+            questionKey: question.key,
+            ...(assessmentId === null ? {} : { assessmentId }),
+          }),
         });
         startedAtRef.current = Date.parse(started.session.startedAt);
         lastSeqRef.current = started.session.lastEventSeq;
@@ -426,7 +442,7 @@ export function ConversationRunner({
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
       streamRef.current?.close();
     };
-  }, [connectStream, loadSession, question.key, question.timeLimitSeconds, resumeSessionId]);
+  }, [assessmentId, connectStream, loadSession, question.key, question.timeLimitSeconds, resumeSessionId]);
 
   // Countdown; at 0:00 fetch the Session once so the server's lazy expiry runs.
   useEffect(() => {
@@ -682,6 +698,13 @@ export function ConversationRunner({
           ) : undefined
         }
       />
+
+      {deliveryContext === null ? null : (
+        <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline bg-band px-4 py-2 text-[12px] text-muted">
+          <span className="micro faint">Assessment</span>
+          <span>{deliveryContext}</span>
+        </div>
+      )}
 
       <div
         ref={shellRef}

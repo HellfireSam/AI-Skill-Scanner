@@ -56,3 +56,18 @@ Session ran under them: delivery still resolved both from the Question's mutable
   `assessmentId`, and the delivery suite exercises the contract end to end.
 - The employee-visible Assessment screen, multi-Question roll-up and report granularity display
   remain separate tickets; this ADR fixes only the delivery/scoring contract they must consume.
+
+## Implemented delivery surface (13 December 2026, #336)
+
+The employee-visible surface now consumes this contract. The employee home lists **My
+Assessments**: every published Assessment whose latest frozen Examinee snapshot includes the
+employee directly or through a Function. Each is shown with the published Attempt policy and
+scoring weights, its Questions in delivery order, and the employee's Attempts and Final Score
+scoped to that Assessment (a Question in several Assessments is listed under each). Starting a
+Question from there passes `assessmentId` to the HTTP start route, so the Session and its
+Attempt pin the published version, and the take surface names the Assessment and its context. A
+delivered Session's report resolves its Function row from the frozen Examinee snapshot. The
+legacy Function-grouped direct-delivery workspace stays until that path retires. An Assessment
+edited after publishing keeps delivering its latest published version while the new draft is
+unpublished; the multi-Question roll-up, report-granularity display and an Assessment-level
+single score remain follow-ups.

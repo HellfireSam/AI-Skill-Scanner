@@ -33,6 +33,12 @@ interface Props {
   resumeSession?: { sessionId: number; startedAt: string } | null;
   /** The employee's home, linked from the finished state (Preview omits it). */
   homeHref?: string;
+  /**
+   * The published Assessment this Session is delivered under (#336): the start
+   * body carries it so the engine freezes the version's weights and Attempt
+   * policy. Null for a direct Session and every Preview.
+   */
+  assessmentId?: number | null;
 }
 
 function initialRemaining(
@@ -132,6 +138,7 @@ export function ExamineeRunner({
   preview = false,
   resumeSession = null,
   homeHref,
+  assessmentId = null,
 }: Props) {
   const isMc = question.type === "multiple_choice";
   const [phase, setPhase] = useState<Phase>("writing");
@@ -171,10 +178,11 @@ export function ExamineeRunner({
     if (sessionId !== null) return sessionId;
     const started = await postJson<{ session: { id: number } }>("/api/sessions", {
       questionKey: question.key,
+      ...(assessmentId === null ? {} : { assessmentId }),
     });
     setSessionId(started.session.id);
     return started.session.id;
-  }, [question.key, sessionId]);
+  }, [question.key, sessionId, assessmentId]);
 
   // Resume recovery. A single-turn Session holds at most one Turn, so a reload
   // that lands after the Turn was recorded but before Finish must finish the

@@ -2281,6 +2281,8 @@ export interface ActiveEmployeeSessionRow {
   questionId: number;
   startedAt: string;
   timeLimitSeconds: number;
+  /** The published Assessment the live Session was started under, or null. */
+  assessmentId: number | null;
 }
 
 /**
@@ -2299,6 +2301,7 @@ export async function listActiveEmployeeSessions(
       questionId: sessions.questionId,
       startedAt: sessions.startedAt,
       timeLimitSeconds: sessions.timeLimitSeconds,
+      assessmentId: sessions.assessmentId,
     })
     .from(sessions)
     .where(
@@ -2315,6 +2318,7 @@ export async function listActiveEmployeeSessions(
     questionId: row.questionId,
     startedAt: new Date(row.startedAt).toISOString(),
     timeLimitSeconds: row.timeLimitSeconds,
+    assessmentId: row.assessmentId ?? null,
   }));
 }
 

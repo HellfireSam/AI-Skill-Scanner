@@ -47,3 +47,12 @@ and the legacy stored values.
 - A newly created Function-free Question is visible to admins and deliverable through an
   Assessment via the engine/HTTP contract; it does not appear in the legacy employee
   workspace until #336 ships.
+
+## Implemented delivery surface (13 December 2026, #336)
+
+The follow-up employee Assessment surface shipped. **My Assessments** on the employee home
+lists the published Assessments that include the employee (directly or by Function) with their
+published context, and a Question starts a Session with `assessmentId` from there — so a
+Function-free Question is reachable through its Assessment while the legacy Function-grouped
+workspace keeps its direct-delivery Questions. The Session report resolves the Function row
+from the delivering Assessment's frozen Examinee snapshot rather than from the Question.

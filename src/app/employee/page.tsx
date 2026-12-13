@@ -7,24 +7,39 @@ import { requireEmployeeIdentity } from "@/lib/auth/server";
 import { PageHeader, SectionHeading, Stamp, TypeMark } from "@/components/ui";
 import { CONVERSATION_INSTRUMENT_LABEL } from "@/lib/types";
 import { ATTEMPT_STATUS_COPY, statusMarkerClass } from "@/lib/vocabulary";
+import {
+  listDeliveredAssessmentsForEmployee,
+  type DeliveredAssessmentQuestion,
+} from "@/lib/assessment-delivery";
+import { deliveredAttemptPolicyLine, deliveredWeightsLine } from "@/lib/delivered-assessment-copy";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Employee home" };
 
-/** The employee half of the Session Engine: Ready Questions, resume, own history. */
+/** The employee half of the Session Engine: Assessments, Ready Questions, own history. */
 export default async function EmployeePage() {
   const identity = await requireEmployeeIdentity();
-  const workspace = await buildEmployeeWorkspace(identity);
-  const reportRows =
+  // The Assessment delivery surface (#336) and the legacy Function-grouped direct
+  // Questions are read independently: one retirement path does not break the other.
+  const [workspace, deliveredAssessments, reportRows] = await Promise.all([
+    buildEmployeeWorkspace(identity),
     identity.employeeId !== null
-      ? await listTerminalSessions(identity.organizationId, { employeeId: identity.employeeId })
-      : [];
+      ? listDeliveredAssessmentsForEmployee(identity.organizationId, identity.employeeId)
+      : Promise.resolve([]),
+    identity.employeeId !== null
+      ? listTerminalSessions(identity.organizationId, { employeeId: identity.employeeId })
+      : Promise.resolve([]),
+  ]);
 
   const readyCount = workspace.readyQuestions.length;
   const takeableCount = workspace.readyQuestions.filter((row) => !row.resumeOnly).length;
   const remainingTotal = workspace.readyQuestions.reduce((sum, row) => sum + row.remainingAttempts, 0);
   const inFlight = workspace.readyQuestions.filter((row) => row.activeSessionId !== null).length;
   const noScoreAttempts = workspace.readyQuestions.reduce((sum, row) => sum + row.awaitingAssessment, 0);
+  const deliveredQuestionCount = deliveredAssessments.reduce(
+    (sum, assessment) => sum + assessment.questions.length,
+    0,
+  );
 
   return (
     <div className="shell">
@@ -34,28 +49,125 @@ export default async function EmployeePage() {
         <PageHeader
           title={`Welcome, ${identity.name}`}
           subtitle={
-            readyCount === 0
-              ? "No Question in your Function is Ready yet. Your admin prepares and validates each Question before it appears here; until then there is nothing to take"
-              : takeableCount === 0
-                ? "Nothing new is Ready right now, but you have an open Session to finish. Revalidation never strands recorded work; your finished Attempts are read-only below"
-                : "These are the validated Questions for your Function. Start one when you are ready, or resume a Session you already have open; your finished Attempts are listed read-only below"
+            deliveredAssessments.length > 0
+              ? "Your published Assessments are below, each with the Attempt policy and scoring it runs under. Direct-delivery Questions for your Function follow, and your finished Attempts are listed read-only at the end"
+              : readyCount === 0
+                ? "No Question is Ready for you yet. Your admin prepares and validates each Question before it appears here; until then there is nothing to take"
+                : takeableCount === 0
+                  ? "Nothing new is Ready right now, but you have an open Session to finish. Revalidation never strands recorded work; your finished Attempts are read-only below"
+                  : "These are the validated Questions for your Function. Start one when you are ready, or resume a Session you already have open; your finished Attempts are listed read-only below"
           }
           meta={
             <>
               <Stamp tone="neutral">{identity.organizationName}</Stamp>
+              {deliveredAssessments.length > 0 ? (
+                <Stamp tone="measure">
+                  {deliveredAssessments.length} Assessment{deliveredAssessments.length === 1 ? "" : "s"}
+                </Stamp>
+              ) : null}
               <Stamp tone="measure">
-                {takeableCount} ready · {workspace.functionName ?? "No Function"}
+                {takeableCount} direct ready · {workspace.functionName ?? "No Function"}
               </Stamp>
               {inFlight > 0 ? <Stamp tone="pending">{inFlight} in progress</Stamp> : null}
             </>
           }
         />
 
+        {deliveredAssessments.length > 0 ? (
+          <section className="plate mt-6 scroll-mt-24" aria-labelledby="assessments-title" id="assessments">
+            <div className="plate-head">
+              <SectionHeading
+                title="My Assessments"
+                subtitle="Published Assessments that include you, directly or through your Function. Each Question starts a Session under that Assessment's frozen Attempt policy and scoring; a Question in more than one Assessment is listed under each"
+              />
+              <Stamp tone="neutral">{deliveredQuestionCount} Questions</Stamp>
+            </div>
+            <div className="divide-y divide-rule">
+              {deliveredAssessments.map((assessment) => (
+                <article
+                  key={assessment.assessmentId}
+                  className="px-4 py-5"
+                  aria-labelledby={`assessment-${assessment.assessmentId}`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="row-title" id={`assessment-${assessment.assessmentId}`}>
+                        {assessment.name}
+                      </h3>
+                      {assessment.description !== "" ? (
+                        <p className="body-copy muted mt-1">{assessment.description}</p>
+                      ) : null}
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <Stamp tone="neutral">Published · version {assessment.version}</Stamp>
+                        {assessment.functionNames.length > 0 ? (
+                          <Stamp tone="neutral">{assessment.functionNames.join(" · ")}</Stamp>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <div className="micro faint">Attempt policy</div>
+                      <div className="helper mt-1">{deliveredAttemptPolicyLine(assessment.attemptPolicy)}</div>
+                    </div>
+                    <div>
+                      <div className="micro faint">Scoring</div>
+                      <div className="helper mt-1">{deliveredWeightsLine(assessment.weights)}</div>
+                    </div>
+                  </div>
+
+                  <ul
+                    className="mt-4 divide-y divide-rule border-t border-rule"
+                    aria-label={`${assessment.name} Questions`}
+                  >
+                    {assessment.questions.map((row) => (
+                      <li key={row.questionId} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="row-title">{row.title}</span>
+                            <TypeMark type={row.type} />
+                            {row.activeSession !== null ? <Stamp tone="pending">Session in progress</Stamp> : null}
+                            {!row.available && row.activeSession === null ? (
+                              <Stamp tone="neutral">Not available yet</Stamp>
+                            ) : null}
+                          </div>
+                          <div className="helper faint mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <span className="micro">{row.questionKey}</span>
+                            <span>{deliveredAttemptsCopy(row)}</span>
+                            <span>
+                              Final score{" "}
+                              {row.finalScore !== null ? (
+                                <span className="num font-medium text-ink">{formatScore(row.finalScore)}</span>
+                              ) : (
+                                "—"
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="shrink-0">
+                          <DeliveredQuestionAction assessmentId={assessment.assessmentId} row={row} />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+            <div className="plate-foot">
+              <p className="helper">
+                Only a finished Attempt counts against the policy; a Session abandoned before its first Turn does not.
+                Your Attempts and Final Score are scoped to the Assessment you took them under
+              </p>
+            </div>
+          </section>
+        ) : null}
+
         <section className="plate mt-6 scroll-mt-24" aria-labelledby="ready-title" id="ready">
           <div className="plate-head">
             <SectionHeading
               title="Ready Questions"
-              subtitle="Only Questions that pass their readiness gate are takeable. Attempt counts are finished Attempts; abandoned starts do not count. An open Session stays resumable even if its Question is being revalidated"
+              subtitle="Direct-delivery Questions for your Function: only Questions that pass their readiness gate are takeable. Attempt counts are finished Attempts; abandoned starts do not count. An open Session stays resumable even if its Question is being revalidated"
             />
             <div className="flex flex-wrap items-center gap-2">
               <Stamp tone="neutral">{readyCount} available</Stamp>
@@ -330,10 +442,54 @@ export default async function EmployeePage() {
 
       <footer className="footer">
         <div className="footer-inner">
-          <span>Employee view · Ready Questions for your Function</span>
+          <span>Employee view · Assessments and Ready Questions for your Function</span>
           <span>Preview Sessions are stored but never become Attempts</span>
         </div>
       </footer>
     </div>
   );
 }
+
+/** "2 of 2 attempts" / "3 attempts · Unlimited" for one delivered Question row. */
+function deliveredAttemptsCopy(row: DeliveredAssessmentQuestion): string {
+  if (row.unlimitedAttempts) {
+    return `${row.attemptsUsed} attempt${row.attemptsUsed === 1 ? "" : "s"} · Unlimited`;
+  }
+  return `${row.attemptsUsed} of ${row.maxAttempts} attempt${row.maxAttempts === 1 ? "" : "s"}`;
+}
+
+/**
+ * The Start/Resume control for one delivered Question. A live Session is resumed
+ * through the Assessment that owns it; otherwise the link carries this
+ * Assessment's id so the Session freezes the right published version.
+ */
+function DeliveredQuestionAction({
+  assessmentId,
+  row,
+}: {
+  assessmentId: number;
+  row: DeliveredAssessmentQuestion;
+}) {
+  if (row.activeSession !== null) {
+    const href =
+      row.activeSession.assessmentId === null
+        ? `/employee/questions/${row.questionKey}`
+        : `/employee/questions/${row.questionKey}?assessmentId=${row.activeSession.assessmentId}`;
+    return (
+      <Link href={href} className="btn btn-primary btn-sm">
+        Resume
+      </Link>
+    );
+  }
+  if (row.canStart) {
+    return (
+      <Link href={`/employee/questions/${row.questionKey}?assessmentId=${assessmentId}`} className="btn btn-primary btn-sm">
+        Start
+      </Link>
+    );
+  }
+  return (
+    <span className="helper faint">{row.available ? "Attempt limit reached" : "Not available yet"}</span>
+  );
+}
+

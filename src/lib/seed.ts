@@ -254,14 +254,16 @@ async function ensureDemoOrganization(): Promise<ActiveOrganization> {
 
 async function resetDemoData(organizationId: number): Promise<void> {
   const db = getDb();
-  // Assessments own their membership and versions by cascade; remove them before
-  // the Questions and Functions they reference.
-  await db.delete(assessments).where(eq(assessments.organizationId, organizationId));
+  // Delivered Sessions and Attempts reference an Assessment with ON DELETE no
+  // action (ADR-0062: delivery evidence outranks the container), so they must go
+  // before the Assessments they pin. The Assessment's membership and versions
+  // still cascade with it.
   await db.delete(attempts).where(eq(attempts.organizationId, organizationId));
   // The Event log is the root and has no foreign key to Sessions, so delete it
   // explicitly; deleting Sessions cascades to Turns.
   await db.delete(events).where(eq(events.organizationId, organizationId));
   await db.delete(sessions).where(eq(sessions.organizationId, organizationId));
+  await db.delete(assessments).where(eq(assessments.organizationId, organizationId));
   await db.delete(validations).where(eq(validations.organizationId, organizationId));
   // Deleting questions cascades to rubric fields and Multiple Choice options.
   await db.delete(questions).where(eq(questions.organizationId, organizationId));
