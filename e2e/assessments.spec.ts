@@ -6,11 +6,12 @@ import type { Page } from "@playwright/test";
  *
  * Against the seeded pilot bank (four demo Assessments):
  * 1. the list renders the confirmed layout, search, status tabs and edit action;
- * 2. the builder's Index opens one section at a time and the draft saves;
- * 3. the assessment-wide Scoring section validates the 100% split and is absent
- *    from a Multiple-choice-only Assessment;
- * 4. Examinees, Attempt policy and Report granularity round-trip;
- * 5. Publish freezes a version and the Assessment reads Published afterwards.
+ * 2. a **newly created** Assessment exercises the builder: one section at a time,
+ *    Details save, assessment-wide Scoring validation, Examinees, Attempt policy,
+ *    Report granularity, and the publish freeze. The spec creates its own
+ *    Assessment so it never depends on a seeded Assessment's mutable state (a
+ *    rerun on the same seed still passes);
+ * 3. a seeded Multiple-choice-only Assessment has no Scoring surface (read-only).
  */
 
 const ADMIN_EMAIL = "admin@hk.pwc.com";
@@ -26,18 +27,17 @@ async function signIn(page: Page): Promise<void> {
   await page.waitForURL(/\/admin\/dashboard/, { timeout: 120_000 });
 }
 
-test("assessments: list, builder save, scoring, examinees and publish", async ({ page }) => {
+test("assessments: list, a new assessment's builder save, scoring, examinees and publish", async ({ page }) => {
   test.setTimeout(360_000);
   await signIn(page);
 
   await test.step("the list renders the seeded Assessments, search and status tabs", async () => {
     await page.goto("/admin/assessments");
     await expect(page.getByRole("heading", { name: "Assessments", exact: true })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Assessments" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(page.getByText("4 assessments")).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Assessments" }),
+    ).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText(/\d+ assessments/).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Prompt foundations", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Q3 customer insight", exact: true })).toBeVisible();
 
@@ -48,42 +48,39 @@ test("assessments: list, builder save, scoring, examinees and publish", async ({
     await expect(page.getByRole("link", { name: "Prompt foundations", exact: true })).toHaveCount(0);
 
     await page.goto("/admin/assessments?status=draft");
-    await expect(page.getByText("1 assessment", { exact: false })).toBeVisible();
     await expect(page.getByRole("link", { name: "Q3 customer insight", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Prompt foundations", exact: true })).toHaveCount(0);
   });
 
-  await test.step("the builder opens one section at a time and the Details draft saves", async () => {
-    await page.goto("/admin/assessments");
-    await page.getByRole("link", { name: "Q3 customer insight", exact: true }).click();
-    await expect(page).toHaveURL(/\/admin\/assessments\/\d+/);
-    await expect(page.locator("#assessment-bar-title")).toHaveText("Q3 customer insight");
+  const assessmentName = `E2E assessment ${Date.now()}`;
 
+  await test.step("a new Assessment is created through the New assessment form", async () => {
+    await page.goto("/admin/assessments");
+    await page.getByRole("link", { name: "New assessment" }).click();
+    await expect(page.getByRole("heading", { name: "New assessment", exact: true })).toBeVisible();
+    await page.getByLabel("Name").fill(assessmentName);
+    await page.getByRole("button", { name: "Create assessment" }).click();
+    await expect(page).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
+    await expect(page.locator("#assessment-bar-title")).toHaveText(assessmentName);
     const index = page.getByRole("tablist", { name: "Assessment sections" });
-    for (const label of ["Publish", "Details", "Questions", "Scoring", "Examinees", "Attempt policy", "Report granularity"]) {
+    for (const label of ["Publish", "Details", "Questions", "Examinees", "Attempt policy", "Report granularity"]) {
       await expect(index.getByRole("tab", { name: label, exact: true })).toBeVisible();
     }
-    await index.getByRole("tab", { name: "Details", exact: true }).click();
-    await expect(page.getByLabel("Name")).toHaveValue("Q3 customer insight");
-    await page.getByLabel("Name").fill("Q3 customer insight (e2e)");
-    await page.getByRole("button", { name: "Save draft" }).first().click();
-    await expect(page.getByText("Saved just now")).toBeVisible();
-    await page.reload();
-    await expect(page.locator("#assessment-bar-title")).toHaveText("Q3 customer insight (e2e)");
+    // An empty Assessment has no weighted Question yet, so the Scoring surface is absent.
+    await expect(index.getByRole("tab", { name: "Scoring", exact: true })).toHaveCount(0);
   });
 
-  await test.step("Questions add and order, and the Scoring split validates", async () => {
+  await test.step("Questions, Scoring, Examinees, Attempt policy and Report granularity save", async () => {
     const index = page.getByRole("tablist", { name: "Assessment sections" });
-    await index.getByRole("tab", { name: "Questions", exact: true }).click();
-    await expect(page.getByRole("list", { name: "Ordered Questions" })).toBeVisible();
-    const rowsBefore = await page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem").count();
-    expect(rowsBefore).toBe(2);
 
-    // Add the IT Multiple choice Question, which is not in the Assessment yet.
-    await page.getByLabel("Add a Question").selectOption({ index: 1 });
-    await page.getByRole("button", { name: "Add question" }).click();
-    const rowsAfter = await page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem").count();
-    expect(rowsAfter).toBe(3);
+    await index.getByRole("tab", { name: "Questions", exact: true }).click();
+    await expect(page.getByText("No Questions yet")).toBeVisible();
+    for (let added = 0; added < 2; added += 1) {
+      await page.getByLabel("Add a Question").selectOption({ index: 1 });
+      await page.getByRole("button", { name: "Add question" }).click();
+      await expect(page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem")).toHaveCount(added + 1);
+    }
+    await expect(index.getByRole("tab", { name: "Scoring", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Save draft" }).first().click();
     await expect(page.getByText("Saved just now")).toBeVisible();
 
@@ -94,14 +91,12 @@ test("assessments: list, builder save, scoring, examinees and publish", async ({
     await expect(page.getByText("The weights total 100.")).toBeVisible();
     await page.getByLabel("Prompting").fill("30");
     await expect(page.getByText(/must total 100/)).toBeVisible();
-    await page.getByRole("button", { name: "Reset to defaults" }).click();
-    await expect(page.getByText("The weights total 100.")).toBeVisible();
+    // An incomplete split still saves as a draft (only publishing requires 100).
     await page.getByRole("button", { name: "Save draft" }).first().click();
     await expect(page.getByText("Saved just now")).toBeVisible();
-  });
-
-  await test.step("Examinees, Attempt policy and Report granularity round-trip", async () => {
-    const index = page.getByRole("tablist", { name: "Assessment sections" });
+    await page.getByRole("button", { name: "Reset to defaults" }).click();
+    await page.getByRole("button", { name: "Save draft" }).first().click();
+    await expect(page.getByText("Saved just now")).toBeVisible();
 
     await index.getByRole("tab", { name: "Examinees", exact: true }).click();
     await expect(page.getByText("46 employees")).toBeVisible();
@@ -137,7 +132,7 @@ test("assessments: list, builder save, scoring, examinees and publish", async ({
   });
 });
 
-test("a Multiple-choice-only Assessment has no Scoring surface", async ({ page }) => {
+test("a seeded Multiple-choice-only Assessment has no Scoring surface", async ({ page }) => {
   test.setTimeout(180_000);
   await signIn(page);
   await page.goto("/admin/assessments");

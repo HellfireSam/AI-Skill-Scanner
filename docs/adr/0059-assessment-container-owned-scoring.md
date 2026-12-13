@@ -3,8 +3,10 @@
 **Status:** accepted (13 December 2026; UIUX ticket T-R1-242, implementation
 #328–#333). Spec:
 [docs/specs/assessment-owned-scoring-and-attempt-policy.md](../specs/assessment-owned-scoring-and-attempt-policy.md)
-(accepted). Amends [ADR-0017](0017-attempt-policy.md) (the Attempt policy's home moves
-from the Question to the Assessment), extends
+(accepted; the Question-side authoring removal and save-path normalisation of decision 5 ship with
+T-R1-273 #325, and the attempt-time consumption of the published version with #334). Amends
+[ADR-0017](0017-attempt-policy.md) (the Attempt policy's home moves from the Question to the
+Assessment), extends
 [ADR-0036](0036-conversation-assessment-instrument.md) and
 [ADR-0041](0041-three-dimension-scoring.md) (one dimension split applies to the whole
 Assessment), and reuses the per-Attempt policy snapshot of

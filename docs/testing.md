@@ -517,6 +517,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
+- **`test:assessments`** proves the T-R1-242 Assessment entity, rules and repository: the seeded four demo Assessments, the draft round-trip (ordered Questions, Function/named-Examinee membership, weights, Attempt policy, report granularity), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the MCQ-only no-weights snapshot, the publish gate, and Organization scoping.
 - **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 66 Employees**, exactly 3 Questions (one per Question Type, all Ready), 2 Validations and **71 scored demo Attempts** (20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5, #169), with no unscored rows; the explicit **full** profile rebuilds the same 2 Functions and 66 Employees, 19 Questions (18 Ready), 16 Validations and **169 Attempts** (161 scored — including the pilot Conversation's 5 scored demo Attempts and the folded-function Single prompt counts — plus 8 unscored pre-instrument Conversation Attempts). In both it proves every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the eight pre-instrument Conversation Attempts stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the scored Conversation Attempts store a protocol v5 result with Turn-anchored field evidence.
 
 ### Seed profiles and demo data
@@ -531,6 +532,7 @@ every test suite pins the profile it depends on.
 | Ready | **3 / 3** | **18 / 19** — `operations-supplier-escalation-summary` stays Not Ready pending a Reference Answer |
 | Demo Attempts | **71 scored** — 20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5 scored demo Attempts (#169); no unscored rows | **169** — 161 scored (including the pilot Conversation's 5 and the other instrumented Conversation Attempts, with the folded-function Single prompt counts) + 8 pre-instrument Conversation Attempts kept unscored (no backfill) |
 | Validation certificates | **2** (the Single prompt and Conversation certificates) | **16** |
+| Assessments | **4** (three published, one draft) authored through the repository seam | **4** |
 | Functions / Employees | **2** / 66 (Business 46, IT 20) | **2** / 66 |
 
 Both profiles seed through the engine from committed fixtures with no provider key, network or
@@ -1181,7 +1183,7 @@ Export action's stated reason, and the hostile-key header hardening.
 npm run test:e2e
 ```
 
-Three Playwright specs over the real compose stack in **fixture mode**, **seeded with the
+Five Playwright specs over the real compose stack in **fixture mode**, **seeded with the
 pilot profile** — no provider key, public network or token spend, and no journey step
 references a Question outside the pilot bank (#170). The stack must be up, healthy and
 pilot-seeded first; CI does exactly this in the G5 job:
@@ -1190,6 +1192,14 @@ pilot-seeded first; CI does exactly this in the G5 job:
 - `e2e/rubric-config.spec.ts` (#288) — the read-only fixed rubrics, the guidance pencil and
   its canonical save, the zero-Deliverable Ready block and the Token Efficiency
   target/limit display;
+- `e2e/assessments.spec.ts` (T-R1-242) — the Assessments list and builder: search and status
+  tabs, one-section-at-a-time navigation, draft save, the assessment-wide Scoring split and its
+  100% validation, Examinees/Attempt policy/report granularity, and the publish freeze. It creates
+  its own Assessment through the New-assessment form, so it never depends on a seeded
+  Assessment's mutable state;
+- `e2e/config-file-actions.spec.ts` (#319) — Export config as the page-head download (the saved
+  file's contract), Import leaving the config page, and the New question Import: the malformed-file
+  refusal and the prefill of a real saved configuration;
 - `e2e/session-workspace.spec.ts` (#288) — the three-column workspace: file rows and tabs,
   ×/middle-click close, pointer reorder (focusing a non-focused tab), the centred
   two-column collapse and reopen, persisted split widths with a double-click reset, the

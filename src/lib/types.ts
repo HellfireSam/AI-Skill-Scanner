@@ -1333,7 +1333,8 @@ export interface AssessmentSummary {
 export interface AssessmentVersionSnapshot {
   name: string;
   description: string;
-  weights: DimensionWeights;
+  /** Null when the Assessment has no weighted Question (Multiple choice only). */
+  weights: DimensionWeights | null;
   attemptPolicy: AttemptPolicy;
   reportGranularity: AssessmentReportGranularity;
   questions: AssessmentQuestionSummary[];

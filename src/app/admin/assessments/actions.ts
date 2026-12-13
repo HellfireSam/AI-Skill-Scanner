@@ -5,13 +5,19 @@ import { createAssessment } from "@/lib/assessment-repository";
 import { requireAdminIdentity } from "@/lib/auth/server";
 
 /**
- * The Assessments list's New-assessment action (T-R1-242).
+ * The New assessment action (T-R1-242).
  *
  * A new Assessment is an empty draft with the confirmed defaults (45/45/10 and
- * one attempt); the builder opens on Details so the author names it first.
+ * one attempt); the builder opens on Details so the author reviews the name they
+ * chose and continues. Creating only on submit (not on the link click) means
+ * abandoning the form leaves no orphan draft.
  */
-export async function createAssessmentAction(): Promise<void> {
+export async function createAssessmentAction(formData: FormData): Promise<void> {
   const identity = await requireAdminIdentity();
-  const assessment = await createAssessment(identity.organizationId, { name: "Untitled assessment" });
+  const rawName = formData.get("name");
+  const name = typeof rawName === "string" && rawName.trim() !== "" ? rawName.trim() : "Untitled assessment";
+  const rawDescription = formData.get("description");
+  const description = typeof rawDescription === "string" ? rawDescription : "";
+  const assessment = await createAssessment(identity.organizationId, { name, description });
   redirect(`/admin/assessments/${assessment.id}?section=details`);
 }

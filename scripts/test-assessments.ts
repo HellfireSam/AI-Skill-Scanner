@@ -182,7 +182,7 @@ suite("assessments", async () => {
     if ("version" in published) {
       assert(published.version.version === 1, "the first publish is version 1");
       assert(published.version.snapshot.name === "Prompt foundations v2", "the snapshot carries the name");
-      assert(published.version.snapshot.weights.output === 50, "the snapshot carries the weights");
+      assert(published.version.snapshot.weights?.output === 50, "the snapshot carries the weights");
       assert(
         published.version.snapshot.questions.map((question) => question.questionId).join(",") === orderedQuestionIds.join(","),
         "the snapshot carries the Question order",
@@ -201,14 +201,44 @@ suite("assessments", async () => {
       weights: { output: 45, prompt: 45, token_efficiency: 10 },
     });
     assert(edited !== null && edited.weights.output === 45, "the draft weight edit round-trips");
+    assert(edited!.status === "draft", "editing a published Assessment turns it back into a draft");
+    assert(edited!.publishedVersion === 1, "the published version is still recorded after the edit");
+    const unchanged = await updateAssessmentDraft(organizationId, created.id, {});
+    assert(unchanged!.status === "draft", "a no-op save keeps the draft status");
     const republished = await publishAssessment(organizationId, created.id, { userId: null, name: "Test Admin" });
     assert("version" in republished && republished.version.version === 2, "republishing appends version 2");
     const versions = await listAssessmentVersions(organizationId, created.id);
     assert(versions.length === 2, "both published versions are retained");
     const firstVersion = versions.find((version) => version.version === 1);
-    assert(firstVersion !== undefined && firstVersion.snapshot.weights.output === 50, "version 1 keeps the weights it was published with");
+    assert(firstVersion !== undefined && firstVersion.snapshot.weights?.output === 50, "version 1 keeps the weights it was published with");
     const latest = await getLatestAssessmentVersion(organizationId, created.id);
     assert(latest !== null && latest.version === 2, "the latest version is version 2");
+
+    console.log("an incomplete split saves as a draft and only blocks publishing");
+    const partial = await updateAssessmentDraft(organizationId, created.id, {
+      weights: { output: 50, prompt: 30, token_efficiency: 10 },
+    });
+    assert(partial !== null && partial.weights.output === 50, "an incomplete weight split is saved as a draft");
+    const partialBlocker = await getAssessmentPublishBlocker(organizationId, partial!);
+    assert(partialBlocker !== null && partialBlocker.includes("100"), "the incomplete split blocks publishing");
+
+    console.log("a Multiple-choice-only Assessment publishes without stored weights");
+    const mcOnlyQuestion = readyQuestions.find((question) => question.type === "multiple_choice");
+    if (mcOnlyQuestion) {
+      const mcOnly = await createAssessment(organizationId, { name: "MCQ only" });
+      const mcUpdated = await updateAssessmentDraft(organizationId, mcOnly.id, {
+        questionIds: [mcOnlyQuestion.id],
+        functionIds: [mcOnlyQuestion.functionId],
+      });
+      const mcPublished = await publishAssessment(organizationId, mcOnly.id, { userId: null, name: "Test Admin" });
+      assert("version" in mcPublished, `an MCQ-only Assessment publishes (${JSON.stringify(mcPublished)})`);
+      if ("version" in mcPublished) {
+        assert(mcPublished.version.snapshot.weights === null, "the MCQ-only snapshot records no weights");
+      }
+      const mcAfter = await getAssessment(organizationId, mcOnly.id);
+      assert(mcAfter!.status === "published", "the MCQ-only Assessment is Published");
+      assert(mcUpdated !== null, "the MCQ-only draft saved");
+    }
 
     console.log("the publish gate refuses an empty Assessment");
     const empty = await createAssessment(organizationId, { name: "Empty" });

@@ -4,7 +4,7 @@ import { requireAdminIdentity } from "@/lib/auth/server";
 import { EmptyState, PageHeader, Stamp } from "@/components/ui";
 import { EditIcon } from "@/components/icons";
 import type { AssessmentStatus } from "@/lib/types";
-import { createAssessmentAction } from "./actions";
+
 
 export const dynamic = "force-dynamic";
 
@@ -52,11 +52,9 @@ export default async function AssessmentsPage({
         title="Assessments"
         subtitle="Assessments delivered to Functions and named Examinees, with one shared Attempt policy and report granularity."
         actions={
-          <form action={createAssessmentAction}>
-            <button type="submit" className="btn btn-primary">
-              New assessment
-            </button>
-          </form>
+          <Link href="/admin/assessments/new" className="btn btn-primary">
+            New assessment
+          </Link>
         }
       />
 

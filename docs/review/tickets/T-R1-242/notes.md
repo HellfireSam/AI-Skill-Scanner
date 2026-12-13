@@ -248,3 +248,34 @@ Native blocking edges are wired (#329/#330 ← #328; #331 ← #330; #332 ← #33
 and **#325** (T-R1-273: drop the Question-authored Function, weights and Attempt policy) is blocked
 by #331, #332 and #333.
 
+
+## Implementation status (2026-12-13)
+
+On branch `ui/question-config-workbench`, committed locally (pending merge):
+
+- **#328 Assessment entity** — `assessments`, ordered `assessment_questions`,
+  `assessment_functions`, `assessment_examinees`, immutable `assessment_versions`;
+  pure rules in `src/lib/assessment-rules.ts`; Organization-scoped repository in
+  `src/lib/assessment-repository.ts`; migration `drizzle/0027`; integration suite
+  `npm run test:assessments` (draft round-trip, publish freeze, org scoping, checks).
+- **#329 Assessments list** — `/admin/assessments` with search, status tabs,
+  counts and the edit-icon action; "Assessments" added to the primary navigation.
+- **#330 Builder shell** — `/admin/assessments/[id]` with the Index shell (one
+  section at a time, deep links, keyboard navigation), sticky builder bar, Details
+  and Questions (add/remove/reorder, readiness summary).
+- **#331 Scoring** — assessment-wide Deliverable / Prompting / Token Efficiency
+  split (45/45/10 default, whole percentages totalling 100, Reset), hidden when the
+  Assessment has no weighted Questions.
+- **#333 Examinees** — Function membership with employee counts plus named
+  Examinees; the publish snapshot resolves both.
+- **#332 Attempt policy, Report granularity and the publish freeze** — authored
+  once per Assessment; Publish appends the immutable version (Questions + order,
+  weights, policy, Examinee snapshot, granularity) and the builder shows the
+  blocking reason when it cannot publish. The *Attempt-time* consumption of the
+  published version (delivery, and the per-Attempt weights snapshot) is split to
+  **#334**: nothing starts an Assessment Session yet, so there is no Attempt to
+  snapshot.
+- Verification: `npm run typecheck`, `npm run lint`, `npm run build`, the
+  `assessments` integration suite and `e2e/assessments.spec.ts` pass. ADR-0059
+  records the durable decision and resolves the *Assessment* / *Conversation
+  Assessment* vocabulary in `CONTEXT.md`.

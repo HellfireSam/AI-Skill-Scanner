@@ -50,10 +50,14 @@ accepted on 2026-12-13 with the T-R1-242 confirmation and lands with that work.
   `a3db030`), pending merge. Three-column Index | section | Validation shell, compact head, Save /
   Save & validate in the Validation rail, Configuration plate, section-level navigation; typecheck,
   lint, fast suite, production build and the config e2e pass.
-- Remaining implementation issues (#319–#327, plus the reused #274/#270/#266) are open on the tracker
-  with native blocking edges. **#319** (file actions) is next; **#325** stays blocked by T-R1-242,
-  which the issuer chose to confirm and implement before the Question config can drop the Function,
-  weights and Attempt policy surfaces.
+- **#319 file actions — implemented** on the same branch (commit `7937f1c`), pending merge. Export
+  is the page-head download icon; Import left the config page and now starts a new Question from a
+  saved configuration file on the New question page (the shared contract gained a clone mode); e2e
+  covers the download, the refusals and the prefill.
+- Remaining implementation issues (#320–#327, plus the reused #274/#270/#266) are open on the
+  tracker with native blocking edges. **#325** stays blocked by T-R1-242, which the issuer chose to
+  confirm and implement before the Question config can drop the Function, weights and Attempt policy
+  surfaces (`ui/question-config-workbench` now carries the T-R1-242 Assessments work plus #318/#319).
 
 ## Round 9 — choices locked (2026-12-12, issuer review)
 

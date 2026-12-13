@@ -27,6 +27,8 @@ export interface SeedProfileCounts {
   awaitingAttempts: number;
   /** Conversation Attempts that carry a scored instrument result. */
   conversationScoredAttempts: number;
+  /** Demo Assessments the T-R1-242 seed authors (three published, one draft). */
+  assessments: number;
 }
 
 export const SEED_COUNTS: Readonly<Record<SeedProfileName, SeedProfileCounts>> = {
@@ -43,6 +45,7 @@ export const SEED_COUNTS: Readonly<Record<SeedProfileName, SeedProfileCounts>> =
     scoredAttempts: 71,
     awaitingAttempts: 0,
     conversationScoredAttempts: 5,
+    assessments: 4,
   },
   // The explicit `npm run seed:full` catalogue.
   full: {
@@ -55,6 +58,7 @@ export const SEED_COUNTS: Readonly<Record<SeedProfileName, SeedProfileCounts>> =
     scoredAttempts: 161,
     awaitingAttempts: 8,
     conversationScoredAttempts: 29,
+    assessments: 4,
   },
 } as const;
 

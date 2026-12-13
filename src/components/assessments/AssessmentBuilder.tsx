@@ -11,7 +11,7 @@
  * and can only run when every Question is Ready and the weights are valid.
  */
 
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
 import {
   assessmentPublishBlocker,
@@ -29,7 +29,6 @@ import {
   ATTEMPT_AGGREGATION_LABELS,
   QUESTION_TYPE_LABELS,
   attemptLimitText,
-  type AssessmentQuestionSummary,
   type AssessmentRecord,
   type AssessmentReportArea,
   type AssessmentReportGranularity,
@@ -738,8 +737,7 @@ function ScoringSection({
                 className="h-full"
                 style={{
                   width: `${Math.max(0, Math.min(100, draft.weights[key]))}%`,
-                  background:
-                    key === "output" ? "var(--ink)" : key === "prompt" ? "var(--orange)" : "var(--grey-400, #b8b8b8)",
+                  background: key === "output" ? "var(--ink)" : key === "prompt" ? "var(--orange)" : "var(--series-3)",
                 }}
               />
             ))}
@@ -1157,7 +1155,13 @@ function PublishSection({
         <div className="plate-body">
           <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted">
             <li>The Questions and their order.</li>
-            <li>The scoring weights ({weightedCount === 0 ? "not stored: Multiple choice only" : "Deliverable / Prompting / Token Efficiency"}).</li>
+            <li>
+              The scoring weights (
+              {weightedCount === 0
+                ? "none: Multiple choice only, scored by its answer key"
+                : "Deliverable / Prompting / Token Efficiency"}
+              ).
+            </li>
             <li>The Attempt policy: {attemptLimitText(draft.attemptPolicy)} · {ATTEMPT_AGGREGATION_LABELS[draft.attemptPolicy.attemptAggregation]}.</li>
             <li>The Examinee snapshot ({examineeCount} included).</li>
             <li>The report granularity.</li>

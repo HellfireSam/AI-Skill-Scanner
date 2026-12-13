@@ -116,6 +116,12 @@ function mapQuestionSummary(row: {
   };
 }
 
+/**
+ * Child rows (`assessment_questions`, `_functions`, `_examinees`) are keyed by the
+ * parent Assessment, not by the Organization: the caller has already loaded the
+ * parent through an Organization-scoped read, so a cross-tenant Assessment id
+ * cannot reach this query.
+ */
 async function loadAssessmentQuestions(assessmentId: number): Promise<AssessmentQuestionSummary[]> {
   const rows = await getDb()
     .select({
@@ -428,6 +434,11 @@ async function assertEmployeeIds(organizationId: number, ids: number[]): Promise
   if (rows.length !== unique.length) throw new Error("One or more Employee ids do not belong to this Organization.");
 }
 
+/** Structural equality for the three dimension weights. */
+function sameWeights(left: DimensionWeights, right: DimensionWeights): boolean {
+  return left.output === right.output && left.prompt === right.prompt && left.token_efficiency === right.token_efficiency;
+}
+
 /** Apply a builder save to the draft (settings and, when given, memberships). */
 export async function updateAssessmentDraft(
   organizationId: number,
@@ -446,10 +457,9 @@ export async function updateAssessmentDraft(
   const policy = update.attemptPolicy
     ? normaliseAssessmentAttemptPolicy({ ...existing.attemptPolicy, ...update.attemptPolicy })
     : null;
-  if (weights) {
-    const validation = validateAssessmentWeights(weights);
-    if (!validation.ok) throw new Error(validation.error);
-  }
+  // A draft may hold an incomplete or invalid split: the spec says the weights are
+  // authored and saved as a draft and only publishing requires the total of 100.
+  // The Attempt policy is required for every draft, so it is validated here.
   if (policy) {
     const validation = validateAssessmentAttemptPolicy(policy);
     if (!validation.ok) throw new Error(validation.error);
@@ -460,6 +470,25 @@ export async function updateAssessmentDraft(
 
   const name = update.name === undefined ? null : update.name.trim();
   if (name !== null && name === "") throw new Error("The Assessment needs a name.");
+
+  // A published Assessment that is edited becomes a Draft again: publishing is the
+  // freeze point, and later edits are a new draft until they are published. A
+  // no-op save never flips the status, so saving an unchanged builder page is safe.
+  const draftChanged =
+    (name !== null && name !== existing.name) ||
+    (update.description !== undefined && update.description !== existing.description) ||
+    (weights !== null && !sameWeights(weights, existing.weights)) ||
+    (policy !== null &&
+      (policy.maxAttempts !== existing.attemptPolicy.maxAttempts ||
+        (policy.unlimitedAttempts === true) !== (existing.attemptPolicy.unlimitedAttempts === true) ||
+        policy.attemptAggregation !== existing.attemptPolicy.attemptAggregation)) ||
+    (granularity !== null && JSON.stringify(granularity) !== JSON.stringify(existing.reportGranularity)) ||
+    (update.questionIds !== undefined &&
+      update.questionIds.join(",") !== existing.questions.map((question) => question.questionId).join(",")) ||
+    (update.functionIds !== undefined &&
+      [...update.functionIds].sort().join(",") !== [...existing.functionIds].sort().join(",")) ||
+    (update.examineeIds !== undefined &&
+      [...update.examineeIds].sort().join(",") !== [...existing.examineeIds].sort().join(","));
 
   await db.transaction(async (tx) => {
     await tx
@@ -482,6 +511,7 @@ export async function updateAssessmentDraft(
             }
           : {}),
         ...(granularity ? { reportGranularity: JSON.stringify(granularity) } : {}),
+        ...(draftChanged && existing.status === "published" ? { status: "draft" } : {}),
         updatedAt: nowIso(),
       })
       .where(and(eq(assessments.organizationId, organizationId), eq(assessments.id, assessmentId)));
@@ -604,7 +634,9 @@ export async function publishAssessment(
   const snapshot: AssessmentVersionSnapshot = {
     name: assessment.name,
     description: assessment.description,
-    weights: assessment.weights,
+    // An Assessment with no weighted Question has no Scoring surface, so the
+    // published snapshot records no weights; Multiple choice is answer-key scored.
+    weights: hasWeightedQuestions(assessment.questions) ? assessment.weights : null,
     attemptPolicy: assessment.attemptPolicy,
     reportGranularity: assessment.reportGranularity,
     questions: assessment.questions,

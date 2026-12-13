@@ -91,15 +91,23 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
                 <DownloadIcon aria-hidden="true" />
               </a>
             ) : (
-              <button
-                type="button"
-                className="btn btn-secondary inline-flex w-10 items-center justify-center px-0"
-                disabled
-                aria-label="Export configuration"
-                title={exportReason ?? "Export configuration"}
-              >
-                <DownloadIcon aria-hidden="true" />
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary inline-flex w-10 items-center justify-center px-0"
+                  disabled
+                  aria-label="Export configuration"
+                  aria-describedby="export-config-reason"
+                  title={exportReason ?? "Export configuration"}
+                >
+                  <DownloadIcon aria-hidden="true" />
+                </button>
+                {/* #208: the disabled reason is visible beside the action, not only
+                    in a hover tooltip. */}
+                <span id="export-config-reason" className="max-w-[220px] text-[12px] leading-snug text-muted">
+                  {exportReason}
+                </span>
+              </>
             )}
             <Link href={`/admin/questions/${question.key}/sessions`} className="btn btn-secondary">
               Reports{attempts > 0 ? ` (${attempts})` : ""}
