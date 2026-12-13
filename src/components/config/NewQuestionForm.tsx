@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ATTEMPT_AGGREGATIONS,
@@ -13,6 +13,7 @@ import {
   type DimensionWeights,
   type FieldDimension,
   type FieldKind,
+  type QuestionCapabilities,
   type QuestionType,
 } from "@/lib/types";
 import { applicableDimensions } from "@/lib/scoring";
@@ -21,6 +22,14 @@ import { DEFAULT_FIELD_KIND_BY_DIMENSION, defaultFieldTarget } from "@/lib/scori
 import { WeightsSection } from "@/components/config/scoring/WeightsSection";
 import { RubricFieldEditor } from "@/components/config/RubricFieldEditor";
 import { SectionHeading, Stamp } from "@/components/ui";
+import { parseQuestionConfigFile } from "@/lib/question-config-file";
+import { importedConfigurationValues } from "@/components/config/imported-configuration";
+
+/** A readable default title from an imported file's source Question key. */
+function titleFromKey(key: string): string {
+  const words = key.split(/[-_]+/).filter(Boolean).join(" ");
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : key;
+}
 
 interface Props {
   functions: { id: number; slug: string; name: string }[];
@@ -72,8 +81,11 @@ export function NewQuestionForm({
   const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(
     DEFAULT_ATTEMPT_POLICY.attemptAggregation,
   );
+  const [capabilities, setCapabilities] = useState<QuestionCapabilities>({ ...DEFAULT_CAPABILITIES });
+  const [nRuns, setNRuns] = useState("1");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
 
   const applicable = applicableDimensions(type);
   const defaultWeightsFor = (questionType: QuestionType): DimensionWeights =>
@@ -99,6 +111,58 @@ export function NewQuestionForm({
     setTimeMinutes(next === "open_ended" ? "10" : "3");
   };
 
+  /**
+   * Start the new Question from a saved configuration file (#319). The file is
+   * parsed by the one shared contract; its authored shell prefills this form so
+   * Create is still the only writer. Material files stay with the source
+   * Question's assets, so a clone authors its own Materials after creation.
+   */
+  const importConfigurationFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // Clearing the value lets the Admin pick the same file again after a refusal.
+    event.target.value = "";
+    if (!file) return;
+    setImportError(null);
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      setImportError("The configuration file could not be read.");
+      return;
+    }
+    const parsed = parseQuestionConfigFile(text, { byteLength: file.size });
+    if (!parsed.ok) {
+      setImportError(parsed.error);
+      return;
+    }
+    const values = importedConfigurationValues(parsed.file.snapshot, {
+      taskScopeFallback: parsed.file.snapshot.shell.statement,
+    });
+    setType(parsed.file.questionType);
+    setTitle((current) => (current.trim() === "" ? titleFromKey(parsed.file.questionKey) : current));
+    setStatement(values.statement);
+    setTimeMinutes(values.timeMinutes);
+    setNRuns(values.nRuns);
+    setWeights(values.weights);
+    setCapabilities(values.capabilities);
+    setMaxAttempts(values.maxAttempts);
+    setUnlimitedAttempts(values.unlimitedAttempts);
+    setAttemptAggregation(values.attemptAggregation);
+    setFields(
+      values.fields.map((field) => ({
+        label: field.label,
+        description: field.description,
+        kind: field.kind,
+        target: field.target,
+        weight: field.weight,
+        dimension: field.dimension,
+      })),
+    );
+    if (values.options.length > 0) {
+      setOptions(values.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })));
+    }
+  };
+
   const submit = async () => {
     setSaving(true);
     setError(null);
@@ -122,9 +186,11 @@ export function NewQuestionForm({
                 }))
               : [],
           options: type === "multiple_choice" ? options : undefined,
-          // Branching is always available (#181), so a new Question starts from the
-          // canonical Capabilities: the file toggles stay off and branching on.
-          capabilities: { ...DEFAULT_CAPABILITIES },
+          // Branching is always available (#181). An imported configuration may
+          // enable the file capabilities; a fresh Question starts from the
+          // canonical set.
+          capabilities,
+          nRuns: Math.max(1, Math.round(Number(nRuns) || 1)),
           maxAttempts: clampMaxAttempts(Number(maxAttempts)),
           unlimitedAttempts,
           attemptAggregation,
@@ -146,6 +212,33 @@ export function NewQuestionForm({
 
   return (
     <div className="space-y-6">
+        <section className="plate">
+          <div className="plate-head">
+            <SectionHeading
+              title="Start from a configuration file"
+              subtitle="Import a saved configuration to prefill this Question. It starts a new Question with its own key; Material files are authored after creation."
+            />
+          </div>
+          <div className="plate-body">
+            <label className="btn btn-secondary cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ink">
+              Import config
+              <input
+                type="file"
+                accept=".json"
+                className="sr-only"
+                aria-label="Configuration file to import"
+                onChange={(event) => void importConfigurationFile(event)}
+              />
+            </label>
+            {importError === null ? null : (
+              <div role="alert" className="mt-3 border border-signal bg-signal-tint px-3.5 py-3 text-[12px] leading-relaxed text-ink">
+                <span className="note-title">Import failed</span>
+                {importError}
+              </div>
+            )}
+          </div>
+        </section>
+
         <section className="plate">
           <div className="plate-head">
             <SectionHeading title="Question design" />

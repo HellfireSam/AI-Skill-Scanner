@@ -9,6 +9,8 @@ import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { configLedeFor } from "@/lib/question-config";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
 import { PageHeader, TypeMark } from "@/components/ui";
+import { DownloadIcon } from "@/components/icons";
+import { exportConfigUnavailableReason, questionConfigFileName } from "@/lib/question-config-file";
 import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +48,10 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   // has no rubric, so it must not depend on the developer-material catalogue
   // being readable.
   const libraryFields = question.type === "multiple_choice" ? [] : fourDLibraryFields();
+  // Export config (#208/#319): the page-head icon downloads the saved version. The
+  // disabled state names the same reason the seam would refuse.
+  const configurationVersion = question.configurationVersion;
+  const exportReason = exportConfigUnavailableReason(configurationVersion);
 
   return (
     <div>
@@ -74,6 +80,27 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
         }
         actions={
           <>
+            {exportReason === null && configurationVersion !== null ? (
+              <a
+                className="btn btn-secondary inline-flex w-10 items-center justify-center px-0"
+                href={`/api/admin/questions/${encodeURIComponent(question.key)}/configuration/export`}
+                download={questionConfigFileName(question.key, configurationVersion)}
+                aria-label="Export configuration"
+                title="Export configuration"
+              >
+                <DownloadIcon aria-hidden="true" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary inline-flex w-10 items-center justify-center px-0"
+                disabled
+                aria-label="Export configuration"
+                title={exportReason ?? "Export configuration"}
+              >
+                <DownloadIcon aria-hidden="true" />
+              </button>
+            )}
             <Link href={`/admin/questions/${question.key}/sessions`} className="btn btn-secondary">
               Reports{attempts > 0 ? ` (${attempts})` : ""}
             </Link>

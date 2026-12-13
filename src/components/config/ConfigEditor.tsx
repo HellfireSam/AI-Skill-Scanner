@@ -17,15 +17,7 @@
  * section, and the save seam the Validation panel uses for its Save actions.
  */
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CONFIG_SECTION_GROUP_LABELS,
   configSectionsFor,
@@ -40,11 +32,6 @@ import { QuestionSection } from "@/components/config/QuestionTab";
 import { ReferenceSection } from "@/components/config/ReferenceTab";
 import { ScoringSection } from "@/components/config/ScoringTabPanel";
 import { useConfigurationDraft, type DraftMessage } from "@/components/config/useConfigurationDraft";
-import {
-  exportConfigUnavailableReason,
-  parseQuestionConfigFile,
-  questionConfigFileName,
-} from "@/lib/question-config-file";
 import type { EditableField } from "@/components/config/scoring/types";
 import type { ConfigurationWorkbench } from "@/lib/configuration-service";
 
@@ -122,45 +109,6 @@ export function ConfigEditor({
     ? request.section
     : sections[0].id;
 
-  // Export config (#208) reads the saved version server-side; Import config
-  // (#209) parses the picked file against the same contract and loads it as an
-  // unsaved draft, so Save stays the only writer. Interim (#318): both live in the
-  // Configuration plate until the file-actions ticket moves Export to the head and
-  // Import to the New question page.
-  const configurationVersion = question.configurationVersion;
-  const exportReason = exportConfigUnavailableReason(configurationVersion);
-  const [importError, setImportError] = useState<string | null>(null);
-  const importConfigurationFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    // Clearing the value lets the Admin pick the same file again after a refusal.
-    event.target.value = "";
-    if (!file) return;
-    setImportError(null);
-    if (draft.hasUnsavedEdits) {
-      const discard = window.confirm(
-        "Importing this file replaces the unsaved changes in the editor. Continue?",
-      );
-      if (!discard) return;
-    }
-    let text: string;
-    try {
-      text = await file.text();
-    } catch {
-      setImportError("The configuration file could not be read.");
-      return;
-    }
-    const parsed = parseQuestionConfigFile(text, {
-      questionKey: question.key,
-      questionType: question.type,
-      byteLength: file.size,
-    });
-    if (!parsed.ok) {
-      setImportError(parsed.error);
-      return;
-    }
-    draft.loadImportedConfiguration(parsed.file.snapshot);
-  };
-
   const navigateToConfigSection = (section: ConfigSectionId, plateId?: string) =>
     setRequest({ section, plateId });
 
@@ -218,40 +166,13 @@ export function ConfigEditor({
         <div>
           <h2 className="section-title">Configuration</h2>
           <p className="section-sub">
-            Export the configuration from the page-head download icon once the file-actions ticket lands; import a
-            configuration file on the New question page. Archive or delete this Question here.
+            Export this Question&apos;s saved configuration file from the page-head download icon. Importing a
+            configuration file now starts a new Question on the New question page. Archive or delete this Question
+            here.
           </p>
         </div>
       </div>
       <div className="plate-body flex flex-wrap items-center gap-2">
-        <label className="btn btn-secondary cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ink">
-          Import config
-          <input
-            type="file"
-            accept=".json"
-            className="sr-only"
-            aria-label="Configuration file to import"
-            onChange={(event) => void importConfigurationFile(event)}
-          />
-        </label>
-        {exportReason === null && configurationVersion !== null ? (
-          <a
-            className="btn btn-secondary"
-            href={`/api/admin/questions/${encodeURIComponent(question.key)}/configuration/export`}
-            download={questionConfigFileName(question.key, configurationVersion)}
-          >
-            Export config
-          </a>
-        ) : (
-          <>
-            <button type="button" className="btn btn-secondary" disabled aria-describedby="export-config-reason">
-              Export config
-            </button>
-            <span id="export-config-reason" className="text-[12px] leading-snug text-muted">
-              {exportReason}
-            </span>
-          </>
-        )}
         <span className="flex-1" />
         <button
           ref={draft.dangerTriggerRef}
@@ -262,12 +183,6 @@ export function ConfigEditor({
           Archive / delete
         </button>
       </div>
-      {importError === null ? null : (
-        <div role="alert" className="mx-4 mb-4 border border-signal bg-signal-tint px-3.5 py-3 text-[12px] leading-relaxed text-ink sm:mx-5">
-          <span className="note-title">Import failed</span>
-          {importError}
-        </div>
-      )}
     </section>
   );
 

@@ -107,10 +107,14 @@ export type ParseQuestionConfigFileResult =
   | { ok: false; error: string };
 
 export interface ParseQuestionConfigFileContext {
-  /** The Question the import is running inside; the file must name it. */
-  questionKey: string;
-  /** A Question's type is fixed at creation, so the file must agree. */
-  questionType: QuestionType;
+  /**
+   * The Question the import is running inside; the file must name it. Omitted on
+   * the New question page, where the file starts a *new* Question and the source
+   * key is provenance only.
+   */
+  questionKey?: string;
+  /** The Question's fixed type. Omitted on New question, where the file declares it. */
+  questionType?: QuestionType;
   /** The file's byte length already measured by the caller (the picker). */
   byteLength?: number;
 }
@@ -296,7 +300,7 @@ export function parseQuestionConfigFile(
   if (!isNonEmptyString(raw.questionKey)) {
     return { ok: false, error: "This file does not name the Question it belongs to." };
   }
-  if (raw.questionKey !== context.questionKey) {
+  if (context.questionKey !== undefined && raw.questionKey !== context.questionKey) {
     return {
       ok: false,
       error: `This file belongs to Question "${raw.questionKey}", not "${context.questionKey}".`,
@@ -305,12 +309,14 @@ export function parseQuestionConfigFile(
   if (!isQuestionType(raw.questionType)) {
     return { ok: false, error: "This file does not declare a valid Question type." };
   }
-  if (raw.questionType !== context.questionType) {
+  if (context.questionType !== undefined && raw.questionType !== context.questionType) {
     return {
       ok: false,
       error: `This file is a ${QUESTION_TYPE_LABELS[raw.questionType]} configuration, but "${context.questionKey}" is a ${QUESTION_TYPE_LABELS[context.questionType]} Question; a Question's type is fixed at creation.`,
     };
   }
+  // On New question the file declares the type the new Question will have.
+  const targetType: QuestionType = context.questionType ?? raw.questionType;
   if (!Number.isInteger(raw.version) || (raw.version as number) <= 0) {
     return { ok: false, error: "This file does not declare a valid configuration version." };
   }
@@ -340,9 +346,9 @@ export function parseQuestionConfigFile(
   if (!isRecord(raw.snapshot)) {
     return { ok: false, error: "This file does not carry a configuration snapshot." };
   }
-  const shellError = shellShapeError(raw.snapshot.shell, context.questionType);
+  const shellError = shellShapeError(raw.snapshot.shell, targetType);
   if (shellError !== null) return { ok: false, error: shellError };
-  const configurationError = configurationShapeError(raw.snapshot.configuration, context.questionType);
+  const configurationError = configurationShapeError(raw.snapshot.configuration, targetType);
   if (configurationError !== null) return { ok: false, error: configurationError };
 
   return {
