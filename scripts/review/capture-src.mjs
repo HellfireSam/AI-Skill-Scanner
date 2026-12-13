@@ -162,9 +162,21 @@ async function captureBody(page) {
 async function capturePage(context, definition) {
   const page = await context.newPage();
   let warning = null;
+  let resolvedPath = definition.path;
   try {
     await page.goto(`${APP}${definition.path}`, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector("body", { timeout: 30000 });
+    // Some captures are a concrete instance of a list page (an Assessment builder):
+    // resolve the first list link so the static page shows a real delivered item.
+    if (definition.resolve?.link) {
+      await page.waitForTimeout(1200);
+      const href = await page.locator(definition.resolve.link).first().getAttribute("href").catch(() => null);
+      if (href) {
+        resolvedPath = href;
+        await page.goto(`${APP}${href}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+        await page.waitForSelector("body", { timeout: 30000 });
+      }
+    }
     if (definition.waitFor) {
       const found = await page.waitForSelector(definition.waitFor, { timeout: 20000 }).then(() => true).catch(() => false);
       if (!found) {

@@ -3,7 +3,7 @@
     {
       "id": "T-R1-242",
       "title": "Assessments — list, builder, assessment-wide scoring and attempt policy",
-      "status": "confirmed",
+      "status": "implemented",
       "target": "both",
       "issuedBy": "Review round 1",
       "nodes": [
@@ -13,9 +13,9 @@
       "summary": "New assessment as one section page: the Index carries Details, Questions, Scoring, Examinees, Attempt policy, Report granularity and Publish. The assessment-wide Scoring weights (Deliverable / Prompting / Token Efficiency, 45/45/10 default) apply to every weighted Question; Attempt policy stays here. Confirmed 2026-12-13 with content layout A · Expanded defaulting to the weighted (Scoring shown) state; B · Centred removed.",
       "brief": "Assessments list keeps one separator, edit-icon actions and search. The builder keeps its one-section-page interaction, persistent builder bar, search and add-row behaviours. Safe · The Index is the settled left panel, label-only (no state or meta spans in the rows). Round 3 (2026-12-11): the Assessment owns scoring — the new Scoring section sets one Deliverable / Prompting / Token Efficiency weighting for every Single prompt and Conversation Question in the Assessment (Multiple choice Questions are scored by their answer key and take no weight), and the Attempt policy stays assessment-level. The Question configuration views are owned by T-R1-273 and are no longer embedded here. The right content area uses content layout A · Expanded (confirmed 2026-12-13); B · Centred is removed from the proposal.",
       "createdAt": "2026-12-10T09:30:02.000Z",
-      "updatedAt": "2026-12-13T06:45:00.000Z",
+      "updatedAt": "2026-12-13T16:32:11Z",
       "confirmedAt": "2026-12-13T06:45:00.000Z",
-      "implementedAt": null,
+      "implementedAt": "2026-12-13T16:32:11Z",
       "proposalScreens": {
         "assessment-builder": "proposal/assessment-builder.html",
         "assessments": "proposal/assessments-list.html"
@@ -49,7 +49,7 @@
     {
       "id": "T-R1-273",
       "title": "Question configuration — three config views with materials, guardrails and system prompts",
-      "status": "confirmed",
+      "status": "implemented",
       "target": "uiux",
       "issuedBy": "Review round 1",
       "nodes": [
@@ -60,9 +60,9 @@
       "summary": "The three config views (Conversation / Single prompt / Multiple choice) on one section-per-page shell, confirmed in round 9 (2026-12-12) with option A locked for the last two variant groups: Visual treatment A · Current and Files capability A · Inset title. Round 8 stands: Validation is the third column on the right and the left Index is sticky, top-aligned and grey for the full page height; page head A · Compact and config actions B · Page-head icon are locked; the inset-title files capability declares CSV/TXT/MD/XLSX with created files delivered as part of the deliverable. Materials, guardrails, identifiers, system prompts, rubric bodies and reorder remain; Question configs carry no scoring weights or Attempt policy (the Assessment owns both); the session UI for agent-created files is a separate-ticket gap.",
       "brief": "The three config views (Conversation / Single prompt / Multiple choice) sit on the shipped panel, one section per page. One Insert control serves the token-bearing fields (guardrails relevance scope, authored Deliverable criteria, locked Prompting-rubric guidance, and the optional system prompt). Round 6 added the Materials section, function-agnostic Question design, the {{problemStatement}}/{{materials}} identifiers, optional system prompts, Single-prompt guardrails, info-hint tooltips and reorder. Round 7 (2026-12-11): locks the labelled-blocks Prompting anatomy; replaces the page head with a compact design (plus two alternatives) and makes the Index column grey for the full page height; makes the config actions export-only, using a download icon, with three switchable placements, and removes Import config from this page — Import belongs on the New question page (gap for that page); makes the system prompt an always-visible optional field on Single prompt and Conversation (empty = no system prompt); and offers three professional designs for the agent file-creation capability that puts CSV/TXT/MD/XLSX files into the deliverable. Gap for a follow-up session-UI ticket: the session surfaces must tell the examinee the agent can create files and list the created files in the deliverable/submission. Covers GitHub #274.",
       "createdAt": "2026-12-10T09:30:06.000Z",
-      "updatedAt": "2026-12-12T16:40:39.000Z",
+      "updatedAt": "2026-12-13T16:32:11Z",
       "confirmedAt": "2026-12-12T16:40:39.000Z",
-      "implementedAt": null,
+      "implementedAt": "2026-12-13T16:32:11Z",
       "proposalScreens": {
         "admin-config-conversation": "proposal/material-picker.html?config=conversation",
         "admin-config-single": "proposal/material-picker.html?config=single",

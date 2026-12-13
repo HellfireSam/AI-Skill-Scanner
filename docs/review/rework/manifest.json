@@ -1,9 +1,9 @@
 {
   "title": "Rework space",
   "description": "Confirmed changes only. Unconfirmed tickets are not reflected here.",
-  "updatedAt": "2026-12-11T07:08:34.713Z",
-  "sourceCommit": "86e9b96",
-  "capturedFrom": "http://127.0.0.1:3200",
+  "updatedAt": "2026-12-13T16:31:28.774Z",
+  "sourceCommit": "0ea6e91",
+  "capturedFrom": "http://127.0.0.1:3100",
   "defaultNode": "admin-dashboard",
   "groups": [
     {
@@ -44,6 +44,13 @@
         "admin-session-report-mcq",
         "admin-session-report-single",
         "admin-session-report-conversation"
+      ]
+    },
+    {
+      "label": "Admin · Assessments",
+      "nodes": [
+        "admin-assessments",
+        "admin-assessment-builder"
       ]
     },
     {
@@ -181,6 +188,18 @@
       "group": "Admin · Reports",
       "src": "../src/pages/admin-session-report-conversation.html",
       "path": "/sessions/8607"
+    },
+    "admin-assessments": {
+      "label": "Assessments",
+      "group": "Admin · Assessments",
+      "src": "../src/pages/admin-assessments.html",
+      "path": "/admin/assessments"
+    },
+    "admin-assessment-builder": {
+      "label": "Assessment builder",
+      "group": "Admin · Assessments",
+      "src": "../src/pages/admin-assessment-builder.html",
+      "path": "/admin/assessments"
     },
     "admin-accounts": {
       "label": "Manage accounts",
