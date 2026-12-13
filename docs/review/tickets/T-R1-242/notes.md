@@ -251,7 +251,8 @@ by #331, #332 and #333.
 
 ## Implementation status (2026-12-13)
 
-On branch `ui/question-config-workbench`, committed locally (pending merge):
+Implemented and merged to local `main` (`ef212cb`, fast-forward from
+`ui/question-config-workbench`; **not pushed to origin yet**):
 
 - **#328 Assessment entity** — `assessments`, ordered `assessment_questions`,
   `assessment_functions`, `assessment_examinees`, immutable `assessment_versions`;
@@ -271,11 +272,16 @@ On branch `ui/question-config-workbench`, committed locally (pending merge):
 - **#332 Attempt policy, Report granularity and the publish freeze** — authored
   once per Assessment; Publish appends the immutable version (Questions + order,
   weights, policy, Examinee snapshot, granularity) and the builder shows the
-  blocking reason when it cannot publish. The *Attempt-time* consumption of the
-  published version (delivery, and the per-Attempt weights snapshot) is split to
-  **#334**: nothing starts an Assessment Session yet, so there is no Attempt to
-  snapshot.
-- Verification: `npm run typecheck`, `npm run lint`, `npm run build`, the
-  `assessments` integration suite and `e2e/assessments.spec.ts` pass. ADR-0059
-  records the durable decision and resolves the *Assessment* / *Conversation
-  Assessment* vocabulary in `CONTEXT.md`.
+  blocking reason when it cannot publish. An edited published Assessment returns
+  to Draft; an incomplete weight split saves as a draft and only blocks
+  publishing; an MCQ-only version records no weights. The *Attempt-time*
+  consumption of the published version (delivery, and the per-Attempt weights
+  snapshot) is split to **#334** because nothing starts an Assessment Session yet.
+- Review: the two-axis `/code-review` (standards + spec) findings were addressed
+  (new-assessment route, draft/publish semantics, MCQ snapshot, visible disabled
+  Export reason, design-token fix, self-contained e2e, docs/testing + seed-counts).
+- Verification: `npm run typecheck`, `npm run lint`, `npm run build`, the fast
+  suite (25/25), the `assessments`/`persistence`/`configuration` integration
+  suites and `e2e/assessments.spec.ts` + `e2e/config-file-actions.spec.ts` pass on
+  the merged tree. ADR-0059 records the durable decision and resolves the
+  *Assessment* / *Conversation Assessment* vocabulary in `CONTEXT.md`.
