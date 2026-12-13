@@ -33,6 +33,7 @@ import { sha256 } from "./hash";
 import { slugify } from "./question-config";
 import { loadCustomJudge } from "./developer-material";
 import { conversationInstrumentDefaults } from "./conversation-instrument";
+import { normaliseProblemStatementReferences } from "./conversation-template";
 import { assertModelSupportsCapabilities } from "./provider/catalog";
 import { hasImageInAgentContext } from "./material-images";
 import {
@@ -1040,7 +1041,13 @@ function shellFromValues(values: {
     maxAttempts: values.maxAttempts,
     unlimitedAttempts: values.unlimitedAttempts === true,
     attemptAggregation: values.attemptAggregation,
-    fields: values.fields,
+    // One normalisation point for every shell writer (route, seed, rollback): the
+    // legacy questionContext identifier is stored as problemStatement (#322).
+    fields: values.fields.map((field) => ({
+      ...field,
+      description: normaliseProblemStatementReferences(field.description),
+      ...(field.guidance ? { guidance: normaliseProblemStatementReferences(field.guidance) } : {}),
+    })),
     ...(rationale !== "" ? { rationale } : {}),
     options: values.options.map((option, index) => ({
       id: "id" in option && typeof option.id === "number" ? option.id : index + 1,

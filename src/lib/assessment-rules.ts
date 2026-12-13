@@ -11,6 +11,7 @@
 import {
   ASSESSMENT_REPORT_AREAS,
   clampMaxAttempts,
+  isWeightedQuestionType,
   DEFAULT_ATTEMPT_POLICY,
   normaliseAttemptAggregation,
   type AssessmentReportArea,
@@ -51,9 +52,9 @@ export type AssessmentWeightKey = keyof DimensionWeights;
 /** The Attempt policy default for a new Assessment: one attempt, highest score. */
 export const DEFAULT_ASSESSMENT_ATTEMPT_POLICY: AttemptPolicy = { ...DEFAULT_ATTEMPT_POLICY };
 
-/** The three weighted Question types; Multiple choice is deterministic and takes no weight. */
+/** True when a Question type the assessment weights apply to (both weighted types). */
 export function isWeightedQuestion(type: QuestionType): boolean {
-  return type !== "multiple_choice";
+  return isWeightedQuestionType(type);
 }
 
 /** True when the Assessment has at least one Question the weights apply to. */

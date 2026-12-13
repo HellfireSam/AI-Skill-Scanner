@@ -22,6 +22,7 @@ import { DEFAULT_FIELD_KIND_BY_DIMENSION, defaultFieldTarget } from "@/lib/scori
 import { WeightsSection } from "@/components/config/scoring/WeightsSection";
 import { RubricFieldEditor } from "@/components/config/RubricFieldEditor";
 import { SectionHeading, Stamp } from "@/components/ui";
+import { CONFIG_COPY } from "@/components/config/config-copy";
 import { parseQuestionConfigFile } from "@/lib/question-config-file";
 import { importedConfigurationValues } from "@/components/config/imported-configuration";
 
@@ -468,15 +469,14 @@ export function NewQuestionForm({
               ))}
               <div className="border-t border-rule pt-3">
                 <label className="label" htmlFor="new-rationale">
-                  Rationale (Optional)
+                  {CONFIG_COPY.rationale.title}
                 </label>
-                <p className="hint mb-2">
-                  Shown to the examinee after they answer. It is not scored and does not reveal the key before
-                  submission.
-                </p>
+                <p className="hint mb-2">{CONFIG_COPY.rationale.hint}</p>
                 <textarea
                   id="new-rationale"
                   className="textarea min-h-[100px]"
+                  placeholder={CONFIG_COPY.rationale.placeholder}
+                  maxLength={2000}
                   value={rationale}
                   onChange={(event) => setRationale(event.target.value)}
                 />

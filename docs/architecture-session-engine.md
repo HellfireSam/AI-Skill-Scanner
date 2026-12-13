@@ -62,7 +62,7 @@ Material Item 0..1--1 Question Asset (immutable, content-addressed file)
 - **Artifact**: any file or image stored with a Session, identified by content hash and kind: a Submission attachment or a file the Agent Under Test generated through a Tool (ADR-0032).
 - **Event**: immutable, ordered record of something that happened in a Session; authoritative for replay and assessment.
 - **Attempt**: a finished examinee Session, storing Dimension Scores and Weighted Total where scoring applies, its Submission, and the evidence needed to assess it.
-- **Harness Profile**: operator-configured, versioned execution configuration (system prompt with question-context variables, model and sampling, allowed skills, limits), stored in the database as part of the immutable configuration version. A Session pins its configuration version and every Turn resolves from it (ADR-0028).
+- **Harness Profile**: operator-configured, versioned execution configuration (an optional system prompt with question variables and Material identifiers, model and sampling, allowed skills, limits), stored in the database as part of the immutable configuration version. A Session pins its configuration version and every Turn resolves from it (ADR-0028).
 - **Attempt Policy**: admin-editable, per question: `maxAttempts` (default 1) and `attemptAggregation` (`first | latest | highest | average`, default `highest`).
 - **Question content**: the operator authors the statement, Materials (the content supplied to a Conversation's Agent Under Test), desired answer, time limit, Capabilities and Attempt Policy, plus the Harness Profile, Test Cases/Reference Answers and Reference Conversation; judging code and scoring constants stay developer-owned.
 
@@ -117,7 +117,7 @@ or a judge request and never needs a database handle. The streaming form
 | Type | Behaviour |
 |---|---|
 | `multiple_choice` | One Turn, deterministic answer-key scoring, no model call, synchronous result. |
-| `open_ended` | One Turn; the examinee's prompt is the system prompt (parity with today); agent runs through the engine; judging is asynchronous through the queue; Repeat Count applies. |
+| `open_ended` | One Turn; the examinee's prompt is the system role unless the Question authors its optional system prompt, in which case the examinee prompt is the first user message; agent runs through the engine; judging is asynchronous through the queue; Repeat Count applies. |
 | `conversation` | N Turns, branching, tools and skills per capabilities, Submission; `finalize` stores the evidence and, when the pinned instrument has rubric fields, dispatches the async v4 judge. |
 
 `evaluateQuestion` and the `/api/evaluate` route are deleted; a strategy registry resolves the type. The 39 scoring and 16 question-input unit tests remain the functional baseline, extended by engine, API and e2e tests.
@@ -126,7 +126,7 @@ or a judge request and never needs a database handle. The streaming form
 
 Operator-owned, per Question, stored in the database as part of the immutable configuration version and hashed into the question config hash. The repository `questions/<key>/harness.json` file is the seed-migration source only: ADR-0024 and ADR-0026 supersede ADR-0013, so the Agent tab in the workbench is the editing surface and every save requires revalidation. The Model id is a catalog id resolved to a Provider connection by ADR-0030. Fields:
 
-- system prompt, with template variables for question context and materials;
+- an optional system prompt, with template variables for the problem statement and materials;
 - model id and sampling (temperature, top-p, reasoning effort);
 - allowed skills/tools;
 - the Session token limit (the hard cap every Turn and model call counts against, hidden reasoning included) and the Target token usage (the Token Efficiency scoring target, which never blocks; ADR-0044) plus file-size and step limits. There is no Turn cap and no per-Turn token block (ADR-0043); the provider completion allowance is internal and derived from the Session limit and the remaining budget.
@@ -200,7 +200,7 @@ Ready is derived, never stored (ADR-0025, ADR-0026). It is an **execution certif
 
 - **`multiple_choice`:** answer key and applicable weights valid. No validation.
 - **`open_ended`:** the configuration has a Harness Profile and at least one Test Case with a Reference Answer; a settled Validation covers the current config hash, material hash, configuration version, harness hash, Harness Profile version and provider model string; the replay completed and every Rubric Field returned a judgement. A low Reference Score does not block Ready; an execution error or a missing judgement does.
-- **`conversation`:** the configuration is valid (Harness Profile with a system prompt, Reference Conversation of Turn inputs — there is no authored Submission, supported template variables) and a settled replay passes — the script runs to completion within limits, the **derived** expectations hold (the declared `requiredToolCalls`/`requiredArtifacts` where the item declares them, and no guardrail block), every configured rubric field is judged and elicited, the replayed final Agent reply and generated Artifacts are judged as the composed deliverable, and the certificate stores the expectations, configuration version, harness hash, provider model string, config hash and material hash.
+- **`conversation`:** the configuration is valid (Harness Profile — its system prompt is optional —, Reference Conversation of Turn inputs — there is no authored Submission, supported template variables) and a settled replay passes — the script runs to completion within limits, the **derived** expectations hold (the declared `requiredToolCalls`/`requiredArtifacts` where the item declares them, and no guardrail block), every configured rubric field is judged and elicited, the replayed final Agent reply and generated Artifacts are judged as the composed deliverable, and the certificate stores the expectations, configuration version, harness hash, provider model string, config hash and material hash.
 
 Validation is triggered explicitly (admin action in the workbench, run as a queued job) and invalidated by any instrument change — configuration, Capabilities, harness, Test Cases, Reference Conversation, Materials, judging code or provider model string. Every instrument save appends an immutable configuration version with its actor, so the certificate's version is always comparable and rollback is a new version that requires revalidation. Only Ready Questions can be taken by employees; an admin may still preview a structurally valid but not-Ready Conversation, and the Not Ready reason is shown before an employee could take it.
 

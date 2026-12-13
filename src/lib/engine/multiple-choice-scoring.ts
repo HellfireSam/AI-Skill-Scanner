@@ -74,6 +74,7 @@ export function scoreMultipleChoice(
       selectedOptionIds: [...new Set(selectedOptionIds)],
       correctOptionIds,
       correct: correctness.score === 100,
+      ...(question.rationale ? { rationale: question.rationale } : {}),
     },
     warnings: [],
   };

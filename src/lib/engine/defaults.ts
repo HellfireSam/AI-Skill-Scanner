@@ -10,7 +10,8 @@ import type { AgentRunner, ConversationAgentRunner } from "./ports";
  * A Single prompt may now author an optional system prompt (#323). When it does,
  * the examinee's prompt becomes the first user message instead of the system role
  * and the same Material identifiers the prompt offers resolve from the pinned
- * Question.
+ * Question. The Test Case input stays the run's user content; the resolved
+ * `{{materials}}` value is the Question's Material items, not the Test Case text.
  */
 export const defaultAgentRunner: AgentRunner = (args) => {
   const templateVariables = conversationTemplateValues(
@@ -22,7 +23,7 @@ export const defaultAgentRunner: AgentRunner = (args) => {
     harness: args.material.harness,
     examineePrompt: args.prompt,
     testCaseInput: args.testCase.input,
-    templateVariables: { ...templateVariables, materials: args.testCase.input },
+    templateVariables,
     sessionTokenLimit: args.sessionTokenLimit,
     sessionTokensUsed: args.sessionTokensUsed,
   });

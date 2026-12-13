@@ -93,6 +93,16 @@ export function conversationTemplateVariables(
   return [...CONVERSATION_RESERVED_VARIABLES, ...materialContext.available];
 }
 
+/**
+ * Rewrites the read-only legacy alias to the product identifier (#322). New
+ * authoring never writes `{{questionContext}}`; a saved configuration that still
+ * carries it keeps resolving, and the next save normalises it so the exported
+ * file names `{{problemStatement}}`.
+ */
+export function normaliseProblemStatementReferences(text: string): string {
+  return text.replace(/\{\{\s*questionContext\s*\}\}/g, "{{problemStatement}}");
+}
+
 /** Derives the `{{template}}` names a prompt uses, in first-seen order. */
 export function deriveTemplateVariables(template: string): string[] {
   const names: string[] = [];

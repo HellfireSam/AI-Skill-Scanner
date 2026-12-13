@@ -329,6 +329,22 @@ async function main(): Promise<void> {
     assert(messages[1]?.role === "user", "the material follows as the next user message");
   }
 
+  console.log("\nA Single prompt system prompt resolves the Question's Material values (#323)");
+  {
+    const { provider, calls } = stubProvider([visibleReply("Done.")]);
+    await runHarnessAgent({
+      harness: { ...harness(), systemPrompt: "Materials:\n{{materials}}", templateVariables: ["materials"] },
+      examineePrompt: "Audit the vendor file.",
+      testCaseInput: "Vendor pack.",
+      templateVariables: { materials: "Q2 customer feedback export" },
+      provider,
+    });
+    assert(
+      calls[0]?.request.systemPrompt === "Materials:\nQ2 customer feedback export",
+      "the resolved Material value reaches the authored system prompt, not the Test Case text",
+    );
+  }
+
   console.log("\nA Question with no system prompt sends no system message (#323)");
   {
     const { provider, calls } = stubProvider([visibleReply("Done.")]);

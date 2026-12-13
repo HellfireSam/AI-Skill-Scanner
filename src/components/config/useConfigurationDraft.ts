@@ -213,7 +213,6 @@ export interface ConfigurationDraft {
   dangerTriggerRef: React.RefObject<HTMLButtonElement | null>;
 }
 
-const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
 
 export function useConfigurationDraft({
   workbench,
@@ -425,7 +424,7 @@ export function useConfigurationDraft({
 
   /** Options are auto-lettered A, B, C…: a separate Label input is retired (#326). */
   const relabelOptions = (list: EditableOption[]): EditableOption[] =>
-    list.map((option, index) => ({ ...option, label: OPTION_LABELS[index] ?? String(index + 1) }));
+    list.map((option, index) => ({ ...option, label: String.fromCharCode(65 + index) }));
 
   const addOption = () => {
     setOptions((current) =>

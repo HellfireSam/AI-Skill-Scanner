@@ -9,6 +9,8 @@
  */
 
 import { buildJudgeRequest } from "../../judge";
+import { conversationTemplateValues } from "../../material-items";
+import { renderConversationSystemPrompt } from "../../conversation-template";
 import { clampRepeatCount } from "../../repeat-count";
 import type { AgentRunEvidence } from "../types";
 import { totalSessionTokens } from "../conversation";
@@ -88,6 +90,18 @@ export const openEndedStrategy: QuestionStrategy = {
     if (runs.length === 0) {
       throw new SessionEngineError("INVALID_INPUT", "The Turn recorded no Agent Under Test runs.");
     }
+    // Rubric criteria may reference the same Material identifiers the optional
+    // system prompt does (#216/#321): resolve each field's instructions before the
+    // judge reads them, exactly as the runtime resolves the prompt.
+    const templateValues = conversationTemplateValues(
+      question.statement,
+      question.materials ?? [],
+      question.materialAssets ?? [],
+    );
+    const judgedFields = question.fields.map((field) => ({
+      ...field,
+      description: renderConversationSystemPrompt(field.description, templateValues),
+    }));
     const request = buildJudgeRequest({
       questionKey: question.key,
       prompt: turn.examineeInput ?? "",
@@ -99,8 +113,8 @@ export const openEndedStrategy: QuestionStrategy = {
         agentDurationMs: run.agentDurationMs,
         model: run.model,
       })),
-      outputFields: question.fields,
-      promptFields: question.fields,
+      outputFields: judgedFields,
+      promptFields: judgedFields,
       includeApiKey: false,
     });
     return { kind: "deferred", request };

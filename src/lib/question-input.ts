@@ -4,6 +4,7 @@ import {
   DEFAULT_CAPABILITIES,
   DEFAULT_WEIGHTS,
   isAttemptAggregation,
+  RATIONALE_MAX_LENGTH,
   normaliseCapabilities,
   type DimensionWeights,
   type FieldDimension,
@@ -17,6 +18,7 @@ import { fieldTargetError, isFieldKind, SCORING_RULES } from "./scoring-rules";
 import { slugify } from "./question-config";
 import { skillWhitelistError } from "./skills/registry";
 import { withFixedConversationRubrics } from "./conversation-fixed-rubrics";
+import { normaliseProblemStatementReferences } from "./conversation-template";
 
 export interface ParsedField {
   key: string;
@@ -244,6 +246,16 @@ export function parseQuestionBody(
     }));
   }
 
+  // New authoring writes {{problemStatement}}; a legacy {{questionContext}} in a
+  // saved criterion/guidance is normalised on save (#322).
+  if (type !== "multiple_choice") {
+    parsedFields = parsedFields.map((field) => ({
+      ...field,
+      description: normaliseProblemStatementReferences(field.description),
+      guidance: field.guidance === null ? null : normaliseProblemStatementReferences(field.guidance),
+    }));
+  }
+
   let options: ParsedOption[] | undefined;
   let rationale = "";
   if (type === "multiple_choice") {
@@ -256,7 +268,9 @@ export function parseQuestionBody(
     const rawRationale = body.rationale ?? existing?.rationale ?? "";
     if (typeof rawRationale !== "string") return { ok: false, error: "Rationale must be text." };
     rationale = rawRationale.trim();
-    if (rationale.length > 2000) return { ok: false, error: "Rationale must be 2000 characters or fewer." };
+    if (rationale.length > RATIONALE_MAX_LENGTH) {
+      return { ok: false, error: `Rationale must be ${RATIONALE_MAX_LENGTH} characters or fewer.` };
+    }
   }
 
   // Capabilities are orthogonal admin-owned configuration. Browser-supplied JSON

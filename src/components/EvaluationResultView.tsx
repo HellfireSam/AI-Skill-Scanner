@@ -154,6 +154,13 @@ export function AnswerKey({ mc }: { mc: McResultDetail }) {
           );
         })}
       </div>
+      {mc.rationale && mc.rationale.trim() !== "" ? (
+        <div className="plate-body border-t border-rule">
+          <div className="label">Rationale</div>
+          <p className="mt-1 text-[13px] leading-relaxed text-graphite">{mc.rationale}</p>
+          <p className="hint mt-1">Shown after answering. Not scored.</p>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -86,7 +86,7 @@ import {
   questionConfigFileName,
   serialiseQuestionConfigFile,
 } from "../src/lib/question-config-file";
-import { checkReadiness } from "../src/lib/readiness";
+import { checkReadiness, materialGate } from "../src/lib/readiness";
 import {
   createQuestion,
   getLatestValidation,
@@ -951,7 +951,35 @@ async function testSaveSemantics(organizationId: number, admin: AuthIdentity): P
     blankPromptSaved.configuration?.harness.systemPrompt === null,
     "a whitespace-only system prompt stores as none: the agent sends no empty system message (#323)",
   );
-  const badPrompt = configurationOf(blankPromptSaved);
+  const legacyPrompt = configurationOf(blankPromptSaved);
+  legacyPrompt.harness.systemPrompt = "Use {{questionContext}} and {{Notes}}.";
+  const normalisedIdentifier = await saveQuestionConfiguration(organizationId, current.key, actor, {
+    shell: shellOf(blankPromptSaved),
+    configuration: legacyPrompt,
+  });
+  assert(
+    normalisedIdentifier.configuration?.harness.systemPrompt === "Use {{problemStatement}} and {{Notes}}.",
+    "a save normalises the legacy questionContext identifier to problemStatement (#322)",
+  );
+  assert(
+    normalisedIdentifier.configuration?.harness.templateVariables.join(",") === "problemStatement,Notes",
+    "the normalised identifier is what the configuration records",
+  );
+  const legacyCriteria = shellOf(blankPromptSaved);
+  legacyCriteria.fields = legacyCriteria.fields.map((field) => ({
+    ...field,
+    description: "Use {{questionContext}} in the answer.",
+  }));
+  const normalisedCriteria = await saveQuestionConfiguration(organizationId, current.key, actor, {
+    shell: legacyCriteria,
+    configuration: configurationOf(normalisedIdentifier),
+  });
+  assert(
+    normalisedCriteria.fields[0]?.description === "Use {{problemStatement}} in the answer.",
+    "Assessment criteria normalise the legacy identifier on save (#322)",
+  );
+
+  const badPrompt = configurationOf(normalisedCriteria);
   badPrompt.harness.systemPrompt = "Use {{unknownVariable}} to answer.";
   const badPromptError = await saveQuestionConfiguration(organizationId, current.key, actor, {
     shell: shellOf(blankPromptSaved),
@@ -1007,6 +1035,23 @@ async function testSaveSemantics(organizationId: number, admin: AuthIdentity): P
   assert(
     (badTemplateError as Error | null)?.message.includes("Unknown template variable") === true,
     "an unknown template variable is rejected on save",
+  );
+
+  console.log("the Conversation system prompt is optional at Ready (#323)");
+  const withoutPrompt = configurationOf(conversation);
+  withoutPrompt.harness.systemPrompt = null;
+  const savedWithoutPrompt = await saveQuestionConfiguration(organizationId, conversation.key, actor, {
+    shell: shellOf(conversation),
+    configuration: withoutPrompt,
+  });
+  assert(
+    savedWithoutPrompt.configuration?.harness.systemPrompt === null,
+    "a Conversation may store no system prompt",
+  );
+  const gate = materialGate(savedWithoutPrompt);
+  assert(
+    !gate.reason.includes("system prompt"),
+    "Ready no longer refuses a Conversation for having no system prompt",
   );
 }
 

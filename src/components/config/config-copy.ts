@@ -29,6 +29,14 @@ export const CONFIG_COPY = {
     expectedOutputLabel: "Expected output",
     expectedOutputHint: "Shown to examinees as the example of a strong answer. It is not scored",
   },
+  /** The optional MCQ rationale (#326); both authoring surfaces share these words. */
+  rationale: {
+    title: "Rationale (Optional)",
+    hint: "Shown to the examinee after they answer. It is not scored and does not reveal the key before submission.",
+    empty: "Optional. Hidden before submission and never scored.",
+    placeholder: "Explain why the correct answer is correct — the examinee sees this after answering.",
+    maxLength: "Use 2000 characters or fewer.",
+  },
   materials: {
     title: "Materials",
     /** The supporting-materials line under the plate head. */

@@ -16,6 +16,7 @@ import {
   ATTEMPT_AGGREGATIONS,
   ATTEMPT_AGGREGATION_LABELS,
   type AttemptAggregation,
+  isWeightedQuestionType,
 } from "@/lib/types";
 import { SectionHeading } from "@/components/ui";
 import { MaterialsEditor } from "@/components/config/MaterialsEditor";
@@ -133,7 +134,7 @@ export function QuestionSection({ draft, functions, section }: Props) {
         </div>
       </section>
 
-      {type !== "multiple_choice" ? (
+      {isWeightedQuestionType(type) ? (
         <MaterialsEditor
           questionKey={question.key}
           items={draft.materialItems}

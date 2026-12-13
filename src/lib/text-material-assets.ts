@@ -39,7 +39,7 @@ import {
 import { materialTitleError, DEFAULT_MATERIAL_DISCLOSURE } from "./material-items";
 import { findQuestionAssetByHash, getQuestionByKey, listQuestionAssets } from "./repository";
 import { QuestionAssetError, uploadQuestionAsset, type UploadQuestionAssetOptions } from "./question-assets";
-import { HARNESS_LIMIT_DEFAULTS } from "./types";
+import { HARNESS_LIMIT_DEFAULTS, isWeightedQuestionType } from "./types";
 import type { MaterialDisclosure, MaterialItem, QuestionAssetRecord, QuestionRecord } from "./types";
 
 /** The validation failures this path owns; pipeline failures stay `QuestionAssetError`. */
@@ -199,7 +199,7 @@ export async function createAuthoredTextMaterial(
 
   const question = await getQuestionByKey(organizationId, questionKey);
   if (!question) throw new QuestionAssetError("QUESTION_NOT_FOUND", "Question not found.", 404);
-  if (question.type === "multiple_choice") {
+  if (!isWeightedQuestionType(question.type)) {
     throw new QuestionAssetError("MATERIAL_TYPE_REJECTED", "Materials do not apply to Multiple choice Questions.");
   }
   // The server-side duplicate-title gate (#291). An idempotent re-author of the
@@ -286,7 +286,7 @@ export async function replaceAuthoredTextMaterial(
   }
   const question = await getQuestionByKey(organizationId, questionKey);
   if (!question) throw new QuestionAssetError("QUESTION_NOT_FOUND", "Question not found.", 404);
-  if (question.type === "multiple_choice") {
+  if (!isWeightedQuestionType(question.type)) {
     throw new QuestionAssetError("MATERIAL_TYPE_REJECTED", "Materials do not apply to Multiple choice Questions.");
   }
   const assets = await listQuestionAssets(organizationId, question.id);

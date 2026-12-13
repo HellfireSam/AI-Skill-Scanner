@@ -15,6 +15,7 @@
 import {
   conversationTemplateContract,
   conversationTemplateError,
+  normaliseProblemStatementReferences,
   conversationTemplateVariables,
   type MaterialIdentifierContext,
 } from "./conversation-template";
@@ -62,6 +63,7 @@ import {
   type RubricField,
   type ScreeningAction,
   type ScreeningPolicy,
+  isWeightedQuestionType,
 } from "./types";
 
 export interface ConfigurationContext {
@@ -281,7 +283,7 @@ function normaliseHarness(
   let systemPrompt: string | null = null;
   if (raw.systemPrompt !== undefined && raw.systemPrompt !== null) {
     const text = stringValue(raw.systemPrompt, "System prompt", { allowEmpty: true });
-    if (text.trim() !== "") systemPrompt = text;
+    if (text.trim() !== "") systemPrompt = normaliseProblemStatementReferences(text);
   }
   // One derived contract feeds save validation, Ready and runtime rendering. The
   // Material identifier context comes from the same document's items (#40–#41,
@@ -551,7 +553,7 @@ export function deriveTaskScope(
  */
 export function normaliseMaterialItems(raw: unknown, type: QuestionType): MaterialItem[] {
   if (raw === undefined || raw === null) return [];
-  if (type === "multiple_choice") {
+  if (!isWeightedQuestionType(type)) {
     if (Array.isArray(raw) && raw.length > 0) throw new Error("Materials do not apply to Multiple choice Questions.");
     return [];
   }
@@ -618,7 +620,7 @@ export function upgradeLegacyMaterials(
     configuration.guardrails ??
     (legacyScreening ? guardrailPolicyFromScreening(legacyScreening) : { ...DEFAULT_GUARDRAIL_POLICY });
   const egress = configuration.egress ?? { ...DEFAULT_EGRESS_POLICY };
-  if (type === "multiple_choice") {
+  if (!isWeightedQuestionType(type)) {
     return {
       ...document,
       guardrails: { ...DEFAULT_GUARDRAIL_POLICY },

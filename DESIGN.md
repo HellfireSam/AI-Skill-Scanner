@@ -456,8 +456,9 @@ their configuration names, **Prompt injection** and **Relevance check**.
   one flush exception: it opens the aside with no rule above it). The **Question** tab carries Question
   design, Materials, Capabilities, Guardrails and Attempt policy, and no Question type control (the type
   is fixed at creation) and no type-change warning. **Materials** are their own plate with head actions
-  **Add item** and **Upload file or image**, the supporting-materials sub-line, and only the two channel
-  switches **Shown to examinee** and **Shared with agent** — download is always allowed and no longer a
+  **Add file** and **Upload file**, the supporting-materials sub-line, the per-item type and provenance
+  (Authored in the app / Uploaded file), drag reorder alongside the keyboard move controls, and only the two channel
+  switches **Shown to examinee** and **Shared with the agent** — download is always allowed and no longer a
   choice, and the per-item identifier chip and the `View text` / `Preview text` action are retired.
   Each title is the Material's prompt identifier (#215), so the editor flags a blank, duplicate,
   brace-containing, reserved or legacy-alias-shaped title inline with the exact words Save and Ready
@@ -474,17 +475,15 @@ their configuration names, **Prompt injection** and **Relevance check**.
   rubric section then holds the group switcher — **Deliverable (N)** / **Conversation (N)** /
   **Token Efficiency** on a Conversation, **Output (N)** / **Prompt (N)** on a Single prompt, the first
   group default, with each count the live number of fields in that group and Token
-  Efficiency uncounted — the rubric rule blocks and editor of §6, whose Assessment criteria offers the
-  same template-identifier chips (reserved variables and Material titles) and preview as the system
-  prompt (#216, one shared interaction),
-  and one icon-only **+** action
-  (accessible name and title **Add field**) to the right of **Browse defaults** in the section head,
-  still offered when the Question has no default catalogue. **Browse defaults** is one global library of the
-  **15 extracted Anthropic 4D process fields**, the same list on every rubric-authoring Question Type,
-  read as **Delegation** 3 / **Description** 6 / **Discernment** 4 / **Diligence** 2 tabs with
-  descriptions and plain-word source references; each **+** creates an independent custom field (no
-  added state, no duplicate guard) and one **Done** closes the dialog. Case-specific Deliverable fields
-  and the self-designed composite are not offered. The **Token Efficiency** group has no rubric fields:
+  Efficiency uncounted. The five locked Conversation rubrics read as labelled blocks — a small-caps
+  **Criteria** label over the platform-owned wording and a separate **Question-specific guidance**
+  block under a hairline; their editor offers only the guidance. Authored Deliverable rows show Title,
+  Assessment criteria, Scoring rule, Target Value and Weight, open the shared editor in place, and can
+  be reordered by dragging or with the keyboard move controls. Both editors' prose fields open the same
+  **Insert** picker (Material titles and the reserved Question variables) with a preview of exactly what
+  the chosen identifier inserts (#216/#274). One icon-only **+** action (accessible name and title
+  **Add field**) sits in the section head. **Browse defaults** and its global 4D field library are
+  retired from the view (ADR-0057). The **Token Efficiency** group has no rubric fields:
   it authors the **Target token usage**, shows the read-only **Session token limit** ("set on the Agent
   tab") and states the rule that the target must not exceed it. The **Agent** tab holds Agent
   configuration and one always-visible **Limits** section: the **Session token limit** (the hard cap, no
@@ -495,12 +494,12 @@ their configuration names, **Prompt injection** and **Relevance check**.
   hint `0 = deterministic, 2 = creative · Default 0.3`, associated with the input through
   `aria-describedby`; a newly created Question's Harness Profile starts at that 0.3, while a saved
   profile keeps its recorded temperature. Advanced sampling is retired from the console: Top-p and
-  Reasoning effort stay stored engine values. The one system-prompt preview is **Preview the final
-  system prompt**, showing the
-  rendered prompt with no explanatory line and no identifier blocks; one chip per reserved variable and
-  per Material title inserts at the caret and, on hover or keyboard focus, opens a scrollable preview of
-  exactly the titled value it would insert (#215). The hidden legacy `{{material_N}}` alias validates and
-  resolves for an already-saved prompt but is never offered as a chip. A goal larger than the Session token limit is refused with both numbers beside the save
+  Reasoning effort stay stored engine values. The system prompt is **optional** on a Conversation and a Single prompt
+  (empty means no system prompt is sent), with the **Preview the final system prompt** disclosure
+  showing the rendered prompt with no explanatory line and no identifier blocks; the same one **Insert**
+  picker inserts a reserved Question variable or a Material title at the caret and previews exactly the
+  text it would insert (#215/#274). The hidden legacy `{{material_N}}` and `{{questionContext}}` aliases
+  validate and resolve for an already-saved prompt but are never offered. A goal larger than the Session token limit is refused with both numbers beside the save
   actions and nothing is saved. The **Reference conversation** tab holds Test Cases and Reference
   Answers on a Single prompt or, on a Conversation, the ordered reference turns a Validation replay
   runs, with the one-line description **Validation replays this conversation**. An icon-only **+** in the
@@ -699,9 +698,10 @@ never a fabricated score.
 
 ## 11. Accessibility and responsiveness
 
-- Every control has a visible focus ring; menus, disclosures and sheets are keyboard operable; the session
+- Every control has a visible focus ring; menus, disclosures and sheets are keyboard operable; the
   sheet exposes dialog semantics and moves focus to its close control; messages announce politely
-  (`aria-live`), and state is never carried by colour alone (the word accompanies the marker).
+  (`aria-live`), and state is never carried by colour alone (the word accompanies the marker). Drag
+  reorders (Materials rows and Deliverable fields) also expose keyboard move controls.
 - Both resizable pane dividers are `separator` controls: focusable, Arrow keys step the size, Home/End reach
   the bounds, the current width is announced and storage restores it; a double-click resets the default.
   Their bounds keep both panes usable, and the divider is absent where the panes stack.

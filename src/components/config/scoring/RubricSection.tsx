@@ -22,7 +22,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CloseIcon, EditIcon, PlusIcon } from "@/components/icons";
+import { ArrowDownIcon, ArrowUpIcon, CloseIcon, EditIcon, PlusIcon } from "@/components/icons";
 import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
 import { type FieldDimension, type QuestionType } from "@/lib/types";
 import { JUDGED_DIMENSIONS } from "@/lib/scoring-editor";
@@ -130,6 +130,9 @@ export function RubricSection({
           const locked = type === "conversation" && field.dimension === "prompt";
           const rowTitle = field.label.trim() === "" ? "Untitled field" : field.label.trim();
           const rule = SCORING_RULES[field.kind];
+          const positionInGroup = rows.findIndex((row) => row.index === index);
+          const previousInGroup = positionInGroup > 0 ? rows[positionInGroup - 1].index : null;
+          const nextInGroup = positionInGroup >= 0 && positionInGroup < rows.length - 1 ? rows[positionInGroup + 1].index : null;
           return (
             <div
               key={`${field.key ?? "new"}-${index}`}
@@ -181,6 +184,34 @@ export function RubricSection({
                     )}
                   </div>
                   <div className="rubric-actions-group flex-none">
+                    {locked ? null : (
+                      <>
+                        <button
+                          type="button"
+                          className="pen-btn"
+                          aria-label={`Move ${rowTitle} up`}
+                          title="Move up"
+                          disabled={previousInGroup === null}
+                          onClick={() => {
+                            if (previousInGroup !== null) moveField(index, previousInGroup);
+                          }}
+                        >
+                          <ArrowUpIcon className="icon-sm" />
+                        </button>
+                        <button
+                          type="button"
+                          className="pen-btn"
+                          aria-label={`Move ${rowTitle} down`}
+                          title="Move down"
+                          disabled={nextInGroup === null}
+                          onClick={() => {
+                            if (nextInGroup !== null) moveField(index, nextInGroup);
+                          }}
+                        >
+                          <ArrowDownIcon className="icon-sm" />
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       className="pen-btn"

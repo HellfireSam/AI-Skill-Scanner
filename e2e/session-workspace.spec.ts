@@ -96,7 +96,7 @@ async function createConversation(page: Page): Promise<string> {
   await save(page, key);
   await settle(page, key);
 
-  await page.getByRole("tab", { name: "Scoring", exact: true }).click();
+  await page.getByRole("tab", { name: "Rubric fields", exact: true }).click();
   const rubric = page.locator("#rubric");
   await rubric.getByRole("tab", { name: /^Deliverable \(0\)$/ }).click();
   await rubric.getByRole("button", { name: "Add field" }).click();
@@ -110,7 +110,7 @@ async function createConversation(page: Page): Promise<string> {
 
 /** Uploads the three workspace files through the Materials plate and saves. */
 async function uploadMaterials(page: Page, key: string): Promise<void> {
-  await page.getByRole("tab", { name: "Question", exact: true }).click();
+  await page.getByRole("tab", { name: "Question design", exact: true }).click();
   const materials = page.locator("#materials");
   await expect(materials).toBeVisible();
   for (const file of [MATERIAL_FILES.markdown, MATERIAL_FILES.csv, MATERIAL_FILES.pdf]) {

@@ -48,7 +48,7 @@ import {
 } from "./screening";
 import { deriveTaskScope } from "./question-configuration";
 import type { SkillSummary } from "./skills/types";
-import { DEFAULT_EGRESS_POLICY, guardrailsEnabled } from "./types";
+import { DEFAULT_EGRESS_POLICY, guardrailsEnabled, isWeightedQuestionType } from "./types";
 import type {
   ConfigurationReferenceConversation,
   DeveloperMaterial,
@@ -270,7 +270,7 @@ export async function saveQuestionConfiguration(
   // is converted into an immutable text-authored Question Asset on this save,
   // keeping its id, title and channels (so its identifier and Agent context stay
   // byte-equivalent for the same content). Pinned historical versions are untouched.
-  if (configuration !== null && input.shell.type !== "multiple_choice") {
+  if (configuration !== null && isWeightedQuestionType(input.shell.type)) {
     try {
       const conversion = await convertLegacyTextMaterialItems(
         organizationId,
@@ -310,7 +310,7 @@ export async function saveQuestionConfiguration(
   // with the same template contract as the system prompt, against the Material
   // Items this save stores, so a renamed or hidden title is refused before it can
   // create a version.
-  if (configuration !== null && input.shell.type !== "multiple_choice") {
+  if (configuration !== null && isWeightedQuestionType(input.shell.type)) {
     assertConversationCriteriaResolve(input.shell.fields, configuration.materials);
   }
   if (!isFileCapabilitiesEnabled() && (configuration?.materials ?? []).some((item) => item.kind === "file")) {

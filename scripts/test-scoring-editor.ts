@@ -678,10 +678,9 @@ assert(
   conversationAssist !== undefined && !conversationAssist.chips.includes("material_1"),
   "the hidden legacy alias is never a criteria chip",
 );
-equal(
-  criteriaTemplateFor("open_ended", ["Vendor policy"], criteriaValues, materialContext),
-  undefined,
-  "an Open-Ended Prompt field gets no Material chips",
+assert(
+  criteriaTemplateFor("open_ended", ["Vendor policy"], criteriaValues, materialContext) !== undefined,
+  "a Single prompt field gets the same Material identifiers now that it can author Materials (#321/#274)",
 );
 equal(
   criteriaTemplateFor("multiple_choice", ["Vendor policy"], criteriaValues, materialContext),

@@ -74,6 +74,24 @@ function modelCapabilityGate(
  * attached to the Question record, so the runtime never consults the developer
  * directory for configuration (ADR-0026).
  */
+/**
+ * The template gate both weighted Question types share (#321/#323): Material
+ * titles are identifiers, the optional system prompt's references must resolve,
+ * and every Assessment-criteria/guidance reference must resolve against the
+ * Materials the author can see. Save and Ready use the same pure contract.
+ */
+function templateGate(question: QuestionRecord, material: DeveloperMaterial): string | null {
+  const titleError = firstMaterialTitleError(question.materials);
+  if (titleError !== null) return titleError;
+  if (material.harness.systemPrompt !== null && material.harness.systemPrompt.trim() !== "") {
+    const templateError = conversationTemplateError(
+      conversationTemplateContract(material.harness.systemPrompt, materialIdentifierContext(question.materials)),
+    );
+    if (templateError !== null) return templateError;
+  }
+  return conversationFieldsTemplateError(question.fields, question.materials);
+}
+
 export function materialGate(question: QuestionRecord): MaterialGate {
   if (question.type === "multiple_choice") {
     return { ok: false, reason: "Multiple Choice questions are scored deterministically.", material: null };
@@ -94,14 +112,11 @@ export function materialGate(question: QuestionRecord): MaterialGate {
   if (goalViolation !== null) {
     return { ok: false, reason: goalViolation.message, material };
   }
+  // The optional system prompt (#323) and the Material/identifier gates apply to
+  // both weighted types; the conversation-only gates follow.
+  const sharedTemplateError = templateGate(question, material);
+  if (sharedTemplateError !== null) return { ok: false, reason: sharedTemplateError, material };
   if (question.type === "conversation") {
-    if (!material.harness.systemPrompt) {
-      return {
-        ok: false,
-        reason: "Harness Profile has no system prompt — a Conversation agent needs one.",
-        material,
-      };
-    }
     if (!material.goldenScript) {
       return {
         ok: false,
@@ -109,27 +124,6 @@ export function materialGate(question: QuestionRecord): MaterialGate {
         material,
       };
     }
-    // A Material title is a template identifier (#215): a stored title that a save
-    // can no longer accept keeps the Question Not Ready with the same words.
-    const titleError = firstMaterialTitleError(question.materials);
-    if (titleError !== null) return { ok: false, reason: titleError, material };
-    // The same pure template contract the save path and the runtime use
-    // (#40–#41, #215): the reserved variables plus one title per Material Item
-    // disclosed in the Agent's context, so a stored reference that no longer
-    // resolves cannot stay Ready after an item is toggled out.
-    const templateContract = conversationTemplateContract(
-      material.harness.systemPrompt,
-      materialIdentifierContext(question.materials),
-    );
-    const templateError = conversationTemplateError(templateContract);
-    if (templateError !== null) {
-      return { ok: false, reason: templateError, material };
-    }
-    // Assessment criteria may reference the same Material identifiers (#216); a
-    // criterion that no longer resolves (a renamed or hidden title) fails Ready
-    // with the save path's wording.
-    const criteriaError = conversationFieldsTemplateError(question.fields, question.materials);
-    if (criteriaError !== null) return { ok: false, reason: criteriaError, material };
     // While Skills are hidden the stored whitelist is inert; it cannot make a
     // Question Not Ready (#120).
     const skillGate = skillWhitelistError(question.capabilities.skills);

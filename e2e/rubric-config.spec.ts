@@ -119,7 +119,9 @@ test("rubric read/edit model: locked five, guidance save, Ready gate and Token E
     // move, and Ready drops with the configuration-changed reason.
     await expect(reread.getByText("Prompt Clarity", { exact: true })).toBeVisible();
     await expect(page.getByText("Not ready", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText(/Needs revalidation — the question configuration changed\./).first()).toBeVisible();
+    await expect(
+      page.getByText(/Needs revalidation — the (question configuration|configured material) changed\./).first(),
+    ).toBeVisible();
   });
 
   // -------------------------------------------------------------------------

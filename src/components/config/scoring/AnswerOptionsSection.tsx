@@ -15,6 +15,8 @@
  */
 
 import { CloseIcon, PlusIcon } from "@/components/icons";
+import { CONFIG_COPY } from "@/components/config/config-copy";
+import { RATIONALE_MAX_LENGTH } from "@/lib/types";
 import { SectionHeading, Stamp } from "@/components/ui";
 import type { AnswerOptionsSectionProps } from "./types";
 
@@ -122,10 +124,7 @@ export function AnswerOptionsSection({
 
       <section className="plate" id="rationale" aria-label="Rationale">
         <div className="plate-head">
-          <SectionHeading
-            title="Rationale (Optional)"
-            subtitle="Shown to the examinee after they answer. It is not scored and does not reveal the key before submission."
-          />
+          <SectionHeading title={CONFIG_COPY.rationale.title} subtitle={CONFIG_COPY.rationale.hint} />
         </div>
         <div className="plate-body">
           <label className="sr-only" htmlFor="answer-rationale">
@@ -134,11 +133,12 @@ export function AnswerOptionsSection({
           <textarea
             id="answer-rationale"
             className="textarea min-h-[120px]"
-            placeholder="Explain why the correct answer is correct — the examinee sees this after answering."
+            placeholder={CONFIG_COPY.rationale.placeholder}
+            maxLength={RATIONALE_MAX_LENGTH}
             value={rationale}
             onChange={(event) => setRationale(event.target.value)}
           />
-          <p className="hint mt-1.5">Optional. Hidden before submission and never scored.</p>
+          <p className="hint mt-1.5">{CONFIG_COPY.rationale.empty}</p>
         </div>
       </section>
     </div>

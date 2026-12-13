@@ -2,6 +2,18 @@ import type { FieldKind } from "./scoring-rules";
 
 export type QuestionType = "open_ended" | "multiple_choice" | "conversation";
 
+/**
+ * The two Question types an agent runs and a template-bearing field can be
+ * authored for; Multiple choice is a deterministic answer key with no agent.
+ * This is the one meaning of "weighted type" the config surfaces share (#321/#323).
+ */
+export function isWeightedQuestionType(type: QuestionType): boolean {
+  return type !== "multiple_choice";
+}
+
+/** The MCQ Rationale cap; the parser and both editors share the number (#326). */
+export const RATIONALE_MAX_LENGTH = 2000;
+
 /** How a Question resolves its Final Score across an employee's Attempts (ADR-0017). */
 export type AttemptAggregation = "first" | "latest" | "highest" | "average";
 
@@ -1043,6 +1055,8 @@ export interface McResultDetail {
   selectedOptionIds: number[];
   correctOptionIds: number[];
   correct: boolean;
+  /** The optional rationale frozen with the result; absent on pre-#326 results. */
+  rationale?: string;
 }
 
 export interface EvaluationResult {

@@ -12,6 +12,7 @@
 
 import { SectionHeading, Stamp } from "@/components/ui";
 import { CONFIG_COPY } from "@/components/config/config-copy";
+import { isWeightedQuestionType } from "@/lib/types";
 import { TemplateVariablePicker } from "@/components/config/TemplateVariablePicker";
 import {
   positiveWholeInput,
@@ -99,14 +100,15 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
             />
           </div>
 
-          {type !== "multiple_choice" ? (
+          {isWeightedQuestionType(type) ? (
             <div className="sm:col-span-2 border-t border-rule pt-4">
               <label className="label" htmlFor="agent-system-prompt">
                 System prompt <span className="font-normal text-muted">(optional)</span>
               </label>
               <p className="hint mb-2">
                 Leave empty to send no system prompt: the agent runs with its default behaviour. When filled, the
-                identifiers below resolve before the agent sees it and the Question&apos;s guardrails still apply.
+                identifiers below resolve before the agent sees it.
+                {type === "conversation" ? " The Question's guardrails still apply." : null}
               </p>
               <TemplateVariablePicker
                 names={draft.templateChips}
