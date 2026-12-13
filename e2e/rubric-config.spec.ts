@@ -38,6 +38,22 @@ async function openRubricFields(page: Page): Promise<void> {
   await expect(page.locator("#rubric")).toBeVisible({ timeout: 60_000 });
 }
 
+/**
+ * Saves the Question configuration and waits for the `PUT` to be answered.
+ *
+ * A bare `click()` resolves when the click lands, not when the save round-trips;
+ * a following `reload()` can therefore win the race and read the old version.
+ */
+async function saveConfiguration(page: Page, key: string): Promise<void> {
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes(`/questions/${key}/configuration`) && response.request().method() === "PUT",
+    ),
+    page.getByRole("button", { name: "Save", exact: true }).first().click(),
+  ]);
+}
+
 test("rubric read/edit model: locked five, guidance save, Ready gate and Token Efficiency", async ({ page }) => {
   test.setTimeout(360_000);
   await signIn(page);
@@ -210,7 +226,7 @@ test("optional system prompt and Materials on the weighted Question types (#321/
     await expect(page.getByText("(optional)", { exact: false }).first()).toBeVisible();
     await expect(prompt).toHaveAttribute("placeholder", /empty field sends no system prompt/);
     await prompt.fill("You are a vendor-audit assistant for {{problemStatement}}.");
-    await page.getByRole("button", { name: "Save", exact: true }).first().click();
+    await saveConfiguration(page, "finance-vendor-invoice-audit");
     await page.reload();
     await page.getByRole("tab", { name: "Agent configuration", exact: true }).click();
     await expect(page.locator("#agent-system-prompt")).toHaveValue(
@@ -218,7 +234,7 @@ test("optional system prompt and Materials on the weighted Question types (#321/
     );
     // Clearing it stores none and the save still succeeds: the prompt is optional.
     await page.locator("#agent-system-prompt").fill("");
-    await page.getByRole("button", { name: "Save", exact: true }).first().click();
+    await saveConfiguration(page, "finance-vendor-invoice-audit");
   });
 
   await test.step("a Single prompt has the Materials plate; Multiple choice does not", async () => {
