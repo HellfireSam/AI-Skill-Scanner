@@ -73,9 +73,13 @@ accepted on 2026-12-13 with the T-R1-242 confirmation and lands with that work.
   `main`** (commit `f095ad7`; not pushed). Auto-lettered letter-square key, Correct checks,
   icon remove disabled at two, multi-select stamp; the optional Rationale is stored in the
   instrument shell, shown after answering and never scored; #266 closes with it.
-- Remaining implementation issues (#324, #325, plus the reused #274/#270) are open on the
-  tracker with native blocking edges; #327 is the close-out, and #334 covers the attempt-time
-  Assessment half. **#325** stays blocked by T-R1-242, which the issuer chose to
+- **#274 Insert picker — implemented and merged to local `main`** (commit `37e17fc`; not
+  pushed). One shared Insert control (Materials + Question variables, live preview, caret
+  insertion) now serves the system prompt and every Rubric Field editor; the permanent chip
+  row is retired.
+- Remaining implementation issues (#324 files capability, #325 Assessment-owned removal, #270
+  single-prompt guardrails) are open on the tracker; #327 is the close-out, and #334 covers the
+  attempt-time Assessment half. **#325** stays blocked by T-R1-242, which the issuer chose to
   confirm and implement before the Question config can drop the Function, weights and Attempt policy
   surfaces (`ui/question-config-workbench` now carries the T-R1-242 Assessments work plus #318/#319).
 
