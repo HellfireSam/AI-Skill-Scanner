@@ -55,8 +55,12 @@ accepted on 2026-12-13 with the T-R1-242 confirmation and lands with that work.
   is the page-head download icon; Import left the config page and now starts a new Question from a
   saved configuration file on the New question page (the shared contract gained a clone mode); e2e
   covers the download, the refusals and the prefill.
-- Remaining implementation issues (#320–#326, plus the reused #274/#270/#266) are open on the
-  tracker with native blocking edges; #327 is the close-out. **#325** stays blocked by T-R1-242, which the issuer chose to
+- **#322 identifiers — implemented and merged to local `main`** (commit `2407842`; not
+  pushed). New authoring emits `{{problemStatement}}`; the legacy `{{questionContext}}` alias
+  still validates, readies and resolves; the reserved Material-title rule (including the alias)
+  is enforced with the editor's words; `{{materials}}` keeps its shipped multi-format contract.
+- Remaining implementation issues (#320, #321, #323–#326, plus the reused #274/#270/#266) are
+  open on the tracker with native blocking edges; #327 is the close-out. **#325** stays blocked by T-R1-242, which the issuer chose to
   confirm and implement before the Question config can drop the Function, weights and Attempt policy
   surfaces (`ui/question-config-workbench` now carries the T-R1-242 Assessments work plus #318/#319).
 
