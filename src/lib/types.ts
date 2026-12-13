@@ -501,6 +501,8 @@ export interface QuestionRecord {
   updatedAt: string;
   fields: RubricField[];
   options: McOption[];
+  /** Multiple choice only: the optional examinee-facing rationale after answering (#326). */
+  rationale?: string;
   /** The effective database-backed configuration document (null for answer-key types). */
   configuration: QuestionConfigurationDocument | null;
   /** The latest immutable configuration version (null for answer-key types). */
@@ -869,6 +871,8 @@ export interface QuestionInstrumentShell {
   attemptAggregation: AttemptAggregation;
   fields: RubricField[];
   options: McOption[];
+  /** Multiple choice only: the optional examinee-facing rationale (#326). */
+  rationale?: string;
 }
 
 /** One immutable configuration version's full snapshot. */

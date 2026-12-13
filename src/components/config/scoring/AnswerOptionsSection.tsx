@@ -1,13 +1,26 @@
 "use client";
 
 /**
- * Answer options for Multiple Choice Questions. Extracted from ConfigEditor
- * unchanged in the prefactor.
+ * Answer options for Multiple Choice Questions (T-R1-273 #326).
+ *
+ * The list is a hairline list of auto-lettered options: the letter square is the
+ * correct toggle (it fills black), the option text is authored inline, and a
+ * per-row remove icon replaces the old danger button. Options are auto-lettered
+ * A, B, C…, so there is no separate Label input; adding or removing re-letters the
+ * list. Two or more correct options make the key multi-select (the stamp reports
+ * it and the engine applies its negative marking); remove is disabled at two.
+ *
+ * The optional Rationale sits under the list, is never scored, and is shown to the
+ * examinee only after they answer.
  */
 
-import { Stamp } from "@/components/ui";
-import { ScoringSectionHead } from "./ScoringSectionHead";
+import { CloseIcon, PlusIcon } from "@/components/icons";
+import { SectionHeading, Stamp } from "@/components/ui";
 import type { AnswerOptionsSectionProps } from "./types";
+
+function optionLetter(index: number): string {
+  return String.fromCharCode(65 + index);
+}
 
 export function AnswerOptionsSection({
   options,
@@ -15,68 +28,119 @@ export function AnswerOptionsSection({
   updateOption,
   removeOption,
   addOption,
+  rationale,
+  setRationale,
 }: AnswerOptionsSectionProps) {
   return (
-<section className="plate scroll-mt-20" id="answer-options">
-  <ScoringSectionHead
-    title="Answer options"
-    note="Tick every correct option. One tick = single-select; two or more = multi-select with negative marking."
-  >
-    <Stamp tone="neutral">
-      {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
-    </Stamp>
-    <button type="button" className="btn btn-secondary btn-sm" onClick={addOption}>
-      Add option
-    </button>
-  </ScoringSectionHead>
-  <div className="space-y-2 p-4 sm:p-5">
-    {options.map((option, index) => (
-      <div key={index} className="grid gap-3 border border-rule bg-paper p-3 lg:grid-cols-12">
-        <div className="lg:col-span-1">
-          <label className="label">Label</label>
-          <input
-            className="input"
-            aria-label={`Option ${index + 1} label`}
-            value={option.label}
-            onChange={(event) => updateOption(index, { label: event.target.value })}
+    <div className="space-y-6">
+      <section className="plate scroll-mt-20" id="answer-options" aria-label="Answer options">
+        <div className="plate-head">
+          <SectionHeading
+            title="Answer options"
+            subtitle="Tick every correct option. One tick = single-select; two or more = multi-select with negative marking."
+            aside={
+              <>
+                <Stamp tone="neutral">
+                  {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
+                </Stamp>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={addOption}>
+                  <PlusIcon className="icon-sm" aria-hidden="true" />
+                  Add option
+                </button>
+              </>
+            }
           />
         </div>
-        <div className="lg:col-span-8">
-          <label className="label">Option text</label>
-          <textarea
-            className="textarea min-h-[70px]"
-            aria-label={`Option ${index + 1} text`}
-            value={option.text}
-            onChange={(event) => updateOption(index, { text: event.target.value })}
+        <div className="plate-body">
+          {options.length === 0 ? null : (
+            <ol className="border border-rule bg-paper" aria-label="Answer options">
+              {options.map((option, index) => {
+                const letter = optionLetter(index);
+                const cannotRemove = options.length <= 2;
+                return (
+                  <li
+                    key={`${option.label}-${index}`}
+                    className={`flex items-start gap-3 px-3 py-2.5 ${index === 0 ? "" : "border-t border-rule"}`}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={option.isCorrect}
+                      aria-label={`Mark option ${letter} correct`}
+                      title={option.isCorrect ? "Correct option" : "Mark as correct"}
+                      className={`mt-0.5 inline-flex h-8 w-8 flex-none items-center justify-center border text-[13px] font-bold ${
+                        option.isCorrect
+                          ? "border-ink bg-ink text-white"
+                          : "border-rule-strong bg-white text-graphite"
+                      }`}
+                      onClick={() => updateOption(index, { isCorrect: !option.isCorrect })}
+                    >
+                      {letter}
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <label className="sr-only" htmlFor={`answer-option-${index}`}>
+                        Option {letter} text
+                      </label>
+                      <textarea
+                        id={`answer-option-${index}`}
+                        className="textarea min-h-[64px] w-full"
+                        placeholder={`Option ${letter}`}
+                        value={option.text}
+                        onChange={(event) => updateOption(index, { text: event.target.value })}
+                      />
+                    </div>
+                    <label className="mt-2 flex flex-none cursor-pointer items-center gap-1.5 text-[12px] font-medium text-graphite">
+                      <input
+                        type="checkbox"
+                        className="checkbox"
+                        checked={option.isCorrect}
+                        onChange={(event) => updateOption(index, { isCorrect: event.target.checked })}
+                      />
+                      Correct
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-quiet mt-2 p-1 text-signal"
+                      aria-label={`Remove option ${letter}`}
+                      title={cannotRemove ? "A key needs at least two options" : "Remove option"}
+                      disabled={cannotRemove}
+                      onClick={() => removeOption(index)}
+                    >
+                      <CloseIcon aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          {correctCount === 0 ? (
+            <p className="mt-3 text-[13px] font-medium text-signal" role="status">
+              Mark at least one option as correct, otherwise the question cannot become Ready.
+            </p>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="plate" id="rationale" aria-label="Rationale">
+        <div className="plate-head">
+          <SectionHeading
+            title="Rationale (Optional)"
+            subtitle="Shown to the examinee after they answer. It is not scored and does not reveal the key before submission."
           />
         </div>
-        <div className="flex items-end gap-2 lg:col-span-3">
-          <label className="flex flex-1 cursor-pointer items-center gap-2 border border-rule-strong bg-plate px-3 py-2 text-[12px] font-medium text-graphite">
-            <input
-              type="checkbox"
-              className="checkbox"
-              checked={option.isCorrect}
-              onChange={(event) => updateOption(index, { isCorrect: event.target.checked })}
-            />
-            Correct
+        <div className="plate-body">
+          <label className="sr-only" htmlFor="answer-rationale">
+            Rationale
           </label>
-          <button
-            type="button"
-            className="btn btn-danger btn-sm"
-            onClick={() => removeOption(index)}
-            disabled={options.length <= 2}
-          >
-            Remove
-          </button>
+          <textarea
+            id="answer-rationale"
+            className="textarea min-h-[120px]"
+            placeholder="Explain why the correct answer is correct — the examinee sees this after answering."
+            value={rationale}
+            onChange={(event) => setRationale(event.target.value)}
+          />
+          <p className="hint mt-1.5">Optional. Hidden before submission and never scored.</p>
         </div>
-      </div>
-    ))}
-    {correctCount === 0 ? (
-      <p className="text-[13px] font-medium text-signal">
-        Mark at least one option as correct, otherwise the question cannot become Ready.
-      </p>
-    ) : null}
-  </div>
-</section>
+      </section>
+    </div>
   );
 }

@@ -17,6 +17,8 @@ interface ClientQuestion {
   desiredAnswer: string;
   timeLimitSeconds: number;
   options: { id: number; label: string; text: string }[];
+  /** Multiple choice only: shown after answering, never scored (#326). */
+  rationale?: string;
 }
 
 interface Props {
@@ -460,6 +462,13 @@ export function ExamineeRunner({
                       : "No option selected"
                     : prompt}
                 </pre>
+              </div>
+            ) : null}
+
+            {isMc && phase === "result" && (question.rationale ?? "").trim() !== "" ? (
+              <div className="mb-4 border-t border-rule pt-3">
+                <div className="label">Rationale</div>
+                <p className="text-[13px] leading-relaxed text-graphite">{question.rationale}</p>
               </div>
             ) : null}
 

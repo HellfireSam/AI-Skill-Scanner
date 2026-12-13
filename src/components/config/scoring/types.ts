@@ -72,6 +72,9 @@ export interface AnswerOptionsSectionProps {
   updateOption: (index: number, patch: Partial<EditableOption>) => void;
   removeOption: (index: number) => void;
   addOption: () => void;
+  /** The optional examinee-facing rationale shown after answering (#326). */
+  rationale: string;
+  setRationale: (value: string) => void;
 }
 
 export interface ScoringTabProps extends WeightsSectionProps, RubricSectionProps, AnswerOptionsSectionProps {}

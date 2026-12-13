@@ -122,6 +122,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
                 statement: question.statement,
                 desiredAnswer: question.desiredAnswer,
                 timeLimitSeconds: question.timeLimitSeconds,
+                rationale: question.rationale ?? "",
                 options: question.options.map((option) => ({
                   id: option.id,
                   label: option.label,

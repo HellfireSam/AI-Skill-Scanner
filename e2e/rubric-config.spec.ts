@@ -230,3 +230,50 @@ test("optional system prompt and Materials on the weighted Question types (#321/
     await expect(page.getByRole("heading", { name: "Materials", exact: true })).toHaveCount(0);
   });
 });
+
+test("Multiple choice answer options and Rationale (#326)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const mcqKey = "it-json-incident-extraction";
+  const rationale = "Proration explains why the invoice total differs from the contract.";
+  await page.goto(`/admin/questions/${mcqKey}/config`);
+  await page.getByRole("tab", { name: "Answer options", exact: true }).click();
+  await expect(page.locator("#answer-options")).toBeVisible();
+
+  // Auto-lettered hairline list: letter squares, Correct checks, remove icons and
+  // no separate Label input.
+  await expect(page.getByRole("button", { name: "Mark option A correct" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark option B correct" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Mark option A correct" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByLabel("Option A label")).toHaveCount(0);
+  const checkboxes = page.locator("#answer-options").getByRole("checkbox", { name: "Correct" });
+  await expect(checkboxes).toHaveCount(4);
+
+  // Add re-letters the list; remove is an icon action and is disabled at two.
+  await expect(page.getByRole("button", { name: "Remove option A" })).toBeEnabled();
+  await page.getByRole("button", { name: "Add option", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Mark option E correct" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove option E" }).click();
+  await expect(page.getByRole("button", { name: "Mark option E correct" })).toHaveCount(0);
+
+  // The Rationale is authored under the list and is not shown before submission.
+  await page.getByRole("textbox", { name: "Rationale" }).fill(rationale);
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes(`/questions/${mcqKey}/configuration`) && response.request().method() === "PUT",
+    ),
+    page.getByRole("button", { name: "Save", exact: true }).first().click(),
+  ]);
+  await page.reload();
+  await page.getByRole("tab", { name: "Answer options", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Rationale" })).toHaveValue(rationale);
+
+  // The examinee sees it only after answering.
+  await page.goto(`/admin/questions/${mcqKey}/examinee`);
+  await expect(page.getByText(rationale)).toHaveCount(0);
+  await page.locator("button[aria-pressed]").first().click();
+  await page.getByRole("button", { name: "Submit & evaluate" }).click();
+  await expect(page.getByText("Rationale", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(rationale)).toBeVisible();
+});

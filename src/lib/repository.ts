@@ -703,6 +703,7 @@ async function questionRowToRecord(
     updatedAt: row.updatedAt,
     fields,
     options,
+    rationale: shell?.rationale ?? "",
     configuration,
     configurationVersion: configurationRow?.version ?? null,
     material,
@@ -964,6 +965,8 @@ export interface QuestionWriteInput {
   attemptAggregation?: AttemptAggregation;
   fields: RubricField[];
   options?: { label: string; text: string; isCorrect: boolean }[];
+  /** Multiple choice only: the optional examinee-facing rationale (#326). */
+  rationale?: string;
   /** The complete configuration document; already normalised by the caller. */
   configuration?: QuestionConfigurationDocument | null;
 }
@@ -1022,7 +1025,11 @@ function shellFromValues(values: {
   attemptAggregation: AttemptAggregation;
   fields: RubricField[];
   options: Array<{ label: string; text: string; isCorrect: boolean }> | McOption[];
+  rationale?: string;
 }): QuestionInstrumentShell {
+  // The optional rationale enters the snapshot only when authored, so a Question
+  // without one hashes exactly as before (#326).
+  const rationale = values.type === "multiple_choice" ? (values.rationale ?? "").trim() : "";
   return {
     type: values.type,
     statement: values.statement,
@@ -1034,6 +1041,7 @@ function shellFromValues(values: {
     unlimitedAttempts: values.unlimitedAttempts === true,
     attemptAggregation: values.attemptAggregation,
     fields: values.fields,
+    ...(rationale !== "" ? { rationale } : {}),
     options: values.options.map((option, index) => ({
       id: "id" in option && typeof option.id === "number" ? option.id : index + 1,
       label: option.label,
@@ -1094,6 +1102,7 @@ export async function createQuestion(
     attemptAggregation,
     fields,
     options: input.options ?? [],
+    rationale: input.rationale,
   });
   const hashes = configuration
     ? configurationHashes(key, shell, configuration)
@@ -1202,6 +1211,7 @@ export async function updateQuestion(
     attemptAggregation,
     fields,
     options: optionsForShell,
+    rationale: patch.rationale ?? existing.rationale,
   });
   const assetHashes = Object.fromEntries(materialAssets.map((asset) => [asset.id, asset.contentHash]));
   const hashes = configuration

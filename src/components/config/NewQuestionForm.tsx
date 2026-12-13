@@ -76,6 +76,8 @@ export function NewQuestionForm({
   const [weights, setWeights] = useState<DimensionWeights>({ ...defaultOpenWeights });
   const [fields, setFields] = useState<DraftField[]>(defaultPromptFields.map((field) => ({ ...field })));
   const [options, setOptions] = useState(draftOptions());
+  // Multiple choice only: the optional examinee-facing rationale (#326).
+  const [rationale, setRationale] = useState("");
   const [maxAttempts, setMaxAttempts] = useState(String(DEFAULT_ATTEMPT_POLICY.maxAttempts));
   const [unlimitedAttempts, setUnlimitedAttempts] = useState(false);
   const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(
@@ -186,6 +188,7 @@ export function NewQuestionForm({
                 }))
               : [],
           options: type === "multiple_choice" ? options : undefined,
+          rationale: type === "multiple_choice" ? rationale.trim() : "",
           // Branching is always available (#181). An imported configuration may
           // enable the file capabilities; a fresh Question starts from the
           // canonical set.
@@ -463,6 +466,21 @@ export function NewQuestionForm({
                   </div>
                 </div>
               ))}
+              <div className="border-t border-rule pt-3">
+                <label className="label" htmlFor="new-rationale">
+                  Rationale (Optional)
+                </label>
+                <p className="hint mb-2">
+                  Shown to the examinee after they answer. It is not scored and does not reveal the key before
+                  submission.
+                </p>
+                <textarea
+                  id="new-rationale"
+                  className="textarea min-h-[100px]"
+                  value={rationale}
+                  onChange={(event) => setRationale(event.target.value)}
+                />
+              </div>
             </div>
           </section>
         ) : null}

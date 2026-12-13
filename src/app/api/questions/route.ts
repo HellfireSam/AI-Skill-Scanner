@@ -42,6 +42,7 @@ export async function POST(request: Request) {
       attemptAggregation: parsed.value.attemptAggregation,
       fields: parsed.value.fields.map((field, index) => ({ ...field, sortOrder: index })),
       options: parsed.value.options,
+      rationale: parsed.value.rationale,
     }, { actor: { userId: guarded.identity.userId, name: guarded.identity.name } });
     return NextResponse.json({ ok: true, key: question.key });
   } catch (error) {

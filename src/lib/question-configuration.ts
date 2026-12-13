@@ -768,6 +768,10 @@ function instrumentShell(type: QuestionType, shell: QuestionInstrumentShell) {
       ...shell.capabilities,
       skills: [...shell.capabilities.skills].sort(),
     },
+    // The optional MCQ rationale is an instrument input (#326): editing it
+    // appends a version and drops Ready, exactly as an option edit does. Absent
+    // for every existing Question, so their fingerprints are unchanged.
+    ...(shell.rationale ? { rationale: shell.rationale } : {}),
     fields: [...shell.fields]
       .map((field) => ({
         key: field.key,

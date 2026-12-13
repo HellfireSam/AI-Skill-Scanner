@@ -79,6 +79,8 @@ export function ScoringSection({ draft, section }: Props) {
         updateOption={draft.updateOption}
         removeOption={draft.removeOption}
         addOption={draft.addOption}
+        rationale={draft.rationale}
+        setRationale={draft.setRationale}
       />
     );
   }

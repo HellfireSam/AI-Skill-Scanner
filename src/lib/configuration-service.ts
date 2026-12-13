@@ -521,6 +521,8 @@ export interface ConfigurationWorkbench {
     archived: boolean;
     fields: QuestionRecord["fields"];
     options: QuestionRecord["options"];
+    /** Multiple choice only: the optional examinee-facing rationale (#326). */
+    rationale: string;
     configuration: QuestionConfigurationDocument | null;
     configurationVersion: number | null;
   };
@@ -600,6 +602,7 @@ export async function buildConfigurationWorkbench(
       archived: question.archived,
       fields: question.fields,
       options: question.options,
+      rationale: question.rationale ?? "",
       configuration: question.configuration,
       configurationVersion: question.configurationVersion,
     },

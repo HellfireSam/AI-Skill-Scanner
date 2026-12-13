@@ -76,6 +76,7 @@ export async function PUT(request: Request, context: { params: Promise<{ key: st
           attemptAggregation: parsed.value.attemptAggregation,
           fields: parsed.value.fields.map((field, index) => ({ ...field, sortOrder: index })),
           ...(shellRaw.options !== undefined ? { options: parsed.value.options } : {}),
+          rationale: parsed.value.rationale,
           archived: parsed.value.archived,
         },
         configuration: body.configuration,

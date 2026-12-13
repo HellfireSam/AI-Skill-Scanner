@@ -176,6 +176,8 @@ export interface ConfigurationDraft {
   moveField: (from: number, to: number) => void;
   addField: (dimension: FieldDimension) => void;
   options: EditableOption[];
+  rationale: string;
+  setRationale: (value: string) => void;
   updateOption: (index: number, patch: Partial<EditableOption>) => void;
   addOption: () => void;
   removeOption: (index: number) => void;
@@ -276,6 +278,9 @@ export function useConfigurationDraft({
   const [options, setOptions] = useState<EditableOption[]>(
     question.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
   );
+  // The optional examinee-facing rationale (#326): authored on Multiple choice
+  // only, shown after the examinee answers, never scored.
+  const [rationale, setRationale] = useState(question.rationale ?? "");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<DraftMessage | null>(null);
   const [modelId, setModelId] = useState(configuration?.harness.model.id ?? approvedModels[0] ?? "");
@@ -418,15 +423,18 @@ export function useConfigurationDraft({
     setOptions((current) => current.map((option, optionIndex) => (optionIndex === index ? { ...option, ...patch } : option)));
   };
 
+  /** Options are auto-lettered A, B, C…: a separate Label input is retired (#326). */
+  const relabelOptions = (list: EditableOption[]): EditableOption[] =>
+    list.map((option, index) => ({ ...option, label: OPTION_LABELS[index] ?? String(index + 1) }));
+
   const addOption = () => {
-    setOptions((current) => [
-      ...current,
-      { label: OPTION_LABELS[current.length] ?? String(current.length + 1), text: "", isCorrect: false },
-    ]);
+    setOptions((current) =>
+      relabelOptions([...current, { label: "", text: "", isCorrect: false }]),
+    );
   };
 
   const removeOption = (index: number) => {
-    setOptions((current) => current.filter((_, optionIndex) => optionIndex !== index));
+    setOptions((current) => relabelOptions(current.filter((_, optionIndex) => optionIndex !== index)));
   };
 
   const onMaterialAssetUploaded = (asset: QuestionAssetRecord, downloadUrl?: string) => {
@@ -650,6 +658,7 @@ export function useConfigurationDraft({
       type === "multiple_choice"
         ? options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect }))
         : undefined,
+    rationale: type === "multiple_choice" ? rationale.trim() : "",
     // Branching is always available (#181): the draft normalises it on so a save
     // cannot switch editing or retrying an earlier Turn off.
     capabilities: { ...capabilities, branching: true },
@@ -832,6 +841,8 @@ export function useConfigurationDraft({
     moveField,
     addField,
     options,
+    rationale,
+    setRationale,
     updateOption,
     addOption,
     removeOption,

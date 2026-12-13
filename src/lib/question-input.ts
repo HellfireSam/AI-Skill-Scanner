@@ -54,6 +54,8 @@ export interface ParsedQuestion {
   attemptAggregation: AttemptAggregation;
   fields: ParsedField[];
   options?: ParsedOption[];
+  /** Multiple choice only: the optional examinee-facing rationale (#326). */
+  rationale: string;
   archived?: boolean;
 }
 
@@ -173,7 +175,7 @@ function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
 
 export function parseQuestionBody(
   body: Body,
-  existing?: { type: QuestionType; title: string; functionId: number; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; maxAttempts: number; unlimitedAttempts?: boolean; attemptAggregation: AttemptAggregation; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; archived: boolean },
+  existing?: { type: QuestionType; title: string; functionId: number; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; maxAttempts: number; unlimitedAttempts?: boolean; attemptAggregation: AttemptAggregation; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; rationale?: string; archived: boolean },
 ): { ok: true; value: ParsedQuestion } | { ok: false; error: string } {
   const typeRaw = body.type ?? existing?.type;
   if (typeRaw !== "open_ended" && typeRaw !== "multiple_choice" && typeRaw !== "conversation") {
@@ -243,11 +245,18 @@ export function parseQuestionBody(
   }
 
   let options: ParsedOption[] | undefined;
+  let rationale = "";
   if (type === "multiple_choice") {
     const rawOptions = body.options !== undefined ? body.options : existing?.options;
     const optionResult = parseOptions(rawOptions);
     if (!optionResult.ok) return { ok: false, error: optionResult.error };
     options = optionResult.value;
+    // The optional rationale is examinee-facing after answering and never scored
+    // (#326); a whitespace-only value stores as none.
+    const rawRationale = body.rationale ?? existing?.rationale ?? "";
+    if (typeof rawRationale !== "string") return { ok: false, error: "Rationale must be text." };
+    rationale = rawRationale.trim();
+    if (rationale.length > 2000) return { ok: false, error: "Rationale must be 2000 characters or fewer." };
   }
 
   // Capabilities are orthogonal admin-owned configuration. Browser-supplied JSON
@@ -293,6 +302,7 @@ export function parseQuestionBody(
       attemptAggregation,
       fields: parsedFields,
       options,
+      rationale,
       archived,
     },
   };

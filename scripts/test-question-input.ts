@@ -342,6 +342,54 @@ if (multi.ok) {
   assert(multi.value.fields.length === 0, "multiple choice questions have no rubric fields");
 }
 
+const withRationale = parseQuestionBody({
+  title: "With rationale",
+  functionId: 3,
+  type: "multiple_choice",
+  statement: "Choose the best option from the list below.",
+  timeLimitSeconds: 180,
+  dimensionWeights: mcWeights,
+  options: options([0]),
+  rationale: "  Because A is the only complete answer.  ",
+});
+assert(withRationale.ok && withRationale.value.rationale === "Because A is the only complete answer.", "an MCQ rationale is trimmed and parsed (#326)");
+
+const blankRationale = parseQuestionBody({
+  title: "Blank rationale",
+  functionId: 3,
+  type: "multiple_choice",
+  statement: "Choose the best option from the list below.",
+  timeLimitSeconds: 180,
+  dimensionWeights: mcWeights,
+  options: options([0]),
+  rationale: "   ",
+});
+assert(blankRationale.ok && blankRationale.value.rationale === "", "a whitespace-only rationale stores as none (#326)");
+
+const longRationale = parseQuestionBody({
+  title: "Long rationale",
+  functionId: 3,
+  type: "multiple_choice",
+  statement: "Choose the best option from the list below.",
+  timeLimitSeconds: 180,
+  dimensionWeights: mcWeights,
+  options: options([0]),
+  rationale: "x".repeat(2001),
+});
+assert(!longRationale.ok, "an oversized rationale is refused (#326)");
+
+const openRationale = parseQuestionBody({
+  title: "Open with rationale",
+  functionId: 3,
+  type: "open_ended",
+  statement: "Explain the trade-off you would make here.",
+  timeLimitSeconds: 600,
+  dimensionWeights: openWeights,
+  fields: [],
+  rationale: "should be ignored",
+});
+assert(openRationale.ok && openRationale.value.rationale === "", "only Multiple choice stores a rationale (#326)");
+
 const noCorrect = parseQuestionBody({
   title: "No correct",
   functionId: 3,

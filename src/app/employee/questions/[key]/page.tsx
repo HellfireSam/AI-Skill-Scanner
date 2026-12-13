@@ -133,6 +133,7 @@ export default async function TakeAssessmentPage({ params }: { params: Promise<{
             statement: question.statement,
             desiredAnswer: question.desiredAnswer,
             timeLimitSeconds: question.timeLimitSeconds,
+            rationale: question.rationale ?? "",
             options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
           }}
           materialItems={materialItems}
