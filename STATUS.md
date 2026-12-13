@@ -56,7 +56,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 
 ## Decisions
 
-60 ADRs, read from each record's own `Status:` line: 9 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
+61 ADRs, read from each record's own `Status:` line: 9 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
 
 | # | Decision | Status | Related |
 |---|---|---|---|
@@ -120,6 +120,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 | 0058 | [ADR-0058: Materials as files, and the authored-text Material lifecycle](docs/adr/0058-materials-as-files.md) | accepted (10 December 2026; UIUX ticket T-20261210-003, implementation #285/#286/#291/#293). | amends [0028](docs/adr/0028-material-items-assets-and-pinning.md) |
 | 0059 | [ADR-0059: The Assessment container owns scoring and the Attempt policy](docs/adr/0059-assessment-container-owned-scoring.md) | accepted (13 December 2026; UIUX ticket T-R1-242, implementation #328–#333). | amends [0017](docs/adr/0017-attempt-policy.md); extends [0036](docs/adr/0036-conversation-assessment-instrument.md); extends [0041](docs/adr/0041-three-dimension-scoring.md); extends [0023](docs/adr/0023-attempt-policy-snapshots-and-final-score.md) |
 | 0060 | [ADR-0060: Agent-created deliverable files](docs/adr/0060-agent-created-deliverable-files.md) | accepted (13 December 2026; UIUX ticket T-R1-273, implementation #324). | amends [0032](docs/adr/0032-files-out-tool-loop-and-builders.md); amends [0031](docs/adr/0031-file-capability-enforcement-and-turn-inputs.md); amends [0028](docs/adr/0028-material-items-assets-and-pinning.md) |
+| 0061 | [ADR-0061: Single-prompt submission guardrails](docs/adr/0061-single-prompt-submission-guardrails.md) | accepted (13 December 2026; UIUX ticket T-R1-273, implementation #270). | amends [0042](docs/adr/0042-two-independent-guardrails.md); extends [0033](docs/adr/0033-blocking-fail-closed-screening.md); extends [0039](docs/adr/0039-opt-in-off-task-screening.md) |
 
 ## Refresh
 

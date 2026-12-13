@@ -746,6 +746,7 @@ equal(
   configSectionsFor("open_ended").map((section) => section.id),
   [
     "question-design",
+    "guardrails",
     "attempt-policy",
     "scoring-dimensions",
     "rubric-fields",
@@ -977,7 +978,7 @@ equal(
 );
 equal(
   CONFIG_COPY.guardrails.subtitle,
-  "Checked on every message before the agent replies",
+  "Checked before the agent runs — every message on a Conversation, the one submission on a Single prompt",
   "the Guardrails section gains its subtitle",
 );
 equal(
@@ -992,7 +993,7 @@ equal(
 );
 equal(
   CONFIG_COPY.guardrails.relevance.note,
-  "Blocks messages that are not relevant to this question",
+  "Blocks a message or submission that is not relevant to this question",
   "the Relevance check note is the approved copy",
 );
 equal(

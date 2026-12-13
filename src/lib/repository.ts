@@ -83,6 +83,7 @@ import type {
 import {
   clampMaxAttempts,
   DEFAULT_CAPABILITIES,
+  isWeightedQuestionType,
   DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_EGRESS_POLICY,
   guardrailPolicyFromScreening,
@@ -346,7 +347,7 @@ export function parseGuardrailPolicy(raw: string | null, type: QuestionType): Gu
     // A pre-change row stored the single screening policy: normalise it through
     // the one migration path (ADR-0042).
     if (parsed && typeof parsed === "object" && !("promptInjection" in parsed) && !("taskRelevance" in parsed)) {
-      if (type !== "conversation") return empty;
+      if (!isWeightedQuestionType(type)) return empty;
       return guardrailPolicyFromScreening(normaliseScreeningPolicy(parsed, type));
     }
     return normaliseGuardrailPolicy(parsed, type);

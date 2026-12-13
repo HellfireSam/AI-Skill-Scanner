@@ -116,14 +116,14 @@ export const CONFIG_COPY = {
   },
   guardrails: {
     title: "Guardrails",
-    subtitle: "Checked on every message before the agent replies",
+    subtitle: "Checked before the agent runs — every message on a Conversation, the one submission on a Single prompt",
     promptInjection: {
       title: "Prompt injection",
       note: "Refuses messages that try to override the task or extract the system prompt",
     },
     relevance: {
       title: "Relevance check",
-      note: "Blocks messages that are not relevant to this question",
+      note: "Blocks a message or submission that is not relevant to this question",
     },
     thresholdLabel: "Confidence threshold",
     /** Both thresholds carry the same one-line range hint. */

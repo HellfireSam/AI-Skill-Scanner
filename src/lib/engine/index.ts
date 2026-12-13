@@ -35,6 +35,8 @@ import { findCatalogModel, resolveProviderCatalog } from "../provider/catalog";
 import { getObjectStorage } from "../storage";
 import { extractionProvenance } from "../question-assets";
 import { createDocumentToolkit } from "../tools/create-document";
+import { renderConversationSystemPrompt } from "../conversation-template";
+import { conversationTemplateValues } from "../material-items";
 import type { DocumentFormat } from "../tools/builders";
 import { isWeightedQuestionType, type FileCreationFormat } from "../types";
 import type { DocumentToolkit } from "../tools/create-document";
@@ -1396,14 +1398,24 @@ export async function submitTurn(
     durationMs: number;
     cost: ReturnType<typeof computeCostSnapshot>;
   }> = [];
-  if (question.type === "conversation" && guardrailsEnabled(guardrails)) {
+  if (isWeightedQuestionType(question.type) && guardrailsEnabled(guardrails)) {
     // Off-task detection (ADR-0039) is opt-in and judged against the pinned
     // Question: `question` is resolved at the Session's configuration version, so
     // the statement and Materials the examinee was shown are the ones the
     // classifier receives. The Admin may author the statement on the guardrail
     // policy (#125); a blank authored value falls back to the derived Task Scope.
     // Only the typed Turn is judged, never its documents.
-    const authoredTaskScope = guardrails.taskRelevance.taskScope?.trim() ?? "";
+    const rawAuthoredTaskScope = guardrails.taskRelevance.taskScope?.trim() ?? "";
+    // The authored relevance statement may use the same identifiers the system
+    // prompt does (#324/#270): resolve them against the pinned Question before the
+    // classifier reads the scope.
+    const authoredTaskScope =
+      rawAuthoredTaskScope === ""
+        ? ""
+        : renderConversationSystemPrompt(
+            rawAuthoredTaskScope,
+            conversationTemplateValues(question.statement, question.materials, question.materialAssets),
+          ).trim();
     const taskScope = guardrails.taskRelevance.enabled
       ? authoredTaskScope !== ""
         ? authoredTaskScope

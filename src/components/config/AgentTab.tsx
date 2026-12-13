@@ -110,7 +110,7 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
               <p className="hint mb-2">
                 Leave empty to send no system prompt: the agent runs with its default behaviour. When filled, the
                 identifiers below resolve before the agent sees it.
-                {type === "conversation" ? " The Question's guardrails still apply." : null}
+                The Question&apos;s guardrails still apply.
               </p>
               <TemplateVariablePicker
                 names={draft.templateChips}

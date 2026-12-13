@@ -150,7 +150,7 @@ export function QuestionSection({ draft, functions, section }: Props) {
       ) : null}
 
       {section === "capabilities" && type === "conversation" ? <CapabilitiesSection draft={draft} /> : null}
-      {section === "guardrails" && type === "conversation" ? <GuardrailsSection draft={draft} /> : null}
+      {section === "guardrails" && type !== "multiple_choice" ? <GuardrailsSection draft={draft} /> : null}
 
       {section === "attempt-policy" ? (
       <section className="plate scroll-mt-20" id="attempt-policy">

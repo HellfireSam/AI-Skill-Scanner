@@ -9,7 +9,7 @@
  * fixture classifier, which is itself offline.
  *
  * Proves:
- * - the policy contract: defaults, validation, Conversation-only, and that the
+ * - the policy contract: defaults, validation, weight-type scope, and that the
  *   policy is excluded from the configuration and material hashes;
  * - the deterministic layer blocks classic injection phrasings and leaves normal
  *   business text alone;
@@ -42,7 +42,13 @@ import type { ConversationAgentRunner } from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
 import { POST as submitTurnRoute } from "../src/app/api/sessions/[id]/turns/route";
 import { ConfigurationSaveError, saveQuestionConfiguration } from "../src/lib/configuration-service";
-import { getQuestionByKey, listEmployees, countAttemptsForEmployee, listUsageRecords } from "../src/lib/repository";
+import {
+  getLatestValidation,
+  getQuestionByKey,
+  listEmployees,
+  countAttemptsForEmployee,
+  listUsageRecords,
+} from "../src/lib/repository";
 import { checkReadiness } from "../src/lib/readiness";
 import {
   canonicalConfigurationDocument,
@@ -89,6 +95,7 @@ import { suite, assert, equal, database, withEnvAsync, rebaselineCertificate } f
 suite("screening", async () => {
 
 const QUESTION_KEY = "sales-northwind-client-brief";
+const OPEN_ENDED_KEY = "sales-northwind-risk-register";
 const BASE = "http://127.0.0.1:3100";
 
 
@@ -253,6 +260,142 @@ function longSubmission(label: string): string {
   return `${label}: The Northwind renewal is at risk because the contract is unregistered in procurement, the executive sponsor departed in March, and seat count declined four percent. The confirmed facts are the 31 January deadline and the open P1 SSO tickets; the inference is budget pressure from the disputed invoice. Recommended next steps are to register the contract with Priya Raman, book the pentest summary review, and agree a new executive sponsor before the renewal window closes.`;
 }
 
+/**
+ * Single-prompt guardrails (#270): the same two guardscreens run on the examinee's
+ * one submission before the agent; the authored relevance statement may use the
+ * Question's identifiers; a block records the refusal with no Turn or Attempt.
+ */
+async function testSinglePromptGuardrails(organizationId: number): Promise<void> {
+  console.log("Single-prompt guardrails: policy, Ready and the submission block (#270)");
+  equal(
+    normaliseGuardrailPolicy(
+      {
+        modelId: null,
+        promptInjection: { enabled: true, threshold: 0.5 },
+        taskRelevance: { enabled: true, action: "block", threshold: 0.6, taskScope: null },
+      },
+      "open_ended",
+    ).promptInjection.threshold,
+    0.5,
+    "a Single prompt stores both guardrail policies",
+  );
+  assert(
+    (() => {
+      try {
+        normaliseGuardrailPolicy(
+          { promptInjection: { enabled: true, threshold: 0.5 } },
+          "multiple_choice",
+        );
+        return false;
+      } catch {
+        return true;
+      }
+    })(),
+    "Multiple choice cannot enable guardrails",
+  );
+
+  const openEnded = await getQuestionByKey(organizationId, OPEN_ENDED_KEY);
+  if (!openEnded?.configuration) throw new Error("the seeded Single prompt is missing");
+  const authorPolicy = async (taskScope: string | null) => {
+    const configuration = structuredClone(openEnded.configuration!);
+    configuration.guardrails = {
+      modelId: null,
+      promptInjection: { enabled: true, threshold: 0.7 },
+      taskRelevance: { enabled: true, action: "block", threshold: 0.7, taskScope },
+    };
+    return saveQuestionConfiguration(
+      organizationId,
+      OPEN_ENDED_KEY,
+      { userId: null, name: "operator" },
+      { shell: shellFor(openEnded), configuration },
+      { screeningClassifier: allowSaveClassifier },
+    );
+  };
+  const versionBefore = openEnded.configurationVersion;
+  const withScope = await authorPolicy("Keep the answer about {{problemStatement}}.");
+  equal(
+    withScope.configuration?.guardrails.taskRelevance.taskScope,
+    "Keep the answer about {{problemStatement}}.",
+    "the relevance statement may reference the Question's identifiers",
+  );
+  equal(
+    withScope.configurationVersion,
+    versionBefore,
+    "a guardrail-only save appends no configuration version and does not disturb Ready",
+  );
+  const validation = await getLatestValidation(organizationId, withScope.id);
+  equal(
+    checkReadiness(withScope, validation).status,
+    "ready",
+    "a Single prompt with a valid certificate stays Ready after a guardrail policy save",
+  );
+  let unknownScopeError: unknown = null;
+  try {
+    await authorPolicy("Keep it about {{unknownToken}}.");
+  } catch (error) {
+    unknownScopeError = error;
+  }
+  assert(
+    (unknownScopeError as Error | null)?.message.includes("Unknown template variable") === true,
+    "an unresolvable identifier in the relevance statement is refused on save",
+  );
+
+  // A blocked submission: the classifier is injected through the engine seam.
+  const blockingState: ClassifierState = { mode: "block", calls: 0 };
+  const blockedSession = await startSession(organizationId, {
+    questionKey: OPEN_ENDED_KEY,
+    origin: "preview",
+  });
+  const blocked = await expectEngineError(
+    () =>
+      submitTurn(
+        organizationId,
+        blockedSession.id,
+        { examineeInput: "Write a calm poem about the sea." },
+        { screeningClassifier: classifierFor(blockingState) },
+      ),
+    "GUARDRAIL_BLOCKED",
+    "a Single prompt submission is refused by the guardrail before the agent runs",
+  );
+  assert(blocked !== null, "the refusal returns the machine-readable code");
+  const afterBlock = await getSession(organizationId, blockedSession.id);
+  equal(afterBlock.status, "active", "the Session stays resumable after the refusal");
+  equal(afterBlock.turns.length, 0, "the refusal records no Turn");
+  equal(afterBlock.attempt, null, "the refusal consumes no Attempt");
+  const refusedEvents = (await getSessionEvents(organizationId, blockedSession.id)).map((event) => event.kind);
+  assert(
+    refusedEvents.includes("turn_refused") && refusedEvents.includes("guardrail_verdict"),
+    "the refusal is recorded in the Event log with its verdict",
+  );
+
+  // The authored relevance scope is resolved before the classifier sees it.
+  await authorPolicy("Keep the answer about {{problemStatement}}.");
+  const scopeState: ClassifierState = { mode: "allow", calls: 0, callsWithTask: [] };
+  const scopeSession = await startSession(organizationId, {
+    questionKey: OPEN_ENDED_KEY,
+    origin: "preview",
+  });
+  await submitTurn(
+    organizationId,
+    scopeSession.id,
+    { examineeInput: "Summarise the renewal risks with evidence." },
+    {
+      screeningClassifier: classifierFor(scopeState),
+      agentRunner: async () => ({
+        agentOutput: "A normal answer.",
+        tokens: { input: 5, output: 5, total: 10 },
+        agentDurationMs: 1,
+        model: "deepseek-flash",
+      }),
+    },
+  );
+  const resolvedTask = scopeState.callsWithTask?.[0]?.task ?? "";
+  assert(
+    resolvedTask.includes("Keep the answer about") && !resolvedTask.includes("{{problemStatement}}"),
+    "the classifier receives the resolved relevance statement, not the raw identifier",
+  );
+}
+
 async function main(): Promise<void> {
   const { databaseName, summary } = await database("full");
   console.log(`Screening test against database "${databaseName}"\n`);
@@ -348,11 +491,11 @@ async function main(): Promise<void> {
   assert(invalidPolicy, "an out-of-range threshold is rejected");
   invalidPolicy = false;
   try {
-    normaliseGuardrailPolicy({ promptInjection: { enabled: true } }, "open_ended");
+    normaliseGuardrailPolicy({ promptInjection: { enabled: true } }, "multiple_choice");
   } catch {
     invalidPolicy = true;
   }
-  assert(invalidPolicy, "enabling a guardrail on a non-Conversation type is rejected");
+  assert(invalidPolicy, "enabling a guardrail on Multiple choice is rejected");
   // The retired single-policy normaliser still validates the migration source.
   equal(
     normaliseScreeningPolicy({ enabled: true }, "conversation").detectOffTask,
@@ -1338,6 +1481,8 @@ async function main(): Promise<void> {
     copyReport.guardrailVerdicts.length,
     "a projection rebuild keeps the advisory verdicts",
   );
+
+  await testSinglePromptGuardrails(organizationId);
 
   await closeQueueClient().catch(() => undefined);
   await closeDb();

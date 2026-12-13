@@ -55,15 +55,29 @@ interface SessionOutcomePayload {
   attempt?: { status: "scored" | "scoring" | "failed"; error?: string | null } | null;
 }
 
+/** A failed Session request keeps the API's machine code for the refusal UI. */
+class SessionRequestError extends Error {
+  readonly code: string | null;
+  constructor(message: string, code: string | null) {
+    super(message);
+    this.name = "SessionRequestError";
+    this.code = code;
+  }
+}
+
 async function postJson<T>(url: string, body: unknown): Promise<T> {
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string } & Record<string, unknown>;
+  const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; code?: string } &
+    Record<string, unknown>;
   if (!response.ok || data.ok !== true) {
-    throw new Error(typeof data.error === "string" ? data.error : "The request failed");
+    throw new SessionRequestError(
+      typeof data.error === "string" ? data.error : "The request failed",
+      typeof data.code === "string" ? data.code : null,
+    );
   }
   return data as T;
 }
@@ -125,6 +139,9 @@ export function ExamineeRunner({
   const [selected, setSelected] = useState<number[]>([]);
   const [result, setResult] = useState<EvaluationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A guardrail refusal (#270): the submission never reached the agent and the
+  // examinee's text is kept for revision.
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [remaining, setRemaining] = useState(() =>
     initialRemaining(question.timeLimitSeconds, resumeSession),
   );
@@ -232,6 +249,7 @@ export function ExamineeRunner({
     async (auto = false) => {
       if (submittedRef.current) return;
       submittedRef.current = true;
+      setRefusal(null);
       setPhase("running");
       setRunSeconds(0);
       const measuredTimeSpentMs = auto
@@ -279,6 +297,15 @@ export function ExamineeRunner({
         setScoringSeconds(0);
         setPhase("scoring");
       } catch (caught) {
+        // A blocked submission is refused before the agent runs (#270): no Turn and
+        // no Attempt, and the editor reopens with the examinee's text intact.
+        if (caught instanceof SessionRequestError && caught.code === "GUARDRAIL_BLOCKED") {
+          submittedRef.current = false;
+          setRunSeconds(0);
+          setRefusal(caught.message);
+          setPhase("writing");
+          return;
+        }
         setError((caught as Error).message);
         setPhase("error");
       }
@@ -447,6 +474,12 @@ export function ExamineeRunner({
           ) : null}
 
           <div className="p-4 sm:p-5">
+            {phase === "writing" && refusal !== null ? (
+              <div role="alert" className="mb-4 border border-signal bg-signal-tint px-3.5 py-3 text-[12.5px] leading-relaxed text-ink">
+                <span className="note-title">Submission blocked</span>
+                {refusal} Nothing was sent to the agent — edit your prompt and submit again.
+              </div>
+            ) : null}
             {phase !== "writing" ? (
               <div className="mb-4">
                 <div className="label">{isMc ? "Submitted selection" : "Submitted prompt"}</div>

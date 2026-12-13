@@ -51,7 +51,7 @@ Consequences an author must internalise:
 | **Reference Conversation** | The ordered examinee Turn inputs Validation replays against the Harness Profile. It is the validation baseline, not a model answer, and the replay's own final reply is what gets judged. |
 | **Rubric Field** | One judged behaviour (dimension `prompt` = the examinee's conversation conduct) or deliverable property (dimension `output` = the deliverable). Each has a scoring rule, target, weight and criterion. |
 | **Capability** | An optional per-Question interaction feature: Files In, Images In, Files Out, Skills, Branching. |
-| **Guardrails** | Two fail-closed checks on the examinee's typed Turns: **Prompt injection** (always blocks) and **Relevance check** (blocks or warns when a Turn is judged off-task). |
+| **Guardrails** | Two fail-closed checks on the examinee's typed Turns: **Prompt injection** (always blocks) and **Relevance check** (blocks or warns when a Turn is judged off-task). Both weighted types carry the same policies; a Single prompt screens its one submission before the agent runs (#270, ADR-0061). |
 | **Session token limit / Goal token usage** | Two separate numbers: the **limit** is the hard cap on the whole Session (every Turn and model call, hidden reasoning included); the **goal** is the target Token Efficiency is scored against and never blocks anything. |
 | **Validation / Ready** | Ready is an execution certificate, not an authoring checkbox. It requires a settled Validation whose replay completes and whose judge elicits every configured Rubric Field (see §7). |
 

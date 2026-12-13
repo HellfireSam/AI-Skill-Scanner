@@ -426,12 +426,12 @@ export function normaliseScreeningPolicy(raw: unknown, type: QuestionType): Scre
  * migration path; a Question with no policy resolves to both guardrails off.
  */
 export function normaliseGuardrailPolicy(raw: unknown, type: QuestionType): GuardrailPolicy {
-  if (type !== "conversation") {
+  if (!isWeightedQuestionType(type)) {
     const anyEnabled =
       isPlainObject(raw) &&
       (isPlainObject(raw.promptInjection) && raw.promptInjection.enabled === true ||
         isPlainObject(raw.taskRelevance) && raw.taskRelevance.enabled === true);
-    if (anyEnabled) throw new Error("Guardrails apply to Conversation Questions only.");
+    if (anyEnabled) throw new Error("Guardrails do not apply to Multiple choice Questions.");
     return {
       ...DEFAULT_GUARDRAIL_POLICY,
       promptInjection: { ...DEFAULT_GUARDRAIL_POLICY.promptInjection },
@@ -762,6 +762,17 @@ export function normaliseQuestionConfiguration(
       legacyBudgetsRaw.tokenBudget,
     );
     const fileCreation = normaliseFileCreation(raw.fileCreation, context.type);
+    const guardrails = normaliseGuardrailPolicy(raw.guardrails ?? raw.screening, context.type);
+    // The Single prompt's submission guardrail (#270) may author its relevance
+    // scope with the same identifiers the system prompt offers; resolve them
+    // before the classifier reads the scope, so save refuses an unresolvable one.
+    const authoredScope = guardrails.taskRelevance.taskScope?.trim() ?? "";
+    if (authoredScope !== "") {
+      const scopeError = conversationTemplateError(
+        conversationTemplateContract(authoredScope, materialIdentifierContext(materials)),
+      );
+      if (scopeError !== null) throw new Error(`Task-Relevance on-task statement: ${scopeError}`);
+    }
     const agentRaw = isPlainObject(raw.agent) ? raw.agent : {};
     const agent = {
       name: stringValue(agentRaw.name ?? "Agent Under Test", "Agent name").trim(),
@@ -774,7 +785,7 @@ export function normaliseQuestionConfiguration(
         value: {
           harness,
           agent,
-          guardrails: normaliseGuardrailPolicy(raw.guardrails ?? raw.screening, context.type),
+          guardrails,
           egress: normaliseEgressPolicy(raw.egress, context.type),
           materials,
           testCases: [],
@@ -788,7 +799,7 @@ export function normaliseQuestionConfiguration(
       value: {
         harness,
         agent,
-        guardrails: normaliseGuardrailPolicy(raw.guardrails ?? raw.screening, context.type),
+        guardrails,
         egress: normaliseEgressPolicy(raw.egress, context.type),
         materials,
         testCases: normaliseTestCases(raw.testCases),

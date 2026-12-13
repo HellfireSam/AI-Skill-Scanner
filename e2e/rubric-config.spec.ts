@@ -374,3 +374,38 @@ test("Files in the deliverable capability (#324)", async ({ page }) => {
   await page.goto("/admin/questions/it-json-incident-extraction/config");
   await expect(page.locator("#files-capability")).toHaveCount(0);
 });
+
+test("Single prompt guardrails: always-enforced cards and the save round-trip (#270)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const key = "finance-vendor-invoice-audit";
+  await page.goto(`/admin/questions/${key}/config`);
+  const guardrailsTab = page.getByRole("tab", { name: "Guardrails", exact: true });
+  await expect(guardrailsTab).toBeVisible();
+  await guardrailsTab.click();
+  const section = page.locator("#guardrails");
+  await expect(section).toBeVisible();
+  await expect(section.getByText("Prompt injection", { exact: false }).first()).toBeVisible();
+  await expect(section.getByText("Relevance check", { exact: false }).first()).toBeVisible();
+  // No enable checkbox: both cards are always enforced.
+  await expect(section.getByRole("checkbox")).toHaveCount(0);
+
+  const scope = section.getByLabel(/task-relevant/i);
+  await scope.fill("Keep the answer about {{problemStatement}}.");
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes(`/questions/${key}/configuration`) && response.request().method() === "PUT",
+    ),
+    page.getByRole("button", { name: "Save", exact: true }).first().click(),
+  ]);
+  await page.reload();
+  await page.getByRole("tab", { name: "Guardrails", exact: true }).click();
+  await expect(page.locator("#guardrails").getByLabel(/task-relevant/i)).toHaveValue(
+    "Keep the answer about {{problemStatement}}.",
+  );
+
+  // Multiple choice has no agent and no guardrail surface.
+  await page.goto("/admin/questions/it-json-incident-extraction/config");
+  await expect(page.getByRole("tab", { name: "Guardrails", exact: true })).toHaveCount(0);
+});

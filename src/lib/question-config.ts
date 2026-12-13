@@ -73,10 +73,10 @@ export function configSectionsFor(type: QuestionType): ConfigSectionDefinition[]
     { id: "question-design", label: "Question design", group: "question" },
   ];
   if (type === "conversation") {
-    question.push(
-      { id: "capabilities", label: "Capabilities", group: "question" },
-      { id: "guardrails", label: "Guardrails", group: "question" },
-    );
+    question.push({ id: "capabilities", label: "Capabilities", group: "question" });
+  }
+  if (type !== "multiple_choice") {
+    question.push({ id: "guardrails", label: "Guardrails", group: "question" });
   }
   question.push({ id: "attempt-policy", label: "Attempt policy", group: "question" });
 

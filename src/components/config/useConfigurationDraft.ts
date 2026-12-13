@@ -579,9 +579,7 @@ export function useConfigurationDraft({
       // The execution budget is retired with Execution Time (ADR-0041); Token
       // Efficiency is scored against the Session token limit authored on the
       // Agent tab, so no budget is authored here (ADR-0043).
-      guardrails:
-        type === "conversation"
-          ? alwaysOnGuardrailPolicy({
+      guardrails: alwaysOnGuardrailPolicy({
               modelId: guardrailModelId,
               promptInjection: {
                 enabled: true,
@@ -606,12 +604,7 @@ export function useConfigurationDraft({
                     ? null
                     : taskRelevanceScope.trim(),
               },
-            })
-          : {
-              ...DEFAULT_GUARDRAIL_POLICY,
-              promptInjection: { ...DEFAULT_GUARDRAIL_POLICY.promptInjection },
-              taskRelevance: { ...DEFAULT_GUARDRAIL_POLICY.taskRelevance },
-            },
+            }),
       // The per-Question relevance policy is hidden at the pilot and forced off
       // by the server (#120); the workbench never authors it.
       egress: { ...DEFAULT_EGRESS_POLICY },
