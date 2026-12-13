@@ -11,6 +11,7 @@
  */
 
 import { SectionHeading, Stamp } from "@/components/ui";
+import { FILE_CREATION_FORMATS, FILE_CREATION_FORMAT_LABELS, type FileCreationFormat } from "@/lib/types";
 import { CONFIG_COPY } from "@/components/config/config-copy";
 import { isWeightedQuestionType } from "@/lib/types";
 import { TemplateVariablePicker } from "@/components/config/TemplateVariablePicker";
@@ -35,6 +36,7 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
   return (
     <div className="space-y-6">
       {section === "agent-configuration" ? (
+      <>
       <section className="plate scroll-mt-20" id="agent">
         <div className="plate-head">
           <SectionHeading title="Agent configuration" />
@@ -148,6 +150,71 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
           ) : null}
         </div>
       </section>
+
+      <section className="plate" id="files-capability" aria-label="Files in the deliverable">
+        <div className="plate-head">
+          <SectionHeading
+            title={CONFIG_COPY.filesCapability.title}
+            subtitle={CONFIG_COPY.filesCapability.subtitle}
+          />
+          <Stamp tone="neutral">{draft.fileCreation.enabled ? "On" : "Off"}</Stamp>
+        </div>
+        <div className="plate-body space-y-4">
+          <label className="flex items-center gap-2 text-[13px] font-medium text-graphite">
+            <input
+              type="checkbox"
+              checked={draft.fileCreation.enabled}
+              onChange={(event) => {
+                const enabled = event.target.checked;
+                draft.setFileCreation({
+                  enabled,
+                  formats: enabled && draft.fileCreation.formats.length === 0 ? [...FILE_CREATION_FORMATS] : draft.fileCreation.formats,
+                });
+              }}
+            />
+            {CONFIG_COPY.filesCapability.enable}
+          </label>
+          <fieldset disabled={!draft.fileCreation.enabled}>
+            <legend className="label">{CONFIG_COPY.filesCapability.formatsLegend}</legend>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
+              {FILE_CREATION_FORMATS.map((format) => (
+                <label key={format} className="flex items-baseline gap-1.5 text-[13px]">
+                  <input
+                    type="checkbox"
+                    checked={draft.fileCreation.formats.includes(format)}
+                    onChange={(event) =>
+                      draft.setFileCreation({
+                        ...draft.fileCreation,
+                        formats: event.target.checked
+                          ? [...draft.fileCreation.formats, format]
+                          : draft.fileCreation.formats.filter((entry) => entry !== format),
+                      })
+                    }
+                  />
+                  {FILE_CREATION_FORMAT_LABELS[format as FileCreationFormat]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {draft.fileCreation.enabled && draft.fileCreation.formats.length === 0 ? (
+            <p role="alert" className="text-[12.5px] font-medium text-signal">
+              {CONFIG_COPY.filesCapability.empty}
+            </p>
+          ) : (
+            <p className="hint">
+              {draft.fileCreation.enabled
+                ? CONFIG_COPY.filesCapability.on(
+                    draft.fileCreation.formats.map(
+                      (format) => FILE_CREATION_FORMAT_LABELS[format as FileCreationFormat],
+                    ),
+                  )
+                : CONFIG_COPY.filesCapability.off}
+            </p>
+          )}
+          <p className="hint">{CONFIG_COPY.filesCapability.limitsHint}</p>
+        </div>
+      </section>
+      </>
       ) : null}
 
       {section === "limits" ? (

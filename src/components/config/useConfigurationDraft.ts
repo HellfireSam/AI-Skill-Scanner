@@ -30,12 +30,14 @@ import { triggerValidation } from "@/lib/validation-trigger";
 import type { ConfigurationWorkbench } from "@/lib/configuration-service";
 import {
   DEFAULT_EGRESS_POLICY,
+  DEFAULT_FILE_CREATION,
   DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_HARNESS_TEMPERATURE,
   clampMaxAttempts,
   normaliseCapabilities,
   type AttemptAggregation,
   type DimensionWeights,
+  type FileCreationPolicy,
   type FieldDimension,
   type HarnessLimits,
   type MaterialItem,
@@ -178,6 +180,8 @@ export interface ConfigurationDraft {
   options: EditableOption[];
   rationale: string;
   setRationale: (value: string) => void;
+  fileCreation: FileCreationPolicy;
+  setFileCreation: (value: FileCreationPolicy) => void;
   updateOption: (index: number, patch: Partial<EditableOption>) => void;
   addOption: () => void;
   removeOption: (index: number) => void;
@@ -297,6 +301,12 @@ export function useConfigurationDraft({
   );
   const [reasoningEffort, setReasoningEffort] = useState(configuration?.harness.model.reasoningEffort ?? "");
   const [systemPrompt, setSystemPrompt] = useState(configuration?.harness.systemPrompt ?? "");
+  // Files in the deliverable (#324): authored beside the agent, frozen in the
+  // configuration version and bounded by the runtime Tool.
+  const [fileCreation, setFileCreation] = useState<FileCreationPolicy>(() => ({
+    ...(configuration?.fileCreation ?? DEFAULT_FILE_CREATION),
+    formats: [...(configuration?.fileCreation?.formats ?? [])],
+  }));
   const systemPromptRef = useRef<HTMLTextAreaElement>(null);
   // The last known caret/selection. Chip buttons keep the textarea focused (their
   // mouse-down is prevented), but the value is captured anyway so a re-render or a
@@ -505,6 +515,7 @@ export function useConfigurationDraft({
       setTopP(values.agent.topP);
       setReasoningEffort(values.agent.reasoningEffort);
       setSystemPrompt(values.agent.systemPrompt);
+    setFileCreation({ ...values.agent.fileCreation, formats: [...values.agent.fileCreation.formats] });
       setAgentName(values.agent.agentName);
       setAgentDescription(values.agent.agentDescription);
       setLimitsState(values.agent.limits);
@@ -615,6 +626,10 @@ export function useConfigurationDraft({
               isLiveCase: testCase.isLiveCase,
             }))
           : [],
+      fileCreation: {
+        enabled: fileCreation.enabled,
+        formats: [...fileCreation.formats],
+      },
       referenceConversation:
         type === "conversation" && referenceTurns.some((turn) => turn.input.trim() !== "")
           ? {
@@ -842,6 +857,8 @@ export function useConfigurationDraft({
     options,
     rationale,
     setRationale,
+    fileCreation,
+    setFileCreation,
     updateOption,
     addOption,
     removeOption,

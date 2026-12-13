@@ -12,6 +12,7 @@ import type { AgentRunner, ConversationAgentRunner } from "../ports";
 import type { TurnInputPlan } from "../turn-inputs";
 import type {
   AgentRunEvidence,
+  SessionArtifactState,
   RecordedToolCall,
   SessionSnapshot,
   StrategyOutcome,
@@ -76,6 +77,8 @@ export interface StrategyFinalizeContext {
   turns: TurnSnapshot[];
   /** Root-to-active-leaf chain: the path that gets assessed. */
   activePath: TurnSnapshot[];
+  /** The Session's Artifacts, so a deliverable can include Agent-created files (#324). */
+  artifacts?: SessionArtifactState[];
   now: string;
 }
 

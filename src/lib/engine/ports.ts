@@ -33,6 +33,11 @@ export interface AgentRunnerArgs {
   /** The Session's one token limit and what it has spent so far (ADR-0043). */
   sessionTokenLimit: number;
   sessionTokensUsed: number;
+  /** Built-in Tools offered to this run (Files in the deliverable, #324). */
+  tools?: ProviderTool[];
+  executeTool?: ToolExecutor;
+  /** Tool-loop step cap from the Harness Profile. */
+  maxSteps?: number;
 }
 
 export type AgentRunner = (args: AgentRunnerArgs) => Promise<AgentRunResult>;

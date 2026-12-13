@@ -29,6 +29,19 @@ export const CONFIG_COPY = {
     expectedOutputLabel: "Expected output",
     expectedOutputHint: "Shown to examinees as the example of a strong answer. It is not scored",
   },
+  /** The Files in the deliverable capability (#324). */
+  filesCapability: {
+    title: "Files in the deliverable",
+    subtitle:
+      "Let the agent create files as part of the deliverable. The chosen formats bound the tool, and every created file is assessed with the deliverable.",
+    enable: "Allow the agent to create files",
+    formatsLegend: "Allowed formats",
+    empty: "Choose at least one format, or turn the capability off.",
+    off: "Off — the agent returns text only.",
+    on: (formats: readonly string[]) => `On — ${formats.join(", ")} only.`,
+    limitsHint:
+      "Created files count against the Submission file limits, are scanned and extracted, and are assessed with the deliverable. The session UI for created files is a separate ticket.",
+  },
   /** The optional MCQ rationale (#326); both authoring surfaces share these words. */
   rationale: {
     title: "Rationale (Optional)",

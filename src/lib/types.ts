@@ -842,6 +842,25 @@ export interface QuestionAssetRecord {
  * configuration version snapshots. The Judging Pipeline and scoring constants
  * stay out of it: they are developer-owned code, never data entered in a browser.
  */
+/** The formats the agent may create as part of the deliverable (#324). */
+export type FileCreationFormat = "csv" | "txt" | "md" | "xlsx";
+export const FILE_CREATION_FORMATS: FileCreationFormat[] = ["csv", "txt", "md", "xlsx"];
+export const FILE_CREATION_FORMAT_LABELS: Record<FileCreationFormat, string> = {
+  csv: "CSV",
+  txt: "TXT",
+  md: "MD",
+  xlsx: "XLSX",
+};
+
+/** The "Files in the deliverable" capability (#324). Default off, no formats. */
+export interface FileCreationPolicy {
+  enabled: boolean;
+  /** A non-empty subset while enabled; anything else is refused on save. */
+  formats: FileCreationFormat[];
+}
+
+export const DEFAULT_FILE_CREATION: FileCreationPolicy = { enabled: false, formats: [] };
+
 export interface QuestionConfigurationDocument {
   harness: HarnessProfile;
   agent: AgentIdentity;
@@ -867,6 +886,8 @@ export interface QuestionConfigurationDocument {
   testCases: ConfigurationTestCase[];
   /** Conversation only: the ordered replay that gates Ready. */
   referenceConversation: ConfigurationReferenceConversation | null;
+  /** Both weighted types: may the agent create deliverable files, and which formats (#324). Absent on legacy documents and Multiple choice. */
+  fileCreation?: FileCreationPolicy;
 }
 
 /** The instrument shell fields an immutable version snapshots with the document. */

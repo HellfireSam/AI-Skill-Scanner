@@ -17,6 +17,7 @@ import { totalSessionTokens } from "../conversation";
 import { decodeAgentRuns } from "../turn-evidence";
 import { SessionEngineError } from "../types";
 import type { DeveloperMaterial } from "../../types";
+import type { RecordedToolCall } from "../types";
 import type { QuestionStrategy } from "./types";
 
 /** The Test Case the operator marked as the live run (falls back to the first). */
@@ -33,7 +34,17 @@ export const openEndedStrategy: QuestionStrategy = {
     }
     return { harnessVersion: material.harness.version, modelId: material.harness.model.id };
   },
-  async handleUserTurn({ question, material, input, timeSpentMs, agentRunner, turns }) {
+  async handleUserTurn({
+    question,
+    material,
+    input,
+    timeSpentMs,
+    agentRunner,
+    turns,
+    tools,
+    executeTool,
+    maxSteps,
+  }) {
     if (!material) {
       throw new SessionEngineError("NOT_READY", "Single prompt requires a Harness Profile.");
     }
@@ -46,6 +57,8 @@ export const openEndedStrategy: QuestionStrategy = {
       throw new SessionEngineError("NOT_READY", "The configuration has no Test Case for this Single prompt.");
     }
     const runs: AgentRunEvidence[] = [];
+    const recordedToolCalls: RecordedToolCall[] = [];
+    let toolSteps = 0;
     // One Turn may make Repeat Count model calls; every call is bounded by the
     // Session token limit and what the earlier calls in this Session really spent.
     const sessionTokensUsed = totalSessionTokens(turns).total;
@@ -60,7 +73,21 @@ export const openEndedStrategy: QuestionStrategy = {
           run,
           sessionTokenLimit: material.harness.limits.maxSessionTokens,
           sessionTokensUsed: sessionTokensUsed + runTokensUsed,
+          ...(tools && tools.length > 0 ? { tools } : {}),
+          ...(executeTool ? { executeTool } : {}),
+          ...(maxSteps !== undefined ? { maxSteps } : {}),
         });
+        toolSteps += agent.steps ?? 1;
+        for (const call of agent.toolCalls ?? []) {
+          recordedToolCalls.push({
+            id: call.id,
+            name: call.name,
+            arguments: call.arguments,
+            ok: call.ok,
+            ...(call.result !== undefined ? { result: call.result } : {}),
+            ...(call.error !== undefined ? { error: call.error } : {}),
+          });
+        }
         runTokensUsed += agent.tokens.total;
         runs.push({
           run,
@@ -74,9 +101,16 @@ export const openEndedStrategy: QuestionStrategy = {
     } catch (error) {
       throw new SessionEngineError("AGENT_FAILED", `The Agent Under Test failed: ${(error as Error).message}`);
     }
-    return { examineeInput: prompt, selectedOptionIds: null, runs };
+    return {
+      examineeInput: prompt,
+      selectedOptionIds: null,
+      runs,
+      ...(recordedToolCalls.length > 0 ? { toolCalls: recordedToolCalls } : {}),
+      ...(recordedToolCalls.length > 0 ? { steps: toolSteps } : {}),
+    };
   },
-  async finalize({ question, material, turns }) {
+  async finalize(context) {
+    const { question, material, turns, session } = context;
     const turn = turns[0];
     if (!turn) throw new SessionEngineError("INVALID_INPUT", "Write a prompt before finishing.");
     if (!material) {
@@ -102,13 +136,30 @@ export const openEndedStrategy: QuestionStrategy = {
       ...field,
       description: renderConversationSystemPrompt(field.description, templateValues),
     }));
+    // Files the agent created are part of the deliverable (#324): the v2 judge
+    // receives each file's extracted text under a file header, appended once to
+    // the first run's output so a Repeat Count comparison stays fair.
+    const generatedDeliverable = (context.artifacts ?? [])
+      .filter(
+        (artifact) =>
+          artifact.kind === "generated" &&
+          artifact.turnId === turn.id &&
+          artifact.scanStatus === "clean" &&
+          (artifact.extractedText ?? "").trim() !== "",
+      )
+      .map(
+        (artifact) =>
+          `\n\n--- File: ${artifact.filename} (${artifact.mimeType}) ---\n${artifact.extractedText}`,
+      )
+      .join("");
     const request = buildJudgeRequest({
       questionKey: question.key,
       prompt: turn.examineeInput ?? "",
       testCase: { id: testCase.id, label: testCase.label, input: testCase.input },
-      agentOutputs: runs.map((run) => ({
+      agentOutputs: runs.map((run, index) => ({
         run: run.run,
-        agentOutput: run.agentOutput,
+        agentOutput:
+          index === 0 && generatedDeliverable !== "" ? `${run.agentOutput}${generatedDeliverable}` : run.agentOutput,
         tokens: run.tokens,
         agentDurationMs: run.agentDurationMs,
         model: run.model,

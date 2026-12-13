@@ -486,7 +486,10 @@ their configuration names, **Prompt injection** and **Relevance check**.
   retired from the view (ADR-0057). The **Token Efficiency** group has no rubric fields:
   it authors the **Target token usage**, shows the read-only **Session token limit** ("set on the Agent
   tab") and states the rule that the target must not exceed it. The **Agent** tab holds Agent
-  configuration and one always-visible **Limits** section: the **Session token limit** (the hard cap, no
+  configuration, the optional **Files in the deliverable** capability (CSV / TXT / MD / XLSX,
+  default off; the chosen subset bounds the agent's file Tool, with the empty-selection warning
+  and the note that created files are assessed with the deliverable) and one always-visible
+  **Limits** section: the **Session token limit** (the hard cap, no
   Turn cap) with its one-line explanation, then Output characters, Turn input characters, Submission
   characters, Max file bytes and Files per Submission. The Target token usage is **not** authored here any
   more; **Reset to defaults** restores the numbers this section authors and leaves a recorded target

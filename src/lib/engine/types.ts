@@ -395,6 +395,8 @@ export interface SessionArtifactState {
   scanStatus: ArtifactScanStatus;
   /** Documents only: the extracted text length the Agent received (ADR-0031). */
   extractedCharacterCount: number | null;
+  /** Documents only: the extracted text itself, so the deliverable can be composed (#324). */
+  extractedText?: string | null;
   /** A short-lived signed download URL for a clean Artifact. */
   downloadUrl: string | null;
   createdAt: string;

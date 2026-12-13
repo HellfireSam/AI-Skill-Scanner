@@ -349,6 +349,24 @@
         },
         "referenceConversation": {
           "$ref": "#/definitions/referenceConversation"
+        },
+        "fileCreation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "formats"],
+          "description": "The optional Files in the deliverable capability (#324). When enabled the agent may create files, bounded by the formats below; created files are assessed with the deliverable. Absent on legacy configurations and always absent for Multiple choice.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether the agent may create deliverable files. Off means the deliverable is text only."
+            },
+            "formats": {
+              "type": "array",
+              "uniqueItems": true,
+              "description": "The formats the agent may create. A non-empty subset while enabled; anything else is refused on save.",
+              "items": { "type": "string", "enum": ["csv", "txt", "md", "xlsx"] }
+            }
+          }
         }
       }
     },

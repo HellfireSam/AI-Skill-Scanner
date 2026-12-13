@@ -38,6 +38,8 @@ import {
   DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_SCREENING_POLICY,
   DEFAULT_EGRESS_POLICY,
+  DEFAULT_FILE_CREATION,
+  FILE_CREATION_FORMATS,
   JUDGE_EXECUTION_TIMING_MS,
   guardrailPolicyFromScreening,
   SCREENING_ACTIONS,
@@ -47,6 +49,8 @@ import {
   type DeveloperMaterial,
   type DimensionWeights,
   type EgressPolicy,
+  type FileCreationFormat,
+  type FileCreationPolicy,
   type GuardrailPolicy,
   type HarnessLimits,
   type HarnessModel,
@@ -161,6 +165,7 @@ export function defaultQuestionConfiguration(context: ConfigurationContext): Que
     materials: [],
     testCases: [],
     referenceConversation: null,
+    fileCreation: { ...DEFAULT_FILE_CREATION },
   };
 }
 
@@ -626,6 +631,7 @@ export function upgradeLegacyMaterials(
       guardrails: { ...DEFAULT_GUARDRAIL_POLICY },
       egress: { ...DEFAULT_EGRESS_POLICY },
       materials: [],
+      fileCreation: { ...DEFAULT_FILE_CREATION },
     };
   }
   const legacy = configuration.materials;
@@ -640,9 +646,16 @@ export function upgradeLegacyMaterials(
       guardrails: { ...DEFAULT_GUARDRAIL_POLICY },
       egress: { ...DEFAULT_EGRESS_POLICY },
       materials,
+      fileCreation: configuration.fileCreation ?? { ...DEFAULT_FILE_CREATION },
     };
   }
-  return { ...document, guardrails, egress, materials };
+  return {
+    ...document,
+    guardrails,
+    egress,
+    materials,
+    fileCreation: configuration.fileCreation ?? { ...DEFAULT_FILE_CREATION },
+  };
 }
 
 function normaliseReferenceConversation(raw: unknown): ConfigurationReferenceConversation | null {
@@ -678,6 +691,37 @@ function normaliseReferenceConversation(raw: unknown): ConfigurationReferenceCon
     ...(requiredToolCalls && requiredToolCalls.length > 0 ? { requiredToolCalls } : {}),
     ...(requiredArtifacts && requiredArtifacts.length > 0 ? { requiredArtifacts } : {}),
   };
+}
+
+/**
+ * The optional "Files in the deliverable" capability (#324). Both weighted types
+ * may enable it; an enabled policy needs a non-empty subset of the four formats,
+ * and anything else is refused with the formats the author can choose.
+ */
+export function normaliseFileCreation(raw: unknown, type: QuestionType): FileCreationPolicy {
+  if (!isWeightedQuestionType(type)) return { ...DEFAULT_FILE_CREATION };
+  if (raw === undefined || raw === null) return { ...DEFAULT_FILE_CREATION };
+  if (!isPlainObject(raw)) throw new Error("Files in the deliverable must be an object.");
+  const enabled = raw.enabled === true;
+  const formatsRaw = raw.formats;
+  let formats: FileCreationFormat[] = [];
+  if (formatsRaw !== undefined && formatsRaw !== null) {
+    if (!Array.isArray(formatsRaw)) throw new Error("Files in the deliverable formats must be an array.");
+    for (const entry of formatsRaw) {
+      if (typeof entry !== "string" || !FILE_CREATION_FORMATS.includes(entry as FileCreationFormat)) {
+        throw new Error(
+          `Files in the deliverable formats must be among ${FILE_CREATION_FORMATS.join(", ")}.`,
+        );
+      }
+      const format = entry as FileCreationFormat;
+      if (!formats.includes(format)) formats.push(format);
+    }
+  }
+  if (!enabled) return { ...DEFAULT_FILE_CREATION };
+  if (formats.length === 0) {
+    throw new Error("Files in the deliverable needs at least one format when it is on.");
+  }
+  return { enabled: true, formats };
 }
 
 /**
@@ -717,6 +761,7 @@ export function normaliseQuestionConfiguration(
       materialIdentifierContext(materials),
       legacyBudgetsRaw.tokenBudget,
     );
+    const fileCreation = normaliseFileCreation(raw.fileCreation, context.type);
     const agentRaw = isPlainObject(raw.agent) ? raw.agent : {};
     const agent = {
       name: stringValue(agentRaw.name ?? "Agent Under Test", "Agent name").trim(),
@@ -734,6 +779,7 @@ export function normaliseQuestionConfiguration(
           materials,
           testCases: [],
           referenceConversation,
+          fileCreation,
         },
       };
     }
@@ -747,6 +793,7 @@ export function normaliseQuestionConfiguration(
         materials,
         testCases: normaliseTestCases(raw.testCases),
         referenceConversation: null,
+        fileCreation,
       },
     };
   } catch (error) {
@@ -820,6 +867,11 @@ export function canonicalConfigurationDocument(
       limits: { ...configuration.harness.limits },
     },
     agent: { ...configuration.agent },
+    // The file-creation capability enters the hash only when enabled, so a
+    // configuration that never used it hashes exactly as before (#324).
+    ...(configuration.fileCreation?.enabled
+      ? { fileCreation: { enabled: true, formats: [...configuration.fileCreation.formats] } }
+      : {}),
     // The retired execution-budget field (ADR-0041) is deliberately absent: the
     // document has no budget block, so every stored configuration hash changes
     // once and Ready is re-issued by re-seeding.
@@ -995,6 +1047,11 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
       // Execution Time dimension and its budget are retired (ADR-0041).
       executionBudgetMs: JUDGE_EXECUTION_TIMING_MS,
       agent: { ...configuration.agent },
+    // The file-creation capability enters the hash only when enabled, so a
+    // configuration that never used it hashes exactly as before (#324).
+    ...(configuration.fileCreation?.enabled
+      ? { fileCreation: { enabled: true, formats: [...configuration.fileCreation.formats] } }
+      : {}),
       testCases,
     },
     harness,

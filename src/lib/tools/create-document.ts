@@ -45,6 +45,10 @@ export interface DocumentToolkitOptions {
   storage: ObjectStorage;
   /** Maximum generated documents in one Turn (also bounded by the step limit). */
   maxDocumentsPerTurn?: number;
+  /** The formats the Question allows (#324); absent means the full builder set. */
+  allowedFormats?: DocumentFormat[];
+  /** The Question's max file bytes (#324); a larger generated file is refused. */
+  maxBytes?: number;
   /**
    * Extraction port for the generated document's judge-readable text. Omitted by
    * the Validation replay, which only needs the Artifact identity.
@@ -244,6 +248,22 @@ export function generatedArtifactStorageKey(
 export function createDocumentToolkit(options: DocumentToolkitOptions): DocumentToolkit {
   const pending: PendingGeneratedArtifact[] = [];
   const maxDocuments = options.maxDocumentsPerTurn ?? 3;
+  const allowedFormats = options.allowedFormats ?? (Object.keys(DOCUMENT_FORMATS) as DocumentFormat[]);
+  // The Question's allowed formats bound the Tool the model sees and the executor:
+  // a disallowed format is refused by the runtime, not merely hidden (#324).
+  const tool: ProviderTool = {
+    ...CREATE_DOCUMENT_TOOL,
+    parameters: {
+      ...CREATE_DOCUMENT_TOOL.parameters,
+      properties: {
+        ...(CREATE_DOCUMENT_TOOL.parameters.properties as Record<string, unknown>),
+        format: {
+          ...((CREATE_DOCUMENT_TOOL.parameters.properties as Record<string, Record<string, unknown>>).format ?? {}),
+          enum: allowedFormats,
+        },
+      },
+    },
+  };
 
   const execute: ToolExecutor = async (call) => {
     try {
@@ -252,11 +272,21 @@ export function createDocumentToolkit(options: DocumentToolkitOptions): Document
           `This Turn may generate at most ${maxDocuments} documents; explain the result instead.`,
         );
       }
-      if (call.name !== CREATE_DOCUMENT_TOOL.name) {
+      if (call.name !== tool.name) {
         throw new DocumentToolArgumentError(`Unknown tool "${call.name}".`);
       }
       const parsed = parseDocumentToolArguments(call.arguments);
+      if (!allowedFormats.includes(parsed.format)) {
+        throw new DocumentToolArgumentError(
+          `This Question allows only ${allowedFormats.map((format) => DOCUMENT_FORMATS[format].label).join(", ")} in the deliverable.`,
+        );
+      }
       const document = buildDocument(parsed);
+      if (options.maxBytes !== undefined && document.bytes.byteLength > options.maxBytes) {
+        throw new DocumentToolArgumentError(
+          `This Question allows files up to ${options.maxBytes} bytes; the requested file is ${document.bytes.byteLength} bytes.`,
+        );
+      }
       const contentHash = sha256Bytes(document.bytes);
       const storageKey = generatedArtifactStorageKey(options.organizationId, options.sessionId, contentHash);
       await options.storage.putObject(storageKey, document.bytes, document.mimeType);
@@ -301,7 +331,7 @@ export function createDocumentToolkit(options: DocumentToolkitOptions): Document
         storageKey,
         scanStatus: "clean",
         toolCallId: call.id || null,
-        toolName: CREATE_DOCUMENT_TOOL.name,
+        toolName: tool.name,
         extractedText,
         extractionJson,
       });
@@ -322,7 +352,7 @@ export function createDocumentToolkit(options: DocumentToolkitOptions): Document
   };
 
   return {
-    tool: CREATE_DOCUMENT_TOOL,
+    tool,
     execute,
     pendingArtifacts: () => [...pending],
   };

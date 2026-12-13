@@ -99,7 +99,7 @@ A Question Type in which the examinee works with the Agent Under Test over multi
 _Avoid_: chat, dialogue
 
 **Capability**:
-A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, or Branching. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; Branching, Files Out, Files In and Images In are enforced today (Files Out through the bounded Tool loop and the catalog's Model capabilities; Files In/Images In through the Turn-input upload and request build). **Branching is always available** (#181, ADR-0050): editing and retrying earlier messages is no longer a toggle and is normalised on for a Conversation. The Skills Capability is registered but not exposed in the Config View at the pilot: no Question may whitelist or execute a Skill, while document generation remains a Files Out Tool and is unaffected.
+A per-Question permission that enables an optional interaction feature: Files In, Images In, Files Out, Skills, Branching, or Files in the deliverable. A disabled Capability must be enforced by the engine and the upload path, not merely hidden in the interface; Branching, Files Out, Files In and Images In are enforced today (Files Out through the bounded Tool loop and the catalog's Model capabilities; Files In/Images In through the Turn-input upload and request build). **Branching is always available** (#181, ADR-0050): editing and retrying earlier messages is no longer a toggle and is normalised on for a Conversation. **Files in the deliverable** is authored beside the Agent configuration (default off, a non-empty format subset while on); it bounds the `create_document` Tool and the created files are grouped with the deliverable for the assessor and report. The Skills Capability is registered but not exposed in the Config View at the pilot: no Question may whitelist or execute a Skill, while document generation remains a Files Out Tool and is unaffected. **Files in the deliverable** (#324, ADR-0060) is a separate authored capability on both weighted types: when enabled it bounds document generation to the authored CSV/TXT/MD/XLSX subset, and the created files are assessed with the deliverable.
 _Avoid_: feature flag, option
 
 **Test Case**:
@@ -235,7 +235,7 @@ The per-Question relevance policy for networked Tools — whether the advisory r
 _Avoid_: domain allowlist
 
 **Tool**:
-One callable operation offered to the Agent Under Test, with a JSON parameter schema and an in-process handler. Tool calls and their results are recorded as Events. Document generation (`create_document`, with deterministic DOCX/XLSX/CSV/Markdown builders) is a built-in Tool offered by the Files Out Capability, not a Skill. A networked Skill's Tools reach the web only through the governed egress port.
+One callable operation offered to the Agent Under Test, with a JSON parameter schema and an in-process handler. Tool calls and their results are recorded as Events. Document generation (`create_document`, with deterministic DOCX/XLSX/CSV/Markdown/TXT builders) is a built-in Tool offered by the Files Out Capability (Conversation) or the Files in the deliverable capability (#324, bounded to the authored CSV/TXT/MD/XLSX subset), not a Skill. A networked Skill's Tools reach the web only through the governed egress port.
 _Avoid_: function, action
 
 **Guardrail**:

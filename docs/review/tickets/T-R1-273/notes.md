@@ -77,9 +77,14 @@ accepted on 2026-12-13 with the T-R1-242 confirmation and lands with that work.
   pushed). One shared Insert control (Materials + Question variables, live preview, caret
   insertion) now serves the system prompt and every Rubric Field editor; the permanent chip
   row is retired.
-- Remaining implementation issues (#324 files capability, #325 Assessment-owned removal, #270
-  single-prompt guardrails) are open on the tracker; #327 is the close-out, and #334 covers the
-  attempt-time Assessment half. **#325** stays blocked by T-R1-242, which the issuer chose to
+- **#324 agent-created deliverable files — implemented and merged to local `main`** (not
+  pushed). Both weighted types author the Files in the deliverable capability (CSV/TXT/MD/XLSX
+  subset, default off); the runtime bounds the document Tool by the authored formats and the
+  Question's file limits; created files are immutable Session Artifacts assessed with the
+  deliverable (a Single prompt's judge receives their extracted text); ADR-0060 records the
+  decision and the session-UI half is raised as **#335**.
+- Remaining implementation issues: **#270** single-prompt guardrails, **#325** Assessment-owned
+  removal (blocked by **#334**, the attempt-time Assessment half); **#327** is the close-out. **#325** stays blocked by T-R1-242, which the issuer chose to
   confirm and implement before the Question config can drop the Function, weights and Attempt policy
   surfaces (`ui/question-config-workbench` now carries the T-R1-242 Assessments work plus #318/#319).
 

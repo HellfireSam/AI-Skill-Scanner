@@ -332,3 +332,45 @@ test("Insert picker: one shared picker, caret insertion and hover preview (#274)
     );
   });
 });
+
+test("Files in the deliverable capability (#324)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const key = "finance-vendor-invoice-audit";
+  await page.goto(`/admin/questions/${key}/config`);
+  await page.getByRole("tab", { name: "Agent configuration", exact: true }).click();
+  const section = page.locator("#files-capability");
+  await expect(section).toBeVisible();
+  await expect(section.getByText("Files in the deliverable", { exact: true })).toBeVisible();
+
+  // Enabling preselects the four formats; unchecking them all warns.
+  await section.getByRole("checkbox", { name: "Allow the agent to create files" }).check();
+  for (const format of ["CSV", "TXT", "MD", "XLSX"]) {
+    await expect(section.getByRole("checkbox", { name: format, exact: true })).toBeChecked();
+  }
+  for (const format of ["CSV", "TXT", "MD", "XLSX"]) {
+    await section.getByRole("checkbox", { name: format, exact: true }).uncheck();
+  }
+  await expect(section.getByRole("alert")).toContainText("Choose at least one format");
+
+  // A subset round-trips through the configuration version.
+  await section.getByRole("checkbox", { name: "CSV", exact: true }).check();
+  await section.getByRole("checkbox", { name: "MD", exact: true }).check();
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes(`/questions/${key}/configuration`) && response.request().method() === "PUT",
+    ),
+    page.getByRole("button", { name: "Save", exact: true }).first().click(),
+  ]);
+  await page.reload();
+  await page.getByRole("tab", { name: "Agent configuration", exact: true }).click();
+  await expect(page.locator("#files-capability").getByRole("checkbox", { name: "Allow the agent to create files" })).toBeChecked();
+  await expect(page.locator("#files-capability").getByRole("checkbox", { name: "CSV", exact: true })).toBeChecked();
+  await expect(page.locator("#files-capability").getByRole("checkbox", { name: "MD", exact: true })).toBeChecked();
+  await expect(page.locator("#files-capability").getByRole("checkbox", { name: "TXT", exact: true })).not.toBeChecked();
+
+  // Multiple choice has no agent, so no capability.
+  await page.goto("/admin/questions/it-json-incident-extraction/config");
+  await expect(page.locator("#files-capability")).toHaveCount(0);
+});

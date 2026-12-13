@@ -992,6 +992,56 @@ async function testSaveSemantics(organizationId: number, admin: AuthIdentity): P
     (badPromptError as Error | null)?.message.includes("Unknown template variable") === true,
     "an unknown variable in the Single prompt system prompt is rejected like a Conversation's",
   );
+  console.log("Files in the deliverable (#324)");
+  const filesConfiguration = configurationOf(normalisedCriteria);
+  filesConfiguration.fileCreation = { enabled: true, formats: ["csv", "md"] };
+  const withFiles = await saveQuestionConfiguration(organizationId, current.key, actor, {
+    shell: shellOf(normalisedCriteria),
+    configuration: filesConfiguration,
+  });
+  equal(
+    withFiles.configuration?.fileCreation,
+    { enabled: true, formats: ["csv", "md"] },
+    "the file-creation capability and its formats round-trip through a configuration version",
+  );
+  const unknownFormat = configurationOf(withFiles);
+  unknownFormat.fileCreation = { enabled: true, formats: ["exe" as never] };
+  const unknownFormatError = await saveQuestionConfiguration(organizationId, current.key, actor, {
+    shell: shellOf(withFiles),
+    configuration: unknownFormat,
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert(
+    (unknownFormatError as Error | null)?.message.includes("csv, txt, md, xlsx") === true,
+    "a format outside CSV/TXT/MD/XLSX is refused with the allowed list",
+  );
+  const emptyFormats = configurationOf(withFiles);
+  emptyFormats.fileCreation = { enabled: true, formats: [] };
+  const emptyFormatsError = await saveQuestionConfiguration(organizationId, current.key, actor, {
+    shell: shellOf(withFiles),
+    configuration: emptyFormats,
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert(
+    (emptyFormatsError as Error | null)?.message.includes("at least one format") === true,
+    "an enabled capability needs at least one format",
+  );
+  const offWithFormats = configurationOf(withFiles);
+  offWithFormats.fileCreation = { enabled: false, formats: ["csv"] };
+  const offSaved = await saveQuestionConfiguration(organizationId, current.key, actor, {
+    shell: shellOf(withFiles),
+    configuration: offWithFormats,
+  });
+  equal(
+    offSaved.configuration?.fileCreation,
+    { enabled: false, formats: [] },
+    "turning the capability off stores no formats",
+  );
+
   console.log("capability/model compatibility");
   const capabilityQuestion = await reload(organizationId, "sales-northwind-client-brief");
   const textOnlyConfiguration = configurationOf(capabilityQuestion);

@@ -37,17 +37,19 @@ import {
   submitTurn,
 } from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
+import type { AgentRunner } from "../src/lib/engine/ports";
+import type { DeveloperMaterial, QuestionRecord } from "../src/lib/types";
 import { createLocalExtractionPort } from "../src/lib/extraction";
 import { GET as artifactDownloadRoute } from "../src/app/api/artifacts/[id]/download/route";
 import { getQuestionByKey, updateQuestion } from "../src/lib/repository";
 import { loadDeveloperMaterial } from "../src/lib/developer-material";
 import { evaluateConversationGoldenScript } from "../src/lib/conversation-validation";
 import type { ConversationAgentRunner } from "../src/lib/engine";
-import type { DeveloperMaterial, QuestionRecord } from "../src/lib/types";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { buildDocument, buildDocx, buildMarkdown, buildXlsx } from "../src/lib/tools/builders";
 import type { DocumentBlock } from "../src/lib/tools/builders";
 import { CREATE_DOCUMENT_TOOL, createDocumentToolkit } from "../src/lib/tools/create-document";
+import { openEndedStrategy } from "../src/lib/engine/strategies/open-ended";
 import type { ObjectStorage } from "../src/lib/storage/types";
 import { createObjectStorage } from "../src/lib/storage";
 import { suite, assert, equal, database, withEnvAsync, startStubProvider } from "../tests/harness/index";
@@ -343,6 +345,173 @@ async function testFilesOutValidationReplay(organizationId: number): Promise<voi
   assert(!missingTool.passed && (missingTool.error ?? "").includes("web_search"), "a required Tool the replay never called fails with its name");
 }
 
+/**
+ * Files in the deliverable (#324): the authored formats bound the Tool, and a
+ * Single prompt's created file text is part of the deliverable the judge reads.
+ */
+async function testSinglePromptCreatedFiles(): Promise<void> {
+  console.log("Files in the deliverable: authored formats bound the Tool (#324)");
+  const storage = memoryStorage();
+  const bound = createDocumentToolkit({
+    organizationId: 1,
+    questionId: 1,
+    sessionId: 1,
+    storage,
+    allowedFormats: ["csv"],
+  });
+  const formatSchema = (bound.tool.parameters as { properties?: { format?: { enum?: string[] } } })
+    ?.properties?.format;
+  equal(formatSchema?.enum, ["csv"], "the Tool schema offers only the authored formats");
+  const oversized = createDocumentToolkit({
+    organizationId: 1,
+    questionId: 1,
+    sessionId: 1,
+    storage,
+    allowedFormats: ["csv"],
+    maxBytes: 8,
+  });
+  let oversizedThrew = false;
+  try {
+    await oversized.execute({
+      id: "big-1",
+      name: CREATE_DOCUMENT_TOOL.name,
+      arguments: JSON.stringify({ format: "csv", filename: "big", rows: [["a", "b"], ["one", "two"]] }),
+    });
+  } catch (error) {
+    oversizedThrew = String((error as Error).message).includes("allows files up to");
+  }
+  assert(oversizedThrew, "a created file larger than the Question's max file bytes is refused (#324)");
+  let disallowedThrew = false;
+  try {
+    await bound.execute({
+      id: "wrong-1",
+      name: CREATE_DOCUMENT_TOOL.name,
+      arguments: JSON.stringify(DOCX_ARGS),
+    });
+  } catch (error) {
+    disallowedThrew = String((error as Error).message).includes("allows only");
+  }
+  assert(disallowedThrew, "a format outside the authored subset is refused by the runtime (#324)");
+
+  console.log("Files in the deliverable: a created file reaches the Single prompt judge (#324)");
+  // The strategy is a pure seam: fabricate the finished Turn and its generated
+  // Artifact, then read the judge request it would enqueue.
+  const question = {
+    id: 1,
+    key: "vendor-audit",
+    title: "Vendor audit",
+    type: "open_ended",
+    statement: "Audit the vendor invoice.",
+    materials: [],
+    materialAssets: [],
+    desiredAnswer: "",
+    timeLimitSeconds: 600,
+    nRuns: 1,
+    dimensionWeights: { output: 50, prompt: 35, token_efficiency: 15 },
+    capabilities: {
+      filesIn: false,
+      imagesIn: false,
+      filesOut: false,
+      skills: [],
+      branching: true,
+    },
+    fields: [
+      {
+        key: "discrepancies",
+        label: "Discrepancies",
+        description: "Count the discrepancies.",
+        kind: "count_at_least",
+        target: 2,
+        weight: 1,
+        dimension: "output",
+        sortOrder: 0,
+      },
+    ],
+    options: [],
+    rationale: "",
+    archived: false,
+    configurationVersion: 1,
+    configuration: {
+      harness: {
+        version: 1,
+        systemPrompt: null,
+        templateVariables: [],
+        model: { id: "deepseek-flash", temperature: 0 },
+        skills: [],
+        limits: {
+          maxSessionTokens: 10_000,
+          maxFileBytes: 1024,
+          maxSteps: 4,
+          maxOutputChars: 1000,
+          maxTurnInputChars: 1000,
+          maxSubmissionChars: 1000,
+          maxFilesPerSubmission: 1,
+          maxFilesPerTurn: 1,
+        },
+      },
+      agent: { name: "Agent", description: "" },
+      guardrails: {
+        modelId: null,
+        promptInjection: { enabled: false, threshold: 0.7 },
+        taskRelevance: { enabled: false, action: "block", threshold: 0.7, taskScope: null },
+      },
+      egress: { enabled: false, scope: "", threshold: 0.7, modelId: null },
+      materials: [],
+      testCases: [],
+      referenceConversation: null,
+      fileCreation: { enabled: true, formats: ["csv"] },
+    },
+  } as unknown as QuestionRecord;
+  const material = {
+    questionKey: question.key,
+    harness: question.configuration!.harness,
+    manifest: { testCases: [{ id: "case-1", label: "Case", input: "Invoice text.", goldenAnswer: "" }] },
+    liveTestCaseId: "case-1",
+  } as unknown as DeveloperMaterial;
+  const turn = {
+    id: 7,
+    examineeInput: "Audit the vendor invoice and report every discrepancy you find.",
+    agentOutput: "Created the audit workbook.",
+    runsJson: JSON.stringify([
+      { run: 0, agentOutput: "Created the audit workbook.", tokens: { input: 5, output: 5, total: 10 }, agentDurationMs: 1, model: "deepseek-flash" },
+    ]),
+    toolsJson: null,
+    inputsJson: null,
+  } as unknown as import("../src/lib/engine/types").TurnSnapshot;
+  const outcome = await openEndedStrategy.finalize({
+    question,
+    material,
+    session: {} as never,
+    turns: [turn],
+    activePath: [turn],
+    artifacts: [
+      {
+        id: 1,
+        kind: "generated",
+        turnId: 7,
+        filename: "vendor-audit.csv",
+        mimeType: "text/csv",
+        sizeBytes: 32,
+        scanStatus: "clean",
+        extractedCharacterCount: 24,
+        extractedText: "discrepancy,amount\nmissing proration,1250",
+        downloadUrl: null,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    now: new Date().toISOString(),
+  });
+  assert(outcome.kind === "deferred", "a Single prompt finish enqueues a judge request");
+  if (outcome.kind === "deferred") {
+    const request = outcome.request as { agentOutputs: { agentOutput: string }[] };
+    assert(
+      request.agentOutputs[0]?.agentOutput.includes("--- File: vendor-audit.csv (text/csv) ---") &&
+        request.agentOutputs[0]?.agentOutput.includes("missing proration"),
+      "the judge receives the created file's extracted text inside the deliverable",
+    );
+  }
+}
+
 async function main(): Promise<void> {
   console.log("Files Out: document builders and Tool loop (ticket #33)\n");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
@@ -569,6 +738,7 @@ async function main(): Promise<void> {
       "the Tool is absent when the selected Model's declared capabilities lack tools",
     );
 
+    await testSinglePromptCreatedFiles();
     await testFilesOutValidationReplay(organizationId);
 
     await closeQueueClient().catch(() => undefined);

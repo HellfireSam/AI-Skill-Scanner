@@ -10,7 +10,7 @@
 
 import { zipSync, strToU8, type Zippable } from "fflate";
 
-export type DocumentFormat = "docx" | "xlsx" | "csv" | "markdown";
+export type DocumentFormat = "docx" | "xlsx" | "csv" | "markdown" | "txt";
 
 export interface DocumentBlock {
   type: "heading" | "paragraph" | "table";
@@ -51,6 +51,11 @@ export const DOCUMENT_FORMATS: Record<DocumentFormat, { label: string; mimeType:
     extension: "xlsx",
   },
   csv: { label: "CSV", mimeType: "text/csv", extension: "csv" },
+  txt: {
+    label: "Text file",
+    mimeType: "text/plain",
+    extension: "txt",
+  },
   markdown: { label: "Markdown", mimeType: "text/markdown", extension: "md" },
 };
 
@@ -270,6 +275,21 @@ export function buildDocument(input: {
     const rows = input.rows ?? [];
     if (rows.length === 0) throw new Error("CSV output needs at least one row in `rows`.");
     return { format: input.format, filename, mimeType: definition.mimeType, bytes: buildCsv(rows) };
+  }
+  if (input.format === "txt") {
+    const parts: string[] = [];
+    if (input.title !== undefined) parts.push(input.title, "");
+    for (const block of input.blocks ?? []) {
+      if (block.type === "heading" || block.type === "paragraph") {
+        if (block.text !== undefined) parts.push(block.text);
+      } else if (block.type === "table") {
+        if (block.headers) parts.push(block.headers.join("\t"));
+        for (const row of block.rows ?? []) parts.push(row.join("\t"));
+      }
+      parts.push("");
+    }
+    const body = parts.join("\n").trimEnd() + "\n";
+    return { format: "txt", filename, mimeType: definition.mimeType, bytes: strToU8(body) };
   }
   if (input.format === "xlsx") {
     const sheets = input.sheets ?? [];

@@ -12,11 +12,13 @@
  */
 
 import { limitsFormState } from "@/lib/question-config";
+import { DEFAULT_FILE_CREATION } from "@/lib/types";
 import { normaliseSourceRef } from "@/lib/rubric-display";
 import type {
   AttemptAggregation,
   ConfigurationTestCase,
   DimensionWeights,
+  FileCreationPolicy,
   HarnessLimits,
   MaterialItem,
   QuestionCapabilities,
@@ -60,6 +62,8 @@ export interface ImportedAgentConfiguration {
   materials: MaterialItem[];
   testCases: ConfigurationTestCase[];
   referenceTurns: { input: string }[];
+  /** Files in the deliverable capability (#324). */
+  fileCreation: FileCreationPolicy;
 }
 
 /** Every editor value one imported configuration snapshot seeds. */
@@ -130,6 +134,7 @@ export function importedConfigurationValues(
             referenceTurns: (configuration.referenceConversation?.turns ?? []).map((turn) => ({
               input: turn.input,
             })),
+            fileCreation: configuration.fileCreation ?? { ...DEFAULT_FILE_CREATION },
           },
   };
 }

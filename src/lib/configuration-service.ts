@@ -48,7 +48,7 @@ import {
 } from "./screening";
 import { deriveTaskScope } from "./question-configuration";
 import type { SkillSummary } from "./skills/types";
-import { DEFAULT_EGRESS_POLICY, guardrailsEnabled, isWeightedQuestionType } from "./types";
+import { DEFAULT_EGRESS_POLICY, DEFAULT_FILE_CREATION, guardrailsEnabled, isWeightedQuestionType } from "./types";
 import type {
   ConfigurationReferenceConversation,
   DeveloperMaterial,
@@ -208,6 +208,7 @@ export function configurationFromDeveloperMaterial(
     // The egress relevance policy is opt-in (#54); a migrated Question starts off.
     egress: { ...DEFAULT_EGRESS_POLICY },
     materials: type === "conversation" ? conversationMaterials(question.materials, material, materialAssetIds) : [],
+    fileCreation: { ...DEFAULT_FILE_CREATION },
     testCases:
       type === "open_ended"
         ? material.manifest.testCases.map((testCase, index) => ({

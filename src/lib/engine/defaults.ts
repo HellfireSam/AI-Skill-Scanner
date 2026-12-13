@@ -26,6 +26,9 @@ export const defaultAgentRunner: AgentRunner = (args) => {
     templateVariables,
     sessionTokenLimit: args.sessionTokenLimit,
     sessionTokensUsed: args.sessionTokensUsed,
+    ...(args.tools && args.tools.length > 0 ? { tools: args.tools } : {}),
+    ...(args.executeTool ? { executeTool: args.executeTool } : {}),
+    ...(args.maxSteps !== undefined ? { maxSteps: args.maxSteps } : {}),
   });
 };
 

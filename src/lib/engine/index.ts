@@ -35,6 +35,8 @@ import { findCatalogModel, resolveProviderCatalog } from "../provider/catalog";
 import { getObjectStorage } from "../storage";
 import { extractionProvenance } from "../question-assets";
 import { createDocumentToolkit } from "../tools/create-document";
+import type { DocumentFormat } from "../tools/builders";
+import { isWeightedQuestionType, type FileCreationFormat } from "../types";
 import type { DocumentToolkit } from "../tools/create-document";
 import type { ObjectStorage } from "../storage/types";
 import type { MaterialView } from "../types";
@@ -357,6 +359,14 @@ function materialFor(question: QuestionRecord): DeveloperMaterial | null {
  * Harness Profile's `maxSteps` bounds the adapter's existing Tool loop, and the
  * toolkit stages generated documents for the Turn transaction to record.
  */
+/** The authoring format ids map onto the deterministic document builders (#324). */
+const FILE_CREATION_TO_DOCUMENT: Record<FileCreationFormat, DocumentFormat> = {
+  csv: "csv",
+  txt: "txt",
+  md: "markdown",
+  xlsx: "xlsx",
+};
+
 function filesOutTools(
   organizationId: number,
   question: QuestionRecord,
@@ -365,7 +375,13 @@ function filesOutTools(
   storage: ReturnType<typeof getObjectStorage>,
   extraction: ExtractionPort,
 ): DocumentToolkit | null {
-  if (!material || question.type !== "conversation" || !question.capabilities.filesOut) return null;
+  const fileCreation = question.configuration?.fileCreation;
+  const newCapability = fileCreation?.enabled === true && isWeightedQuestionType(question.type);
+  // The shipped Files Out Capability still drives Conversation generation; the
+  // new "Files in the deliverable" capability (#324) can bound the same Tool to
+  // the authored formats on either weighted type.
+  const legacyFilesOut = question.type === "conversation" && question.capabilities.filesOut;
+  if (!material || (!newCapability && !legacyFilesOut)) return null;
   const model = findCatalogModel(resolveProviderCatalog(), material.harness.model.id);
   if (!model?.capabilities.tools) return null;
   return createDocumentToolkit({
@@ -374,6 +390,15 @@ function filesOutTools(
     sessionId,
     storage,
     extraction,
+    ...(newCapability
+      ? {
+          allowedFormats: (fileCreation?.formats ?? []).map(
+            (format) => FILE_CREATION_TO_DOCUMENT[format],
+          ),
+          maxBytes: material.harness.limits.maxFileBytes,
+          maxDocumentsPerTurn: material.harness.limits.maxFilesPerTurn,
+        }
+      : {}),
   });
 }
 
@@ -912,6 +937,7 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
       sizeBytes: artifact.sizeBytes,
       scanStatus: artifact.scanStatus as SessionArtifactState["scanStatus"],
       extractedCharacterCount: artifact.extractedText === null ? null : artifact.extractedText.length,
+      extractedText: artifact.extractedText,
       // The URL is signed per read and never stored in a row. A missing signing
       // secret degrades to no link rather than failing a Session read.
       downloadUrl: artifact.scanStatus === "clean" ? safeArtifactDownloadUrl(artifact.id, artifact.organizationId) : null,
@@ -2308,12 +2334,29 @@ async function finalizeSession(
     }
 
     const activePath = activePathTurns(turns);
+    // The Artifacts generated so far, so a Single prompt deliverable can include
+    // the files the agent created (#324).
+    const finalizeArtifactRows = await listArtifacts(tx, organizationId, sessionId);
+    const finalizeArtifacts: SessionArtifactState[] = finalizeArtifactRows.map((artifact) => ({
+      id: artifact.id,
+      kind: artifact.kind as SessionArtifactState["kind"],
+      turnId: artifact.turnId,
+      filename: artifact.filename,
+      mimeType: artifact.mimeType,
+      sizeBytes: artifact.sizeBytes,
+      scanStatus: artifact.scanStatus as SessionArtifactState["scanStatus"],
+      extractedCharacterCount: artifact.extractedText === null ? null : artifact.extractedText.length,
+      extractedText: artifact.extractedText,
+      downloadUrl: null,
+      createdAt: toIso(artifact.createdAt) as string,
+    }));
     const outcome: StrategyOutcome = await strategy.finalize({
       question,
       material,
       session,
       turns,
       activePath,
+      artifacts: finalizeArtifacts,
       now,
     });
     const status: SessionStatus = terminal;
