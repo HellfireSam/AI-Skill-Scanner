@@ -47,7 +47,7 @@ test("rubric read/edit model: locked five, guidance save, Ready gate and Token E
     await page.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
     await openRubricFields(page);
     const scoring = page.locator("#rubric");
-    await scoring.getByRole("tab", { name: /^Conversation \(5\)$/ }).click();
+    await scoring.getByRole("tab", { name: /^Prompting \(5\)$/ }).click();
 
     for (const label of [
       "Prompt Clarity",
@@ -112,7 +112,7 @@ test("rubric read/edit model: locked five, guidance save, Ready gate and Token E
     await page.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
     await openRubricFields(page);
     const reread = page.locator("#rubric");
-    await reread.getByRole("tab", { name: /^Conversation \(5\)$/ }).click();
+    await reread.getByRole("tab", { name: /^Prompting \(5\)$/ }).click();
     await expect(reread.getByText("Question-specific guidance", { exact: true }).first()).toBeVisible();
     await expect(reread.getByText(guidanceText, { exact: false })).toBeVisible();
     // Saving guidance is an instrument change: the fixed rubric's wording did not

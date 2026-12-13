@@ -29,14 +29,6 @@ export interface EditableOption {
   isCorrect: boolean;
 }
 
-export interface WeightsSectionProps {
-  type: QuestionType;
-  applicable: Dimension[];
-  weights: DimensionWeights;
-  setWeights: Dispatch<SetStateAction<DimensionWeights>>;
-  onResetWeights: () => void;
-}
-
 /** The Assessment-criteria identifier assist one Conversation field receives (#216). */
 export interface CriteriaTemplateAssist {
   chips: string[];
@@ -77,4 +69,4 @@ export interface AnswerOptionsSectionProps {
   setRationale: (value: string) => void;
 }
 
-export interface ScoringTabProps extends WeightsSectionProps, RubricSectionProps, AnswerOptionsSectionProps {}
+export interface ScoringTabProps extends RubricSectionProps, AnswerOptionsSectionProps {}

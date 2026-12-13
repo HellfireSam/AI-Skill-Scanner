@@ -1597,7 +1597,7 @@ async function testConversationScoringMath(): Promise<void> {
   });
   equal(result.type, "conversation", "the stored result is a Conversation result");
   const promptDimension = result.dimensions.find((dimension) => dimension.dimension === "prompt");
-  equal(promptDimension?.label, "Conversation", "the judged prompt dimension is labelled Conversation");
+  equal(promptDimension?.label, "Prompting", "the judged prompt dimension is labelled Prompting");
   equal(promptDimension?.score, 100, "a not-elicited field is excluded, not scored zero");
   equal(
     result.dimensions.find((dimension) => dimension.dimension === "output")?.label,

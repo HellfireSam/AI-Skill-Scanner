@@ -78,7 +78,6 @@ export function configSectionsFor(type: QuestionType): ConfigSectionDefinition[]
   if (type !== "multiple_choice") {
     question.push({ id: "guardrails", label: "Guardrails", group: "question" });
   }
-  question.push({ id: "attempt-policy", label: "Attempt policy", group: "question" });
 
   if (type === "multiple_choice") {
     return [...question, { id: "answer-options", label: "Answer options", group: "scoring" }];
@@ -86,7 +85,6 @@ export function configSectionsFor(type: QuestionType): ConfigSectionDefinition[]
 
   return [
     ...question,
-    { id: "scoring-dimensions", label: "Scoring dimensions", group: "scoring" },
     { id: "rubric-fields", label: "Rubric fields", group: "scoring" },
     { id: "agent-configuration", label: "Agent configuration", group: "agent" },
     { id: "limits", label: "Limits", group: "agent" },

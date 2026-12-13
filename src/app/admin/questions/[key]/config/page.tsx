@@ -32,10 +32,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const { organizationId } = await requireAdminIdentity();
   const workbench = await buildConfigurationWorkbench(organizationId, key);
   if (!workbench) notFound();
-  const [functions, attempts] = await Promise.all([
-    listFunctions(organizationId),
-    countAttempts(organizationId, workbench.question.id),
-  ]);
+  const attempts = await countAttempts(organizationId, workbench.question.id);
   const { question, readiness, validation, latestRun } = workbench;
   const structuralOk = question.type === "multiple_choice" ? false : readiness.hasMaterial;
   const structuralReason = structuralOk ? "" : readiness.reason;
@@ -116,7 +113,6 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
       <ConfigEditor
         key={workbenchRevision}
         workbench={workbench}
-        functions={functions.map((fn) => ({ id: fn.id, slug: fn.slug, name: fn.name }))}
         approvedModels={approvedAgentModels()}
         attempts={attempts}
       >

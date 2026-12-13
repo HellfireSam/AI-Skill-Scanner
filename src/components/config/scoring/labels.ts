@@ -1,15 +1,12 @@
 import type { FieldDimension, QuestionType } from "@/lib/types";
 
 /**
- * The judged Dimension's reader-facing name. On a Conversation Question the
- * `output` dimension scores the **confirmed final response** (the composed
- * Submission) as Deliverable and `prompt` scores the examinee's Active-Path Turns
- * (Conversation) — CONTEXT.md's domain vocabulary, also carried by
- * CONVERSATION_DIMENSION_LABELS for the result surfaces.
+ * The judged Dimension's reader-facing name (#325): **Deliverable** (the confirmed
+ * final response / Submission) and **Prompting** (the examinee's input) for both
+ * weighted Question types, matching DIMENSION_LABELS and the result surfaces.
  */
 export function fieldDimensionLabel(type: QuestionType, dimension: FieldDimension): string {
-  if (type === "conversation") return dimension === "output" ? "Deliverable" : "Conversation";
-  return dimension === "output" ? "Output" : "Prompt";
+  return dimension === "output" ? "Deliverable" : "Prompting";
 }
 
 /**

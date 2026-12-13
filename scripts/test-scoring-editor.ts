@@ -425,9 +425,9 @@ equal(
 
 console.log("rubric group tabs carry their live field counts (#210)");
 equal(rubricGroupLabel("conversation", "output", 5), "Deliverable (5)", "a Conversation's Deliverable tab shows its count in parentheses");
-equal(rubricGroupLabel("conversation", "prompt", 8), "Conversation (8)", "a Conversation's Conversation tab shows its count in parentheses");
-equal(rubricGroupLabel("open_ended", "output", 3), "Output (3)", "an Open-Ended Prompt's Output tab shows its count in parentheses");
-equal(rubricGroupLabel("open_ended", "prompt", 6), "Prompt (6)", "an Open-Ended Prompt's Prompt tab shows its count in parentheses");
+equal(rubricGroupLabel("conversation", "prompt", 8), "Prompting (8)", "a Conversation's Prompting tab shows its count in parentheses");
+equal(rubricGroupLabel("open_ended", "output", 3), "Deliverable (3)", "an Open-Ended Prompt's Deliverable tab shows its count in parentheses");
+equal(rubricGroupLabel("open_ended", "prompt", 6), "Prompting (6)", "an Open-Ended Prompt's Prompting tab shows its count in parentheses");
 
 // ---------------------------------------------------------------------------
 console.log("Limits form state keeps keys the form does not render (#142)");
@@ -733,8 +733,6 @@ equal(
     "question-design",
     "capabilities",
     "guardrails",
-    "attempt-policy",
-    "scoring-dimensions",
     "rubric-fields",
     "agent-configuration",
     "limits",
@@ -747,8 +745,6 @@ equal(
   [
     "question-design",
     "guardrails",
-    "attempt-policy",
-    "scoring-dimensions",
     "rubric-fields",
     "agent-configuration",
     "limits",
@@ -758,7 +754,7 @@ equal(
 );
 equal(
   configSectionsFor("multiple_choice").map((section) => section.id),
-  ["question-design", "attempt-policy", "answer-options"],
+  ["question-design", "answer-options"],
   "Multiple Choice has no Agent or Reference surface",
 );
 equal(
@@ -767,8 +763,6 @@ equal(
     "Question design",
     "Capabilities",
     "Guardrails",
-    "Attempt policy",
-    "Scoring dimensions",
     "Rubric fields",
     "Agent configuration",
     "Limits",

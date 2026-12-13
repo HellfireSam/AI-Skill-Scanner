@@ -285,16 +285,16 @@ _Avoid_: scorer, evaluator, pipeline
 ### Scoring
 
 **Scoring Dimension**:
-One of the three axes a Question is scored on: Output Scoring, Prompt Scoring and Token Efficiency (ADR-0041). Which dimensions apply depends on the Question Type: Multiple Choice Selection scores Output Scoring only, Single prompt scores all three, and Conversation scores the confirmed final response and its generated files under Deliverable (`output`), the Active-Path Turn inputs under Conversation (`prompt`) and Token Efficiency (ADR-0036, ADR-0041, ADR-0045).
+One of the three axes an Assessment scores a Question on: **Deliverable**, **Prompting** and **Token Efficiency** (ADR-0041, renamed by #325). Which dimensions apply depends on the Question Type: Multiple Choice Selection scores its answer key only, Single prompt and Conversation score the confirmed response under Deliverable (`output`), the examinee's input under Prompting (`prompt`) and Token Efficiency (ADR-0036, ADR-0041, ADR-0045). The Assessment owns the whole-percentage weights; the Question does not author them.
 _Avoid_: scoring axis
 
-**Output Scoring**:
-Scoring of the output produced in a run: the Agent Under Test's output for a Single prompt, the examinee's selection for a Multiple Choice Selection, or the examinee's confirmed final response for a Conversation (the last Agent reply on the Active Path plus the files the Agent generated there).
-_Avoid_: result scoring
+**Deliverable**:
+The `output` Scoring Dimension: the output produced in a run — the Agent Under Test's output for a Single prompt, the answer-key score for a Multiple Choice Selection, or the examinee's confirmed final response for a Conversation (the last Agent reply on the Active Path plus the files the Agent generated there). Displayed as **Deliverable** on every weighted surface.
+_Avoid_: result scoring, output score
 
-**Prompt Scoring**:
-Scoring of the examinee's prompt itself, independent of any agent output. Currently the presence of key prompt elements, scored 0 or 1 each. For a Conversation Question it is the examinee's Turn inputs across the Active Path, judged against process Rubric Fields (ADR-0036) and displayed as **Conversation**.
-_Avoid_: prompt quality
+**Prompting**:
+The `prompt` Scoring Dimension: scoring of the examinee's own input, independent of the agent output — for a Single prompt the authored prompt, and for a Conversation the Turn inputs across the Active Path judged against the process Rubric Fields (ADR-0036). Displayed as **Prompting** on every weighted surface since #325.
+_Avoid_: prompt quality, prompt score, Conversation dimension
 
 **Token Efficiency**:
 Scoring of the number of tokens consumed when executing the prompt, against the **Target token usage** — the admin-authored target the Harness Profile resolves from its recorded goal, then its Session token limit, then the safe default (ADR-0044). Full marks at or under the target; above it the score falls proportionally (`goal / actual × 100`) with no threshold and no floor (the stored basis wording keeps "goal", which the parity oracle and seeded scores freeze). The Session token limit stays the hard cap the examinee sees and is refused at; the target never blocks, warns or truncates anything.
@@ -387,7 +387,7 @@ The Admin View surface for Employee accounts: creating an Invite, assigning a Fu
 _Avoid_: people (retired label), employees tab, user management, HR directory
 
 **Config View**:
-The tabbed admin workbench for one Question: **Question, Scoring, Agent** and, on a Conversation, **Reference conversation** (a Single prompt's fourth tab reads **Reference Prompt** because it stores Test cases and Reference Answers, not a conversation), with the current Validation status in the fixed aside. **Scoring** serves every Question Type: it holds the three dimension definition boxes and the weight ruler, and for Single prompt and Conversation the rubric fields under the **Deliverable / Conversation / Token Efficiency** groups. The five locked Conversation rubrics render as labelled blocks — a small-caps **Criteria** label over the platform-owned wording and a separate **Question-specific guidance** block under a rule (#320); only the guidance is authored. Authored **Deliverable** fields show Title, assessment criteria, Scoring rule, Target Value and Weight, open their editor in place and can be reordered by dragging. **Browse defaults** is retired from the view (ADR-0052's global 4D library is superseded by ADR-0057); the constant documented template is the default, and the Question's own stored fields are its authored revision, which the Admin edits there. **Token Efficiency** authors the **Target token usage**; the Agent tab's Limits section no longer does.
+The tabbed admin workbench for one Question: **Question, Scoring, Agent** and, on a Conversation, **Reference conversation** (a Single prompt's fourth tab reads **Reference Prompt** because it stores Test cases and Reference Answers, not a conversation), with the current Validation status in the fixed aside. It authors no dimension weights, Attempt policy or Function (#325): those are Assessment-owned (ADR-0059), and a stored legacy value stays readable for historical records. **Scoring** serves every Question Type: for Single prompt and Conversation it holds the rubric fields under the **Deliverable / Prompting / Token Efficiency** groups. The five locked Conversation rubrics render as labelled blocks — a small-caps **Criteria** label over the platform-owned wording and a separate **Question-specific guidance** block under a rule (#320); only the guidance is authored. Authored **Deliverable** fields show Title, assessment criteria, Scoring rule, Target Value and Weight, open their editor in place and can be reordered by dragging. **Browse defaults** is retired from the view (ADR-0052's global 4D library is superseded by ADR-0057); the constant documented template is the default, and the Question's own stored fields are its authored revision, which the Admin edits there. **Token Efficiency** authors the **Target token usage**; the Agent tab's Limits section no longer does. An inline note states that the Deliverable / Prompting weights and the Attempt policy are set on the Assessment.
 _Avoid_: edit screen
 
 **Configuration Register**:

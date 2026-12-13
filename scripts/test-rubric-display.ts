@@ -24,7 +24,6 @@ import {
 import { scoringRuleHint } from "../src/lib/scoring-rules";
 import { peerTrackFor } from "../src/lib/peer-comparison";
 import { RubricFieldEditor } from "../src/components/config/RubricFieldEditor";
-import { WeightsSection } from "../src/components/config/scoring/WeightsSection";
 import { RubricSection } from "../src/components/config/scoring/RubricSection";
 import {
   ReportFieldBreakdown,
@@ -326,12 +325,12 @@ equal(
 // ---------------------------------------------------------------------------
 console.log("The report's breakdown titles");
 equal(reportBreakdownTitle("conversation", "output"), "Breakdown of Deliverable score", "a conversation's output dimension is the Deliverable");
-equal(reportBreakdownTitle("conversation", "prompt"), "Breakdown of Conversation score", "a conversation's prompt dimension is the Conversation");
+equal(reportBreakdownTitle("conversation", "prompt"), "Breakdown of Prompting score", "both weighted types share the Prompting dimension name");
 equal(reportBreakdownTitle("open_ended", "output"), "Breakdown of Deliverable score", "an open-ended output dimension is the Deliverable");
-equal(reportBreakdownTitle("open_ended", "prompt"), "Breakdown of Prompt score", "an open-ended prompt dimension keeps the Prompt name");
+equal(reportBreakdownTitle("open_ended", "prompt"), "Breakdown of Prompting score", "both weighted types share the Prompting dimension name");
 equal(reportDimensionName("conversation", "output"), "Deliverable", "the conversation output dimension reads as Deliverable");
-equal(reportDimensionName("conversation", "prompt"), "Conversation", "the conversation prompt dimension reads as Conversation");
-equal(reportDimensionName("open_ended", "prompt"), "Prompt", "the open-ended prompt dimension reads as Prompt");
+equal(reportDimensionName("conversation", "prompt"), "Prompting", "the conversation prompt dimension reads as Prompting");
+equal(reportDimensionName("open_ended", "prompt"), "Prompting", "the open-ended prompt dimension reads as Prompting");
 equal(REPORT_BREAKDOWN_SUBTITLE, "Each rubric field scores the final output submitted by the employee", "both breakdowns share the approved subtitle");
 
 // ---------------------------------------------------------------------------
@@ -741,28 +740,4 @@ assert(!replayText.includes("No action needed"), "no full-marks line is rendered
 assert(!replayText.includes("Related course"), "no Related course line is rendered in the replay log");
 assert(!replayText.includes("Peer comparison"), "no peer comparison is rendered in the replay log");
 
-// ---------------------------------------------------------------------------
-console.log("the weight ruler is inert until the split totals 100 (#221)");
-const unbalancedRuler = renderedHtml(
-  createElement(WeightsSection, {
-    type: "conversation",
-    applicable: ["output", "prompt", "token_efficiency"],
-    weights: { output: 46, prompt: 45, token_efficiency: 10 },
-    setWeights: () => undefined,
-    onResetWeights: () => undefined,
-  }),
-);
-assert(unbalancedRuler.includes("Weights total 101%"), "an unfunded split names its total");
-assert(unbalancedRuler.includes("weight-ruler is-unbalanced"), "an unfunded split greys the ruler");
-assert(!unbalancedRuler.includes('role="slider"'), "an unfunded split leaves no interactive drag boundary");
-const fundedRuler = renderedHtml(
-  createElement(WeightsSection, {
-    type: "conversation",
-    applicable: ["output", "prompt", "token_efficiency"],
-    weights: { output: 45, prompt: 45, token_efficiency: 10 },
-    setWeights: () => undefined,
-    onResetWeights: () => undefined,
-  }),
-);
-assert(fundedRuler.includes('role="slider"'), "a funded split restores the interactive drag boundaries");
 });

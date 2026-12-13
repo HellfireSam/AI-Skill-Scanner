@@ -373,8 +373,8 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
 export const DIMENSIONS: Dimension[] = ["output", "prompt", "token_efficiency"];
 
 export const DIMENSION_LABELS: Record<Dimension, string> = {
-  output: "Output Scoring",
-  prompt: "Prompt Scoring",
+  output: "Deliverable",
+  prompt: "Prompting",
   token_efficiency: "Token Efficiency",
 };
 
@@ -386,13 +386,13 @@ export const DIMENSION_LABELS: Record<Dimension, string> = {
  */
 export const CONVERSATION_DIMENSION_LABELS: Record<Dimension, string> = {
   output: "Deliverable",
-  prompt: "Conversation",
+  prompt: "Prompting",
   token_efficiency: "Token Efficiency",
 };
 
 export const DIMENSION_SHORT: Record<Dimension, string> = {
-  output: "Output",
-  prompt: "Prompt",
+  output: "Deliverable",
+  prompt: "Prompting",
   token_efficiency: "Tokens",
 };
 

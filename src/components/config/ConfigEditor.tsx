@@ -74,7 +74,6 @@ export function useConfigSave(): ConfigSave {
 
 interface Props {
   workbench: ConfigurationWorkbench;
-  functions: { id: number; slug: string; name: string }[];
   /** Deployment allowlist; the Agent section may only choose from these models. */
   approvedModels: string[];
   /** Recorded Attempt count, so the archive / delete dialog can warn. */
@@ -88,7 +87,7 @@ interface SectionRequest {
   plateId?: string;
 }
 
-export function ConfigEditor({ workbench, functions, approvedModels, attempts, children }: Props) {
+export function ConfigEditor({ workbench, approvedModels, attempts, children }: Props) {
   const question = workbench.question;
   const sections = configSectionsFor(question.type);
   const draft = useConfigurationDraft({ workbench, approvedModels });
@@ -138,10 +137,10 @@ export function ConfigEditor({ workbench, functions, approvedModels, attempts, c
   };
 
   const sectionContent = (() => {
-    if (activeSection === "question-design" || activeSection === "capabilities" || activeSection === "guardrails" || activeSection === "attempt-policy") {
-      return <QuestionSection draft={draft} functions={functions} section={activeSection} />;
+    if (activeSection === "question-design" || activeSection === "capabilities" || activeSection === "guardrails") {
+      return <QuestionSection draft={draft} section={activeSection} />;
     }
-    if (activeSection === "scoring-dimensions" || activeSection === "rubric-fields" || activeSection === "answer-options") {
+    if (activeSection === "rubric-fields" || activeSection === "answer-options") {
       return <ScoringSection draft={draft} section={activeSection} />;
     }
     if (activeSection === "agent-configuration" || activeSection === "limits") {

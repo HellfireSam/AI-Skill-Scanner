@@ -305,19 +305,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(guardrails.getByRole("button", { name: "Reset to the derived default" })).toHaveCount(0);
       await expect(guardrails.getByLabel("Classification model")).toHaveCount(0);
       await expect(admin.locator("#screening")).toHaveCount(0);
-      await admin.getByRole("tab", { name: "Attempt policy" }).click();
-      // #128: the Attempt Policy maximum is a typed non-negative number with an
-      // explicit Unlimited attempts option (no 1–5 preset list).
-      const attemptPolicy = admin.locator("#attempt-policy");
-      await expect(attemptPolicy.locator("#max-attempts")).toHaveAttribute("type", "number");
-      await expect(attemptPolicy.getByLabel("Unlimited attempts")).toBeVisible();
-      await expect(attemptPolicy.locator("#max-attempts")).toBeEnabled();
       await admin.getByRole("tab", { name: "Question design" }).click();
       // #138: the worked-example field is labelled for what the admin authors, and
       // the section-head stamps that repeated their own controls are gone.
       await expect(admin.getByLabel("Expected output")).toBeVisible();
       await expect(admin.getByText("Desired answer — worked example")).toHaveCount(0);
-      await expect(attemptPolicy.getByText(/max · /)).toHaveCount(0);
       // #138/#181: the Materials plate carries the simple heading and its item
       // count, the supporting-materials line, the two head actions and only the
       // two disclosure channels — download is always allowed and no longer a choice.
@@ -563,7 +555,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       }
       await expect(replayDialog.locator("tfoot").getByText("Total", { exact: true })).toBeVisible();
       await expect(replayDialog.getByRole("heading", { name: "Breakdown of Deliverable score" })).toBeVisible();
-      await expect(replayDialog.getByRole("heading", { name: "Breakdown of Conversation score" })).toBeVisible();
+      await expect(replayDialog.getByRole("heading", { name: "Breakdown of Prompting score" })).toBeVisible();
       await expect(replayDialog.getByText("Feedback", { exact: true })).toHaveCount(0);
       await expect(replayDialog.getByText(/Related course/)).toHaveCount(0);
       await expect(replayDialog.getByText(/peer comparison/i)).toHaveCount(0);
@@ -636,7 +628,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       }
       await expect(admin.locator("tfoot").getByText("Total", { exact: true })).toBeVisible();
       await expect(admin.getByRole("heading", { name: "Breakdown of Deliverable score" })).toBeVisible();
-      await expect(admin.getByRole("heading", { name: "Breakdown of Conversation score" })).toBeVisible();
+      await expect(admin.getByRole("heading", { name: "Breakdown of Prompting score" })).toBeVisible();
       await expect(admin.getByText("Overall peer comparison")).toBeVisible();
       await expect(admin.getByText("Prompt Clarity")).toBeVisible();
       // Retired report furniture must not come back.

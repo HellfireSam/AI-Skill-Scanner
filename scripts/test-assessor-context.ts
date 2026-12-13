@@ -404,7 +404,7 @@ function testScoringArithmetic(): void {
     });
 
   const full = score(5, 2_000, 2_000);
-  equal(full.dimensions.find((dimension) => dimension.dimension === "prompt")?.label, "Conversation", "the prompt dimension is labelled Conversation");
+  equal(full.dimensions.find((dimension) => dimension.dimension === "prompt")?.label, "Prompting", "the prompt dimension is labelled Prompting");
   equal(full.dimensions.find((dimension) => dimension.dimension === "output")?.label, "Deliverable", "the output dimension is labelled Deliverable");
   equal(full.weightedTotal, 100, "five fixed rubrics, a full Deliverable and the goal token usage score 100");
 

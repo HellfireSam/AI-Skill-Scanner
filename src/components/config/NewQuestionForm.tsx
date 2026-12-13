@@ -19,7 +19,6 @@ import {
 import { applicableDimensions } from "@/lib/scoring";
 import { normaliseFieldTarget } from "@/lib/rubric-display";
 import { DEFAULT_FIELD_KIND_BY_DIMENSION, defaultFieldTarget } from "@/lib/scoring-rules";
-import { WeightsSection } from "@/components/config/scoring/WeightsSection";
 import { RubricFieldEditor } from "@/components/config/RubricFieldEditor";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { CONFIG_COPY } from "@/components/config/config-copy";
@@ -334,16 +333,6 @@ export function NewQuestionForm({
           </div>
         </section>
 
-        {applicable.length > 0 ? (
-          <WeightsSection
-            type={type}
-            applicable={applicable}
-            weights={weights}
-            setWeights={setWeights}
-            onResetWeights={() => setWeights({ ...defaultWeightsFor(type) })}
-          />
-        ) : null}
-
         {type === "open_ended" ? (
           <section className="plate">
             <div className="plate-head">
@@ -484,55 +473,6 @@ export function NewQuestionForm({
             </div>
           </section>
         ) : null}
-
-        <section className="plate">
-          <div className="plate-head">
-            <SectionHeading title="Attempt policy" />
-          </div>
-          <div className="plate-body grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="new-max-attempts">
-                Maximum attempts
-              </label>
-              <input
-                id="new-max-attempts"
-                className="input"
-                type="number"
-                min={0}
-                step={1}
-                value={maxAttempts}
-                disabled={unlimitedAttempts}
-                onChange={(event) => setMaxAttempts(event.target.value)}
-              />
-              <label className="mt-2 flex items-center gap-2 text-[12px] text-graphite">
-                <input
-                  type="checkbox"
-                  className="checkbox"
-                  checked={unlimitedAttempts}
-                  onChange={(event) => setUnlimitedAttempts(event.target.checked)}
-                />
-                <span className="font-medium">Unlimited attempts</span>
-              </label>
-            </div>
-            <div>
-              <label className="label" htmlFor="new-attempt-aggregation">
-                Final Score resolves to
-              </label>
-              <select
-                id="new-attempt-aggregation"
-                className="select"
-                value={attemptAggregation}
-                onChange={(event) => setAttemptAggregation(event.target.value as AttemptAggregation)}
-              >
-                {ATTEMPT_AGGREGATIONS.map((value) => (
-                  <option key={value} value={value}>
-                    {ATTEMPT_AGGREGATION_LABELS[value]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </section>
 
       {error ? (
         <div className="note note-danger">

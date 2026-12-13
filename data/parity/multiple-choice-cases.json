@@ -45,7 +45,7 @@
         "dimensions": [
           {
             "dimension": "output",
-            "label": "Output Scoring",
+            "label": "Deliverable",
             "score": 100,
             "weight": 100,
             "applicable": true,
@@ -105,7 +105,7 @@
         "dimensions": [
           {
             "dimension": "output",
-            "label": "Output Scoring",
+            "label": "Deliverable",
             "score": 0,
             "weight": 100,
             "applicable": true,
@@ -166,7 +166,7 @@
         "dimensions": [
           {
             "dimension": "output",
-            "label": "Output Scoring",
+            "label": "Deliverable",
             "score": 0,
             "weight": 100,
             "applicable": true,
@@ -228,7 +228,7 @@
         "dimensions": [
           {
             "dimension": "output",
-            "label": "Output Scoring",
+            "label": "Deliverable",
             "score": 100,
             "weight": 100,
             "applicable": true,
@@ -290,7 +290,7 @@
         "dimensions": [
           {
             "dimension": "output",
-            "label": "Output Scoring",
+            "label": "Deliverable",
             "score": 50,
             "weight": 100,
             "applicable": true,
@@ -352,7 +352,7 @@
         "dimensions": [
           {
             "dimension": "output",
-            "label": "Output Scoring",
+            "label": "Deliverable",
             "score": 0,
             "weight": 100,
             "applicable": true,
@@ -417,7 +417,7 @@
         "dimensions": [
           {
             "dimension": "output",
-            "label": "Output Scoring",
+            "label": "Deliverable",
             "score": 0,
             "weight": 100,
             "applicable": true,
@@ -479,7 +479,7 @@
         "dimensions": [
           {
             "dimension": "output",
-            "label": "Output Scoring",
+            "label": "Deliverable",
             "score": 0,
             "weight": 100,
             "applicable": true,
@@ -538,7 +538,7 @@
         "dimensions": [
           {
             "dimension": "output",
-            "label": "Output Scoring",
+            "label": "Deliverable",
             "score": 100,
             "weight": 100,
             "applicable": true,
@@ -598,7 +598,7 @@
         "dimensions": [
           {
             "dimension": "output",
-            "label": "Output Scoring",
+            "label": "Deliverable",
             "score": 100,
             "weight": 100,
             "applicable": true,

@@ -1,23 +1,19 @@
 "use client";
 
 /**
- * The Question tab (#181): Question design, Materials, Capabilities, Guardrails
- * and Attempt policy.
+ * The Question tab (#181): Question design, Materials, Capabilities and
+ * Guardrails.
  *
  * The Type is fixed at creation, so the surface has no Question-type control and
- * no type-change warning. The Function select stays the only grouping control;
- * the section carries its approved subtitle and the two authoring hints sit under
- * their labels. Materials are their own plate with head actions, Capabilities
- * carry plain-language names and one-line descriptions, and Guardrails are always
- * enforced with the shared threshold hint and a required task-relevance statement.
+ * no type-change warning. Function membership, the dimension weights and the
+ * Attempt policy are Assessment-owned (#325): this surface authors none of them,
+ * and a stored legacy value stays readable for historical records. Materials are
+ * their own plate with head actions, Capabilities carry plain-language names and
+ * one-line descriptions, and Guardrails are always enforced with the shared
+ * threshold hint and a required task-relevance statement.
  */
 
-import {
-  ATTEMPT_AGGREGATIONS,
-  ATTEMPT_AGGREGATION_LABELS,
-  type AttemptAggregation,
-  isWeightedQuestionType,
-} from "@/lib/types";
+import { isWeightedQuestionType } from "@/lib/types";
 import { SectionHeading } from "@/components/ui";
 import { MaterialsEditor } from "@/components/config/MaterialsEditor";
 import { CONFIG_COPY } from "@/components/config/config-copy";
@@ -26,7 +22,6 @@ import type { ConfigurationDraft } from "@/components/config/useConfigurationDra
 
 interface Props {
   draft: ConfigurationDraft;
-  functions: { id: number; name: string }[];
   /** The section the workbench Index has open (T-R1-273 #318). */
   section: ConfigSectionId;
 }
@@ -35,7 +30,7 @@ interface Props {
  * The Question surfaces of the workbench. Each one renders alone: the shell owns
  * the Index and mounts exactly the open section (T-R1-273 #318).
  */
-export function QuestionSection({ draft, functions, section }: Props) {
+export function QuestionSection({ draft, section }: Props) {
   const { question } = draft;
   const type = question.type;
 
@@ -58,23 +53,6 @@ export function QuestionSection({ draft, functions, section }: Props) {
               value={draft.title}
               onChange={(event) => draft.setTitle(event.target.value)}
             />
-          </div>
-          <div>
-            <label className="label" htmlFor="function">
-              {CONFIG_COPY.questionDesign.functionLabel}
-            </label>
-            <select
-              id="function"
-              className="select"
-              value={draft.functionId}
-              onChange={(event) => draft.setFunctionId(Number(event.target.value))}
-            >
-              {functions.map((fn) => (
-                <option key={fn.id} value={fn.id}>
-                  {fn.name}
-                </option>
-              ))}
-            </select>
           </div>
           <div>
             <label className="label" htmlFor="time">
@@ -152,56 +130,6 @@ export function QuestionSection({ draft, functions, section }: Props) {
       {section === "capabilities" && type === "conversation" ? <CapabilitiesSection draft={draft} /> : null}
       {section === "guardrails" && type !== "multiple_choice" ? <GuardrailsSection draft={draft} /> : null}
 
-      {section === "attempt-policy" ? (
-      <section className="plate scroll-mt-20" id="attempt-policy">
-        <div className="plate-head">
-          <SectionHeading title={CONFIG_COPY.attemptPolicy.title} />
-        </div>
-        <div className="plate-body grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="label" htmlFor="max-attempts">
-              Maximum attempts
-            </label>
-            <input
-              id="max-attempts"
-              className="input"
-              type="number"
-              min={0}
-              step={1}
-              value={draft.maxAttempts}
-              disabled={draft.unlimitedAttempts}
-              onChange={(event) => draft.setMaxAttempts(event.target.value)}
-            />
-            <label className="mt-2 flex items-center gap-2 text-[12px] text-graphite">
-              <input
-                type="checkbox"
-                className="checkbox"
-                checked={draft.unlimitedAttempts}
-                onChange={(event) => draft.setUnlimitedAttempts(event.target.checked)}
-              />
-              <span className="font-medium">Unlimited attempts</span>
-            </label>
-          </div>
-          <div>
-            <label className="label" htmlFor="attempt-aggregation">
-              Final Score resolves to
-            </label>
-            <select
-              id="attempt-aggregation"
-              className="select"
-              value={draft.attemptAggregation}
-              onChange={(event) => draft.setAttemptAggregation(event.target.value as AttemptAggregation)}
-            >
-              {ATTEMPT_AGGREGATIONS.map((value) => (
-                <option key={value} value={value}>
-                  {ATTEMPT_AGGREGATION_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </section>
-      ) : null}
     </div>
   );
 }

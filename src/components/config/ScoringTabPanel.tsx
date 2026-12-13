@@ -4,22 +4,19 @@
  * The Scoring surfaces of the workbench (#181 split, #182 refresh; T-R1-273 #318).
  *
  * The shell owns the Index, so this component renders exactly one surface:
- * **Scoring dimensions** (the dimension ruler), **Rubric fields** (the rubric
- * groups, or the answer-key plate for Multiple Choice) or **Answer options**.
- * The Token Efficiency group reads the two authored token numbers through the
- * same draft seam the Agent tab uses, so the goal authored here is the number the
- * save path records.
+ * **Rubric fields** (the rubric groups, or the answer-key plate for Multiple
+ * Choice) or **Answer options**. The Token Efficiency group reads the two authored
+ * token numbers through the same draft seam the Agent tab uses, so the goal
+ * authored here is the number the save path records.
  *
- * Interim state (#325): the per-Question dimension weights are still authored
- * here until the Assessment owns them.
+ * The dimension weights and Attempt policy are Assessment-owned (#325, ADR-0059):
+ * this surface no longer authors them, and the stored legacy values stay readable
+ * for historical Attempts.
  */
 
-import { applicableDimensions } from "@/lib/scoring";
-import { defaultWeights } from "@/lib/question-config";
 import { criteriaTemplateFor } from "@/components/config/scoring/criteria-template";
 import { AnswerOptionsSection } from "@/components/config/scoring/AnswerOptionsSection";
 import { RubricSection } from "@/components/config/scoring/RubricSection";
-import { WeightsSection } from "@/components/config/scoring/WeightsSection";
 import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
 
@@ -31,7 +28,6 @@ interface Props {
 
 export function ScoringSection({ draft, section }: Props) {
   const type = draft.question.type;
-  const applicable = applicableDimensions(type);
   // A Conversation's Assessment criteria may reference the same Material-title
   // identifiers the system prompt offers (#216); other Question Types have no
   // Materials, so they get no chips and no reference warning.
@@ -42,21 +38,13 @@ export function ScoringSection({ draft, section }: Props) {
     draft.materialContext,
   );
 
-  if (section === "scoring-dimensions") {
-    return (
-      <WeightsSection
-        type={type}
-        applicable={applicable}
-        weights={draft.weights}
-        setWeights={draft.setWeights}
-        onResetWeights={() => draft.setWeights(defaultWeights(type))}
-      />
-    );
-  }
-
   if (section === "rubric-fields") {
     return (
-      <RubricSection
+      <>
+        <p className="hint mb-2.5" id="assessment-owned-scoring-hint">
+          Deliverable / Prompting weights and the Attempt policy are set on the Assessment.
+        </p>
+        <RubricSection
         type={type}
         fields={draft.fields}
         updateField={draft.updateField}
@@ -67,7 +55,8 @@ export function ScoringSection({ draft, section }: Props) {
         goalTokens={draft.resolvedGoalTokens}
         sessionTokenLimit={draft.limits.maxSessionTokens}
         onGoalChange={draft.onGoalEdited}
-      />
+        />
+      </>
     );
   }
 

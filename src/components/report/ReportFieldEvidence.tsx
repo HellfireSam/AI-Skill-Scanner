@@ -69,19 +69,17 @@ export interface ReportFieldAids {
 }
 
 /**
- * The short name one judged dimension reads as in the report. A Conversation's
- * dimensions are the Deliverable and the Conversation (ADR-0036); an Open-Ended
- * Prompt keeps its Deliverable/Prompt names.
+ * The short name one judged dimension reads as in the report (#325): Deliverable
+ * (the submitted response) and Prompting (the examinee's input) for both weighted
+ * Question types.
  */
 export function reportDimensionName(questionType: QuestionType, dimension: FieldDimension): string {
-  if (dimension === "output") return "Deliverable";
-  return questionType === "conversation" ? "Conversation" : "Prompt";
+  return dimension === "output" ? "Deliverable" : "Prompting";
 }
 
 /**
- * The breakdown's title for one judged dimension. The ticket approves the two
- * Conversation titles verbatim: "Breakdown of Deliverable score" and
- * "Breakdown of Conversation score".
+ * The breakdown's title for one judged dimension: "Breakdown of Deliverable score"
+ * and "Breakdown of Prompting score".
  */
 export function reportBreakdownTitle(questionType: QuestionType, dimension: FieldDimension): string {
   return `Breakdown of ${reportDimensionName(questionType, dimension)} score`;

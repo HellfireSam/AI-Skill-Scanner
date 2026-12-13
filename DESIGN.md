@@ -394,7 +394,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   recorded") and never prints the word "assessor" or the protocol version. A Conversation replay's
   **Scoring** section mirrors the Session report's Scoring tab (#192): the stored weighted total as the
   **Score** hero and the **Dimension · Weight · Weighted Score** table closed by its **Total** row, then
-  **Breakdown of Deliverable score** / **Breakdown of Conversation score** with the report's shared
+  **Breakdown of Deliverable score** / **Breakdown of Prompting score** with the report's shared
   subtitle and its collapsed field rows (title, stored overview, scoring rule immediately left of the
   percentage; expanded, **Instructions given to the assessor** → **Scoring Criteria** → the counted/found
   evidence). The report-only aids are absent: no **Feedback** block (no tip, no-action line or Related
@@ -454,7 +454,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   a conversation). Every section opens with exactly one **one-line section head**: a single 2px rule,
   the title, a short sub-line and then the controls — identical on every tab (the Validation rail is the
   one flush exception: it opens the aside with no rule above it). The **Question** tab carries Question
-  design, Materials, Capabilities, Guardrails and Attempt policy, and no Question type control (the type
+  design, Materials, Capabilities and Guardrails, and no Question type control (the type
   is fixed at creation) and no type-change warning. **Materials** are their own plate with head actions
   **Add file** and **Upload file**, the supporting-materials sub-line, the per-item type and provenance
   (Authored in the app / Uploaded file), drag reorder alongside the keyboard move controls, and only the two channel
@@ -467,12 +467,11 @@ their configuration names, **Prompt injection** and **Relevance check**.
   images**, **Download files the agent creates** — with one-line descriptions; editing and retrying
   earlier messages is always available, so branching is not a toggle. **Guardrails** are the two
   always-enforced cards described in §6 (Prompt injection, Relevance check) with no checkboxes, badges
-  or classifier choice and the required task-relevant statement. Attempt policy is a typed non-negative
-  maximum with an explicit **Unlimited attempts** option. The **Scoring** tab opens with the three
-  dimension definition boxes (name, in-box percentage weight input, one-line description) over the
-  draggable weight ruler; when the typed weights do not total 100 the ruler greys out and one status
-  line names the current total until they do (#221), and **Reset to defaults** stays. The
-  rubric section then holds the group switcher — **Deliverable (N)** / **Conversation (N)** /
+  or classifier choice and the required task-relevant statement. The Question no longer authors a
+  Function, dimension weights or an Attempt policy (#325): those are Assessment-owned (ADR-0059,
+  ADR-0062) and an inline note on the Scoring tab says so, while stored legacy values stay readable
+  for historical Attempts. The **Scoring** tab opens directly on the
+  rubric section, which holds the group switcher — **Deliverable (N)** / **Prompting (N)** /
   **Token Efficiency** on a Conversation, **Output (N)** / **Prompt (N)** on a Single prompt, the first
   group default, with each count the live number of fields in that group and Token
   Efficiency uncounted. The five locked Conversation rubrics read as labelled blocks — a small-caps
@@ -576,8 +575,8 @@ fabricates one.
   course** line (a documented placeholder marked "(coming soon)"). The stored tip is general prompting
   guidance the employee can apply in any session — not a correction about this field (#193, ADR-0047
   amendment) — so the Feedback block labels it **Prompting tips:**. Breakdown sections are headed
-  **Breakdown of Deliverable score** / **Breakdown of Conversation score** (Output / Prompt on an
-  Single prompt) with the shared subtitle and a percentage + field-count aside. A historical
+  **Breakdown of Deliverable score** / **Breakdown of Prompting score** with the shared subtitle and
+  a percentage + field-count aside. A historical
   Attempt renders only the content it stored; no overview, criteria, tip or peer figure is ever
   fabricated. The examinee result view keeps its older `ScoreSummary` presentation; a Conversation
   replay log reuses this Scoring presentation (the Score plate and the field breakdown rows) without the
