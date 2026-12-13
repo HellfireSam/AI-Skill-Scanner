@@ -59,8 +59,14 @@ accepted on 2026-12-13 with the T-R1-242 confirmation and lands with that work.
   pushed). New authoring emits `{{problemStatement}}`; the legacy `{{questionContext}}` alias
   still validates, readies and resolves; the reserved Material-title rule (including the alias)
   is enforced with the editor's words; `{{materials}}` keeps its shipped multi-format contract.
-- Remaining implementation issues (#320, #321, #323–#326, plus the reused #274/#270/#266) are
-  open on the tracker with native blocking edges; #327 is the close-out. **#325** stays blocked by T-R1-242, which the issuer chose to
+- **#321 Materials plate and #323 optional system prompt — implemented and merged to local
+  `main`** (commit `3d9b5d3`; not pushed). Materials are real on both weighted types (Multiple
+  choice keeps none) with Add file / Upload file, row provenance and drag reorder; Conversation
+  and Single prompt store an optional system prompt (empty = none sent), the provider omits an
+  empty system message, and a Single prompt's examinee prompt becomes the first user message
+  when a prompt is authored.
+- Remaining implementation issues (#320, #324–#326, plus the reused #274/#270/#266) are open on
+  the tracker with native blocking edges; #327 is the close-out. **#325** stays blocked by T-R1-242, which the issuer chose to
   confirm and implement before the Question config can drop the Function, weights and Attempt policy
   surfaces (`ui/question-config-workbench` now carries the T-R1-242 Assessments work plus #318/#319).
 
