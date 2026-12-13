@@ -56,7 +56,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 
 ## Decisions
 
-62 ADRs, read from each record's own `Status:` line: 9 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
+63 ADRs, read from each record's own `Status:` line: 9 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
 
 | # | Decision | Status | Related |
 |---|---|---|---|
@@ -122,6 +122,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 | 0060 | [ADR-0060: Agent-created deliverable files](docs/adr/0060-agent-created-deliverable-files.md) | accepted (13 December 2026; UIUX ticket T-R1-273, implementation #324). | amends [0032](docs/adr/0032-files-out-tool-loop-and-builders.md); amends [0031](docs/adr/0031-file-capability-enforcement-and-turn-inputs.md); amends [0028](docs/adr/0028-material-items-assets-and-pinning.md) |
 | 0061 | [ADR-0061: Single-prompt submission guardrails](docs/adr/0061-single-prompt-submission-guardrails.md) | accepted (13 December 2026; UIUX ticket T-R1-273, implementation #270). | amends [0042](docs/adr/0042-two-independent-guardrails.md); extends [0033](docs/adr/0033-blocking-fail-closed-screening.md); extends [0039](docs/adr/0039-opt-in-off-task-screening.md) |
 | 0062 | [ADR-0062: Published-Assessment delivery](docs/adr/0062-published-assessment-delivery.md) | accepted (13 December 2026; T-R1-242 implementation, issue #334). | amends [0017](docs/adr/0017-attempt-policy.md) |
+| 0063 | [ADR-0063: Function-free Questions](docs/adr/0063-function-free-questions.md) | accepted (13 December 2026; T-R1-273 implementation, issue #325). | — |
 
 ## Refresh
 

@@ -151,9 +151,12 @@ export const questions = pgTable(
       .notNull()
       .references(() => organizations.id),
     key: text("key").notNull(),
-    functionId: integer("function_id")
-      .notNull()
-      .references(() => functions.id),
+    /**
+     * Legacy delivery grouping (ADR-0059, #325): a Question is Function-free and is
+     * delivered through an Assessment's Examinees. The column stays nullable and
+     * readable for historical seeds/direct delivery; it is never authored.
+     */
+    functionId: integer("function_id").references(() => functions.id),
     title: text("title").notNull(),
     type: text("type").notNull(),
     statement: text("statement").notNull().default(""),

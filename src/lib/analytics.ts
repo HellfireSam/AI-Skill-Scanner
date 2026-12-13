@@ -122,7 +122,7 @@ export async function buildDashboard(
   const facts = allFacts.filter((fact) => visibleSlugs.has(fact.functionSlug));
   const employeesInScope = employees.filter((employee) => visibleSlugs.has(employee.functionSlug));
   const attemptsInScope = finalScoreFacts.filter((fact) => visibleSlugs.has(fact.functionSlug));
-  const questionsInScope = allQuestions.filter((question) => visibleSlugs.has(question.functionSlug));
+  const questionsInScope = allQuestions.filter((question) => visibleSlugs.has(question.functionSlug ?? "unassigned"));
 
   // Derive Final Scores first: the Function and Question rows both report them.
   const groups = new Map<string, typeof finalScoreFacts>();
@@ -217,8 +217,8 @@ export async function buildDashboard(
       questionKey: question.key,
       questionTitle: question.title,
       type: question.type,
-      functionSlug: question.functionSlug,
-      functionName: question.functionName,
+      functionSlug: question.functionSlug ?? "unassigned",
+      functionName: question.functionName ?? "Unassigned",
       archived: question.archived,
       // Only finished, visible Attempts are counted, so the columns always
       // reconcile: Attempts = Scored + No score.

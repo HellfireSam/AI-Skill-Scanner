@@ -102,8 +102,8 @@ export interface ConfigurationDraft {
   // Question design
   title: string;
   setTitle: (value: string) => void;
-  functionId: number;
-  setFunctionId: (value: number) => void;
+  functionId: number | null;
+  setFunctionId: (value: number | null) => void;
   statement: string;
   setStatement: (value: string) => void;
   desiredAnswer: string;
@@ -233,7 +233,8 @@ export function useConfigurationDraft({
   const type = question.type;
 
   const [title, setTitle] = useState(question.title);
-  const [functionId, setFunctionId] = useState(question.functionId);
+  // Function-free (#325): a stored legacy Function is preserved, never authored.
+  const [functionId, setFunctionId] = useState<number | null>(question.functionId);
   const [statement, setStatement] = useState(question.statement);
   const [materialItems, setMaterialItems] = useState<MaterialItem[]>(() =>
     withAlwaysDownloadable(configuration?.materials ?? question.materials),

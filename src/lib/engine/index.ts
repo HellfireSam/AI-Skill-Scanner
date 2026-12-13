@@ -2839,7 +2839,7 @@ export async function getSessionReport(
   return buildSessionReport({
     session,
     events,
-    functionName: question.functionName,
+    functionName: question.functionName ?? "Unassigned",
     employee: employee ? { id: employee.id, name: employee.name } : null,
     conversation,
     // The pinned version's Materials, exactly as the Session resolved them: a

@@ -482,7 +482,7 @@ export interface ConfigurationWorkbench {
     key: string;
     title: string;
     type: QuestionRecord["type"];
-    functionId: number;
+    functionId: number | null;
     functionName: string;
     statement: string;
     /** The Material Items the current configuration version resolves (ADR-0028). */
@@ -574,7 +574,7 @@ export async function buildConfigurationWorkbench(
       title: question.title,
       type: question.type,
       functionId: question.functionId,
-      functionName: question.functionName,
+      functionName: question.functionName ?? "Unassigned",
       statement: question.statement,
       materials: question.materials,
       materialAssets: question.materialAssets,

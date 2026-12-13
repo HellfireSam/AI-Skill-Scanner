@@ -42,7 +42,7 @@ export interface ParsedOption {
 
 export interface ParsedQuestion {
   title: string;
-  functionId: number;
+  functionId: number | null;
   type: QuestionType;
   statement: string;
   desiredAnswer: string;
@@ -177,7 +177,7 @@ function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
 
 export function parseQuestionBody(
   body: Body,
-  existing?: { type: QuestionType; title: string; functionId: number; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; maxAttempts: number; unlimitedAttempts?: boolean; attemptAggregation: AttemptAggregation; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; rationale?: string; archived: boolean },
+  existing?: { type: QuestionType; title: string; functionId: number | null; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; maxAttempts: number; unlimitedAttempts?: boolean; attemptAggregation: AttemptAggregation; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; rationale?: string; archived: boolean },
 ): { ok: true; value: ParsedQuestion } | { ok: false; error: string } {
   const typeRaw = body.type ?? existing?.type;
   if (typeRaw !== "open_ended" && typeRaw !== "multiple_choice" && typeRaw !== "conversation") {
@@ -188,8 +188,13 @@ export function parseQuestionBody(
   const title = asTrimmed(body.title) ?? existing?.title ?? "";
   if (title.length < 3) return { ok: false, error: "Title must be at least 3 characters." };
 
-  const functionId = asNumber(body.functionId) ?? existing?.functionId ?? 0;
-  if (!Number.isInteger(functionId) || functionId <= 0) return { ok: false, error: "A valid function is required." };
+  // Function-free Questions (#325): Function membership is never authored on a
+  // Question; a stored legacy value is kept when the body omits it.
+  const rawFunctionId = body.functionId === undefined ? existing?.functionId ?? null : body.functionId;
+  const functionId = rawFunctionId === null ? null : asNumber(rawFunctionId);
+  if (functionId !== null && (!Number.isInteger(functionId) || functionId <= 0)) {
+    return { ok: false, error: "functionId must be a positive integer when supplied." };
+  }
 
   const statement = asTrimmed(body.statement) ?? existing?.statement ?? "";
   if (statement.length < 10) return { ok: false, error: "Problem statement must be at least 10 characters." };

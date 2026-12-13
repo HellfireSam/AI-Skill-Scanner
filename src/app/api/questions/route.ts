@@ -22,7 +22,10 @@ export async function POST(request: Request) {
     if (!parsed.ok) {
       return invalidInput(parsed.error);
     }
-    if (!(await getFunctionById(organizationId, parsed.value.functionId))) {
+    if (
+      parsed.value.functionId !== null &&
+      !(await getFunctionById(organizationId, parsed.value.functionId))
+    ) {
       // A cross-tenant Function and a missing Function are deliberately the same
       // 422 INVALID_INPUT response, so the route never reveals another tenant's id.
       return invalidInput("Function not found.");

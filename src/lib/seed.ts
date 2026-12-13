@@ -1114,7 +1114,7 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
     const validation = await getLatestValidation(organization.id, question.id);
     readiness.push({
       key: question.key,
-      functionName: question.functionName,
+      functionName: question.functionName ?? "Unassigned",
       state: checkReadiness(question, validation),
     });
   }

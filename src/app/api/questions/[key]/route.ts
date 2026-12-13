@@ -30,7 +30,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
     const body = (await request.json()) as Record<string, unknown>;
     const parsed = parseQuestionBody(body, existing);
     if (!parsed.ok) return invalidInput(parsed.error);
-    if (!(await getFunctionById(organizationId, parsed.value.functionId))) {
+    if (parsed.value.functionId !== null && !(await getFunctionById(organizationId, parsed.value.functionId))) {
       return invalidInput("Function not found.");
     }
     // Only replace answer options when the caller actually edits them: recreating

@@ -490,9 +490,10 @@ export interface McOption {
 export interface QuestionRecord {
   id: number;
   key: string;
-  functionId: number;
-  functionSlug: string;
-  functionName: string;
+  /** Legacy stored grouping (null for a Function-free Question; never authored, #325). */
+  functionId: number | null;
+  functionSlug: string | null;
+  functionName: string | null;
   title: string;
   type: QuestionType;
   statement: string;

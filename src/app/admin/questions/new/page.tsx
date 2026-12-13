@@ -13,7 +13,6 @@ export const dynamic = "force-dynamic";
 export default async function NewQuestionPage() {
   if (!isOperatorConsoleEnabled()) notFound();
   const { organizationId } = await requireAdminIdentity();
-  const functions = await listFunctions(organizationId);
   return (
     <div>
       <nav className="breadcrumb" aria-label="Breadcrumb">
@@ -23,7 +22,6 @@ export default async function NewQuestionPage() {
       </nav>
       <PageHeader title="Create a question" />
       <NewQuestionForm
-        functions={functions.map((fn) => ({ id: fn.id, slug: fn.slug, name: fn.name }))}
         defaultOpenWeights={defaultWeights("open_ended")}
         defaultMcWeights={defaultWeights("multiple_choice")}
         defaultConversationWeights={conversationInstrumentDefaults().dimensionWeights}

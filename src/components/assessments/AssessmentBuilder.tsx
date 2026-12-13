@@ -547,7 +547,7 @@ function QuestionsSection({
       <div className="plate-head">
         <SectionHeading
           title="Questions"
-          subtitle="The Examinee answers these in order. Only Ready Questions can be published."
+          subtitle="The Examinee answers these in order. Function membership comes from the Examinees tab; only Ready Questions can be published."
         />
       </div>
       <div className="plate-body">
@@ -575,7 +575,6 @@ function QuestionsSection({
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <span className="text-[13px] font-semibold text-ink">{question.title}</span>
                     <TypeMark type={question.type} />
-                    <span className="text-[12px] text-muted">{question.functionName}</span>
                     {question.ready ? (
                       <Stamp tone="ready">Ready</Stamp>
                     ) : (

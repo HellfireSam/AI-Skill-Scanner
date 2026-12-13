@@ -19,13 +19,18 @@ import { eq } from "drizzle-orm";
 import {
   createAssessment,
   getLatestAssessmentVersion,
+  listAssessments,
   publishAssessment,
   updateAssessmentDraft,
 } from "../src/lib/assessment-repository";
+import {
+  assessmentContextsForQuestions,
+  questionDeliveryFunctionLabel,
+} from "../src/lib/assessment-delivery";
 import { closeDb, getDb } from "../src/lib/db/client";
 import * as schema from "../src/lib/db/schema";
 import { checkReadiness } from "../src/lib/readiness";
-import { getLatestValidations, listEmployees, listQuestions, updateQuestion } from "../src/lib/repository";
+import { createQuestion, getLatestValidations, listEmployees, listQuestions, updateQuestion } from "../src/lib/repository";
 import { finishSession, startSession, submitTurn } from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
 import type { AgentRunner, JudgeDispatcher } from "../src/lib/engine/ports";
@@ -252,6 +257,42 @@ suite("assessment-delivery", async () => {
       otherRow.assessmentVersionId !== version.id,
       "each Assessment pins its own published version",
     );
+
+    console.log("Function-free Questions (#325)");
+    const functionFree = await createQuestion(organizationId, {
+      functionId: null,
+      title: "Function-free smoke question",
+      type: "multiple_choice",
+      statement: "Pick the right answer.",
+      desiredAnswer: "",
+      timeLimitSeconds: 300,
+      nRuns: 1,
+      dimensionWeights: { output: 100, prompt: 0, token_efficiency: 0 },
+      fields: [],
+      options: [
+        { label: "A", text: "One", isCorrect: true },
+        { label: "B", text: "Two", isCorrect: false },
+      ],
+    });
+    equal(functionFree.functionId, null, "a new Question is Function-free");
+    equal(questionDeliveryFunctionLabel(undefined, functionFree.functionName), "Unassigned", "an undelivered Function-free Question reads Unassigned");
+    const emptyContexts = await assessmentContextsForQuestions(organizationId, [functionFree.id]);
+    equal(emptyContexts.size, 0, "an Assessment-less Question resolves no delivery Function");
+    // A seeded published Assessment supplies the delivery Function context.
+    const publishedSummary = (await listAssessments(organizationId)).find(
+      (assessment) => assessment.status === "published" && assessment.questionCount > 0,
+    );
+    if (publishedSummary) {
+      const publishedVersion = await getLatestAssessmentVersion(organizationId, publishedSummary.id);
+      const deliveredQuestionId = publishedVersion?.snapshot.questions[0]?.questionId;
+      if (deliveredQuestionId !== undefined) {
+        const contexts = await assessmentContextsForQuestions(organizationId, [deliveredQuestionId]);
+        const resolved = contexts.get(deliveredQuestionId) ?? [];
+        assert(resolved.length > 0, "a published Assessment is found as the Question's delivery context");
+        const label = questionDeliveryFunctionLabel(resolved, null);
+        assert(label !== "Unassigned", "the Function resolves from the Assessment's Examinee context");
+      }
+    }
 
     console.log("A draft membership change never rewrites the published version");
     await updateAssessmentDraft(organizationId, created.id, { questionIds: [] });

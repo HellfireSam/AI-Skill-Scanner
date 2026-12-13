@@ -1,0 +1,1 @@
+ALTER TABLE "questions" ALTER COLUMN "function_id" DROP NOT NULL;

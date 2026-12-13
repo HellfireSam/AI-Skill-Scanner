@@ -32,7 +32,6 @@ function titleFromKey(key: string): string {
 }
 
 interface Props {
-  functions: { id: number; slug: string; name: string }[];
   defaultOpenWeights: DimensionWeights;
   defaultMcWeights: DimensionWeights;
   defaultConversationWeights: DimensionWeights;
@@ -60,7 +59,6 @@ function draftOptions() {
 }
 
 export function NewQuestionForm({
-  functions,
   defaultOpenWeights,
   defaultMcWeights,
   defaultConversationWeights,
@@ -68,7 +66,6 @@ export function NewQuestionForm({
 }: Props) {
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [functionId, setFunctionId] = useState(functions[0]?.id ?? 0);
   const [type, setType] = useState<QuestionType>("open_ended");
   const [statement, setStatement] = useState("");
   const [desiredAnswer, setDesiredAnswer] = useState("");
@@ -174,7 +171,8 @@ export function NewQuestionForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          functionId,
+          // Function-free (#325): delivery membership lives on the Assessment.
+          functionId: null,
           type,
           statement,
           desiredAnswer,
@@ -261,23 +259,6 @@ export function NewQuestionForm({
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
               />
-            </div>
-            <div>
-              <label className="label" htmlFor="new-function">
-                Function
-              </label>
-              <select
-                id="new-function"
-                className="select"
-                value={functionId}
-                onChange={(event) => setFunctionId(Number(event.target.value))}
-              >
-                {functions.map((fn) => (
-                  <option key={fn.id} value={fn.id}>
-                    {fn.name}
-                  </option>
-                ))}
-              </select>
             </div>
             <div>
               <label className="label" htmlFor="new-type">

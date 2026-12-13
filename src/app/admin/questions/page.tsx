@@ -5,6 +5,7 @@ import {
   listQuestionSummaries,
   listQuestions,
 } from "@/lib/repository";
+import { assessmentContextsForQuestions, questionDeliveryFunctionLabel } from "@/lib/assessment-delivery";
 import { checkReadiness } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { EmptyState, FilterLink, PageHeader, StatusStamp } from "@/components/ui";
@@ -64,6 +65,14 @@ export default async function QuestionLogPage({
     ]),
   );
   const activeFilters = describeQuestionLogFilters(filters, functionName);
+  // A Function-free Question resolves its reader-facing Function from the
+  // published Assessment(s) that deliver it (#325).
+  const deliveryContexts = await assessmentContextsForQuestions(
+    organizationId,
+    summaries.map((summary) => summary.id),
+  );
+  const functionLabelFor = (summary: { id: number; functionName: string }) =>
+    questionDeliveryFunctionLabel(deliveryContexts.get(summary.id), summary.functionName);
 
   return (
     <div>
@@ -213,7 +222,7 @@ export default async function QuestionLogPage({
                         <div className="mt-2 lg:hidden">
                           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 helper">
                             <span>{QUESTION_TYPE_LABELS[summary.type]}</span>
-                            <span>{summary.functionName}</span>
+                            <span>{functionLabelFor(summary)}</span>
                             <StatusStamp status={ready ? "ready" : "not_ready"} reason={readiness?.reason} />
                           </div>
                           {stateDetail ? (
@@ -226,7 +235,7 @@ export default async function QuestionLogPage({
                         </div>
                       </td>
                       <td className="hidden lg:table-cell">{QUESTION_TYPE_LABELS[summary.type]}</td>
-                      <td className="hidden lg:table-cell">{summary.functionName}</td>
+                      <td className="hidden lg:table-cell">{functionLabelFor(summary)}</td>
                       <td className="hidden lg:table-cell">
                         <StatusStamp status={ready ? "ready" : "not_ready"} reason={readiness?.reason} />
                         {stateDetail ? (

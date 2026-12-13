@@ -45,8 +45,8 @@ export default async function AssessmentBuilderPage({
       key: question.key,
       title: question.title,
       type: question.type,
-      functionName: question.functionName,
-      functionSlug: question.functionSlug,
+      functionName: question.functionName ?? "Unassigned",
+      functionSlug: question.functionSlug ?? "unassigned",
       ready: readiness.status === "ready",
       readyReason: readiness.reason,
     };

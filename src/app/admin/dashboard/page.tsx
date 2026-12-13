@@ -37,10 +37,11 @@ export default async function DashboardPage() {
 
   const readinessByFunction = new Map<string, { ready: number; total: number }>();
   for (const entry of readiness) {
-    const counts = readinessByFunction.get(entry.question.functionSlug) ?? { ready: 0, total: 0 };
+    const functionKey = entry.question.functionSlug ?? "unassigned";
+    const counts = readinessByFunction.get(functionKey) ?? { ready: 0, total: 0 };
     counts.total += 1;
     if (entry.state.status === "ready") counts.ready += 1;
-    readinessByFunction.set(entry.question.functionSlug, counts);
+    readinessByFunction.set(functionKey, counts);
   }
 
   const sortedFunctions = data.functions.slice().sort((a, b) => {

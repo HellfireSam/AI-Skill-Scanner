@@ -187,8 +187,8 @@ async function buildRow(organizationId: number, question: QuestionRecord): Promi
     key: question.key,
     title: question.title,
     type: question.type,
-    functionSlug: question.functionSlug,
-    functionName: question.functionName,
+    functionSlug: question.functionSlug ?? "unassigned",
+    functionName: question.functionName ?? "Unassigned",
     archived: question.archived,
     readiness: { status: readiness.status, reason: readiness.reason },
     agent: {

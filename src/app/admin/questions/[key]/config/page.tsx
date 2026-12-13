@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { countAttempts, listFunctions } from "@/lib/repository";
+import { countAttempts } from "@/lib/repository";
+import { assessmentContextsForQuestions, questionDeliveryFunctionLabel } from "@/lib/assessment-delivery";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled, approvedAgentModels } from "@/lib/operator-console";
 import { buildConfigurationWorkbench } from "@/lib/configuration-service";
@@ -33,6 +34,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const workbench = await buildConfigurationWorkbench(organizationId, key);
   if (!workbench) notFound();
   const attempts = await countAttempts(organizationId, workbench.question.id);
+  const deliveryContexts = await assessmentContextsForQuestions(organizationId, [workbench.question.id]);
   const { question, readiness, validation, latestRun } = workbench;
   const structuralOk = question.type === "multiple_choice" ? false : readiness.hasMaterial;
   const structuralReason = structuralOk ? "" : readiness.reason;
@@ -47,7 +49,9 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
       <nav className="breadcrumb" aria-label="Breadcrumb">
         <Link href="/admin/questions">Question log</Link>
         <span>/</span>
-        <span>{question.functionName}</span>
+        <span>
+          {questionDeliveryFunctionLabel(deliveryContexts.get(question.id), question.functionName)}
+        </span>
       </nav>
 
       <PageHeader

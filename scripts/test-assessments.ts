@@ -228,7 +228,7 @@ suite("assessments", async () => {
       const mcOnly = await createAssessment(organizationId, { name: "MCQ only" });
       const mcUpdated = await updateAssessmentDraft(organizationId, mcOnly.id, {
         questionIds: [mcOnlyQuestion.id],
-        functionIds: [mcOnlyQuestion.functionId],
+        functionIds: mcOnlyQuestion.functionId === null ? [] : [mcOnlyQuestion.functionId],
       });
       const mcPublished = await publishAssessment(organizationId, mcOnly.id, { userId: null, name: "Test Admin" });
       assert("version" in mcPublished, `an MCQ-only Assessment publishes (${JSON.stringify(mcPublished)})`);

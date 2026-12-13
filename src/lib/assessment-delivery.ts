@@ -14,11 +14,14 @@
  * ADR-0062.
  */
 
+import { and, desc, eq } from "drizzle-orm";
 import {
   getAssessment,
   getAssessmentVersion,
   getLatestAssessmentVersion,
 } from "./assessment-repository";
+import { getDb } from "./db/client";
+import { assessments, assessmentVersions } from "./db/schema";
 import { SessionEngineError } from "./engine/types";
 import type { AssessmentRecord, AssessmentVersionRecord, AttemptPolicy, DimensionWeights, QuestionRecord } from "./types";
 
@@ -141,4 +144,80 @@ export async function questionForDeliveredSession(
 ): Promise<QuestionRecord> {
   const context = await assessmentContextForSession(organizationId, session);
   return context ? questionUnderAssessment(question, context) : question;
+}
+
+/** One published Assessment that delivers a Question, with its delivery Functions. */
+export interface QuestionAssessmentContext {
+  assessmentId: number;
+  assessmentName: string;
+  versionId: number;
+  functionNames: string[];
+}
+
+/**
+ * The published Assessments each Question is delivered through (#325). A
+ * Function-free Question's reader-facing Function is resolved from these
+ * Assessment Examinee contexts rather than from the Question itself.
+ */
+export async function assessmentContextsForQuestions(
+  organizationId: number,
+  questionIds: readonly number[],
+): Promise<Map<number, QuestionAssessmentContext[]>> {
+  const wanted = new Set(questionIds);
+  const contexts = new Map<number, QuestionAssessmentContext[]>();
+  if (wanted.size === 0) return contexts;
+  const rows = await getDb()
+    .select({
+      assessmentId: assessments.id,
+      assessmentName: assessments.name,
+      versionId: assessmentVersions.id,
+      version: assessmentVersions.version,
+      snapshotJson: assessmentVersions.snapshotJson,
+    })
+    .from(assessments)
+    .innerJoin(assessmentVersions, eq(assessmentVersions.assessmentId, assessments.id))
+    .where(and(eq(assessments.organizationId, organizationId), eq(assessments.status, "published")))
+    .orderBy(desc(assessmentVersions.version));
+  const seen = new Set<number>();
+  for (const row of rows) {
+    if (seen.has(row.assessmentId)) continue; // only the newest published version
+    seen.add(row.assessmentId);
+    const snapshot = JSON.parse(row.snapshotJson) as {
+      questions?: { questionId: number }[];
+      functions?: { name: string }[];
+      examinees?: { functionName: string }[];
+    };
+    const functionNames = [
+      ...new Set([
+        ...(snapshot.functions ?? []).map((fn) => fn.name),
+        ...(snapshot.examinees ?? []).map((examinee) => examinee.functionName),
+      ]),
+    ];
+    for (const question of snapshot.questions ?? []) {
+      if (!wanted.has(question.questionId)) continue;
+      const list = contexts.get(question.questionId) ?? [];
+      list.push({
+        assessmentId: row.assessmentId,
+        assessmentName: row.assessmentName,
+        versionId: row.versionId,
+        functionNames,
+      });
+      contexts.set(question.questionId, list);
+    }
+  }
+  return contexts;
+}
+
+/**
+ * The Function a Question screen shows (#325): the published Assessment's
+ * delivery Function(s) when the Question is delivered through one, else a stored
+ * historical Function, else **Unassigned**.
+ */
+export function questionDeliveryFunctionLabel(
+  contexts: readonly QuestionAssessmentContext[] | undefined,
+  legacyFunctionName: string | null | undefined,
+): string {
+  const functions = [...new Set((contexts ?? []).flatMap((context) => context.functionNames))];
+  if (functions.length > 0) return functions.join(" · ");
+  return legacyFunctionName ?? "Unassigned";
 }

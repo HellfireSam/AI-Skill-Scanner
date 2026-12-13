@@ -118,7 +118,7 @@ export interface QuestionSummaryRow {
   key: string;
   title: string;
   type: QuestionType;
-  functionId: number;
+  functionId: number | null;
   functionSlug: string;
   functionName: string;
   timeLimitSeconds: number;
@@ -630,7 +630,7 @@ export async function listQuestionConfigurations(
  * Profile, Capabilities and rubric it began under (ADR-0028).
  */
 async function questionRowToRecord(
-  row: typeof questions.$inferSelect & { functionSlug: string; functionName: string },
+  row: typeof questions.$inferSelect & { functionSlug: string | null; functionName: string | null },
   configurationRowOverride?: QuestionConfigurationRow,
 ): Promise<QuestionRecord> {
   const configurationRow =
@@ -740,7 +740,7 @@ function selectQuestionWithFunction() {
       functionName: functions.name,
     })
     .from(questions)
-    .innerJoin(functions, eq(functions.id, questions.functionId));
+    .leftJoin(functions, eq(functions.id, questions.functionId));
 }
 
 export async function getQuestionByKey(organizationId: number, key: string): Promise<QuestionRecord | null> {
@@ -837,7 +837,7 @@ export async function listQuestionSummaries(
       correctCount: sql<number>`(SELECT COUNT(*)::int FROM mc_options o WHERE o.question_id = ${questions.id} AND o.is_correct)`,
     })
     .from(questions)
-    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .leftJoin(functions, eq(functions.id, questions.functionId))
     .leftJoin(attempts, eq(attempts.questionId, questions.id))
     .where(questionLogWhere(organizationId, filters))
     .groupBy(questions.id, functions.id, functions.sortOrder, questions.createdAt)
@@ -848,8 +848,8 @@ export async function listQuestionSummaries(
     title: row.title,
     type: row.type as QuestionType,
     functionId: row.functionId,
-    functionSlug: row.functionSlug,
-    functionName: row.functionName,
+    functionSlug: row.functionSlug ?? "unassigned",
+    functionName: row.functionName ?? "Unassigned",
     timeLimitSeconds: row.timeLimitSeconds,
     archived: row.archived,
     attempts: Number(row.attempts ?? 0),
@@ -952,7 +952,8 @@ function configurationHashes(
 
 export interface QuestionWriteInput {
   key?: string;
-  functionId: number;
+  /** Null for a Function-free Question (#325): delivery comes from an Assessment. */
+  functionId: number | null;
   title: string;
   type: QuestionType;
   statement: string;
@@ -1065,8 +1066,10 @@ export async function createQuestion(
   input: QuestionWriteInput,
   options: QuestionWriteOptions = {},
 ): Promise<QuestionRecord> {
-  const scopedFunction = await getFunctionById(organizationId, input.functionId);
-  if (!scopedFunction) throw new Error("Function not found in this Organization.");
+  if (input.functionId !== null) {
+    const scopedFunction = await getFunctionById(organizationId, input.functionId);
+    if (!scopedFunction) throw new Error("Function not found in this Organization.");
+  }
   const key =
     input.key && input.key.trim() ? input.key.trim() : await generateUniqueKey(organizationId, input.title);
   if (await questionKeyExists(organizationId, key)) {
@@ -1173,7 +1176,7 @@ export async function updateQuestion(
 ): Promise<QuestionRecord> {
   const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new Error(`Question ${key} not found`);
-  if (patch.functionId !== undefined) {
+  if (patch.functionId !== undefined && patch.functionId !== null) {
     const scopedFunction = await getFunctionById(organizationId, patch.functionId);
     if (!scopedFunction) throw new Error("Function not found in this Organization.");
   }
@@ -1245,7 +1248,7 @@ export async function updateQuestion(
     await tx
       .update(questions)
       .set({
-        functionId: patch.functionId ?? existing.functionId,
+        functionId: patch.functionId === undefined ? existing.functionId : patch.functionId,
         title: patch.title ?? existing.title,
         type,
         statement,
@@ -1931,7 +1934,7 @@ export async function listAttemptFacts(organizationId: number): Promise<AttemptF
     })
     .from(attempts)
     .innerJoin(questions, eq(questions.id, attempts.questionId))
-    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .leftJoin(functions, eq(functions.id, questions.functionId))
     .where(
       and(
         eq(attempts.organizationId, organizationId),
@@ -1944,8 +1947,8 @@ export async function listAttemptFacts(organizationId: number): Promise<AttemptF
     )
     .orderBy(asc(attempts.createdAt));
   return rows.map((row) => ({
-    functionSlug: row.functionSlug,
-    functionName: row.functionName,
+    functionSlug: row.functionSlug ?? "unassigned",
+    functionName: row.functionName ?? "Unassigned",
     employeeId: row.employeeId,
     questionKey: row.questionKey,
     questionTitle: row.questionTitle,
@@ -2037,7 +2040,7 @@ export async function listFinalScoreFacts(organizationId: number): Promise<Final
     })
     .from(attempts)
     .innerJoin(questions, eq(questions.id, attempts.questionId))
-    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .leftJoin(functions, eq(functions.id, questions.functionId))
     .where(and(eq(attempts.organizationId, organizationId), eq(questions.organizationId, organizationId)))
     .orderBy(asc(attempts.createdAt), asc(attempts.id));
   return rows.map((row) => ({
@@ -2046,7 +2049,7 @@ export async function listFinalScoreFacts(organizationId: number): Promise<Final
     questionId: row.questionId,
     questionKey: row.questionKey,
     questionTitle: row.questionTitle,
-    functionSlug: row.functionSlug,
+    functionSlug: row.functionSlug ?? "unassigned",
     attemptAggregation: row.attemptAggregation as AttemptAggregation,
     status: row.status as AttemptScoreFact["status"],
     weightedTotal: row.weightedTotal,
@@ -2245,7 +2248,7 @@ export async function listTerminalSessions(
     })
     .from(sessions)
     .innerJoin(questions, eq(questions.id, sessions.questionId))
-    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .leftJoin(functions, eq(functions.id, questions.functionId))
     .leftJoin(employees, eq(employees.id, sessions.employeeId))
     .leftJoin(attempts, eq(attempts.sessionId, sessions.id))
     .where(and(...conditions))
@@ -2256,8 +2259,8 @@ export async function listTerminalSessions(
     questionKey: row.questionKey,
     questionTitle: row.questionTitle,
     type: row.type as QuestionType,
-    functionSlug: row.functionSlug,
-    functionName: row.functionName,
+    functionSlug: row.functionSlug ?? "unassigned",
+    functionName: row.functionName ?? "Unassigned",
     origin: row.origin as TerminalSessionRow["origin"],
     status: row.status as TerminalSessionRow["status"],
     employeeId: row.employeeId,
@@ -2425,7 +2428,7 @@ export async function listUsageRecords(organizationId: number): Promise<UsageRec
       and(eq(sessions.id, usageRecords.sessionId), eq(sessions.organizationId, organizationId)),
     )
     .innerJoin(questions, eq(questions.id, usageRecords.questionId))
-    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .leftJoin(functions, eq(functions.id, questions.functionId))
     .leftJoin(employees, eq(employees.id, usageRecords.employeeId))
     .where(eq(usageRecords.organizationId, organizationId))
     .orderBy(asc(usageRecords.createdAt), asc(usageRecords.id));
@@ -2434,8 +2437,8 @@ export async function listUsageRecords(organizationId: number): Promise<UsageRec
     questionId: row.questionId,
     questionKey: row.questionKey,
     questionTitle: row.questionTitle,
-    functionSlug: row.functionSlug,
-    functionName: row.functionName,
+    functionSlug: row.functionSlug ?? "unassigned",
+    functionName: row.functionName ?? "Unassigned",
     employeeId: row.employeeId,
     employeeName: row.employeeName ?? null,
     turnId: row.turnId,
