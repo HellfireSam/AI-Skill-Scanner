@@ -65,8 +65,12 @@ accepted on 2026-12-13 with the T-R1-242 confirmation and lands with that work.
   and Single prompt store an optional system prompt (empty = none sent), the provider omits an
   empty system message, and a Single prompt's examinee prompt becomes the first user message
   when a prompt is authored.
-- Remaining implementation issues (#320, #324–#326, plus the reused #274/#270/#266) are open on
-  the tracker with native blocking edges; #327 is the close-out. **#325** stays blocked by T-R1-242, which the issuer chose to
+- **#320 rubric fields — implemented and merged to local `main`** (commit `54aeb66`; not
+  pushed). The locked Prompting rubrics use the labelled Criteria / Question-specific guidance
+  anatomy, Deliverable rows open in place and reorder by dragging, Token Efficiency keeps its
+  target/limit/formula, and Browse defaults is retired from the view.
+- Remaining implementation issues (#324–#326, plus the reused #274/#270/#266) are open on the
+  tracker with native blocking edges; #327 is the close-out. **#325** stays blocked by T-R1-242, which the issuer chose to
   confirm and implement before the Question config can drop the Function, weights and Attempt policy
   surfaces (`ui/question-config-workbench` now carries the T-R1-242 Assessments work plus #318/#319).
 
