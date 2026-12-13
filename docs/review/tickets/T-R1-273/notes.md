@@ -41,8 +41,8 @@ blocking edges recorded natively):
 The [question-config-v2](../../../specs/question-config-v2-variables-and-guardrails.md) and
 [agent-created-deliverable-files](../../../specs/agent-created-deliverable-files.md) specs were
 accepted with this confirmation. The
-[assessment-owned-scoring spec](../../../specs/assessment-owned-scoring-and-attempt-policy.md) stays
-draft and lands with T-R1-242.
+[assessment-owned-scoring spec](../../../specs/assessment-owned-scoring-and-attempt-policy.md) was
+accepted on 2026-12-13 with the T-R1-242 confirmation and lands with that work.
 
 ## Implementation status (2026-12-12)
 

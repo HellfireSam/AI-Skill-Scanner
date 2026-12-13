@@ -3,18 +3,18 @@
     {
       "id": "T-R1-242",
       "title": "Assessments — list, builder, assessment-wide scoring and attempt policy",
-      "status": "consideration",
+      "status": "confirmed",
       "target": "both",
       "issuedBy": "Review round 1",
       "nodes": [
         "assessments",
         "assessment-builder"
       ],
-      "summary": "New assessment as one section page: the Index carries Details, Questions, Scoring, Examinees, Attempt policy, Report granularity and Publish. The assessment-wide Scoring weights (Deliverable / Prompting / Token Efficiency, 45/45/10 default) apply to every weighted Question; Attempt policy stays here. Content layout A · Expanded (recommended) and B · Centred switch in the review bar.",
-      "brief": "Assessments list keeps one separator, edit-icon actions and search. The builder keeps its one-section-page interaction, persistent builder bar, search and add-row behaviours. Safe · The Index is the settled left panel, label-only (no state or meta spans in the rows). Round 3 (2026-12-11): the Assessment owns scoring — the new Scoring section sets one Deliverable / Prompting / Token Efficiency weighting for every Single prompt and Conversation Question in the Assessment (Multiple choice Questions are scored by their answer key and take no weight), and the Attempt policy stays assessment-level. The Question configuration views are owned by T-R1-273 and are no longer embedded here. The right content area has two switchable layouts: A · Expanded and B · Centred.",
+      "summary": "New assessment as one section page: the Index carries Details, Questions, Scoring, Examinees, Attempt policy, Report granularity and Publish. The assessment-wide Scoring weights (Deliverable / Prompting / Token Efficiency, 45/45/10 default) apply to every weighted Question; Attempt policy stays here. Confirmed 2026-12-13 with content layout A · Expanded defaulting to the weighted (Scoring shown) state; B · Centred removed.",
+      "brief": "Assessments list keeps one separator, edit-icon actions and search. The builder keeps its one-section-page interaction, persistent builder bar, search and add-row behaviours. Safe · The Index is the settled left panel, label-only (no state or meta spans in the rows). Round 3 (2026-12-11): the Assessment owns scoring — the new Scoring section sets one Deliverable / Prompting / Token Efficiency weighting for every Single prompt and Conversation Question in the Assessment (Multiple choice Questions are scored by their answer key and take no weight), and the Attempt policy stays assessment-level. The Question configuration views are owned by T-R1-273 and are no longer embedded here. The right content area uses content layout A · Expanded (confirmed 2026-12-13); B · Centred is removed from the proposal.",
       "createdAt": "2026-12-10T09:30:02.000Z",
-      "updatedAt": "2026-12-12T09:30:00.000Z",
-      "confirmedAt": null,
+      "updatedAt": "2026-12-13T06:45:00.000Z",
+      "confirmedAt": "2026-12-13T06:45:00.000Z",
       "implementedAt": null,
       "proposalScreens": {
         "assessment-builder": "proposal/assessment-builder.html",

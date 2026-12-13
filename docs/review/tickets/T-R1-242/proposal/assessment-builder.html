@@ -17,10 +17,8 @@
      policy stays assessment-level too. Question configuration lives in
      T-R1-273 and is no longer embedded in this proposal.
 
-     Two content-layout variants act only on the right-hand content area:
-       A · Expanded  — the page fills the whole remaining width.
-       B · Centred   — the page is a column centred in the remaining space.
-     Switched by body[data-content="expanded|centred"].
+     Content layout A · Expanded is the confirmed default: the page fills
+     the whole remaining width and prose is capped at a readable measure.
      ==================================================================== */
 
   .ab-app { min-height: 100vh; background: var(--white); }
@@ -100,8 +98,7 @@
   .ab-main { min-width: 0; padding: 32px 40px 84px; }
   .ab-page { width: 100%; }
 
-  /* content layout A · expanded is the base; B · centred is the switch */
-  body[data-content="centred"] .ab-page { max-width: 900px; margin-left: auto; margin-right: auto; }
+  /* content layout A · expanded (confirmed 2026-12-13) */
 
   /* ------------------------------------------------------- section page */
   .ab-page-head {
@@ -535,11 +532,6 @@
       <button type="button" data-kit-set="weighted:hidden" aria-pressed="false">MCQ only</button>
     </span>
     <span class="kit-rb-note">Scoring and Attempt policy are set once for the whole Assessment · Question config lives in T-R1-273</span>
-    <span class="kit-seg">
-      <span class="kit-seg-label">Content</span>
-      <button type="button" data-kit-set="content:expanded" aria-pressed="true">A · Expanded</button>
-      <button type="button" data-kit-set="content:centred" aria-pressed="false">B · Centred</button>
-    </span>
     <a href="?chrome=0">Hide chrome</a>
     </div>
   </div>
@@ -985,8 +977,6 @@ function syncUrl() {
   try {
     const query = new URLSearchParams(location.search);
     query.set("weighted", state.weighted ? "shown" : "hidden");
-    const content = document.body.getAttribute("data-content");
-    if (content) query.set("content", content); else query.delete("content");
     history.replaceState(null, "", location.pathname + "?" + query.toString() + "#" + state.section);
   } catch (error) { /* file:// or a blocked history API — the page still works */ }
 }
@@ -1174,10 +1164,6 @@ function wireSwitchers() {
       render();
       syncUrl();
     });
-  });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-kit-set^="content:"]'), function (button) {
-    // kit.js applies body[data-content] on the same click; keep the URL in step with it.
-    button.addEventListener("click", function () { syncUrl(); });
   });
 }
 if (window.KIT) KIT.init();

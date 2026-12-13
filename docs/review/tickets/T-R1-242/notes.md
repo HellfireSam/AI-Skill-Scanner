@@ -214,3 +214,35 @@ the Index panel design, and does not change any file outside `docs/review/ticket
   captures. Superseded; kept for history only.
 
 The Assessments list screen is unchanged and still points at the round-1 artefact.
+
+## Confirmation (2026-12-13) — choices locked
+
+The issuer directed that this ticket be confirmed and implemented first, with the choice
+**weighted, expanded**:
+
+- **Content layout A · Expanded** is the product default: the content area fills the remaining
+  width, prose capped at a readable measure. The rejected **B · Centred** variant is removed from
+  the proposal surface (review-bar switch, the `body[data-content="centred"]` rule and its URL
+  sync); it remains only in git history and this note.
+- The builder's **default state is Weighted** — the Scoring section is shown whenever the
+  Assessment has Single prompt or Conversation Questions. The review-bar **Weighted / MCQ only**
+  control stays a review aid that demonstrates the no-weighted-Questions state; it is not a
+  product decision.
+- The ticket is **confirmed** and enters the rework space.
+
+The [assessment-owned-scoring spec](../../../specs/assessment-owned-scoring-and-attempt-policy.md)
+is **accepted** with this confirmation — it is this ticket's backend half, and it leaves the
+Question config views to T-R1-273 (#325). Implementation is tracked on GitHub issues
+**#328–#333**:
+
+- **#328** Assessment entity, schema, migration and persistence.
+- **#329** Assessments list page.
+- **#330** Assessment builder shell, Details and Questions.
+- **#331** Assessment builder Scoring — assessment-wide dimension weights.
+- **#332** Assessment builder Attempt policy, Report granularity and Publish freeze.
+- **#333** Assessment builder Examinees — Function membership and named examinees.
+
+Native blocking edges are wired (#329/#330 ← #328; #331 ← #330; #332 ← #330, #331; #333 ← #330),
+and **#325** (T-R1-273: drop the Question-authored Function, weights and Attempt policy) is blocked
+by #331, #332 and #333.
+

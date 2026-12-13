@@ -79,6 +79,13 @@
         "employee-session-single",
         "employee-session-conversation"
       ]
+    },
+    {
+      "label": "Assessments",
+      "nodes": [
+        "assessments",
+        "assessment-builder"
+      ]
     }
   ],
   "nodes": {
@@ -228,9 +235,23 @@
       "group": "Employee · Sessions",
       "src": "../src/pages/employee-session-conversation.html",
       "path": "/employee/questions/operations-fix-prioritisation-evidence"
+    },
+    "assessments": {
+      "label": "Assessments",
+      "group": "Assessments",
+      "src": "../tickets/T-R1-242/proposal/assessments-list.html",
+      "reworkTicket": "T-R1-242"
+    },
+    "assessment-builder": {
+      "label": "New assessment",
+      "group": "Assessments",
+      "parent": "assessments",
+      "src": "../tickets/T-R1-242/proposal/assessment-builder.html",
+      "reworkTicket": "T-R1-242"
     }
   },
   "confirmedTickets": [
+    "T-R1-242",
     "T-R1-273"
   ]
 }

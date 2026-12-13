@@ -1,18 +1,18 @@
 {
   "id": "T-R1-242",
   "title": "Assessments — list, builder, assessment-wide scoring and attempt policy",
-  "status": "consideration",
+  "status": "confirmed",
   "target": "both",
   "issuedBy": "Review round 1",
   "nodes": [
     "assessments",
     "assessment-builder"
   ],
-  "brief": "Assessments list keeps one separator, edit-icon actions and search. The builder keeps its one-section-page interaction, persistent builder bar, search and add-row behaviours. Safe · The Index is the settled left panel, label-only (no state or meta spans in the rows). Round 3 (2026-12-11): the Assessment owns scoring — the new Scoring section sets one Deliverable / Prompting / Token Efficiency weighting for every Single prompt and Conversation Question in the Assessment (Multiple choice Questions are scored by their answer key and take no weight), and the Attempt policy stays assessment-level. The Question configuration views are owned by T-R1-273 and are no longer embedded here. The right content area has two switchable layouts: A · Expanded and B · Centred.",
-  "summary": "New assessment as one section page: the Index carries Details, Questions, Scoring, Examinees, Attempt policy, Report granularity and Publish. The assessment-wide Scoring weights (Deliverable / Prompting / Token Efficiency, 45/45/10 default) apply to every weighted Question; Attempt policy stays here. Content layout A · Expanded (recommended) and B · Centred switch in the review bar.",
+  "brief": "Assessments list keeps one separator, edit-icon actions and search. The builder keeps its one-section-page interaction, persistent builder bar, search and add-row behaviours. Safe · The Index is the settled left panel, label-only (no state or meta spans in the rows). Round 3 (2026-12-11): the Assessment owns scoring — the new Scoring section sets one Deliverable / Prompting / Token Efficiency weighting for every Single prompt and Conversation Question in the Assessment (Multiple choice Questions are scored by their answer key and take no weight), and the Attempt policy stays assessment-level. The Question configuration views are owned by T-R1-273 and are no longer embedded here. The right content area uses content layout A · Expanded (confirmed 2026-12-13); B · Centred is removed from the proposal.",
+  "summary": "New assessment as one section page: the Index carries Details, Questions, Scoring, Examinees, Attempt policy, Report granularity and Publish. The assessment-wide Scoring weights (Deliverable / Prompting / Token Efficiency, 45/45/10 default) apply to every weighted Question; Attempt policy stays here. Confirmed 2026-12-13 with content layout A · Expanded defaulting to the weighted (Scoring shown) state; B · Centred removed.",
   "createdAt": "2026-12-10T09:30:02.000Z",
-  "updatedAt": "2026-12-12T09:30:00.000Z",
-  "confirmedAt": null,
+  "updatedAt": "2026-12-13T06:45:00.000Z",
+  "confirmedAt": "2026-12-13T06:45:00.000Z",
   "implementedAt": null,
   "proposal": {
     "screens": {
@@ -32,5 +32,5 @@
     },
     "groups": null
   },
-  "notes": "Round 3 (2026-12-11): the per-Question scoring weights moved from each Question config into this builder (T-R1-273 drops them); Attempt policy stays assessment-level only and is likewise removed from the Question configs; Multiple choice takes no weight and the Scoring section hides when there are no weighted Questions. The embedded Question config reference screens were removed — T-R1-273 owns them and shows all three config views. See notes.md and docs/specs/assessment-owned-scoring-and-attempt-policy.md. Revived from repo-archive on 2026-12-12 for continued work; the builder proposal was migrated from the archived round-1 CSS/chrome to the current captured.css + kit, and the Assessments list screen was recreated locally on the current assets."
+  "notes": "Round 3 (2026-12-11): the per-Question scoring weights moved from each Question config into this builder (T-R1-273 drops them); Attempt policy stays assessment-level only and is likewise removed from the Question configs; Multiple choice takes no weight and the Scoring section hides when there are no weighted Questions. The embedded Question config reference screens were removed — T-R1-273 owns them and shows all three config views. See notes.md and docs/specs/assessment-owned-scoring-and-attempt-policy.md. Revived from repo-archive on 2026-12-12 for continued work; the builder proposal was migrated from the archived round-1 CSS/chrome to the current captured.css + kit, and the Assessments list screen was recreated locally on the current assets. Confirmed 2026-12-13 (issuer direction): content layout A · Expanded, the weighted state as the product default, and the assessment-owned-scoring spec accepted with this confirmation; implementation tracked on GitHub issues."
 }

@@ -1,9 +1,11 @@
 # Assessment-owned scoring weights and attempt policy
 
-**Status:** **draft** · 11 December 2026 · related UIUX tickets **T-R1-242** (Assessments —
-list, builder, assessment-wide scoring and attempt policy) and **T-R1-273** (Question
-configuration — three config views with assessment-owned scoring and attempts). One-page
-decision draft for review; do not implement against it until it is accepted.
+**Status:** **accepted** · 13 December 2026 (drafted 11 December) · related UIUX tickets
+**T-R1-242** (Assessments — list, builder, assessment-wide scoring and attempt policy) and
+**T-R1-273** (Question configuration — three config views with assessment-owned scoring and
+attempts). Accepted with the T-R1-242 confirmation; implementation is tracked on the GitHub
+issues raised from that confirmation. The durable decision moves to an ADR when the behaviour
+ships.
 
 ## Decision
 
