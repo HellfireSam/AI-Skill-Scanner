@@ -232,7 +232,9 @@ The issuer directed that this ticket be confirmed and implemented first, with th
 
 The [assessment-owned-scoring spec](../../../specs/assessment-owned-scoring-and-attempt-policy.md)
 is **accepted** with this confirmation — it is this ticket's backend half, and it leaves the
-Question config views to T-R1-273 (#325). Implementation is tracked on GitHub issues
+Question config views to T-R1-273 (#325). The durable decision is
+[ADR-0059](../../../adr/0059-assessment-container-owned-scoring.md) (the container owns scoring and
+the Attempt policy; the judged result is the *Conversation Assessment*). Implementation is tracked on GitHub issues
 **#328–#333**:
 
 - **#328** Assessment entity, schema, migration and persistence.

@@ -317,7 +317,7 @@ The score a Question resolves to for an employee under its Attempt Policy, deriv
 _Avoid_: aggregate score, best score
 
 **Repeat Count**:
-The number of independent model runs an evaluation executes for a Question. Quality verdicts are the consensus across runs and Token Efficiency sums their tokens. Consistency for Conversations is instead measured across Sessions, by the Assessment framework (ADR-0036).
+The number of independent model runs an evaluation executes for a Question. Quality verdicts are the consensus across runs and Token Efficiency sums their tokens. Consistency for Conversations is instead measured across Sessions, by the Conversation Assessment framework (ADR-0036).
 _Avoid_: retries, attempts
 
 **Fixed Conversation rubric**:
@@ -339,7 +339,11 @@ The proportion of repeated assessor passes that return the same verdict for a Ru
 _Avoid_: confidence score, certainty, judge agreement
 
 **Assessment**:
-The judged result of a Conversation Attempt under its Question's instrument (ADR-0036): the confirmed final response scored under the Deliverable dimension, the examinee's Active-Path Turn inputs scored under the Conversation dimension, and Token Efficiency, with per-field evidence attached. Built (calibration pending); a Question with no rubric fields has no Assessment and its Attempts stay unscored and read **No score**. The Config View's rubric-and-weights tab that authors the instrument is called **Scoring**, not Assessment. The instrument is the fixed five Conversation rubrics (with per-Question guidance) plus the Question's authored Deliverable fields (ADR-0057).
+The admin-owned delivery container for a group of ordered Questions: a name and description, the assessment-wide scoring weights and Attempt policy, the Functions and named Examinees it is delivered to, the report granularity, and a `draft` / `published` lifecycle. Publishing freezes an immutable version — the Questions and their order, the weights, the Attempt policy, the Examinee snapshot and the report granularity — and later edits never rewrite a published version; every Attempt snapshots the policy and weights it ran under (ADR-0059). The Assessment owns the two settings a Question used to author: the Deliverable / Prompting / Token Efficiency dimension weights (whole percentages totalling 100, Multiple choice weighted by its answer key) and the Attempt policy. The Time limit stays on the Question, and a Question inside an Assessment is normalised to the Assessment's values on save.
+_Avoid_: course, exam, test, question group
+
+**Conversation Assessment**:
+The judged result of a Conversation Attempt under its Question's instrument (ADR-0036): the confirmed final response scored under the Deliverable dimension, the examinee's Active-Path Turn inputs scored under the Prompting dimension, and Token Efficiency, with per-field evidence attached. Built (calibration pending); a Question with no rubric fields has no Conversation Assessment and its Attempts stay unscored and read **No score**. The Config View's rubric-and-weights tab that authors the instrument is called **Scoring**, not Assessment. The instrument is the fixed five Conversation rubrics (with per-Question guidance) plus the Question's authored Deliverable fields (ADR-0057). The bare word **Assessment** is reserved for the delivery container above (ADR-0059).
 _Avoid_: grading, review, scoring tab
 
 **No score**:

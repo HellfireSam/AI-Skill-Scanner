@@ -2575,6 +2575,40 @@
     }
   }
 
+  /* assessment builder (T-R1-242) -----------------------------------
+     The confirmed builder reuses the config workbench's Index panel with the
+     Validation rail removed: the sticky builder bar above an Index + one open
+     section. The content layout is A · Expanded (confirmed 2026-12-13). */
+  main.wrap:has(.assessment-bar) {
+    max-width: 1440px;
+  }
+  .assessment-bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    background: var(--white);
+    border-bottom: 1px solid var(--line);
+  }
+  .config-workbench--builder {
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+  .config-workbench--builder::before {
+    width: 232px;
+  }
+  @media (max-width: 1279px) {
+    .config-workbench--builder {
+      grid-template-columns: 216px minmax(0, 1fr);
+    }
+    .config-workbench--builder::before {
+      width: 216px;
+    }
+  }
+
   /* misc ----------------------------------------------------------- */
   .link {
     color: var(--ink);

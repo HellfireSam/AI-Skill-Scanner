@@ -4,8 +4,8 @@
 **T-R1-242** (Assessments — list, builder, assessment-wide scoring and attempt policy) and
 **T-R1-273** (Question configuration — three config views with assessment-owned scoring and
 attempts). Accepted with the T-R1-242 confirmation; implementation is tracked on the GitHub
-issues raised from that confirmation. The durable decision moves to an ADR when the behaviour
-ships.
+issues raised from that confirmation. The durable decision is recorded in
+[ADR-0059](../adr/0059-assessment-container-owned-scoring.md).
 
 ## Decision
 

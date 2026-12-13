@@ -32,6 +32,7 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { getDb } from "./db/client";
 import {
+  assessments,
   attempts,
   employees,
   events,
@@ -55,6 +56,11 @@ import {
   SEED_CONFIGURATION_ACTOR,
   updateQuestion,
 } from "./repository";
+import {
+  createAssessment,
+  publishAssessment,
+  updateAssessmentDraft,
+} from "./assessment-repository";
 import { configurationFromDeveloperMaterial } from "./configuration-service";
 import { uploadQuestionAsset } from "./question-assets";
 import { getObjectStorage } from "./storage";
@@ -248,6 +254,9 @@ async function ensureDemoOrganization(): Promise<ActiveOrganization> {
 
 async function resetDemoData(organizationId: number): Promise<void> {
   const db = getDb();
+  // Assessments own their membership and versions by cascade; remove them before
+  // the Questions and Functions they reference.
+  await db.delete(assessments).where(eq(assessments.organizationId, organizationId));
   await db.delete(attempts).where(eq(attempts.organizationId, organizationId));
   // The Event log is the root and has no foreign key to Sessions, so delete it
   // explicitly; deleting Sessions cascades to Turns.
@@ -748,6 +757,97 @@ async function seedScoredConversationAttempts(args: {
   return count;
 }
 
+/**
+ * The four seeded demo Assessments (T-R1-242). Each one is built through the
+ * same repository seam an admin uses, so its publish state and frozen versions
+ * are real rows rather than a special-case fixture. Only Assessments whose
+ * Questions are all Ready are published; a draft stays a draft.
+ */
+async function seedDemoAssessments(args: {
+  organizationId: number;
+  questions: Map<string, QuestionRecord>;
+  functionIds: Map<string, number>;
+  readiness: SeedSummary["readiness"];
+}): Promise<number> {
+  const ready = new Set(
+    args.readiness.filter((entry) => entry.state.status === "ready").map((entry) => entry.key),
+  );
+  const questions = [...args.questions.values()];
+  const ofFunction = (slug: string) => questions.filter((question) => question.functionSlug === slug);
+  const business = ofFunction("business");
+  const it = ofFunction("it");
+  const singlePrompt = business.filter((question) => question.type === "open_ended");
+  const plans: {
+    name: string;
+    description: string;
+    functionSlug: string;
+    questions: QuestionRecord[];
+    maxAttempts: number;
+    aggregation: "highest" | "average";
+    publish: boolean;
+  }[] = [
+    {
+      name: "Prompt foundations",
+      description: "A short check of prompt foundations for the customer operations team.",
+      functionSlug: "business",
+      questions: business,
+      maxAttempts: 2,
+      aggregation: "highest",
+      publish: true,
+    },
+    {
+      name: "Vendor spend audit",
+      description: "Prompt practice grounded in the vendor-spend material.",
+      functionSlug: "business",
+      questions: singlePrompt.length > 0 ? singlePrompt : business.slice(0, 1),
+      maxAttempts: 1,
+      aggregation: "highest",
+      publish: true,
+    },
+    {
+      name: "Incident response essentials",
+      description: "Deterministic incident-response knowledge check for platform engineers.",
+      functionSlug: "it",
+      questions: it,
+      maxAttempts: 1,
+      aggregation: "average",
+      publish: true,
+    },
+    {
+      name: "Q3 customer insight",
+      description: "Quarterly customer-insight review, still being authored.",
+      functionSlug: "business",
+      questions: business,
+      maxAttempts: 1,
+      aggregation: "highest",
+      publish: false,
+    },
+  ];
+
+  let count = 0;
+  for (const plan of plans) {
+    const functionId = args.functionIds.get(plan.functionSlug);
+    if (functionId === undefined || plan.questions.length === 0) continue;
+    const assessment = await createAssessment(args.organizationId, {
+      name: plan.name,
+      description: plan.description,
+    });
+    await updateAssessmentDraft(args.organizationId, assessment.id, {
+      questionIds: plan.questions.map((question) => question.id),
+      functionIds: [functionId],
+      attemptPolicy: { maxAttempts: plan.maxAttempts, unlimitedAttempts: false, attemptAggregation: plan.aggregation },
+    });
+    if (plan.publish && plan.questions.every((question) => ready.has(question.key))) {
+      const published = await publishAssessment(args.organizationId, assessment.id, SEED_CONFIGURATION_ACTOR);
+      if ("error" in published) {
+        console.warn(`  Seeded Assessment "${plan.name}" could not publish: ${published.error}`);
+      }
+    }
+    count += 1;
+  }
+  return count;
+}
+
 export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
   const { profile } = options;
   const seeds = seedQuestionsForProfile(profile);
@@ -1018,6 +1118,8 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
       state: checkReadiness(question, validation),
     });
   }
+
+  await seedDemoAssessments({ organizationId: organization.id, questions: created, functionIds, readiness });
 
   return {
     profile,
