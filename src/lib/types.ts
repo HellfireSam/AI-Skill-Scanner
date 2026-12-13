@@ -1255,3 +1255,98 @@ export interface FunctionSummary {
   /** Average derived Final Score across scored employee/Question rows, if any. */
   avgFinalScore: number | null;
 }
+
+// ---------------------------------------------------------------------------
+// Assessments (T-R1-242; docs/specs/assessment-owned-scoring-and-attempt-policy.md)
+// ---------------------------------------------------------------------------
+
+export type AssessmentStatus = "draft" | "published";
+
+/** Report areas the Assessment sets a granularity level for. */
+export const ASSESSMENT_REPORT_AREAS = ["score", "assessor", "tips", "courses", "peer_performance"] as const;
+export type AssessmentReportArea = (typeof ASSESSMENT_REPORT_AREAS)[number];
+
+/**
+ * The report level per area. Values are the product's own level ids (resolved by
+ * `src/lib/assessment-rules.ts`); a stored unknown degrades to the area default.
+ */
+export interface AssessmentReportGranularity {
+  score: string;
+  assessor: string;
+  tips: string;
+  courses: string;
+  peer_performance: string;
+}
+
+/** One Question in an Assessment, in delivery order. */
+export interface AssessmentQuestionSummary {
+  questionId: number;
+  key: string;
+  title: string;
+  type: QuestionType;
+  sortOrder: number;
+  functionSlug: string;
+  functionName: string;
+}
+
+/** The admin-facing Assessment shape (its current draft plus the publish state). */
+export interface AssessmentRecord {
+  id: number;
+  organizationId: number;
+  name: string;
+  description: string;
+  status: AssessmentStatus;
+  /** The assessment-wide scoring weights, in the `DimensionWeights` envelope. */
+  weights: DimensionWeights;
+  attemptPolicy: AttemptPolicy;
+  reportGranularity: AssessmentReportGranularity;
+  questions: AssessmentQuestionSummary[];
+  functionIds: number[];
+  examineeIds: number[];
+  /** The latest published version number, or null before the first publish. */
+  publishedVersion: number | null;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One row on the Assessments list. */
+export interface AssessmentSummary {
+  id: number;
+  name: string;
+  description: string;
+  status: AssessmentStatus;
+  questionCount: number;
+  examineeCount: number;
+  functionNames: string[];
+  /** Examinees who have started at least one Session for the Assessment (0 until delivery lands). */
+  startedCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * The immutable published snapshot (T-R1-242). Publishing freezes the Questions
+ * and their order, the weights, the Attempt policy, the report granularity and
+ * the Examinee snapshot.
+ */
+export interface AssessmentVersionSnapshot {
+  name: string;
+  description: string;
+  weights: DimensionWeights;
+  attemptPolicy: AttemptPolicy;
+  reportGranularity: AssessmentReportGranularity;
+  questions: AssessmentQuestionSummary[];
+  functions: { id: number; slug: string; name: string }[];
+  examinees: { employeeId: number; name: string; email: string; functionId: number; functionName: string }[];
+  publishedAt: string;
+}
+
+export interface AssessmentVersionRecord {
+  id: number;
+  assessmentId: number;
+  version: number;
+  actorName: string;
+  snapshot: AssessmentVersionSnapshot;
+  createdAt: string;
+}

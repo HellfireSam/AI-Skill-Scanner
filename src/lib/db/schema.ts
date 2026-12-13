@@ -638,6 +638,145 @@ export const attempts = pgTable(
 );
 
 /**
+ * Assessments (T-R1-242): the container an admin builds to deliver an ordered set
+ * of Questions to Functions and named Examinees.
+ *
+ * The Assessment owns the two settings that used to be authored on every
+ * Question: the assessment-wide scoring weights (Deliverable / Prompting / Token
+ * Efficiency) and the Attempt policy. Stored Question columns stay readable for
+ * historical configurations and Attempts (see the accepted spec
+ * `docs/specs/assessment-owned-scoring-and-attempt-policy.md`).
+ *
+ * `status` is `draft` until the first publish. Publishing appends one immutable
+ * row to `assessment_versions` and never rewrites history in place; a later edit
+ * is a draft edit until it is published again.
+ */
+export const assessments = pgTable(
+  "assessments",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    status: text("status").notNull().default("draft"),
+    /** Assessment-wide dimension weights: whole percentages that must total 100. */
+    outputWeight: integer("output_weight").notNull().default(45),
+    promptWeight: integer("prompt_weight").notNull().default(45),
+    tokenEfficiencyWeight: integer("token_efficiency_weight").notNull().default(10),
+    /** Attempt policy (ADR-0017) at assessment level; snapshotted on every Attempt. */
+    maxAttempts: integer("max_attempts").notNull().default(1),
+    unlimitedAttempts: boolean("unlimited_attempts").notNull().default(false),
+    attemptAggregation: text("attempt_aggregation").notNull().default("highest"),
+    /** JSON AssessmentReportGranularity: the report level per area. */
+    reportGranularity: text("report_granularity").notNull().default("{}"),
+    publishedAt: timestamp("published_at", { withTimezone: true, mode: "string" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    check("assessments_status_check", sql`${table.status} in ('draft', 'published')`),
+    check("assessments_attempt_aggregation_check", sql`${table.attemptAggregation} in ('first', 'latest', 'highest', 'average')`),
+    check("assessments_max_attempts_check", sql`${table.maxAttempts} >= 0`),
+    check(
+      "assessments_weights_check",
+      sql`${table.outputWeight} between 0 and 100 and ${table.promptWeight} between 0 and 100 and ${table.tokenEfficiencyWeight} between 0 and 100`,
+    ),
+    index("idx_assessments_organization").on(table.organizationId),
+  ],
+);
+
+/** Ordered Question membership of an Assessment (T-R1-242). */
+export const assessmentQuestions = pgTable(
+  "assessment_questions",
+  {
+    id: serial("id").primaryKey(),
+    assessmentId: integer("assessment_id")
+      .notNull()
+      .references(() => assessments.id, { onDelete: "cascade" }),
+    questionId: integer("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("assessment_questions_assessment_question_unique").on(table.assessmentId, table.questionId),
+    index("idx_assessment_questions_assessment").on(table.assessmentId),
+    index("idx_assessment_questions_question").on(table.questionId),
+  ],
+);
+
+/** Functions whose employees are included when the Assessment is published (T-R1-242). */
+export const assessmentFunctions = pgTable(
+  "assessment_functions",
+  {
+    id: serial("id").primaryKey(),
+    assessmentId: integer("assessment_id")
+      .notNull()
+      .references(() => assessments.id, { onDelete: "cascade" }),
+    functionId: integer("function_id")
+      .notNull()
+      .references(() => functions.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("assessment_functions_assessment_function_unique").on(table.assessmentId, table.functionId),
+    index("idx_assessment_functions_assessment").on(table.assessmentId),
+  ],
+);
+
+/** Named Examinees added on top of the Function membership (T-R1-242). */
+export const assessmentExaminees = pgTable(
+  "assessment_examinees",
+  {
+    id: serial("id").primaryKey(),
+    assessmentId: integer("assessment_id")
+      .notNull()
+      .references(() => assessments.id, { onDelete: "cascade" }),
+    employeeId: integer("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("assessment_examinees_assessment_employee_unique").on(table.assessmentId, table.employeeId),
+    index("idx_assessment_examinees_assessment").on(table.assessmentId),
+  ],
+);
+
+/**
+ * One immutable published version of an Assessment (T-R1-242).
+ *
+ * Publishing is the freeze point: the snapshot carries the Questions and their
+ * order, the scoring weights, the Attempt policy, the report granularity and the
+ * Examinee snapshot the version was published with. Attempts read the snapshot of
+ * the version they ran under; a later draft edit never changes a published row.
+ */
+export const assessmentVersions = pgTable(
+  "assessment_versions",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    assessmentId: integer("assessment_id")
+      .notNull()
+      .references(() => assessments.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    actorName: text("actor_name").notNull(),
+    /** JSON AssessmentVersionSnapshot: the frozen published state. */
+    snapshotJson: text("snapshot_json").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    check("assessment_versions_version_check", sql`${table.version} > 0`),
+    uniqueIndex("assessment_versions_assessment_version_unique").on(table.assessmentId, table.version),
+    index("idx_assessment_versions_assessment").on(table.assessmentId),
+    index("idx_assessment_versions_organization").on(table.organizationId),
+  ],
+);
+
+/**
  * Artifacts: every file stored with a Session (uploaded Submission attachments in
  * the pilot), content-addressed by SHA-256 and recorded with an `artifact_added`
  * Event. The object bytes live in object storage; only metadata is in Postgres.
@@ -765,6 +904,11 @@ export type ValidationRow = typeof validations.$inferSelect;
 export type QuestionConfigurationRow = typeof questionConfigurations.$inferSelect;
 export type QuestionAssetRow = typeof questionAssets.$inferSelect;
 export type AttemptRow = typeof attempts.$inferSelect;
+export type AssessmentRow = typeof assessments.$inferSelect;
+export type AssessmentQuestionRow = typeof assessmentQuestions.$inferSelect;
+export type AssessmentFunctionRow = typeof assessmentFunctions.$inferSelect;
+export type AssessmentExamineeRow = typeof assessmentExaminees.$inferSelect;
+export type AssessmentVersionRow = typeof assessmentVersions.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type TurnRow = typeof turns.$inferSelect;
 export type EventRow = typeof events.$inferSelect;

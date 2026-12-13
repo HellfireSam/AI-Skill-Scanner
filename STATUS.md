@@ -41,7 +41,7 @@ Every non-e2e suite runs under the one harness. Both lane commands default to fo
 | Lane | Default command | Suites | Membership |
 |---|---|---:|---|
 | `fast` | `npm test` | 25 | `scoring`, `questions`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate` |
-| `integration` | `npm run test:integration` | 29 | `db`, `template-db`, `persistence`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`<br>serial: `template-db`, `queue`, `boot`, `judge` |
+| `integration` | `npm run test:integration` | 30 | `db`, `template-db`, `persistence`, `assessments`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`<br>serial: `template-db`, `queue`, `boot`, `judge` |
 
 The parity oracle (`npm run test:parity`) is the one dependency-free script entry; it blocks the network and empties `PATH` before importing the scorer.
 

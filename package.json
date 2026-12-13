@@ -46,6 +46,7 @@
     "test:db": "tsx scripts/test-db.ts",
     "test:template-db": "tsx scripts/test-template-database.ts",
     "test:persistence": "tsx scripts/test-persistence.ts",
+    "test:assessments": "tsx scripts/test-assessments.ts",
     "test:operator-console": "tsx scripts/test-operator-console.ts",
     "test:question-log": "tsx scripts/test-question-log.ts",
     "test:configuration": "tsx scripts/test-configuration.ts",

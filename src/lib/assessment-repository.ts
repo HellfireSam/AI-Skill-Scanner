@@ -1,0 +1,642 @@
+/**
+ * Organization-scoped Assessment repository (T-R1-242).
+ *
+ * Every read and write takes an `organizationId` and filters on it, exactly like
+ * `src/lib/repository.ts` (ADR-0010): the tenancy condition lives in the data
+ * access layer. The Assessment is the container that owns the ordered Questions,
+ * the assessment-wide scoring weights, the Attempt policy, the report granularity
+ * and the Examinee membership. Publishing appends an immutable snapshot row; it
+ * never rewrites a published version.
+ *
+ * See docs/specs/assessment-owned-scoring-and-attempt-policy.md.
+ */
+
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { getDb } from "./db/client";
+import {
+  assessmentExaminees,
+  assessmentFunctions,
+  assessmentQuestions,
+  assessmentVersions,
+  assessments,
+  employees,
+  functions,
+  questions,
+  type AssessmentRow,
+  type AssessmentVersionRow,
+} from "./db/schema";
+import { getLatestValidations, getQuestionById } from "./repository";
+import { checkReadiness } from "./readiness";
+import {
+  assessmentPublishBlocker,
+  assessmentWeightsFromColumns,
+  DEFAULT_ASSESSMENT_ATTEMPT_POLICY,
+  DEFAULT_ASSESSMENT_REPORT_GRANULARITY,
+  DEFAULT_ASSESSMENT_WEIGHTS,
+  hasWeightedQuestions,
+  normaliseAssessmentAttemptPolicy,
+  normaliseAssessmentWeights,
+  normaliseReportGranularity,
+  validateAssessmentAttemptPolicy,
+  validateAssessmentWeights,
+} from "./assessment-rules";
+import type {
+  AssessmentQuestionSummary,
+  AssessmentRecord,
+  AssessmentReportGranularity,
+  AssessmentStatus,
+  AssessmentSummary,
+  AssessmentVersionRecord,
+  AssessmentVersionSnapshot,
+  AttemptPolicy,
+  DimensionWeights,
+} from "./types";
+
+/** The actor an Assessment save or publish is attributed to. */
+export interface AssessmentActor {
+  userId: number | null;
+  name: string;
+}
+
+/** The fields a builder save may change on the draft. */
+export interface AssessmentDraftUpdate {
+  name?: string;
+  description?: string;
+  weights?: Partial<DimensionWeights>;
+  attemptPolicy?: Partial<AttemptPolicy>;
+  reportGranularity?: Partial<AssessmentReportGranularity>;
+  /** Replaces the ordered Question membership when present. */
+  questionIds?: number[];
+  /** Replaces the Function membership when present. */
+  functionIds?: number[];
+  /** Replaces the named-Examinee membership when present. */
+  examineeIds?: number[];
+}
+
+/** A new Assessment starts empty with the confirmed defaults (45/45/10, one attempt). */
+export function defaultAssessmentDraft(name = "Untitled assessment"): {
+  name: string;
+  weights: DimensionWeights;
+  attemptPolicy: AttemptPolicy;
+  reportGranularity: AssessmentReportGranularity;
+} {
+  return {
+    name,
+    weights: { ...DEFAULT_ASSESSMENT_WEIGHTS },
+    attemptPolicy: { ...DEFAULT_ASSESSMENT_ATTEMPT_POLICY },
+    reportGranularity: { ...DEFAULT_ASSESSMENT_REPORT_GRANULARITY },
+  };
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+// ---------------------------------------------------------------------------
+// Reads
+// ---------------------------------------------------------------------------
+
+function mapQuestionSummary(row: {
+  questionId: number;
+  key: string;
+  title: string;
+  type: string;
+  sortOrder: number;
+  functionSlug: string;
+  functionName: string;
+}): AssessmentQuestionSummary {
+  return {
+    questionId: row.questionId,
+    key: row.key,
+    title: row.title,
+    type: row.type as AssessmentQuestionSummary["type"],
+    sortOrder: row.sortOrder,
+    functionSlug: row.functionSlug,
+    functionName: row.functionName,
+  };
+}
+
+async function loadAssessmentQuestions(assessmentId: number): Promise<AssessmentQuestionSummary[]> {
+  const rows = await getDb()
+    .select({
+      questionId: assessmentQuestions.questionId,
+      key: questions.key,
+      title: questions.title,
+      type: questions.type,
+      sortOrder: assessmentQuestions.sortOrder,
+      functionSlug: functions.slug,
+      functionName: functions.name,
+    })
+    .from(assessmentQuestions)
+    .innerJoin(questions, eq(questions.id, assessmentQuestions.questionId))
+    .innerJoin(functions, eq(functions.id, questions.functionId))
+    .where(eq(assessmentQuestions.assessmentId, assessmentId))
+    .orderBy(asc(assessmentQuestions.sortOrder), asc(assessmentQuestions.id));
+  return rows.map(mapQuestionSummary);
+}
+
+function assessmentRowToRecord(
+  row: AssessmentRow,
+  parts: {
+    questions: AssessmentQuestionSummary[];
+    functionIds: number[];
+    examineeIds: number[];
+    publishedVersion: number | null;
+  },
+): AssessmentRecord {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    name: row.name,
+    description: row.description,
+    status: row.status as AssessmentStatus,
+    weights: assessmentWeightsFromColumns(row),
+    attemptPolicy: {
+      maxAttempts: row.maxAttempts,
+      unlimitedAttempts: row.unlimitedAttempts,
+      attemptAggregation: row.attemptAggregation as AttemptPolicy["attemptAggregation"],
+    },
+    reportGranularity: normaliseReportGranularity(JSON.parse(row.reportGranularity || "{}")),
+    questions: parts.questions,
+    functionIds: parts.functionIds,
+    examineeIds: parts.examineeIds,
+    publishedVersion: parts.publishedVersion,
+    publishedAt: row.publishedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+/** The latest published version number per Assessment, in one query. */
+async function latestVersionNumbers(
+  organizationId: number,
+  assessmentIds: number[],
+): Promise<Map<number, number>> {
+  if (assessmentIds.length === 0) return new Map();
+  const rows = await getDb()
+    .select({
+      assessmentId: assessmentVersions.assessmentId,
+      version: sql<number>`max(${assessmentVersions.version})`,
+    })
+    .from(assessmentVersions)
+    .where(
+      and(
+        eq(assessmentVersions.organizationId, organizationId),
+        inArray(assessmentVersions.assessmentId, assessmentIds),
+      ),
+    )
+    .groupBy(assessmentVersions.assessmentId);
+  return new Map(rows.map((row) => [row.assessmentId, Number(row.version)]));
+}
+
+/** One Assessment in full (draft settings, ordered Questions and memberships). */
+export async function getAssessment(organizationId: number, id: number): Promise<AssessmentRecord | null> {
+  const [row] = await getDb()
+    .select()
+    .from(assessments)
+    .where(and(eq(assessments.organizationId, organizationId), eq(assessments.id, id)))
+    .limit(1);
+  if (!row) return null;
+  const [questionRows, functionRows, examineeRows, versions] = await Promise.all([
+    loadAssessmentQuestions(id),
+    getDb()
+      .select({ functionId: assessmentFunctions.functionId })
+      .from(assessmentFunctions)
+      .where(eq(assessmentFunctions.assessmentId, id)),
+    getDb()
+      .select({ employeeId: assessmentExaminees.employeeId })
+      .from(assessmentExaminees)
+      .where(eq(assessmentExaminees.assessmentId, id)),
+    latestVersionNumbers(organizationId, [id]),
+  ]);
+  return assessmentRowToRecord(row, {
+    questions: questionRows,
+    functionIds: functionRows.map((entry) => entry.functionId),
+    examineeIds: examineeRows.map((entry) => entry.employeeId),
+    publishedVersion: versions.get(id) ?? null,
+  });
+}
+
+/**
+ * The Assessments list. Counts are resolved in a bounded number of queries (no
+ * per-row query): the outcome is the same summary shape the admin table reads.
+ */
+export async function listAssessments(organizationId: number): Promise<AssessmentSummary[]> {
+  const rows = await getDb()
+    .select()
+    .from(assessments)
+    .where(eq(assessments.organizationId, organizationId))
+    .orderBy(desc(assessments.updatedAt), asc(assessments.id));
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+
+  const [questionRows, functionRows, examineeRows] = await Promise.all([
+    getDb()
+      .select({ assessmentId: assessmentQuestions.assessmentId })
+      .from(assessmentQuestions)
+      .where(inArray(assessmentQuestions.assessmentId, ids)),
+    getDb()
+      .select({
+        assessmentId: assessmentFunctions.assessmentId,
+        functionId: assessmentFunctions.functionId,
+        name: functions.name,
+      })
+      .from(assessmentFunctions)
+      .innerJoin(functions, eq(functions.id, assessmentFunctions.functionId))
+      .where(inArray(assessmentFunctions.assessmentId, ids)),
+    getDb()
+      .select({ assessmentId: assessmentExaminees.assessmentId, employeeId: assessmentExaminees.employeeId })
+      .from(assessmentExaminees)
+      .where(inArray(assessmentExaminees.assessmentId, ids)),
+  ]);
+
+  // Function membership includes every employee of every selected Function.
+  const functionIds = [...new Set(functionRows.map((row) => row.functionId))];
+  const employeeRows =
+    functionIds.length > 0
+      ? await getDb()
+          .select({ id: employees.id, functionId: employees.functionId })
+          .from(employees)
+          .where(and(eq(employees.organizationId, organizationId), inArray(employees.functionId, functionIds)))
+      : [];
+  const employeesByFunction = new Map<number, number[]>();
+  for (const employee of employeeRows) {
+    const list = employeesByFunction.get(employee.functionId) ?? [];
+    list.push(employee.id);
+    employeesByFunction.set(employee.functionId, list);
+  }
+
+  const questionCounts = new Map<number, number>();
+  for (const row of questionRows) questionCounts.set(row.assessmentId, (questionCounts.get(row.assessmentId) ?? 0) + 1);
+
+  const functionNames = new Map<number, string[]>();
+  const functionIdsByAssessment = new Map<number, number[]>();
+  for (const row of functionRows) {
+    functionNames.set(row.assessmentId, [...(functionNames.get(row.assessmentId) ?? []), row.name]);
+    functionIdsByAssessment.set(row.assessmentId, [
+      ...(functionIdsByAssessment.get(row.assessmentId) ?? []),
+      row.functionId,
+    ]);
+  }
+
+  const examineeIdsByAssessment = new Map<number, number[]>();
+  for (const row of examineeRows) {
+    examineeIdsByAssessment.set(row.assessmentId, [
+      ...(examineeIdsByAssessment.get(row.assessmentId) ?? []),
+      row.employeeId,
+    ]);
+  }
+
+  return rows.map((row) => {
+    const included = new Set<number>(examineeIdsByAssessment.get(row.id) ?? []);
+    for (const functionId of functionIdsByAssessment.get(row.id) ?? []) {
+      for (const employeeId of employeesByFunction.get(functionId) ?? []) included.add(employeeId);
+    }
+    return {
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      status: row.status as AssessmentStatus,
+      questionCount: questionCounts.get(row.id) ?? 0,
+      examineeCount: included.size,
+      functionNames: functionNames.get(row.id) ?? [],
+      // Delivery (a Session linked to an Assessment) does not ship in this slice;
+      // the column renders as "not started" until the delivery slice lands.
+      startedCount: 0,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  });
+}
+
+/** Every immutable published version of one Assessment, newest first. */
+export async function listAssessmentVersions(
+  organizationId: number,
+  assessmentId: number,
+): Promise<AssessmentVersionRecord[]> {
+  const rows = await getDb()
+    .select()
+    .from(assessmentVersions)
+    .where(
+      and(
+        eq(assessmentVersions.organizationId, organizationId),
+        eq(assessmentVersions.assessmentId, assessmentId),
+      ),
+    )
+    .orderBy(desc(assessmentVersions.version));
+  return rows.map(mapVersionRow);
+}
+
+/** The newest published version, or null before the first publish. */
+export async function getLatestAssessmentVersion(
+  organizationId: number,
+  assessmentId: number,
+): Promise<AssessmentVersionRecord | null> {
+  const [row] = await getDb()
+    .select()
+    .from(assessmentVersions)
+    .where(
+      and(
+        eq(assessmentVersions.organizationId, organizationId),
+        eq(assessmentVersions.assessmentId, assessmentId),
+      ),
+    )
+    .orderBy(desc(assessmentVersions.version))
+    .limit(1);
+  return row ? mapVersionRow(row) : null;
+}
+
+function mapVersionRow(row: AssessmentVersionRow): AssessmentVersionRecord {
+  return {
+    id: row.id,
+    assessmentId: row.assessmentId,
+    version: row.version,
+    actorName: row.actorName,
+    snapshot: JSON.parse(row.snapshotJson) as AssessmentVersionSnapshot,
+    createdAt: row.createdAt,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Writes
+// ---------------------------------------------------------------------------
+
+/** Create an empty draft Assessment with the confirmed defaults. */
+export async function createAssessment(
+  organizationId: number,
+  input: { name: string; description?: string },
+): Promise<AssessmentRecord> {
+  const timestamp = nowIso();
+  const draft = defaultAssessmentDraft(input.name.trim() || "Untitled assessment");
+  const [row] = await getDb()
+    .insert(assessments)
+    .values({
+      organizationId,
+      name: draft.name,
+      description: input.description ?? "",
+      status: "draft",
+      outputWeight: draft.weights.output,
+      promptWeight: draft.weights.prompt,
+      tokenEfficiencyWeight: draft.weights.token_efficiency,
+      maxAttempts: draft.attemptPolicy.maxAttempts,
+      unlimitedAttempts: draft.attemptPolicy.unlimitedAttempts === true,
+      attemptAggregation: draft.attemptPolicy.attemptAggregation,
+      reportGranularity: JSON.stringify(draft.reportGranularity),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    })
+    .returning();
+  return assessmentRowToRecord(row, {
+    questions: [],
+    functionIds: [],
+    examineeIds: [],
+    publishedVersion: null,
+  });
+}
+
+/**
+ * Validate that every id belongs to the Organization before a membership write;
+ * a cross-tenant id must never enter a membership row.
+ */
+async function assertQuestionIds(organizationId: number, ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  const unique = [...new Set(ids)];
+  const rows = await getDb()
+    .select({ id: questions.id })
+    .from(questions)
+    .where(and(eq(questions.organizationId, organizationId), inArray(questions.id, unique)));
+  if (rows.length !== unique.length) throw new Error("One or more Question ids do not belong to this Organization.");
+}
+
+async function assertFunctionIds(organizationId: number, ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  const unique = [...new Set(ids)];
+  const rows = await getDb()
+    .select({ id: functions.id })
+    .from(functions)
+    .where(and(eq(functions.organizationId, organizationId), inArray(functions.id, unique)));
+  if (rows.length !== unique.length) throw new Error("One or more Function ids do not belong to this Organization.");
+}
+
+async function assertEmployeeIds(organizationId: number, ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  const unique = [...new Set(ids)];
+  const rows = await getDb()
+    .select({ id: employees.id })
+    .from(employees)
+    .where(and(eq(employees.organizationId, organizationId), inArray(employees.id, unique)));
+  if (rows.length !== unique.length) throw new Error("One or more Employee ids do not belong to this Organization.");
+}
+
+/** Apply a builder save to the draft (settings and, when given, memberships). */
+export async function updateAssessmentDraft(
+  organizationId: number,
+  assessmentId: number,
+  update: AssessmentDraftUpdate,
+): Promise<AssessmentRecord | null> {
+  const db = getDb();
+  const existing = await getAssessment(organizationId, assessmentId);
+  if (!existing) return null;
+
+  if (update.questionIds) await assertQuestionIds(organizationId, update.questionIds);
+  if (update.functionIds) await assertFunctionIds(organizationId, update.functionIds);
+  if (update.examineeIds) await assertEmployeeIds(organizationId, update.examineeIds);
+
+  const weights = update.weights ? normaliseAssessmentWeights({ ...existing.weights, ...update.weights }) : null;
+  const policy = update.attemptPolicy
+    ? normaliseAssessmentAttemptPolicy({ ...existing.attemptPolicy, ...update.attemptPolicy })
+    : null;
+  if (weights) {
+    const validation = validateAssessmentWeights(weights);
+    if (!validation.ok) throw new Error(validation.error);
+  }
+  if (policy) {
+    const validation = validateAssessmentAttemptPolicy(policy);
+    if (!validation.ok) throw new Error(validation.error);
+  }
+  const granularity = update.reportGranularity
+    ? normaliseReportGranularity({ ...existing.reportGranularity, ...update.reportGranularity })
+    : null;
+
+  const name = update.name === undefined ? null : update.name.trim();
+  if (name !== null && name === "") throw new Error("The Assessment needs a name.");
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(assessments)
+      .set({
+        ...(name !== null ? { name } : {}),
+        ...(update.description !== undefined ? { description: update.description } : {}),
+        ...(weights
+          ? {
+              outputWeight: weights.output,
+              promptWeight: weights.prompt,
+              tokenEfficiencyWeight: weights.token_efficiency,
+            }
+          : {}),
+        ...(policy
+          ? {
+              maxAttempts: policy.maxAttempts,
+              unlimitedAttempts: policy.unlimitedAttempts === true,
+              attemptAggregation: policy.attemptAggregation,
+            }
+          : {}),
+        ...(granularity ? { reportGranularity: JSON.stringify(granularity) } : {}),
+        updatedAt: nowIso(),
+      })
+      .where(and(eq(assessments.organizationId, organizationId), eq(assessments.id, assessmentId)));
+
+    if (update.questionIds) {
+      const questionIds = [...new Set(update.questionIds)];
+      await tx.delete(assessmentQuestions).where(eq(assessmentQuestions.assessmentId, assessmentId));
+      if (questionIds.length > 0) {
+        await tx.insert(assessmentQuestions).values(
+          questionIds.map((questionId, index) => ({ assessmentId, questionId, sortOrder: index })),
+        );
+      }
+    }
+    if (update.functionIds) {
+      const functionIds = [...new Set(update.functionIds)];
+      await tx.delete(assessmentFunctions).where(eq(assessmentFunctions.assessmentId, assessmentId));
+      if (functionIds.length > 0) {
+        await tx.insert(assessmentFunctions).values(functionIds.map((functionId) => ({ assessmentId, functionId })));
+      }
+    }
+    if (update.examineeIds) {
+      const examineeIds = [...new Set(update.examineeIds)];
+      await tx.delete(assessmentExaminees).where(eq(assessmentExaminees.assessmentId, assessmentId));
+      if (examineeIds.length > 0) {
+        await tx.insert(assessmentExaminees).values(examineeIds.map((employeeId) => ({ assessmentId, employeeId })));
+      }
+    }
+  });
+  return getAssessment(organizationId, assessmentId);
+}
+
+/** Delete an Assessment (its memberships and versions cascade). */
+export async function deleteAssessment(organizationId: number, assessmentId: number): Promise<boolean> {
+  const deleted = await getDb()
+    .delete(assessments)
+    .where(and(eq(assessments.organizationId, organizationId), eq(assessments.id, assessmentId)))
+    .returning({ id: assessments.id });
+  return deleted.length > 0;
+}
+
+/**
+ * The publish gate: Questions present and Ready, the weights valid when the
+ * Assessment has weighted Questions, and a valid Attempt policy and name.
+ */
+export async function getAssessmentPublishBlocker(
+  organizationId: number,
+  assessment: AssessmentRecord,
+): Promise<string | null> {
+  const questionRecords = await Promise.all(
+    assessment.questions.map((question) => getQuestionById(organizationId, question.questionId)),
+  );
+  const validations = await getLatestValidations(
+    organizationId,
+    assessment.questions.map((question) => question.questionId),
+  );
+  const readiness = questionRecords.map((question) =>
+    question ? checkReadiness(question, validations.get(question.id) ?? null) : null,
+  );
+  const missing = readiness.findIndex((entry) => entry === null);
+  const blocker = assessmentPublishBlocker({
+    questions: assessment.questions.map((question, index) => ({
+      title: question.title,
+      // A missing Question row cannot be published either; treat it as not ready.
+      ready: readiness[index]?.status === "ready",
+    })),
+    weights: assessment.weights,
+    hasWeightedQuestions: hasWeightedQuestions(assessment.questions),
+  });
+  if (blocker) return blocker;
+  if (missing >= 0) return "A Question in this Assessment no longer exists.";
+  if (assessment.name.trim() === "") return "The Assessment needs a name.";
+  const policyValidation = validateAssessmentAttemptPolicy(assessment.attemptPolicy);
+  if (!policyValidation.ok) return policyValidation.error ?? "The Attempt policy is invalid.";
+  return null;
+}
+
+/**
+ * Publish the Assessment: append one immutable version snapshot and move the
+ * Assessment to Published. Publishing a second time appends the next version
+ * rather than rewriting the previous one.
+ */
+export async function publishAssessment(
+  organizationId: number,
+  assessmentId: number,
+  actor: AssessmentActor,
+): Promise<{ version: AssessmentVersionRecord } | { error: string }> {
+  const assessment = await getAssessment(organizationId, assessmentId);
+  if (!assessment) return { error: "The Assessment was not found." };
+  const blocker = await getAssessmentPublishBlocker(organizationId, assessment);
+  if (blocker) return { error: blocker };
+
+  const functionRows =
+    assessment.functionIds.length > 0
+      ? await getDb()
+          .select({ id: functions.id, slug: functions.slug, name: functions.name })
+          .from(functions)
+          .where(and(eq(functions.organizationId, organizationId), inArray(functions.id, assessment.functionIds)))
+      : [];
+  // The published Examinee snapshot is the resolved delivery list: every employee
+  // in a selected Function, plus the named Examinees added on top.
+  const examineeScopes = [];
+  if (assessment.functionIds.length > 0) examineeScopes.push(inArray(employees.functionId, assessment.functionIds));
+  if (assessment.examineeIds.length > 0) examineeScopes.push(inArray(employees.id, assessment.examineeIds));
+  const examineeRows =
+    examineeScopes.length > 0
+      ? await getDb()
+          .select({
+            employeeId: employees.id,
+            name: employees.name,
+            email: employees.email,
+            functionId: employees.functionId,
+            functionName: functions.name,
+          })
+          .from(employees)
+          .innerJoin(functions, eq(functions.id, employees.functionId))
+          .where(and(eq(employees.organizationId, organizationId), or(...examineeScopes)))
+      : [];
+
+  const publishedAt = nowIso();
+  const snapshot: AssessmentVersionSnapshot = {
+    name: assessment.name,
+    description: assessment.description,
+    weights: assessment.weights,
+    attemptPolicy: assessment.attemptPolicy,
+    reportGranularity: assessment.reportGranularity,
+    questions: assessment.questions,
+    functions: functionRows,
+    examinees: examineeRows,
+    publishedAt,
+  };
+
+  const db = getDb();
+  const result = await db.transaction(async (tx) => {
+    const [latest] = await tx
+      .select({ version: sql<number>`coalesce(max(${assessmentVersions.version}), 0)` })
+      .from(assessmentVersions)
+      .where(eq(assessmentVersions.assessmentId, assessmentId));
+    const version = Number(latest?.version ?? 0) + 1;
+    const [row] = await tx
+      .insert(assessmentVersions)
+      .values({
+        organizationId,
+        assessmentId,
+        version,
+        actorUserId: actor.userId,
+        actorName: actor.name,
+        snapshotJson: JSON.stringify(snapshot),
+        createdAt: publishedAt,
+      })
+      .returning();
+    await tx
+      .update(assessments)
+      .set({ status: "published", publishedAt, updatedAt: publishedAt })
+      .where(and(eq(assessments.organizationId, organizationId), eq(assessments.id, assessmentId)));
+    return mapVersionRow(row);
+  });
+  return { version: result };
+}
