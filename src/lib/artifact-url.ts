@@ -22,13 +22,18 @@ export type DownloadResource = "artifact" | "question-asset";
 
 function signingSecret(): string {
   loadEnv();
-  const secret = (process.env.ARTIFACT_URL_SECRET ?? process.env.AUTH_SECRET ?? "").trim();
-  if (!secret) {
-    throw new Error(
-      "ARTIFACT_URL_SECRET (or AUTH_SECRET) must be configured before an Artifact download URL can be signed.",
-    );
+  // An empty value means "not configured", not "the secret is the empty string".
+  // The compose stack interpolates `ARTIFACT_URL_SECRET: ${ARTIFACT_URL_SECRET:-}`,
+  // so a deployment that sets only AUTH_SECRET still hands this process a blank
+  // variable; before #301 that blank value shadowed the AUTH_SECRET fallback and
+  // every Material upload answered 500 after recording its Asset.
+  for (const candidate of [process.env.ARTIFACT_URL_SECRET, process.env.AUTH_SECRET]) {
+    const secret = (candidate ?? "").trim();
+    if (secret) return secret;
   }
-  return secret;
+  throw new Error(
+    "ARTIFACT_URL_SECRET (or AUTH_SECRET) must be configured before an Artifact download URL can be signed.",
+  );
 }
 
 function signature(resource: DownloadResource, resourceId: number, organizationId: number, expiresAt: number): string {

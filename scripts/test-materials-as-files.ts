@@ -30,7 +30,9 @@ import { POST as materialUploadRoute } from "../src/app/api/admin/questions/[key
 import { PUT as configurationRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
 import { POST as replaceTextMaterialRoute } from "../src/app/api/admin/questions/[key]/materials/text/replace/route";
 import { GET as assetDownloadRoute } from "../src/app/api/question-assets/[id]/download/route";
+import { verifyQuestionAssetDownloadUrl } from "../src/lib/artifact-url";
 import { ensureAdminIdentity, type AuthIdentity } from "../src/lib/auth/identity";
+import { loadAuthRuntimeConfig } from "../src/lib/auth/runtime";
 import { createSessionCookie } from "../src/lib/auth/session";
 import { closeDb, getDb } from "../src/lib/db/client";
 import { runMigrations } from "../src/lib/db/migrate";
@@ -154,6 +156,40 @@ async function uploadMaterial(
   return materialUploadRoute(multipartRequest(cookie, key, filename, mimeType, bytes), {
     params: Promise.resolve({ key }),
   });
+}
+
+/**
+ * #301: the compose stack interpolates `ARTIFACT_URL_SECRET: ${ARTIFACT_URL_SECRET:-}`,
+ * so a deployment that sets only AUTH_SECRET hands the process an *empty* variable.
+ * An empty value must fall back to AUTH_SECRET — treating it as a present-but-blank
+ * secret made every Material upload return 500 after the Asset was already recorded.
+ */
+async function testEmptyArtifactSecretFallsBack(adminCookie: string, key: string): Promise<void> {
+  console.log("An empty ARTIFACT_URL_SECRET falls back to AUTH_SECRET (#301)");
+  const previousArtifactSecret = process.env.ARTIFACT_URL_SECRET;
+  const previousAuthSecret = process.env.AUTH_SECRET;
+  // Pin AUTH_SECRET to the secret already in force so the minted admin cookie still
+  // verifies while the signing secret is exercised.
+  process.env.AUTH_SECRET = loadAuthRuntimeConfig().secret;
+  process.env.ARTIFACT_URL_SECRET = "";
+  try {
+    const probe = utf8("# Fallback probe\n\nA deployment configured with only AUTH_SECRET.\n");
+    const response = await uploadMaterial(adminCookie, key, "fallback-secret-probe.md", "text/markdown", probe);
+    equal(response.status, 201, "the upload succeeds when only AUTH_SECRET is configured");
+    const payload = await body<{ asset?: QuestionAssetRecord; downloadUrl?: string }>(response);
+    if (payload.asset === undefined) throw new Error("the fallback probe returned no Asset");
+    const link = new URL(payload.downloadUrl ?? "", BASE).searchParams;
+    assert((payload.downloadUrl ?? "").includes("sig="), "the response carries a signed Asset link");
+    assert(
+      verifyQuestionAssetDownloadUrl(payload.asset.id, link.get("org") ?? "", link.get("expires"), link.get("sig")).ok,
+      "the fallback-signed link verifies",
+    );
+  } finally {
+    if (previousArtifactSecret === undefined) delete process.env.ARTIFACT_URL_SECRET;
+    else process.env.ARTIFACT_URL_SECRET = previousArtifactSecret;
+    if (previousAuthSecret === undefined) delete process.env.AUTH_SECRET;
+    else process.env.AUTH_SECRET = previousAuthSecret;
+  }
 }
 
 function utf8(value: string): Uint8Array {
@@ -973,6 +1009,7 @@ async function main(): Promise<void> {
 
   testAuthoringRules();
   await testRouteBoundary(organizationId, adminCookie, question);
+  await testEmptyArtifactSecretFallsBack(adminCookie, KEY);
   const authored = await testAuthoredAsset(organizationId, admin, adminCookie, question);
   await testPromptParity(authored, adminCookie);
   await testIdempotencyAndCollisions(organizationId, question, adminCookie, authored.markdown);
