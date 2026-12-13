@@ -3,8 +3,10 @@
  * #215).
  *
  * A Conversation's Harness Profile carries a system prompt that may reference the
- * reserved runtime variables (`{{questionContext}}`, `{{materials}}`) and one
- * identifier per Material Item disclosed in the Agent's context. The identifier is
+ * reserved runtime variables (`{{problemStatement}}`, `{{materials}}`) and one
+ * identifier per Material Item disclosed in the Agent's context. The legacy
+ * internal alias `{{questionContext}}` is accepted for saved configurations and
+ * pinned templates but is never offered (#322). The identifier is
  * the Material's **exact title** — `{{Vendor policy}}`, `{{Renewal offer}}` — so
  * the author inserts the name they already see. A hidden `{{material_N}}` legacy
  * alias keeps an already-saved positional prompt validating and resolving without
@@ -18,8 +20,18 @@
  * has no database, filesystem or Next.js dependency.
  */
 
-/** The variables every Conversation runtime supplies, in canonical order. */
-export const CONVERSATION_RESERVED_VARIABLES = ["questionContext", "materials"] as const;
+/**
+ * The reserved runtime variables new authoring offers, in canonical order (#322).
+ * `problemStatement` is the product word for the Question statement.
+ */
+export const CONVERSATION_RESERVED_VARIABLES = ["problemStatement", "materials"] as const;
+
+/**
+ * Reserved variables accepted only as legacy aliases: a saved configuration or a
+ * pinned template that still names `questionContext` keeps validating and
+ * resolving, but the editor never writes or offers it (#322).
+ */
+export const CONVERSATION_LEGACY_VARIABLES = ["questionContext"] as const;
 
 /**
  * Matches a `{{name}}` placeholder. The name is everything up to the closing
@@ -115,6 +127,7 @@ export function conversationTemplateContract(
 ): ConversationTemplateContract {
   const accepted = [
     ...conversationTemplateVariables(materialContext),
+    ...CONVERSATION_LEGACY_VARIABLES,
     ...materialContext.availableAliases,
   ];
   const used = deriveTemplateVariables(template);

@@ -8,6 +8,7 @@
  */
 
 import {
+  CONVERSATION_LEGACY_VARIABLES,
   CONVERSATION_RESERVED_VARIABLES,
   conversationTemplateContract,
   conversationTemplateError,
@@ -151,7 +152,10 @@ export function agentMaterialText(
  * The titles a Material Item may not use: the reserved runtime variables and the
  * hidden positional alias form (#215).
  */
-export const RESERVED_MATERIAL_TITLES: readonly string[] = [...CONVERSATION_RESERVED_VARIABLES];
+export const RESERVED_MATERIAL_TITLES: readonly string[] = [
+  ...CONVERSATION_RESERVED_VARIABLES,
+  ...CONVERSATION_LEGACY_VARIABLES,
+];
 
 /**
  * One Material Item's title error, or null when the title is a usable identifier.
@@ -262,19 +266,22 @@ export function materialTemplateValues(
 }
 
 /**
- * The complete template-value map for a Conversation call: `questionContext`,
- * the combined `materials`, every available title identifier and the hidden legacy
- * aliases. This is the one function save validation, Ready, the workbench preview,
- * the judge criteria substitution and the runtime harness share (#40–#42, #215).
+ * The complete template-value map for a Conversation call: `problemStatement`,
+ * its legacy `questionContext` alias, the combined `materials`, every available
+ * title identifier and the hidden legacy aliases. This is the one function save
+ * validation, Ready, the workbench preview, the judge criteria substitution and
+ * the runtime harness share (#40–#42, #215, #322).
  */
 export function conversationTemplateValues(
-  questionContext: string,
+  problemStatement: string,
   materials: readonly MaterialItem[],
   assets: readonly QuestionAssetRecord[] = [],
 ): Record<string, string> {
   const values = materialTemplateValues(materials, assets);
   return {
-    questionContext,
+    problemStatement,
+    // The legacy alias keeps a saved prompt resolving; nothing new writes it (#322).
+    questionContext: problemStatement,
     materials: values.materials,
     ...values.byTitle,
     ...values.byLegacyAlias,

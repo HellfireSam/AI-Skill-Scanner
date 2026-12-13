@@ -366,7 +366,7 @@
         "systemPrompt": {
           "type": "string",
           "minLength": 1,
-          "description": "Required for a Conversation: a non-blank template for the Agent Under Test's system prompt. It is sent at the start of every model call, ahead of the Active Path history. Supported placeholders: `{{questionContext}}` (the Question statement), `{{materials}}` (every Material Item disclosed in the Agent's context, in authored order, joined by a blank line), and one identifier per in-context Material Item written as that item's exact title — `{{Supplier policy}}`. A hidden legacy alias `{{material_N}}` (1-based authored position) still resolves for an already-saved prompt but is not offered; a Material titled with that form is refused. Every placeholder must resolve or Save/Ready refuses with the available list. If the prompt omits `{{materials}}`, the in-context Materials are stored and shown to the examinee but never reach the model — a silent authoring trap."
+          "description": "Required for a Conversation: a non-blank template for the Agent Under Test's system prompt. It is sent at the start of every model call, ahead of the Active Path history. Supported placeholders: `{{problemStatement}}` (the Question statement; `{{questionContext}}` remains a read-only legacy alias), `{{materials}}` (every Material Item disclosed in the Agent's context, in authored order, joined by a blank line), and one identifier per in-context Material Item written as that item's exact title — `{{Supplier policy}}`. A hidden legacy alias `{{material_N}}` (1-based authored position) still resolves for an already-saved prompt but is not offered; a Material titled with that form is refused. Every placeholder must resolve or Save/Ready refuses with the available list. If the prompt omits `{{materials}}`, the in-context Materials are stored and shown to the examinee but never reach the model — a silent authoring trap."
         },
         "templateVariables": {
           "type": "array",
@@ -605,8 +605,8 @@
         "title": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^(?!.*[{}])(?!materials$)(?!questionContext$)(?!material_[1-9][0-9]*$).*\\S.*$",
-          "description": "Required title. It is also the item's system-prompt identifier when the item is in the Agent's context: the author inserts it as `{{Title}}`, and the substitution carries a `--- Title ---` header plus the item's content. Constraints: non-blank; no `{` or `}`; unique across the file's items; must not be the reserved variable `materials` or `questionContext`; must not look like the legacy `material_N` alias. Titles are trimmed for the identifier, and renaming a title that a prompt or criterion references fails Save/Ready until the reference is updated."
+          "pattern": "^(?!.*[{}])(?!materials$)(?!problemStatement$)(?!questionContext$)(?!material_[1-9][0-9]*$).*\\S.*$",
+          "description": "Required title. It is also the item's system-prompt identifier when the item is in the Agent's context: the author inserts it as `{{Title}}`, and the substitution carries a `--- Title ---` header plus the item's content. Constraints: non-blank; no `{` or `}`; unique across the file's items; must not be the reserved variable `materials`, `problemStatement` or the legacy `questionContext`; must not look like the legacy `material_N` alias. Titles are trimmed for the identifier, and renaming a title that a prompt or criterion references fails Save/Ready until the reference is updated."
         },
         "text": {
           "type": "string",

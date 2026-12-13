@@ -185,7 +185,9 @@ export async function runHarnessAgent(args: RunAgentArgs): Promise<AgentRunResul
       ? args.examineePrompt
       : renderHarnessSystemPrompt(harness.systemPrompt, {
           ...args.templateVariables,
-          questionContext: args.templateVariables?.questionContext ?? "",
+          problemStatement:
+            args.templateVariables?.problemStatement ?? args.templateVariables?.questionContext ?? "",
+          questionContext: args.templateVariables?.questionContext ?? args.templateVariables?.problemStatement ?? "",
           materials:
             args.templateVariables?.materials ??
             (typeof args.testCaseInput === "string" ? args.testCaseInput : ""),

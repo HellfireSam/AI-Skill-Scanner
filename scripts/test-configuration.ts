@@ -1643,17 +1643,17 @@ function testTemplateContract(): void {
   console.log("Conversation template-variable contract (#40)");
   equal(
     conversationTemplateVariables(),
-    ["questionContext", "materials"],
+    ["problemStatement", "materials"],
     "the reserved variables are the runtime-supplied set",
   );
-  const valid = conversationTemplateContract("Use {{questionContext}} then {{materials}}.");
-  equal(valid.used, ["questionContext", "materials"], "the contract derives the used variables in first-seen order");
+  const valid = conversationTemplateContract("Use {{problemStatement}} then {{materials}}.");
+  equal(valid.used, ["problemStatement", "materials"], "the contract derives the used variables in first-seen order");
   equal(conversationTemplateError(valid), null, "a reserved variable validates");
-  const unknown = conversationTemplateContract("Use {{questionContext}} and {{mystery}}.");
+  const unknown = conversationTemplateContract("Use {{problemStatement}} and {{mystery}}.");
   equal(unknown.unknown, ["mystery"], "an unknown variable is the only refusal");
   equal(
     conversationTemplateError(unknown),
-    "Unknown template variable {{mystery}}. Supported: {{questionContext}}, {{materials}}.",
+    "Unknown template variable {{mystery}}. Supported: {{problemStatement}}, {{materials}}.",
     "the refusal lists the supported variables",
   );
   const titleContext = {
@@ -1663,7 +1663,7 @@ function testTemplateContract(): void {
   };
   equal(
     conversationTemplateVariables(titleContext),
-    ["questionContext", "materials", "Vendor policy", "Renewal offer"],
+    ["problemStatement", "materials", "Vendor policy", "Renewal offer"],
     "the chips offer the reserved variables and the Material titles, never the hidden aliases (#215)",
   );
   equal(
@@ -1690,7 +1690,7 @@ function testTemplateContract(): void {
   );
   equal(
     conversationTemplateError(conversationTemplateContract("Ref {{Nope}}", titleContext)),
-    "Unknown template variable {{Nope}}. Supported: {{questionContext}}, {{materials}}, {{Vendor policy}}, {{Renewal offer}}.",
+    "Unknown template variable {{Nope}}. Supported: {{problemStatement}}, {{materials}}, {{Vendor policy}}, {{Renewal offer}}.",
     "an unknown variable lists the reserved variables and the available titles",
   );
   assert(
@@ -1703,9 +1703,18 @@ function testTemplateContract(): void {
     "rendering substitutes supplied values and leaves unsupported placeholders untouched",
   );
   equal(
-    deriveTemplateVariables("{{questionContext}} {{materials}} {{questionContext}}"),
-    ["questionContext", "materials"],
+    deriveTemplateVariables("{{problemStatement}} {{materials}} {{problemStatement}}"),
+    ["problemStatement", "materials"],
     "derived variables are unique and keep first-seen order",
+  );
+  equal(
+    conversationTemplateContract("Use {{questionContext}} then {{materials}}.").unknown,
+    [],
+    "the legacy questionContext alias still validates a saved prompt (#322)",
+  );
+  assert(
+    !conversationTemplateVariables(titleContext).includes("questionContext"),
+    "the legacy alias is accepted but never offered (#322)",
   );
 
   // Chip insertion at the caret (#109): no browser involved — the workbench calls
@@ -1718,8 +1727,8 @@ function testTemplateContract(): void {
     "a caret mid-text inserts at the caret and leaves the rest intact",
   );
   equal(
-    insertTemplateVariable("Summarise {{materials}}.", "questionContext", { start: 10, end: 23 }),
-    { text: "Summarise {{questionContext}}.", caret: 29 },
+    insertTemplateVariable("Summarise {{materials}}.", "problemStatement", { start: 10, end: 23 }),
+    { text: "Summarise {{problemStatement}}.", caret: 30 },
     "a selection is replaced by the snippet",
   );
   equal(
@@ -1755,7 +1764,7 @@ function testTemplateContract(): void {
   const canonical = canonicalConfigurationDocument(configuration);
   equal(
     (canonical.harness as { templateVariables?: string[] }).templateVariables,
-    ["materials", "questionContext"],
+    ["materials", "problemStatement"],
     "the derived variable list is part of the configuration fingerprint",
   );
 }

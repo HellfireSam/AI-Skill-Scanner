@@ -335,7 +335,7 @@ function testMaterialContract(): void {
   );
   equal(
     conversationTemplateVariables(identifierContext),
-    ["questionContext", "materials", "Vendor policy", "Account notes"],
+    ["problemStatement", "materials", "Vendor policy", "Account notes"],
     "the chips offer the reserved variables and the Material titles, never the hidden aliases",
   );
   equal(materialVariable(2), "material_2", "the hidden alias is derived from its 1-based authored position");
@@ -383,9 +383,14 @@ function testMaterialContract(): void {
 
   console.log("Conversation template contract with title identifiers (#40, #215)");
   equal(
-    conversationTemplateContract("Use {{questionContext}} and {{materials}}").unknown,
+    conversationTemplateContract("Use {{problemStatement}} and {{materials}}").unknown,
     [],
     "the reserved template variables validate",
+  );
+  equal(
+    conversationTemplateContract("Use {{questionContext}} and {{materials}}").unknown,
+    [],
+    "the legacy questionContext alias still validates a saved prompt (#322)",
   );
   equal(
     conversationTemplateContract("Use {{ Vendor policy }}", identifierContext).unknown,
@@ -429,12 +434,12 @@ function testMaterialContract(): void {
   );
   equal(
     conversationTemplateError(conversationTemplateContract("Use {{nope}}")),
-    "Unknown template variable {{nope}}. Supported: {{questionContext}}, {{materials}}.",
+    "Unknown template variable {{nope}}. Supported: {{problemStatement}}, {{materials}}.",
     "a name that is neither reserved, a title nor an alias is an unknown variable",
   );
   equal(
     conversationTemplateError(conversationTemplateContract("Use {{nope}}", identifierContext)),
-    "Unknown template variable {{nope}}. Supported: {{questionContext}}, {{materials}}, {{Vendor policy}}, {{Account notes}}.",
+    "Unknown template variable {{nope}}. Supported: {{problemStatement}}, {{materials}}, {{Vendor policy}}, {{Account notes}}.",
     "an unknown variable lists the reserved variables and the available titles",
   );
   equal(
@@ -442,9 +447,17 @@ function testMaterialContract(): void {
     "{{unknown}}",
     "the renderer leaves an unsupported placeholder untouched",
   );
+  const legacyValues = conversationTemplateValues("The problem.", threeItems);
+  equal(legacyValues.problemStatement, "The problem.", "the problemStatement value is the Question statement (#322)");
+  equal(legacyValues.questionContext, "The problem.", "the legacy questionContext alias resolves to the same statement (#322)");
   equal(
-    deriveTemplateVariables("{{questionContext}} {{materials}} {{questionContext}} {{Vendor policy}}"),
-    ["questionContext", "materials", "Vendor policy"],
+    renderConversationSystemPrompt("You work on {{problemStatement}}", legacyValues),
+    "You work on The problem.",
+    "a new problemStatement prompt renders (#322)",
+  );
+  equal(
+    deriveTemplateVariables("{{problemStatement}} {{materials}} {{questionContext}} {{Vendor policy}}"),
+    ["problemStatement", "materials", "questionContext", "Vendor policy"],
     "derived variables keep first-seen order without duplicates, including titled identifiers",
   );
 
@@ -468,6 +481,16 @@ function testMaterialContract(): void {
     materialTitleError([textItem("a", "x", { title: "material_1" })], 0),
     'Material Item 1\'s title "material_1" is reserved for a built-in template variable; choose a different title.',
     "a legacy-alias-shaped title is refused",
+  );
+  equal(
+    materialTitleError([textItem("a", "x", { title: "problemStatement" })], 0),
+    'Material Item 1\'s title "problemStatement" is reserved for a built-in template variable; choose a different title.',
+    "the problemStatement identifier is reserved (#322)",
+  );
+  equal(
+    materialTitleError([textItem("a", "x", { title: "questionContext" })], 0),
+    'Material Item 1\'s title "questionContext" is reserved for a built-in template variable; choose a different title.',
+    "the legacy questionContext alias stays reserved (#322)",
   );
   const duplicateTitles = [textItem("a", "x", { title: "Notes" }), textItem("b", "y", { title: "Notes" })];
   equal(

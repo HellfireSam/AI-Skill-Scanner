@@ -605,13 +605,14 @@ const materialContext = {
   availableAliases: ["material_1"],
 };
 const chipValues = {
+  problemStatement: "Explain how you would triage the incident.",
   questionContext: "Explain how you would triage the incident.",
   materials: "Quarterly report.",
   "Vendor policy": "--- Vendor policy ---\nQuarterly report.",
   material_1: "--- Vendor policy ---\nQuarterly report.",
 };
 equal(
-  templateVariablePreview(chipValues, "questionContext").content,
+  templateVariablePreview(chipValues, "problemStatement").content,
   "Explain how you would triage the incident.",
   "a known identifier returns exactly the content it would insert",
 );
@@ -622,13 +623,22 @@ equal(
 );
 equal(
   conversationTemplateVariables(materialContext),
-  ["questionContext", "materials", "Vendor policy"],
+  ["problemStatement", "materials", "Vendor policy"],
   "the chips offer the reserved variables and Material titles, never the hidden alias",
 );
 equal(
   conversationTemplateContract("Use {{Vendor policy}}", materialContext).unknown,
   [],
   "a title identifier validates against the shared contract",
+);
+equal(
+  conversationTemplateContract("Use {{questionContext}}", materialContext).unknown,
+  [],
+  "the legacy questionContext alias still validates on a saved prompt (#322)",
+);
+assert(
+  !conversationTemplateVariables(materialContext).includes("questionContext"),
+  "the legacy alias is accepted but never offered as a chip (#322)",
 );
 assert(
   (conversationTemplateError(conversationTemplateContract("Use {{Hidden notes}}", materialContext)) ?? "").includes(
@@ -638,7 +648,7 @@ assert(
 );
 equal(
   conversationTemplateError(conversationTemplateContract("Use {{Bogus}}", materialContext)),
-  "Unknown template variable {{Bogus}}. Supported: {{questionContext}}, {{materials}}, {{Vendor policy}}.",
+  "Unknown template variable {{Bogus}}. Supported: {{problemStatement}}, {{materials}}, {{Vendor policy}}.",
   "the inline criteria warning reports an unknown variable with the supported set",
 );
 equal(
