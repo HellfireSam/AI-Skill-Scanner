@@ -1,8 +1,8 @@
 {
   "title": "Rework space",
   "description": "Confirmed changes only. Unconfirmed tickets are not reflected here.",
-  "updatedAt": "2026-12-14T11:18:02.574Z",
-  "sourceCommit": "8144549",
+  "updatedAt": "2026-12-14T11:22:07.330Z",
+  "sourceCommit": "192a88a",
   "capturedFrom": "http://127.0.0.1:3100",
   "defaultNode": "admin-dashboard",
   "groups": [
