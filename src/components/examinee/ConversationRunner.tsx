@@ -39,6 +39,9 @@ import {
 import type { SessionEvent, SessionState } from "@/lib/engine/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { sessionTokenUsage } from "@/lib/session-limits";
+import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
+import { AttemptShellBar } from "@/components/assessment-attempt/AttemptShellBar";
+import type { AttemptRunnerContext } from "@/components/assessment-attempt/attempt-context";
 
 interface ClientConversationQuestion {
   key: string;
@@ -86,6 +89,13 @@ interface Props {
    * Attempt policy and weights), already rendered as one line by the page.
    */
   deliveryContext?: string | null;
+  /**
+   * The Attempt journey context (#343): the Session starts inside the named
+   * Attempt, the shell bar owns the one Assessment clock, and finishing the
+   * Conversation offers the next Question or Submit assessment instead of
+   * navigating to a per-Question report.
+   */
+  attempt?: AttemptRunnerContext | null;
 }
 
 const EVENT_KINDS = CONVERSATION_STREAM_EVENT_KINDS;
@@ -112,6 +122,7 @@ export function ConversationRunner({
   exitHref,
   assessmentId = null,
   deliveryContext = null,
+  attempt = null,
 }: Props) {
   const router = useRouter();
   const [state, dispatch] = useReducer(reduceTranscript, initialTranscriptState);
@@ -419,6 +430,7 @@ export function ConversationRunner({
           body: JSON.stringify({
             questionKey: question.key,
             ...(assessmentId === null ? {} : { assessmentId }),
+            ...(attempt === null ? {} : { attempt: attempt.attemptNumber }),
           }),
         });
         startedAtRef.current = Date.parse(started.session.startedAt);
@@ -440,7 +452,7 @@ export function ConversationRunner({
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
       streamRef.current?.close();
     };
-  }, [assessmentId, connectStream, loadSession, question.key, question.timeLimitSeconds, resumeSessionId]);
+  }, [assessmentId, attempt, connectStream, loadSession, question.key, question.timeLimitSeconds, resumeSessionId]);
 
   // Countdown; at 0:00 fetch the Session once so the server's lazy expiry runs.
   useEffect(() => {
@@ -461,15 +473,21 @@ export function ConversationRunner({
   // its chat address redirects straight to the Session report instead of showing
   // an intermediate submitted screen (#177). An abandoned Session has no report
   // (the report route treats it as missing), so it keeps its inline notice.
+  // Inside an Attempt (#343) there is no per-Question report link: the journey
+  // stays on the Question and offers the next Question or Submit assessment.
   useEffect(() => {
     if (state.status === "active") return;
     if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
     streamRef.current?.close();
     setConnectionNotice(null);
-    if (state.sessionId !== null && (state.status === "finished" || state.status === "expired")) {
+    if (
+      attempt === null &&
+      state.sessionId !== null &&
+      (state.status === "finished" || state.status === "expired")
+    ) {
       router.replace(`/sessions/${state.sessionId}`);
     }
-  }, [router, state.sessionId, state.status]);
+  }, [attempt, router, state.sessionId, state.status]);
 
   // Close either narrow sheet with Escape, like any other disclosure.
   useEffect(() => {
@@ -678,7 +696,8 @@ export function ConversationRunner({
         remainingSeconds={remainingSeconds}
         backHref={backHref}
         backLabel={backLabel}
-        exitHref={exitHref ?? backHref}
+        exitHref={attempt === null ? (exitHref ?? backHref) : undefined}
+        showTime={attempt === null}
         onOpenRail={() => setRailOpen(true)}
         railOpen={railOpen}
         materialsOpen={viewerOpen}
@@ -696,6 +715,17 @@ export function ConversationRunner({
           ) : undefined
         }
       />
+
+      {attempt === null ? null : <AttemptShellBar context={attempt} />}
+
+      {attempt !== null && (state.status === "finished" || state.status === "expired") ? (
+        <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline bg-band px-4 py-2 text-[12px] text-muted">
+          <span className="micro faint">
+            {attempt.nextQuestionHref === null ? "Last Question complete" : "Question complete"}
+          </span>
+          <AttemptQuestionComplete attempt={attempt} />
+        </div>
+      ) : null}
 
       {deliveryContext === null ? null : (
         <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline bg-band px-4 py-2 text-[12px] text-muted">

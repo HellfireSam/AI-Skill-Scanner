@@ -11,6 +11,9 @@ import { ChatSessionHeader } from "./ChatSessionHeader";
 import { MaterialViewer } from "./MaterialViewer";
 import { SingleTurnAnswerPanel } from "./SingleTurnAnswerPanel";
 import { singleTurnSubline } from "@/lib/chat-view-model";
+import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
+import { AttemptShellBar } from "@/components/assessment-attempt/AttemptShellBar";
+import type { AttemptRunnerContext } from "@/components/assessment-attempt/attempt-context";
 import {
   BRIEF_DEFAULT_WIDTH,
   BRIEF_MAX_WIDTH,
@@ -74,6 +77,13 @@ interface Props {
    * policy. Null for a direct Session and every Preview.
    */
   assessmentId?: number | null;
+  /**
+   * The Attempt journey context (#343): the Session starts inside the named
+   * Attempt, the shell bar owns the one Assessment clock, and finishing a
+   * Question offers the next Question or Submit assessment instead of a
+   * per-Question report. Null for direct delivery and Preview Runs.
+   */
+  attempt?: AttemptRunnerContext | null;
 }
 
 function initialRemaining(
@@ -174,6 +184,7 @@ export function ExamineeRunner({
   backLabel = "Employee home",
   contextBanner = null,
   assessmentId = null,
+  attempt = null,
 }: Props) {
   const isMc = question.type === "multiple_choice";
   const [phase, setPhase] = useState<Phase>("writing");
@@ -237,10 +248,11 @@ export function ExamineeRunner({
     const started = await postJson<{ session: { id: number } }>("/api/sessions", {
       questionKey: question.key,
       ...(assessmentId === null ? {} : { assessmentId }),
+      ...(attempt === null ? {} : { attempt: attempt.attemptNumber }),
     });
     setSessionId(started.session.id);
     return started.session.id;
-  }, [question.key, sessionId, assessmentId]);
+  }, [question.key, sessionId, assessmentId, attempt]);
 
   // Resume recovery. A single-turn Session holds at most one Turn, so a reload
   // that lands after the Turn was recorded but before Finish must finish the
@@ -379,9 +391,11 @@ export function ExamineeRunner({
     [isMc, openSession, prompt, question.timeLimitSeconds, selected],
   );
 
-  // Countdown while writing; auto-submit at zero.
+  // Countdown while writing; auto-submit at zero. In the Attempt journey the one
+  // Assessment clock lives in the Attempt shell bar and expiry is server-driven
+  // (#343), so a Question Session never auto-submits its Turn on its own.
   useEffect(() => {
-    if (phase !== "writing") return;
+    if (phase !== "writing" || attempt !== null) return;
     const interval = setInterval(() => {
       const elapsedSeconds = (Date.now() - startedAt.current) / 1000;
       const left = Math.max(0, question.timeLimitSeconds - elapsedSeconds);
@@ -391,7 +405,7 @@ export function ExamineeRunner({
       }
     }, 250);
     return () => clearInterval(interval);
-  }, [phase, question.timeLimitSeconds, submit]);
+  }, [phase, question.timeLimitSeconds, submit, attempt]);
 
   // Run timer while the Agent Under Test request is in flight.
   useEffect(() => {
@@ -575,6 +589,7 @@ export function ExamineeRunner({
         materialsOpen={viewerOpen}
         onOpenMaterials={materialItems.length > 0 ? () => setViewerOpen(true) : undefined}
         variant="single-turn"
+        showTime={attempt === null}
         submitAction={
           writing ? (
             <>
@@ -597,6 +612,8 @@ export function ExamineeRunner({
           ) : undefined
         }
       />
+
+      {attempt === null ? null : <AttemptShellBar context={attempt} />}
 
       {contextBanner === null ? null : (
         <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline bg-band px-4 py-2 text-[12px] text-muted">
@@ -624,9 +641,10 @@ export function ExamineeRunner({
       >
         <ChatRail
           statement={question.statement}
-          // #226: the authored answer stays hidden while writing and is disclosed
-          // once the result exists, exactly as the case-file rail always has.
-          desiredAnswer={phase === "result" ? question.desiredAnswer : ""}
+          // #226's hidden-while-working rule is superseded by the settled round-4
+          // decision (#343): Expected output shows in the rail throughout Single
+          // prompt and Multiple choice sessions too, exactly as Conversation does.
+          desiredAnswer={question.desiredAnswer}
           materials={materialItems}
           activeMaterialId={activeMaterialId}
           onOpenMaterial={openMaterial}
@@ -779,12 +797,21 @@ export function ExamineeRunner({
                 </div>
               ) : null}
 
+              {attempt !== null && (phase === "scoring" || phase === "result") ? (
+                <div className="plate-foot">
+                  <span className="helper faint">
+                    {attempt.nextQuestionHref === null ? "Last Question complete" : "Question complete"}
+                  </span>
+                  <AttemptQuestionComplete attempt={attempt} />
+                </div>
+              ) : null}
+
               {phase === "error" ? (
                 <div className="note note-danger">
                   <span className="note-title">Evaluation failed</span>
                   <p className="mb-3">{error}</p>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
-                    Start a new attempt
+                    {attempt === null ? "Start a new attempt" : "Reload"}
                   </button>
                 </div>
               ) : null}
@@ -803,7 +830,7 @@ export function ExamineeRunner({
                     </button>
                     {homeHref ? (
                       <Link href={homeHref} className="btn btn-primary btn-sm">
-                        Back to Ready Questions
+                        {attempt === null ? "Back to Ready Questions" : "Back to Assessment overview"}
                       </Link>
                     ) : null}
                   </div>
@@ -811,33 +838,37 @@ export function ExamineeRunner({
               ) : null}
 
               {phase === "result" && result ? (
-                <>
-                  <div className="plate-foot">
-                    <span className="helper faint">
-                      {preview
-                        ? "Preview Session stored — the Session report is read-only"
-                        : "Attempt recorded — the Session report is read-only"}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {preview ? (
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
-                          New attempt
-                        </button>
-                      ) : null}
-                      {sessionId !== null ? (
-                        <Link href={`/sessions/${sessionId}`} className="btn btn-secondary btn-sm">
-                          View report
-                        </Link>
-                      ) : null}
-                      {homeHref ? (
-                        <Link href={homeHref} className="btn btn-primary btn-sm">
-                          Back to Ready Questions
-                        </Link>
-                      ) : null}
-                    </div>
-                  </div>
+                attempt !== null ? (
                   <EvaluationResultView result={result} />
-                </>
+                ) : (
+                  <>
+                    <div className="plate-foot">
+                      <span className="helper faint">
+                        {preview
+                          ? "Preview Session stored — the Session report is read-only"
+                          : "Attempt recorded — the Session report is read-only"}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {preview ? (
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
+                            New attempt
+                          </button>
+                        ) : null}
+                        {sessionId !== null ? (
+                          <Link href={`/sessions/${sessionId}`} className="btn btn-secondary btn-sm">
+                            View report
+                          </Link>
+                        ) : null}
+                        {homeHref ? (
+                          <Link href={homeHref} className="btn btn-primary btn-sm">
+                            Back to Ready Questions
+                          </Link>
+                        ) : null}
+                      </div>
+                    </div>
+                    <EvaluationResultView result={result} />
+                  </>
+                )
               ) : null}
             </div>
           )}
