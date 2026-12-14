@@ -1,4 +1,4 @@
-import { BREAKDOWN, SCORE_TARGET } from "./demo-data";
+import { BREAKDOWN, SCORE_TARGET } from "./static-figures";
 import { Icon } from "./icons";
 import styles from "./Dashboard.module.css";
 
@@ -8,8 +8,8 @@ const Y_AXIS = [100, 80, 60, 40, 20, 0];
 /**
  * Card 3 — "Score breakdown": the employee's weighted score against the peer
  * average, and the grouped bar chart of the three assessment types against peer
- * averages and the 80 target. All figures are static demo data; the chart is a
- * labelled image so its meaning survives a screen reader.
+ * averages and the 80 target. All figures are approved static figures; the
+ * chart is a labelled image so its meaning survives a screen reader.
  */
 export function ScoreBreakdownCard() {
   const chartLabel = [

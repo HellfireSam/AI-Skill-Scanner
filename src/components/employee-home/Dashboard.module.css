@@ -143,10 +143,20 @@
   font-size: calc(var(--ts) * var(--tw) * 12.5px);
   white-space: nowrap;
 }
-.deadlineIcon {
-  width: calc(var(--ts) * var(--tw) * 17px);
-  height: calc(var(--ts) * var(--tw) * 17px);
-  color: var(--rf-orange-deep);
+.deadlineDot {
+  flex: none;
+  width: calc(var(--ts) * var(--tw) * 10px);
+  height: calc(var(--ts) * var(--tw) * 10px);
+  background: var(--rf-line-2);
+}
+.deadlineDotLive {
+  background: var(--rf-orange);
+}
+.deadlineDotDone {
+  background: var(--rf-green);
+}
+.deadlineDotIdle {
+  background: var(--rf-line-2);
 }
 .deadline b {
   font-weight: 700;
@@ -158,6 +168,12 @@
   align-items: flex-end;
   gap: calc(var(--vs) * var(--vw) * 8px);
   margin-top: calc(var(--vs) * var(--vw) * -2px);
+}
+.headCourse {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(var(--ts) * var(--tw) * 8px);
 }
 
 /* --------------------------------------------------------------- head CTAs */
@@ -185,6 +201,11 @@
   background: #ffb020;
   color: #101214;
 }
+.btnOutline {
+  background: #fff;
+  border: 1px solid #d9dde1;
+  color: #101214;
+}
 .btn:hover {
   filter: brightness(1.05);
 }
@@ -196,8 +217,8 @@
   width: calc(var(--ts) * var(--tw) * 16px);
   height: calc(var(--ts) * var(--tw) * 16px);
 }
-/* A static (not-yet-shipped) affordance keeps the proposal's look without
-   pretending to be a control: it is not focusable and announces as disabled. */
+/* A static (disabled) affordance keeps the approved look without pretending to
+   be a control: it is not focusable and announces as disabled. */
 .btnStatic {
   cursor: default;
 }
@@ -205,8 +226,8 @@
   filter: none;
 }
 
-/* Primary navigation: shipped nav classes, with the proposal's not-yet-shipped
-   destinations rendered as plain, labelled text rather than fake links. */
+/* Primary navigation uses the shipped nav classes: every destination
+   (Dashboard, Assessments, Course Library) is a live route. */
 .navItem {
   display: inline-flex;
   align-items: center;
@@ -893,15 +914,42 @@
 
 /* ================================================== card 4 · Outstanding work */
 
-.dueHeadRight {
-  color: var(--rf-orange-deep);
-  font-size: calc(var(--ts) * var(--tw) * 12.5px);
+/* Live section tag: the Outstanding work section is the live one; the four
+   analytics cards stay the approved static figures, unlabelled. */
+.stateTag {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: calc(var(--ts) * var(--tw) * 19px);
+  padding: 0 calc(var(--ts) * var(--tw) * 7px);
+  border: 1px solid var(--rf-line-2);
+  border-radius: 6px;
+  background: #f7f8f9;
+  font-family: var(--sans);
+  font-size: calc(var(--ts) * var(--tw) * 9.5px);
   font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--rf-mut);
   white-space: nowrap;
 }
-.dueHeadRight svg {
-  width: calc(var(--ts) * var(--tw) * 16px);
-  height: calc(var(--ts) * var(--tw) * 16px);
+.stateTagLive {
+  border-color: #ffcdb0;
+  background: var(--rf-wash);
+  color: var(--rf-orange-deep);
+}
+.allLink {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--ts) * var(--tw) * 5px);
+  font-size: calc(var(--ts) * var(--tw) * 12px);
+  font-weight: 700;
+  color: var(--rf-orange-deep);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.allLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .due {
   flex: 1 1 auto;
@@ -909,6 +957,7 @@
   display: flex;
   flex-direction: column;
   margin-top: calc(var(--vs) * var(--vw) * 7px);
+  overflow-y: auto;
 }
 .dueRow {
   flex: 1 1 0;
@@ -927,7 +976,7 @@
 .dueRow:last-child {
   padding-bottom: 0;
 }
-.dateTile {
+.progTile {
   flex: none;
   display: flex;
   flex-direction: column;
@@ -941,60 +990,106 @@
   background: var(--rf-wash-2);
   line-height: 1;
 }
-.dateDay {
+.progTileDone {
+  background: #e9f6f1;
+}
+.progCount {
   font-family: var(--rf-serif);
   font-size: calc(var(--ts) * var(--tw) * 17px);
   font-weight: 700;
   color: var(--rf-ink);
 }
-.dateMonth {
-  margin-top: calc(var(--vs) * var(--vw) * 1px);
-  font-size: calc(var(--ts) * var(--tw) * 10px);
-  color: var(--rf-ink);
+.progTileDone .progCount {
+  color: #056f50;
 }
-.dateCountdown {
+.progOf {
   margin-top: calc(var(--vs) * var(--vw) * 1px);
-  font-style: normal;
-  font-size: calc(var(--ts) * var(--tw) * 8px);
-  color: var(--rf-faint);
-  letter-spacing: -0.01em;
+  font-size: calc(var(--ts) * var(--tw) * 9px);
+  color: var(--rf-ink);
 }
 .dueBody {
   min-width: 0;
 }
+.dueTitleRow {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--ts) * var(--tw) * 8px);
+  min-width: 0;
+}
 .dueTitle {
+  min-width: 0;
   font-size: calc(var(--ts) * var(--tw) * 15px);
   font-weight: 700;
   line-height: 1.2;
   color: var(--rf-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dueStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--ts) * var(--tw) * 6px);
+  flex: none;
+  font-size: calc(var(--ts) * var(--tw) * 9.5px);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--rf-mut);
+  white-space: nowrap;
+}
+.dueStatus::before {
+  content: "";
+  flex: none;
+  width: calc(var(--ts) * var(--tw) * 9px);
+  height: calc(var(--ts) * var(--tw) * 9px);
+  background: var(--rf-line-2);
+}
+.dueStatusStart::before {
+  background: #b9c1c8;
+}
+.dueStatusProgress::before {
+  background: var(--rf-orange);
+}
+.dueStatusScoring::before {
+  background: #ffb020;
+}
+.dueStatusDone::before {
+  background: var(--rf-green);
 }
 .dueMeta {
   margin-top: calc(var(--vs) * var(--vw) * 3px);
   font-size: calc(var(--ts) * var(--tw) * 11.5px);
   color: var(--rf-mut);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
 }
-.start,
-.locked {
+/* Display-only due date, muted; overdue ("Due 3 days ago") stays muted and
+   never blocks Start, Resume or Submit. */
+.dueDate {
+  color: var(--rf-faint);
+}
+.dueDateOverdue {
+  color: var(--rf-mut);
+}
+.start {
   display: inline-flex;
   align-items: center;
   gap: calc(var(--ts) * var(--tw) * 7px);
   height: calc(var(--vs) * var(--vw) * 35px);
   padding: 0 calc(var(--ts) * var(--tw) * 12px);
+  border: 1px solid #d9dfe4;
   border-radius: 9px;
+  background: #fff;
   font-size: calc(var(--ts) * var(--tw) * 12.5px);
   font-weight: 700;
   white-space: nowrap;
   flex: none;
-}
-.start {
-  border: 1px solid #d9dfe4;
-  background: #fff;
   color: var(--rf-ink);
   cursor: pointer;
   font-family: var(--sans);
+  text-decoration: none;
 }
 .start:hover {
   border-color: #b9c1c8;
@@ -1004,15 +1099,45 @@
   height: calc(var(--ts) * var(--tw) * 12px);
   color: var(--rf-ink);
 }
-.locked {
-  border: 1px solid transparent;
-  background: #f2f4f5;
-  color: var(--rf-faint);
-  cursor: default;
+.startResult {
+  border-color: var(--rf-orange);
+  background: #fff;
+  color: var(--rf-ink);
 }
-.locked svg {
-  width: calc(var(--ts) * var(--tw) * 13px);
-  height: calc(var(--ts) * var(--tw) * 13px);
+.startResult:hover {
+  border-color: var(--rf-ink);
+}
+.dueEmpty {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(var(--vs) * var(--vw) * 7px);
+}
+.dueEmpty b {
+  font-family: var(--rf-serif);
+  font-size: calc(var(--ts) * var(--tw) * 17px);
+  font-weight: 700;
+  color: var(--rf-ink);
+}
+.dueEmpty > span:not(.dueStatus) {
+  display: block;
+  max-width: 46ch;
+  font-size: calc(var(--ts) * var(--tw) * 11.5px);
+  line-height: 1.45;
+  color: var(--rf-mut);
+}
+.dueEmpty a {
+  font-size: calc(var(--ts) * var(--tw) * 12px);
+  font-weight: 700;
+  color: var(--rf-orange-deep);
+  text-decoration: none;
+}
+.dueEmpty a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* ==================================== card 5 · Key takeaways and next steps */
@@ -1203,6 +1328,14 @@
   }
   .take {
     grid-column: auto;
+  }
+  /* Stacked cards are content-height: rows take their natural height rather than
+     sharing a fixed card height. */
+  .dueRow {
+    flex: none;
+  }
+  .headCourse {
+    justify-content: flex-start;
   }
   .hero {
     width: 100%;

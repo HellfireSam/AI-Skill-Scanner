@@ -1,4 +1,4 @@
-import { FLUENCY, LEVELS } from "./demo-data";
+import { FLUENCY, LEVELS } from "./static-figures";
 import { Icon } from "./icons";
 import styles from "./Dashboard.module.css";
 
@@ -24,7 +24,7 @@ function ordinal(value: number): string {
 /**
  * Card 1 — "Your AI fluency": the score dial with the percentile ring, the level
  * and movement, the five-level standing ladder and the Department → Function →
- * Company percentile columns. All figures are the agreed static demo data; the
+ * Company percentile columns. All figures are the approved static figures; the
  * Department and Function names are the employee's real ones.
  */
 export function FluencyCard({
@@ -41,7 +41,7 @@ export function FluencyCard({
   const department = departmentName ?? functionName ?? "your Department";
   /*
    * The proposal's sentence names the Department and the Organization. Real
-   * Department names are longer than the demo's "Finance", and the standing
+   * Department names are longer than the proposal's "Finance", and the standing
    * column is a fixed track on the single screen, so the full wording is kept
    * whenever it fits one line and the Organization is dropped when it would wrap
    * (the Company column beside it still names the Organization).

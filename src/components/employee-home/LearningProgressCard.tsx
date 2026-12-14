@@ -1,12 +1,12 @@
-import { LEARNING, PROPOSAL } from "./demo-data";
+import { LEARNING, PROPOSAL } from "./static-figures";
 import { Icon, type IconName } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /**
  * Card 2 — "Learning progress": the outstanding/completed counters, the three
- * learning-journey modules with their bars, and the next-module hint. Static
- * demo data; the Q4 cycle selector is a static affordance (no period switcher
- * ships yet).
+ * learning-journey modules with their bars, and the next-module hint. The
+ * figures are the approved static figures; the Q4 cycle selector is a static
+ * affordance (no period switcher ships yet).
  */
 export function LearningProgressCard() {
   return (

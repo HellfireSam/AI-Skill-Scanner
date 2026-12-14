@@ -1,11 +1,11 @@
-import { TAKEAWAYS } from "./demo-data";
+import { TAKEAWAYS } from "./static-figures";
 import { Icon } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /**
  * Card 5 — "Key takeaways and next steps" (full width along the bottom of the
  * grid): what the employee does well, what to improve and the dated next steps.
- * The coaching copy and its dimension scores are the agreed static demo data.
+ * The coaching copy and its dimension scores are the approved static figures.
  */
 export function TakeawaysCard() {
   return (

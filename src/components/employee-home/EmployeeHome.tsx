@@ -7,20 +7,27 @@ import { LearningProgressCard } from "./LearningProgressCard";
 import { OutstandingWorkCard } from "./OutstandingWorkCard";
 import { ScoreBreakdownCard } from "./ScoreBreakdownCard";
 import { TakeawaysCard } from "./TakeawaysCard";
-import { PROPOSAL } from "./demo-data";
+import {
+  EMPLOYEE_HOME_NAV,
+  homeNextWorkAction,
+  homeStatus,
+} from "./presentation";
+import { PROPOSAL } from "./static-figures";
 import { Icon, IconSprite } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /**
- * The Employee home (ticket T-20261211-001, confirmed): the agreed single-screen
- * AI-fluency dashboard — the shipped brand header row over the faceted orange
- * hero, the page head with the next-deadline strip and the two head actions, and
- * a three-row grid whose last row spans the full width.
+ * The Employee home (ticket T-20261211-001, confirmed; #345 live Outstanding
+ * work): the agreed single-screen AI-fluency dashboard — the shipped brand
+ * header row over the faceted orange hero, the page head with the live
+ * Assessment status strip and the head actions, and a three-row grid whose last
+ * row spans the full width.
  *
- * The real identity and the one real action target arrive from
- * `buildEmployeeHome`; every dashboard figure is the agreed static demo data in
- * `demo-data.ts`. The shipped AppTopbar is kept (turned transparent over the
- * hero) and its account menu is the working chrome.
+ * The real identity, the delivered Assessments, the live status strip and the
+ * next-work action arrive from `buildEmployeeHome`; the four analytics cards keep
+ * the approved static figures in `static-figures.ts` (unlabelled). The shipped
+ * AppTopbar is kept (turned transparent over the hero) and its account menu is
+ * the working chrome.
  */
 export function EmployeeHome({
   identity,
@@ -30,9 +37,11 @@ export function EmployeeHome({
   model: EmployeeHomeModel;
 }) {
   const place = [model.departmentName, model.functionName].filter(Boolean).join(", ");
-  const subtitle = [model.organizationName, place, PROPOSAL.cycleLine, PROPOSAL.demoLabel]
+  const subtitle = [model.organizationName, place, PROPOSAL.cycleLine]
     .filter(Boolean)
     .join(" · ");
+  const status = homeStatus({ outstanding: model.outstanding, completed: model.completed });
+  const nextWork = homeNextWorkAction(model.nextWork);
 
   return (
     <div className={styles.app}>
@@ -49,33 +58,42 @@ export function EmployeeHome({
           <div className={styles.pageheadMain}>
             <h1 className={styles.title}>Welcome back, {model.greetingName}</h1>
             <p className={styles.sub}>{subtitle}</p>
-            <div className={styles.deadline}>
-              <Icon name="calendar" className={styles.deadlineIcon} />
-              <span>
-                Next deadline: <b>{PROPOSAL.nextDeadline.date}</b> ({PROPOSAL.nextDeadline.days})
-              </span>
+            <div className={styles.deadline} data-home-status={status.kind}>
+              <span
+                className={`${styles.deadlineDot} ${
+                  status.kind === "completed"
+                    ? styles.deadlineDotDone
+                    : status.kind === "empty"
+                      ? styles.deadlineDotIdle
+                      : styles.deadlineDotLive
+                }`}
+                aria-hidden="true"
+              />
+              <span>{status.text}</span>
             </div>
           </div>
 
           <div className={styles.headActions}>
-            {/* No course/library route ships yet: the proposal's control is kept
-                as static, labelled text rather than a fake link. */}
-            <span className={`${styles.btn} ${styles.btnDark} ${styles.btnStatic}`}>
-              <Icon name="book" className={styles.btnIcon} />
-              Course Library
-              <Icon name="chevronRight" className={styles.btnChev} />
-            </span>
-            {model.nextWorkHref !== null ? (
-              <Link href={model.nextWorkHref} className={`${styles.btn} ${styles.btnAmber}`}>
+            <div className={styles.headCourse}>
+              <Link
+                href={model.courseLibraryHref}
+                className={`${styles.btn} ${styles.btnDark}`}
+              >
+                <Icon name="book" className={styles.btnIcon} />
+                Course Library
+              </Link>
+              <Link
+                href={model.courseLibraryHref}
+                className={`${styles.btn} ${styles.btnOutline}`}
+              >
                 Continue learning
                 <Icon name="chevronRight" className={styles.btnChev} />
               </Link>
-            ) : (
-              <span className={`${styles.btn} ${styles.btnAmber} ${styles.btnStatic}`}>
-                Continue learning
-                <Icon name="chevronRight" className={styles.btnChev} />
-              </span>
-            )}
+            </div>
+            <Link href={nextWork.href} className={`${styles.btn} ${styles.btnAmber}`}>
+              {nextWork.label}
+              <Icon name="chevronRight" className={styles.btnChev} />
+            </Link>
           </div>
         </div>
 
@@ -87,7 +105,11 @@ export function EmployeeHome({
           />
           <LearningProgressCard />
           <ScoreBreakdownCard />
-          <OutstandingWorkCard nextWorkHref={model.nextWorkHref} />
+          <OutstandingWorkCard
+            outstanding={model.outstanding}
+            completed={model.completed}
+            nextWork={model.nextWork}
+          />
           <TakeawaysCard />
         </div>
       </main>
@@ -96,26 +118,23 @@ export function EmployeeHome({
 }
 
 /**
- * The proposal's primary navigation. Dashboard is the shipped home route and is
- * current; Assessments, Course Library and Insights have no shipped route yet,
- * so they stay as plain labelled text (not fake links) until those surfaces
- * exist.
+ * The settled employee primary navigation: Dashboard, Assessments and Course
+ * Library. Insights is removed in v1 (decision 18), and every destination is a
+ * live route — no dead or disabled labels.
  */
 function EmployeeHomeNav() {
   return (
     <nav className="nav" aria-label="Primary">
-      <Link href="/employee" aria-current="page" className="nav-link">
-        Dashboard
-      </Link>
-      <span className={styles.navItem} aria-disabled="true">
-        Assessments
-      </span>
-      <span className={styles.navItem} aria-disabled="true">
-        Course Library
-      </span>
-      <span className={styles.navItem} aria-disabled="true">
-        Insights
-      </span>
+      {EMPLOYEE_HOME_NAV.map((link) => (
+        <Link
+          key={link.href}
+          href={link.href}
+          aria-current={link.href === "/employee" ? "page" : undefined}
+          className="nav-link"
+        >
+          {link.label}
+        </Link>
+      ))}
     </nav>
   );
 }
