@@ -247,7 +247,7 @@ async function createExaminee(
   email: string,
 ): Promise<AuthIdentity> {
   const account = await createEmployeeAccount(
-    { organizationId, createdByUserId, name, email, functionId },
+    { organizationId, createdByUserId, name, email, functionId, jobTitle: "Consultant" },
     BASE,
     72,
   );
@@ -661,14 +661,24 @@ async function main(): Promise<void> {
     mutationRequest(createEmployeeCase, {
       cookie: adminCookie,
       origin: APP_ORIGIN,
-      jsonBody: { name: "Cross Tenant", email: "cross.tenant@hk.pwc.com", functionId: otherFunctionId },
+      jsonBody: {
+        name: "Cross Tenant",
+        email: "cross.tenant@hk.pwc.com",
+        functionId: otherFunctionId,
+        jobTitle: "Consultant",
+      },
     }),
   );
   const missingFunction = await createEmployeeRoute(
     mutationRequest(createEmployeeCase, {
       cookie: adminCookie,
       origin: APP_ORIGIN,
-      jsonBody: { name: "Cross Tenant", email: "cross.tenant.2@hk.pwc.com", functionId: 999_999 },
+      jsonBody: {
+        name: "Cross Tenant",
+        email: "cross.tenant.2@hk.pwc.com",
+        functionId: 999_999,
+        jobTitle: "Consultant",
+      },
     }),
   );
   const crossEmployeeBody = await body(crossEmployee);
@@ -790,7 +800,12 @@ async function main(): Promise<void> {
     mutationRequest(createEmployeeCase, {
       cookie: adminCookie,
       origin: APP_ORIGIN,
-      jsonBody: { name: "Weak Password", email: "weak.security@hk.pwc.com", functionId: itFunctionId },
+      jsonBody: {
+        name: "Weak Password",
+        email: "weak.security@hk.pwc.com",
+        functionId: itFunctionId,
+        jobTitle: "Consultant",
+      },
     }),
   );
   const weakInviteBody = await body<{ invite: { url: string } }>(weakInvite);

@@ -8,12 +8,12 @@
  * no type-change warning. Function membership, the dimension weights and the
  * Attempt policy are Assessment-owned (#325): this surface authors none of them,
  * and a stored legacy value stays readable for historical records. Materials are
- * their own plate with head actions, Capabilities carry plain-language names and
- * one-line descriptions, and Guardrails are always enforced with the shared
- * threshold hint and a required task-relevance statement.
+ * their own plate with head actions, authored on every Question Type (a Multiple
+ * choice Question keeps only the examinee channel, #265). Capabilities carry
+ * plain-language names and one-line descriptions, and Guardrails are always
+ * enforced with the shared threshold hint and a required task-relevance statement.
  */
 
-import { isWeightedQuestionType } from "@/lib/types";
 import { SectionHeading } from "@/components/ui";
 import { MaterialsEditor } from "@/components/config/MaterialsEditor";
 import { CONFIG_COPY } from "@/components/config/config-copy";
@@ -112,18 +112,19 @@ export function QuestionSection({ draft, section }: Props) {
         </div>
       </section>
 
-      {isWeightedQuestionType(type) ? (
-        <MaterialsEditor
-          questionKey={question.key}
-          items={draft.materialItems}
-          assets={draft.materialAssets}
-          assetUrls={draft.materialAssetUrls}
-          fileCapabilitiesEnabled={question.fileCapabilitiesEnabled}
-          onChange={draft.setMaterialItems}
-          onAssetUploaded={draft.onMaterialAssetUploaded}
-          onError={(text) => draft.setMessage({ kind: "error", text })}
-        />
-      ) : null}
+      <MaterialsEditor
+        questionKey={question.key}
+        items={draft.materialItems}
+        assets={draft.materialAssets}
+        assetUrls={draft.materialAssetUrls}
+        fileCapabilitiesEnabled={question.fileCapabilitiesEnabled}
+        // A Multiple choice Question has no agent, so it authors only the
+        // Examinee channel (#265); every weighted Type authors both.
+        examineeOnly={type === "multiple_choice"}
+        onChange={draft.setMaterialItems}
+        onAssetUploaded={draft.onMaterialAssetUploaded}
+        onError={(text) => draft.setMessage({ kind: "error", text })}
+      />
         </>
       ) : null}
 

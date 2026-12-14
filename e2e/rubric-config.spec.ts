@@ -237,15 +237,44 @@ test("optional system prompt and Materials on the weighted Question types (#321/
     await saveConfiguration(page, "finance-vendor-invoice-audit");
   });
 
-  await test.step("a Single prompt has the Materials plate; Multiple choice does not", async () => {
+  await test.step("a Single prompt has the Materials plate; Multiple choice keeps the examinee channel only", async () => {
     await page.goto("/admin/questions/finance-vendor-invoice-audit/config");
     await expect(page.getByRole("heading", { name: "Materials", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add file", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Upload file", exact: true })).toBeVisible();
 
-    await page.goto("/admin/questions/it-json-incident-extraction/config");
+    // A Multiple choice Question has no agent, so it authors the examinee channel
+    // only (#265): the Materials plate is present, the agent toggle is absent.
+    const mcqKey = "it-json-incident-extraction";
+    await page.goto(`/admin/questions/${mcqKey}/config`);
+    await page.getByRole("tab", { name: "Answer options", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Answer options", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Materials", exact: true })).toHaveCount(0);
+    await page.getByRole("tab", { name: "Question design", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Materials", exact: true })).toBeVisible();
+    await expect(page.getByText(/materials are shown to the examinee only/)).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Shared with the agent" })).toHaveCount(0);
+
+    // Authoring an examinee-only text material round-trips through the version and
+    // reaches the examinee take surface.
+    await page.getByRole("button", { name: "Add file", exact: true }).click();
+    const textForm = page.locator("#text-material-form");
+    await textForm.getByLabel("File name", { exact: true }).fill("incident-field-list.md");
+    await textForm.getByLabel("Title", { exact: true }).fill("Incident field list");
+    await textForm
+      .getByLabel("Content", { exact: true })
+      .fill("The incident report must keep four fields: incident_id, severity, summary, owner.");
+    await textForm.getByRole("button", { name: "Save material" }).click();
+    await expect(
+      page.locator("#materials").getByRole("textbox", { name: "Material item 1 title" }),
+    ).toHaveValue("Incident field list");
+    await saveConfiguration(page, mcqKey);
+    await page.reload();
+    await page.getByRole("tab", { name: "Question design", exact: true }).click();
+    await expect(
+      page.locator("#materials").getByRole("textbox", { name: "Material item 1 title" }),
+    ).toHaveValue("Incident field list");
+    await page.goto(`/admin/questions/${mcqKey}/examinee`);
+    await expect(page.getByText("Incident field list").first()).toBeVisible();
   });
 });
 

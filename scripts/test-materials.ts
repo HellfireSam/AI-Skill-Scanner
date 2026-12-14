@@ -60,6 +60,7 @@ import { defaultConversationAgentRunner } from "../src/lib/engine/defaults";
 import {
   DEFAULT_MATERIAL_DISCLOSURE,
   agentMaterialBlock,
+  examineeMaterialTitleError,
   agentMaterialText,
   conversationTemplateValues,
   firstMaterialTitleError,
@@ -89,6 +90,7 @@ import { parseQuestionBody } from "../src/lib/question-input";
 import { checkReadiness } from "../src/lib/readiness";
 import type { Provider, ProviderRequest } from "../src/lib/provider";
 import {
+  createQuestion,
   findQuestionAssetByHash,
   getLatestValidation,
   getQuestionAsset,
@@ -226,6 +228,22 @@ async function putConfiguration(
   return { status: response.status, payload: await body(response) };
 }
 
+/** A configuration save whose answer-key Materials ride beside the null document. */
+async function putAnswerKeyMaterials(
+  cookie: string,
+  key: string,
+  shell: Record<string, unknown>,
+  materials: readonly MaterialItem[],
+): Promise<{ status: number; payload: { ok?: boolean; code?: string; error?: string; question?: { configurationVersion: number } } }> {
+  const request = new Request(`${BASE}/api/admin/questions/${key}/configuration`, {
+    method: "PUT",
+    headers: { cookie, origin: BASE, "content-type": "application/json" },
+    body: JSON.stringify({ question: shell, configuration: null, materials }),
+  });
+  const response = await configurationRoute(request, { params: Promise.resolve({ key }) });
+  return { status: response.status, payload: await body(response) };
+}
+
 function testMaterialContract(): void {
   console.log("Material Item contract");
   const items = normaliseMaterialItems(
@@ -269,13 +287,24 @@ function testMaterialContract(): void {
     1,
     "a Single prompt document can carry Materials (#321)",
   );
-  let multipleChoiceThrew = false;
-  try {
-    normaliseMaterialItems([{ id: "x", kind: "text", title: "A", text: "1" }], "multiple_choice");
-  } catch {
-    multipleChoiceThrew = true;
-  }
-  assert(multipleChoiceThrew, "a Multiple choice document cannot carry Materials");
+  // #265: an answer-key Question authors examinee-only Materials. The agent
+  // channel is normalised off rather than carried as unreachable content.
+  const answerKeyItems = normaliseMaterialItems(
+    [{ id: "x", kind: "text", title: "Risks {v2}", text: "1", disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true } }],
+    "multiple_choice",
+  );
+  equal(answerKeyItems.length, 1, "a Multiple choice Question can carry Materials (#265)");
+  equal(answerKeyItems[0]?.disclosure.shownToExaminee, true, "an answer-key Material can be shown to the examinee");
+  equal(answerKeyItems[0]?.disclosure.inAgentContext, false, "an answer-key Material never enters an Agent context");
+  equal(
+    examineeMaterialTitleError([{ title: "Risks {v2}" }], 0),
+    null,
+    "an answer-key title is a viewer label, not a template identifier",
+  );
+  assert(
+    examineeMaterialTitleError([{ title: "Same" }, { title: "Same" }], 0) !== null,
+    "answer-key Material titles are unique within the Question",
+  );
 
   console.log("Rendered {{materials}}");
   const assets = [
@@ -623,6 +652,7 @@ async function testUploadAndDownload(
       name: "Materials Employee",
       email: employeeEmail,
       functionId: functions[0]?.id ?? 0,
+      jobTitle: "Consultant",
     },
     BASE,
     72,
@@ -1269,6 +1299,131 @@ async function testMaterialReferences(organizationId: number): Promise<void> {
 }
 
 /**
+ * Answer-key Materials end to end (#265): a Multiple choice Question has no agent
+ * document, so its examinee-only Material Items are normalised, hashed into the
+ * configuration version, pinned on the Session and rendered on the examinee view.
+ */
+async function testAnswerKeyMaterials(organizationId: number, adminCookie: string): Promise<void> {
+  console.log("Answer-key Materials end to end (#265)");
+  const key = `mcq-materials-${Date.now().toString(36)}`;
+  const created = await createQuestion(organizationId, {
+    key,
+    functionId: null,
+    title: "Answer-key materials probe",
+    type: "multiple_choice",
+    statement: "Which option is right?",
+    desiredAnswer: "",
+    timeLimitSeconds: 120,
+    nRuns: 1,
+    dimensionWeights: { ...DEFAULT_WEIGHTS.multiple_choice },
+    fields: [],
+    options: [
+      { label: "A", text: "One", isCorrect: true },
+      { label: "B", text: "Two", isCorrect: false },
+    ],
+  });
+  equal(created.materials.length, 0, "a new Multiple choice Question carries no Materials");
+  equal(created.configuration, null, "a Multiple choice Question keeps no configuration document");
+  const baselineHash = created.configHash;
+
+  const uploaded = await uploadMaterial(
+    adminCookie,
+    key,
+    "mcq-notes.md",
+    "text/markdown",
+    new TextEncoder().encode("# Notes\n\nRead this while answering."),
+  );
+  equal(uploaded.status, 201, "a Multiple choice Question accepts a Material file upload (#265)");
+  const uploadedAsset = (await body<{ asset?: { id: number } }>(uploaded)).asset;
+  if (!uploadedAsset) throw new Error("the MCQ Material upload returned no Asset.");
+
+  const before = await reload(organizationId, key);
+  const materials: MaterialItem[] = [
+    {
+      id: "mcq-notes",
+      kind: "file",
+      title: "Reading notes",
+      assetId: uploadedAsset.id,
+      // A caller that tries to share an answer-key item with an agent is
+      // normalised down to the one channel the Question Type has.
+      disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+    },
+  ];
+  const savedMaterials = await putAnswerKeyMaterials(adminCookie, key, workbenchShell(before), materials);
+  equal(savedMaterials.status, 200, "the workbench saves answer-key Materials beside the null document");
+  const afterSave = await reload(organizationId, key);
+  equal(afterSave.materials.length, 1, "the saved Materials read back on the Question");
+  equal(afterSave.materials[0]?.title, "Reading notes", "the saved Material keeps its title");
+  equal(afterSave.materials[0]?.disclosure.inAgentContext, false, "the answer-key Material stores no agent channel");
+  equal(
+    afterSave.configurationVersion,
+    (created.configurationVersion ?? 1) + 1,
+    "a Materials edit appends a configuration version",
+  );
+  assert(afterSave.configHash !== baselineHash, "the Materials edit changes the configuration hash");
+  equal(
+    checkReadiness(afterSave, await getLatestValidation(organizationId, afterSave.id)).status,
+    "ready",
+    "answer-key Materials do not make a deterministic Question unready",
+  );
+
+  // The Session pins the configuration version's Materials; a later edit cannot
+  // rewrite what the examinee already saw.
+  const pinned = await startSession(organizationId, {
+    questionKey: key,
+    origin: "preview",
+    actor: "admin",
+  });
+  const pinnedState = await getSession(organizationId, pinned.id);
+  equal(pinnedState.materials.length, 1, "the Session pins the examinee-visible Materials");
+  equal(pinnedState.materials[0]?.title, "Reading notes", "the pinned Session keeps the frozen title");
+
+  const examinee = examineeMaterials(afterSave, organizationId);
+  equal(examinee.length, 1, "the examinee view receives the answer-key Materials");
+  assert(
+    typeof examinee[0]?.downloadUrl === "string" && examinee[0].downloadUrl.includes("/api/question-assets/"),
+    "a shown file Material carries its signed download link on the examinee view",
+  );
+
+  const secondUpload = await uploadMaterial(
+    adminCookie,
+    key,
+    "mcq-notes-v2.md",
+    "text/markdown",
+    new TextEncoder().encode("# Notes v2\n\nUpdated reading."),
+  );
+  const secondAsset = (await body<{ asset?: { id: number } }>(secondUpload)).asset;
+  if (!secondAsset) throw new Error("the second MCQ Material upload returned no Asset.");
+  const versionBeforeSecondEdit = afterSave.configurationVersion ?? 1;
+  const secondSave = await putAnswerKeyMaterials(adminCookie, key, workbenchShell(afterSave), [
+    { ...materials[0], assetId: secondAsset.id, title: "Updated notes" },
+  ]);
+  equal(secondSave.status, 200, "a second Materials edit saves");
+  const afterSecondEdit = await reload(organizationId, key);
+  equal(
+    afterSecondEdit.configurationVersion,
+    versionBeforeSecondEdit + 1,
+    "each Materials edit appends its own version",
+  );
+  equal(afterSecondEdit.materials[0]?.title, "Updated notes", "the Question resolves the newer Material");
+  equal(
+    (await getSession(organizationId, pinned.id)).materials[0]?.title,
+    "Reading notes",
+    "the earlier Session still renders the version it pinned",
+  );
+
+  // The Examinee-only title rule refuses a duplicate label at save.
+  const duplicate = await putAnswerKeyMaterials(adminCookie, key, workbenchShell(afterSecondEdit), [
+    { ...materials[0], id: "a", title: "Same label" },
+    { ...materials[0], id: "b", title: "Same label" },
+  ]);
+  assert(
+    duplicate.status === 422 && (duplicate.payload.error ?? "").includes("must be unique"),
+    "a duplicate answer-key Material title is refused at save",
+  );
+}
+
+/**
  * Image Materials in the Agent context (#43/#44): the rendered note, the signed
  * read-model URLs, the save/Ready/start vision gate and rollback of the
  * configuration to a version that predates the image.
@@ -1493,6 +1648,7 @@ async function main(): Promise<void> {
   await testSeededFixtureRegression(organizationId);
   const { assetId, imageAssetId } = await testUploadAndDownload(organizationId, admin, adminCookie);
   await testSaveWorkflowAndReadiness(organizationId, adminCookie, assetId);
+  await testAnswerKeyMaterials(organizationId, adminCookie);
   await testProblemScreen(organizationId, "sales-northwind-client-brief");
   await testPinning(organizationId, adminCookie);
   await testMaterialReferences(organizationId);

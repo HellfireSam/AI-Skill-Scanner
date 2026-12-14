@@ -385,13 +385,21 @@ async function testRouteBoundary(
   });
   assert(openEnded.status === 201, "a Single prompt can author a Material (#321)");
   const multipleChoice = await authorTextMaterial(adminCookie, MCQ_KEY, {
-    title: "Wrong type",
-    filename: "wrong-type.md",
+    title: "Examinee note",
+    filename: "examinee-note.md",
     content: "Body",
   });
+  assert(multipleChoice.status === 201, "a Multiple choice Question can author an examinee-only Material (#265)");
+  const multipleChoiceFile = await uploadMaterial(
+    adminCookie,
+    MCQ_KEY,
+    "examinee-note-upload.md",
+    "text/markdown",
+    utf8("# Examinee note"),
+  );
   assert(
-    multipleChoice.status === 422 && (await body<TextMaterialResponse>(multipleChoice)).code === "MATERIAL_TYPE_REJECTED",
-    "Multiple choice cannot author Materials",
+    multipleChoiceFile.status === 201,
+    "a Multiple choice Question can upload an examinee-only Material file (#265)",
   );
 
   const maxBytes = question.material?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes;

@@ -82,7 +82,7 @@ async function main(): Promise<void> {
       name: "Ada Lovelace",
       email: "ada@example.test",
       functionId: fn.id,
-      seniority: "Senior",
+      jobTitle: "Senior Analyst",
     })
     .returning();
   const [question] = await db
@@ -283,7 +283,7 @@ async function main(): Promise<void> {
       name: `Legacy ${functionSlug} Employee`,
       email: `legacy.${functionSlug}@example.test`,
       functionId: legacyFunctionId(functionSlug),
-      seniority: "Mid",
+      jobTitle: "Consultant",
     })),
   );
   await applyCollapseMigration();

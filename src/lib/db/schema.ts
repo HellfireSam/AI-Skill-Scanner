@@ -70,7 +70,11 @@ export const employees = pgTable(
     functionId: integer("function_id")
       .notNull()
       .references(() => functions.id),
-    seniority: text("seniority").notNull().default("Mid"),
+    /**
+     * The employee's authored job title (#234). It replaces the hidden legacy
+     * `seniority` attribute; the employee's Department is their Function.
+     */
+    jobTitle: text("job_title").notNull().default("Employee"),
   },
   (table) => [
     uniqueIndex("employees_org_email_unique").on(table.organizationId, table.email),

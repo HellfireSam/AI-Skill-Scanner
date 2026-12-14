@@ -7,6 +7,8 @@ export interface EmployeeAccessRow {
   id: number;
   name: string;
   email: string;
+  /** The employee's authored job title (#234); Department is their Function. */
+  jobTitle: string;
   functionName: string;
 }
 
@@ -77,10 +79,12 @@ export function EmployeeAccessManager({
     setError(null);
     setCreating(true);
     const functionId = Number(formData.get("functionId") ?? 0);
+    const jobTitle = String(formData.get("jobTitle") ?? "").trim();
     const result = await postJson({
       name: String(formData.get("name") ?? ""),
       email: String(formData.get("email") ?? ""),
       functionId,
+      jobTitle,
     });
     setCreating(false);
     if (result.ok) {
@@ -91,6 +95,7 @@ export function EmployeeAccessManager({
           id: result.invite.employeeId,
           name: result.invite.name,
           email: result.invite.email,
+          jobTitle,
           functionName: functions.find((entry) => entry.id === functionId)?.name ?? "—",
         },
       ]);
@@ -125,7 +130,17 @@ export function EmployeeAccessManager({
               <input className="input" name="email" type="email" placeholder="name@hk.pwc.com" required />
             </label>
             <label className="field">
-              <span className="label">Function</span>
+              <span className="label">Job title</span>
+              <input
+                className="input"
+                name="jobTitle"
+                placeholder="Senior Consultant"
+                required
+                maxLength={120}
+              />
+            </label>
+            <label className="field">
+              <span className="label">Department</span>
               <select className="select" name="functionId" required defaultValue={functions[0]?.id ?? ""}>
                 {functions.map((fn) => (
                   <option key={fn.id} value={fn.id}>
@@ -190,7 +205,7 @@ export function EmployeeAccessManager({
             <h2 id="directory-title" className="section-title">Directory</h2>
             <p className="section-sub">
               <span className="num">{rows.length}</span> people across{" "}
-              <span className="num">{functions.length}</span> functions
+              <span className="num">{functions.length}</span> departments
             </p>
           </div>
         </div>
@@ -200,7 +215,8 @@ export function EmployeeAccessManager({
               <tr>
                 <th>Name</th>
                 <th>Email</th>
-                <th className="hidden sm:table-cell">Function</th>
+                <th className="hidden md:table-cell">Job title</th>
+                <th className="hidden sm:table-cell">Department</th>
               </tr>
             </thead>
             <tbody>
@@ -208,6 +224,7 @@ export function EmployeeAccessManager({
                 <tr key={row.id}>
                   <td><span className="row-title">{row.name}</span></td>
                   <td className="muted">{row.email}</td>
+                  <td className="hidden md:table-cell">{row.jobTitle}</td>
                   <td className="hidden sm:table-cell">{row.functionName}</td>
                 </tr>
               ))}

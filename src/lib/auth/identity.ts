@@ -38,6 +38,8 @@ export interface AuthIdentity {
   functionId: number | null;
   functionSlug: string | null;
   functionName: string | null;
+  /** The employee's authored job title; null for an admin identity (#234). */
+  jobTitle: string | null;
 }
 
 export type AuthIdentityErrorCode =
@@ -91,6 +93,7 @@ function identitySelection() {
     functionId: employees.functionId,
     functionSlug: functions.slug,
     functionName: functions.name,
+    jobTitle: employees.jobTitle,
   };
 }
 
@@ -116,6 +119,7 @@ function toIdentity(row: {
   functionId: number | null;
   functionSlug: string | null;
   functionName: string | null;
+  jobTitle: string | null;
 }): AuthIdentity {
   return { ...row, role: row.role === "admin" ? "admin" : "employee" };
 }
@@ -223,6 +227,8 @@ export interface CreateEmployeeAccountInput {
   name?: string;
   email?: string;
   functionId?: number;
+  /** The authored job title (#234); the invite form requires it. */
+  jobTitle?: string;
 }
 
 export interface CreatedEmployeeAccount {
@@ -272,6 +278,13 @@ export async function createEmployeeAccount(
     if (typeof input.functionId !== "number") {
       throw new AuthIdentityError("INVALID_INPUT", "functionId is required.");
     }
+    const jobTitle = typeof input.jobTitle === "string" ? input.jobTitle.trim() : "";
+    if (jobTitle.length === 0) {
+      throw new AuthIdentityError("INVALID_INPUT", "A job title is required to create an Employee account.");
+    }
+    if (jobTitle.length > 120) {
+      throw new AuthIdentityError("INVALID_INPUT", "The job title must be at most 120 characters.");
+    }
     const functionRows = await db
       .select()
       .from(functions)
@@ -298,7 +311,7 @@ export async function createEmployeeAccount(
         name,
         email,
         functionId: input.functionId,
-        seniority: "Mid",
+        jobTitle,
       })
       .returning();
     employeeRow = created;

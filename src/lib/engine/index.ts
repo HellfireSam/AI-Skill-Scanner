@@ -2845,12 +2845,14 @@ export async function getSessionReport(
     session,
     events,
     functionName: deliveryFunctionName(deliveryContext, employee?.id ?? null, question.functionName),
-    employee: employee ? { id: employee.id, name: employee.name } : null,
+    employee: employee ? { id: employee.id, name: employee.name, jobTitle: employee.jobTitle } : null,
     conversation,
     // The pinned version's Materials, exactly as the Session resolved them: a
-    // later edit or rollback cannot rewrite what this evidence prints.
-    materials: question.type === "conversation" ? question.materials : [],
-    materialAssets: question.type === "conversation" ? question.materialAssets : [],
+    // later edit or rollback cannot rewrite what this evidence prints. Every Type
+    // can carry examinee-shown items now (#265); a weighted Question may also have
+    // agent-context ones, which only the Conversation evidence renders.
+    materials: question.materials,
+    materialAssets: question.materialAssets,
     deliveredImages,
     tokenGoal,
   });

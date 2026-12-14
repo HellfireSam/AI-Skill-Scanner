@@ -80,6 +80,9 @@ export async function PUT(request: Request, context: { params: Promise<{ key: st
           archived: parsed.value.archived,
         },
         configuration: body.configuration,
+        // Answer-key Questions persist their examinee-only Materials beside the
+        // shell (#265); weighted Questions carry theirs in the document.
+        materials: body.materials,
       },
     );
     const workbench = await buildConfigurationWorkbench(organizationId, saved.key);

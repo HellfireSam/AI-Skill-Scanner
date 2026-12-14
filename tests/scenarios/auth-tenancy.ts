@@ -124,6 +124,7 @@ export async function runAuthTenancyScenario(organizationId: number): Promise<vo
       name: "Test Employee",
       email: "test.employee@hk.pwc.com",
       functionId: await businessFunctionId(organizationId),
+      jobTitle: "Consultant",
     }),
   );
   const created = await jsonBody<{ ok: boolean; invite: { url: string; email: string; employeeId: number } }>(createEmployee);
@@ -151,6 +152,7 @@ export async function runAuthTenancyScenario(organizationId: number): Promise<vo
       name: "Raced Employee",
       email: "raced.employee@hk.pwc.com",
       functionId: await businessFunctionId(organizationId),
+      jobTitle: "Consultant",
     }),
   );
   const racedInvite = await jsonBody<{ invite: { url: string } }>(raced);
@@ -173,6 +175,7 @@ export async function runAuthTenancyScenario(organizationId: number): Promise<vo
       name: "Weak Password",
       email: "weak@hk.pwc.com",
       functionId: await businessFunctionId(organizationId),
+      jobTitle: "Consultant",
     }),
   );
   const weakInvite = await jsonBody<{ invite: { url: string } }>(weak);

@@ -52,3 +52,28 @@ Availability follows the authored position: an item toggled out of the Agent con
 This ADR is **additive**. A PNG or JPEG uploads through the same extension + declared-MIME + magic-byte + size-cap validation and the same scan-before-record contract as a document, and is stored as the same immutable content-addressed Question Asset. An image Asset records `extractedText: null` and `extraction: null` — extraction is explicitly not performed — and joins the configuration and material fingerprints by content hash, so versioning, rollback and Session pinning behave exactly as they do for a document Asset.
 
 The Materials editor shows a thumbnail from a short-lived signed Asset URL; the problem screen shows a shown-to-examinee image through the same capability URL (displaying an image requires reading its bytes, so a shown image gets a preview URL even when the `downloadable` channel is off; the explicit download affordance and the download route stay governed by the `downloadable` channel and the clean-scan rule). Delivering the image into the Agent's context is the subject of the #44 addendum in [ADR-0031](0031-file-capability-enforcement-and-turn-inputs.md).
+
+## Addendum (#265): Materials on answer-key Questions
+
+This ADR is **additive**. Materials are no longer limited to the weighted Question Types: a
+**Multiple choice Selection** Question can carry them too, because a supporting document can
+matter to the person answering the question even though no model reads it. Every other part of
+the contract is unchanged — the same immutable Question Asset pipeline (validate, scan, extract,
+content-address), the same Material Item shape, the same authored order and Disclosure.
+
+The one difference follows from the Question Type having no Agent Under Test: a Multiple choice
+item keeps only the **Shown to examinee** channel. An authored `inAgentContext: true` is
+normalised off on save rather than carried as unreachable content, and there is no
+`{{materials}}` rendering for these items. **Download is always allowed** (ADR-0049) and the
+clean-scan rule still governs the download route.
+
+Persistence follows the existing answer-key shape: a Multiple choice Question has no
+configuration document, so its Material Items are frozen at the top level of the immutable
+configuration-version snapshot. They enter the configuration fingerprint through the same
+canonical Material form (a text item by its body, a file item by its Asset content hash), so an
+edit appends a version exactly as it does for a weighted Question; the Session pins the version
+it started under and keeps rendering the frozen list, and the report evidence carries the same
+pinned items. Because these items are never inserted into a template, a title is a plain viewer
+label — non-empty and unique within the Question — not the template identifier contract of
+ADR-0055. The authoring and upload routes accept the Type, and Ready refuses an unusable label but
+is otherwise unaffected: Materials cannot make a deterministic answer key ambiguous.

@@ -89,7 +89,7 @@ function SessionDetailsSection({ report }: { report: SessionReportModel }) {
             <dd className="kv-val">{report.questionTitle}</dd>
           </div>
           <div className="kv-row">
-            <dt className="kv-key">Function</dt>
+            <dt className="kv-key">Department</dt>
             <dd className="kv-val">{report.functionName}</dd>
           </div>
           <div className="kv-row">
@@ -102,6 +102,12 @@ function SessionDetailsSection({ report }: { report: SessionReportModel }) {
               {report.employee ? report.employee.name : "Not attributed — Preview Session"}
             </dd>
           </div>
+          {report.employee ? (
+            <div className="kv-row">
+              <dt className="kv-key">Job title</dt>
+              <dd className="kv-val">{report.employee.jobTitle ?? "—"}</dd>
+            </div>
+          ) : null}
           <div className="kv-row">
             <dt className="kv-key">Started</dt>
             <dd className="kv-val num">{formatUtcTimestamp(report.startedAt, { seconds: true })}</dd>

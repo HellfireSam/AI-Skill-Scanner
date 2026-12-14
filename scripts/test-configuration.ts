@@ -774,6 +774,7 @@ async function testConfigurationFileExportRoute(organizationId: number, admin: A
       name: "Configuration File Employee",
       email: "config.file.employee@hk.pwc.com",
       functionId: functions[0].id,
+      jobTitle: "Consultant",
     },
     BASE,
     72,

@@ -101,6 +101,7 @@ function identity(role: "admin" | "employee", organizationId: number, employeeId
     functionId: null,
     functionSlug: null,
     functionName: null,
+    jobTitle: role === "employee" ? "Consultant" : null,
   };
 }
 

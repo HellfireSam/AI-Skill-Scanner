@@ -202,7 +202,7 @@ async function createExaminee(
   email: string,
 ): Promise<AuthIdentity> {
   const account = await createEmployeeAccount(
-    { organizationId, createdByUserId, name, email, functionId },
+    { organizationId, createdByUserId, name, email, functionId, jobTitle: "Consultant" },
     BASE,
     72,
   );

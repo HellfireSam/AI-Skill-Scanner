@@ -72,10 +72,12 @@ export function buildQuestionConfigFile(input: BuildQuestionConfigFileInput): Qu
       materialHash: input.hashes.materialHash,
     },
     // An answer-key Question's stored snapshot omits its configuration document;
-    // the file states that explicitly as null so the contract shape is complete.
+    // the file states that explicitly as null so the contract shape is complete,
+    // and carries the examinee-only Materials the version froze (#265).
     snapshot: {
       shell: input.snapshot.shell,
       configuration: input.snapshot.configuration ?? null,
+      ...(input.snapshot.materials !== undefined ? { materials: input.snapshot.materials } : {}),
     },
   };
 }
@@ -192,6 +194,22 @@ function materialShapeError(value: unknown): string | null {
   if (!isRecord(disclosure)) return INVALID_CONFIGURATION;
   for (const channel of ["shownToExaminee", "inAgentContext", "downloadable"] as const) {
     if (typeof disclosure[channel] !== "boolean") return INVALID_CONFIGURATION;
+  }
+  return null;
+}
+
+/**
+ * An answer-key Question's frozen Materials sit at the snapshot top level (#265);
+ * a weighted Question carries its items inside the configuration document. The
+ * file carries whichever shape the saved version recorded, and a file that puts
+ * them in the wrong place is refused.
+ */
+function answerKeyMaterialsShapeError(materials: unknown, questionType: QuestionType): string | null {
+  if (materials === undefined) return null;
+  if (questionType !== "multiple_choice") return INVALID_CONFIGURATION;
+  if (!Array.isArray(materials)) return INVALID_CONFIGURATION;
+  for (const material of materials) {
+    if (materialShapeError(material) !== null) return INVALID_CONFIGURATION;
   }
   return null;
 }
@@ -350,6 +368,8 @@ export function parseQuestionConfigFile(
   if (shellError !== null) return { ok: false, error: shellError };
   const configurationError = configurationShapeError(raw.snapshot.configuration, targetType);
   if (configurationError !== null) return { ok: false, error: configurationError };
+  const materialsError = answerKeyMaterialsShapeError(raw.snapshot.materials, targetType);
+  if (materialsError !== null) return { ok: false, error: materialsError };
 
   return {
     ok: true,

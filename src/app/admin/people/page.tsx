@@ -17,6 +17,7 @@ export default async function PeoplePage() {
     id: employee.id,
     name: employee.name,
     email: employee.email,
+    jobTitle: employee.jobTitle,
     functionName: employee.functionName,
   }));
 

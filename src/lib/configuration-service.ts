@@ -30,10 +30,15 @@ import { executionCertificateNotes, referenceDrift, referenceScoreOfValidation }
 import {
   agentMaterialText,
   conversationFieldsTemplateError,
+  firstExamineeMaterialTitleError,
   materialItemsFromDeveloperItems,
   materialItemsFromLegacyText,
 } from "./material-items";
-import { defaultConfigurationFor, normaliseQuestionConfiguration } from "./question-configuration";
+import {
+  defaultConfigurationFor,
+  normaliseMaterialItems,
+  normaliseQuestionConfiguration,
+} from "./question-configuration";
 import { isEgressRelevanceEnabled, isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "./feature-flags";
 import { QuestionAssetError } from "./question-assets";
 import {
@@ -75,6 +80,11 @@ export interface SaveConfigurationInput {
   shell: ConfigurationShellInput;
   /** Raw document from the browser; normalised and validated here. */
   configuration: unknown;
+  /**
+   * Answer-key only (#265): the Material Items a Multiple choice Question shows to
+   * the Examinee. A weighted Question carries its items in `configuration`.
+   */
+  materials?: unknown;
 }
 
 export interface SaveConfigurationOptions {
@@ -252,6 +262,32 @@ function resolveConfigurationDocument(
 }
 
 /**
+ * The answer-key half of a save (#265): a Multiple choice Question has no
+ * configuration document, so its ordered Material Items are normalised here with
+ * the shared Material contract and validated with the Examinee-only title rules.
+ * Returns null for every weighted Question, whose items live in the document.
+ */
+function resolveAnswerKeyMaterials(
+  question: QuestionRecord,
+  shell: ConfigurationShellInput,
+  raw: unknown,
+): MaterialItem[] | null {
+  if (shell.type !== "multiple_choice") return null;
+  if (raw !== undefined && !Array.isArray(raw)) {
+    throw new ConfigurationSaveError("INVALID_CONFIGURATION", "Materials must be an ordered array of Material Items.");
+  }
+  let materials: MaterialItem[];
+  try {
+    materials = normaliseMaterialItems(raw === undefined ? question.materials : raw, "multiple_choice");
+  } catch (error) {
+    throw new ConfigurationSaveError("INVALID_CONFIGURATION", (error as Error).message);
+  }
+  const titleError = firstExamineeMaterialTitleError(materials);
+  if (titleError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", titleError);
+  return materials;
+}
+
+/**
  * Saves the workbench: shell fields plus the configuration document, atomically.
  * The repository appends an immutable version when an instrument input changed;
  * display-metadata-only saves update the Question without a version or a Ready
@@ -267,6 +303,7 @@ export async function saveQuestionConfiguration(
   const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new ConfigurationSaveError("QUESTION_NOT_FOUND", "Question not found.");
   let configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
+  const answerKeyMaterials = resolveAnswerKeyMaterials(existing, input.shell, input.materials);
   // #291: the file-only model for new versions. A legacy inline text Material Item
   // is converted into an immutable text-authored Question Asset on this save,
   // keeping its id, title and channels (so its identifier and Agent context stay
@@ -314,7 +351,8 @@ export async function saveQuestionConfiguration(
   if (configuration !== null && isWeightedQuestionType(input.shell.type)) {
     assertConversationCriteriaResolve(input.shell.fields, configuration.materials);
   }
-  if (!isFileCapabilitiesEnabled() && (configuration?.materials ?? []).some((item) => item.kind === "file")) {
+  const savedMaterials = configuration?.materials ?? answerKeyMaterials ?? [];
+  if (!isFileCapabilitiesEnabled() && savedMaterials.some((item) => item.kind === "file")) {
     throw new ConfigurationSaveError(
       "INVALID_CONFIGURATION",
       "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED).",
@@ -370,6 +408,7 @@ export async function saveQuestionConfiguration(
       {
         ...input.shell,
         configuration,
+        ...(answerKeyMaterials === null ? {} : { materials: answerKeyMaterials }),
       },
       { actor },
     );
@@ -406,6 +445,18 @@ export async function rollbackQuestionConfiguration(
       );
     }
     configuration = pinHiddenEgressPolicy(normalised.value);
+  }
+  // An answer-key snapshot freezes its Materials at the top level (#265): restore
+  // them with the shell, validated by the same title rules a save uses.
+  const answerKeyMaterials =
+    snapshot.configuration === null && snapshot.shell.type === "multiple_choice"
+      ? normaliseMaterialItems(snapshot.materials ?? [], "multiple_choice")
+      : null;
+  if (answerKeyMaterials !== null) {
+    const titleError = firstExamineeMaterialTitleError(answerKeyMaterials);
+    if (titleError !== null) {
+      throw new ConfigurationSaveError("INVALID_CONFIGURATION", `Configuration version ${version} is no longer valid: ${titleError}`);
+    }
   }
   const { options: shellOptions, ...shellRest } = snapshot.shell;
   const skillError = skillWhitelistError(shellRest.capabilities.skills);
@@ -444,6 +495,7 @@ export async function rollbackQuestionConfiguration(
         ...shellRest,
         options: shellOptions.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
         configuration,
+        ...(answerKeyMaterials === null ? {} : { materials: answerKeyMaterials }),
       },
       { actor, forceVersion: true },
     );

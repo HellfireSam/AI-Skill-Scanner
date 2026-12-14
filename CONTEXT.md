@@ -13,12 +13,16 @@ The tenant that owns Functions, Questions, Employees and their Sessions and Atte
 _Avoid_: company, customer, account
 
 **Function**:
-An organizational unit within an Organization that Questions and Employees are grouped under. The demo Organization has exactly two, **Business** (order 1) and **IT** (order 2); the retired Sales, Finance and Operations Functions folded into Business (#175). A **Question Key** that names a retired Function stays immutable — `finance-vendor-invoice-audit` and `operations-…` keys keep their names; only the organizational grouping changed.
-_Avoid_: department, team, category
+An organizational unit within an Organization that Questions and Employees are grouped under. The demo Organization has exactly two, **Business** (order 1) and **IT** (order 2); the retired Sales, Finance and Operations Functions folded into Business (#175). A **Question Key** that names a retired Function stays immutable — `finance-vendor-invoice-audit` and `operations-…` keys keep their names; only the organizational grouping changed. On the employee account surfaces (Manage Accounts, the Session report details and the Employee View) an Employee's Function reads **Department**, paired with their authored **Job title** (#234); the domain model still calls the grouping a Function everywhere else.
+_Avoid_: team, category
 
 **Employee**:
 A person belonging to a Function who is assessed by taking Questions.
 _Avoid_: candidate, user, learner
+
+**Job title**:
+The authored role an Employee holds, paired with their **Department** (their Function) on Manage Accounts, the Session report details and the Employee View. It replaced the hidden legacy `seniority` attribute, which is retired (#234); seeded Employees carry demo titles.
+_Avoid_: seniority, rank, grade, level
 
 **Admin**:
 A member of an Organization who authors and monitors Questions; an admin never takes an assessment as an Employee.
@@ -55,7 +59,7 @@ The committed, synthetic, engine-produced Sessions, Attempts, Validations and se
 _Avoid_: sample data, fixtures (the repo reserves *fixture* for the recorded provider/judge files)
 
 **Materials**:
-The ordered, admin-authored content a Conversation supplies on its problem screen: one or more Material Items, each a file, each with its own Disclosure. Materials apply to Conversation Questions only; a Single prompt's live content is its selected Test Case input. A new configuration version stores files only; an existing inline text item converts into a text-authored file on its next save (ADR-0058, #291).
+The ordered, admin-authored content a Question supplies on its problem screen: one or more Material Items, each a file, each with its own Disclosure. Every Question Type can carry them: a weighted Question (Single prompt or Conversation) may also share them with the Agent Under Test, while a Multiple choice Question shows them to the examinee only because it has no agent (#265). A new configuration version stores files only; an existing inline text item converts into a text-authored file on its next save (ADR-0058, #291).
 _Avoid_: dataset, attachments, assessment data
 
 **Material Item**:
@@ -67,7 +71,7 @@ A Material authored in the Question tab as a real file — Title, Filename, File
 _Avoid_: text material, inline material, fake file
 
 **Disclosure**:
-The per-Material-Item choice of the two channels an item can reach people through: **Shown to examinee** (rendered on the problem screen) and **Shared with agent** (included in the Agent Under Test's context through the Harness Profile's `{{materials}}` variable). **Download is always allowed**: a file item's original file is always downloadable, so download is not a stored choice and has no switch (#181, ADR-0049). An item may use either or both channels.
+The per-Material-Item choice of the two channels an item can reach people through: **Shown to examinee** (rendered on the problem screen) and **Shared with agent** (included in the Agent Under Test's context through the Harness Profile's `{{materials}}` variable). **Download is always allowed**: a file item's original file is always downloadable, so download is not a stored choice and has no switch (#181, ADR-0049). A weighted Question's item may use either or both channels; a Multiple choice Question's item has only the examinee channel because there is no agent (#265).
 _Avoid_: visibility, permission, downloadable
 
 **Material identifier**:
@@ -383,7 +387,7 @@ The Function-grouped dashboard, Question Log, Manage Accounts, per-Question Conf
 _Avoid_: back office
 
 **Manage Accounts**:
-The Admin View surface for Employee accounts: creating an Invite, assigning a Function and reading login status next to the Organization's employee directory.
+The Admin View surface for Employee accounts: creating an Invite (Name, Email, **Job title** and **Department**), and reading login status next to the Organization's directory, which lists each Employee's Job title and Department.
 _Avoid_: people (retired label), employees tab, user management, HR directory
 
 **Config View**:
@@ -411,9 +415,9 @@ The Examinee View of a Conversation in focus mode: a session header whose sub-li
 _Avoid_: chat question, transcript page
 
 **Session details**:
-The disclosure of a Session's operational facts: on the chat surface the provider model, the Session token limit and the tokens used against it, and the start time; on the Session report a plain-row block (Question, Function, Question type, Examinee, Started, Finished, provider model, the **Target token usage** the Session pinned, Score out of 100, and the Attempt policy in words). It states facts, never an explanation of how the system works.
+The disclosure of a Session's operational facts: on the chat surface the provider model, the Session token limit and the tokens used against it, and the start time; on the Session report a plain-row block (Question, Department, Question type, Examinee, Job title, Started, Finished, provider model, the **Target token usage** the Session pinned, Score out of 100, and the Attempt policy in words). It states facts, never an explanation of how the system works.
 _Avoid_: metadata panel, technical details
 
 **Employee View**:
-The employee experience: login; **My Assessments** — the published Assessments that include the employee directly or through a Function, each listed with the published Attempt policy and scoring weights it runs under, the employee's Attempts and Assessment-scoped Final Score per Question, and a Question that belongs to several Assessments listed under each (starting it passes the Assessment context to the Session); the **Ready** Questions delivered directly to the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself, which names the delivering Assessment and the Attempt context when the Session is delivered; and the employee's own Attempts and their read-only Session reports, whose Function row resolves from the delivering Assessment's frozen Examinee context. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. An instrumented Conversation Attempt appears with its score behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument reads **No score**, never with a fabricated score.
+The employee experience: login; **My Assessments** — the published Assessments that include the employee directly or through a Function, each listed with the published Attempt policy and scoring weights it runs under, the employee's Attempts and Assessment-scoped Final Score per Question, and a Question that belongs to several Assessments listed under each (starting it passes the Assessment context to the Session); the **Ready** Questions delivered directly to the employee's Function with finished-attempt counts, remaining attempts under the Attempt Policy and the derived Final Score; starting or resuming a Session (a reload, reconnect or deployment resumes the live Session rather than duplicating it); the **Examinee View** for the take itself, which names the delivering Assessment and the Attempt context when the Session is delivered; and the employee's own Attempts and their read-only Session reports, whose Department row resolves from the delivering Assessment's frozen Examinee context. The employee's own Job title and Department are shown beside their Organization on the Employee View. A live Session whose Question has dropped out of **Ready** is still resumable — it is listed resume-only — so revalidation or a deployment never strands work. An instrumented Conversation Attempt appears with its score behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument reads **No score**, never with a fabricated score.
 _Avoid_: candidate view

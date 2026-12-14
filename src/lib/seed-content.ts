@@ -17,7 +17,8 @@ export interface SeedEmployee {
   name: string;
   email: string;
   functionSlug: string;
-  seniority: string;
+  /** The authored job title; Department is the Function (#234). */
+  jobTitle: string;
 }
 
 export interface SeedField {
@@ -101,7 +102,15 @@ const LAST_NAMES = [
   "Berg", "Mensah", "Rinaldi", "Sokolov", "Duarte", "Wu",
 ];
 
-const SENIORITIES = ["Junior", "Mid", "Senior", "Mid", "Senior", "Lead"];
+/** Seeded job titles, cycled so the demo directory reads like a real team (#234). */
+const JOB_TITLES = [
+  "Analyst",
+  "Consultant",
+  "Senior Consultant",
+  "Manager",
+  "Senior Manager",
+  "Associate Director",
+];
 
 export function buildEmployees(): SeedEmployee[] {
   const used = new Set<string>();
@@ -125,7 +134,7 @@ export function buildEmployees(): SeedEmployee[] {
         name,
         email: `${emailLocal}@hk.pwc.com`,
         functionSlug: fn.slug,
-        seniority: SENIORITIES[index % SENIORITIES.length],
+        jobTitle: JOB_TITLES[index % JOB_TITLES.length],
       });
       index += 1;
     }

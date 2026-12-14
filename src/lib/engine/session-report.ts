@@ -30,6 +30,8 @@ import { parseSkillInvocations, parseTurnInputs } from "./turn-evidence";
 export interface ReportExaminee {
   id: number;
   name: string;
+  /** The employee's authored job title (#234); null on a legacy identity. */
+  jobTitle: string | null;
 }
 
 /**

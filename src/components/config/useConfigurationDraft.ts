@@ -609,7 +609,9 @@ export function useConfigurationDraft({
       // The per-Question relevance policy is hidden at the pilot and forced off
       // by the server (#120); the workbench never authors it.
       egress: { ...DEFAULT_EGRESS_POLICY },
-      materials: type === "conversation" ? materialItems : [],
+      // Both weighted Types carry Materials in the document (#321); a Multiple
+      // choice Question has no document and sends them beside the shell (#265).
+      materials: materialItems,
       testCases:
         type === "open_ended"
           ? testCases.map((testCase, index) => ({
@@ -703,6 +705,9 @@ export function useConfigurationDraft({
         body: JSON.stringify({
           question: buildQuestion(),
           configuration: buildConfiguration(savedLimits),
+          // Answer-key Materials live beside the shell because the Question has no
+          // configuration document (#265).
+          ...(type === "multiple_choice" ? { materials: materialItems } : {}),
         }),
       });
       const data = (await response.json()) as { ok: boolean; error?: string; question?: { configurationVersion?: number } };

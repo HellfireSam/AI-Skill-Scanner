@@ -551,18 +551,18 @@ export function deriveTaskScope(
 }
 
 /**
- * Validates the ordered Material Items (ADR-0028). Materials apply to both
- * weighted Question types (Conversation and Single prompt, #321); a Multiple
- * choice document resolves to an empty list rather than carrying unreachable
- * content.
+ * Validates the ordered Material Items (ADR-0028, amended by #265).
+ *
+ * Every Question Type can carry Materials. A **weighted** Question (Conversation
+ * or Single prompt) renders them on the problem screen and may also share them
+ * with the Agent Under Test; a **Multiple choice** Question has no agent, so its
+ * items keep only the **Shown to examinee** channel — an authored agent channel is
+ * normalised off rather than carried as unreachable content.
  */
 export function normaliseMaterialItems(raw: unknown, type: QuestionType): MaterialItem[] {
   if (raw === undefined || raw === null) return [];
-  if (!isWeightedQuestionType(type)) {
-    if (Array.isArray(raw) && raw.length > 0) throw new Error("Materials do not apply to Multiple choice Questions.");
-    return [];
-  }
   if (!Array.isArray(raw)) throw new Error("Materials must be an ordered array of Material Items.");
+  const examineeOnly = !isWeightedQuestionType(type);
   const ids = new Set<string>();
   return raw.map((entry, index) => {
     const label = `Material Item ${index + 1}`;
@@ -572,13 +572,19 @@ export function normaliseMaterialItems(raw: unknown, type: QuestionType): Materi
     ids.add(id);
     // A title is a template identifier (#215): a blank one is refused later by
     // the shared `firstMaterialTitleError` so the save, Ready and the Materials
-    // editor use the same words.
+    // editor use the same words. A Multiple choice title is a plain viewer label,
+    // checked by `firstExamineeMaterialTitleError` instead.
     if (typeof entry.title !== "string") throw new Error(`${label} title must be a string.`);
     const title = entry.title.trim();
     if (entry.kind !== "text" && entry.kind !== "file") {
       throw new Error(`${label} kind must be "text" or "file".`);
     }
-    const disclosure = normaliseDisclosure(entry.disclosure, label);
+    const normalisedDisclosure = normaliseDisclosure(entry.disclosure, label);
+    // A Multiple choice Question has no Agent Under Test: keep only the examinee
+    // channel. Download is already always allowed (ADR-0049).
+    const disclosure: MaterialDisclosure = examineeOnly
+      ? { ...normalisedDisclosure, inAgentContext: false }
+      : normalisedDisclosure;
     if (entry.kind === "text") {
       const text = typeof entry.text === "string" ? entry.text : "";
       if (text.trim() === "") throw new Error(`${label} (text) needs a text body.`);
@@ -891,20 +897,9 @@ export function canonicalConfigurationDocument(
     // replays trusted reference content without them. Excluding them keeps a
     // policy change from invalidating Ready (the Attempt Policy precedent,
     // ADR-0017).
-    // Materials enter the hash by title, Disclosure and content: a text item by
-    // its body, a file item by its immutable Asset content hash (ADR-0028), so
-    // swapping the bytes behind an id can never leave Ready stale.
-    // The authored order is significant (it is the order the examinee reads and
-    // the Agent receives), so reordering a Material Item changes the hash too.
-    materials: configuration.materials.map((item) => ({
-      id: item.id,
-      kind: item.kind,
-      title: item.title,
-      ...(item.kind === "text"
-        ? { text: item.text ?? "" }
-        : { assetId: item.assetId ?? null, contentHash: assetHashes[item.assetId ?? -1] ?? "" }),
-      disclosure: { ...item.disclosure },
-    })),
+    // Materials enter the hash through the shared canonical form: content, ids,
+    // titles, Disclosure and authored order (#265 extraction).
+    materials: canonicalMaterialItems(configuration.materials, assetHashes),
     testCases: configuration.testCases.map((testCase) => ({
       id: testCase.id,
       label: testCase.label,
@@ -922,17 +917,51 @@ export function canonicalConfigurationDocument(
   };
 }
 
-/** The configuration hash: every instrument input, and no display metadata. */
+/**
+ * The canonical Material Items that enter a fingerprint (#265 extraction): a text
+ * item by its body, a file item by its immutable Asset content hash (ADR-0028), so
+ * swapping the bytes behind an id can never leave Ready stale. The authored order
+ * is significant (it is the order the examinee reads and the Agent receives), so
+ * reordering a Material Item changes the hash too.
+ */
+export function canonicalMaterialItems(
+  materials: readonly MaterialItem[],
+  assetHashes: Readonly<Record<number, string>> = {},
+): Record<string, unknown>[] {
+  return materials.map((item) => ({
+    id: item.id,
+    kind: item.kind,
+    title: item.title,
+    ...(item.kind === "text"
+      ? { text: item.text ?? "" }
+      : { assetId: item.assetId ?? null, contentHash: assetHashes[item.assetId ?? -1] ?? "" }),
+    disclosure: { ...item.disclosure },
+  }));
+}
+
+/**
+ * The configuration hash: every instrument input, and no display metadata.
+ *
+ * An answer-key Question has no configuration document, so its Materials are
+ * passed separately (#265): they still enter the fingerprint, which is what makes
+ * a Materials edit append a version and a pinned Session keep what it began with.
+ */
 export function computeConfigurationHash(
   shell: QuestionInstrumentShell,
   type: QuestionType,
   configuration: QuestionConfigurationDocument | null,
   assetHashes: Readonly<Record<number, string>> = {},
+  answerKeyMaterials: readonly MaterialItem[] = [],
 ): string {
   return sha256(
     stableStringify({
       shell: instrumentShell(type, shell),
       configuration: configuration ? canonicalConfigurationDocument(configuration, assetHashes) : null,
+      // Only an answer-key Question uses this slot; a weighted Question's items are
+      // already inside its canonical configuration document.
+      ...(configuration === null && answerKeyMaterials.length > 0
+        ? { materials: canonicalMaterialItems(answerKeyMaterials, assetHashes) }
+        : {}),
     }),
   );
 }
@@ -1088,10 +1117,16 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
   };
 }
 
-/** The snapshot an immutable configuration version stores. */
+/**
+ * The snapshot an immutable configuration version stores.
+ *
+ * A weighted Question's Materials live in `configuration`; an answer-key Question
+ * has no document, so its Materials are frozen at the snapshot top level (#265).
+ */
 export function configurationSnapshot(
   shell: QuestionInstrumentShell,
   configuration: QuestionConfigurationDocument | null,
+  answerKeyMaterials: readonly MaterialItem[] = [],
 ): QuestionConfigurationSnapshot {
   return {
     shell: {
@@ -1102,6 +1137,9 @@ export function configurationSnapshot(
       capabilities: { ...shell.capabilities, skills: [...shell.capabilities.skills] },
     },
     configuration: configuration === null ? null : structuredClone(configuration),
+    ...(configuration === null && answerKeyMaterials.length > 0
+      ? { materials: answerKeyMaterials.map((item) => structuredClone(item)) }
+      : {}),
   };
 }
 

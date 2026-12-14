@@ -14,6 +14,8 @@ interface CreateEmployeeBody {
   name?: unknown;
   email?: unknown;
   functionId?: unknown;
+  /** The authored job title (#234). */
+  jobTitle?: unknown;
 }
 
 /**
@@ -43,6 +45,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         name: typeof body.name === "string" ? body.name : undefined,
         email: typeof body.email === "string" ? body.email : undefined,
         functionId: typeof body.functionId === "number" ? body.functionId : undefined,
+        jobTitle: typeof body.jobTitle === "string" ? body.jobTitle : undefined,
       },
       runtime.appBaseUrl,
       runtime.inviteTtlHours,

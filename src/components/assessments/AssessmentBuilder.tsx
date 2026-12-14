@@ -62,8 +62,9 @@ export interface AssessmentEmployeeOption {
   name: string;
   email: string;
   functionId: number;
+  /** The employee's Department (their Function) and authored job title (#234). */
   functionName: string;
-  seniority: string;
+  jobTitle: string;
 }
 
 interface Props {
@@ -856,7 +857,7 @@ function ExamineesSection({
                     <span className="min-w-0">
                       <span className="text-[13px] text-ink">{employee.name}</span>
                       <span className="ml-2 text-[12px] text-muted">
-                        {employee.functionName} · {employee.email}
+                        {employee.jobTitle} · {employee.functionName} · {employee.email}
                       </span>
                     </span>
                     {covered.has(employee.id) ? (
@@ -886,7 +887,7 @@ function ExamineesSection({
                   <span className="min-w-0">
                     <span className="text-[13px] text-ink">{employee.name}</span>
                     <span className="ml-2 text-[12px] text-muted">
-                      {employee.functionName} · {employee.email}
+                      {employee.jobTitle} · {employee.functionName} · {employee.email}
                     </span>
                   </span>
                   <button

@@ -140,7 +140,7 @@ async function createExaminee(
   name: string,
   email: string,
 ): Promise<AuthIdentity> {
-  const account = await createEmployeeAccount({ organizationId, createdByUserId, name, email, functionId }, BASE, 72);
+  const account = await createEmployeeAccount({ organizationId, createdByUserId, name, email, functionId, jobTitle: "Consultant" }, BASE, 72);
   const exchanged = await exchangeInvite(account.inviteToken, "employee-password-1");
   if (!exchanged.ok) throw new Error(`Could not exchange the invite: ${exchanged.code}`);
   return exchanged.identity;

@@ -65,8 +65,11 @@ export default async function EmployeePage() {
                   {deliveredAssessments.length} Assessment{deliveredAssessments.length === 1 ? "" : "s"}
                 </Stamp>
               ) : null}
-              <Stamp tone="measure">
-                {takeableCount} direct ready · {workspace.functionName ?? "No Function"}
+              <Stamp tone="measure">{takeableCount} direct ready</Stamp>
+              {/* The employee's own title and Department (their Function), the same
+                  pair of words the directory and the Session report use (#234). */}
+              <Stamp tone="neutral">
+                {identity.jobTitle ?? "No job title"} · {workspace.functionName ?? "No Department"}
               </Stamp>
               {inFlight > 0 ? <Stamp tone="pending">{inFlight} in progress</Stamp> : null}
             </>
@@ -178,7 +181,7 @@ export default async function EmployeePage() {
           {workspace.readyQuestions.length === 0 ? (
             <div className="plate-body">
               <p className="body-copy muted">
-                No Ready Questions for {workspace.functionName ?? "your Function"} yet. A Question appears here once
+                No Ready Questions for {workspace.functionName ?? "your Department"} yet. A Question appears here once
                 its developer material and Validation are current; your admin can see the exact reason it is waiting
                 in the Config View
               </p>

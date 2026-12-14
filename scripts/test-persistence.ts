@@ -22,7 +22,7 @@ import { eq } from "drizzle-orm";
 import { buildDashboard } from "../src/lib/analytics";
 import { closeDb, getDb, getPool } from "../src/lib/db/client";
 import { loadFixtures } from "../src/lib/fixtures";
-import { attempts, events, functions, organizations, sessions, validations } from "../src/lib/db/schema";
+import { attempts, events, functions, organizations, sessions, users, validations } from "../src/lib/db/schema";
 import {
   countAttempts,
   createQuestion,
@@ -38,6 +38,11 @@ import {
   updateQuestion,
 } from "../src/lib/repository";
 import { checkReadiness } from "../src/lib/readiness";
+import {
+  AuthIdentityError,
+  createEmployeeAccount,
+  exchangeInvite,
+} from "../src/lib/auth/identity";
 import { getSessionEvents, getSessionReport, verifyEventChain } from "../src/lib/engine";
 import { seedDemoData } from "../src/lib/seed";
 import { DEMO_ORGANIZATION_SLUG } from "../src/lib/tenancy";
@@ -47,7 +52,7 @@ import { defaultPromptFields } from "../src/lib/question-config";
 import type { RubricField } from "../src/lib/types";
 import { scanLegacy } from "./guard-legacy";
 import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/seed-content";
-import { suite, assert, database } from "../tests/harness/index";
+import { suite, assert, equal, database } from "../tests/harness/index";
 
 suite("persistence", async () => {
 
@@ -430,7 +435,16 @@ async function main(): Promise<void> {
   assert(reseeded.attempts === expectedAttempts, "re-running the seed does not duplicate Attempts");
   const questions = await listQuestions(summary.organization.id);
   assert(questions.length === SEED_QUESTIONS.length, "re-running the seed is idempotent");
-  assert((await listEmployees(summary.organization.id)).length === 66, "re-running the seed leaves 66 Employees");
+  const seededEmployees = await listEmployees(summary.organization.id);
+  assert(seededEmployees.length === 66, "re-running the seed leaves 66 Employees");
+  assert(
+    seededEmployees.every((employee) => employee.jobTitle.trim() !== ""),
+    "every seeded Employee carries an authored job title (#234)",
+  );
+  assert(
+    new Set(seededEmployees.map((employee) => employee.jobTitle)).size > 1,
+    "the seeded job titles vary like a real team (#234)",
+  );
 
   console.log("admin surfaces from Postgres");
   const dashboard = await buildDashboard(summary.organization.id, null);
@@ -465,6 +479,50 @@ async function main(): Promise<void> {
     (await countAttempts(summary.organization.id, readyQuestion?.id ?? -1)) === 46,
     "attempt counts are read per scoped Question",
   );
+
+  console.log("employee job title and department (#234)");
+  const invitationFunction = (await listFunctions(summary.organization.id))[0];
+  const [adminUser] = await getDb().select().from(users).limit(1);
+  if (!invitationFunction || !adminUser) throw new Error("the seed needs a Function and a user to invite from.");
+  const invited = await createEmployeeAccount(
+    {
+      organizationId: summary.organization.id,
+      createdByUserId: adminUser.id,
+      name: "Job Title Probe",
+      email: `job.title.${Date.now()}@example.test`,
+      functionId: invitationFunction.id,
+      jobTitle: "Principal Consultant",
+    },
+    "http://127.0.0.1:3100",
+    72,
+  );
+  const redeemed = await exchangeInvite(invited.inviteToken, "employee-password-1");
+  assert(redeemed.ok, "the invited Employee can redeem the one-time invite");
+  if (redeemed.ok) {
+    equal(redeemed.identity.jobTitle, "Principal Consultant", "the identity carries the authored job title");
+    equal(redeemed.identity.functionName, invitationFunction.name, "the identity carries the Department (its Function)");
+  }
+  const createdInviteEmployee = (await listEmployees(summary.organization.id)).find(
+    (employee) => employee.id === invited.employeeId,
+  );
+  equal(createdInviteEmployee?.jobTitle, "Principal Consultant", "the Employee row stores the job title");
+  let jobTitleRequired = false;
+  try {
+    await createEmployeeAccount(
+      {
+        organizationId: summary.organization.id,
+        createdByUserId: adminUser.id,
+        name: "No Title Probe",
+        email: `no.title.${Date.now()}@example.test`,
+        functionId: invitationFunction.id,
+      },
+      "http://127.0.0.1:3100",
+      72,
+    );
+  } catch (error) {
+    jobTitleRequired = error instanceof AuthIdentityError && error.code === "INVALID_INPUT";
+  }
+  assert(jobTitleRequired, "creating an Employee account without a job title is refused");
 
   console.log("Organization scoping");
   const [otherOrganization] = await getDb()

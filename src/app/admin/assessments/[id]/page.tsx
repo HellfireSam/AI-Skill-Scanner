@@ -63,7 +63,7 @@ export default async function AssessmentBuilderPage({
     email: employee.email,
     functionId: employee.functionId,
     functionName: employee.functionName,
-    seniority: employee.seniority,
+    jobTitle: employee.jobTitle,
   }));
 
   return (

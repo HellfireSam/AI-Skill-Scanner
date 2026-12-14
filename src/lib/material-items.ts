@@ -202,6 +202,40 @@ export function firstMaterialTitleError(materials: readonly { title: string }[])
 }
 
 /**
+ * One Examinee-only Material Item's title error, or null (#265).
+ *
+ * A Multiple Choice Question has no agent and no template, so its Material titles
+ * are plain viewer labels rather than template identifiers: they must be non-empty
+ * and unique so the examinee can tell the items apart, but the identifier rules
+ * (brace-free, not a reserved variable) do not apply.
+ */
+export function examineeMaterialTitleError(
+  materials: readonly { title: string }[],
+  index: number,
+  label?: string,
+): string | null {
+  const item = materials[index];
+  if (!item) return null;
+  const subject = label ?? `Material Item ${index + 1}`;
+  const title = item.title.trim();
+  if (title === "") return `${subject} needs a title so the examinee can tell the materials apart.`;
+  const clash = materials.findIndex((other, otherIndex) => otherIndex !== index && other.title.trim() === title);
+  if (clash !== -1) {
+    return `${subject} and Material Item ${clash + 1} share the title "${title}"; Material titles must be unique.`;
+  }
+  return null;
+}
+
+/** The first Examinee-only title error across the list, or null. */
+export function firstExamineeMaterialTitleError(materials: readonly { title: string }[]): string | null {
+  for (let index = 0; index < materials.length; index += 1) {
+    const error = examineeMaterialTitleError(materials, index);
+    if (error !== null) return error;
+  }
+  return null;
+}
+
+/**
  * The identifier context one Question's Material Items expose to its templates:
  * available titles, every known title (so an out-of-context title is reported as
  * an unavailable material), and the hidden legacy aliases of in-context items.

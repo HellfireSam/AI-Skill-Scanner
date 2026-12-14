@@ -61,6 +61,7 @@ import type {
   PeerAttemptFact,
   ConversationGoldenExpectations,
   DimensionWeights,
+  MaterialItem,
   McOption,
   QuestionCapabilities,
   QuestionAssetExtraction,
@@ -108,7 +109,8 @@ export interface EmployeeRecord {
   name: string;
   email: string;
   functionId: number;
-  seniority: string;
+  /** The employee's authored job title (#234); Department is their Function. */
+  jobTitle: string;
   functionSlug: string;
   functionName: string;
 }
@@ -198,7 +200,7 @@ function employeeSelection() {
     name: employees.name,
     email: employees.email,
     functionId: employees.functionId,
-    seniority: employees.seniority,
+    jobTitle: employees.jobTitle,
     functionSlug: functions.slug,
     functionName: functions.name,
   };
@@ -231,13 +233,13 @@ export async function insertEmployee(
   name: string,
   email: string,
   functionId: number,
-  seniority: string,
+  jobTitle: string,
 ): Promise<number> {
   const scopedFunction = await getFunctionById(organizationId, functionId);
   if (!scopedFunction) throw new Error("Function not found in this Organization.");
   const [row] = await getDb()
     .insert(employees)
-    .values({ organizationId, name, email, functionId, seniority })
+    .values({ organizationId, name, email, functionId, jobTitle })
     .returning({ id: employees.id });
   return row.id;
 }
@@ -418,12 +420,11 @@ export function questionAssetRowToRecord(row: QuestionAssetRow): QuestionAssetRe
   };
 }
 
-/** The Question Asset ids a configuration's file Material Items reference. */
-function materialAssetIds(configuration: QuestionConfigurationDocument | null): number[] {
-  if (!configuration) return [];
+/** The Question Asset ids a Material list's file items reference. */
+function materialAssetIdsFrom(materials: readonly MaterialItem[]): number[] {
   return Array.from(
     new Set(
-      configuration.materials
+      materials
         .filter((item) => item.kind === "file" && typeof item.assetId === "number")
         .map((item) => item.assetId as number),
     ),
@@ -435,9 +436,9 @@ async function loadMaterialAssetRows(
   executor: Executor,
   organizationId: number,
   questionId: number,
-  configuration: QuestionConfigurationDocument | null,
+  materials: readonly MaterialItem[],
 ): Promise<QuestionAssetRow[]> {
-  const ids = materialAssetIds(configuration);
+  const ids = materialAssetIdsFrom(materials);
   if (ids.length === 0) return [];
   return executor
     .select()
@@ -456,9 +457,9 @@ async function loadMaterialAssets(
   executor: Executor,
   organizationId: number,
   questionId: number,
-  configuration: QuestionConfigurationDocument | null,
+  materials: readonly MaterialItem[],
 ): Promise<QuestionAssetRecord[]> {
-  const rows = await loadMaterialAssetRows(executor, organizationId, questionId, configuration);
+  const rows = await loadMaterialAssetRows(executor, organizationId, questionId, materials);
   return rows.map(questionAssetRowToRecord);
 }
 
@@ -515,11 +516,11 @@ async function materialAssetRecords(
   executor: Executor,
   organizationId: number,
   questionId: number,
-  configuration: QuestionConfigurationDocument | null,
+  materials: readonly MaterialItem[],
 ): Promise<QuestionAssetRecord[]> {
-  const ids = materialAssetIds(configuration);
+  const ids = materialAssetIdsFrom(materials);
   if (ids.length === 0) return [];
-  const rows = await loadMaterialAssetRows(executor, organizationId, questionId, configuration);
+  const rows = await loadMaterialAssetRows(executor, organizationId, questionId, materials);
   const found = new Set(rows.map((row) => row.id));
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) {
@@ -657,12 +658,11 @@ async function questionRowToRecord(
         };
   const fields = shell?.fields ?? (await loadFields(row.id));
   const options = shell?.options ?? (await loadOptions(row.id));
-  const materialAssets = await loadMaterialAssets(
-    getDb(),
-    row.organizationId,
-    row.id,
-    configuration,
-  );
+  // A weighted Question's Materials live in its configuration document; an
+  // answer-key Question has no document, so it freezes them at the snapshot top
+  // level (#265). Either way the resolved list is what the screen and Session see.
+  const materials: MaterialItem[] = configuration?.materials ?? snapshot?.materials ?? [];
+  const materialAssets = await loadMaterialAssets(getDb(), row.organizationId, row.id, materials);
   const assetHashes = Object.fromEntries(materialAssets.map((asset) => [asset.id, asset.contentHash]));
   const material =
     configurationRow && configuration
@@ -686,7 +686,7 @@ async function questionRowToRecord(
     title: row.title,
     type,
     statement: shell?.statement ?? row.statement,
-    materials: configuration?.materials ?? [],
+    materials,
     materialAssets,
     desiredAnswer: row.desiredAnswer,
     timeLimitSeconds: shell?.timeLimitSeconds ?? row.timeLimitSeconds,
@@ -972,6 +972,12 @@ export interface QuestionWriteInput {
   rationale?: string;
   /** The complete configuration document; already normalised by the caller. */
   configuration?: QuestionConfigurationDocument | null;
+  /**
+   * Answer-key only (#265): the Material Items a Multiple choice Question shows
+   * to the Examinee. Already normalised by the caller; a weighted Question keeps
+   * its items inside `configuration.materials`.
+   */
+  materials?: MaterialItem[];
 }
 
 export interface QuestionWriteOptions {
@@ -1079,10 +1085,16 @@ export async function createQuestion(
     input.type === "multiple_choice"
       ? null
       : (input.configuration ?? defaultConfigurationFor(input.type));
+  // An answer-key Question has no configuration document; its examinee-only
+  // Materials are frozen alongside the shell (#265).
+  const answerKeyMaterials: MaterialItem[] = input.type === "multiple_choice" ? (input.materials ?? []) : [];
   const capabilities = input.capabilities ?? DEFAULT_CAPABILITIES;
   assertRegisteredSkills(capabilities.skills);
   assertCapabilitiesMatchModel(capabilities, configuration);
-  if (configuration && materialAssetIds(configuration).length > 0) {
+  const configuredMaterialIds = configuration
+    ? materialAssetIdsFrom(configuration.materials)
+    : materialAssetIdsFrom(answerKeyMaterials);
+  if (configuredMaterialIds.length > 0) {
     throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
   }
   // A new Conversation Question starts from the constant documented template
@@ -1118,7 +1130,7 @@ export async function createQuestion(
   const hashes = configuration
     ? configurationHashes(key, shell, configuration)
     : {
-        configHash: computeConfigurationHash(shell, input.type, null),
+        configHash: computeConfigurationHash(shell, input.type, null, {}, answerKeyMaterials),
         harnessHash: "",
         materialHash: "",
         modelId: "",
@@ -1159,7 +1171,7 @@ export async function createQuestion(
       questionId: row.id,
       version: 1,
       actor,
-      snapshot: configurationSnapshot(shell, configuration),
+      snapshot: configurationSnapshot(shell, configuration, answerKeyMaterials),
       ...hashes,
     });
   });
@@ -1191,11 +1203,18 @@ export async function updateQuestion(
       : type !== existing.type && !(options.forceVersion === true && patch.configuration !== undefined)
         ? defaultConfigurationFor(type)
         : suppliedConfiguration ?? defaultConfigurationFor(type);
+  // An answer-key Question keeps its Materials at the snapshot top level (#265);
+  // a save that omits them preserves the stored list.
+  const answerKeyMaterials: MaterialItem[] =
+    type === "multiple_choice" ? (patch.materials ?? existing.materials) : [];
   const capabilities = normaliseCapabilities(patch.capabilities ?? existing.capabilities);
   assertRegisteredSkills(capabilities.skills);
-  const materialAssets = configuration
-    ? await materialAssetRecords(getDb(), organizationId, existing.id, configuration)
-    : [];
+  const materialAssets = await materialAssetRecords(
+    getDb(),
+    organizationId,
+    existing.id,
+    configuration ? configuration.materials : answerKeyMaterials,
+  );
   assertCapabilitiesMatchModel(
     capabilities,
     configuration,
@@ -1228,7 +1247,7 @@ export async function updateQuestion(
   const hashes = configuration
     ? configurationHashes(key, shell, configuration, assetHashes)
     : {
-        configHash: computeConfigurationHash(shell, type, null),
+        configHash: computeConfigurationHash(shell, type, null, assetHashes, answerKeyMaterials),
         harnessHash: "",
         materialHash: "",
         modelId: "",
@@ -1281,7 +1300,7 @@ export async function updateQuestion(
         questionId: existing.id,
         version: version ?? 1,
         actor,
-        snapshot: configurationSnapshot(shell, configuration),
+        snapshot: configurationSnapshot(shell, configuration, answerKeyMaterials),
         ...hashes,
       });
     }

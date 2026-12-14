@@ -869,7 +869,7 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
   for (const employee of employees) {
     const functionId = functionIds.get(employee.functionSlug);
     if (!functionId) throw new Error(`Unknown function ${employee.functionSlug}`);
-    await insertEmployee(organization.id, employee.name, employee.email, functionId, employee.seniority);
+    await insertEmployee(organization.id, employee.name, employee.email, functionId, employee.jobTitle);
   }
 
   const created = new Map<string, QuestionRecord>();

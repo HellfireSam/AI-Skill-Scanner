@@ -1,0 +1,1 @@
+ALTER TABLE "employees" ADD COLUMN "job_title" text DEFAULT 'Employee' NOT NULL;

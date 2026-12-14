@@ -4,6 +4,7 @@ import { conversationJudgeIdentity } from "./question-configuration";
 import { conversationTemplateContract, conversationTemplateError } from "./conversation-template";
 import {
   conversationFieldsTemplateError,
+  firstExamineeMaterialTitleError,
   firstMaterialTitleError,
   materialIdentifierContext,
 } from "./material-items";
@@ -199,6 +200,13 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
         material: null,
         validation,
       };
+    }
+    // An answer-key Question's Materials never reach an agent, so they cannot make
+    // the answer key ambiguous; their titles must still be usable labels because
+    // the examinee reads them (#265). Save refuses an invalid title too.
+    const materialLabelError = firstExamineeMaterialTitleError(question.materials);
+    if (materialLabelError !== null) {
+      return { status: "not_ready", reason: materialLabelError, material: null, validation };
     }
     return {
       status: "ready",

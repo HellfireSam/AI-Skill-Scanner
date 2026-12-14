@@ -22,7 +22,7 @@ import type { MalwareScanner } from "./scanner";
 import { getObjectStorage } from "./storage";
 import type { ObjectStorage } from "./storage/types";
 import { getQuestionByKey, insertQuestionAsset } from "./repository";
-import { HARNESS_LIMIT_DEFAULTS, isWeightedQuestionType } from "./types";
+import { HARNESS_LIMIT_DEFAULTS } from "./types";
 import { CONVERTED_INLINE_TEXT_EXTRACTOR } from "./material-items";
 import type { QuestionAssetExtraction, QuestionAssetRecord } from "./types";
 import { ExtractionError } from "./extraction/types";
@@ -114,9 +114,7 @@ export async function uploadQuestionAsset(
   }
   const question = await getQuestionByKey(organizationId, questionKey);
   if (!question) throw new QuestionAssetError("QUESTION_NOT_FOUND", "Question not found.", 404);
-  if (!isWeightedQuestionType(question.type)) {
-    throw new QuestionAssetError("MATERIAL_TYPE_REJECTED", "Materials do not apply to Multiple choice Questions.");
-  }
+  // Every Question Type can carry examinee-shown Materials (#265).
   const maxBytes = question.material?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes;
   const validation = validateArtifactUpload({
     filename: input.filename,

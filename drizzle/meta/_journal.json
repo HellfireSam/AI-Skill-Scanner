@@ -211,6 +211,20 @@
       "when": 1797177658175,
       "tag": "0029_cloudy_alex_power",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797215582947,
+      "tag": "0030_nifty_lila_cheney",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797215587833,
+      "tag": "0031_glossy_hardball",
+      "breakpoints": true
     }
   ]
 }
