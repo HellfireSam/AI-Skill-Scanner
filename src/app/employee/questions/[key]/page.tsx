@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { AppTopbar } from "@/components/AppTopbar";
 import { ConversationRunner } from "@/components/examinee/ConversationRunner";
 import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
-import { PageHeader, Stamp, TypeMark } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import {
   assessmentContextForSession,
   getDeliveredAssessmentQuestionAccess,
@@ -178,73 +178,45 @@ async function DeliveredAssessmentTakePage({
     );
   }
 
+  // The single-turn take surface is the same focus-mode workspace the Conversation
+  // session uses (T-R1-271): the app chrome is absent, the session header owns the
+  // back link and the one primary action, and the Assessment context rides above
+  // the three columns so the Examinee knows the instrument and the Attempt policy
+  // they are working under.
   return (
-    <div className="shell">
-      <AppTopbar identity={identity} homeHref="/employee" />
-
-      <main className="wrap">
-        <nav className="breadcrumb" aria-label="Breadcrumb">
-          <Link href="/employee">Employee home</Link>
-          <span>/</span>
-          <span>{delivery.name}</span>
-          <span>/</span>
-          <span>{question.title}</span>
-        </nav>
-
-        <PageHeader
-          title={question.title}
-          subtitle={
-            resuming
-              ? `Windows closed, networks dropped or a deployment happened — this Session is resumed in place. ${contextLine}.`
-              : question.type === "open_ended"
-                ? `This Question is delivered by ${delivery.name} (version ${delivery.version}): ${deliveredAttemptPolicyLine(delivery.attemptPolicy)}, ${deliveredWeightsLine(delivery.weights)}. One prompt, scored asynchronously by the judge.`
-                : `This Question is delivered by ${delivery.name} (version ${delivery.version}): ${deliveredAttemptPolicyLine(delivery.attemptPolicy)}, ${deliveredWeightsLine(delivery.weights)}. One answer-key selection, scored synchronously and deterministically.`
-          }
-          meta={
-            <>
-              <TypeMark type={question.type} multiSelect={multiSelect} />
-              <Stamp tone="measure">{delivery.name}</Stamp>
-              <Stamp tone="neutral">Published · version {delivery.version}</Stamp>
-              <Stamp tone={resuming ? "pending" : "measure"}>{attemptLabel}</Stamp>
-              <Stamp tone="neutral">{Math.max(1, Math.round(question.timeLimitSeconds / 60))}-minute limit</Stamp>
-            </>
-          }
-          actions={
-            <Link href="/employee" className="btn btn-secondary">
-              Back to Employee home
-            </Link>
-          }
-        />
-
-        <ExamineeRunner
-          question={{
-            key: question.key,
-            title: question.title,
-            type: question.type,
-            statement: question.statement,
-            desiredAnswer: question.desiredAnswer,
-            timeLimitSeconds: question.timeLimitSeconds,
-            options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
-          }}
-          materialItems={materialItems}
-          multiSelect={multiSelect}
-          resumeSession={
-            access.activeSession
-              ? { sessionId: access.activeSession.sessionId, startedAt: access.activeSession.startedAt }
-              : null
-          }
-          homeHref="/employee"
-          assessmentId={assessmentId}
-        />
-      </main>
-
-      <footer className="footer">
-        <div className="footer-inner">
-          <span>{delivery.name} · published Assessment delivery</span>
-          <span>Session reports are frozen at finish; nothing here rewrites a stored score</span>
-        </div>
-      </footer>
-    </div>
+    <ExamineeRunner
+      question={{
+        key: question.key,
+        title: question.title,
+        type: question.type,
+        statement: question.statement,
+        desiredAnswer: question.desiredAnswer,
+        timeLimitSeconds: question.timeLimitSeconds,
+        options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
+      }}
+      materialItems={materialItems}
+      multiSelect={multiSelect}
+      resumeSession={
+        access.activeSession
+          ? { sessionId: access.activeSession.sessionId, startedAt: access.activeSession.startedAt }
+          : null
+      }
+      homeHref="/employee"
+      backHref="/employee"
+      backLabel="Employee home"
+      assessmentId={assessmentId}
+      contextBanner={{
+        label: "Assessment",
+        parts: [
+          delivery.name,
+          `Published · version ${delivery.version}`,
+          deliveredAttemptPolicyLine(delivery.attemptPolicy),
+          deliveredWeightsLine(delivery.weights),
+          attemptLabel,
+          `${Math.max(1, Math.round(question.timeLimitSeconds / 60))}-minute limit`,
+        ],
+      }}
+    />
   );
 }
 
@@ -307,75 +279,45 @@ async function DirectQuestionTakePage({ identity, questionKey }: { identity: Rou
     );
   }
 
+  // The single-turn take surface is the same focus-mode workspace the Conversation
+  // session uses (T-R1-271): the app chrome is absent, the session header owns the
+  // back link and the one primary action, and the Question's attempt and limit
+  // facts ride above the three columns.
   return (
-    <div className="shell">
-      <AppTopbar identity={identity} homeHref="/employee" />
-
-      <main className="wrap">
-        <nav className="breadcrumb" aria-label="Breadcrumb">
-          <Link href="/employee">Employee home</Link>
-          <span>/</span>
-          <span>{question.title}</span>
-        </nav>
-
-        <PageHeader
-          title={question.title}
-          subtitle={
-            resuming
-              ? "Windows closed, networks dropped or a deployment happened — this Session is resumed in place. The transcript and the Event stream continue from the last recorded Event, and any recorded Turns are preserved."
-              : question.type === "open_ended"
-                ? "One prompt, scored asynchronously by the judge. Your Turn is recorded immediately; the score appears when judging lands."
-                : "One answer-key selection, scored synchronously and deterministically."
-          }
-          meta={
-            <>
-              <TypeMark type={question.type} multiSelect={multiSelect} />
-              <Stamp tone={resuming ? "pending" : "measure"}>
-                {resuming
-                  ? "Resuming Session"
-                  : unlimitedAttempts
-                    ? `Attempt ${attemptNumber}`
-                    : `Attempt ${attemptNumber} of ${maxAttempts}`}
-              </Stamp>
-              <Stamp tone="neutral">{unlimitedAttempts ? "Unlimited attempts" : `${remainingAttempts} left`}</Stamp>
-              <Stamp tone="neutral">
-                {Math.max(1, Math.round(question.timeLimitSeconds / 60))}-minute limit
-              </Stamp>
-            </>
-          }
-          actions={
-            <Link href="/employee" className="btn btn-secondary">
-              Back to Ready Questions
-            </Link>
-          }
-        />
-
-        <ExamineeRunner
-          question={{
-            key: question.key,
-            title: question.title,
-            type: question.type,
-            statement: question.statement,
-            desiredAnswer: question.desiredAnswer,
-            timeLimitSeconds: question.timeLimitSeconds,
-            options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
-          }}
-          materialItems={materialItems}
-          multiSelect={multiSelect}
-          resumeSession={
-            activeSession ? { sessionId: activeSession.sessionId, startedAt: activeSession.startedAt } : null
-          }
-          homeHref="/employee"
-        />
-      </main>
-
-      <footer className="footer">
-        <div className="footer-inner">
-          <span>Examinee View · same surface an admin previews</span>
-          <span>Session reports are frozen at finish; nothing here rewrites a stored score</span>
-        </div>
-      </footer>
-    </div>
+    <ExamineeRunner
+      question={{
+        key: question.key,
+        title: question.title,
+        type: question.type,
+        statement: question.statement,
+        desiredAnswer: question.desiredAnswer,
+        timeLimitSeconds: question.timeLimitSeconds,
+        options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
+      }}
+      materialItems={materialItems}
+      multiSelect={multiSelect}
+      resumeSession={
+        activeSession ? { sessionId: activeSession.sessionId, startedAt: activeSession.startedAt } : null
+      }
+      homeHref="/employee"
+      backHref="/employee"
+      backLabel="Employee home"
+      contextBanner={{
+        label: "Session",
+        parts: [
+          resuming
+            ? "Resuming Session"
+            : unlimitedAttempts
+              ? `Attempt ${attemptNumber}`
+              : `Attempt ${attemptNumber} of ${maxAttempts}`,
+          unlimitedAttempts ? "Unlimited attempts" : `${remainingAttempts} left`,
+          `${Math.max(1, Math.round(question.timeLimitSeconds / 60))}-minute limit`,
+          question.type === "open_ended"
+            ? "Prompt scored asynchronously by the judge"
+            : "Answer-key scored synchronously",
+        ],
+      }}
+    />
   );
 }
 

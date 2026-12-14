@@ -170,6 +170,18 @@ export function chatSubline(modelId: string | null): string {
   return `Conversation · ${modelId ?? "model pending"}`;
 }
 
+/**
+ * The single-turn Session header's sub-line (T-R1-271): the Question Type, and
+ * for Multiple choice the one constraint marker the answer pane repeats —
+ * whether the answer is one option or every option that applies.
+ */
+export function singleTurnSubline(type: "multiple_choice" | "open_ended", multiSelect: boolean): string {
+  if (type === "multiple_choice") {
+    return `Multiple choice · ${multiSelect ? "select all that apply" : "single-select"}`;
+  }
+  return "Single prompt";
+}
+
 /** The transcript's empty state: conventional wording, no terminal full stop (#177). */
 export const CHAT_EMPTY_STATE = "No messages yet. Send your first message below";
 

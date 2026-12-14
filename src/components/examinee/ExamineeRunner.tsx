@@ -1,13 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { EvaluationResult, QuestionType } from "@/lib/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { EvaluationResultView } from "@/components/EvaluationResultView";
-import { SplitPane, SplitterHandle, useResizableSplit } from "@/components/SplitPane";
-import { MaterialList } from "./MaterialList";
-import { Stamp } from "@/components/ui";
+import { SplitterHandle, useResizableSplit } from "@/components/SplitPane";
+import { ChatRail } from "./ChatRail";
+import { ChatSessionHeader } from "./ChatSessionHeader";
+import { MaterialViewer } from "./MaterialViewer";
+import { SingleTurnAnswerPanel } from "./SingleTurnAnswerPanel";
+import { singleTurnSubline } from "@/lib/chat-view-model";
+import {
+  BRIEF_DEFAULT_WIDTH,
+  BRIEF_MAX_WIDTH,
+  BRIEF_MIN_WIDTH,
+  CHAT_DEFAULT_WIDTH,
+  CHAT_MAX_WIDTH,
+  CHAT_MIN_WIDTH,
+  activateMaterialTab,
+  closeMaterialTab,
+  initialMaterialTabState,
+  moveMaterialTab,
+  openMaterialTab,
+  workspaceColumns,
+  type MaterialTabState,
+} from "@/lib/material-workspace";
 
 interface ClientQuestion {
   key: string;
@@ -17,6 +35,14 @@ interface ClientQuestion {
   desiredAnswer: string;
   timeLimitSeconds: number;
   options: { id: number; label: string; text: string }[];
+}
+
+/** The take surface's context facts above the workspace (#336). */
+interface ContextBanner {
+  /** What the facts are about: Assessment, Question, Preview… */
+  label: string;
+  /** The facts in reading order; each renders as its own part, never one sentence. */
+  parts: string[];
 }
 
 interface Props {
@@ -33,6 +59,15 @@ interface Props {
   resumeSession?: { sessionId: number; startedAt: string } | null;
   /** The employee's home, linked from the finished state (Preview omits it). */
   homeHref?: string;
+  /** Where the header's back link points; the focus shell has no app navigation. */
+  backHref?: string;
+  backLabel?: string;
+  /**
+   * The context line above the workspace: the published Assessment's name,
+   * version, Attempt policy and scoring, plus the attempt/resume label, or a
+   * direct Question's attempt and time-limit facts. Null renders no banner.
+   */
+  contextBanner?: ContextBanner | null;
   /**
    * The published Assessment this Session is delivered under (#336): the start
    * body carries it so the engine freezes the version's weights and Attempt
@@ -124,12 +159,9 @@ const JUDGE_STAGES = [
 
 const JUDGE_TIMEOUT_MS = 180_000;
 
-function formatClock(seconds: number): string {
-  const safe = Math.max(0, Math.round(seconds));
-  const m = Math.floor(safe / 60);
-  const s = safe % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
+/** The header's stated reason while the one primary submit is inert (T-R1-271). */
+const SUBMIT_REASON_MC = "Select an option to submit";
+const SUBMIT_REASON_PROMPT = "Write a prompt to submit";
 
 export function ExamineeRunner({
   question,
@@ -138,6 +170,9 @@ export function ExamineeRunner({
   preview = false,
   resumeSession = null,
   homeHref,
+  backHref = "/employee",
+  backLabel = "Employee home",
+  contextBanner = null,
   assessmentId = null,
 }: Props) {
   const isMc = question.type === "multiple_choice";
@@ -159,19 +194,42 @@ export function ExamineeRunner({
   const submittedRef = useRef(false);
   const stateRef = useRef({ prompt, selected, phase });
   stateRef.current = { prompt, selected, phase };
-  // The Materials | Response split is a reading preference: a fraction of the
-  // container so it scales with the viewport, restored per surface on reload.
-  // The default reproduces the designed 5/12 split.
-  const materialsSplit = useResizableSplit({
-    storageKey: "pfe.split.question-materials",
-    defaultValue: 5 / 12,
-    min: 0.25,
-    max: 0.65,
-    unit: "fraction",
-    step: 0.02,
-    label: "Materials panel width",
-    cssVariable: "--split-fraction",
+  // Narrow screens: the rail and the viewer become full-screen sheets opened from
+  // the header's Brief and Materials controls (#286).
+  const [railOpen, setRailOpen] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  // The open material tabs are a client-only Session preference: the workspace
+  // starts with the first shown material open and never writes this anywhere.
+  const [tabState, setTabState] = useState<MaterialTabState>(() => initialMaterialTabState(materialItems));
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const [shellWidth, setShellWidth] = useState(0);
+  const [narrow, setNarrow] = useState(false);
+  // The same two reading widths the Conversation workspace uses: the brief is
+  // 340px (280–480) and the answer column 520px (420–720), growing from the right.
+  const briefSplit = useResizableSplit({
+    storageKey: "pfe.split.single-turn-brief-v2",
+    defaultValue: BRIEF_DEFAULT_WIDTH,
+    min: BRIEF_MIN_WIDTH,
+    max: BRIEF_MAX_WIDTH,
+    unit: "pixels",
+    step: 8,
+    label: "Brief rail width",
+    cssVariable: "--rail-width",
+    containerRef: shellRef,
   });
+  const answerSplit = useResizableSplit({
+    storageKey: "pfe.split.single-turn-answer-v2",
+    defaultValue: CHAT_DEFAULT_WIDTH,
+    min: CHAT_MIN_WIDTH,
+    max: CHAT_MAX_WIDTH,
+    unit: "pixels",
+    step: 8,
+    label: "Answer column width",
+    cssVariable: "--chat-width",
+    anchor: "end",
+    containerRef: shellRef,
+  });
+  const submitReasonId = useId();
 
   /** Reuses the resumed Session when the Employee View passed one, else starts a fresh one. */
   const openSession = useCallback(async (): Promise<number> => {
@@ -390,6 +448,84 @@ export function ExamineeRunner({
     };
   }, [phase, sessionId]);
 
+  // At ≤1100px the answer column owns the width and the brief/viewer are sheets,
+  // so the desktop grid columns must not be applied inline. A layout effect so a
+  // narrow first paint never flashes the desktop grid.
+  useLayoutEffect(() => {
+    const query = window.matchMedia("(max-width: 1100px)");
+    const update = (): void => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  // The workspace's seven grid tracks are explicit pixel lengths so the 200ms
+  // three-to-two-column collapse is one animatable grid transition. Measure the
+  // shell once it exists and whenever the viewport (or a stored width) changes.
+  useLayoutEffect(() => {
+    const element = shellRef.current;
+    if (!element) return;
+    const measure = (): void => setShellWidth(element.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [narrow]);
+
+  // Close either narrow sheet with Escape, like any other disclosure.
+  useEffect(() => {
+    if (!railOpen && !viewerOpen) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+      setRailOpen(false);
+      setViewerOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [railOpen, viewerOpen]);
+
+  const materialIds = useMemo(() => new Set(materialItems.map((material) => material.id)), [materialItems]);
+  const openTabs = useMemo(
+    () => tabState.tabs.filter((id) => materialIds.has(id)),
+    [materialIds, tabState.tabs],
+  );
+  const activeMaterialId =
+    tabState.activeId !== null && openTabs.includes(tabState.activeId) ? tabState.activeId : (openTabs[0] ?? null);
+  // No material open: the centre column and its separator collapse and the answer
+  // column is capped at 720px and centred in the freed width — exactly the
+  // Conversation session's two-column state (#286, T-R1-271).
+  const twoColumn = !narrow && openTabs.length === 0;
+  const gridColumns =
+    !narrow && shellWidth > 0
+      ? workspaceColumns({
+          containerWidth: shellWidth,
+          briefWidth: briefSplit.value,
+          chatWidth: answerSplit.value,
+          twoColumn,
+        })
+      : undefined;
+
+  const openMaterial = useCallback((materialItemId: string) => {
+    setTabState((current) => openMaterialTab(current, materialItemId));
+    setViewerOpen(true);
+    // On a narrow screen the brief is a sheet: opening a file replaces it with
+    // the viewer sheet rather than leaving both stacked.
+    setRailOpen(false);
+  }, []);
+  const activateMaterial = useCallback((materialItemId: string) => {
+    setTabState((current) => activateMaterialTab(current, materialItemId));
+  }, []);
+  const closeMaterial = useCallback((materialItemId: string) => {
+    setTabState((current) => closeMaterialTab(current, materialItemId));
+  }, []);
+  const reorderMaterial = useCallback((materialItemId: string, toIndex: number) => {
+    setTabState((current) => moveMaterialTab(current, materialItemId, toIndex));
+  }, []);
+  // Materials are never forwarded from this surface: forwarding into a Turn is a
+  // Conversation capability, so the viewer never offers it.
+  const ignoreForward = useCallback(() => {}, []);
+
   const stages = isMc ? MC_STAGES : phase === "scoring" ? JUDGE_STAGES : AGENT_STAGES;
   const activeStage = useMemo(() => {
     const elapsed = phase === "scoring" ? scoringSeconds : runSeconds;
@@ -409,103 +545,122 @@ export function ExamineeRunner({
     }
   };
 
+  const writing = phase === "writing";
   const canSubmit = isMc ? selected.length > 0 : prompt.trim().length >= 10;
+  const submitReason = isMc ? SUBMIT_REASON_MC : SUBMIT_REASON_PROMPT;
   const urgent = remaining <= 60;
-  const elapsedFraction = Math.min(1, Math.max(0, 1 - remaining / question.timeLimitSeconds));
+
+  const refusalNotice =
+    writing && refusal !== null ? (
+      <div
+        role="alert"
+        className="mb-4 border border-signal bg-signal-tint px-3.5 py-3 text-[12.5px] leading-relaxed text-ink"
+      >
+        <span className="note-title">Submission blocked</span>
+        {refusal} Nothing was sent to the agent — edit your prompt and submit again.
+      </div>
+    ) : null;
 
   return (
-    <div className="space-y-6">
-      <SplitPane split={materialsSplit}>
-        {/* The page's orange rule opens this run, so the two panels below it give
-            up their own opening black rule (#226): one rule per section head. */}
-        <section className="panel plate-flush min-w-0" aria-labelledby="materials-title">
-          <div className="plate-head">
-            <div>
-              <h2 className="section-title" id="materials-title">
-                Materials
-              </h2>
-              <p className="section-sub">{question.title}</p>
-            </div>
-            <Stamp tone="neutral">{isMc ? "Multiple choice" : "Single prompt"}</Stamp>
-          </div>
-          <div className="max-h-[620px] space-y-4 overflow-auto p-4 sm:p-5">
-            <div className="body-copy whitespace-pre-wrap">{question.statement}</div>
-            <MaterialList items={materialItems} />
-            {question.desiredAnswer && phase === "result" ? (
-              <details className="border border-rule bg-paper">
-                <summary className="disclosure field-label px-3 py-2">
-                  Expected output
-                </summary>
-                <div className="body-copy whitespace-pre-wrap border-t border-rule px-3 py-2.5">
-                  {question.desiredAnswer}
-                </div>
-              </details>
-            ) : null}
-          </div>
-        </section>
-
-        <SplitterHandle split={materialsSplit} className="split-pane-handle" />
-
-        <section className="plate-focus plate-flush min-w-0" aria-labelledby="response-title">
-          <div className="plate-head !items-center">
-            <div>
-              <h2 className="section-title" id="response-title">
-                {isMc ? "Your selection" : "Your prompt"}
-              </h2>
-              <p className="section-sub">
-                {isMc
-                  ? multiSelect
-                    ? "Select every option that applies; negative marking applies"
-                    : "Select the option you would give the agent"
-                  : "One submission. It becomes the agent's system prompt exactly as written"}
-              </p>
-            </div>
-            <div className="shrink-0 text-right">
-              <div className="measure-label">Time remaining</div>
-              <div
-                className={`text-[28px] leading-none tabular-nums ${
-                  urgent && phase === "writing" ? "text-pending" : phase === "writing" ? "text-ink" : "text-faint"
-                }`}
+    <div className="focus-root">
+      <ChatSessionHeader
+        title={question.title}
+        subline={singleTurnSubline(question.type === "multiple_choice" ? "multiple_choice" : "open_ended", multiSelect)}
+        status={writing ? "active" : "finished"}
+        remainingSeconds={remaining}
+        backHref={backHref}
+        backLabel={backLabel}
+        railOpen={railOpen}
+        onOpenRail={() => setRailOpen(true)}
+        materialsOpen={viewerOpen}
+        onOpenMaterials={materialItems.length > 0 ? () => setViewerOpen(true) : undefined}
+        variant="single-turn"
+        submitAction={
+          writing ? (
+            <>
+              {/* The one primary action states why it is inert until an answer exists (#177, T-R1-271). */}
+              {canSubmit ? null : (
+                <span className="session-submit-reason" id={submitReasonId}>
+                  {submitReason}
+                </span>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!canSubmit}
+                aria-describedby={canSubmit ? undefined : submitReasonId}
+                onClick={() => void submit(false)}
               >
-                {formatClock(remaining)}
-              </div>
-            </div>
-          </div>
+                Submit &amp; evaluate
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
-          {phase === "writing" ? (
-            <div className="h-[3px] w-full bg-sunk" aria-hidden="true">
-              <div
-                className={`h-full ${urgent ? "bg-pending" : "bg-ink"}`}
-                style={{ width: `${elapsedFraction * 100}%` }}
-              />
-            </div>
-          ) : null}
+      {contextBanner === null ? null : (
+        <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline bg-band px-4 py-2 text-[12px] text-muted">
+          <span className="micro faint">{contextBanner.label}</span>
+          {contextBanner.parts.map((part, index) => (
+            <span key={`${index}-${part}`}>{part}</span>
+          ))}
+        </div>
+      )}
 
-          <div className="p-4 sm:p-5">
-            {phase === "writing" && refusal !== null ? (
-              <div role="alert" className="mb-4 border border-signal bg-signal-tint px-3.5 py-3 text-[12.5px] leading-relaxed text-ink">
-                <span className="note-title">Submission blocked</span>
-                {refusal} Nothing was sent to the agent — edit your prompt and submit again.
-              </div>
-            ) : null}
-            {phase !== "writing" ? (
-              <div className="mb-4">
-                <div className="label">{isMc ? "Submitted selection" : "Submitted prompt"}</div>
-                <pre className="mono-block max-h-[220px] scroll-thin">
-                  {isMc
-                    ? selected.length > 0
-                      ? question.options
-                          .filter((option) => selected.includes(option.id))
-                          .map((option) => `${option.label}. ${option.text}`)
-                          .join("\n")
-                      : "No option selected"
-                    : prompt}
-                </pre>
-              </div>
-            ) : null}
+      <div
+        ref={shellRef}
+        className={[
+          "chat-shell",
+          twoColumn ? "is-two-col" : "",
+          briefSplit.isDragging || answerSplit.isDragging ? "is-resizing" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        style={{
+          ...briefSplit.containerProps.style,
+          ...answerSplit.containerProps.style,
+          ...(gridColumns ? { gridTemplateColumns: gridColumns } : {}),
+        }}
+      >
+        <ChatRail
+          statement={question.statement}
+          // #226: the authored answer stays hidden while writing and is disclosed
+          // once the result exists, exactly as the case-file rail always has.
+          desiredAnswer={phase === "result" ? question.desiredAnswer : ""}
+          materials={materialItems}
+          activeMaterialId={activeMaterialId}
+          onOpenMaterial={openMaterial}
+          open={railOpen}
+          onClose={() => setRailOpen(false)}
+        />
 
-            {phase === "writing" ? (
-              isMc ? (
+        <SplitterHandle split={briefSplit} className="chat-rail-handle" />
+
+        <MaterialViewer
+          materials={materialItems}
+          tabs={openTabs}
+          activeId={activeMaterialId}
+          onActivate={activateMaterial}
+          onClose={closeMaterial}
+          onReorder={reorderMaterial}
+          forwardable={false}
+          forwardedIds={[]}
+          onToggleForward={ignoreForward}
+          open={viewerOpen}
+          onCloseSheet={() => setViewerOpen(false)}
+          collapsed={twoColumn}
+        />
+
+        <SplitterHandle split={answerSplit} className="chat-viewer-handle" />
+
+        <div className="chat-main" role="region" aria-label="Answer">
+          {writing ? (
+            isMc ? (
+              <SingleTurnAnswerPanel
+                title="Your selection"
+                meta={multiSelect ? "Select all that apply" : "Single-select"}
+              >
+                {refusalNotice}
                 <div className="space-y-2">
                   {question.options.map((option) => {
                     const active = selected.includes(option.id);
@@ -517,7 +672,7 @@ export function ExamineeRunner({
                         aria-pressed={active}
                         className={`flex w-full items-start gap-3 border p-3.5 text-left transition-colors ${
                           active
-                            ? "border-ink bg-measure-tint"
+                            ? "border-ink bg-white"
                             : "border-rule bg-plate hover:border-rule-strong hover:bg-paper"
                         }`}
                       >
@@ -532,158 +687,162 @@ export function ExamineeRunner({
                       </button>
                     );
                   })}
-                  <p className="pt-1 helper faint">
-                    {multiSelect ? "Select all that apply" : "Select one option"} · timer auto-submits at 0:00
-                  </p>
                 </div>
-              ) : (
-                <div>
-                  <textarea
-                    value={prompt}
-                    onChange={(event) => setPrompt(event.target.value)}
-                    placeholder="Write the prompt you want the agent to follow…"
-                    aria-label="Your prompt"
-                    className="input min-h-[320px] resize-y"
-                    spellCheck={false}
-                  />
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 helper faint">
-                    <span>
-                      {prompt.length.toLocaleString()} characters · ≈{Math.ceil(prompt.length / 4).toLocaleString()} tokens
-                    </span>
-                    <span>No follow-up turns</span>
-                  </div>
-                </div>
-              )
-            ) : null}
+              </SingleTurnAnswerPanel>
+            ) : (
+              <SingleTurnAnswerPanel
+                title="Your prompt"
+                footer={<span className="helper faint">{prompt.length} characters</span>}
+              >
+                {refusalNotice}
+                <textarea
+                  value={prompt}
+                  onChange={(event) => setPrompt(event.target.value)}
+                  placeholder="Write the prompt you want the agent to follow…"
+                  aria-label="Your prompt"
+                  className="input h-auto min-h-[320px] flex-1 resize-y"
+                  spellCheck={false}
+                />
+              </SingleTurnAnswerPanel>
+            )
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
+              <div>
+                <div className="label">{isMc ? "Submitted selection" : "Submitted prompt"}</div>
+                <pre className="mono-block max-h-[220px] scroll-thin">
+                  {isMc
+                    ? selected.length > 0
+                      ? question.options
+                          .filter((option) => selected.includes(option.id))
+                          .map((option) => `${option.label}. ${option.text}`)
+                          .join("\n")
+                      : "No option selected"
+                    : prompt}
+                </pre>
+              </div>
 
-            {phase === "running" || phase === "scoring" ? (
-              <div className="space-y-4" aria-live="polite">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="flex items-center gap-2 field-label">
-                    <span className={`h-[6px] w-[6px] ${urgent ? "bg-pending" : "bg-ink"} pulse-mark`} />
-                    {phase === "scoring" ? "Awaiting judge scoring" : "Measuring response"}
-                  </span>
-                  <span className="helper tabular-nums">
-                    {phase === "scoring" ? scoringSeconds : runSeconds}s
-                  </span>
-                </div>
-                <div className="h-[2px] w-full overflow-hidden bg-rule">
-                  <div className="measure-sweep h-full bg-ink" />
-                </div>
-                <div className="space-y-2">
-                  {stages.map((stage, index) => {
-                    const done = index < activeStage;
-                    const active = index === activeStage;
-                    return (
-                      <div
-                        key={stage.label}
-                        className={`flex items-start gap-3 border p-3 ${
-                          active ? "border-ink bg-measure-tint" : done ? "border-ready bg-ready-tint" : "border-rule"
-                        }`}
-                      >
-                        <span
-                          className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center border helper ${
-                            done
-                              ? "border-ready bg-ready text-white"
-                              : active
-                                ? "border-ink bg-ink text-white"
-                                : "border-rule-strong text-faint"
+              {phase === "running" || phase === "scoring" ? (
+                <div className="space-y-4" aria-live="polite">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="flex items-center gap-2 field-label">
+                      <span className={`h-[6px] w-[6px] ${urgent ? "bg-pending" : "bg-ink"} pulse-mark`} />
+                      {phase === "scoring" ? "Awaiting judge scoring" : "Measuring response"}
+                    </span>
+                    <span className="helper tabular-nums">
+                      {phase === "scoring" ? scoringSeconds : runSeconds}s
+                    </span>
+                  </div>
+                  <div className="h-[2px] w-full overflow-hidden bg-rule">
+                    <div className="measure-sweep h-full bg-ink" />
+                  </div>
+                  <div className="space-y-2">
+                    {stages.map((stage, index) => {
+                      const done = index < activeStage;
+                      const active = index === activeStage;
+                      return (
+                        <div
+                          key={stage.label}
+                          className={`flex items-start gap-3 border p-3 ${
+                            active ? "border-ink bg-measure-tint" : done ? "border-ready bg-ready-tint" : "border-rule"
                           }`}
                         >
-                          {done ? (
-                            <svg viewBox="0 0 12 12" className="h-[10px] w-[10px]" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                              <path d="M2.4 6.2l2.4 2.4 4.8-5.2" />
-                            </svg>
-                          ) : (
-                            index + 1
-                          )}
-                        </span>
-                        <div>
-                          <div className="field-label">{stage.label}</div>
-                          <div className="mt-0.5 helper">{stage.detail}</div>
+                          <span
+                            className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center border helper ${
+                              done
+                                ? "border-ready bg-ready text-white"
+                                : active
+                                  ? "border-ink bg-ink text-white"
+                                  : "border-rule-strong text-faint"
+                            }`}
+                          >
+                            {done ? (
+                              <svg viewBox="0 0 12 12" className="h-[10px] w-[10px]" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                                <path d="M2.4 6.2l2.4 2.4 4.8-5.2" />
+                              </svg>
+                            ) : (
+                              index + 1
+                            )}
+                          </span>
+                          <div>
+                            <div className="field-label">{stage.label}</div>
+                            <div className="mt-0.5 helper">{stage.detail}</div>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
+                  <p className="helper faint">
+                    {phase === "scoring"
+                      ? "The judge runs in the worker process; this view updates when the score lands"
+                      : `Usually 20–60 seconds · ${question.type === "open_ended" ? "the judge is queued after execution" : "no agent or judge is involved"}`}
+                  </p>
                 </div>
-                <p className="helper faint">
-                  {phase === "scoring"
-                    ? "The judge runs in the worker process; this view updates when the score lands"
-                    : `Usually 20–60 seconds · ${question.type === "open_ended" ? "the judge is queued after execution" : "no agent or judge is involved"}`}
-                </p>
-              </div>
-            ) : null}
+              ) : null}
 
-            {phase === "error" ? (
-              <div className="note note-danger">
-                <span className="note-title">Evaluation failed</span>
-                <p className="mb-3">{error}</p>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
-                  Start a new attempt
-                </button>
-              </div>
-            ) : null}
-
-            {phase === "closed" ? (
-              <div className="note">
-                <span className="note-title">Session closed</span>
-                <p className="mb-3">{error}</p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => window.location.reload()}
-                  >
-                    Reload
-                  </button>
-                  {homeHref ? (
-                    <Link href={homeHref} className="btn btn-primary btn-sm">
-                      Back to Ready Questions
-                    </Link>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          {phase === "writing" ? (
-            <div className="plate-foot">
-              <span className="helper faint">
-                One submission · auto-submits at 0:00
-              </span>
-              <button type="button" className="btn btn-primary" disabled={!canSubmit} onClick={() => void submit(false)}>
-                Submit &amp; evaluate
-              </button>
-            </div>
-          ) : null}
-          {phase === "result" ? (
-            <div className="plate-foot">
-              <span className="helper faint">
-                {preview ? "Preview Session stored — the Session report is read-only" : "Attempt recorded — the Session report is read-only"}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {preview ? (
+              {phase === "error" ? (
+                <div className="note note-danger">
+                  <span className="note-title">Evaluation failed</span>
+                  <p className="mb-3">{error}</p>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
-                    New attempt
+                    Start a new attempt
                   </button>
-                ) : null}
-                {sessionId !== null ? (
-                  <Link href={`/sessions/${sessionId}`} className="btn btn-secondary btn-sm">
-                    View report
-                  </Link>
-                ) : null}
-                {homeHref ? (
-                  <Link href={homeHref} className="btn btn-primary btn-sm">
-                    Back to Ready Questions
-                  </Link>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-        </section>
-      </SplitPane>
+                </div>
+              ) : null}
 
-      {phase === "result" && result ? <EvaluationResultView result={result} /> : null}
+              {phase === "closed" ? (
+                <div className="note">
+                  <span className="note-title">Session closed</span>
+                  <p className="mb-3">{error}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => window.location.reload()}
+                    >
+                      Reload
+                    </button>
+                    {homeHref ? (
+                      <Link href={homeHref} className="btn btn-primary btn-sm">
+                        Back to Ready Questions
+                      </Link>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
+              {phase === "result" && result ? (
+                <>
+                  <div className="plate-foot">
+                    <span className="helper faint">
+                      {preview
+                        ? "Preview Session stored — the Session report is read-only"
+                        : "Attempt recorded — the Session report is read-only"}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {preview ? (
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
+                          New attempt
+                        </button>
+                      ) : null}
+                      {sessionId !== null ? (
+                        <Link href={`/sessions/${sessionId}`} className="btn btn-secondary btn-sm">
+                          View report
+                        </Link>
+                      ) : null}
+                      {homeHref ? (
+                        <Link href={homeHref} className="btn btn-primary btn-sm">
+                          Back to Ready Questions
+                        </Link>
+                      ) : null}
+                    </div>
+                  </div>
+                  <EvaluationResultView result={result} />
+                </>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

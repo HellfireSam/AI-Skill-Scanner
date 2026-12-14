@@ -14,10 +14,11 @@ export const dynamic = "force-dynamic";
 /**
  * The admin Preview of the Examinee View.
  *
- * The Conversation preview is the chatbot surface in focus mode: the app chrome
- * is absent, and the back/exit links return to the Question log and config. A
- * Single-Turn preview stays on a non-chat layout but keeps the same focus shell
- * so what an admin previews is what an employee gets.
+ * Both Question types preview in focus mode with the app chrome absent: the
+ * Conversation preview is the chatbot surface, and a Multiple choice or Single
+ * prompt preview is the single-turn workspace on the same three-column shell
+ * (T-R1-271). The back link returns to the Question log and the config view is
+ * one link away from the not-ready plate.
  */
 export default async function ExamineePage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
@@ -56,44 +57,44 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
   }
 
   const unavailable = readiness.status !== "ready";
-  return (
-    <div className="focus-page">
-      <header className="session-header">
-        <div className="session-header-inner">
-          <Link className="session-back" href={backHref}>
-            <ArrowLeftIcon aria-hidden="true" />
-            Question log
-          </Link>
-          <div className="session-title">
-            <div className="name">{question.title}</div>
-            <div className="sub">Examinee view · Preview</div>
-          </div>
-          <div className="session-meta">
-            <div className="session-actions">
-              <Link className="btn btn-secondary btn-sm" href={exitHref}>
-                Back to config
-              </Link>
-              <Link className="btn btn-secondary btn-sm" href={backHref}>
-                Exit
-              </Link>
+  if (unavailable) {
+    return (
+      <div className="focus-page">
+        <header className="session-header">
+          <div className="session-header-inner">
+            <Link className="session-back" href={backHref}>
+              <ArrowLeftIcon aria-hidden="true" />
+              Question log
+            </Link>
+            <div className="session-title">
+              <div className="name">{question.title}</div>
+              <div className="sub">Examinee view · Preview</div>
+            </div>
+            <div className="session-meta">
+              <div className="session-actions">
+                <Link className="btn btn-secondary btn-sm" href={exitHref}>
+                  Back to config
+                </Link>
+                <Link className="btn btn-secondary btn-sm" href={backHref}>
+                  Exit
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="focus-scroll">
-        <div className="wrap">
-          <PageHeader
-            title={question.title}
-            meta={
-              <>
-                <TypeMark type={question.type} multiSelect={multiSelect} />
-                <StatusStamp status={readiness.status} reason={readiness.reason} />
-              </>
-            }
-          />
+        <main className="focus-scroll">
+          <div className="wrap">
+            <PageHeader
+              title={question.title}
+              meta={
+                <>
+                  <TypeMark type={question.type} multiSelect={multiSelect} />
+                  <StatusStamp status={readiness.status} reason={readiness.reason} />
+                </>
+              }
+            />
 
-          {unavailable ? (
             <div className="plate">
               <div className="plate-head">
                 <SectionHeading
@@ -113,28 +114,39 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
                 </div>
               </div>
             </div>
-          ) : (
-            <ExamineeRunner
-              question={{
-                key: question.key,
-                title: question.title,
-                type: question.type,
-                statement: question.statement,
-                desiredAnswer: question.desiredAnswer,
-                timeLimitSeconds: question.timeLimitSeconds,
-                options: question.options.map((option) => ({
-                  id: option.id,
-                  label: option.label,
-                  text: option.text,
-                })),
-              }}
-              materialItems={materialItems}
-              multiSelect={multiSelect}
-              preview
-            />
-          )}
-        </div>
-      </main>
-    </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // A ready single-turn Preview is the same focus-mode workspace an employee gets
+  // (T-R1-271): the runner owns the header and the three columns, and the Preview
+  // disclosure rides above the workspace rather than in a page wrapper.
+  return (
+    <ExamineeRunner
+      question={{
+        key: question.key,
+        title: question.title,
+        type: question.type,
+        statement: question.statement,
+        desiredAnswer: question.desiredAnswer,
+        timeLimitSeconds: question.timeLimitSeconds,
+        options: question.options.map((option) => ({
+          id: option.id,
+          label: option.label,
+          text: option.text,
+        })),
+      }}
+      materialItems={materialItems}
+      multiSelect={multiSelect}
+      preview
+      backHref={backHref}
+      backLabel="Question log"
+      contextBanner={{
+        label: "Preview",
+        parts: ["Examinee view · Preview Session — no Attempt is recorded"],
+      }}
+    />
   );
 }

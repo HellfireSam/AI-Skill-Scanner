@@ -83,6 +83,19 @@ function SessionTokenRing({ usage }: { usage: SessionTokenUsage }) {
 }
 
 /**
+ * How much of the Conversation header a Session type needs.
+ *
+ * `conversation` is the shipped chat surface: the model sub-line, the Session
+ * token ring, Session details and Exit. `single-turn` is the same header for a
+ * Multiple choice or Single prompt Session (T-R1-271), where there is one answer
+ * to give rather than an open-ended conversation: the sub-line is the Question
+ * type, the only measure is time, and the only action is the one primary submit
+ * with its stated reason. Everything the token ring, the details disclosure and
+ * Exit carry is Conversation-specific, so those three are absent.
+ */
+export type SessionHeaderVariant = "conversation" | "single-turn";
+
+/**
  * The focus-mode session header (spec #63, W2.2).
  *
  * The app chrome is absent on the chat surface; this bar carries the identity a
@@ -90,14 +103,15 @@ function SessionTokenRing({ usage }: { usage: SessionTokenUsage }) {
  * operational constraints (time and the Session token limit) and the operational
  * facts behind one disclosure — and nothing else. Role is never stamped here.
  * There is no Turn counter: a Conversation runs until the Session token limit is
- * spent (ADR-0043).
+ * spent (ADR-0043). The `single-turn` variant keeps only the first of those two
+ * constraints (time) and only the one submit action (T-R1-271).
  */
 export function ChatSessionHeader({
   title,
-  modelId,
-  startedAt,
+  modelId = null,
+  startedAt = null,
   tokenUsage,
-  status,
+  status = "active",
   remainingSeconds,
   backHref,
   backLabel,
@@ -107,25 +121,37 @@ export function ChatSessionHeader({
   materialsOpen = false,
   onOpenMaterials,
   submitAction,
+  subline,
+  variant = "conversation",
 }: {
   title: string;
-  modelId: string | null;
-  startedAt: string | null;
-  tokenUsage: SessionTokenUsage;
-  status: SessionStatus;
+  /** Conversation only: the Agent's model, named in the sub-line and Session details. */
+  modelId?: string | null;
+  /** Conversation only: the Session start, shown in Session details. */
+  startedAt?: string | null;
+  /** Conversation only: the Session-token measure. */
+  tokenUsage?: SessionTokenUsage;
+  /** Conversation only: a finished Session no longer marks its clock urgent. */
+  status?: SessionStatus;
   remainingSeconds: number;
   backHref: string;
   backLabel: string;
-  exitHref: string;
+  /** Conversation only: the Exit target. */
+  exitHref?: string;
   railOpen: boolean;
   onOpenRail: () => void;
   /** Narrow screens: the materials viewer sheet is open (#286). */
   materialsOpen?: boolean;
   /** Narrow screens: open the materials viewer as a full-screen sheet (#286). */
   onOpenMaterials?: () => void;
-  /** The Submit conversation action + its confirmation dialog, beside Session details. */
+  /** The Submit action beside the measures: the conversation card, or the single-turn submit and its reason. */
   submitAction?: ReactNode;
+  /** Overrides the Conversation model sub-line, e.g. the single-turn Question type. */
+  subline?: string;
+  /** `single-turn` drops the token ring, Session details and Exit (T-R1-271). */
+  variant?: SessionHeaderVariant;
 }) {
+  const conversation = variant === "conversation";
   const urgent = remainingSeconds <= 60 && status === "active";
   return (
     <header className="session-header">
@@ -136,14 +162,14 @@ export function ChatSessionHeader({
         </Link>
         <div className="session-title">
           <h1 className="name">{title}</h1>
-          <div className="sub">{chatSubline(modelId)}</div>
+          <div className="sub">{subline ?? chatSubline(modelId)}</div>
         </div>
         <div className="session-meta">
           <div className="meta-block">
             <div className="label">Time remaining</div>
             <div className={urgent ? "value num timer-urgent" : "value num"}>{formatClock(remainingSeconds)}</div>
           </div>
-          <SessionTokenRing usage={tokenUsage} />
+          {conversation && tokenUsage ? <SessionTokenRing usage={tokenUsage} /> : null}
           <div className="session-actions">
             {submitAction}
             <button
@@ -152,7 +178,11 @@ export function ChatSessionHeader({
               onClick={onOpenRail}
               aria-expanded={railOpen}
               aria-controls="case-file-rail"
-              aria-label="Open the Problem statement, Materials and conversation"
+              aria-label={
+                conversation
+                  ? "Open the Problem statement, Materials and conversation"
+                  : "Open the Problem statement and Materials"
+              }
             >
               Brief
             </button>
@@ -167,44 +197,52 @@ export function ChatSessionHeader({
                 Materials
               </button>
             ) : null}
-            <Menu
-              label="Session details"
-              triggerClassName="btn btn-secondary btn-sm session-details-trigger"
-              trigger={
-                <>
-                  <span className="label-desktop">Session details</span>
-                  <span className="label-mobile">Details</span>
-                  <ChevronDownIcon className="icon icon-sm" aria-hidden="true" />
-                </>
-              }
-            >
-              <div className="popover-label">This session</div>
-              {/* The same definition-list pattern the Session report uses for its
-                  Session details, so one session reads the same way everywhere. */}
-              <dl className="kv popover-kv">
-                <div className="kv-row">
-                  <dt className="kv-key">Model</dt>
-                  <dd className="kv-val">{modelId ?? "model pending"}</dd>
-                </div>
-                <div className="kv-row">
-                  <dt className="kv-key">Session token limit</dt>
-                  <dd className="kv-val num">
-                    {tokenUsage.limit === null ? "—" : tokenUsage.limit.toLocaleString()}
-                  </dd>
-                </div>
-                <div className="kv-row">
-                  <dt className="kv-key">Tokens used</dt>
-                  <dd className="kv-val num">{tokenUsage.used.toLocaleString()}</dd>
-                </div>
-                <div className="kv-row">
-                  <dt className="kv-key">Started</dt>
-                  <dd className="kv-val">{formatUtcTimestamp(startedAt)}</dd>
-                </div>
-              </dl>
-            </Menu>
-            <Link className="btn btn-secondary btn-sm session-exit" href={exitHref}>
-              Exit
-            </Link>
+            {conversation ? (
+              <>
+                <Menu
+                  label="Session details"
+                  triggerClassName="btn btn-secondary btn-sm session-details-trigger"
+                  trigger={
+                    <>
+                      <span className="label-desktop">Session details</span>
+                      <span className="label-mobile">Details</span>
+                      <ChevronDownIcon className="icon icon-sm" aria-hidden="true" />
+                    </>
+                  }
+                >
+                  <div className="popover-label">This session</div>
+                  {/* The same definition-list pattern the Session report uses for its
+                      Session details, so one session reads the same way everywhere. */}
+                  <dl className="kv popover-kv">
+                    <div className="kv-row">
+                      <dt className="kv-key">Model</dt>
+                      <dd className="kv-val">{modelId ?? "model pending"}</dd>
+                    </div>
+                    <div className="kv-row">
+                      <dt className="kv-key">Session token limit</dt>
+                      <dd className="kv-val num">
+                        {tokenUsage?.limit === null || tokenUsage === undefined
+                          ? "—"
+                          : tokenUsage.limit.toLocaleString()}
+                      </dd>
+                    </div>
+                    <div className="kv-row">
+                      <dt className="kv-key">Tokens used</dt>
+                      <dd className="kv-val num">{(tokenUsage?.used ?? 0).toLocaleString()}</dd>
+                    </div>
+                    <div className="kv-row">
+                      <dt className="kv-key">Started</dt>
+                      <dd className="kv-val">{formatUtcTimestamp(startedAt)}</dd>
+                    </div>
+                  </dl>
+                </Menu>
+                {exitHref ? (
+                  <Link className="btn btn-secondary btn-sm session-exit" href={exitHref}>
+                    Exit
+                  </Link>
+                ) : null}
+              </>
+            ) : null}
           </div>
         </div>
       </div>

@@ -25,12 +25,12 @@ import {
   CHAT_EMPTY_STATE,
   chatHasTurns,
   chatSubline,
-  COMPOSER_ACCESSIBLE_NAME,
-  composerHint,
+  COMPOSER_ACCESSIBLE_NAME,  composerHint,
   composerPlaceholder,
   projectChat,
   REFUSAL_REPLY,
   sessionTokenMeasure,
+  singleTurnSubline,
   STEP_READ_LABEL,
   STEP_WRITE_LABEL,
   toolStepLabel,
@@ -962,6 +962,21 @@ function main(): void {
     "the session header names the Conversation and the model only, with no harness version",
   );
   equal(chatSubline(null), "Conversation · model pending", "the subline still reads when the model is not yet resolved");
+  equal(
+    singleTurnSubline("multiple_choice", false),
+    "Multiple choice · single-select",
+    "a single-select Multiple choice Session names its one constraint in the subline (T-R1-271)",
+  );
+  equal(
+    singleTurnSubline("multiple_choice", true),
+    "Multiple choice · select all that apply",
+    "a multi-select Multiple choice Session says so",
+  );
+  equal(
+    singleTurnSubline("open_ended", false),
+    "Single prompt",
+    "a Single prompt Session's subline is its Type, with no model to name before it starts",
+  );
   equal(
     CHAT_EMPTY_STATE,
     "No messages yet. Send your first message below",
