@@ -1,0 +1,22 @@
+{
+  "id": "T-20261214-004",
+  "title": "Manage Accounts — hide the add-account workflow behind a button",
+  "status": "consideration",
+  "target": "uiux",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "admin-accounts"
+  ],
+  "brief": "On Manage Accounts, the Add new account workflow (Employee access — Name, Email, Job title, Function, Department, Create account & invite) is currently always expanded above the Directory in the page UIUX. Hide it behind a button so the Directory leads the page, and design where the button lives and how the add-account workflow opens when clicked (propose switchable variants, for example a right-hand drawer, a modal, or an inline expandable panel, and recommend one). Keep the account fields, the create-account-and-invite action and its copy, the invite-link result state, the Directory, its search/filter and all existing account semantics. Align with the shipped app chrome and the style of the other admin tabs. Source truth: docs/review/src/pages/admin-accounts.html and the production src/app/admin/people/page.tsx plus the account-creation components; the review kit and docs/review/src are read-only.",
+  "summary": "",
+  "createdAt": "2026-12-14T09:41:26.025Z",
+  "updatedAt": "2026-12-14T09:41:26.025Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {},
+    "nodes": {},
+    "groups": null
+  },
+  "notes": ""
+}

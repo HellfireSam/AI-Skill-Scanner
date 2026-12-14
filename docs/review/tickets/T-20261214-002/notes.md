@@ -236,9 +236,57 @@ removed.
   stepper. Current/A/B keep the shipped product header; the Dashboard option deliberately adopts the reference
   chrome because the issuer asked to mimic it.
 - The learner-label caveat ("a coaching aid...") is removed from every design.
-- The screen is registered as `proposal/assessment-result.html?design=a`; all designs switch in the review bar.
+- The ticket's registered screen now opens `proposal/assessment-result.html?design=dashboard` (the Dashboard mimic) by default; all four designs switch in the review bar.
 - Verification: 4 designs × 3 make-ups × 4 states (48 combinations) at 1440 with no console/page errors and no
   horizontal overflow at 1440/1280/1024/390. Board rebuild and `review:check-tickets` pass.
+
+**Dashboard design refinement (fourth 2026-12-14 pass)**
+
+- The Dashboard option now **fits the viewport without scrolling**: the page height is
+  `100dvh − review-bar height`, the nav and hero are fixed, and a proposal-local measuring loop picks the
+  largest dashboard scale (0.6–1.02) at which every card's content fits its row; rows are auto-sized with
+  `align-content: stretch` so the three rows fill the remaining height. Verified with no card clipping and no
+  page scroll at 1440×900, 1440×800, 1366×768 and 1360×720, in every make-up and finish state, and with
+  `?chrome=0` (the review bar hidden) at 1440×900.
+- **Hero shapes use the same PNG as the employee home view**: `hero-options/hero-issuer-supplied.png` from
+  T-20261211-001 is copied to `proposal/assets/hero-issuer-supplied.png` and rendered as an absolute top-right
+  `<img>` in the dashboard hero (same technique as the employee home hero).
+- Proportions/styles were refined toward the reference: row 1 is now the tallest (overall + learner label),
+  row 2 the middle (feedback + breakdown) and row 3 the shortest (work-on + courses); the donut is larger,
+  the label chip and current-step highlight are pill/tinted, the score bars are rounded with diamond peer
+  markers, course rows are rounded bordered link rows, and the five-label scale is larger. Dashboard review
+  bar hides the title, note and segment labels so it stays one row; `?chrome=0` still gives a clean
+  full-screen capture.
+- Verification for this pass: 4 designs × 3 make-ups × 4 states (48 combinations) at 1440 with no console/page
+  errors and no horizontal overflow; dashboard viewport-fit matrix (five sizes × four states) with no scroll or
+  clipped cards; board rebuilt and `review:check-tickets` passes.
+
+**Copy and pending-state revision (fifth 2026-12-14 pass)**
+
+- Removed `published version 3` from the Assessment identity line in every design: it now reads
+  `Prompt foundations · Completed 14 December 2026` (Scoring adds `· result pending`; Not finished reads
+  `Prompt foundations · In progress`).
+- Removed the current-label description sentence ("You meet most rubric targets. Tighter evidence and fewer
+  unsupported claims move you up.") from the learner-label card in every design. The five-label scale keeps its
+  own short descriptions; the label name, level chip, points-to-next and scale remain.
+- Scoring in progress and Not finished were rebuilt as a proper pending layout, shared by the Current, A, B and
+  Dashboard designs: status pill (pulsing dot for scoring; neutral for not finished), heading, explanation,
+  "Questions scored / finished N of M" progress bar with a subtle sweep, legend, and a count ring (N of M).
+  Counts derive from the Assessment make-up: mixed 2 of 3 scored, weighted 1 of 2, MCQ-only not finished 0 of 1.
+  The MCQ-only not-applicable panel is restyled as a note card. Both states fit the dashboard viewport.
+- Answer to "why can a Question be unscorable?": in the shipped engine an Attempt ends without a score only when
+  (a) judging ends in a terminal failure — the judge worker reports an error after the queue retries (provider or
+  model failure, timeout, no output, invalid/malformed verdict, spawn/crash), or the job is lost or hits the queue
+  hard timeout and `sweepStaleJudging` marks it failed; or (b) it is a Conversation Question with no rubric
+  fields/instrument, which is created `unscored` by design for the deferred assessment framework. Multiple choice
+  is scored against the answer key at finish and has no judging step. Refused or examinee-interrupted Turns never
+  become Turns or Attempts, so they are not unscorable Attempts. Shipped Final Score ignores unscored Attempts
+  (highest score among scored Attempts; null if none scored); the report's "counted as 0" rule remains a
+  proposal-level rule for the issuer to confirm.
+- Verification for this pass: 4 designs × 3 make-ups × 4 states at 1440 with no console errors, no horizontal
+  overflow, no removed copy, correct state visibility and correct pending counts; dashboard fit matrix
+  (1440×900, 1440×800, 1366×768, 1360×720, 1280×800 × all states) with no scroll, clipping or panel overflow;
+  no horizontal overflow at 1024 and 390; board rebuilt and `review:check-tickets` passes.
 
 **Open questions for the issuer (per-Assessment report)**
 

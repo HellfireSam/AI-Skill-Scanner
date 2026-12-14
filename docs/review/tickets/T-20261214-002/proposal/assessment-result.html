@@ -83,7 +83,6 @@
     border: 1px solid var(--line-strong); background: var(--grey-50);
     font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap;
   }
-  .rep-label-copy { margin: 8px 0 0; max-width: 52ch; font-size: 13.5px; line-height: 1.6; color: var(--text); }
   .rep-label-goal { flex: none; text-align: right; }
   .rep-label-goal b { display: block; font-family: var(--sans); font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--ink); }
   .rep-label-goal span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
@@ -166,12 +165,55 @@
   .rep-course-link .kit-icon { flex: none; width: 15px; height: 15px; color: var(--muted); }
 
   /* ---------- finish-state panels ---------- */
-  .rep-state { max-width: 780px; margin-top: 28px; border: 1px solid var(--line); border-top: 2px solid var(--ink); padding: 22px 24px 24px; }
-  .rep-state-title { margin: 12px 0 0; font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.2; color: var(--ink); }
-  .rep-state-copy { margin: 12px 0 0; max-width: 72ch; font-size: 14.5px; line-height: 1.7; color: var(--text); }
+  .rep-state {
+    max-width: 880px; margin-top: 28px; border: 1px solid var(--line); border-radius: 12px; background: var(--white);
+    padding: 28px 32px 30px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 28px rgba(16, 24, 40, 0.05);
+  }
+  .rep-state-pending { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 36px; align-items: center; }
+  .rep-state-note { max-width: 780px; }
+  .rep-pending-body { min-width: 0; }
+  .rep-pending-pill {
+    display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 11px; border-radius: 999px;
+    background: var(--orange-wash); color: var(--orange-deep); font-family: var(--sans); font-size: 12.5px; font-weight: 700;
+    line-height: 1; letter-spacing: 0.01em;
+  }
+  .rep-pending-pill.is-idle { background: var(--grey-50); color: var(--muted); border: 1px solid var(--line); }
+  .rep-pending-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); animation: rep-pulse 1.4s ease-in-out infinite; }
+  .rep-pending-pill.is-idle .rep-pending-dot { background: var(--muted); animation: none; }
+  .rep-pending-ring { position: relative; width: 150px; height: 150px; justify-self: end; }
+  .rep-pending-ring svg { display: block; width: 100%; height: 100%; }
+  .rep-ring-track { fill: none; stroke: #f1eeea; stroke-width: 10; }
+  .rep-ring-arc { fill: none; stroke: var(--orange); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 0.5s ease; }
+  .rep-pending-ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  .rep-pending-ring-text b { font-family: var(--sans); font-size: 34px; font-weight: 700; line-height: 1; color: var(--ink); }
+  .rep-pending-ring-text span { font-size: 11.5px; line-height: 1.2; color: var(--muted); }
+  .rep-pending-progress { margin-top: 22px; max-width: 440px; }
+  .rep-pending-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--muted); }
+  .rep-pending-row b { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .rep-pending-track { position: relative; height: 8px; margin-top: 8px; border-radius: 999px; background: #f1eeea; overflow: hidden; }
+  .rep-pending-track > span { position: relative; display: block; height: 100%; border-radius: 999px; background: var(--orange); overflow: hidden; transition: width 0.5s ease; }
+  .rep-pending-track > span::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    transform: translateX(-100%); animation: rep-sweep 1.8s ease-in-out infinite;
+  }
+  .rep-state[data-state="incomplete"] .rep-pending-track > span::after { animation: none; }
+  .rep-pending-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .rep-pending-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .rep-pending-key { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+  .rep-pending-key.is-done { background: var(--orange); }
+  .rep-pending-key.is-wait { background: #d9d4cd; }
+  .rep-state-title { margin: 14px 0 0; font-family: var(--serif); font-size: 31px; font-weight: 400; line-height: 1.2; color: var(--ink); }
+  .rep-state-copy { margin: 10px 0 0; max-width: 58ch; font-size: 14px; line-height: 1.65; color: var(--text); }
   .rep-state-meta { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 14px; font-size: 13px; color: var(--muted); }
-  .rep-state-help { margin-top: 12px; font-size: 13px; line-height: 1.55; color: var(--muted); }
-
+  .rep-state-help { margin-top: 16px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+  @keyframes rep-pulse { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+  @keyframes rep-sweep { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .rep-pending-dot, .rep-pending-track > span::after { animation: none; }
+    .rep-pending-track > span { transition: none; }
+  }
 
   /* ==================================================================
      DESIGN OPTIONS. The base rules above are the current skeleton, kept
@@ -221,7 +263,6 @@
   body[data-design="b"] .rep-gauge-label { font-size: 12px; font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
   body[data-design="b"] .rep-label-name b { font-family: var(--serif); font-size: 36px; font-weight: 400; }
   body[data-design="b"] .rep-label-chip { border-radius: 0; background: transparent; border-color: var(--line-strong); color: var(--ink); }
-  body[data-design="b"] .rep-label-copy { font-size: 14px; }
   body[data-design="b"] .rep-scale-item.is-current { background: transparent; border: 0; border-bottom: 3px solid var(--orange); }
   body[data-design="b"] .rep-scale-item.is-current .rep-scale-dot { background: var(--orange); border-color: var(--orange); }
   body[data-design="b"] .rep-bar-fill { background: var(--ink); }
@@ -230,75 +271,192 @@
   body[data-design="b"] .rep-course-list { border-top: 1px solid var(--line); }
   body[data-design="b"] .rep-course-list li { border-bottom: 1px solid var(--line); }
   body[data-design="b"] .rep-course-link { padding: 14px 0; }
+  body[data-design="b"] .rep-state { border: 0; border-top: 2px solid var(--ink); border-radius: 0; box-shadow: none; background: transparent; padding: 18px 0 22px; }
+  body[data-design="b"] .rep-state-title { font-size: 33px; }
+  body[data-design="b"] .rep-pending-pill { border-radius: 0; background: transparent; border: 1px solid var(--line-strong); color: var(--ink); }
+  body[data-design="b"] .rep-pending-pill.is-idle { border-color: var(--line-strong); }
+  body[data-design="b"] .rep-ring-arc { stroke: var(--ink); }
+  body[data-design="b"] .rep-pending-track > span { background: var(--ink); }
+  body[data-design="b"] .rep-pending-key.is-done { background: var(--ink); }
 
-  /* ---- Dashboard · landscape reference mimic ---- */
+  /* ---- Dashboard · landscape reference mimic (fits the viewport) ---- */
   .dash-nav, .dash-hero { display: none; }
-  body[data-design="dashboard"] { background: #f5f3f0; }
-  body[data-design="dashboard"] .shell { background: #f5f3f0; }
+  body[data-design="dashboard"] {
+    --rep-bar-h: 44px;
+    --rep-dh: 1;
+    background: #f5f3f0;
+    overflow: hidden;
+  }
+  body[data-design="dashboard"] .kit-rb-title,
+  body[data-design="dashboard"] .kit-rb-note,
+  body[data-design="dashboard"] .kit-seg-label { display: none; }
+  body[data-design="dashboard"] .kit-rb-inner { gap: 10px; padding: 6px 16px; }
+  body[data-design="dashboard"] .kit-seg { gap: 4px; }
+  body[data-design="dashboard"] .kit-seg button { padding: 0 7px; }
+  body[data-design="dashboard"] .shell {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--rep-bar-h));
+    height: calc(100dvh - var(--rep-bar-h));
+    min-height: 0;
+    overflow: hidden;
+    background: #f5f3f0;
+  }
   body[data-design="dashboard"] .rep-product-header,
   body[data-design="dashboard"] .rep-page-head,
   body[data-design="dashboard"] .rep-rule { display: none !important; }
-  body[data-design="dashboard"] .dash-nav { display: block; background: #fff; border-bottom: 1px solid #e7e1da; }
-  body[data-design="dashboard"] .dash-nav-inner { display: flex; align-items: center; gap: 30px; min-height: 64px; padding: 0 28px; }
-  body[data-design="dashboard"] .dash-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
-  body[data-design="dashboard"] .dash-brand .brand-logo { height: 30px; }
-  body[data-design="dashboard"] .dash-brand-word { font-family: var(--sans); font-size: 16px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
-  body[data-design="dashboard"] .dash-links { display: flex; align-items: center; gap: 28px; margin-left: 14px; }
-  body[data-design="dashboard"] .dash-link { font-size: 14px; line-height: 1; color: #2d2d2d; text-decoration: none; }
+
+  /* nav */
+  body[data-design="dashboard"] .dash-nav { display: block; flex: none; background: #fff; border-bottom: 1px solid #e7e1da; }
+  body[data-design="dashboard"] .dash-nav-inner {
+    display: flex; align-items: center; gap: calc(24px * var(--rep-dh));
+    height: calc(52px * var(--rep-dh)); padding: 0 28px;
+  }
+  body[data-design="dashboard"] .dash-brand { display: inline-flex; align-items: center; gap: calc(9px * var(--rep-dh)); text-decoration: none; color: var(--ink); }
+  body[data-design="dashboard"] .dash-brand .brand-logo { width: auto; height: calc(29px * var(--rep-dh)); }
+  body[data-design="dashboard"] .dash-brand-word { font-family: var(--sans); font-size: calc(15.5px * var(--rep-dh)); font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
+  body[data-design="dashboard"] .dash-links { display: flex; align-items: center; gap: calc(26px * var(--rep-dh)); margin-left: calc(14px * var(--rep-dh)); }
+  body[data-design="dashboard"] .dash-link { font-size: calc(14px * var(--rep-dh)); line-height: 1; color: #2d2d2d; text-decoration: none; white-space: nowrap; }
   body[data-design="dashboard"] .dash-link:hover { text-decoration: underline; text-underline-offset: 4px; }
   body[data-design="dashboard"] .dash-link.is-active { font-weight: 700; color: #000; }
   body[data-design="dashboard"] .dash-utils { margin-left: auto; }
   body[data-design="dashboard"] .dash-avatar {
-    width: 36px; height: 36px; border-radius: 50%; border: 0; background: #000; color: #fff;
-    font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; cursor: pointer;
+    width: calc(34px * var(--rep-dh)); height: calc(34px * var(--rep-dh)); border-radius: 50%; border: 0; background: #000; color: #fff;
+    font-family: var(--sans); font-size: calc(11.5px * var(--rep-dh)); font-weight: 700; letter-spacing: 0.02em; cursor: pointer;
   }
+
+  /* hero: white band with the issuer-supplied faceted shape art on the right */
   body[data-design="dashboard"] .dash-hero {
-    display: block; position: relative; overflow: hidden; padding: 24px 28px 28px;
-    background: linear-gradient(101deg, #fff7ef 0%, #ffe7d4 24%, #ffb27c 52%, #fd5108 78%, #ef4b04 100%);
+    display: block; flex: none; position: relative; overflow: hidden; background: #fff;
+    height: calc(130px * var(--rep-dh));
+    padding: calc(12px * var(--rep-dh)) 28px calc(10px * var(--rep-dh));
   }
-  body[data-design="dashboard"] .dash-hero::before,
-  body[data-design="dashboard"] .dash-hero::after {
-    content: ""; position: absolute; top: -60px; background: rgba(255, 255, 255, 0.16); transform: skewX(-24deg);
+  body[data-design="dashboard"] .dash-hero-img {
+    position: absolute; top: 0; right: 0; display: block; height: 100%; width: auto; max-width: none; pointer-events: none;
   }
-  body[data-design="dashboard"] .dash-hero::before { right: 210px; width: 220px; height: 300px; }
-  body[data-design="dashboard"] .dash-hero::after { right: 470px; width: 120px; height: 260px; background: rgba(255, 255, 255, 0.11); }
-  body[data-design="dashboard"] .dash-hero-inner { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; }
-  body[data-design="dashboard"] .dash-title { margin: 0; font-family: var(--serif); font-size: 40px; font-weight: 400; line-height: 1.1; color: var(--ink); }
-  body[data-design="dashboard"] .dash-sub { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #3f2a1c; }
-  body[data-design="dashboard"] .dash-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 14px; }
-  body[data-design="dashboard"] .dash-meta span { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; line-height: 1.4; color: #3f2a1c; }
-  body[data-design="dashboard"] .dash-meta svg { width: 15px; height: 15px; flex: none; color: var(--orange-deep); }
-  body[data-design="dashboard"] .dash-actions { flex: none; display: flex; gap: 12px; }
+  body[data-design="dashboard"] .dash-hero-inner { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+  body[data-design="dashboard"] .dash-title { margin: 0; font-family: var(--serif); font-size: calc(40px * var(--rep-dh)); font-weight: 400; line-height: 1.06; color: var(--ink); }
+  body[data-design="dashboard"] .dash-sub { margin: calc(5px * var(--rep-dh)) 0 0; font-size: calc(13.5px * var(--rep-dh)); line-height: 1.45; color: #3f2a1c; }
+  body[data-design="dashboard"] .dash-meta { display: flex; flex-wrap: wrap; align-items: center; gap: calc(7px * var(--rep-dh)) calc(22px * var(--rep-dh)); margin-top: calc(9px * var(--rep-dh)); }
+  body[data-design="dashboard"] .dash-meta span { display: inline-flex; align-items: center; gap: 7px; font-size: calc(12.5px * var(--rep-dh)); line-height: 1.4; color: #3f2a1c; }
+  body[data-design="dashboard"] .dash-meta svg { width: calc(14px * var(--rep-dh)); height: calc(14px * var(--rep-dh)); flex: none; color: var(--orange-deep); }
+  body[data-design="dashboard"] .dash-actions { flex: none; display: flex; gap: calc(10px * var(--rep-dh)); }
   body[data-design="dashboard"] .dash-actions .btn {
-    background: #fff; border: 1px solid #fff; color: var(--ink); text-decoration: none;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    height: calc(38px * var(--rep-dh)); padding: 0 calc(17px * var(--rep-dh)); font-size: calc(13.5px * var(--rep-dh));
+    background: #fff; border: 1px solid #fff; color: var(--ink); text-decoration: none; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   }
   body[data-design="dashboard"] .dash-actions .btn:hover { background: var(--grey-50); border-color: var(--grey-50); color: var(--ink); }
-  body[data-design="dashboard"] .rep-wrap { max-width: none; padding: 20px 28px 44px; }
-  body[data-design="dashboard"] .rep-grid { gap: 18px; margin-top: 0; }
+
+  /* content fills the remaining height; the three card rows split it */
+  body[data-design="dashboard"] .rep-wrap {
+    flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column;
+    max-width: none; padding: calc(13px * var(--rep-dh)) 28px calc(12px * var(--rep-dh));
+  }
+  body[data-design="dashboard"] .rep-grid {
+    flex: 1 1 auto; min-height: 0;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    grid-template-rows: auto auto auto;
+    align-content: stretch;
+    gap: calc(13px * var(--rep-dh));
+    margin-top: 0;
+  }
   body[data-design="dashboard"] .rep-card {
-    border: 1px solid #e7e1da; border-radius: 8px; background: #fff; padding: 17px 20px 19px;
+    min-height: 0; overflow: hidden;
+    border: 1px solid #e7e1da; border-radius: calc(8px * var(--rep-dh)); background: #fff;
+    padding: calc(14px * var(--rep-dh)) calc(18px * var(--rep-dh)) calc(16px * var(--rep-dh));
     box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 18px rgba(16, 24, 40, 0.04);
   }
-  body[data-design="dashboard"] .rep-card-head { margin-bottom: 12px; }
-  body[data-design="dashboard"] .rep-card-head::before { width: 3px; height: 18px; border-radius: 2px; }
-  body[data-design="dashboard"] .rep-card-title { font-size: 15px; }
-  body[data-design="dashboard"] .rep-gauge { width: 140px; }
-  body[data-design="dashboard"] .rep-gauge svg { width: 140px; height: 140px; }
-  body[data-design="dashboard"] .rep-gauge-wrap { width: 140px; height: 140px; }
-  body[data-design="dashboard"] .rep-gauge-num { font-size: 36px; }
-  body[data-design="dashboard"] .rep-label-chip { border-radius: 999px; border-color: var(--orange-tint); background: var(--orange-wash); color: var(--orange-deep); }
-  body[data-design="dashboard"] .rep-scale-item.is-current { border-radius: 8px; }
-  body[data-design="dashboard"] .rep-scale-dot { box-shadow: 0 0 0 3px #fff; }
-  body[data-design="dashboard"] .rep-bar { border-radius: 999px; background: #f1eeea; border-color: #e7e1da; }
+  body[data-design="dashboard"] .rep-card-head { margin-bottom: calc(8px * var(--rep-dh)); gap: calc(9px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-overall-card,
+  body[data-design="dashboard"] .rep-label-card { padding-top: calc(22px * var(--rep-dh)); padding-bottom: calc(26px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-card-head::before { width: 3px; height: calc(15px * var(--rep-dh)); border-radius: 2px; }
+  body[data-design="dashboard"] .rep-card-title { font-size: calc(14.5px * var(--rep-dh)); }
+
+  /* overall card */
+  body[data-design="dashboard"] .rep-overall { gap: calc(26px * var(--rep-dh)); align-items: center; }
+  body[data-design="dashboard"] .rep-gauge { width: calc(162px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-gauge svg { width: calc(162px * var(--rep-dh)); height: calc(162px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-gauge-wrap { width: calc(162px * var(--rep-dh)); height: calc(162px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-gauge-num { font-size: calc(42px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-gauge-out { margin-top: 4px; font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-gauge-label { margin-top: calc(8px * var(--rep-dh)); font-size: calc(12.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] #rep-gauge-arc { stroke-linecap: round; }
+  body[data-design="dashboard"] .rep-overline { font-size: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-peer-num { font-size: calc(28px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-peer-num span { font-size: calc(14px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-peer-from { font-size: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-overall-divider { margin: calc(12px * var(--rep-dh)) 0 calc(10px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-percentile { align-items: center; gap: 7px; padding: calc(7px * var(--rep-dh)) calc(9px * var(--rep-dh)); border: 1px solid var(--orange-tint); border-radius: calc(7px * var(--rep-dh)); background: var(--orange-wash); }
+  body[data-design="dashboard"] .rep-percentile p { font-size: calc(12.5px * var(--rep-dh)); line-height: 1.45; }
+
+  /* learner label */
+  body[data-design="dashboard"] .rep-label-main { gap: calc(8px * var(--rep-dh)) calc(22px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-label-name { gap: calc(8px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-label-name b { font-size: calc(34px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-label-chip { height: calc(22px * var(--rep-dh)); padding: 0 calc(8px * var(--rep-dh)); font-size: calc(11.5px * var(--rep-dh)); border-radius: 999px; border-color: var(--orange-tint); background: var(--orange-wash); color: var(--orange-deep); }
+  body[data-design="dashboard"] .rep-label-goal b { font-size: calc(24px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-label-goal span { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale { margin-top: calc(20px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-line { top: 4px; }
+  body[data-design="dashboard"] .rep-scale-grid { gap: calc(6px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-item { padding: 0 calc(5px * var(--rep-dh)) calc(14px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-item.is-current { border-radius: calc(7px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-dot { width: 10px; height: 10px; margin-bottom: calc(6px * var(--rep-dh)); box-shadow: 0 0 0 3px #fff; }
+  body[data-design="dashboard"] .rep-scale-name { font-size: calc(13px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-range { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-copy { margin-top: calc(4px * var(--rep-dh)); font-size: calc(12px * var(--rep-dh)); line-height: 1.4; }
+
+  /* breakdown */
+  body[data-design="dashboard"] .rep-weighting { margin-bottom: calc(3px * var(--rep-dh)); font-size: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-brow { grid-template-columns: minmax(88px, 116px) 58px minmax(0, 1fr) 70px 64px; gap: calc(8px * var(--rep-dh)); padding: calc(5px * var(--rep-dh)) 0; }
+  body[data-design="dashboard"] .rep-brow-label { font-size: calc(12.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-brow-score { font-size: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-brow-score b { font-size: calc(14px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-bar { height: calc(10px * var(--rep-dh)); border-radius: 999px; background: #f1eeea; border-color: #e7e1da; }
   body[data-design="dashboard"] .rep-bar-fill { border-radius: 999px; }
-  body[data-design="dashboard"] .rep-percentile { border: 1px solid var(--orange-tint); border-radius: 8px; background: var(--orange-wash); padding: 9px 11px; }
+  body[data-design="dashboard"] .rep-brow-peer { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-brow-weight { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-legend { margin-top: calc(3px * var(--rep-dh)); gap: calc(5px * var(--rep-dh)) calc(18px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-legend span { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-note { margin-top: calc(3px * var(--rep-dh)); font-size: calc(11.5px * var(--rep-dh)); line-height: 1.45; }
+
+  /* feedback */
+  body[data-design="dashboard"] .rep-feedback-label { gap: calc(8px * var(--rep-dh)); margin-bottom: 0; }
+  body[data-design="dashboard"] .rep-feedback-label svg { width: calc(16px * var(--rep-dh)); height: calc(16px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-feedback-label span { font-size: calc(13px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-points { margin-top: calc(7px * var(--rep-dh)); padding-left: 18px; }
+  body[data-design="dashboard"] .rep-points li { margin-bottom: calc(4px * var(--rep-dh)); font-size: calc(12.5px * var(--rep-dh)); line-height: 1.45; }
+
+  /* courses */
   body[data-design="dashboard"] .rep-course-list { border-top: 0; }
-  body[data-design="dashboard"] .rep-course-list li { border: 1px solid #e7e1da; border-radius: 8px; margin-bottom: 8px; }
+  body[data-design="dashboard"] .rep-course-list li { border: 1px solid #e7e1da; border-radius: calc(7px * var(--rep-dh)); margin-bottom: calc(6px * var(--rep-dh)); }
   body[data-design="dashboard"] .rep-course-list li:last-child { border-bottom: 1px solid #e7e1da; margin-bottom: 0; }
-  body[data-design="dashboard"] .rep-course-link { padding: 12px 14px; }
+  body[data-design="dashboard"] .rep-course-link { padding: calc(9px * var(--rep-dh)) calc(12px * var(--rep-dh)); font-size: calc(13px * var(--rep-dh)); }
   body[data-design="dashboard"] .rep-course-link:hover { background: #faf8f4; text-decoration: none; }
-  body[data-design="dashboard"] .rep-state { max-width: 760px; border-radius: 8px; background: #fff; }
+
+  /* state panels inside the fixed-height dashboard */
+  body[data-design="dashboard"] .rep-state {
+    width: min(920px, 100%); max-width: 920px; margin: auto;
+    border-radius: calc(10px * var(--rep-dh)); background: #fff;
+    padding: calc(26px * var(--rep-dh)) calc(32px * var(--rep-dh)) calc(28px * var(--rep-dh));
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px rgba(16, 24, 40, 0.05);
+  }
+  body[data-design="dashboard"] .rep-state-note { width: min(780px, 100%); max-width: 780px; }
+  body[data-design="dashboard"] .rep-state-pending { grid-template-columns: minmax(0, 1fr) calc(156px * var(--rep-dh)); gap: calc(34px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-state-title { font-size: calc(30px * var(--rep-dh)); margin-top: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-state-copy { font-size: calc(13.5px * var(--rep-dh)); margin-top: calc(9px * var(--rep-dh)); line-height: 1.6; }
+  body[data-design="dashboard"] .rep-state-help { margin-top: calc(13px * var(--rep-dh)); font-size: calc(12.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-pill { height: calc(26px * var(--rep-dh)); padding: 0 calc(11px * var(--rep-dh)); font-size: calc(12.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-ring { width: calc(156px * var(--rep-dh)); height: calc(156px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-ring-text b { font-size: calc(34px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-ring-text span { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-progress { margin-top: calc(22px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-row { font-size: calc(12.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-row b { font-size: calc(13px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-track { height: calc(8px * var(--rep-dh)); margin-top: calc(8px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-legend { margin-top: calc(10px * var(--rep-dh)); font-size: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-key { width: calc(8px * var(--rep-dh)); height: calc(8px * var(--rep-dh)); }
 
   /* ---------- narrow screens ---------- */
   @media (max-width: 1100px) {
@@ -317,10 +475,17 @@
     .rep-brow-peer { grid-column: 2; grid-row: 1; text-align: right; }
     .rep-brow-weight { grid-column: 3; grid-row: 1; }
     .rep-wrap { padding-left: 24px; padding-right: 24px; }
+    .rep-state-pending { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .rep-pending-ring { justify-self: start; width: 112px; height: 112px; }
+    body[data-design="dashboard"] { overflow: auto; }
+    body[data-design="dashboard"] .shell { height: auto; min-height: calc(100vh - var(--rep-bar-h)); overflow: visible; }
     body[data-design="dashboard"] .dash-links { display: none; }
+    body[data-design="dashboard"] .dash-hero { height: auto; padding-top: 16px; padding-bottom: 16px; }
     body[data-design="dashboard"] .dash-hero-inner { flex-direction: column; }
     body[data-design="dashboard"] .dash-actions { flex-wrap: wrap; }
-    body[data-design="dashboard"] .rep-wrap { padding-left: 20px; padding-right: 20px; }
+    body[data-design="dashboard"] .rep-wrap { display: block; padding-left: 20px; padding-right: 20px; }
+    body[data-design="dashboard"] .rep-grid { display: grid; grid-template-rows: none; }
+    body[data-design="dashboard"] .rep-card { overflow: visible; }
   }
 </style>
 </head>
@@ -378,10 +543,11 @@
     </div>
   </header>
   <div class="dash-hero">
+    <img class="dash-hero-img" src="assets/hero-issuer-supplied.png" alt="" aria-hidden="true" />
     <div class="dash-hero-inner">
       <div class="min-w-0">
         <h1 class="dash-title">Assessment results</h1>
-        <p class="dash-sub" data-rep-identity>Prompt foundations · published version 3 · Completed 14 December 2026</p>
+        <p class="dash-sub" data-rep-identity>Prompt foundations · Completed 14 December 2026</p>
         <div class="dash-meta" data-rep-meta data-rep-meta-icons>
           <span>Total questions: 3</span>
           <span>Multiple choice: 1</span>
@@ -415,7 +581,7 @@
     <div class="page-head rep-page-head">
       <div class="min-w-0">
         <h1 class="page-title">Assessment results</h1>
-        <p class="page-lede" id="rep-identity" data-rep-identity>Prompt foundations · published version 3 · Completed 14 December 2026</p>
+        <p class="page-lede" id="rep-identity" data-rep-identity>Prompt foundations · Completed 14 December 2026</p>
         <div class="rep-meta" id="rep-meta" data-rep-meta>
           <span>Total questions: 3</span>
           <span>Multiple choice: 1</span>
@@ -479,7 +645,6 @@
               <b id="rep-label-name">Practitioner</b>
               <span class="rep-label-chip" id="rep-label-level">3 of 5</span>
             </div>
-            <p class="rep-label-copy" id="rep-label-copy">You meet most rubric targets. Tighter evidence and fewer unsupported claims move you up.</p>
           </div>
           <div class="rep-label-goal">
             <b id="rep-label-goal-points">0.6 points</b>
@@ -549,26 +714,67 @@
     <!-- ============================================================
          FINISH-STATE PANELS.
          ============================================================ -->
-    <section class="rep-state" data-state="scoring" aria-labelledby="rep-scoring-title">
-      <span class="status status-pending">Scoring in progress</span>
-      <h2 class="rep-state-title" id="rep-scoring-title">Your result is nearly ready</h2>
-      <p class="rep-state-copy">One or more Questions are still being scored. Your overall result, learner label, feedback and courses appear here when they land — usually within 20–60 seconds.</p>
-      <div class="rep-state-meta">
-        <span>Finished Questions are saved</span>
+    <section class="rep-state rep-state-pending" data-state="scoring" aria-labelledby="rep-scoring-title">
+      <div class="rep-pending-body">
+        <span class="rep-pending-pill"><span class="rep-pending-dot" aria-hidden="true"></span>Scoring in progress</span>
+        <h2 class="rep-state-title" id="rep-scoring-title">Your result is nearly ready</h2>
+        <p class="rep-state-copy">One or more Questions are still being scored. Your overall result, learner label, feedback and courses appear here when they land — usually within 20–60 seconds.</p>
+        <div class="rep-pending-progress">
+          <div class="rep-pending-row">
+            <span>Questions scored</span>
+            <b><span class="num" id="rep-scoring-count">2</span> of <span class="num" id="rep-scoring-total">3</span></b>
+          </div>
+          <div class="rep-pending-track" id="rep-scoring-track" role="progressbar" aria-label="Questions scored" aria-valuemin="0" aria-valuemax="100" aria-valuenow="67"><span id="rep-scoring-fill" style="width: 67%"></span></div>
+          <div class="rep-pending-legend">
+            <span><i class="rep-pending-key is-done" aria-hidden="true"></i>Scored <span class="num" id="rep-scoring-done">2</span></span>
+            <span><i class="rep-pending-key is-wait" aria-hidden="true"></i>Still scoring <span class="num" id="rep-scoring-wait">1</span></span>
+          </div>
+        </div>
+        <p class="rep-state-help">You can leave this page; the result will be waiting when you come back.</p>
       </div>
-      <p class="rep-state-help">You can leave this page; the result will be waiting when you come back.</p>
+      <div class="rep-pending-ring" aria-hidden="true">
+        <svg viewBox="0 0 120 120" focusable="false">
+          <circle class="rep-ring-track" cx="60" cy="60" r="52"></circle>
+          <circle class="rep-ring-arc" id="rep-scoring-arc" cx="60" cy="60" r="52" transform="rotate(-90 60 60)"></circle>
+        </svg>
+        <div class="rep-pending-ring-text">
+          <b class="num" id="rep-scoring-ring-n">2</b>
+          <span id="rep-scoring-ring-label">of 3 scored</span>
+        </div>
+      </div>
     </section>
 
-    <section class="rep-state" data-state="incomplete" aria-labelledby="rep-incomplete-title">
-      <span class="status status-pending">Assessment not finished</span>
-      <h2 class="rep-state-title" id="rep-incomplete-title">This result isn't ready yet</h2>
-      <p class="rep-state-copy">Finish every Question in this Assessment to see your result. Your finished Questions are saved.</p>
-      <div class="rep-state-meta">
-        <span>The report appears when every Question has a finished Attempt</span>
+    <section class="rep-state rep-state-pending" data-state="incomplete" aria-labelledby="rep-incomplete-title">
+      <div class="rep-pending-body">
+        <span class="rep-pending-pill is-idle"><span class="rep-pending-dot" aria-hidden="true"></span>Assessment not finished</span>
+        <h2 class="rep-state-title" id="rep-incomplete-title">This result isn't ready yet</h2>
+        <p class="rep-state-copy">Finish every Question in this Assessment to see your overall result, learner label and feedback. Your finished Questions are saved.</p>
+        <div class="rep-pending-progress">
+          <div class="rep-pending-row">
+            <span>Questions finished</span>
+            <b><span class="num" id="rep-incomplete-count">2</span> of <span class="num" id="rep-incomplete-total">3</span></b>
+          </div>
+          <div class="rep-pending-track" id="rep-incomplete-track" role="progressbar" aria-label="Questions finished" aria-valuemin="0" aria-valuemax="100" aria-valuenow="67"><span id="rep-incomplete-fill" style="width: 67%"></span></div>
+          <div class="rep-pending-legend">
+            <span><i class="rep-pending-key is-done" aria-hidden="true"></i>Finished <span class="num" id="rep-incomplete-done">2</span></span>
+            <span><i class="rep-pending-key is-wait" aria-hidden="true"></i>Not finished <span class="num" id="rep-incomplete-wait">1</span></span>
+          </div>
+        </div>
+        <p class="rep-state-help">Return to Assessments to finish the remaining Question.</p>
+      </div>
+      <div class="rep-pending-ring" aria-hidden="true">
+        <svg viewBox="0 0 120 120" focusable="false">
+          <circle class="rep-ring-track" cx="60" cy="60" r="52"></circle>
+          <circle class="rep-ring-arc" id="rep-incomplete-arc" cx="60" cy="60" r="52" transform="rotate(-90 60 60)"></circle>
+        </svg>
+        <div class="rep-pending-ring-text">
+          <b class="num" id="rep-incomplete-ring-n">2</b>
+          <span id="rep-incomplete-ring-label">of 3 finished</span>
+        </div>
       </div>
     </section>
 
-    <section class="rep-state" id="rep-mcq-na" aria-labelledby="rep-mcq-na-title" hidden>
+    <section class="rep-state rep-state-note" id="rep-mcq-na" aria-labelledby="rep-mcq-na-title" hidden>
       <span class="helper">Not applicable to an answer-key Assessment</span>
       <h2 class="rep-state-title" id="rep-mcq-na-title">Multiple choice has no judging step</h2>
       <p class="rep-state-copy">Multiple choice Attempts are scored against the answer key at finish. There is no judge, so an Assessment of Multiple choice Questions only never waits in Scoring and a Question cannot be counted as unscorable. If finishing errors, no Attempt is recorded at all.</p>
@@ -615,7 +821,7 @@
       completed: {
         overall: "74.4", peer: "68.9", peerCount: 26,
         percentile: "You scored higher than <b>72%</b> of employees who completed this Assessment.",
-        label: { name: "Practitioner", level: "3 of 5", copy: "You meet most rubric targets. Tighter evidence and fewer unsupported claims move you up.", points: "0.6 points", next: "to reach Advanced" },
+        label: { name: "Practitioner", level: "3 of 5", points: "0.6 points", next: "to reach Advanced" },
         dims: [
           { label: "Multiple choice", score: "66.7", peer: "58.4", weight: 33 },
           { label: "Deliverable", score: "76.8", peer: "71.2", weight: 30 },
@@ -629,7 +835,7 @@
       zero: {
         overall: "49.4", peer: "58.2", peerCount: 26,
         percentile: "You scored higher than <b>31%</b> of employees who completed this Assessment.",
-        label: { name: "Explorer", level: "2 of 5", copy: "You can produce usable work when the task is clearly framed. Consistency in format and evidence moves you up.", points: "10.6 points", next: "to reach Practitioner" },
+        label: { name: "Explorer", level: "2 of 5", points: "10.6 points", next: "to reach Practitioner" },
         dims: [
           { label: "Multiple choice", score: "66.7", peer: "58.4", weight: 33 },
           { label: "Deliverable", score: "43.8", peer: "62.5", weight: 30 },
@@ -646,7 +852,7 @@
       completed: {
         overall: "66.7", peer: "58.4", peerCount: 26,
         percentile: "You scored higher than <b>61%</b> of employees who completed this Assessment.",
-        label: { name: "Practitioner", level: "3 of 5", copy: "You meet most rubric targets. Tighter evidence and fewer unsupported claims move you up.", points: "8.3 points", next: "to reach Advanced" },
+        label: { name: "Practitioner", level: "3 of 5", points: "8.3 points", next: "to reach Advanced" },
         dims: [
           { label: "Multiple choice", score: "66.7", peer: "58.4", weight: 100 }
         ],
@@ -667,7 +873,7 @@
       completed: {
         overall: "78.2", peer: "72.5", peerCount: 26,
         percentile: "You scored higher than <b>68%</b> of employees who completed this Assessment.",
-        label: { name: "Advanced", level: "4 of 5", copy: "You meet nearly every target, including checking the model's work. Efficiency and the remaining edge cases move you up.", points: "11.8 points", next: "to reach Expert" },
+        label: { name: "Advanced", level: "4 of 5", points: "11.8 points", next: "to reach Expert" },
         dims: [
           { label: "Deliverable", score: "76.8", peer: "71.2", weight: 45 },
           { label: "Prompting", score: "77.5", peer: "72.8", weight: 45 },
@@ -680,7 +886,7 @@
       zero: {
         overall: "40.7", peer: "65.0", peerCount: 26,
         percentile: "You scored higher than <b>24%</b> of employees who completed this Assessment.",
-        label: { name: "Explorer", level: "2 of 5", copy: "You can produce usable work when the task is clearly framed. Consistency in format and evidence moves you up.", points: "19.3 points", next: "to reach Practitioner" },
+        label: { name: "Explorer", level: "2 of 5", points: "19.3 points", next: "to reach Practitioner" },
         dims: [
           { label: "Deliverable", score: "43.8", peer: "71.2", weight: 45 },
           { label: "Prompting", score: "37.5", peer: "72.8", weight: 45 },
@@ -703,7 +909,7 @@
       " · Multiple choice: " + counts.mcq +
       " · Single prompt: " + counts.single +
       " · Conversation: " + counts.conversation;
-    var head = "Prompt foundations · published version 3 · ";
+    var head = "Prompt foundations · ";
     if (state === "incomplete") head += "In progress";
     else if (state === "scoring") head += "Completed 14 December 2026 · result pending";
     else head += "Completed 14 December 2026";
@@ -735,6 +941,33 @@
     });
   }
 
+  function setRing(id, pct) {
+    var arc = byId(id);
+    if (!arc) return;
+    var c = 2 * Math.PI * 52;
+    arc.setAttribute("stroke-dasharray", String(c));
+    arc.setAttribute("stroke-dashoffset", String(c * (1 - Math.max(0, Math.min(100, pct)) / 100)));
+  }
+
+  function renderPending(state, makeup) {
+    var counts = DATA[makeup].counts;
+    var total = counts.total;
+    var prefix = state === "scoring" ? "rep-scoring" : "rep-incomplete";
+    var done = state === "incomplete" && makeup === "mcq" ? 0 : Math.max(0, total - 1);
+    var pct = total ? Math.round((done / total) * 100) : 0;
+    setText(prefix + "-count", done);
+    setText(prefix + "-total", total);
+    setText(prefix + "-done", done);
+    setText(prefix + "-wait", total - done);
+    setText(prefix + "-ring-n", done);
+    setText(prefix + "-ring-label", "of " + total + " " + (state === "scoring" ? "scored" : "finished"));
+    var fill = byId(prefix + "-fill");
+    if (fill) fill.style.width = pct + "%";
+    var track = byId(prefix + "-track");
+    if (track) track.setAttribute("aria-valuenow", String(pct));
+    setRing(prefix + "-arc", pct);
+  }
+
   function renderGauge(overall) {
     var value = Number(overall);
     var radius = 66;
@@ -751,7 +984,6 @@
   function renderLabel(label) {
     setText("rep-label-name", label.name);
     setText("rep-label-level", label.level);
-    setText("rep-label-copy", label.copy);
     setText("rep-label-goal-points", label.points);
     setText("rep-label-goal-next", label.next);
 
@@ -903,6 +1135,7 @@
     if (resultVisible) renderResult(state, makeup);
     else renderIdentity(state, makeup);
 
+    if (state === "scoring" || state === "incomplete") renderPending(state, makeup);
     var scoring = document.querySelector('.rep-state[data-state="scoring"]');
     if (scoring) scoring.hidden = !(state === "scoring" && makeup !== "mcq");
     var incomplete = document.querySelector('.rep-state[data-state="incomplete"]');
@@ -911,10 +1144,44 @@
     if (na) na.hidden = !(makeup === "mcq" && (state === "scoring" || state === "zero"));
   }
 
+  function dashboardFits() {
+    var grid = document.getElementById("rep-result");
+    if (!grid || grid.hidden) {
+      var panel = document.querySelector(".rep-state:not([hidden])");
+      return !panel || panel.getBoundingClientRect().bottom <= window.innerHeight + 1;
+    }
+    var cards = grid.querySelectorAll(".rep-card");
+    for (var i = 0; i < cards.length; i += 1) {
+      if (cards[i].scrollHeight > cards[i].clientHeight) return false;
+    }
+    var main = document.querySelector(".rep-wrap");
+    if (main && main.scrollHeight > main.clientHeight + 1) return false;
+    return true;
+  }
+
+  function fitDashboard() {
+    var bar = document.querySelector(".kit-rb");
+    var barHeight = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+    document.body.style.setProperty("--rep-bar-h", barHeight + "px");
+    if (document.body.getAttribute("data-design") !== "dashboard") return;
+    var best = 0.6;
+    for (var scale = 1.02; scale >= 0.6; scale -= 0.02) {
+      document.body.style.setProperty("--rep-dh", scale.toFixed(4));
+      if (dashboardFits()) { best = scale; break; }
+    }
+    document.body.style.setProperty("--rep-dh", best.toFixed(4));
+  }
+
+  window.addEventListener("load", fitDashboard);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitDashboard);
+
   function render() {
     applyView();
     document.body.classList.add("rep-ready");
+    fitDashboard();
   }
+
+  window.addEventListener("resize", fitDashboard);
 
   ["design", "makeup", "state"].forEach(function (group) {
     Array.prototype.forEach.call(

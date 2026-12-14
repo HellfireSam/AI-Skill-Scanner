@@ -1,0 +1,1686 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261214-003 — Assessment builder: time limit, examinees, publish, add question</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<link rel="stylesheet" href="./reorder.css" />
+<style>
+  /* ====================================================================
+     T-20261214-003 — the Assessment builder.
+
+     Carried forward from T-R1-242 / T-20261214-001: one section per page,
+     the settled builder bar and label-only .abp-index left panel, the
+     grip-only FLIP reorder (motion B, keyboard path, reduced motion).
+
+     This ticket: a configurable session time limit; the Report granularity
+     section and every reference to it removed; Select examinees rebuilt
+     around Function / Department bulk selection with individual add/remove
+     on top; a calmer Publish gate; Add question opens a right-hand panel.
+
+     Chrome is captured.css + kit.css. Everything below is proposal-local.
+     ==================================================================== */
+
+  .ab-app { min-height: 100vh; background: var(--white); }
+  .ab-i { width: 14px; height: 14px; display: block; flex: none; }
+
+  /* ------------------------------------------------------- builder bar */
+  .ab-bar {
+    position: sticky;
+    top: var(--ab-bar-top, 0px);
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-height: 64px;
+    padding: 10px 32px;
+    background: var(--white);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .ab-bar-start { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .ab-back {
+    display: inline-flex; align-items: center; gap: 6px; flex: none;
+    font-size: 13px; line-height: 1.4; color: var(--muted);
+    transition: color 150ms var(--ease);
+  }
+  .ab-back:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .ab-back .ri { width: 15px; height: 15px; }
+  .ab-bar-div { width: 1px; height: 24px; background: var(--line); flex: none; }
+  .ab-bar-title {
+    margin: 0; max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-family: var(--serif); font-size: 22px; font-weight: 400; line-height: 1.15; color: var(--ink);
+  }
+  .ab-bar-status {
+    display: inline-flex; align-items: center; gap: 8px; flex: none;
+    font-size: 12px; line-height: 1.4; color: var(--muted); white-space: nowrap;
+  }
+  .ab-bar-status .dot { width: 8px; height: 8px; background: var(--orange); flex: none; }
+  .ab-bar-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; flex: none; }
+  .ab-bar-actions .btn { height: 40px; padding: 0 18px; font-size: 14px; }
+  .ab-bar-hint { display: inline-flex; align-items: center; gap: 8px; margin-right: 4px; font-size: 12px; color: var(--muted); }
+  .ab-bar-hint.is-saved { color: var(--success-text); }
+
+  /* ------------------------------------------------------------ shell */
+  .ab-shell {
+    display: grid;
+    grid-template-columns: var(--ab-panel-w, 288px) minmax(0, 1fr);
+    align-items: start;
+  }
+  .ab-panel {
+    position: sticky;
+    top: calc(var(--ab-bar-top, 0px) + var(--ab-bar-h, 64px));
+    align-self: start;
+    min-height: calc(100vh - var(--ab-bar-h, 64px));
+    display: flex;
+    flex-direction: column;
+  }
+  .ab-main { min-width: 0; padding: 32px 40px 84px; }
+  .ab-page { width: 100%; }
+
+  /* ------------------------------------------------------- section page */
+  .ab-page-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 20px 36px; padding-bottom: 18px; border-bottom: 2px solid var(--orange);
+  }
+  .ab-page-title {
+    margin: 0; font-family: var(--serif); font-size: 36px; font-weight: 400;
+    line-height: 1.08; color: var(--ink);
+  }
+  .ab-page-title:focus { outline: none; }
+  .ab-page-title:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+  .ab-page-lede { margin: 10px 0 0; max-width: 74ch; font-size: 14px; line-height: 1.65; color: var(--muted); }
+  .ab-page-actions { display: flex; flex-wrap: wrap; gap: 9px; flex: none; padding-top: 6px; }
+  .ab-page-body { padding-top: 26px; }
+  .ab-foot {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 20px;
+    margin-top: 52px; padding-top: 16px; border-top: 1px solid var(--line-strong);
+  }
+  .ab-foot-link { display: inline-flex; align-items: baseline; gap: 9px; font-size: 13px; color: var(--muted); }
+  .ab-foot-link .dir { font-size: 11px; font-weight: 700; color: var(--faint); }
+  .ab-foot-link b { font-weight: 700; color: var(--ink); }
+  .ab-foot-link:hover b { text-decoration: underline; text-underline-offset: 3px; }
+
+  /* ====================================================================
+     THE INDEX PANEL — carried forward unchanged from T-20261214-001 /
+     T-R1-242. White identity block, grey list, group labels, active row
+     on white with a hairline. Label-only rows: no state or meta text.
+     ==================================================================== */
+  .abp-index { width: 100%; background: var(--grey-50); border-right: 1px solid var(--line); }
+  .abp-index-head { padding: 20px 22px 18px; background: var(--white); border-bottom: 1px solid var(--line-strong); }
+  .abp-title { margin: 0; font-family: var(--serif); font-size: 21px; font-weight: 400; line-height: 1.15; color: var(--ink); }
+  .abp-status { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .abp-status .dot { width: 8px; height: 8px; background: var(--orange); flex: none; }
+  .abp-body { flex: 1 1 auto; padding: 14px 12px 28px; }
+  .abp-group { display: block; margin: 16px 10px 6px; font-size: 11px; font-weight: 700; line-height: 1.4; color: var(--muted); }
+  .abp-group:first-child { margin-top: 2px; }
+  .abp-link {
+    display: block; padding: 9px 12px; border: 1px solid transparent;
+    font-size: 13.5px; line-height: 1.4; color: var(--text);
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+  }
+  .abp-link:hover { background: var(--white); border-color: var(--line); color: var(--ink); }
+  .abp-link[aria-current="page"] { background: var(--white); border-color: var(--line-strong); color: var(--ink); font-weight: 700; }
+  .abp-index-foot { padding: 14px 22px 18px; border-top: 1px solid var(--line); font-size: 11.5px; line-height: 1.5; color: var(--faint); }
+
+  /* ---------------------------------------------------------- details */
+  .ab-form { max-width: 860px; }
+  .ab-form .field + .field { margin-top: 20px; }
+  .ab-file-block {
+    display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+    gap: 16px 28px; margin-top: 34px; padding-top: 20px; border-top: 1px solid var(--line-strong);
+  }
+  .ab-file-block h3 { margin: 0 0 4px; font-family: var(--sans); font-size: 14px; font-weight: 700; color: var(--ink); }
+  .ab-file-block p { margin: 0; max-width: 60ch; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .ab-file-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+
+  /* -------------------------------------------------------- questions */
+  .ab-questions { border-top: 1px solid var(--line-strong); }
+  .ab-question {
+    display: grid;
+    grid-template-columns: 22px 30px minmax(0, 1fr) 120px;
+    gap: 14px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--line);
+  }
+  .ab-question:hover { background: var(--grey-50); }
+  .ab-grip {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 26px; margin-top: -2px; padding: 0;
+    border: 1px solid transparent; background: transparent; color: var(--faint);
+    cursor: grab; touch-action: none;
+    transition: color 120ms var(--ease), background-color 120ms var(--ease), border-color 120ms var(--ease);
+  }
+  .ab-grip:hover { color: var(--ink); background: var(--white); border-color: var(--line-strong); }
+  .ab-grip:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; color: var(--ink); }
+  .ab-grip .ri { width: 16px; height: 16px; }
+  .ab-question:hover .ab-grip { color: var(--muted); }
+  .ab-question:hover .ab-grip:hover { color: var(--ink); }
+  .ab-q-index { padding-top: 1px; font-size: 13px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .ab-q-title { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+  .ab-q-sub { margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--faint); }
+  .ab-q-state { padding-top: 1px; font-size: 12px; line-height: 1.5; text-align: right; color: var(--muted); }
+  .ab-q-state .not-ready { color: var(--orange-deep); }
+  .ab-questions-empty { padding: 22px 0; font-size: 13px; color: var(--muted); }
+
+  /* ------------------------------------------ add-question side panel */
+  .ab-picker-scrim {
+    position: fixed; left: 0; right: 0; bottom: 0; top: var(--picker-top, 44px);
+    z-index: 70; background: rgba(16, 18, 20, 0.18);
+    opacity: 0; visibility: hidden; transition: opacity 180ms var(--ease), visibility 180ms var(--ease);
+  }
+  body.is-picker-open .ab-picker-scrim { opacity: 1; visibility: visible; }
+  .ab-picker {
+    position: fixed; top: var(--picker-top, 44px); right: 0; bottom: 0; z-index: 80;
+    display: flex; flex-direction: column; width: 480px; max-width: 100vw;
+    background: var(--white); border-left: 1px solid var(--line-strong);
+    transform: translateX(102%); visibility: hidden;
+    transition: transform 220ms var(--ease), visibility 220ms var(--ease);
+    box-shadow: -18px 0 40px rgba(16, 18, 20, 0.08);
+  }
+  body[data-panel="B"] .ab-picker { width: 640px; }
+  body.is-picker-open .ab-picker { transform: translateX(0); visibility: visible; }
+  .ab-picker-head {
+    flex: none; display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 16px; padding: 18px 22px 14px; border-bottom: 1px solid var(--line-strong);
+  }
+  .ab-picker-title { margin: 0; font-family: var(--serif); font-size: 24px; font-weight: 400; line-height: 1.15; color: var(--ink); }
+  .ab-picker-sub { margin: 5px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+  .ab-picker-close {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; padding: 0; border: 1px solid transparent;
+    background: none; color: var(--muted); cursor: pointer;
+  }
+  .ab-picker-close:hover { border-color: var(--line-strong); color: var(--ink); }
+  .ab-picker-close:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .ab-picker-tools { flex: none; padding: 14px 22px 10px; border-bottom: 1px solid var(--line); }
+  .ab-picker-tools .input { height: 38px; width: 100%; }
+  .ab-picker-types { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .ab-picker-type {
+    height: 28px; padding: 0 10px; border: 1px solid var(--line-strong);
+    background: var(--white); font-family: var(--sans); font-size: 12px; line-height: 1;
+    color: var(--muted); cursor: pointer; white-space: nowrap;
+  }
+  .ab-picker-type:hover { border-color: var(--ink); color: var(--ink); }
+  .ab-picker-type[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--white); font-weight: 700; }
+  .ab-picker-type:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .ab-picker-count { flex: none; margin: 0; padding: 10px 22px 6px; font-size: 11.5px; color: var(--faint); }
+  .ab-picker-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); scrollbar-width: thin; }
+  .ab-picker-q {
+    display: grid; grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: 12px; align-items: center; padding: 10px 22px; border-bottom: 1px solid var(--line); cursor: pointer;
+  }
+  .ab-picker-q:hover { background: var(--grey-50); }
+  .ab-picker-q.is-added { cursor: default; background: var(--white); }
+  .ab-picker-q.is-added:hover { background: var(--white); }
+  .ab-picker-q input { width: 15px; height: 15px; margin: 0; accent-color: var(--orange); }
+  .ab-picker-q-title { display: block; font-size: 13px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+  .ab-picker-q-sub { display: block; margin-top: 1px; font-size: 11.5px; line-height: 1.45; color: var(--faint); }
+  .ab-picker-q-state { font-size: 11px; line-height: 1.4; color: var(--muted); white-space: nowrap; }
+  .ab-picker-q-state.is-notready { color: var(--orange-deep); }
+  .ab-picker-empty { flex: 1 1 auto; padding: 30px 22px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .ab-picker-empty p { margin: 0 0 8px; }
+  .ab-picker-foot {
+    flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 14px 22px; border-top: 1px solid var(--line-strong); background: var(--white);
+  }
+  .ab-picker-foot .count { margin-right: auto; font-size: 12px; color: var(--muted); }
+
+  /* -------------------------------------------------------- examinees */
+  .ab-pick-intro { margin: 0 0 18px; max-width: 78ch; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .ab-pick-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; padding-bottom: 12px; }
+  .ab-pick-tools .field { margin: 0; }
+  .ab-pick-tools .input, .ab-pick-tools .select { height: 34px; }
+  .ab-pick-search { flex: 1 1 260px; max-width: 330px; }
+  .ab-pick-count { margin: 0 0 8px; font-size: 11.5px; line-height: 1.5; color: var(--faint); }
+  .ab-pick-layout { display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 24px; align-items: start; }
+  body[data-picker="B"] .ab-pick-layout { display: block; }
+  .ab-pick-list {
+    max-height: 540px; overflow-y: auto; overscroll-behavior: contain;
+    border: 1px solid var(--line-strong); background: var(--white); scrollbar-width: thin;
+  }
+  .ab-pick-head {
+    display: none; position: sticky; top: 0; z-index: 3;
+    grid-template-columns: 20px minmax(0, 1.5fr) 92px 148px 106px;
+    gap: 12px; align-items: center; padding: 8px 14px;
+    border-bottom: 1px solid var(--line-strong); background: var(--grey-50);
+    font-size: 10.5px; font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  body[data-picker="B"] .ab-pick-head { display: grid; }
+  .ab-pick-fn {
+    position: sticky; top: 0; z-index: 2;
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 4px 12px; padding: 8px 12px; border-bottom: 1px solid var(--line-strong); background: var(--grey-50);
+  }
+  body[data-picker="B"] .ab-pick-fn { top: 33px; }
+  .ab-pick-fn-label { display: inline-flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--ink); cursor: pointer; }
+  .ab-pick-fn-label input { width: 14px; height: 14px; margin: 0; accent-color: var(--orange); }
+  .ab-pick-fn-count { font-size: 11px; font-weight: 400; color: var(--faint); }
+  .ab-pick-fn-state { font-size: 11px; color: var(--faint); }
+  .ab-pick-dept {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 2px 12px; padding: 5px 12px 5px 32px; border-bottom: 1px solid var(--line); background: var(--grey-50);
+  }
+  .ab-pick-dept-label { display: inline-flex; align-items: baseline; gap: 8px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+  .ab-pick-dept-sub { font-size: 11px; font-weight: 400; color: var(--faint); }
+  .ab-pick-dept .bulk { font-size: 11.5px; }
+  .ab-pick-row {
+    display: grid; grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: 12px; align-items: center; padding: 8px 12px 8px 14px;
+    border-bottom: 1px solid var(--line); cursor: pointer;
+  }
+  body[data-picker="B"] .ab-pick-row { grid-template-columns: 20px minmax(0, 1.5fr) 92px 148px 106px; }
+  .ab-pick-row:hover { background: var(--grey-50); }
+  .ab-pick-row input { width: 15px; height: 15px; margin: 0; accent-color: var(--orange); }
+  .ab-pick-name { display: block; font-size: 13px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+  .ab-pick-sub { display: block; margin-top: 1px; font-size: 11px; line-height: 1.4; color: var(--faint); }
+  .ab-pick-meta { display: none; font-size: 12px; line-height: 1.4; color: var(--muted); }
+  body[data-picker="B"] .ab-pick-meta { display: block; }
+  .ab-pick-state { font-size: 11px; line-height: 1.4; color: var(--faint); text-align: right; white-space: nowrap; }
+  .ab-pick-state.is-added { color: var(--success-text); }
+  .ab-pick-state.is-removed { color: var(--orange-deep); }
+  .ab-pick-state.is-included { color: var(--muted); }
+  .ab-pick-empty { padding: 30px 16px; text-align: center; font-size: 13px; line-height: 1.6; color: var(--muted); border: 1px solid var(--line); border-top: 0; }
+  .ab-pick-empty p { margin: 0 0 8px; }
+
+  .ab-pick-summary {
+    border: 1px solid var(--line-strong); border-top: 2px solid var(--ink);
+    background: var(--grey-50); padding: 15px 16px 16px;
+  }
+  body[data-picker="B"] .ab-pick-summary {
+    position: sticky; bottom: 0; margin-top: 12px; background: var(--white);
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px;
+  }
+  .ab-sum-kicker { display: block; font-size: 10.5px; font-weight: 700; line-height: 1.4; color: var(--faint); }
+  .ab-sum-total { display: block; margin-top: 8px; font-family: var(--serif); font-size: 30px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .ab-sum-total small { font-family: var(--sans); font-size: 12px; font-weight: 400; color: var(--faint); }
+  body[data-picker="B"] .ab-sum-total { margin-top: 0; font-size: 22px; }
+  .ab-sum-rows { margin: 12px 0 0; padding: 0; }
+  body[data-picker="B"] .ab-sum-rows { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; }
+  .ab-sum-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+  body[data-picker="B"] .ab-sum-row { border-bottom: 0; padding: 0; }
+  .ab-sum-row dt { margin: 0; color: var(--muted); }
+  .ab-sum-row dd { margin: 0; color: var(--ink); font-weight: 700; text-align: right; }
+  .ab-sum-people { margin: 12px 0 0; padding: 12px 0 0; list-style: none; border-top: 1px solid var(--line); font-size: 11.5px; line-height: 1.5; }
+  body[data-picker="B"] .ab-sum-people { display: none; }
+  .ab-sum-people li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 2px 0; color: var(--text); }
+  .ab-sum-people li span { color: var(--faint); white-space: nowrap; }
+  .ab-sum-people li.is-added span { color: var(--success-text); }
+  .ab-sum-people li.is-removed span { color: var(--orange-deep); }
+  .ab-sum-note { margin: 12px 0 0; font-size: 11px; line-height: 1.5; color: var(--faint); }
+  body[data-picker="B"] .ab-sum-note { display: none; }
+  .ab-sum-import { margin-top: 10px; }
+
+  /* ----------------------------------------------------------- policy */
+  .ab-policy { max-width: 900px; }
+  .ab-policy-block { padding: 18px 0 20px; border-top: 1px solid var(--line-strong); }
+  .ab-policy-block:first-child { border-top: 0; padding-top: 0; }
+  .ab-policy-block h3 { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+  .ab-policy-block .helper { margin: 4px 0 0; max-width: 70ch; }
+  .ab-number { display: inline-flex; align-items: stretch; margin-top: 12px; }
+  .ab-number .input { width: 120px; height: 40px; }
+  .ab-number span { display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid var(--line-strong); border-left: 0; background: var(--grey-50); font-size: 12px; color: var(--muted); }
+  .ab-policy-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; max-width: 760px; }
+  .ab-policy-row .helper { margin: 0; }
+  .ab-qlimits { margin: 16px 0 0; border-top: 1px solid var(--line); }
+  .ab-qlimit { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; line-height: 1.5; }
+  .ab-qlimit span:first-child { color: var(--text); }
+  .ab-qlimit b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  /* ---------------------------------------------------------- scoring */
+  .dimension-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line); }
+  .dimension-card { padding: 14px 18px 16px; min-width: 0; }
+  .dimension-card + .dimension-card { border-left: 1px solid var(--line); }
+  .dimension-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 12px; }
+  .dimension-card h3 { margin: 0; }
+  .dimension-card p { margin: 6px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--faint); }
+  .dimension-weight { display: inline-flex; align-items: baseline; gap: 5px; flex: none; }
+  .dimension-weight .input { width: 60px; height: 32px; font-size: 12.5px; text-align: right; }
+  .dimension-weight span { font-size: 12px; color: var(--muted); }
+  .weight-ruler { position: relative; margin: 28px 0 10px; padding-bottom: 26px; }
+  .weight-ruler-bar { display: flex; height: 30px; border: 1px solid var(--line-strong); background: var(--white); }
+  .weight-segment {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; line-height: 1;
+    border-right: 1px solid var(--white); transition: width 160ms var(--ease);
+    overflow: hidden;
+  }
+  .weight-grip { position: absolute; top: -4px; bottom: 26px; width: 0; border-left: 1px dashed var(--line-strong); pointer-events: none; }
+  .weight-ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; }
+  .weight-tick { position: absolute; top: 0; height: 6px; border-left: 1px solid var(--line); }
+  .weight-tick.is-major { border-left-color: var(--line-strong); }
+  .weight-tick-label { position: absolute; top: 8px; left: 0; transform: translateX(-50%); font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .weight-tick:first-child .weight-tick-label { transform: translateX(0); }
+  .weight-tick:last-child .weight-tick-label { transform: translateX(-100%); }
+
+  /* ---------------------------------------------------------- publish */
+  .ab-pub { max-width: 1060px; }
+  .ab-pub-gate {
+    display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+    gap: 18px 32px; padding: 20px 22px 22px;
+    border: 1px solid var(--line-strong); border-top: 2px solid var(--orange); background: var(--grey-50);
+  }
+  .ab-pub-gate.is-ready { border-top-color: var(--success); }
+  .ab-pub-gate-main { min-width: 0; max-width: 66ch; }
+  .ab-pub-gate-title { margin: 10px 0 0; font-family: var(--serif); font-size: 27px; font-weight: 400; line-height: 1.15; color: var(--ink); }
+  .ab-pub-gate-copy { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .ab-pub-gate-list { margin: 12px 0 0; padding: 0; list-style: none; }
+  .ab-pub-gate-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--text); }
+  .ab-pub-gate-list li:first-child { border-top: 0; }
+  .ab-pub-gate-list .why { color: var(--faint); }
+  .ab-pub-gate-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; flex: none; padding-top: 4px; }
+  .ab-pub-gate-actions .btn { height: 40px; padding: 0 18px; font-size: 14px; }
+  .ab-pub-facts { margin-top: 30px; }
+  .ab-pub-facts-title { margin: 0 0 4px; font-family: var(--sans); font-size: 14px; font-weight: 700; color: var(--ink); }
+  .ab-pub-facts-sub { margin: 0; font-size: 12px; line-height: 1.5; color: var(--faint); }
+  .ab-facts { margin: 12px 0 0; border-top: 1px solid var(--line-strong); }
+  body[data-publish="B"] .ab-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+  .ab-fact { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 6px 18px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  body[data-publish="B"] .ab-fact { grid-template-columns: 1fr; gap: 1px; }
+  .ab-fact dt { margin: 0; font-size: 12.5px; font-weight: 700; line-height: 1.5; color: var(--ink); }
+  .ab-fact dd { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text); }
+  body[data-publish="B"] .ab-pub-gate { padding: 14px 16px; background: var(--white); }
+  body[data-publish="B"] .ab-pub-gate-title { font-size: 21px; margin-top: 8px; }
+  .ab-pub-note { margin: 18px 0 0; max-width: 78ch; font-size: 12px; line-height: 1.6; color: var(--muted); }
+  .ab-pub-status-line { margin: 12px 0 0; min-height: 18px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+
+  /* ------------------------------------------------------- responsive */
+  @media (max-width: 1080px) {
+    .ab-shell { display: block; }
+    .ab-panel {
+      position: static; min-height: 0; border-right: 0;
+      border-bottom: 1px solid var(--line-strong);
+    }
+    .ab-main { padding: 26px 28px 64px; }
+    .abp-body { display: flex; align-items: stretch; gap: 4px; overflow-x: auto; padding: 10px 12px; scrollbar-width: none; }
+    .abp-body::-webkit-scrollbar { display: none; }
+    .abp-group, .abp-index-foot { display: none; }
+    .abp-link { display: inline-flex; align-items: center; flex: none; padding: 8px 12px; white-space: nowrap; }
+    .abp-link[aria-current="page"] { border-color: var(--line-strong); }
+    .abp-index-head { padding: 14px 20px 12px; }
+    .abp-title { margin-top: 6px; font-size: 18px; }
+    .ab-pick-layout { display: block; }
+    .ab-pick-summary { margin-top: 14px; }
+    .dimension-cards { grid-template-columns: 1fr; }
+    .dimension-card + .dimension-card { border-left: 0; border-top: 1px solid var(--line); }
+  }
+  @media (max-width: 720px) {
+    .ab-bar { flex-wrap: wrap; gap: 6px 12px; padding: 10px 16px; }
+    .ab-bar-title { font-size: 18px; max-width: 100%; }
+    .ab-bar-div, .ab-bar-status { display: none; }
+    .ab-bar-actions { width: 100%; margin-left: 0; justify-content: flex-end; }
+    .ab-bar-hint { margin-right: auto; }
+    .ab-main { padding: 22px 18px 56px; }
+    .ab-page-head { flex-direction: column; gap: 14px; }
+    .ab-page-title { font-size: 28px; }
+    .ab-page-actions { padding-top: 0; }
+    .ab-question { grid-template-columns: 18px minmax(0, 1fr); row-gap: 4px; }
+    .ab-q-index { display: none; }
+    .ab-q-state { grid-column: 2; text-align: left; }
+    .ab-file-block { flex-direction: column; }
+    .ab-policy-row { grid-template-columns: 1fr; }
+    .ab-fact { grid-template-columns: 1fr; gap: 1px; }
+    .ab-pub-gate-actions { width: 100%; }
+    .ab-picker { width: 100vw; }
+    .ab-picker-tools { padding: 12px 16px 8px; }
+    .ab-picker-head, .ab-picker-count, .ab-picker-q, .ab-picker-foot { padding-left: 16px; padding-right: 16px; }
+  }
+</style>
+</head>
+<body class="review ab-body" data-motion="B" data-publish="A" data-picker="A" data-panel="A" data-readiness="blocked">
+
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261214-003</span>
+    <span class="kit-rb-title">Assessment builder — time limit, examinees, publish, add question</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Examinees</span>
+        <button type="button" data-kit-set="picker:A" aria-pressed="true">A · Staged list + selection</button>
+        <button type="button" data-kit-set="picker:B" aria-pressed="false">B · Directory table</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Publish</span>
+        <button type="button" data-kit-set="publish:A" aria-pressed="true">A · Gate first</button>
+        <button type="button" data-kit-set="publish:B" aria-pressed="false">B · Facts first</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Panel width</span>
+        <button type="button" data-kit-set="panel:A" aria-pressed="true">A · 480</button>
+        <button type="button" data-kit-set="panel:B" aria-pressed="false">B · 640</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Readiness</span>
+        <button type="button" data-kit-set="readiness:blocked" aria-pressed="true">Blocked</button>
+        <button type="button" data-kit-set="readiness:ready" aria-pressed="false">Ready (demo)</button>
+      </span>
+      <span class="kit-rb-note">
+        <a href="#" data-goto="examinees">Examinees</a> ·
+        <a href="#" data-goto="questions">Add question</a> ·
+        <a href="#" data-goto="policy">Time limit</a> ·
+        <a href="#" data-goto="publish">Publish</a> · drag only from the grip ·
+        <a href="?chrome=0">Hide chrome</a>
+      </span>
+    </div>
+  </div>
+</div>
+<div class="review-stage"><div id="root"></div></div>
+
+<p class="sr-only" data-reorder-live aria-live="polite"></p>
+
+<script src="../../../kit/kit.js"></script>
+<script src="./reorder.js"></script>
+<script>
+/* ====================================================================
+   T-20261214-003 — the assessment builder only.
+   One section per page; the section lives in ?section / #section.
+   No Report granularity section or reference exists anywhere in this file.
+   ==================================================================== */
+const params = new URLSearchParams(location.search);
+
+const SECTIONS = [
+  {
+    id: "publish", label: "Publish", group: "Overview",
+    lede: "Publishing freezes the Questions and their order, the scoring weights, the Examinee snapshot, the session time limit and the Attempt policy. Check the gate, then publish from here or from the bar above."
+  },
+  {
+    id: "details", label: "Details", group: "Setup",
+    lede: "The Assessment name and description. Questions, Scoring, Examinees, the time limit and the Attempt policy are configured in the sections after this one."
+  },
+  {
+    id: "questions", label: "Questions", group: "Setup",
+    lede: "The Examinee answers these in order. Only Ready Questions can be published."
+  },
+  {
+    id: "scoring", label: "Scoring", group: "Setup",
+    lede: "One weighting for the whole Assessment. Every Single prompt and Conversation Question is scored with the same Deliverable, Prompting and Token Efficiency split; Multiple choice Questions are scored by their answer key."
+  },
+  {
+    id: "examinees", label: "Examinees", group: "Delivery",
+    lede: "Include whole Functions at once, select or clear a Department, then add or remove individuals on top. The list is snapshotted when the Assessment is published."
+  },
+  {
+    id: "policy", label: "Attempt policy", group: "Delivery",
+    lede: "How long a Session may run and how many Attempts one Examinee may finish. One policy applies to every Question in this Assessment."
+  }
+];
+
+const WEIGHT_DEFAULTS = { output: 45, prompt: 45, token_efficiency: 10 };
+const WEIGHT_ROWS = [
+  { key: "output", label: "Deliverable", desc: "Assesses the agent’s final output — the Submission.", color: "var(--series-1)", text: "var(--white)" },
+  { key: "prompt", label: "Prompting", desc: "Assesses how the examinee prompted the agent across the Turns.", color: "var(--orange)", text: "var(--ink)" },
+  { key: "token_efficiency", label: "Token Efficiency", desc: "Assesses token usage against the target.", color: "var(--series-3)", text: "var(--ink)" }
+];
+
+/* Real seeded demo data: two Functions, five Departments, 66 Employees. */
+const FUNCTIONS = [
+  { slug: "business", name: "Business", order: 1 },
+  { slug: "it", name: "IT", order: 2 }
+];
+const DEPARTMENTS = [
+  { slug: "finance", name: "Finance", functionSlug: "business", order: 1, employeeCount: 18 },
+  { slug: "operations", name: "Operations", functionSlug: "business", order: 2, employeeCount: 8 },
+  { slug: "sales", name: "Sales", functionSlug: "business", order: 3, employeeCount: 20 },
+  { slug: "it-service-desk", name: "IT Service Desk", functionSlug: "it", order: 1, employeeCount: 12 },
+  { slug: "it-infrastructure", name: "IT Infrastructure", functionSlug: "it", order: 2, employeeCount: 8 }
+];
+const FIRST_NAMES = ["Amara","Ben","Chloe","Daniel","Elena","Farid","Grace","Hugo","Isabel","Jonas","Keiko","Liam","Maya","Nikhil","Olivia","Pavel","Quinn","Rosa","Sofia","Tariq","Uma","Victor","Wen","Ximena","Yusuf","Zara","Aisha","Bruno","Carmen","Dmitri","Eva","Felix","Hana","Ines","Jamal","Kira"];
+const LAST_NAMES = ["Okafor","Chen","Silva","Nowak","Fernandez","Haddad","Kim","Muller","Rossi","Sato","Andersen","Patel","Kowalski","Nguyen","Osei","Petrov","Larsen","Garcia","Weber","Ibrahim","Tanaka","Schmidt","Adeyemi","Costa","Dubois","Ivanova","Mbeki","Reyes","Yilmaz","Kaur","Berg","Mensah","Rinaldi","Sokolov","Duarte","Wu"];
+const JOB_TITLES = ["Analyst","Consultant","Senior Consultant","Manager","Senior Manager","Associate Director"];
+
+function buildEmployees() {
+  const used = new Set();
+  const employees = [];
+  let index = 0;
+  FUNCTIONS.forEach(function (fn) {
+    const functionDepartments = DEPARTMENTS.filter(function (department) { return department.functionSlug === fn.slug; });
+    let i = 0;
+    functionDepartments.forEach(function (department) {
+      for (let j = 0; j < department.employeeCount; j += 1) {
+        const first = FIRST_NAMES[index % FIRST_NAMES.length];
+        const last = LAST_NAMES[(index * 7 + i) % LAST_NAMES.length];
+        let name = first + " " + last;
+        let suffix = 2;
+        while (used.has(name)) { name = first + " " + last + " " + suffix; suffix += 1; }
+        used.add(name);
+        const emailLocal = name.toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "");
+        employees.push({
+          id: "e" + (index + 1),
+          name: name,
+          email: emailLocal + "@hk.pwc.com",
+          fnSlug: fn.slug,
+          fnName: fn.name,
+          deptSlug: department.slug,
+          deptName: department.name,
+          title: JOB_TITLES[index % JOB_TITLES.length]
+        });
+        index += 1;
+        i += 1;
+      }
+    });
+  });
+  return employees;
+}
+const EMPLOYEES = buildEmployees();
+const EMPLOYEE_BY_ID = {};
+EMPLOYEES.forEach(function (employee) { EMPLOYEE_BY_ID[employee.id] = employee; });
+function employeeIdByName(name) {
+  const found = EMPLOYEES.filter(function (employee) { return employee.name === name; })[0];
+  return found ? found.id : null;
+}
+function departmentEmployees(slug) {
+  return EMPLOYEES.filter(function (employee) { return employee.deptSlug === slug; });
+}
+function functionEmployees(slug) {
+  return EMPLOYEES.filter(function (employee) { return employee.fnSlug === slug; });
+}
+function departmentBySlug(slug) {
+  return DEPARTMENTS.filter(function (department) { return department.slug === slug; })[0] || null;
+}
+function functionBySlug(slug) {
+  return FUNCTIONS.filter(function (fn) { return fn.slug === slug; })[0] || null;
+}
+
+/* The question bank, real seeded titles and types. */
+const QUESTION_BANK = [
+  { key: "sales-northwind-risk-register", title: "Northwind renewal risk register", type: "Single prompt", fn: "Business", ready: false, reason: "No validated reference prompt" },
+  { key: "finance-vendor-invoice-audit", title: "Vendor invoice discrepancy audit", type: "Single prompt", fn: "Business", ready: true },
+  { key: "it-json-incident-extraction", title: "JSON incident extraction prompt", type: "Multiple choice", fn: "IT", ready: true },
+  { key: "operations-supplier-escalation-summary", title: "Supplier escalation summary", type: "Single prompt", fn: "Business", ready: true },
+  { key: "sales-northwind-client-brief", title: "Northwind renewal client brief", type: "Conversation", fn: "Business", ready: true },
+  { key: "it-prompt-reconciliation-techniques", title: "Reconciling two systems of record", type: "Multiple choice", fn: "IT", ready: true },
+  { key: "sales-invented-figures-controls", title: "Reducing invented figures in a long-document summary", type: "Multiple choice", fn: "Business", ready: true },
+  { key: "finance-meridian-renewal-negotiation", title: "Meridian Cloud renewal: verified position and negotiation pack", type: "Conversation", fn: "Business", ready: true },
+  { key: "finance-lease-classification-prompt", title: "Lease classification: write the agent's system prompt", type: "Single prompt", fn: "Business", ready: false, reason: "Reference replay fails the classification rule" },
+  { key: "it-aurora-incident-postmortem", title: "Aurora checkout incident: blameless postmortem under conflicting evidence", type: "Conversation", fn: "IT", ready: true },
+  { key: "operations-harbor-supplier-replan", title: "Harbor Foods supplier disruption: constrained 10-day recovery plan", type: "Conversation", fn: "Business", ready: true },
+  { key: "sales-kestrel-save-plan", title: "Kestrel Health at-risk renewal: verified save plan before the procurement gate", type: "Conversation", fn: "Business", ready: true },
+  { key: "operations-forecast-handover-audit", title: "Forecast handover audit: write the agent's system prompt", type: "Single prompt", fn: "Business", ready: true },
+  { key: "finance-gross-margin-bridge-workbook", title: "Halcyon Q3 margin bridge: sign-off from the GL workbook", type: "Conversation", fn: "Business", ready: true },
+  { key: "sales-pipeline-commit-model-workbook", title: "Aurelia Q1 commit model: forecast-call number from the pipeline workbook", type: "Conversation", fn: "Business", ready: true },
+  { key: "it-saas-licence-rationalisation-workbook", title: "Brightline SaaS rationalisation: seats, floors and the notice window", type: "Conversation", fn: "IT", ready: true },
+  { key: "operations-depot-maintenance-schedule", title: "Ridgeway depot maintenance plan: a feasible week inside real capacity", type: "Conversation", fn: "Business", ready: true },
+  { key: "operations-customer-fix-priority", title: "Customer fix priority: choose next quarter's two fixes", type: "Conversation", fn: "Business", ready: true },
+  { key: "operations-fix-prioritisation-evidence", title: "Prioritisation of engineering fixes supported by evidence", type: "Conversation", fn: "Business", ready: false, reason: "Needs revalidation — the configured material changed" }
+];
+
+const draft = {
+  name: "Q2 prompting foundations",
+  description: "A short check of prompt foundations for the customer operations team.",
+  timeLimitMinutes: "20",
+  maxAttempts: "2",
+  aggregation: "Highest score",
+  weights: Object.assign({}, WEIGHT_DEFAULTS),
+  questions: [
+    { key: "it-json-incident-extraction", title: "JSON incident extraction prompt", type: "Multiple choice", fn: "IT", ready: true, limit: 3 },
+    { key: "finance-vendor-invoice-audit", title: "Vendor invoice discrepancy audit", type: "Single prompt", fn: "Business", ready: true, limit: 10 },
+    { key: "operations-fix-prioritisation-evidence", title: "Prioritisation of engineering fixes supported by evidence", type: "Conversation", fn: "Business", ready: false, reason: "Needs revalidation — the configured material changed", limit: 12 }
+  ],
+  functions: { business: true, it: false },
+  removed: new Set(),
+  added: new Set(),
+  examineeSearch: "",
+  examineeFunction: "all",
+  examineeDepartment: "all"
+};
+/* Demo selection: Business Function included; one individual removed, one added by name. */
+(function seedExaminees() {
+  const removedName = employeeIdByName("Daniel Dubois");
+  const addedName = employeeIdByName("Keiko Duarte");
+  if (removedName) draft.removed.add(removedName);
+  if (addedName) draft.added.add(addedName);
+})();
+
+const state = {
+  section: "publish",
+  readiness: "blocked"
+};
+const pickerState = { open: false, search: "", type: "all", selected: new Set() };
+
+function esc(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+const ICON_PATHS = {
+  chevronLeft: '<path d="M15 6l-6 6 6 6"></path>',
+  close: '<path d="M6 6l12 12M18 6L6 18"></path>',
+  search: '<circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path>',
+  grip: '<path d="M9 6v12M15 6v12"></path>'
+};
+function icon(name) {
+  return '<svg class="ab-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICON_PATHS[name] || "") + '</svg>';
+}
+function appHeader() {
+  return '<header class="site-header kit-header"><div class="site-header-inner">' +
+    '<a class="brand" href="#" onclick="return false;"><span data-kit-logo></span><span class="brand-divider" aria-hidden="true"></span><span class="brand-word">AI Skill Scanner</span></a>' +
+    '<nav class="nav" aria-label="Primary">' +
+      '<a class="nav-link" href="#" onclick="return false;">Dashboard</a>' +
+      '<a class="nav-link" href="#" onclick="return false;">Question log</a>' +
+      '<a class="nav-link" aria-current="page" href="#" onclick="return false;">Assessments</a>' +
+      '<a class="nav-link" href="#" onclick="return false;">Manage Accounts</a>' +
+    '</nav>' +
+    '<div class="header-utils"><button type="button" class="avatar" aria-label="Account menu"><span aria-hidden="true">PA</span></button></div>' +
+  '</div></header>';
+}
+function itemsOf() { return SECTIONS; }
+function currentItem() {
+  return SECTIONS.filter(function (item) { return item.id === state.section; })[0] || SECTIONS[0];
+}
+function go(id) {
+  if (!itemsOf().some(function (item) { return item.id === id; })) return;
+  closePicker(false);
+  state.section = id;
+  render();
+  syncUrl();
+  focusTitle();
+  window.scrollTo(0, 0);
+}
+
+/* ------------------------------------------------------------- builder bar */
+function questionIsReady(question) {
+  return state.readiness === "ready" ? true : !!question.ready;
+}
+function weightTotal() {
+  return WEIGHT_ROWS.reduce(function (sum, row) { return sum + (Number(draft.weights[row.key]) || 0); }, 0);
+}
+function weightedQuestions() {
+  return draft.questions.filter(function (question) { return question.type.indexOf("Multiple choice") !== 0; });
+}
+function includedEmployees() {
+  return EMPLOYEES.filter(function (employee) { return employeeIncluded(employee); });
+}
+function includedCount() {
+  return includedEmployees().length;
+}
+function futureIncluded(employee) {
+  return employeeIncluded(employee);
+}
+function publishBlockers() {
+  const blockers = [];
+  const notReady = draft.questions.filter(function (question) { return !questionIsReady(question); });
+  if (notReady.length) {
+    blockers.push({
+      section: "questions",
+      label: notReady.length + " Question" + (notReady.length === 1 ? "" : "s") + " not ready",
+      why: notReady[0].title + (notReady.length > 1 ? " and " + (notReady.length - 1) + " more" : "") + (notReady.length === 1 ? " needs attention" : " need attention") + " before the snapshot can be taken.",
+      action: "Review Questions"
+    });
+  }
+  const total = weightTotal();
+  if (weightedQuestions().length && total !== 100) {
+    blockers.push({ section: "scoring", label: "Scoring totals " + total + "%", why: "The scoring weights must total 100% before publishing.", action: "Edit Scoring" });
+  }
+  if (!(Number(draft.timeLimitMinutes) > 0)) {
+    blockers.push({ section: "policy", label: "Session time limit missing", why: "Set a time limit on the Attempt policy page.", action: "Set time limit" });
+  }
+  if (includedCount() === 0) {
+    blockers.push({ section: "examinees", label: "No Examinees selected", why: "Include a Function or add an Examinee by name.", action: "Select Examinees" });
+  }
+  return blockers;
+}
+function builderBar() {
+  const blockers = publishBlockers();
+  const ready = blockers.length === 0;
+  const gate = ready
+    ? '<span class="status status-ready">Ready to publish</span>'
+    : '<span class="status status-blocked">' + (blockers.length === 1 ? blockers[0].label : blockers.length + " items need attention") + '</span>';
+  return '<div class="ab-bar" id="ab-bar">' +
+    '<div class="ab-bar-start">' +
+      '<a class="ab-back" href="assessments-list.html" aria-label="Back to Assessments">' + icon("chevronLeft") + 'Assessments</a>' +
+      '<span class="ab-bar-div" aria-hidden="true"></span>' +
+      '<h1 class="ab-bar-title" id="ab-bar-title">' + esc(draft.name) + '</h1>' +
+      '<span class="ab-bar-status"><span class="dot" aria-hidden="true"></span>Draft · not visible to Examinees</span>' +
+    '</div>' +
+    '<div class="ab-bar-actions">' +
+      '<span class="ab-bar-hint" id="ab-save-hint" role="status" aria-live="polite"></span>' +
+      gate +
+      '<button class="btn btn-secondary" type="button" data-save>Save draft</button>' +
+      '<button class="btn btn-primary" type="button" data-publish' + (ready ? '' : ' disabled title="Resolve the items on the Publish page before publishing"') + '>Publish</button>' +
+    '</div>' +
+  '</div>';
+}
+
+/* ------------------------------------------------------- the Index panel */
+function panelNav(items) {
+  let group = null;
+  return '<nav class="abp-body" aria-label="Sections">' + items.map(function (item) {
+    const parts = [];
+    if (item.group !== group) {
+      group = item.group;
+      parts.push('<span class="abp-group">' + esc(item.group) + '</span>');
+    }
+    const current = item.id === state.section ? ' aria-current="page"' : "";
+    parts.push('<a class="abp-link" href="#' + item.id + '" data-section="' + item.id + '"' + current + '>' + esc(item.label) + '</a>');
+    return parts.join("");
+  }).join("") + '</nav>';
+}
+function builderPanel() {
+  return '<aside class="ab-panel abp-index" aria-label="Builder sections">' +
+    '<div class="abp-index-head">' +
+      '<h2 class="abp-title" id="ab-panel-title">' + esc(draft.name) + '</h2>' +
+      '<div class="abp-status"><span class="dot" aria-hidden="true"></span>Draft · not visible to Examinees</div>' +
+    '</div>' +
+    panelNav(SECTIONS) +
+    '<div class="abp-index-foot">One section at a time. The readiness gate and Publish stay in the bar above.</div>' +
+  '</aside>';
+}
+
+/* ------------------------------------------------- builder section pages */
+function pageActions() {
+  if (state.section === "questions") return '<button class="btn btn-secondary btn-sm" type="button" data-add-question>Add question</button>';
+  if (state.section === "scoring") return '<button class="btn btn-secondary btn-sm" type="button" data-reset-weights>Reset to defaults</button>';
+  if (state.section === "examinees") return '<button class="btn btn-secondary btn-sm" type="button" data-x-clear-all>Clear selection</button>';
+  return "";
+}
+function pageHead() {
+  const item = currentItem();
+  const actions = pageActions();
+  return '<header class="ab-page-head">' +
+    '<div>' +
+      '<h2 class="ab-page-title" id="ab-page-title" tabindex="-1">' + esc(item.label) + '</h2>' +
+      '<p class="ab-page-lede">' + esc(item.lede) + '</p>' +
+    '</div>' +
+    (actions ? '<div class="ab-page-actions">' + actions + '</div>' : "") +
+  '</header>';
+}
+function sectionLink(id, label) {
+  return '<button class="btn-link" type="button" data-section="' + id + '">' + esc(label) + '</button>';
+}
+function weightSummaryShort() {
+  return WEIGHT_ROWS.map(function (row) { return row.label + " " + (Number(draft.weights[row.key]) || 0) + "%"; }).join(" · ");
+}
+
+/* ------------------------------------------------------------- publish */
+function publishBody() {
+  const blockers = publishBlockers();
+  const ready = blockers.length === 0;
+  const included = includedEmployees();
+  const addedPeople = EMPLOYEES.filter(function (employee) { return draft.added.has(employee.id); });
+  const removedPeople = EMPLOYEES.filter(function (employee) { return draft.removed.has(employee.id); });
+  const fnIncluded = FUNCTIONS.filter(function (fn) { return draft.functions[fn.slug]; });
+  const examineeFact = included.length + " of " + EMPLOYEES.length +
+    " employees · " + (fnIncluded.length ? fnIncluded.map(function (fn) { return fn.name + " (" + functionEmployees(fn.slug).length + ")"; }).join(", ") : "no whole Function") +
+    (addedPeople.length ? " · " + addedPeople.length + " added by name" : "") +
+    (removedPeople.length ? " · " + removedPeople.length + " removed" : "");
+  const gateRows = ready
+    ? '<li><span class="status status-ready">Ready</span><span class="why">Every Question is ready, scoring totals 100%, the time limit is set and ' + included.length + ' Examinees are included.</span></li>'
+    : blockers.map(function (blocker) {
+        return '<li><b>' + esc(blocker.label) + '</b><span class="why">' + esc(blocker.why) + '</span>' + sectionLink(blocker.section, blocker.action) + '</li>';
+      }).join("");
+  return '<p class="kit-note"><span class="kit-note-label">Proposal note</span><span><b>Point 7, calmer Publish.</b> The gate and the publish action are kept; the per-row state column, the duplicated callout and the long note are gone. Every setting still appears once, read-only, in the snapshot facts below.</span></p>' +
+    '<div class="ab-pub">' +
+      '<section class="ab-pub-gate' + (ready ? ' is-ready' : '') + '" aria-label="Publish readiness">' +
+        '<div class="ab-pub-gate-main">' +
+          (ready ? '<span class="status status-ready">Ready to publish</span>' : '<span class="status status-blocked">Not ready to publish</span>') +
+          '<h3 class="ab-pub-gate-title">' + (ready ? 'This Assessment is ready to publish' : (blockers.length === 1 ? 'One item to resolve before publishing' : blockers.length + ' items to resolve before publishing')) + '</h3>' +
+          (ready
+            ? '<p class="ab-pub-gate-copy">Publishing takes the Examinee snapshot and locks the Builder for the settings below.</p>'
+            : '<p class="ab-pub-gate-copy">The publish action stays unavailable until every item below is clear.</p>') +
+          '<ul class="ab-pub-gate-list">' + gateRows + '</ul>' +
+        '</div>' +
+        '<div class="ab-pub-gate-actions">' +
+          '<button class="btn btn-primary" type="button" data-publish' + (ready ? '' : ' disabled title="Resolve the items above before publishing"') + '>Publish assessment</button>' +
+          '<button class="btn btn-secondary" type="button" data-save>Save draft</button>' +
+        '</div>' +
+      '</section>' +
+      '<p class="ab-pub-status-line" id="ab-publish-hint" role="status" aria-live="polite"></p>' +
+      '<section class="ab-pub-facts" aria-label="What publishing freezes">' +
+        '<h3 class="ab-pub-facts-title">What publishing freezes</h3>' +
+        '<p class="ab-pub-facts-sub">One read-only snapshot; change any of it afterwards by publishing a new Draft.</p>' +
+        '<dl class="ab-facts">' +
+          '<div class="ab-fact"><dt>Details</dt><dd>' + esc(draft.name) + '</dd></div>' +
+          '<div class="ab-fact"><dt>Questions</dt><dd>' + draft.questions.length + ' Questions, in this order</dd></div>' +
+          '<div class="ab-fact"><dt>Scoring</dt><dd>' + esc(weightSummaryShort()) + '</dd></div>' +
+          '<div class="ab-fact"><dt>Examinees</dt><dd>' + esc(examineeFact) + '</dd></div>' +
+          '<div class="ab-fact"><dt>Session time limit</dt><dd>' + (Number(draft.timeLimitMinutes) > 0 ? esc(draft.timeLimitMinutes) + ' minutes' : 'Not set') + '</dd></div>' +
+          '<div class="ab-fact"><dt>Attempt policy</dt><dd>' + esc(draft.maxAttempts) + ' attempts per Question · ' + esc(draft.aggregation) + '</dd></div>' +
+        '</dl>' +
+      '</section>' +
+      '<p class="ab-pub-note">Publishing creates the Examinee snapshot and locks the Question order, the scoring weights, the Examinee list, the session time limit and the Attempt policy. Nothing about the report is configured here: the examinee sees the one shared report.</p>' +
+    '</div>';
+}
+
+/* ------------------------------------------------------------- details */
+function detailsBody() {
+  return '<div class="ab-form">' +
+    '<div class="field"><label class="label" for="ab-name">Name</label>' +
+      '<input class="input" id="ab-name" data-draft="name" value="' + esc(draft.name) + '" /></div>' +
+    '<div class="field"><label class="label" for="ab-description">Description (Optional)</label>' +
+      '<textarea class="textarea" id="ab-description" data-draft="description" style="min-height:76px">' + esc(draft.description) + '</textarea></div>' +
+  '</div>' +
+  '<div class="ab-file-block">' +
+    '<div><h3>Assessment file</h3><p>The file carries the Assessment content and its configuration. Delivery data stays with the Assessment.</p></div>' +
+    '<div class="ab-file-actions"><button class="btn btn-secondary" type="button">Import assessment</button><button class="btn btn-secondary" type="button">Export assessment</button></div>' +
+  '</div>';
+}
+
+/* ------------------------------------------------------------ questions */
+function questionRow(question, index) {
+  const ready = questionIsReady(question);
+  return '<div class="ab-question" data-reorder-item data-item-label="' + esc(question.title) + '">' +
+    '<button type="button" class="ab-grip" data-reorder-grip aria-label="Drag to reorder ' + esc(question.title) + '" title="Drag to reorder — or focus this grip and press Alt / Ctrl / Cmd + ↑ ↓" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Control+ArrowUp Control+ArrowDown Meta+ArrowUp Meta+ArrowDown">' + icon("grip") + '</button>' +
+    '<span class="ab-q-index">' + (index + 1) + '</span>' +
+    '<div><div class="ab-q-title">' + esc(question.title) + '</div><div class="ab-q-sub">' + esc(question.type) + ' · ' + esc(question.fn) +
+      (ready ? '' : ' · <span class="not-ready">' + esc(question.reason || "Not ready") + '</span>') + '</div></div>' +
+    '<span class="ab-q-state">' + (ready ? "Ready" : '<span class="not-ready">Not ready</span>') + '</span>' +
+  '</div>';
+}
+function questionBankUsedKeys() {
+  return draft.questions.map(function (question) { return question.key; });
+}
+function pickerRow(question) {
+  const used = questionBankUsedKeys().indexOf(question.key) !== -1;
+  const selected = pickerState.selected.has(question.key);
+  const label = '<span><span class="ab-picker-q-title">' + esc(question.title) + '</span>' +
+    '<span class="ab-picker-q-sub">' + esc(question.type) + ' · ' + esc(question.fn) + ' · ' + (question.ready ? "Ready" : "Not ready") + '</span></span>' +
+    '<span class="ab-picker-q-state' + (question.ready ? '' : ' is-notready') + '">' + (used ? "In this Assessment" : (question.ready ? "Ready" : "Not ready")) + '</span>';
+  if (used) {
+    return '<div class="ab-picker-q is-added" data-picker-row data-search="' + esc((question.title + " " + question.type + " " + question.fn).toLowerCase()) + '">' +
+      '<span aria-hidden="true"></span>' + label + '</div>';
+  }
+  return '<label class="ab-picker-q" data-picker-row data-search="' + esc((question.title + " " + question.type + " " + question.fn).toLowerCase()) + '">' +
+    '<input type="checkbox" data-picker-q="' + esc(question.key) + '"' + (selected ? ' checked' : '') + ' aria-label="' + esc(question.title) + '" />' + label + '</label>';
+}
+function pickerTypeCounts() {
+  const counts = { all: QUESTION_BANK.length, "Multiple choice": 0, "Single prompt": 0, Conversation: 0 };
+  QUESTION_BANK.forEach(function (question) { counts[question.type] += 1; });
+  return counts;
+}
+function pickerVisibleRows(rows) {
+  const query = pickerState.search.trim().toLowerCase();
+  const type = pickerState.type;
+  let shown = 0;
+  rows.forEach(function (row) {
+    const matchQuery = !query || row.getAttribute("data-search").indexOf(query) >= 0;
+    const matchType = type === "all" || row.getAttribute("data-search").indexOf(type.toLowerCase()) >= 0;
+    const match = matchQuery && matchType;
+    row.hidden = !match;
+    if (match) shown += 1;
+  });
+  const count = document.querySelector("[data-picker-count]");
+  if (count) count.textContent = "Showing " + shown + " of " + QUESTION_BANK.length + " questions";
+  const empty = document.querySelector("[data-picker-empty]");
+  const list = document.querySelector("[data-picker-list]");
+  if (empty) empty.hidden = shown !== 0;
+  if (list) list.hidden = shown === 0;
+  return shown;
+}
+function questionsBody() {
+  const rows = draft.questions.map(questionRow).join("");
+  const types = pickerTypeCounts();
+  const pickerButtons = [
+    { value: "all", label: "All types" },
+    { value: "Multiple choice", label: "Multiple choice" },
+    { value: "Single prompt", label: "Single prompt" },
+    { value: "Conversation", label: "Conversation" }
+  ].map(function (option) {
+    return '<button type="button" class="ab-picker-type" data-picker-type="' + esc(option.value) + '" aria-pressed="' + (pickerState.type === option.value ? "true" : "false") + '">' +
+      esc(option.label) + ' <span>' + (types[option.value] || 0) + '</span></button>';
+  }).join("");
+  return '<p class="kit-note"><span class="kit-note-label">Carried forward</span><span><b>Grip-only drag + FLIP reorder, motion B, keyboard path and reduced motion</b> are unchanged from T-20261214-001. <b>Add question</b> now opens a right-hand scrolling panel with the question bank, question-type filters and keyword search.</span></p>' +
+    '<div class="ab-questions" data-questions>' + (rows || '<p class="ab-questions-empty">No Questions yet. Use Add question to open the question bank.</p>') + '</div>' +
+    '<p class="ab-note">Drag from the grip to reorder, or focus a grip and press Alt / Ctrl / Cmd + ↑ ↓. Only Ready Questions can be published — a Question is Ready when its configuration has a settled execution certificate.</p>' +
+    '<div class="ab-picker-scrim" data-picker-scrim aria-hidden="true"></div>' +
+    '<aside class="ab-picker" id="ab-picker" data-picker-drawer aria-hidden="true" aria-label="Add questions">' +
+      '<header class="ab-picker-head">' +
+        '<div><h2 class="ab-picker-title">Add questions</h2><p class="ab-picker-sub">Search the question bank, filter by question type, then add to this Assessment.</p></div>' +
+        '<button class="ab-picker-close" type="button" data-picker-close aria-label="Close the Add questions panel">' + icon("close") + '</button>' +
+      '</header>' +
+      '<div class="ab-picker-tools">' +
+        '<label class="sr-only" for="ab-picker-search">Search questions</label>' +
+        '<input class="input" id="ab-picker-search" data-picker-search type="search" placeholder="Search questions by title or keyword" value="' + esc(pickerState.search) + '" />' +
+        '<div class="ab-picker-types" role="group" aria-label="Question type">' + pickerButtons + '</div>' +
+      '</div>' +
+      '<p class="ab-picker-count" data-picker-count role="status">Showing ' + QUESTION_BANK.length + ' of ' + QUESTION_BANK.length + ' questions</p>' +
+      '<div class="ab-picker-list" data-picker-list>' + QUESTION_BANK.map(pickerRow).join("") + '</div>' +
+      '<div class="ab-picker-empty" data-picker-empty hidden><p>No questions match “<span data-picker-term></span>”.</p><button class="btn-link" type="button" data-picker-clear>Clear search and filters</button></div>' +
+      '<footer class="ab-picker-foot">' +
+        '<span class="count" data-picker-selected>0 questions selected</span>' +
+        '<button class="btn btn-secondary" type="button" data-picker-cancel>Cancel</button>' +
+        '<button class="btn btn-primary" type="button" data-picker-add disabled>Add questions</button>' +
+      '</footer>' +
+    '</aside>';
+}
+
+/* ------------------------------------------------------------ examinees */
+function employeeIncluded(employee) {
+  if (draft.added.has(employee.id)) return true;
+  if (draft.removed.has(employee.id)) return false;
+  return !!draft.functions[employee.fnSlug];
+}
+function employeeStateLabel(employee) {
+  if (draft.added.has(employee.id)) return { label: "Added by name", cls: "is-added" };
+  if (draft.removed.has(employee.id)) return { label: "Removed", cls: "is-removed" };
+  if (draft.functions[employee.fnSlug]) return { label: "Included", cls: "is-included" };
+  return { label: "Not included", cls: "" };
+}
+function functionSelectionLabel(slug) {
+  const employees = functionEmployees(slug);
+  const count = employees.filter(employeeIncluded).length;
+  return count + " of " + employees.length + " included";
+}
+function departmentSelectionLabel(slug) {
+  const employees = departmentEmployees(slug);
+  const count = employees.filter(employeeIncluded).length;
+  return count + " of " + employees.length + " included";
+}
+function examineeGroupsMarkup() {
+  return FUNCTIONS.map(function (fn) {
+    const fnEmployees = functionEmployees(fn.slug);
+    const includedHere = fnEmployees.filter(employeeIncluded).length;
+    const fnIncluded = !!draft.functions[fn.slug];
+    const departments = DEPARTMENTS.filter(function (department) { return department.functionSlug === fn.slug; });
+    const departmentMarkup = departments.map(function (department) {
+      const deptEmployees = departmentEmployees(department.slug);
+      const allDept = deptEmployees.every(employeeIncluded);
+      return '<div class="ab-pick-dept" data-x-dept-group="' + department.slug + '">' +
+        '<span class="ab-pick-dept-label">' + esc(department.name) + ' <span class="ab-pick-dept-sub">' + department.employeeCount + ' employees</span></span>' +
+        '<span class="ab-pick-dept-sub" data-x-dept-count="' + department.slug + '">' + departmentSelectionLabel(department.slug) + '</span>' +
+        '<button type="button" class="btn-link bulk" data-x-dept-toggle="' + department.slug + '" data-x-dept-select="' + (allDept ? "off" : "on") + '">' +
+          (allDept ? "Remove all " + department.employeeCount : "Select all " + department.employeeCount) + '</button>' +
+      '</div>' +
+      deptEmployees.map(function (employee) {
+        const status = employeeStateLabel(employee);
+        return '<label class="ab-pick-row" data-x-row data-emp="' + employee.id + '" data-fn="' + employee.fnSlug + '" data-dept="' + employee.deptSlug + '" data-search="' + esc((employee.name + " " + employee.title + " " + employee.email + " " + employee.fnName + " " + employee.deptName).toLowerCase()) + '">' +
+          '<input type="checkbox" data-x-emp="' + employee.id + '"' + (employeeIncluded(employee) ? ' checked' : '') + ' aria-label="' + esc(employee.name + ", " + employee.deptName) + '" />' +
+          '<span><span class="ab-pick-name">' + esc(employee.name) + '</span><span class="ab-pick-sub">' + esc(employee.title) + ' · ' + esc(employee.email) + '</span></span>' +
+          '<span class="ab-pick-meta">' + esc(employee.fnName) + '</span>' +
+          '<span class="ab-pick-meta">' + esc(employee.deptName) + '</span>' +
+          '<span class="ab-pick-state ' + status.cls + '" data-x-state="' + employee.id + '">' + status.label + '</span>' +
+        '</label>';
+      }).join("");
+    }).join("");
+    return '<div class="ab-pick-fn-group" data-x-fn-group="' + fn.slug + '">' +
+      '<div class="ab-pick-fn">' +
+        '<label class="ab-pick-fn-label"><input type="checkbox" data-x-fn="' + fn.slug + '"' + (fnIncluded ? ' checked' : '') + ' /> ' + esc(fn.name) + ' <span class="ab-pick-fn-count" data-x-fn-count="' + fn.slug + '">' + includedHere + ' of ' + fnEmployees.length + ' included</span></label>' +
+        '<span class="ab-pick-fn-state">' + (fnIncluded ? "Whole Function included" : "Select the Function to include everyone") + '</span>' +
+      '</div>' +
+      departmentMarkup +
+    '</div>';
+  }).join("");
+}
+function examineeSummaryMarkup() {
+  const included = includedEmployees();
+  const addedPeople = EMPLOYEES.filter(function (employee) { return draft.added.has(employee.id); });
+  const removedPeople = EMPLOYEES.filter(function (employee) { return draft.removed.has(employee.id); });
+  const fnIncluded = FUNCTIONS.filter(function (fn) { return draft.functions[fn.slug]; });
+  return '<div class="ab-sum-head">' +
+      '<span class="ab-sum-kicker">Selected for this Assessment</span>' +
+      '<span class="ab-sum-total">' + included.length + ' <small>of ' + EMPLOYEES.length + ' employees</small></span>' +
+    '</div>' +
+    '<dl class="ab-sum-rows">' +
+      '<div class="ab-sum-row"><dt>Functions</dt><dd>' + (fnIncluded.length ? fnIncluded.map(function (fn) { return esc(fn.name); }).join(", ") : "None") + '</dd></div>' +
+      '<div class="ab-sum-row"><dt>Added by name</dt><dd>' + addedPeople.length + '</dd></div>' +
+      '<div class="ab-sum-row"><dt>Removed</dt><dd>' + removedPeople.length + '</dd></div>' +
+    '</dl>' +
+    ((addedPeople.length || removedPeople.length)
+      ? '<ul class="ab-sum-people">' +
+          addedPeople.slice(0, 3).map(function (employee) { return '<li class="is-added">' + esc(employee.name) + ' <span>added</span></li>'; }).join("") +
+          removedPeople.slice(0, 3).map(function (employee) { return '<li class="is-removed">' + esc(employee.name) + ' <span>removed</span></li>'; }).join("") +
+          ((addedPeople.length + removedPeople.length) > 6 ? '<li><span>and ' + ((addedPeople.length + removedPeople.length) - 6) + ' more</span></li>' : "") +
+        '</ul>'
+      : "") +
+    '<p class="ab-sum-note">Snapshotted when the Assessment is published. Changes after publishing need a new Draft.</p>' +
+    '<button type="button" class="btn-link ab-sum-import">Import examinees</button>';
+}
+function examineeFunctionOptions() {
+  return '<option value="all">All functions</option>' + FUNCTIONS.map(function (fn) {
+    return '<option value="' + fn.slug + '"' + (draft.examineeFunction === fn.slug ? " selected" : "") + '>' + esc(fn.name) + '</option>';
+  }).join("");
+}
+function examineeDepartmentOptions() {
+  return '<option value="all">All departments</option>' + DEPARTMENTS.map(function (department) {
+    return '<option value="' + department.slug + '"' + (draft.examineeDepartment === department.slug ? " selected" : "") + '>' + esc(department.name) + '</option>';
+  }).join("");
+}
+function examineesBody() {
+  const included = includedCount();
+  return '<p class="ab-pick-intro">Include a whole Function in one move, select or clear any Department, then add or remove individuals on top. The selection is a snapshot — publishing freezes exactly who is included.</p>' +
+    '<div class="ab-picker-tools">' +
+      '<div class="field ab-pick-search"><label class="label" for="ab-x-search">Search employees</label>' +
+        '<input class="input" id="ab-x-search" data-x-search type="search" placeholder="Name, email or job title" value="' + esc(draft.examineeSearch) + '" autocomplete="off" /></div>' +
+      '<div class="field"><label class="label" for="ab-x-function">Function</label>' +
+        '<select class="select" id="ab-x-function" data-x-function>' + examineeFunctionOptions() + '</select></div>' +
+      '<div class="field"><label class="label" for="ab-x-department">Department</label>' +
+        '<select class="select" id="ab-x-department" data-x-department>' + examineeDepartmentOptions() + '</select></div>' +
+    '</div>' +
+    '<p class="ab-pick-count" data-x-count role="status">Showing ' + EMPLOYEES.length + ' of ' + EMPLOYEES.length + ' employees · ' + included + ' included of ' + EMPLOYEES.length + '</p>' +
+    '<div class="ab-pick-layout">' +
+      '<div class="ab-pick-list" data-x-list>' +
+        '<div class="ab-pick-head" aria-hidden="true"><span></span><span>Employee</span><span>Function</span><span>Department</span><span style="text-align:right">State</span></div>' +
+        '<div data-x-groups>' + examineeGroupsMarkup() + '</div>' +
+      '</div>' +
+      '<aside class="ab-pick-summary" data-x-summary aria-label="Selection summary">' + examineeSummaryMarkup() + '</aside>' +
+    '</div>' +
+    '<div class="ab-pick-empty" data-x-empty hidden><p>No employees match “<span data-x-term></span>”.</p><button class="btn-link" type="button" data-x-clear-search>Clear search and filters</button></div>' +
+    '<p class="kit-note" style="margin-top:20px"><span class="kit-note-label">Two variants</span><span><b>A · staged list + selection rail</b> (recommended) keeps the directory scrollable beside a running count of who will be included. <b>B · directory table</b> adds Function and Department columns and folds the selection into a sticky bar.</span></p>';
+}
+
+/* -------------------------------------------------------------- scoring */
+function weightCards() {
+  return WEIGHT_ROWS.map(function (row) {
+    const value = Number(draft.weights[row.key]) || 0;
+    return '<div class="dimension-card">' +
+      '<div class="dimension-card-head"><h3 class="row-title">' + esc(row.label) + '</h3>' +
+        '<label class="dimension-weight"><input type="number" min="0" max="100" step="1" data-weight="' + row.key + '" aria-label="' + esc(row.label) + ' weight" value="' + value + '" /><span>%</span></label></div>' +
+      '<p>' + esc(row.desc) + '</p>' +
+    '</div>';
+  }).join("");
+}
+function weightRuler() {
+  let running = 0;
+  const boundaries = WEIGHT_ROWS.slice(0, -1).map(function (row) {
+    running += Number(draft.weights[row.key]) || 0;
+    return '<span class="weight-grip" style="left:' + running + '%" aria-hidden="true"></span>';
+  }).join("");
+  const segments = WEIGHT_ROWS.map(function (row) {
+    const value = Number(draft.weights[row.key]) || 0;
+    return '<div class="weight-segment" data-weight-segment="' + row.key + '" style="width:' + value + '%;background-color:' + row.color + ';color:' + row.text + '">' + (value >= 10 ? value + "%" : "") + '</div>';
+  }).join("");
+  const ticks = [0, 25, 50, 75, 100].map(function (tick) {
+    return '<span class="weight-tick' + (tick === 0 || tick === 100 ? " is-major" : "") + '" style="left:' + tick + '%"><span class="weight-tick-label">' + tick + '</span></span>';
+  }).join("");
+  return '<div class="weight-ruler" data-weight-ruler><div class="weight-ruler-bar">' + segments + '</div>' + boundaries +
+    '<div class="weight-ticks" aria-hidden="true">' + ticks + '</div></div>';
+}
+function weightSummary() {
+  const weighted = weightedQuestions().length;
+  const mcq = draft.questions.length - weighted;
+  if (weighted === 0) return "Every Question in this Assessment is Multiple choice, so there is nothing to weight.";
+  return "Applies to " + weighted + " weighted Question" + (weighted === 1 ? "" : "s") +
+    " — every Single prompt and Conversation Question in this Assessment." +
+    (mcq ? " " + mcq + " Multiple choice Question" + (mcq === 1 ? " is" : "s are") + " scored by its answer key and " + (mcq === 1 ? "takes" : "take") + " no weight." : "");
+}
+function scoringBody() {
+  const total = weightTotal();
+  const status = total === 100
+    ? "Total 100% — every weighted Question is scored with this split."
+    : "Total " + total + "% — the split must total 100% before the Assessment can be published.";
+  return '<section class="plate">' +
+    '<div class="plate-head"><div><h2 class="section-title">Scoring dimensions</h2>' +
+      '<p class="section-sub">Each dimension is scored out of 100, then weighted into the final score of every weighted Question</p></div></div>' +
+    '<div class="plate-body">' +
+      '<div class="dimension-cards">' + weightCards() + '</div>' +
+      weightRuler() +
+      '<p class="hint" data-weight-status role="status">' + status + '</p>' +
+    '</div>' +
+  '</section>' +
+  '<p class="ab-note" data-weight-summary>' + esc(weightSummary()) + '</p>' +
+  '<p class="kit-note"><span class="kit-note-label">Unchanged</span><span>The assessment-wide split from T-R1-242 is kept. There is no report-granularity control on this screen: one shared report is the decision.</span></p>';
+}
+
+/* --------------------------------------------------------------- policy */
+function policyBody() {
+  const limits = draft.questions.map(function (question) {
+    return '<div class="ab-qlimit"><span>' + esc(question.title) + '</span><b>' + question.limit + ' min</b></div>';
+  }).join("");
+  return '<div class="ab-policy">' +
+    '<div class="ab-policy-block">' +
+      '<h3>Session time limit</h3>' +
+      '<p class="helper">The longest a Session may run. A Question keeps its own limit inside it — the Assessment limit is the ceiling for the whole Session.</p>' +
+      '<div class="ab-number"><label class="sr-only" for="ab-time-limit">Session time limit in minutes</label>' +
+        '<input class="input" id="ab-time-limit" data-draft="timeLimitMinutes" type="number" min="1" max="240" step="1" inputmode="numeric" value="' + esc(draft.timeLimitMinutes) + '" />' +
+        '<span>minutes</span></div>' +
+      '<p class="helper" data-time-hint role="status"></p>' +
+    '</div>' +
+    '<div class="ab-policy-block">' +
+      '<h3>Attempts</h3>' +
+      '<div class="ab-policy-row">' +
+        '<div class="field"><label class="label" for="ab-attempts">Maximum attempts per Question</label>' +
+          '<input class="input" id="ab-attempts" inputmode="numeric" data-draft="maxAttempts" value="' + esc(draft.maxAttempts) + '" />' +
+          '<p class="helper">The most finished Attempts one Examinee may record at each Question.</p></div>' +
+        '<div class="field"><label class="label" for="ab-aggregation">Final score resolves to</label>' +
+          '<select class="select" id="ab-aggregation" data-draft="aggregation">' +
+            ["Highest score", "First attempt", "Latest attempt", "Average score"].map(function (option) {
+              return '<option' + (option === draft.aggregation ? " selected" : "") + '>' + option + '</option>';
+            }).join("") +
+          '</select>' +
+          '<p class="helper">The Attempt that counts as each Question’s Final Score.</p></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="ab-policy-block">' +
+      '<h3>Question limits in this Assessment</h3>' +
+      '<p class="helper">Read-only here — each limit is set in the Question’s own configuration. The Assessment limit caps the Session; the Question limit caps the Question.</p>' +
+      '<div class="ab-qlimits">' + (limits || '<p class="ab-qlimit">No Questions yet.</p>') + '</div>' +
+    '</div>' +
+  '</div>' +
+  '<p class="kit-note"><span class="kit-note-label">Backend-shaped gap</span><span><b>Assessment time limit is not stored today.</b> The product stores a per-Question <span style="font-family:var(--mono);font-size:11.5px">timeLimitSeconds</span> only. This field is shown as the Assessment ceiling; where it is stored, whether the published snapshot freezes it, and how it takes precedence over a Question limit are a <span style="font-family:var(--mono);font-size:11.5px">docs/specs/</span> decision for the issuer.</span></p>' +
+  '<p class="ab-note">One policy applies to every Question. It is snapshotted onto every Attempt when the Assessment is published.</p>';
+}
+
+function builderBody() {
+  if (state.section === "details") return detailsBody();
+  if (state.section === "questions") return questionsBody();
+  if (state.section === "scoring") return scoringBody();
+  if (state.section === "examinees") return examineesBody();
+  if (state.section === "policy") return policyBody();
+  return publishBody();
+}
+
+/* ---------------------------------------------------------------- views */
+function pageFoot() {
+  const items = itemsOf();
+  const index = items.findIndex(function (item) { return item.id === state.section; });
+  const previous = items[index - 1];
+  const next = items[index + 1];
+  const previousLink = previous
+    ? '<a class="ab-foot-link" href="#' + previous.id + '" data-section="' + previous.id + '"><span class="dir">Previous</span><b>' + esc(previous.label) + '</b></a>'
+    : '<span></span>';
+  const nextLink = next
+    ? '<a class="ab-foot-link" href="#' + next.id + '" data-section="' + next.id + '"><span class="dir">Next</span><b>' + esc(next.label) + '</b></a>'
+    : '<span></span>';
+  return '<nav class="ab-foot" aria-label="Section navigation">' + previousLink + nextLink + '</nav>';
+}
+function pageView() {
+  return '<div class="capture-root app ab-app" id="capture-root">' +
+    appHeader() +
+    builderBar() +
+    '<div class="ab-shell">' +
+      builderPanel() +
+      '<main class="ab-main"><div class="ab-page">' + pageHead() +
+        '<div class="ab-page-body" id="ab-page-body">' + builderBody() + '</div>' + pageFoot() +
+      '</div></main>' +
+    '</div>' +
+  '</div>';
+}
+
+/* ----------------------------------------------------------------- shell */
+function syncUrl() {
+  try {
+    const query = new URLSearchParams(location.search);
+    query.set("section", state.section);
+    history.replaceState(null, "", location.pathname + "?" + query.toString() + "#" + state.section);
+  } catch (error) { /* file:// or a blocked history API — the page still works */ }
+}
+function measureBar() {
+  const bar = document.getElementById("ab-bar");
+  const reviewBar = document.querySelector(".kit-rb");
+  const top = reviewBar && !reviewBar.classList.contains("kit-chrome-off") ? reviewBar.getBoundingClientRect().height : 0;
+  document.documentElement.style.setProperty("--ab-bar-top", top + "px");
+  document.documentElement.style.setProperty("--ab-bar-h", (bar ? bar.offsetHeight : 64) + "px");
+  document.documentElement.style.setProperty("--picker-top", top + "px");
+}
+function revealActiveSection() {
+  const scroller = document.querySelector(".abp-body");
+  if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 1) return;
+  const active = scroller.querySelector('[aria-current="page"]');
+  if (!active) return;
+  scroller.scrollLeft = Math.max(0, active.offsetLeft - (scroller.clientWidth - active.offsetWidth) / 2);
+}
+function applyChrome() {
+  if (typeof window.__applyChrome === "function") window.__applyChrome();
+}
+function focusTitle() {
+  const title = document.getElementById("ab-page-title");
+  if (title && typeof title.focus === "function") title.focus({ preventScroll: true });
+}
+function saveHint(message) {
+  const hint = document.getElementById("ab-save-hint");
+  if (!hint) return;
+  hint.textContent = message || "Saved just now";
+  hint.classList.add("is-saved");
+  window.setTimeout(function () {
+    if (!document.body.contains(hint)) return;
+    hint.textContent = "";
+    hint.classList.remove("is-saved");
+  }, 3200);
+}
+function publishHint(message) {
+  const hint = document.getElementById("ab-publish-hint");
+  if (!hint) return;
+  hint.textContent = message;
+}
+
+/* ------------------------------------------------------- examinee wiring */
+function matchesExamineeFilters(row) {
+  const query = draft.examineeSearch.trim().toLowerCase();
+  if (query && row.getAttribute("data-search").indexOf(query) < 0) return false;
+  if (draft.examineeFunction !== "all" && row.getAttribute("data-fn") !== draft.examineeFunction) return false;
+  if (draft.examineeDepartment !== "all" && row.getAttribute("data-dept") !== draft.examineeDepartment) return false;
+  return true;
+}
+function applyExamineeFilter() {
+  const rows = Array.prototype.slice.call(document.querySelectorAll("[data-x-row]"));
+  let shown = 0;
+  rows.forEach(function (row) {
+    const match = matchesExamineeFilters(row);
+    row.hidden = !match;
+    if (match) shown += 1;
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-x-dept-group]"), function (group) {
+    const any = !!group.querySelector("[data-x-row]:not([hidden])");
+    group.hidden = !any;
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-x-fn-group]"), function (group) {
+    const any = !!group.querySelector("[data-x-row]:not([hidden])");
+    group.hidden = !any;
+  });
+  const count = document.querySelector("[data-x-count]");
+  if (count) count.textContent = "Showing " + shown + " of " + EMPLOYEES.length + " employees · " + includedCount() + " included of " + EMPLOYEES.length;
+  const empty = document.querySelector("[data-x-empty]");
+  if (empty) {
+    empty.hidden = shown !== 0;
+    const term = empty.querySelector("[data-x-term]");
+    if (term) term.textContent = draft.examineeSearch.trim() || "the current filters";
+  }
+}
+function refreshExamineeCounts() {
+  Array.prototype.forEach.call(document.querySelectorAll("[data-x-fn-count]"), function (node) {
+    node.textContent = functionSelectionLabel(node.getAttribute("data-x-fn-count"));
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-x-fn]"), function (input) {
+    const slug = input.getAttribute("data-x-fn");
+    input.checked = !!draft.functions[slug];
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-x-dept-count]"), function (node) {
+    node.textContent = departmentSelectionLabel(node.getAttribute("data-x-dept-count"));
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-x-dept-toggle]"), function (button) {
+    const slug = button.getAttribute("data-x-dept-toggle");
+    const department = departmentBySlug(slug);
+    if (!department) return;
+    const all = departmentEmployees(slug).every(employeeIncluded);
+    button.setAttribute("data-x-dept-select", all ? "off" : "on");
+    button.textContent = (all ? "Remove all " : "Select all ") + department.employeeCount;
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-x-row]"), function (row) {
+    const id = row.getAttribute("data-emp");
+    const employee = EMPLOYEE_BY_ID[id];
+    if (!employee) return;
+    const input = row.querySelector("[data-x-emp]");
+    if (input) input.checked = employeeIncluded(employee);
+    const stateNode = row.querySelector("[data-x-state]");
+    const status = employeeStateLabel(employee);
+    if (stateNode) {
+      stateNode.textContent = status.label;
+      stateNode.className = "ab-pick-state " + status.cls;
+    }
+  });
+  const summary = document.querySelector("[data-x-summary]");
+  if (summary) summary.innerHTML = examineeSummaryMarkup();
+  const count = document.querySelector("[data-x-count]");
+  if (count) count.textContent = "Showing " + document.querySelectorAll("[data-x-row]:not([hidden])").length + " of " + EMPLOYEES.length + " employees · " + includedCount() + " included of " + EMPLOYEES.length;
+}
+function setFunctionSelection(slug, on) {
+  draft.functions[slug] = !!on;
+  functionEmployees(slug).forEach(function (employee) {
+    if (on) {
+      draft.added.delete(employee.id);           // the whole Function now includes them
+    } else {
+      draft.removed.delete(employee.id);          // excluded by the Function already
+    }
+  });
+  refreshExamineeCounts();
+  applyExamineeFilter();
+}
+function toggleEmployee(id) {
+  const employee = EMPLOYEE_BY_ID[id];
+  if (!employee) return;
+  if (employeeIncluded(employee)) {
+    if (draft.added.has(id)) draft.added.delete(id);
+    else draft.removed.add(id);
+  } else {
+    if (draft.removed.has(id)) draft.removed.delete(id);
+    else draft.added.add(id);
+  }
+  refreshExamineeCounts();
+  applyExamineeFilter();
+  const input = document.querySelector('[data-x-emp="' + id + '"]');
+  if (input) input.focus({ preventScroll: true });
+}
+function setDepartmentSelection(slug, on) {
+  const fnSlug = (departmentBySlug(slug) || {}).functionSlug;
+  departmentEmployees(slug).forEach(function (employee) {
+    if (on) {
+      draft.removed.delete(employee.id);
+      if (!draft.functions[fnSlug]) draft.added.add(employee.id);
+    } else {
+      draft.added.delete(employee.id);
+      if (draft.functions[fnSlug]) draft.removed.add(employee.id);
+    }
+  });
+  refreshExamineeCounts();
+  applyExamineeFilter();
+}
+function clearAllExaminees() {
+  FUNCTIONS.forEach(function (fn) { draft.functions[fn.slug] = false; });
+  draft.added.clear();
+  draft.removed.clear();
+  refreshExamineeCounts();
+  applyExamineeFilter();
+  saveHint("Selection cleared");
+}
+function wireExaminees() {
+  const search = document.querySelector("[data-x-search]");
+  if (search) {
+    search.addEventListener("input", function () {
+      draft.examineeSearch = search.value;
+      applyExamineeFilter();
+    });
+  }
+  const fnFilter = document.querySelector("[data-x-function]");
+  if (fnFilter) fnFilter.addEventListener("change", function () {
+    draft.examineeFunction = fnFilter.value;
+    if (draft.examineeDepartment !== "all") {
+      const department = departmentBySlug(draft.examineeDepartment);
+      if (department && draft.examineeFunction !== "all" && department.functionSlug !== draft.examineeFunction) {
+        draft.examineeDepartment = "all";
+        const deptFilter = document.querySelector("[data-x-department]");
+        if (deptFilter) deptFilter.value = "all";
+      }
+    }
+    applyExamineeFilter();
+  });
+  const deptFilter = document.querySelector("[data-x-department]");
+  if (deptFilter) deptFilter.addEventListener("change", function () {
+    draft.examineeDepartment = deptFilter.value;
+    applyExamineeFilter();
+  });
+  const clearSearch = document.querySelector("[data-x-clear-search]");
+  if (clearSearch) clearSearch.addEventListener("click", function () {
+    draft.examineeSearch = "";
+    draft.examineeFunction = "all";
+    draft.examineeDepartment = "all";
+    const search = document.querySelector("[data-x-search]");
+    const fn = document.querySelector("[data-x-function]");
+    const dept = document.querySelector("[data-x-department]");
+    if (search) search.value = "";
+    if (fn) fn.value = "all";
+    if (dept) dept.value = "all";
+    applyExamineeFilter();
+    if (search) search.focus();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-x-fn]"), function (input) {
+    input.addEventListener("change", function () { setFunctionSelection(input.getAttribute("data-x-fn"), input.checked); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-x-emp]"), function (input) {
+    input.addEventListener("change", function () { toggleEmployee(input.getAttribute("data-x-emp")); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-x-dept-toggle]"), function (button) {
+    button.addEventListener("click", function () {
+      setDepartmentSelection(button.getAttribute("data-x-dept-toggle"), button.getAttribute("data-x-dept-select") === "on");
+    });
+  });
+  const clearSelection = document.querySelector("[data-x-clear-all]");
+  if (clearSelection) clearSelection.addEventListener("click", clearAllExaminees);
+  applyExamineeFilter();
+}
+
+/* --------------------------------------------------- add-question panel */
+function anyPickerSelected() { return pickerState.selected.size; }
+function updatePickerFooter() {
+  const selected = anyPickerSelected();
+  const button = document.querySelector("[data-picker-add]");
+  const label = document.querySelector("[data-picker-selected]");
+  if (button) {
+    button.disabled = selected === 0;
+    button.textContent = selected ? "Add " + selected + " question" + (selected === 1 ? "" : "s") : "Add questions";
+  }
+  if (label) label.textContent = selected + " question" + (selected === 1 ? "" : "s") + " selected";
+}
+function applyPickerFilter() {
+  const rows = Array.prototype.slice.call(document.querySelectorAll("[data-picker-row]"));
+  const query = pickerState.search.trim().toLowerCase();
+  const type = pickerState.type;
+  let shown = 0;
+  rows.forEach(function (row) {
+    const hay = row.getAttribute("data-search") || "";
+    const matchQuery = !query || hay.indexOf(query) >= 0;
+    const matchType = type === "all" || hay.indexOf(type.toLowerCase()) >= 0;
+    const match = matchQuery && matchType;
+    row.hidden = !match;
+    if (match) shown += 1;
+  });
+  const count = document.querySelector("[data-picker-count]");
+  if (count) count.textContent = "Showing " + shown + " of " + QUESTION_BANK.length + " questions";
+  const empty = document.querySelector("[data-picker-empty]");
+  const list = document.querySelector("[data-picker-list]");
+  if (empty) {
+    empty.hidden = shown !== 0;
+    const term = empty.querySelector("[data-picker-term]");
+    if (term) term.textContent = pickerState.search.trim() || "the current filters";
+  }
+  if (list) list.hidden = shown === 0;
+}
+function openPicker() {
+  pickerState.open = true;
+  document.body.classList.add("is-picker-open");
+  const drawer = document.getElementById("ab-picker");
+  if (drawer) drawer.setAttribute("aria-hidden", "false");
+  measureBar();
+  const search = document.querySelector("[data-picker-search]");
+  if (search) window.setTimeout(function () { search.focus({ preventScroll: true }); }, 30);
+}
+function closePicker(clear) {
+  pickerState.open = false;
+  document.body.classList.remove("is-picker-open");
+  const drawer = document.getElementById("ab-picker");
+  if (drawer) drawer.setAttribute("aria-hidden", "true");
+  if (clear !== false) {
+    pickerState.selected.clear();
+    updatePickerFooter();
+  }
+}
+function wirePicker() {
+  const addQuestion = document.querySelector("[data-add-question]");
+  if (addQuestion) addQuestion.addEventListener("click", openPicker);
+  const closes = document.querySelectorAll("[data-picker-close], [data-picker-cancel], [data-picker-scrim]");
+  Array.prototype.forEach.call(closes, function (node) {
+    node.addEventListener("click", function () { closePicker(true); if (addQuestion) addQuestion.focus(); });
+  });
+  const search = document.querySelector("[data-picker-search]");
+  if (search) search.addEventListener("input", function () {
+    pickerState.search = search.value;
+    applyPickerFilter();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-picker-type]"), function (button) {
+    button.addEventListener("click", function () {
+      pickerState.type = button.getAttribute("data-picker-type");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-picker-type]"), function (other) {
+        other.setAttribute("aria-pressed", String(other === button));
+      });
+      applyPickerFilter();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-picker-q]"), function (input) {
+    input.addEventListener("change", function () {
+      const key = input.getAttribute("data-picker-q");
+      if (input.checked) pickerState.selected.add(key); else pickerState.selected.delete(key);
+      updatePickerFooter();
+    });
+  });
+  const clear = document.querySelector("[data-picker-clear]");
+  if (clear) clear.addEventListener("click", function () {
+    pickerState.search = "";
+    pickerState.type = "all";
+    const search = document.querySelector("[data-picker-search]");
+    if (search) search.value = "";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-picker-type]"), function (button) {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-picker-type") === "all"));
+    });
+    applyPickerFilter();
+    if (search) search.focus();
+  });
+  const add = document.querySelector("[data-picker-add]");
+  if (add) add.addEventListener("click", function () {
+    const keys = Array.from(pickerState.selected);
+    const picks = keys.map(function (key) {
+      return QUESTION_BANK.filter(function (question) { return question.key === key; })[0];
+    }).filter(Boolean);
+    picks.forEach(function (pick) {
+      draft.questions.push({ key: pick.key, title: pick.title, type: pick.type, fn: pick.fn, ready: pick.ready, reason: pick.reason || "Not ready", limit: 10 });
+    });
+    closePicker(true);
+    render();
+    if (picks.length) saveHint(picks.length + " question" + (picks.length === 1 ? "" : "s") + " added");
+    focusTitle();
+  });
+  if (pickerState.open) {
+    document.body.classList.add("is-picker-open");
+    const drawer = document.getElementById("ab-picker");
+    if (drawer) drawer.setAttribute("aria-hidden", "false");
+  }
+  applyPickerFilter();
+  updatePickerFooter();
+}
+
+/* ------------------------------------------------------------ reorder */
+function syncQuestionOrder() {
+  const rows = Array.prototype.slice.call(document.querySelectorAll(".ab-questions .ab-question"));
+  const ordered = rows.map(function (row) {
+    const title = row.querySelector(".ab-q-title");
+    return draft.questions.filter(function (question) {
+      return question.title === (title ? title.textContent : "");
+    })[0];
+  }).filter(Boolean);
+  if (ordered.length === draft.questions.length) draft.questions = ordered;
+  rows.forEach(function (row, index) {
+    const counter = row.querySelector(".ab-q-index");
+    if (counter) counter.textContent = String(index + 1);
+  });
+}
+function syncWeightRuler() {
+  WEIGHT_ROWS.forEach(function (row) {
+    const value = Number(draft.weights[row.key]) || 0;
+    const segment = document.querySelector('[data-weight-segment="' + row.key + '"]');
+    if (segment) {
+      segment.style.width = value + "%";
+      segment.textContent = value >= 10 ? value + "%" : "";
+      segment.style.backgroundColor = row.color;
+      segment.style.color = row.text;
+    }
+  });
+  const status = document.querySelector("[data-weight-status]");
+  if (status) {
+    const total = weightTotal();
+    status.textContent = total === 100
+      ? "Total 100% — every weighted Question is scored with this split."
+      : "Total " + total + "% — the split must total 100% before the Assessment can be published.";
+  }
+  const summary = document.querySelector("[data-weight-summary]");
+  if (summary) summary.textContent = weightSummary();
+}
+
+/* ---------------------------------------------------------------- wire */
+function wire() {
+  const questionList = document.querySelector(".ab-questions");
+  if (questionList && window.Reorder) {
+    Reorder.attach(questionList, {
+      item: ".ab-question",
+      grip: ".ab-grip",
+      label: function (item) {
+        const title = item.querySelector(".ab-q-title");
+        return title ? title.textContent : "Question";
+      },
+      onReorder: syncQuestionOrder
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-section]"), function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      go(link.getAttribute("data-section"));
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-goto]"), function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      go(link.getAttribute("data-goto"));
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-draft]"), function (field) {
+    field.addEventListener("input", function () {
+      draft[field.getAttribute("data-draft")] = field.value;
+      if (field.getAttribute("data-draft") === "name") {
+        const panelTitle = document.getElementById("ab-panel-title");
+        if (panelTitle) panelTitle.textContent = field.value;
+        const barTitle = document.getElementById("ab-bar-title");
+        if (barTitle) barTitle.textContent = field.value;
+      }
+      if (field.getAttribute("data-draft") === "timeLimitMinutes") {
+        const hint = document.querySelector("[data-time-hint]");
+        if (hint) hint.textContent = Number(field.value) > 0
+          ? "Sessions cannot run longer than " + field.value + " minutes."
+          : "A time limit is required before publishing.";
+      }
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-save]"), function (button) {
+    button.addEventListener("click", function () { saveHint("Saved just now"); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-publish]"), function (button) {
+    if (button.disabled) return;
+    button.addEventListener("click", function () {
+      publishHint("Ready to publish — publishing confirmation is unchanged in the product; this proposal stops at the gate.");
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-weight]"), function (input) {
+    input.addEventListener("input", function () {
+      draft.weights[input.getAttribute("data-weight")] = Number(input.value) || 0;
+      syncWeightRuler();
+    });
+  });
+  const resetWeights = document.querySelector("[data-reset-weights]");
+  if (resetWeights) resetWeights.addEventListener("click", function () {
+    draft.weights = Object.assign({}, WEIGHT_DEFAULTS);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-weight]"), function (input) {
+      input.value = draft.weights[input.getAttribute("data-weight")];
+    });
+    syncWeightRuler();
+  });
+  if (state.section === "examinees") wireExaminees();
+  if (state.section === "questions") wirePicker();
+}
+
+function render() {
+  if (!itemsOf().some(function (item) { return item.id === state.section; })) state.section = "publish";
+  document.getElementById("root").innerHTML = pageView();
+  KIT.hydrate();
+  applyChrome();
+  measureBar();
+  wire();
+  revealActiveSection();
+}
+
+/* ---------------------------------------------------------------- start */
+function initialSection() {
+  const requested = decodeURIComponent(location.hash.replace(/^#/, "")) || params.get("section") || "";
+  if (itemsOf().some(function (item) { return item.id === requested; })) return requested;
+  return itemsOf()[0].id;
+}
+function syncReadinessFromBody() {
+  state.readiness = document.body.getAttribute("data-readiness") || params.get("readiness") || "blocked";
+}
+function wireReadiness() {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-kit-set^="readiness:"]'), function (button) {
+    button.addEventListener("click", function () {
+      state.readiness = String(button.getAttribute("data-kit-set")).split(":")[1] || "blocked";
+      render();
+      syncUrl();
+    });
+  });
+}
+if (window.KIT) KIT.init();
+syncReadinessFromBody();
+state.section = initialSection();
+wireReadiness();
+render();
+
+window.addEventListener("resize", function () { measureBar(); revealActiveSection(); });
+window.addEventListener("load", measureBar);
+window.setTimeout(measureBar, 60);
+window.addEventListener("hashchange", function () {
+  const id = decodeURIComponent(location.hash.replace(/^#/, ""));
+  if (id === state.section || !itemsOf().some(function (item) { return item.id === id; })) return;
+  go(id);
+});
+document.addEventListener("keydown", function (event) {
+  if (event.key !== "Escape") return;
+  if (pickerState.open) {
+    closePicker(true);
+    const addQuestion = document.querySelector("[data-add-question]");
+    if (addQuestion) addQuestion.focus();
+  }
+});
+</script>
+</body>
+</html>

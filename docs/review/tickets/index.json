@@ -151,20 +151,80 @@
         "admin-session-report-single",
         "admin-session-report-conversation"
       ],
-      "summary": "Per-Assessment examinee report in four switchable design options: Current (retained), A · Warm panels, B · Editorial, and a full-screen Dashboard mimic of the supplied reference layout. Content: overall score donut with peer average and percentile, learner label with the Novice–Expert scale, dimension breakdown with peer markers/weights by Assessment make-up (MCQ-only excludes Deliverable/Prompting/Token Efficiency; mixed shows all four), general AI-fluency strengths/gaps, recommended courses, Back to home / Return to Assessments only; the learner-label coaching-aid sentence is removed. States: completed, scoring, not finished, one unscorable Question counted as 0.",
+      "summary": "Per-Assessment examinee report in four switchable design options: Current (retained), A · Warm panels, B · Editorial, and a full-screen Dashboard that mirrors the supplied reference and fits the viewport without scrolling (uses the issuer-supplied hero PNG from the employee home view). Content: overall score donut with peer average and percentile, learner label with the Novice–Expert scale, dimension breakdown with peer markers/weights by Assessment make-up (MCQ-only excludes Deliverable/Prompting/Token Efficiency; mixed shows all four), general AI-fluency strengths/gaps, recommended courses, Back to home / Return to Assessments only. States: completed, scoring in progress and not finished (polished pending cards with question progress ring), one unscorable Question counted as 0.",
       "brief": "Design the report an Examinee sees when they finish an Assessment. Today the employee lands on the same Session report an admin reads: app chrome, page head, the Overview / Transcript / Scoring tabs and the full evidence tables — a compliance record, not a result the employee can act on. Design the employee-facing result surface for the three Question types (Multiple choice, Single prompt, Conversation) under a published Assessment, covering: the score and what it means (scale, level or band, comparison to own history or Function only where honest); the dimension breakdown the Question measures; the specific evidence behind the score (rubric field outcomes, transcript moments, material use); clearly worded strengths and gaps; the Attempt context (attempt N of M, aggregation rule, the other attempts); one clear next step (retry, next Question, or learning); and the way back to the employee home. Handle the finish states: scored, scoring, failed, and one attempt within a multi-attempt Assessment. Propose 2–3 coherent directions over the same data (for example A · Result-first, B · Evidence-led, C · Coaching-first) for the issuer to choose. Keep product copy truthful — never invent a score; UIUX only, and any analytics / percentile / coaching data model needed goes to a one-page docs/specs draft linked from notes. Source truth: docs/review/src/pages/admin-session-report-*.html and src/components/report/*. Out of scope: changing scoring, storage, or the admin report.",
       "createdAt": "2026-12-14T03:06:09.724Z",
-      "updatedAt": "2026-12-14T09:10:00.000Z",
+      "updatedAt": "2026-12-14T09:00:00.000Z",
       "confirmedAt": null,
       "implementedAt": null,
       "proposalScreens": {
-        "employee-assessment-result": "proposal/assessment-result.html?design=a",
+        "employee-assessment-result": "proposal/assessment-result.html?design=dashboard",
         "admin-session-report-mcq": "proposal/report.html?type=mcq",
         "admin-session-report-single": "proposal/report.html?type=single",
         "admin-session-report-conversation": "proposal/report.html?type=conversation"
       },
       "url": "ticket.html?id=T-20261214-002",
       "directory": "tickets/T-20261214-002"
+    },
+    {
+      "id": "T-20261214-003",
+      "title": "Assessment creation — Admin list, builder, examinees, Publish, reports and question picker",
+      "status": "consideration",
+      "target": "uiux",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "assessments",
+        "assessment-builder",
+        "employee-session-single"
+      ],
+      "summary": "",
+      "brief": "Refine the Assessment creation process for the Admin view, keeping the settled T-R1-242 builder structure and the T-20261214-001 reorder / left-Index coherence. Issuer comments (preserve intent; where a comment names a reference, read that ticket's proposal as the source of truth): (1) The Assessments tab should align with the style of the other admin tabs; it currently has slightly different styling — refer to the Question log tab as the reference. (2) Reordering: refer to T-20261214-001 for more coherence (grip-only drag + FLIP, keyboard fallback, reduced motion). (3) The Assessment builder's left-hand side: refer to T-20261214-001 for more coherence (the settled label-only Index panel). (4) Time limit should be a configurable field in the Assessment builder. (5) Remove the Report granularity tab/section: the decision is that there is only one report granularity shared with the examinee, so the tab is no longer needed; update any copy, summary or preview references to it. (6) The Select examinee UIUX is currently poor. Propose a smoother, more professional UIUX: a scrollable employee list (the admin may not know exact names), the ability to select all employees of a Function or Department at once, and add/remove individuals on top of that. (7) The Publish UI is too busy and amateur-looking; not all information needs to be on the tab. Revise the UIUX into a calmer, professional publish/readiness surface that keeps the gate and the publish action. (8) Add a Reports column to the Assessments list, storing/showing the reports of all attemptees. (9) For the Single prompt session, the examinee currently sees the progress of the scoring; this is not the desired outcome. Refer to the handling of the Conversation questions where the session view jumps directly to the report upon submission — the Single prompt session should do the same. (10) For the UIUX of adding new Questions: when the user clicks Add question, a right-hand side panel scrolls/slides into place showing a list of Questions, where the user can categorise/filter by Question type and search with keywords. Keep: the Assessments list search/filters/actions, the one-section-page builder, builder bar, Questions/Scoring/Examinees/Attempt policy sections (except the removed Report granularity), T-20261214-001 motion B and Index decisions, the real product copy and honest data. UIUX proposal only: backend-shaped consequences (assessment time limit storage, reports for all attemptees on the list, retiring report granularity from the published model) are recorded in notes as gaps/spec suggestions, not invented in the mock. Source truth: docs/review/src/pages/admin-assessments.html, admin-assessment-builder.html, employee-session-single.html, docs/review/tickets/T-R1-242/proposal/*, docs/review/tickets/T-20261214-001/proposal/*, and the production src/components/assessments, src/components/config, src/app/admin/assessments and src/components/examinee.",
+      "createdAt": "2026-12-14T09:41:25.704Z",
+      "updatedAt": "2026-12-14T09:41:25.704Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {},
+      "url": "ticket.html?id=T-20261214-003",
+      "directory": "tickets/T-20261214-003"
+    },
+    {
+      "id": "T-20261214-004",
+      "title": "Manage Accounts — hide the add-account workflow behind a button",
+      "status": "consideration",
+      "target": "uiux",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "admin-accounts"
+      ],
+      "summary": "",
+      "brief": "On Manage Accounts, the Add new account workflow (Employee access — Name, Email, Job title, Function, Department, Create account & invite) is currently always expanded above the Directory in the page UIUX. Hide it behind a button so the Directory leads the page, and design where the button lives and how the add-account workflow opens when clicked (propose switchable variants, for example a right-hand drawer, a modal, or an inline expandable panel, and recommend one). Keep the account fields, the create-account-and-invite action and its copy, the invite-link result state, the Directory, its search/filter and all existing account semantics. Align with the shipped app chrome and the style of the other admin tabs. Source truth: docs/review/src/pages/admin-accounts.html and the production src/app/admin/people/page.tsx plus the account-creation components; the review kit and docs/review/src are read-only.",
+      "createdAt": "2026-12-14T09:41:26.025Z",
+      "updatedAt": "2026-12-14T09:41:26.025Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {},
+      "url": "ticket.html?id=T-20261214-004",
+      "directory": "tickets/T-20261214-004"
+    },
+    {
+      "id": "T-20261214-005",
+      "title": "Dashboards — scale Employee home and Admin Organisation overview up to the agreed design size",
+      "status": "consideration",
+      "target": "uiux",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "employee-home",
+        "admin-dashboard"
+      ],
+      "summary": "",
+      "brief": "Raise the two shipped demo dashboards — Employee home (`employee-home`) and Admin Organisation overview (`admin-dashboard`) — to the element sizes of their agreed proposals (T-20261211-001 `proposal/employee-home-reference.html`, T-20261211-002 `proposal/admin-dashboard.html`). The issuer reports the shipped dashboards read smaller than the ticket version and leave a lot of unwanted whitespace.\n\nWhere the size gap comes from (measured at the same browser window):\n- The ticket view renders a proposal in a capped iframe (~1430 wide x 720-870 tall); the shipped pages are full-bleed to the whole window. At 1920x1080 the admin card is 895x379 in the ticket view but 1218x525 in the app (+36%/+39% area) while its heading only goes 25.67 -> 27px (+5%), because the dashboard type is capped (`clamp(23px, 2.95vh, 27px)` title, `clamp(14.5px, 1.72vh, 15.5px)` card title, 12.5px heat cells) while the 2x2 grid keeps stretching. The result: elements look about a quarter smaller relative to their cards and the page, and the empty space grows.\n- Employee home scales from `--ts`/`--vs` with `max-height: 820/780/730px` compression and also has no width cap, so at desktop sizes the grid and cards stretch while the type scale stops, leaving extra whitespace (1440x900 already shows wide cards over a type scale composed for 1440 design density).\n- Neither page has a max content width; both stretch to the whole monitor although the references were composed at 1440 (and validated at 1280/1366).\n\nWanted:\n1. At the same window size, the shipped dashboards must read the same size as the approved proposals opened full-tab (1440x900, 1280x800, 1366x768, 1440x1080, 1920x1080): headings, body/helper text, labels, tile numbers, tables, controls and spacing should match the reference's design sizes, and the extra whitespace from capped type over a stretched grid must be removed.\n2. Define and implement the wide-screen rule so elements never shrink relative to their cards as the window grows. Proposal variants for that one decision: A - cap the dashboard content at the design width (~1440-1480px, centred; recommended), B - scale the whole composition with width (type and spacing grow together), C - hybrid (cap the content, allow the charts to bleed inside it). Recommend one and show the same 1920 screen in each.\n3. Keep the single-screen no-page-scroll contract at the verified sizes (1440x900, 1440x1080, 1280x800, 1366x768) with nothing clipped; the employee home may still compress at short heights but must not leave the large empty regions it has today.\n4. Keep all copy, the ticket's static demo data, the shipped chrome, and the working interactions (admin Employees tabs and assigned-work dialog; employee Start/Continue link). This is a sizing/layout change only: no backend, copy or data-model changes. The source tree and review kit are read-only.\n5. Review rule to state in the proposal notes: the ticket viewer's iframe is a capped, shorter viewport that compresses vh-based designs, so sizing must be judged by opening the proposal full-tab at the real window size beside the running app. Include a 1440x900 and a 1920x1080 before/after comparison (app vs proposal) and register a screen for both nodes.\n6. Deliverable: one sizing spec (which values change and whether they are page-scoped or shared tokens) plus a per-node proposal showing the scaled dashboards with the wide-screen variants; propose the implementation values so this can go to src without a second design round.",
+      "createdAt": "2026-12-14T09:46:34.965Z",
+      "updatedAt": "2026-12-14T09:46:34.965Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {},
+      "url": "ticket.html?id=T-20261214-005",
+      "directory": "tickets/T-20261214-005"
     }
   ]
 }

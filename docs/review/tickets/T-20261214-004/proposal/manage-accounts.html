@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261214-004 — Manage Accounts · hiding the add-account workflow behind a button</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* ==========================================================================
+     T-20261214-004 — Manage Accounts proposal.
+     Product chrome and table/field/button styles come from the captured
+     shipped stylesheet; the review bar and annotations come from the kit.
+     What is proposal-local is the decision itself: one add-account workflow
+     surface with three placements (A right-hand drawer, B modal dialog,
+     C inline expandable panel), its open/result states, and the Directory
+     filter/search treatment borrowed from the Question log tab.
+     No iframe-specific CSS; design at 1440 in a normal tab.
+     ========================================================================== */
+
+  html, body { background: var(--white); }
+  body { --rb-h: 44px; }
+  body.kit-chrome-off { --rb-h: 0px; }
+
+  /* the shipped stylesheet sets display on some blocks we toggle with [hidden] */
+  [hidden] { display: none !important; }
+
+  /* The review bar is review chrome, not product chrome: keep it above the
+     overlay so A/B/C can be compared while the workflow is open. Every overlay
+     starts under the bar, and ?chrome=0 collapses --rb-h to 0. */
+  .kit-rb { z-index: 200; }
+  .wr-scrim {
+    position: fixed; left: 0; right: 0; bottom: 0; top: var(--rb-h); z-index: 100;
+    background: color-mix(in srgb, var(--ink) 45%, transparent);
+  }
+  body.wr-locked { overflow: hidden; }
+
+  /* ---- the one workflow surface, three placements ------------------------- */
+  .wr-surface {
+    position: fixed; z-index: 110; display: flex; flex-direction: column;
+    background: var(--white); border-top: 2px solid var(--ink);
+  }
+
+  /* A · right-hand drawer: slides in over the Directory, page state preserved */
+  body[data-variant="A"] .wr-surface {
+    top: var(--rb-h); right: 0; bottom: 0; width: min(480px, 100vw);
+    border-left: 1px solid var(--line-strong);
+    transform: translateX(102%);
+    transition: transform 220ms var(--ease);
+  }
+  body[data-variant="A"].wr-open .wr-surface { transform: none; }
+
+  /* B · modal dialog: centred over the Directory, shipped dialog panel language */
+  body[data-variant="B"] .wr-surface {
+    top: calc(50vh + var(--rb-h) / 2); left: 50%;
+    width: min(560px, calc(100vw - 64px)); max-height: 88vh;
+    transform: translate(-50%, -48%); opacity: 0;
+    transition: transform 180ms var(--ease), opacity 180ms var(--ease);
+  }
+  body[data-variant="B"].wr-open .wr-surface { transform: translate(-50%, -50%); opacity: 1; }
+
+  /* C · inline expandable panel: opens in flow, directly under the page head */
+  body[data-variant="C"] .wr-surface {
+    position: relative; top: auto; right: auto; bottom: auto; left: auto;
+    width: 100%; margin-top: 26px;
+    border: 1px solid var(--line); border-top: 2px solid var(--ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body[data-variant="A"] .wr-surface,
+    body[data-variant="B"] .wr-surface { transition: none; }
+  }
+
+  .wr-head {
+    flex: none; display: flex; align-items: flex-start; gap: 16px;
+    padding: 18px 22px 14px; border-bottom: 1px solid var(--line);
+  }
+  .wr-head-copy { min-width: 0; }
+  .wr-title {
+    margin: 0; font-family: var(--serif); font-size: 24px; font-weight: 400;
+    line-height: 1.2; letter-spacing: 0; color: var(--ink);
+  }
+  .wr-sub { margin: 6px 0 0; max-width: 68ch; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+  .wr-close {
+    flex: none; margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0; border: 1px solid var(--line-strong);
+    background: var(--white); color: var(--ink); cursor: pointer;
+  }
+  .wr-close:hover { background: var(--grey-50); }
+  .wr-close:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .wr-close .kit-icon { width: 14px; height: 14px; }
+
+  .wr-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px 22px 24px; }
+  body[data-variant="C"] .wr-body { padding: 20px 22px 22px; }
+
+  /* the shipped .access-form is a 3-column grid; drawer and modal are one column */
+  .wr-form { margin-top: 0; }
+  body[data-variant="A"] .wr-form,
+  body[data-variant="B"] .wr-form { grid-template-columns: minmax(0, 1fr); }
+  .wr-form .btn { min-height: 46px; }
+  .wr-cancel { margin: 14px 0 0; }
+  .wr-text-btn {
+    padding: 0; border: 0; background: none; font-family: var(--sans); font-size: 13px;
+    color: var(--muted); text-decoration: underline; text-decoration-thickness: 1px;
+    text-underline-offset: 3px; cursor: pointer;
+  }
+  .wr-text-btn:hover { color: var(--ink); text-decoration-thickness: 2px; }
+  .wr-text-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* ---- invite-link result (shipped copy and structure) -------------------- */
+  .wr-result-lead { margin-top: 6px; max-width: 66ch; }
+  .wr-invite { margin-top: 14px; }
+  .wr-result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 20px; }
+  .wr-result-actions .btn { min-width: 120px; }
+
+  /* ---- persistent invite-links list, above the Directory ----------------- */
+  .wr-invite-band { margin-top: 30px; }
+  .wr-invite-band .section-sub { margin-top: 6px; max-width: 78ch; }
+  .wr-invite-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+  .wr-invite-list .note { margin: 0; }
+
+  /* ---- Directory filters (the Question log treatment) -------------------- */
+  .wr-filter-row { margin-top: 12px; }
+  .wr-status { margin: 14px 0 0; }
+  .page-head .page-actions .btn .kit-icon { width: 14px; height: 14px; }
+
+  /* a newly created account is marked in the Directory until the page reloads */
+  .wr-new-row td { background: var(--orange-wash); }
+  .wr-new-row td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
+
+  .wr-annotation { margin: 0 0 26px; }
+</style>
+</head>
+<body>
+
+<!-- ── review bar (kit) ───────────────────────────────────────────────────── -->
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261214-004</span>
+    <span class="kit-rb-title">Manage Accounts — the Directory leads; New account opens the workflow</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Placement / opening</span>
+        <button type="button" data-kit-set="variant:A" aria-pressed="true">A · Right-hand drawer (rec.)</button>
+        <button type="button" data-kit-set="variant:B" aria-pressed="false">B · Modal dialog</button>
+        <button type="button" data-kit-set="variant:C" aria-pressed="false">C · Inline panel</button>
+      </span>
+      <span class="kit-rb-note" id="wr-note">A recommended · switch A/B/C to compare where the button lives and how the workflow opens.</span>
+      <a href="?chrome=0&amp;variant=A" id="wr-hide-chrome">Hide chrome</a>
+    </div>
+  </div>
+</div>
+
+<!-- ── shipped app header (kit full-bleed header + captured chrome) ───────── -->
+<header class="site-header kit-header">
+  <div class="site-header-inner">
+    <a class="brand" href="#" onclick="return false;">
+      <span data-kit-logo></span>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-word">AI Skill Scanner</span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a class="nav-link" href="#" onclick="return false;">Dashboard</a>
+      <a class="nav-link" href="#" onclick="return false;">Question log</a>
+      <a class="nav-link" href="#" onclick="return false;">Assessments</a>
+      <a aria-current="page" class="nav-link" href="#" onclick="return false;">Manage Accounts</a>
+    </nav>
+    <div class="header-utils">
+      <div class="menu-wrap">
+        <button type="button" class="avatar" aria-label="Account menu" aria-expanded="false"><span aria-hidden="true">PA</span></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page pb-16">
+
+    <div class="kit-note wr-annotation">
+      <span class="kit-note-label">Proposal</span>
+      <span id="wr-annotation"><b>Default state.</b> The Directory leads the page; the always-expanded Employee access form now sits behind <b>New account</b> in the page head. Open it, then press <b>Create account &amp; invite</b> to see the invite-link result. A / B / C in the review bar switch where the action lives and how the workflow opens.</span>
+    </div>
+
+    <!-- product page head, Question-log pattern: title + one page action + rule -->
+    <div class="page-head">
+      <div class="min-w-0">
+        <h1 class="page-title">Manage Accounts</h1>
+        <p class="page-lede">Everyone in your Organization who can be assessed</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn btn-primary" id="add-account" aria-haspopup="dialog" aria-controls="wr-surface" aria-expanded="false">
+          <span data-kit-icon="plus"></span>New account
+        </button>
+      </div>
+    </div>
+    <hr class="rule-orange" />
+
+    <!-- The add-account workflow. One surface; its placement is switched by
+         body[data-variant], set by the kit from the review bar or ?variant=.
+         For A and B this element is a fixed overlay; for C it opens in flow
+         here, directly under the page head. -->
+    <div class="wr-scrim" id="wr-scrim" hidden></div>
+    <section class="wr-surface" id="wr-surface" role="dialog" aria-modal="true" aria-labelledby="wr-title" hidden>
+      <div class="wr-head">
+        <div class="wr-head-copy">
+          <h2 class="wr-title" id="wr-title">Employee access</h2>
+          <p class="wr-sub">Create the account and the invite link in one step. Every employee belongs to a Function and to a Department within it. No email provider is required — copy the link and send it to the employee yourself</p>
+        </div>
+        <button type="button" class="wr-close" id="wr-close" aria-label="Close the add-account workflow">
+          <span data-kit-icon="close"></span>
+        </button>
+      </div>
+
+      <div class="wr-body">
+        <!-- the shipped Employee access form, unchanged except its container -->
+        <div id="wr-form-view">
+          <form class="access-form wr-form" id="wr-form">
+            <label class="field">
+              <span class="label">Name</span>
+              <input class="input" id="wr-name" name="name" placeholder="Full name" required autocomplete="off" value="Jordan Lee" />
+            </label>
+            <label class="field">
+              <span class="label">Email</span>
+              <input class="input" id="wr-email" name="email" type="email" placeholder="name@hk.pwc.com" required autocomplete="off" value="jordan.lee@hk.pwc.com" />
+            </label>
+            <label class="field">
+              <span class="label">Job title</span>
+              <input class="input" id="wr-job-title" name="jobTitle" placeholder="Senior Consultant" required maxlength="120" autocomplete="off" value="Senior Consultant" />
+            </label>
+            <label class="field">
+              <span class="label">Function</span>
+              <select class="select" id="wr-function" name="functionId" required>
+                <option value="5" selected>Business</option>
+                <option value="6">IT</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="label">Department</span>
+              <select class="select" id="wr-department" name="departmentId" required>
+                <option value="11" selected>Finance</option>
+                <option value="12">Operations</option>
+                <option value="13">Sales</option>
+              </select>
+            </label>
+            <button type="submit" class="btn btn-primary w-full" id="wr-submit">Create account &amp; invite</button>
+          </form>
+          <p class="wr-cancel"><button type="button" class="wr-text-btn" id="wr-cancel">Cancel</button></p>
+        </div>
+
+        <!-- the invite-link result, in the workflow surface -->
+        <div id="wr-result-view" hidden>
+          <h3 class="sub-title" id="wr-result-heading">Invite links to pass on out of band</h3>
+          <p class="section-sub wr-result-lead">No email is sent by the platform. Each link can be redeemed once and expires</p>
+          <div class="note wr-invite">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <span class="row-title" id="wr-result-ident">Jordan Lee · jordan.lee@hk.pwc.com</span>
+              <span class="helper faint" id="wr-result-expiry">expires 17/12/2026, 09:41:00</span>
+            </div>
+            <div class="mt-2 flex flex-wrap items-center gap-3">
+              <code class="min-w-0 flex-1 break-all helper" id="wr-result-url">http://127.0.0.1:3100/invite/k1tkzafWYkC5fpSFYh60-QNTShZuWKzAiA0IG_IWTh0</code>
+              <button type="button" class="btn btn-secondary btn-sm" id="wr-copy" data-wr-copy aria-describedby="wr-result-url">Copy link</button>
+            </div>
+          </div>
+          <div class="wr-result-actions">
+            <button type="button" class="btn btn-primary" id="wr-done">Done</button>
+            <button type="button" class="wr-text-btn" id="wr-again">Create another account</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- The shipped invite-links list, now the page state after a create: the
+         link stays on the page once the workflow is dismissed. -->
+    <section class="wr-invite-band" id="wr-invite-band" aria-labelledby="wr-invite-band-title" hidden>
+      <h2 class="section-title" id="wr-invite-band-title">Invite links to pass on out of band</h2>
+      <p class="section-sub">No email is sent by the platform. Each link can be redeemed once and expires</p>
+      <ul class="wr-invite-list" id="wr-invite-list"></ul>
+    </section>
+
+    <!-- ── Directory: the page content, with the Question log filter treatment ── -->
+    <section class="section" id="directory" aria-labelledby="directory-title">
+      <div class="section-head">
+        <div>
+          <h2 id="directory-title" class="section-title">Directory</h2>
+          <p class="section-sub"><span class="num" id="dir-count">66</span> people across <span class="num">2</span> functions and <span class="num">5</span> departments</p>
+        </div>
+      </div>
+
+      <nav aria-label="Directory filters">
+        <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+          <span class="helper">Function</span>
+          <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+            <a aria-current="page" class="filter-link filter-link-active" href="#" data-dir-filter="function" data-dir-value="">All functions</a>
+            <a class="filter-link" href="#" data-dir-filter="function" data-dir-value="Business">Business</a>
+            <a class="filter-link" href="#" data-dir-filter="function" data-dir-value="IT">IT</a>
+          </div>
+        </div>
+        <div class="wr-filter-row flex flex-wrap items-baseline gap-x-6 gap-y-2">
+          <span class="helper">Department</span>
+          <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+            <a aria-current="page" class="filter-link filter-link-active" href="#" data-dir-filter="department" data-dir-value="">All departments</a>
+            <a class="filter-link" href="#" data-dir-filter="department" data-dir-value="Finance">Finance</a>
+            <a class="filter-link" href="#" data-dir-filter="department" data-dir-value="Operations">Operations</a>
+            <a class="filter-link" href="#" data-dir-filter="department" data-dir-value="Sales">Sales</a>
+            <a class="filter-link" href="#" data-dir-filter="department" data-dir-value="IT Service Desk">IT Service Desk</a>
+            <a class="filter-link" href="#" data-dir-filter="department" data-dir-value="IT Infrastructure">IT Infrastructure</a>
+          </div>
+        </div>
+        <form role="search" class="mt-4 flex flex-wrap items-end gap-2" id="dir-search">
+          <div>
+            <label class="label" for="dir-keyword">Keyword</label>
+            <input id="dir-keyword" class="input mt-1 w-[260px]" type="search" placeholder="Search name, email or job title" maxlength="200" name="q" />
+          </div>
+          <button type="submit" class="btn btn-secondary">Search</button>
+        </form>
+      </nav>
+
+      <p class="helper wr-status" id="dir-status" aria-live="polite">Showing all 66 people</p>
+
+      <div class="table-wrap mt-6">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th class="hidden lg:table-cell">Job title</th>
+              <th class="hidden md:table-cell">Function</th>
+              <th class="hidden sm:table-cell">Department</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-fn="Business" data-dept="Sales" data-search="aisha yilmaz aisha.yilmaz@hk.pwc.com senior consultant business sales">
+              <td><span class="row-title">Aisha Yilmaz</span></td>
+              <td class="muted">aisha.yilmaz@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="amara okafor amara.okafor@hk.pwc.com analyst business finance">
+              <td><span class="row-title">Amara Okafor</span></td>
+              <td class="muted">amara.okafor@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Analyst</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="amara okafor 2 amara.okafor.2@hk.pwc.com analyst business sales">
+              <td><span class="row-title">Amara Okafor 2</span></td>
+              <td class="muted">amara.okafor.2@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Analyst</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="ben rossi ben.rossi@hk.pwc.com consultant business finance">
+              <td><span class="row-title">Ben Rossi</span></td>
+              <td class="muted">ben.rossi@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="ben rossi 2 ben.rossi.2@hk.pwc.com consultant business sales">
+              <td><span class="row-title">Ben Rossi 2</span></td>
+              <td class="muted">ben.rossi.2@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="bruno okafor bruno.okafor@hk.pwc.com manager business sales">
+              <td><span class="row-title">Bruno Okafor</span></td>
+              <td class="muted">bruno.okafor@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="carmen rossi carmen.rossi@hk.pwc.com senior manager business sales">
+              <td><span class="row-title">Carmen Rossi</span></td>
+              <td class="muted">carmen.rossi@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="chloe larsen chloe.larsen@hk.pwc.com senior consultant business finance">
+              <td><span class="row-title">Chloe Larsen</span></td>
+              <td class="muted">chloe.larsen@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="chloe larsen 2 chloe.larsen.2@hk.pwc.com senior consultant business sales">
+              <td><span class="row-title">Chloe Larsen 2</span></td>
+              <td class="muted">chloe.larsen.2@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="daniel dubois daniel.dubois@hk.pwc.com manager business finance">
+              <td><span class="row-title">Daniel Dubois</span></td>
+              <td class="muted">daniel.dubois@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="daniel dubois 2 daniel.dubois.2@hk.pwc.com manager business sales">
+              <td><span class="row-title">Daniel Dubois 2</span></td>
+              <td class="muted">daniel.dubois.2@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="dmitri larsen dmitri.larsen@hk.pwc.com associate director business sales">
+              <td><span class="row-title">Dmitri Larsen</span></td>
+              <td class="muted">dmitri.larsen@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Associate Director</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="elena rinaldi elena.rinaldi@hk.pwc.com senior manager business finance">
+              <td><span class="row-title">Elena Rinaldi</span></td>
+              <td class="muted">elena.rinaldi@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="elena rinaldi 2 elena.rinaldi.2@hk.pwc.com senior manager business sales">
+              <td><span class="row-title">Elena Rinaldi 2</span></td>
+              <td class="muted">elena.rinaldi.2@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="eva dubois eva.dubois@hk.pwc.com analyst business sales">
+              <td><span class="row-title">Eva Dubois</span></td>
+              <td class="muted">eva.dubois@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Analyst</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="farid fernandez farid.fernandez@hk.pwc.com associate director business finance">
+              <td><span class="row-title">Farid Fernandez</span></td>
+              <td class="muted">farid.fernandez@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Associate Director</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="farid fernandez 2 farid.fernandez.2@hk.pwc.com associate director business sales">
+              <td><span class="row-title">Farid Fernandez 2</span></td>
+              <td class="muted">farid.fernandez.2@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Associate Director</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="felix rinaldi felix.rinaldi@hk.pwc.com consultant business sales">
+              <td><span class="row-title">Felix Rinaldi</span></td>
+              <td class="muted">felix.rinaldi@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="grace kowalski grace.kowalski@hk.pwc.com analyst business finance">
+              <td><span class="row-title">Grace Kowalski</span></td>
+              <td class="muted">grace.kowalski@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Analyst</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="grace kowalski 2 grace.kowalski.2@hk.pwc.com analyst business sales">
+              <td><span class="row-title">Grace Kowalski 2</span></td>
+              <td class="muted">grace.kowalski.2@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Analyst</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="hana fernandez hana.fernandez@hk.pwc.com senior consultant business sales">
+              <td><span class="row-title">Hana Fernandez</span></td>
+              <td class="muted">hana.fernandez@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="hugo tanaka hugo.tanaka@hk.pwc.com consultant business finance">
+              <td><span class="row-title">Hugo Tanaka</span></td>
+              <td class="muted">hugo.tanaka@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="hugo tanaka 2 hugo.tanaka.2@hk.pwc.com consultant business sales">
+              <td><span class="row-title">Hugo Tanaka 2</span></td>
+              <td class="muted">hugo.tanaka.2@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="ines kowalski ines.kowalski@hk.pwc.com manager business sales">
+              <td><span class="row-title">Ines Kowalski</span></td>
+              <td class="muted">ines.kowalski@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="isabel yilmaz isabel.yilmaz@hk.pwc.com senior consultant business finance">
+              <td><span class="row-title">Isabel Yilmaz</span></td>
+              <td class="muted">isabel.yilmaz@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="isabel yilmaz 2 isabel.yilmaz.2@hk.pwc.com senior consultant business sales">
+              <td><span class="row-title">Isabel Yilmaz 2</span></td>
+              <td class="muted">isabel.yilmaz.2@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="jamal tanaka jamal.tanaka@hk.pwc.com senior manager business sales">
+              <td><span class="row-title">Jamal Tanaka</span></td>
+              <td class="muted">jamal.tanaka@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="jonas okafor jonas.okafor@hk.pwc.com manager business finance">
+              <td><span class="row-title">Jonas Okafor</span></td>
+              <td class="muted">jonas.okafor@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="jonas okafor 2 jonas.okafor.2@hk.pwc.com manager business sales">
+              <td><span class="row-title">Jonas Okafor 2</span></td>
+              <td class="muted">jonas.okafor.2@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="keiko rossi keiko.rossi@hk.pwc.com senior manager business finance">
+              <td><span class="row-title">Keiko Rossi</span></td>
+              <td class="muted">keiko.rossi@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Sales" data-search="kira yilmaz kira.yilmaz@hk.pwc.com associate director business sales">
+              <td><span class="row-title">Kira Yilmaz</span></td>
+              <td class="muted">kira.yilmaz@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Associate Director</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Sales</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="liam larsen liam.larsen@hk.pwc.com associate director business finance">
+              <td><span class="row-title">Liam Larsen</span></td>
+              <td class="muted">liam.larsen@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Associate Director</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="maya dubois maya.dubois@hk.pwc.com analyst business finance">
+              <td><span class="row-title">Maya Dubois</span></td>
+              <td class="muted">maya.dubois@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Analyst</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="nikhil rinaldi nikhil.rinaldi@hk.pwc.com consultant business finance">
+              <td><span class="row-title">Nikhil Rinaldi</span></td>
+              <td class="muted">nikhil.rinaldi@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="olivia fernandez olivia.fernandez@hk.pwc.com senior consultant business finance">
+              <td><span class="row-title">Olivia Fernandez</span></td>
+              <td class="muted">olivia.fernandez@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="pavel kowalski pavel.kowalski@hk.pwc.com manager business finance">
+              <td><span class="row-title">Pavel Kowalski</span></td>
+              <td class="muted">pavel.kowalski@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="quinn tanaka quinn.tanaka@hk.pwc.com senior manager business finance">
+              <td><span class="row-title">Quinn Tanaka</span></td>
+              <td class="muted">quinn.tanaka@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Finance" data-search="rosa yilmaz rosa.yilmaz@hk.pwc.com associate director business finance">
+              <td><span class="row-title">Rosa Yilmaz</span></td>
+              <td class="muted">rosa.yilmaz@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Associate Director</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Finance</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Operations" data-search="sofia okafor sofia.okafor@hk.pwc.com analyst business operations">
+              <td><span class="row-title">Sofia Okafor</span></td>
+              <td class="muted">sofia.okafor@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Analyst</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Operations</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Operations" data-search="tariq rossi tariq.rossi@hk.pwc.com consultant business operations">
+              <td><span class="row-title">Tariq Rossi</span></td>
+              <td class="muted">tariq.rossi@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Operations</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Operations" data-search="uma larsen uma.larsen@hk.pwc.com senior consultant business operations">
+              <td><span class="row-title">Uma Larsen</span></td>
+              <td class="muted">uma.larsen@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Operations</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Operations" data-search="victor dubois victor.dubois@hk.pwc.com manager business operations">
+              <td><span class="row-title">Victor Dubois</span></td>
+              <td class="muted">victor.dubois@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Operations</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Operations" data-search="wen rinaldi wen.rinaldi@hk.pwc.com senior manager business operations">
+              <td><span class="row-title">Wen Rinaldi</span></td>
+              <td class="muted">wen.rinaldi@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Manager</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Operations</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Operations" data-search="ximena fernandez ximena.fernandez@hk.pwc.com associate director business operations">
+              <td><span class="row-title">Ximena Fernandez</span></td>
+              <td class="muted">ximena.fernandez@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Associate Director</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Operations</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Operations" data-search="yusuf kowalski yusuf.kowalski@hk.pwc.com analyst business operations">
+              <td><span class="row-title">Yusuf Kowalski</span></td>
+              <td class="muted">yusuf.kowalski@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Analyst</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Operations</td>
+            </tr>
+            <tr data-fn="Business" data-dept="Operations" data-search="zara tanaka zara.tanaka@hk.pwc.com consultant business operations">
+              <td><span class="row-title">Zara Tanaka</span></td>
+              <td class="muted">zara.tanaka@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Consultant</td>
+              <td class="hidden md:table-cell">Business</td>
+              <td class="hidden sm:table-cell">Operations</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Infrastructure" data-search="aisha weber aisha.weber@hk.pwc.com senior consultant it it infrastructure">
+              <td><span class="row-title">Aisha Weber</span></td>
+              <td class="muted">aisha.weber@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Consultant</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Infrastructure</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Infrastructure" data-search="bruno mbeki bruno.mbeki@hk.pwc.com manager it it infrastructure">
+              <td><span class="row-title">Bruno Mbeki</span></td>
+              <td class="muted">bruno.mbeki@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Manager</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Infrastructure</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Infrastructure" data-search="carmen duarte carmen.duarte@hk.pwc.com senior manager it it infrastructure">
+              <td><span class="row-title">Carmen Duarte</span></td>
+              <td class="muted">carmen.duarte@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Manager</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Infrastructure</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Infrastructure" data-search="dmitri kim dmitri.kim@hk.pwc.com associate director it it infrastructure">
+              <td><span class="row-title">Dmitri Kim</span></td>
+              <td class="muted">dmitri.kim@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Associate Director</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Infrastructure</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="keiko duarte keiko.duarte@hk.pwc.com senior manager it it service desk">
+              <td><span class="row-title">Keiko Duarte</span></td>
+              <td class="muted">keiko.duarte@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Manager</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="liam kim liam.kim@hk.pwc.com associate director it it service desk">
+              <td><span class="row-title">Liam Kim</span></td>
+              <td class="muted">liam.kim@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Associate Director</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="maya osei maya.osei@hk.pwc.com analyst it it service desk">
+              <td><span class="row-title">Maya Osei</span></td>
+              <td class="muted">maya.osei@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Analyst</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="nikhil adeyemi nikhil.adeyemi@hk.pwc.com consultant it it service desk">
+              <td><span class="row-title">Nikhil Adeyemi</span></td>
+              <td class="muted">nikhil.adeyemi@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Consultant</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="olivia berg olivia.berg@hk.pwc.com senior consultant it it service desk">
+              <td><span class="row-title">Olivia Berg</span></td>
+              <td class="muted">olivia.berg@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Consultant</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="pavel silva pavel.silva@hk.pwc.com manager it it service desk">
+              <td><span class="row-title">Pavel Silva</span></td>
+              <td class="muted">pavel.silva@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Manager</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="quinn andersen quinn.andersen@hk.pwc.com senior manager it it service desk">
+              <td><span class="row-title">Quinn Andersen</span></td>
+              <td class="muted">quinn.andersen@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Manager</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="rosa weber rosa.weber@hk.pwc.com associate director it it service desk">
+              <td><span class="row-title">Rosa Weber</span></td>
+              <td class="muted">rosa.weber@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Associate Director</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="sofia mbeki sofia.mbeki@hk.pwc.com analyst it it service desk">
+              <td><span class="row-title">Sofia Mbeki</span></td>
+              <td class="muted">sofia.mbeki@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Analyst</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="tariq duarte tariq.duarte@hk.pwc.com consultant it it service desk">
+              <td><span class="row-title">Tariq Duarte</span></td>
+              <td class="muted">tariq.duarte@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Consultant</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="uma kim uma.kim@hk.pwc.com senior consultant it it service desk">
+              <td><span class="row-title">Uma Kim</span></td>
+              <td class="muted">uma.kim@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Consultant</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Service Desk" data-search="victor osei victor.osei@hk.pwc.com manager it it service desk">
+              <td><span class="row-title">Victor Osei</span></td>
+              <td class="muted">victor.osei@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Manager</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Service Desk</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Infrastructure" data-search="wen adeyemi wen.adeyemi@hk.pwc.com senior manager it it infrastructure">
+              <td><span class="row-title">Wen Adeyemi</span></td>
+              <td class="muted">wen.adeyemi@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Senior Manager</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Infrastructure</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Infrastructure" data-search="ximena berg ximena.berg@hk.pwc.com associate director it it infrastructure">
+              <td><span class="row-title">Ximena Berg</span></td>
+              <td class="muted">ximena.berg@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Associate Director</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Infrastructure</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Infrastructure" data-search="yusuf silva yusuf.silva@hk.pwc.com analyst it it infrastructure">
+              <td><span class="row-title">Yusuf Silva</span></td>
+              <td class="muted">yusuf.silva@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Analyst</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Infrastructure</td>
+            </tr>
+            <tr data-fn="IT" data-dept="IT Infrastructure" data-search="zara andersen zara.andersen@hk.pwc.com consultant it it infrastructure">
+              <td><span class="row-title">Zara Andersen</span></td>
+              <td class="muted">zara.andersen@hk.pwc.com</td>
+              <td class="hidden lg:table-cell">Consultant</td>
+              <td class="hidden md:table-cell">IT</td>
+              <td class="hidden sm:table-cell">IT Infrastructure</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="empty" id="dir-empty" hidden>
+        <span class="empty-title">No people match those filters</span>
+        <span class="empty-body">Clear the Function, Department or Keyword filter to see the full Directory.</span>
+      </p>
+    </section>
+
+  </div>
+</main>
+
+<span role="status" aria-live="polite" class="sr-only" id="wr-live"></span>
+
+<script src="../../../kit/kit.js"></script>
+<script>KIT.init();</script>
+<script>
+/* Proposal-local interaction (T-20261214-004). KIT.init() has applied ?variant=
+   and wired the review-bar switch; everything below is the mock add-account
+   workflow: open/close, focus handling, the Directory filter and the invite-link
+   result. Account creation is mocked — there is no backend call. The shipped
+   copy, headings and list structure are taken from
+   src/components/config/EmployeeAccessManager.tsx. */
+(function () {
+  "use strict";
+
+  var body = document.body;
+  var surface = document.getElementById("wr-surface");
+  var scrim = document.getElementById("wr-scrim");
+  var openButton = document.getElementById("add-account");
+  var closeButton = document.getElementById("wr-close");
+  var cancelButton = document.getElementById("wr-cancel");
+  var doneButton = document.getElementById("wr-done");
+  var againButton = document.getElementById("wr-again");
+  var form = document.getElementById("wr-form");
+  var formView = document.getElementById("wr-form-view");
+  var resultView = document.getElementById("wr-result-view");
+  var nameInput = document.getElementById("wr-name");
+  var emailInput = document.getElementById("wr-email");
+  var jobTitleInput = document.getElementById("wr-job-title");
+  var functionSelect = document.getElementById("wr-function");
+  var departmentSelect = document.getElementById("wr-department");
+  var resultIdent = document.getElementById("wr-result-ident");
+  var resultExpiry = document.getElementById("wr-result-expiry");
+  var resultUrl = document.getElementById("wr-result-url");
+  var inviteBand = document.getElementById("wr-invite-band");
+  var inviteList = document.getElementById("wr-invite-list");
+  var note = document.getElementById("wr-note");
+  var annotation = document.getElementById("wr-annotation");
+  var hideChrome = document.getElementById("wr-hide-chrome");
+  var statusLine = document.getElementById("dir-status");
+  var countLine = document.getElementById("dir-count");
+  var emptyLine = document.getElementById("dir-empty");
+  var searchInput = document.getElementById("dir-keyword");
+  var live = document.getElementById("wr-live");
+
+  /* The shipped Function → Department relation: choosing a Function narrows the
+     Department list (the captured page shows Business → Finance/Operations/Sales;
+     the two IT Departments come from the Directory data). */
+  var FUNCTIONS = {
+    "5": { departments: [["11", "Finance"], ["12", "Operations"], ["13", "Sales"]] },
+    "6": { departments: [["14", "IT Service Desk"], ["15", "IT Infrastructure"]] }
+  };
+
+  /* Representative create results for the mock. The shipped API returns
+     `<APP_BASE_URL>/invite/<token>` and an expiry 72 h out
+     (DEFAULT_AUTH_URL = http://127.0.0.1:3100, INVITE_TTL_HOURS = 72); tokens are
+     shaped like generateInviteToken() — 32 random bytes as base64url. */
+  var DEMO = [
+    { name: "Jordan Lee", email: "jordan.lee@hk.pwc.com", jobTitle: "Senior Consultant",
+      functionId: "5", departmentId: "11",
+      token: "k1tkzafWYkC5fpSFYh60-QNTShZuWKzAiA0IG_IWTh0", expires: "17/12/2026, 09:41:00" },
+    { name: "Priya Nair", email: "priya.nair@hk.pwc.com", jobTitle: "Manager",
+      functionId: "6", departmentId: "14",
+      token: "pydaHS0BOTXaVyjS2ARi3kw-0nmY3wkAivZu40-DgUA", expires: "17/12/2026, 09:41:00" }
+  ];
+
+  var NOTES = {
+    A: "A · Right-hand drawer (recommended). The Directory stays visible; close or Cancel returns focus to New account.",
+    B: "B · Modal dialog. Centred over the Directory; nothing outside it is reachable while open.",
+    C: "C · Inline panel. Expands under the page head; the Directory stays visible below it."
+  };
+  var ANNOTATION = {
+    closed: "<b>Default state.</b> The Directory leads the page; the always-expanded Employee access form now sits behind <b>New account</b> in the page head. Open it, then press <b>Create account &amp; invite</b> to see the invite-link result. A / B / C in the review bar switch where the action lives and how the workflow opens.",
+    form: "<b>Opened workflow.</b> The shipped Employee access form (Name, Email, Job title, Function, Department, Create account &amp; invite) and its copy open from one page-head action. Focus moves to the first field, Escape / Cancel / the close control dismiss it, and the Directory behind is untouched.",
+    result: "<b>Invite-link result.</b> The shipped result copy and structure are kept. The 43-character token, the <code>…/invite/&lt;token&gt;</code> URL and the expiry are a clearly labelled representative state — the shipped API builds the link from APP_BASE_URL (72 h TTL), so no captured URL exists to reuse. <b>Done</b> leaves the link in the shipped on-page invite list."
+  };
+
+  var variant = function () { return body.getAttribute("data-variant") || "A"; };
+  var isOpen = false;
+  var invites = [];
+  var demoIndex = 0;
+
+  function normalize(value) { return String(value == null ? "" : value).toLowerCase(); }
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function announce(message) { if (live) live.textContent = message; }
+
+  function focusable(root) {
+    return Array.prototype.filter.call(
+      root.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      function (element) { return element.offsetWidth > 0 || element.offsetHeight > 0; }
+    );
+  }
+
+  /* ── placement switch bookkeeping ───────────────────────────────────────── */
+  function updateNote() {
+    var v = variant();
+    if (!isOpen) {
+      note.textContent = "A recommended · switch A/B/C to compare where the button lives and how the workflow opens.";
+      annotation.innerHTML = ANNOTATION.closed;
+      return;
+    }
+    note.textContent = NOTES[v] + " " + (resultView.hidden
+      ? "Demo values are prefilled — press Create account & invite for the invite-link result."
+      : "Showing the invite-link result.");
+    annotation.innerHTML = resultView.hidden ? ANNOTATION.form : ANNOTATION.result;
+  }
+
+  function syncChrome() {
+    var v = variant();
+    surface.setAttribute("role", v === "C" ? "region" : "dialog");
+    if (v === "C") surface.removeAttribute("aria-modal");
+    else surface.setAttribute("aria-modal", "true");
+    openButton.setAttribute("aria-controls", "wr-surface");
+    openButton.setAttribute("aria-expanded", String(isOpen));
+    if (v === "C") openButton.removeAttribute("aria-haspopup");
+    else openButton.setAttribute("aria-haspopup", "dialog");
+    scrim.hidden = !isOpen || v === "C";
+    body.classList.toggle("wr-locked", isOpen && v !== "C");
+    if (hideChrome) hideChrome.setAttribute("href", "?chrome=0&variant=" + v);
+    updateNote();
+  }
+
+  /* ── open / close and focus ─────────────────────────────────────────────── */
+  function showForm() {
+    formView.hidden = false;
+    resultView.hidden = true;
+    updateNote();
+  }
+
+  function showResult(invite) {
+    resultIdent.textContent = invite.name + " · " + invite.email;
+    resultExpiry.textContent = "expires " + invite.expires;
+    resultUrl.textContent = invite.url;
+    formView.hidden = true;
+    resultView.hidden = false;
+    announce("Invite link ready for " + invite.name + ". Copy it and send it to the employee yourself.");
+    updateNote();
+    window.setTimeout(function () { if (isOpen) doneButton.focus(); }, 0);
+  }
+
+  function openWorkflow() {
+    if (isOpen) return;
+    showForm();
+    isOpen = true;
+    surface.hidden = false;
+    surface.setAttribute("role", variant() === "C" ? "region" : "dialog");
+    void surface.offsetWidth;
+    body.classList.add("wr-open");
+    scrim.hidden = variant() === "C";
+    body.classList.toggle("wr-locked", variant() !== "C");
+    openButton.setAttribute("aria-expanded", "true");
+    refreshInviteBandVisibility();
+    note.textContent = NOTES[variant()] + " Demo values are prefilled — press Create account & invite for the invite-link result.";
+    annotation.innerHTML = ANNOTATION.form;
+    nameInput.focus();
+  }
+
+  function closeWorkflow() {
+    if (!isOpen) return;
+    isOpen = false;
+    body.classList.remove("wr-open");
+    body.classList.remove("wr-locked");
+    scrim.hidden = true;
+    openButton.setAttribute("aria-expanded", "false");
+    var animated = variant() === "A" || variant() === "B";
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(function () { if (!isOpen) surface.hidden = true; }, animated && !reduced ? 220 : 0);
+    refreshInviteBandVisibility();
+    updateNote();
+    openButton.focus();
+  }
+
+  document.addEventListener("keydown", function (event) {
+    if (!isOpen) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeWorkflow();
+      return;
+    }
+    if (event.key !== "Tab" || variant() === "C") return;
+    var items = focusable(surface);
+    if (items.length === 0) return;
+    var first = items[0];
+    var last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  });
+
+  functionSelect.addEventListener("change", function () { populateDepartments(functionSelect.value); });
+
+  scrim.addEventListener("mousedown", function (event) { if (event.target === scrim) closeWorkflow(); });
+  openButton.addEventListener("click", openWorkflow);
+  closeButton.addEventListener("click", closeWorkflow);
+  cancelButton.addEventListener("click", closeWorkflow);
+  doneButton.addEventListener("click", closeWorkflow);
+  againButton.addEventListener("click", function () { showForm(); nameInput.focus(); });
+
+  /* ── Function → Department narrowing (shipped behaviour) ────────────────── */
+  function populateDepartments(functionId, selectedDepartmentId) {
+    var entry = FUNCTIONS[functionId];
+    departmentSelect.innerHTML = "";
+    if (!entry) return;
+    entry.departments.forEach(function (pair) {
+      var option = document.createElement("option");
+      option.value = pair[0];
+      option.textContent = pair[1];
+      if (selectedDepartmentId && pair[0] === selectedDepartmentId) option.selected = true;
+      departmentSelect.appendChild(option);
+    });
+    if (!departmentSelect.value && departmentSelect.options.length) departmentSelect.selectedIndex = 0;
+  }
+
+  function fillDemo(index) {
+    var demo = DEMO[index % DEMO.length];
+    nameInput.value = demo.name;
+    emailInput.value = demo.email;
+    jobTitleInput.value = demo.jobTitle;
+    functionSelect.value = demo.functionId;
+    populateDepartments(demo.functionId, demo.departmentId);
+  }
+
+  function readForm() {
+    var functionOption = functionSelect.options[functionSelect.selectedIndex];
+    var departmentOption = departmentSelect.options[departmentSelect.selectedIndex];
+    return {
+      name: nameInput.value.trim(),
+      email: emailInput.value.trim(),
+      jobTitle: jobTitleInput.value.trim(),
+      functionName: functionOption ? functionOption.textContent : "",
+      departmentName: departmentOption ? departmentOption.textContent : ""
+    };
+  }
+
+  function addDirectoryRow(entry) {
+    var tbody = document.querySelector("#directory tbody");
+    if (!tbody) return;
+    var row = document.createElement("tr");
+    row.className = "wr-new-row";
+    row.setAttribute("data-fn", entry.functionName);
+    row.setAttribute("data-dept", entry.departmentName);
+    row.setAttribute("data-search", normalize(
+      entry.name + " " + entry.email + " " + entry.jobTitle + " " + entry.functionName + " " + entry.departmentName
+    ));
+    row.innerHTML =
+      '<td><span class="row-title">' + escapeHtml(entry.name) + "</span></td>" +
+      '<td class="muted">' + escapeHtml(entry.email) + "</td>" +
+      '<td class="hidden lg:table-cell">' + escapeHtml(entry.jobTitle) + "</td>" +
+      '<td class="hidden md:table-cell">' + escapeHtml(entry.functionName) + "</td>" +
+      '<td class="hidden sm:table-cell">' + escapeHtml(entry.departmentName) + "</td>";
+    tbody.appendChild(row);
+  }
+
+  /* ── the mock create ────────────────────────────────────────────────────── */
+  function createAccount() {
+    var entry = readForm();
+    var demo = DEMO[demoIndex % DEMO.length];
+    demoIndex += 1;
+    var invite = {
+      name: entry.name,
+      email: entry.email,
+      url: "http://127.0.0.1:3100/invite/" + demo.token,
+      expires: demo.expires
+    };
+    invites.push(invite);
+    addDirectoryRow(entry);
+    renderInviteBand();
+    applyFilters();
+    showResult(invite);
+    announce(entry.name + " added to the Directory. Invite link ready to copy.");
+    refreshInviteBandVisibility();
+    fillDemo(demoIndex);
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    createAccount();
+  });
+
+  function renderInviteBand() {
+    inviteList.innerHTML = "";
+    invites.forEach(function (invite) {
+      var item = document.createElement("li");
+      item.className = "note";
+      item.innerHTML =
+        '<div class="flex flex-wrap items-baseline justify-between gap-2">' +
+          '<span class="row-title">' + escapeHtml(invite.name) + " · " + escapeHtml(invite.email) + "</span>" +
+          '<span class="helper faint">expires ' + escapeHtml(invite.expires) + "</span>" +
+        "</div>" +
+        '<div class="mt-2 flex flex-wrap items-center gap-3">' +
+          '<code class="min-w-0 flex-1 break-all helper">' + escapeHtml(invite.url) + "</code>" +
+          '<button type="button" class="btn btn-secondary btn-sm" data-wr-copy="' + escapeHtml(invite.url) + '">Copy link</button>' +
+        "</div>";
+      inviteList.appendChild(item);
+    });
+    refreshInviteBandVisibility();
+  }
+
+  function refreshInviteBandVisibility() {
+    inviteBand.hidden = invites.length === 0 || isOpen;
+  }
+
+  /* ── copy link: shipped button/behaviour, review-safe fallback ─────────── */
+  var CHECK =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+    '<path d="M4 12.5l5 5L20 6.5"></path></svg>';
+
+  function legacyCopy(text) {
+    var area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand("copy"); } catch (error) { /* clipboard unavailable */ }
+    document.body.removeChild(area);
+  }
+
+  function copyLink(text, button) {
+    var done = function () {
+      announce("Invite link copied");
+      var original = button.innerHTML;
+      button.innerHTML = CHECK + "Copied";
+      window.setTimeout(function () { button.innerHTML = original; }, 1600);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { legacyCopy(text); done(); });
+    } else {
+      legacyCopy(text);
+      done();
+    }
+  }
+
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-wr-copy]");
+    if (!button) return;
+    var text = button.getAttribute("data-wr-copy") || resultUrl.textContent || "";
+    copyLink(text, button);
+  });
+
+  /* ── Directory filters (Question log treatment) ────────────────────────── */
+  var filter = { function: "", department: "", keyword: "" };
+
+  function setFilter(group, value) {
+    filter[group] = value;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-dir-filter="' + group + '"]'), function (link) {
+      var active = link.getAttribute("data-dir-value") === value;
+      link.classList.toggle("filter-link-active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    applyFilters();
+  }
+
+  function applyFilters() {
+    var rows = document.querySelectorAll("#directory tbody tr");
+    var visible = 0;
+    Array.prototype.forEach.call(rows, function (row) {
+      var matches =
+        (!filter.function || row.getAttribute("data-fn") === filter.function) &&
+        (!filter.department || row.getAttribute("data-dept") === filter.department) &&
+        (!filter.keyword || normalize(row.getAttribute("data-search")).indexOf(filter.keyword) !== -1);
+      row.hidden = !matches;
+      if (matches) visible += 1;
+    });
+    countLine.textContent = String(rows.length);
+    emptyLine.hidden = visible !== 0;
+    statusLine.textContent = visible === rows.length
+      ? "Showing all " + rows.length + " people"
+      : "Showing " + visible + " of " + rows.length + " people";
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-dir-filter]"), function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      var group = link.getAttribute("data-dir-filter");
+      var value = link.getAttribute("data-dir-value");
+      if (group === "function") {
+        setFilter("function", value);
+        if (filter.department) setFilter("department", "");
+      } else {
+        setFilter(group, value);
+      }
+    });
+  });
+
+  document.getElementById("dir-search").addEventListener("submit", function (event) {
+    event.preventDefault();
+    filter.keyword = normalize(searchInput.value.trim());
+    applyFilters();
+  });
+  searchInput.addEventListener("input", function () {
+    filter.keyword = normalize(searchInput.value.trim());
+    applyFilters();
+  });
+
+  /* ── review-bar variant switch: keep the open workflow consistent ──────── */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-kit-set^="variant:"]'), function (button) {
+    button.addEventListener("click", syncChrome);
+  });
+
+  /* ── init ──────────────────────────────────────────────────────────────── */
+  function init() {
+    populateDepartments(functionSelect.value, departmentSelect.value);
+    syncChrome();
+    applyFilters();
+    /* Direct-URL states for review/evidence: ?state=open or ?state=result. */
+    var state = new URLSearchParams(window.location.search).get("state");
+    if (state === "open" || state === "result") {
+      openWorkflow();
+      if (state === "result") createAccount();
+    }
+  }
+
+  init();
+})();
+</script>
+
+</body>
+</html>
