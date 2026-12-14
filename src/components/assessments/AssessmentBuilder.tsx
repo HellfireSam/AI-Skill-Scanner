@@ -54,6 +54,9 @@ export interface AssessmentQuestionOption {
   functionSlug: string;
   ready: boolean;
   readyReason: string;
+  /** The material-valid preview gate (not Ready): the same rule as the preview page. */
+  materialValid: boolean;
+  materialReason: string;
 }
 
 export interface AssessmentFunctionOption {
@@ -80,6 +83,13 @@ interface Props {
   questionOptions: AssessmentQuestionOption[];
   functionOptions: AssessmentFunctionOption[];
   employeeOptions: AssessmentEmployeeOption[];
+  /** The material-valid preview gate (same rule as the list, preview page and Question log). */
+  previewGate: {
+    ok: boolean;
+    reason: string;
+    source: "published" | "draft";
+    questions: { questionKey: string; materialValid: boolean; materialReason: string }[];
+  };
 }
 
 const SECTIONS = [
@@ -206,6 +216,7 @@ export function AssessmentBuilder({
   questionOptions,
   functionOptions,
   employeeOptions,
+  previewGate,
 }: Props) {
   const [assessment, setAssessment] = useState(initialAssessment);
   const [draft, setDraft] = useState<Draft>(() => draftFromAssessment(initialAssessment));
@@ -370,6 +381,26 @@ export function AssessmentBuilder({
     if (existing) existing.sections.push(entry);
     else groups.push({ group: entry.group, sections: [entry] });
   }
+  // The Preview action follows the material-valid gate (#346): Ready gates
+  // employees only. A published Assessment previews its latest published version
+  // (the server gate); a Draft previews its saved Questions, so the selected
+  // Questions' material validity drives the action without a reload.
+  const draftPreviewBlocker = (() => {
+    if (draft.questionIds.length === 0) {
+      return "Add at least one Question before previewing this Assessment.";
+    }
+    for (const questionId of draft.questionIds) {
+      const option = questionOptions.find((entry) => entry.id === questionId);
+      if (!option) return "This Question no longer exists.";
+      if (!option.materialValid) return option.materialReason;
+    }
+    return null;
+  })();
+  const activePreviewGate =
+    previewGate.source === "published"
+      ? { ok: previewGate.ok, reason: previewGate.reason }
+      : { ok: draftPreviewBlocker === null, reason: draftPreviewBlocker ?? "" };
+
   const position = sections.findIndex((entry) => entry.id === activeSection) + 1;
 
   const handleIndexKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
@@ -462,6 +493,27 @@ export function AssessmentBuilder({
               {notReady.length} {notReady.length === 1 ? "Question" : "Questions"} not ready
             </span>
           ) : null}
+          {activePreviewGate.ok ? (
+            <Link
+              href={`/admin/assessments/${assessment.id}/preview`}
+              className="btn btn-secondary"
+              title={
+                dirty
+                  ? "Preview uses the saved Assessment; save draft to preview your changes."
+                  : "Preview the saved Assessment"
+              }
+            >
+              Preview assessment
+            </Link>
+          ) : (
+            <span
+              className="btn btn-secondary cursor-not-allowed opacity-50"
+              title={activePreviewGate.reason}
+              aria-disabled="true"
+            >
+              Preview assessment
+            </span>
+          )}
           <button type="button" className="btn btn-secondary" onClick={() => void save()} disabled={saving}>
             {saving ? "Saving…" : "Save draft"}
           </button>

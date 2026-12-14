@@ -689,7 +689,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByRole("columnheader", { name: "Submission Time", exact: true })).toHaveCount(2);
       await expect(admin.getByRole("columnheader", { name: "Outcome", exact: true })).toHaveCount(0);
       await expect(admin.getByRole("columnheader", { name: "Finished", exact: true })).toHaveCount(0);
-      const employeeAttempts = admin.locator('section[aria-label="Employee Attempts"] tbody tr');
+      const employeeAttempts = admin.locator('section[aria-label="Employee Sessions"] tbody tr');
       const seededScoredRow = employeeAttempts.filter({ hasText: "100" }).last();
       await expect(seededScoredRow).toBeVisible();
       await seededScoredRow.getByRole("link", { name: "Report" }).click();

@@ -71,7 +71,7 @@ import {
   listPriorConversationSubmissions,
   listRubricFieldKeys,
 } from "../repository";
-import { checkReadiness, materialGate } from "../readiness";
+import { checkReadiness, previewMaterialValid } from "../readiness";
 import {
   deriveTaskScope,
   liveTestCase,
@@ -1007,16 +1007,14 @@ export async function startSession(
   const validation = await getLatestValidation(organizationId, question.id);
   const readiness = checkReadiness(question, validation);
   if (readiness.status !== "ready") {
-    // Admins can still preview a Conversation whose configuration is valid
-    // but whose Validation is stale or absent: the harness and Reference Conversation are
-    // what execute, so a preview stays honest while the Ready gate blocks
-    // examinees (ADR-0004 extension).
-    // Preview needs a structurally valid configuration (harness + Reference
-    // Script), not merely a Validation certificate; a half-built harness must not
-    // run even as a preview.
-    const previewableConversation =
-      input.origin === "preview" && question.type === "conversation" && materialGate(question).ok;
-    if (!previewableConversation) {
+    // Admins can preview any **material-valid** Question even while its Validation
+    // certificate is stale or absent: the harness and Reference material are what
+    // execute, so a preview stays honest while the Ready gate blocks examinees
+    // (ADR-0004 extension; settled 14 Dec 2026, #346). A material-invalid Question
+    // (half-built harness, missing Reference answer, broken answer key) must not run
+    // even as a preview.
+    const previewable = input.origin === "preview" && previewMaterialValid(question).ok;
+    if (!previewable) {
       throw new SessionEngineError("NOT_READY", readiness.reason);
     }
   }

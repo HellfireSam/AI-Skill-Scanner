@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { getLatestValidation, getQuestionByKey, listTerminalSessions } from "@/lib/repository";
-import { checkReadiness } from "@/lib/readiness";
+import { checkReadiness, previewMaterialValid } from "@/lib/readiness";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { PageHeader, Stamp, StatusStamp, TypeMark } from "@/components/ui";
 import { ATTEMPT_STATUS_COPY } from "@/lib/vocabulary";
@@ -60,6 +60,8 @@ export default async function SessionRegisterPage({
     getLatestValidation(organizationId, question.id),
   ]);
   const readiness = checkReadiness(question, validation);
+  // One preview gate for every surface (#346): material-valid, not Ready.
+  const previewGate = previewMaterialValid(question);
   const correctCount = question.options.filter((option) => option.isCorrect).length;
   // Number the Preview Runs over the Question's full terminal-Session list, then
   // split the tables: numbering a subset would renumber it.
@@ -93,8 +95,8 @@ export default async function SessionRegisterPage({
             <TypeMark type={question.type} multiSelect={correctCount > 1} />
             <StatusStamp status={readiness.status} reason={readiness.reason} />
             <Stamp tone="neutral">
-              {attempts.length} Attempt{attempts.length === 1 ? "" : "s"} · {previewRuns.length} Preview
-              {previewRuns.length === 1 ? "" : "s"}
+              {attempts.length} Employee Session{attempts.length === 1 ? "" : "s"} ·{" "}
+              {previewRuns.length} Preview Run{previewRuns.length === 1 ? "" : "s"}
             </Stamp>
             {question.archived ? <Stamp tone="pending">Archived</Stamp> : null}
           </>
@@ -104,9 +106,24 @@ export default async function SessionRegisterPage({
             <Link href={`/admin/questions/${question.key}/config`} className="btn btn-secondary">
               Config
             </Link>
-            <Link href={`/admin/questions/${question.key}/examinee`} className="btn btn-primary">
-              Preview
-            </Link>
+            {previewGate.ok ? (
+              <Link href={`/admin/questions/${question.key}/examinee`} className="btn btn-primary">
+                Preview
+              </Link>
+            ) : (
+              <span
+                className="btn btn-primary cursor-not-allowed opacity-50"
+                aria-disabled="true"
+                title={previewGate.reason}
+              >
+                Preview
+              </span>
+            )}
+            {previewGate.ok ? null : (
+              <span className="max-w-[320px] text-[11.5px] leading-snug text-faint" title={previewGate.reason}>
+                {previewGate.reason}
+              </span>
+            )}
           </>
         }
       />
@@ -142,8 +159,8 @@ export default async function SessionRegisterPage({
           <span className="label">Sessions</span>
           <select className="select" name="origin" defaultValue={filters.origin}>
             <option value="all">All Sessions</option>
-            <option value="examinee">Employee Attempts</option>
-            <option value="preview">Preview Sessions</option>
+            <option value="examinee">Employee Sessions</option>
+            <option value="preview">Preview Runs</option>
           </select>
         </label>
         <label className="field">
@@ -166,10 +183,10 @@ export default async function SessionRegisterPage({
 
       {/* The page's orange rule is the only line above the first table (#184). */}
       {filters.origin !== "preview" ? (
-      <section aria-label="Employee Attempts" className="mt-4">
+      <section aria-label="Employee Sessions" className="mt-4">
         <div className="plate register-flush">
           <div className="plate-head">
-            <h2 className="section-title">Employee Attempts</h2>
+            <h2 className="section-title">Employee Sessions</h2>
           </div>
           <div className="table-wrap">
             <table className="data register-table table-stack">
@@ -192,8 +209,8 @@ export default async function SessionRegisterPage({
                   <tr>
                     <td colSpan={4} className="text-muted" data-label="">
                       {filtered
-                        ? "No employee Attempts match these filters. Clear or widen the filters to see more"
-                        : "No employee Attempts yet. An Attempt appears here when an employee finishes a Session"}
+                        ? "No employee Sessions match these filters. Clear or widen the filters to see more"
+                        : "No employee Sessions yet. A Session appears here when an employee finishes a Question"}
                     </td>
                   </tr>
                 ) : (
@@ -227,10 +244,10 @@ export default async function SessionRegisterPage({
 
       ) : null}
       {filters.origin !== "examinee" ? (
-      <section aria-label="Preview Sessions" className="mt-10">
+      <section aria-label="Preview Runs" className="mt-10">
         <div className="plate">
           <div className="plate-head">
-            <h2 className="section-title">Preview Sessions</h2>
+            <h2 className="section-title">Preview Runs</h2>
           </div>
           <div className="table-wrap">
             <table className="data register-table table-stack">
@@ -242,7 +259,7 @@ export default async function SessionRegisterPage({
               </colgroup>
               <thead>
                 <tr>
-                  <th>Preview run</th>
+                  <th>Preview Run</th>
                   <th>Score</th>
                   <th>Submission Time</th>
                   <th>Report</th>
@@ -253,8 +270,8 @@ export default async function SessionRegisterPage({
                   <tr>
                     <td colSpan={4} className="text-muted" data-label="">
                       {filtered
-                        ? "No Preview Sessions match these filters. Clear or widen the filters to see more"
-                        : "No Preview Sessions stored. Open the Examinee View as an admin to create one"}
+                        ? "No Preview Runs match these filters. Clear or widen the filters to see more"
+                        : "No Preview Runs stored. Open the Examinee View or an Assessment preview as an admin to create one"}
                     </td>
                   </tr>
                 ) : (
@@ -262,7 +279,7 @@ export default async function SessionRegisterPage({
                     const outcome = registerOutcome(row);
                     return (
                       <tr key={row.sessionId}>
-                        <td data-label="Preview run">
+                        <td data-label="Preview Run">
                           <span className="row-title">
                             {row.previewOrdinal !== null ? `Preview ${row.previewOrdinal}` : "Preview"}
                           </span>

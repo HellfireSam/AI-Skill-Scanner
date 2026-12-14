@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import { AssessmentBuilder } from "@/components/assessments/AssessmentBuilder";
 import { getAssessment } from "@/lib/assessment-repository";
+import { loadAssessmentPreviewGate } from "@/lib/assessment-preview-server";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { checkReadiness } from "@/lib/readiness";
+import { checkReadiness, previewMaterialValid } from "@/lib/readiness";
 import { getLatestValidations, listEmployees, listFunctions, listQuestions } from "@/lib/repository";
 
 export const dynamic = "force-dynamic";
@@ -34,12 +35,18 @@ export default async function AssessmentBuilderPage({
     listEmployees(organizationId),
     listQuestions(organizationId),
   ]);
-  const validations = await getLatestValidations(
-    organizationId,
-    questions.map((question) => question.id),
-  );
+  const [validations, previewGate] = await Promise.all([
+    getLatestValidations(
+      organizationId,
+      questions.map((question) => question.id),
+    ),
+    // The builder bar's Preview gate uses the same material-valid rule as the
+    // Assessments list and the preview page; Ready gates employees only.
+    loadAssessmentPreviewGate(organizationId, assessmentId),
+  ]);
   const questionOptions = questions.map((question) => {
     const readiness = checkReadiness(question, validations.get(question.id) ?? null);
+    const preview = previewMaterialValid(question);
     return {
       id: question.id,
       key: question.key,
@@ -49,6 +56,8 @@ export default async function AssessmentBuilderPage({
       functionSlug: question.functionSlug ?? "unassigned",
       ready: readiness.status === "ready",
       readyReason: readiness.reason,
+      materialValid: preview.ok,
+      materialReason: preview.reason,
     };
   });
   const functionOptions = functions.map((fn) => ({
@@ -74,6 +83,7 @@ export default async function AssessmentBuilderPage({
         questionOptions={questionOptions}
         functionOptions={functionOptions}
         employeeOptions={employeeOptions}
+        previewGate={previewGate}
       />
     </>
   );

@@ -6,7 +6,7 @@ import {
   listQuestions,
 } from "@/lib/repository";
 import { assessmentContextsForQuestions, questionDeliveryFunctionLabel } from "@/lib/assessment-delivery";
-import { checkReadiness } from "@/lib/readiness";
+import { checkReadiness, previewMaterialValid } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { EmptyState, FilterLink, PageHeader, StatusStamp } from "@/components/ui";
 import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
@@ -63,6 +63,11 @@ export default async function QuestionLogPage({
       question.key,
       checkReadiness(question, latestValidations.get(question.id) ?? null),
     ]),
+  );
+  // One preview gate for every surface (#346): material-valid, not Ready. Ready
+  // gates employees only; a not-ready Question with valid material still previews.
+  const previewByKey = new Map(
+    questions.map((question) => [question.key, previewMaterialValid(question)]),
   );
   const activeFilters = describeQuestionLogFilters(filters, functionName);
   // A Function-free Question resolves its reader-facing Function from the
@@ -172,7 +177,7 @@ export default async function QuestionLogPage({
                   <th className="hidden w-[160px] lg:table-cell">Question type</th>
                   <th className="hidden lg:table-cell">Function</th>
                   <th className="hidden w-[260px] lg:table-cell">Status</th>
-                  <th className="right hidden lg:table-cell">Attempts</th>
+                  <th className="right hidden lg:table-cell">Sessions</th>
                   <th className="right hidden lg:table-cell">Avg score</th>
                   <th className="action-head right hidden lg:table-cell">Config</th>
                   <th className="action-head right hidden lg:table-cell">Report</th>
@@ -183,6 +188,8 @@ export default async function QuestionLogPage({
                 {summaries.map((summary) => {
                   const readiness = readinessByKey.get(summary.key);
                   const ready = readiness?.status === "ready";
+                  const preview = previewByKey.get(summary.key);
+                  const previewable = preview?.ok === true;
                   // Readiness reasons are authored in `lib/readiness.ts`; interface
                   // copy drops the terminal full stop (#173), as the comp does.
                   const stateDetail = ready ? null : readiness?.reason?.replace(/\.$/, "");
@@ -194,12 +201,16 @@ export default async function QuestionLogPage({
                       <Link href={`/admin/questions/${summary.key}/sessions`} className="row-action">
                         Report
                       </Link>
-                      {ready ? (
+                      {previewable ? (
                         <Link href={`/admin/questions/${summary.key}/examinee`} className="row-action">
                           Preview
                         </Link>
                       ) : (
-                        <span className="row-action text-faint" title={readiness?.reason}>
+                        <span
+                          className="row-action text-faint"
+                          title={preview?.reason}
+                          aria-disabled="true"
+                        >
                           Preview
                         </span>
                       )}
@@ -229,7 +240,7 @@ export default async function QuestionLogPage({
                             <p className="mt-1 max-w-[52ch] helper">{stateDetail}</p>
                           ) : null}
                           <p className="mt-1 helper">
-                            {summary.attempts} attempts · {formatScore(summary.avgTotal ?? null)} avg score
+                            {summary.attempts} Sessions · {formatScore(summary.avgTotal ?? null)} avg score
                           </p>
                           <div className="mt-2">{rowActions}</div>
                         </div>
@@ -257,12 +268,16 @@ export default async function QuestionLogPage({
                         </Link>
                       </td>
                       <td className="action-cell hidden lg:table-cell">
-                        {ready ? (
+                        {previewable ? (
                           <Link href={`/admin/questions/${summary.key}/examinee`} className="row-action">
                             Preview
                           </Link>
                         ) : (
-                          <span className="row-action text-faint" title={readiness?.reason}>
+                          <span
+                            className="row-action text-faint"
+                            title={preview?.reason}
+                            aria-disabled="true"
+                          >
                             Preview
                           </span>
                         )}

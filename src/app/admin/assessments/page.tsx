@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { listAssessments } from "@/lib/assessment-repository";
+import { assessmentPreviewHref } from "@/lib/assessment-preview";
+import { loadAssessmentPreviewGates } from "@/lib/assessment-preview-server";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { EmptyState, PageHeader, Stamp } from "@/components/ui";
 import { EditIcon } from "@/components/icons";
@@ -44,6 +46,13 @@ export default async function AssessmentsPage({
     (assessment) =>
       (status === null || assessment.status === status) &&
       (needle === "" || assessment.name.toLowerCase().includes(needle)),
+  );
+  // The preview gate is material-valid (not Ready, not Published): the same
+  // `previewMaterialValid` rule the Question log, Session register and Examinee
+  // preview page use. A blocked row shows the first blocker's reason.
+  const previewGates = await loadAssessmentPreviewGates(
+    organizationId,
+    filtered.map((assessment) => assessment.id),
   );
 
   return (
@@ -163,15 +172,52 @@ export default async function AssessmentsPage({
                     <Stamp tone="pending">Draft</Stamp>
                   )}
                 </td>
-                <td className="py-3.5 text-right">
-                  <Link
-                    className="inline-flex h-8 w-8 items-center justify-center border border-transparent text-muted hover:border-rule hover:text-ink"
-                    href={`/admin/assessments/${assessment.id}`}
-                    aria-label={`Edit ${assessment.name}`}
-                    title={`Edit ${assessment.name}`}
-                  >
-                    <EditIcon aria-hidden="true" />
-                  </Link>
+                <td className="py-3.5 text-right align-top">
+                  <div className="flex flex-col items-end gap-1">
+                    <div className="flex items-center gap-3">
+                      {(() => {
+                        const gate = previewGates.get(assessment.id);
+                        if (gate?.ok) {
+                          return (
+                            <Link
+                              className="row-action"
+                              href={assessmentPreviewHref(assessment.id)}
+                              title={`Preview ${assessment.name}`}
+                            >
+                              Preview
+                            </Link>
+                          );
+                        }
+                        const reason = gate?.reason ?? "Preview is not available for this Assessment.";
+                        return (
+                          <span
+                            className="row-action text-faint"
+                            title={reason}
+                            aria-disabled="true"
+                          >
+                            Preview
+                          </span>
+                        );
+                      })()}
+                      <Link
+                        className="inline-flex h-8 w-8 items-center justify-center border border-transparent text-muted hover:border-rule hover:text-ink"
+                        href={`/admin/assessments/${assessment.id}`}
+                        aria-label={`Edit ${assessment.name}`}
+                        title={`Edit ${assessment.name}`}
+                      >
+                        <EditIcon aria-hidden="true" />
+                      </Link>
+                    </div>
+                    {(() => {
+                      const gate = previewGates.get(assessment.id);
+                      if (gate?.ok) return null;
+                      return (
+                        <span className="max-w-[240px] text-[11px] leading-snug text-faint">
+                          {gate?.reason ?? "Preview is not available for this Assessment."}
+                        </span>
+                      );
+                    })()}
+                  </div>
                 </td>
               </tr>
             ))}
