@@ -526,15 +526,15 @@ suite("assessment-delivery", async () => {
 
     const freeReport = await getSessionReport(organizationId, freeSession.id);
     equal(
-      freeReport.functionName,
-      employee.functionName,
-      "the report resolves the Function from the Assessment's frozen Examinee context",
+      freeReport.departmentName,
+      employee.departmentName,
+      "the report resolves the Examinee's Department",
     );
     const directReport = await getSessionReport(organizationId, direct.id);
     equal(
-      directReport.functionName,
-      question.functionName ?? "Unassigned",
-      "a direct Session's report keeps the Question's Function",
+      directReport.departmentName,
+      employee.departmentName,
+      "a direct Session's report shows the same Examinee Department",
     );
   }
 

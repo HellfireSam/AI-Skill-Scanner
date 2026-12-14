@@ -48,6 +48,7 @@ async function main(): Promise<void> {
   const migrated = await tableNames();
   const expectedTables = [
     "attempts",
+    "departments",
     "employees",
     "functions",
     "mc_options",
@@ -75,6 +76,10 @@ async function main(): Promise<void> {
     .insert(schema.functions)
     .values({ organizationId: organization.id, slug: "test-function", name: "Test Function", sortOrder: 1 })
     .returning();
+  const [department] = await db
+    .insert(schema.departments)
+    .values({ organizationId: organization.id, functionId: fn.id, slug: "test-department", name: "Test Department", sortOrder: 1 })
+    .returning();
   const [employee] = await db
     .insert(schema.employees)
     .values({
@@ -82,6 +87,7 @@ async function main(): Promise<void> {
       name: "Ada Lovelace",
       email: "ada@example.test",
       functionId: fn.id,
+      departmentId: department.id,
       jobTitle: "Senior Analyst",
     })
     .returning();
@@ -258,6 +264,22 @@ async function main(): Promise<void> {
     if (id === undefined) throw new Error(`The legacy ${slug} Function was not inserted.`);
     return id;
   };
+  // These synthetic legacy rows are inserted after migration 0032 has already
+  // run, so every Employee needs a Department. The one Department points at the
+  // retained IT Function: the collapse migration deletes Sales, Finance and
+  // Operations, and a Department FK to a deleted Function would block that
+  // DELETE. (In a real database the collapse migration runs before Departments
+  // exist, so this ordering only exists inside this test.)
+  const [legacyDepartment] = await db
+    .insert(schema.departments)
+    .values({
+      organizationId: legacyOrganization.id,
+      functionId: legacyFunctionId("it"),
+      slug: "legacy-service-desk",
+      name: "Legacy Service Desk",
+      sortOrder: 1,
+    })
+    .returning();
   const legacyQuestions = [
     { key: "legacy-sales-question", functionSlug: "sales" },
     { key: "legacy-finance-question", functionSlug: "finance" },
@@ -283,6 +305,7 @@ async function main(): Promise<void> {
       name: `Legacy ${functionSlug} Employee`,
       email: `legacy.${functionSlug}@example.test`,
       functionId: legacyFunctionId(functionSlug),
+      departmentId: legacyDepartment.id,
       jobTitle: "Consultant",
     })),
   );

@@ -9,11 +9,11 @@
  * (`n_runs` 1–5, positive time limit).
  *
  * Tenancy is part of the data model: every root record carries an
- * `organization_id`, and `functions`/`employees`/`questions.key` are unique per
- * Organization rather than globally. `Question.key` is a plain per-Organization
- * identifier (ADR-0026); it is no longer a link to a runtime directory.
- * Sessions, Events and scoring extensions arrive with their own migrations in
- * later tickets; do not add them here.
+ * `organization_id`, and `functions`/`departments`/`employees`/`questions.key`
+ * are unique per Organization rather than globally. `Question.key` is a plain
+ * per-Organization identifier (ADR-0026); it is no longer a link to a runtime
+ * directory. Sessions, Events and scoring extensions arrive with their own
+ * migrations in later tickets; do not add them here.
  *
  * Migration files are generated into `drizzle/` and are append-only: never edit a
  * migration that has shipped. `npm run db:generate` creates a new one from this
@@ -58,6 +58,37 @@ export const functions = pgTable(
   ],
 );
 
+/**
+ * A Department is the unit *within* a Function that an Employee belongs to
+ * (Business → Finance / Operations / Sales; IT → IT Service Desk / IT
+ * Infrastructure). Assessments still target Functions; the Department is the
+ * finer organizational grouping shown on Manage Accounts.
+ */
+export const departments = pgTable(
+  "departments",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    functionId: integer("function_id")
+      .notNull()
+      .references(() => functions.id),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("departments_org_function_slug_unique").on(
+      table.organizationId,
+      table.functionId,
+      table.slug,
+    ),
+    index("idx_departments_organization").on(table.organizationId),
+    index("idx_departments_function").on(table.functionId),
+  ],
+);
+
 export const employees = pgTable(
   "employees",
   {
@@ -70,15 +101,20 @@ export const employees = pgTable(
     functionId: integer("function_id")
       .notNull()
       .references(() => functions.id),
+    /** The Department within that Function; an Employee always has one. */
+    departmentId: integer("department_id")
+      .notNull()
+      .references(() => departments.id),
     /**
      * The employee's authored job title (#234). It replaces the hidden legacy
-     * `seniority` attribute; the employee's Department is their Function.
+     * `seniority` attribute.
      */
     jobTitle: text("job_title").notNull().default("Employee"),
   },
   (table) => [
     uniqueIndex("employees_org_email_unique").on(table.organizationId, table.email),
     index("idx_employees_organization").on(table.organizationId),
+    index("idx_employees_department").on(table.departmentId),
   ],
 );
 

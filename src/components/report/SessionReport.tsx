@@ -90,7 +90,7 @@ function SessionDetailsSection({ report }: { report: SessionReportModel }) {
           </div>
           <div className="kv-row">
             <dt className="kv-key">Department</dt>
-            <dd className="kv-val">{report.functionName}</dd>
+            <dd className="kv-val">{report.departmentName}</dd>
           </div>
           <div className="kv-row">
             <dt className="kv-key">Question type</dt>

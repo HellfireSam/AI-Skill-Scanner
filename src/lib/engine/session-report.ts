@@ -63,7 +63,13 @@ export interface SessionReport {
   questionKey: string;
   questionTitle: string;
   questionType: QuestionType;
-  functionName: string;
+  /**
+   * The Examinee's Department. A delivered Session resolves it from the live
+   * Employee record; a Preview Session or a Session whose Employee row is gone
+   * falls back to the delivering Assessment's frozen Function (the pre-Department
+   * resolution) so the row is never blank.
+   */
+  departmentName: string;
   origin: SessionOrigin;
   status: SessionStatus;
   /** The Session's judging state, so a pending/failed score is never invented. */
@@ -204,7 +210,7 @@ export function decodeConversationEvidence(json: string | null | undefined): Con
 export function buildSessionReport(args: {
   session: SessionState;
   events: SessionEvent[];
-  functionName: string;
+  departmentName: string;
   employee: ReportExaminee | null;
   /** Decoded once by the loader: frozen Attempt evidence or the Preview derivation. */
   conversation: ConversationEvidence | null;
@@ -220,7 +226,7 @@ export function buildSessionReport(args: {
    */
   tokenGoal?: number | null;
 }): SessionReport {
-  const { session, events, functionName, employee, conversation } = args;
+  const { session, events, departmentName, employee, conversation } = args;
   const preview = session.origin === "preview";
   return {
     sessionId: session.id,
@@ -228,7 +234,7 @@ export function buildSessionReport(args: {
     questionKey: session.questionKey,
     questionTitle: session.questionTitle,
     questionType: session.questionType,
-    functionName,
+    departmentName,
     origin: session.origin,
     status: session.status,
     judgeStatus: session.judgeStatus,

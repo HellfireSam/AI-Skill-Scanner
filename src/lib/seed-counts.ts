@@ -15,6 +15,8 @@ export type SeedProfileName = "pilot" | "full";
 
 export interface SeedProfileCounts {
   functions: number;
+  /** Departments under those Functions (Business: 3, IT: 2). */
+  departments: number;
   employees: number;
   questions: number;
   /** Questions that seed Ready (one full-bank Single prompt item starts Not Ready). */
@@ -37,6 +39,7 @@ export const SEED_COUNTS: Readonly<Record<SeedProfileName, SeedProfileCounts>> =
   // pilot Conversation's 5 scored demo Attempts.
   pilot: {
     functions: 2,
+    departments: 5,
     employees: 66,
     questions: 3,
     readyQuestions: 3,
@@ -50,6 +53,7 @@ export const SEED_COUNTS: Readonly<Record<SeedProfileName, SeedProfileCounts>> =
   // The explicit `npm run seed:full` catalogue.
   full: {
     functions: 2,
+    departments: 5,
     employees: 66,
     questions: 19,
     readyQuestions: 18,

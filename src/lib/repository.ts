@@ -12,6 +12,7 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } fr
 import { getDb, type AppDatabase } from "./db/client";
 import {
   attempts,
+  departments,
   employees,
   events,
   functions,
@@ -104,15 +105,28 @@ export interface FunctionRecord {
   sortOrder: number;
 }
 
+/** A Department is the unit within a Function that an Employee belongs to. */
+export interface DepartmentRecord {
+  id: number;
+  organizationId: number;
+  functionId: number;
+  slug: string;
+  name: string;
+  sortOrder: number;
+}
+
 export interface EmployeeRecord {
   id: number;
   name: string;
   email: string;
   functionId: number;
-  /** The employee's authored job title (#234); Department is their Function. */
+  departmentId: number;
+  /** The employee's authored job title (#234). */
   jobTitle: string;
   functionSlug: string;
   functionName: string;
+  departmentSlug: string;
+  departmentName: string;
 }
 
 export interface QuestionSummaryRow {
@@ -194,15 +208,85 @@ export async function insertFunction(
   return row.id;
 }
 
+function mapDepartmentRow(row: typeof departments.$inferSelect): DepartmentRecord {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    functionId: row.functionId,
+    slug: row.slug,
+    name: row.name,
+    sortOrder: row.sortOrder,
+  };
+}
+
+/**
+ * Every Department in the Organization, in Function order and then Department
+ * order, so a caller can render the Function → Department hierarchy directly.
+ */
+export async function listDepartments(organizationId: number): Promise<DepartmentRecord[]> {
+  const rows = await getDb()
+    .select({ department: departments })
+    .from(departments)
+    .innerJoin(functions, eq(functions.id, departments.functionId))
+    .where(eq(departments.organizationId, organizationId))
+    .orderBy(asc(functions.sortOrder), asc(departments.sortOrder), asc(departments.id));
+  return rows.map((row) => mapDepartmentRow(row.department));
+}
+
+export async function getDepartmentById(
+  organizationId: number,
+  id: number,
+): Promise<DepartmentRecord | null> {
+  const rows = await getDb()
+    .select()
+    .from(departments)
+    .where(and(eq(departments.organizationId, organizationId), eq(departments.id, id)))
+    .limit(1);
+  return rows[0] ? mapDepartmentRow(rows[0]) : null;
+}
+
+/** The Function's first Department in sort order; the fallback for a caller that names no Department. */
+export async function getFirstDepartmentForFunction(
+  organizationId: number,
+  functionId: number,
+): Promise<DepartmentRecord | null> {
+  const rows = await getDb()
+    .select()
+    .from(departments)
+    .where(and(eq(departments.organizationId, organizationId), eq(departments.functionId, functionId)))
+    .orderBy(asc(departments.sortOrder), asc(departments.id))
+    .limit(1);
+  return rows[0] ? mapDepartmentRow(rows[0]) : null;
+}
+
+export async function insertDepartment(
+  organizationId: number,
+  functionId: number,
+  slug: string,
+  name: string,
+  sortOrder: number,
+): Promise<number> {
+  const scopedFunction = await getFunctionById(organizationId, functionId);
+  if (!scopedFunction) throw new Error("Function not found in this Organization.");
+  const [row] = await getDb()
+    .insert(departments)
+    .values({ organizationId, functionId, slug, name, sortOrder })
+    .returning({ id: departments.id });
+  return row.id;
+}
+
 function employeeSelection() {
   return {
     id: employees.id,
     name: employees.name,
     email: employees.email,
     functionId: employees.functionId,
+    departmentId: employees.departmentId,
     jobTitle: employees.jobTitle,
     functionSlug: functions.slug,
     functionName: functions.name,
+    departmentSlug: departments.slug,
+    departmentName: departments.name,
   };
 }
 
@@ -211,6 +295,7 @@ export async function listEmployees(organizationId: number): Promise<EmployeeRec
     .select(employeeSelection())
     .from(employees)
     .innerJoin(functions, eq(functions.id, employees.functionId))
+    .innerJoin(departments, eq(departments.id, employees.departmentId))
     .where(eq(employees.organizationId, organizationId))
     .orderBy(asc(functions.sortOrder), asc(employees.name));
 }
@@ -223,6 +308,7 @@ export async function getEmployeeById(
     .select(employeeSelection())
     .from(employees)
     .innerJoin(functions, eq(functions.id, employees.functionId))
+    .innerJoin(departments, eq(departments.id, employees.departmentId))
     .where(and(eq(employees.organizationId, organizationId), eq(employees.id, id)))
     .limit(1);
   return rows[0] ?? null;
@@ -233,13 +319,19 @@ export async function insertEmployee(
   name: string,
   email: string,
   functionId: number,
+  departmentId: number,
   jobTitle: string,
 ): Promise<number> {
   const scopedFunction = await getFunctionById(organizationId, functionId);
   if (!scopedFunction) throw new Error("Function not found in this Organization.");
+  const scopedDepartment = await getDepartmentById(organizationId, departmentId);
+  if (!scopedDepartment) throw new Error("Department not found in this Organization.");
+  if (scopedDepartment.functionId !== functionId) {
+    throw new Error("The Department does not belong to the Employee's Function.");
+  }
   const [row] = await getDb()
     .insert(employees)
-    .values({ organizationId, name, email, functionId, jobTitle })
+    .values({ organizationId, name, email, functionId, departmentId, jobTitle })
     .returning({ id: employees.id });
   return row.id;
 }

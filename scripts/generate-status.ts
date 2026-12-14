@@ -118,15 +118,15 @@ function seedSection(): string {
   };
   const rows = profiles.map((profile) => {
     const counts = SEED_COUNTS[profile];
-    return `| ${inlineCode(profile)} | ${inlineCode(commands[profile])} | ${counts.functions} | ${counts.employees} | ${counts.questions} (${counts.readyQuestions}) | ${counts.validations} | ${counts.attempts} (${counts.scoredAttempts} / ${counts.awaitingAttempts}) |`;
+    return `| ${inlineCode(profile)} | ${inlineCode(commands[profile])} | ${counts.functions} | ${counts.departments} | ${counts.employees} | ${counts.questions} (${counts.readyQuestions}) | ${counts.validations} | ${counts.attempts} (${counts.scoredAttempts} / ${counts.awaitingAttempts}) |`;
   });
   return [
     "## Demo seed",
     "",
     "Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence and analytics suites assert the live seed against them, so this table cannot drift from the database.",
     "",
-    "| Profile | Command | Functions | Employees | Questions (Ready) | Validations | Attempts (scored / awaiting) |",
-    "|---|---|---:|---:|---:|---:|---:|",
+    "| Profile | Command | Functions | Departments | Employees | Questions (Ready) | Validations | Attempts (scored / awaiting) |",
+    "|---|---|---:|---:|---:|---:|---:|---:|",
     ...rows,
     "",
   ].join("\n");

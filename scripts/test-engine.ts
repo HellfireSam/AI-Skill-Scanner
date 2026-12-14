@@ -139,6 +139,7 @@ async function main(): Promise<void> {
     "Engine Lifecycle Employee",
     "engine-lifecycle@hk.pwc.com",
     itFunctionId,
+    itEmployee.departmentId,
     "Mid",
   );
 

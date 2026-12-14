@@ -7,6 +7,7 @@ import {
   ADMIN_PREVIEW_TURNS,
   CONVERSATION_KEY,
   CONVERSATION_TITLE,
+  EMPLOYEE_DEPARTMENT,
   EMPLOYEE_FUNCTION,
   EMPLOYEE_JOB_TITLE,
   EMPLOYEE_NAME,
@@ -443,13 +444,15 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
-      await admin.getByLabel("Department").selectOption({ label: EMPLOYEE_FUNCTION });
+      await admin.getByLabel("Function").selectOption({ label: EMPLOYEE_FUNCTION });
+      await admin.getByLabel("Department").selectOption({ label: EMPLOYEE_DEPARTMENT });
       await admin.getByRole("button", { name: "Create account & invite" }).click();
-      // #234: the directory shows the authored job title and the Department
-      // (the employee's Function) as one pair of words.
+      // #234: the directory shows the authored job title, the Function and the
+      // Department within it.
       const directoryRow = admin.getByRole("row").filter({ hasText: EMPLOYEE_NAME }).first();
       await expect(directoryRow.getByText(EMPLOYEE_JOB_TITLE)).toBeVisible();
       await expect(directoryRow.getByText(EMPLOYEE_FUNCTION)).toBeVisible();
+      await expect(directoryRow.getByText(EMPLOYEE_DEPARTMENT)).toBeVisible();
       const inviteLink = admin.locator("code").filter({ hasText: "/invite/" }).first();
       await expect(inviteLink).toBeVisible();
       const inviteUrl = (await inviteLink.textContent())?.trim();

@@ -1,5 +1,5 @@
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { listEmployees, listFunctions } from "@/lib/repository";
+import { listDepartments, listEmployees, listFunctions } from "@/lib/repository";
 import { EmployeeAccessManager, type EmployeeAccessRow } from "@/components/config/EmployeeAccessManager";
 import { PageHeader } from "@/components/ui";
 
@@ -8,8 +8,9 @@ export const metadata = { title: "Manage Accounts" };
 
 export default async function PeoplePage() {
   const { organizationId } = await requireAdminIdentity();
-  const [functions, employees] = await Promise.all([
+  const [functions, departments, employees] = await Promise.all([
     listFunctions(organizationId),
+    listDepartments(organizationId),
     listEmployees(organizationId),
   ]);
 
@@ -19,6 +20,7 @@ export default async function PeoplePage() {
     email: employee.email,
     jobTitle: employee.jobTitle,
     functionName: employee.functionName,
+    departmentName: employee.departmentName,
   }));
 
   return (
@@ -27,6 +29,11 @@ export default async function PeoplePage() {
       <EmployeeAccessManager
         employees={rows}
         functions={functions.map((fn) => ({ id: fn.id, name: fn.name }))}
+        departments={departments.map((department) => ({
+          id: department.id,
+          name: department.name,
+          functionId: department.functionId,
+        }))}
       />
     </div>
   );

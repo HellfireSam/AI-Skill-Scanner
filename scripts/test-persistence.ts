@@ -30,6 +30,7 @@ import {
   getLatestValidation,
   getQuestionByKey,
   insertAttempt,
+  listDepartments,
   listEmployees,
   listFunctions,
   listAttemptFacts,
@@ -74,7 +75,29 @@ async function main(): Promise<void> {
   assert(pilot.profile === "pilot", "the summary reports the profile it seeded");
   assert(pilot.organization.slug === DEMO_ORGANIZATION_SLUG, "the pilot seed creates the demo Organization");
   assert(pilot.functions === 2, "the pilot seed creates the 2 Functions (Business and IT)");
+  assert(pilot.departments === 5, "the pilot seed creates the 5 Departments under those Functions");
   assert(pilot.employees === 66, "the pilot seed creates all 66 Employees");
+  const pilotDepartments = await listDepartments(pilot.organization.id);
+  equal(
+    pilotDepartments.map((department) => department.name),
+    ["Finance", "Operations", "Sales", "IT Service Desk", "IT Infrastructure"],
+    "the Departments are Business: Finance / Operations / Sales and IT: IT Service Desk / IT Infrastructure",
+  );
+  const pilotEmployees = await listEmployees(pilot.organization.id);
+  const departmentFunctions = new Map(pilotDepartments.map((department) => [department.id, department.functionId]));
+  assert(
+    pilotEmployees.every(
+      (employee) =>
+        employee.departmentId !== null &&
+        employee.departmentName !== "" &&
+        departmentFunctions.get(employee.departmentId) === employee.functionId,
+    ),
+    "every seeded Employee belongs to a Department of their own Function",
+  );
+  assert(
+    new Set(pilotEmployees.map((employee) => employee.departmentId)).size === pilotDepartments.length,
+    "the seeded Employees are spread across every Department",
+  );
   assert(pilot.questions === 3, "the pilot seed creates exactly three Questions");
   const pilotSeeds = seedQuestionsForProfile("pilot");
   assert(
@@ -221,6 +244,7 @@ async function main(): Promise<void> {
   assert(summary.profile === "full", "the full-bank summary reports its profile");
   assert(summary.organization.slug === DEMO_ORGANIZATION_SLUG, "the seed creates the demo Organization");
   assert(summary.functions === 2, "the seed creates 2 Functions (Business and IT)");
+  assert(summary.departments === 5, "the seed creates the 5 Departments under those Functions");
   assert(summary.employees === 66, "the seed creates 66 Employees");
   assert(summary.questions === SEED_QUESTIONS.length, `the seed creates ${SEED_QUESTIONS.length} Questions`);
 
@@ -482,8 +506,16 @@ async function main(): Promise<void> {
 
   console.log("employee job title and department (#234)");
   const invitationFunction = (await listFunctions(summary.organization.id))[0];
+  const invitationDepartments = (await listDepartments(summary.organization.id)).filter(
+    (department) => department.functionId === invitationFunction?.id,
+  );
+  const fallbackDepartment = invitationDepartments[0];
+  const explicitDepartment = invitationDepartments[invitationDepartments.length - 1];
+  if (!invitationFunction || !fallbackDepartment || !explicitDepartment) {
+    throw new Error("the seed needs a Function with Departments and a user to invite from.");
+  }
   const [adminUser] = await getDb().select().from(users).limit(1);
-  if (!invitationFunction || !adminUser) throw new Error("the seed needs a Function and a user to invite from.");
+  if (!adminUser) throw new Error("the seed needs a Function and a user to invite from.");
   const invited = await createEmployeeAccount(
     {
       organizationId: summary.organization.id,
@@ -500,12 +532,67 @@ async function main(): Promise<void> {
   assert(redeemed.ok, "the invited Employee can redeem the one-time invite");
   if (redeemed.ok) {
     equal(redeemed.identity.jobTitle, "Principal Consultant", "the identity carries the authored job title");
-    equal(redeemed.identity.functionName, invitationFunction.name, "the identity carries the Department (its Function)");
+    equal(redeemed.identity.functionName, invitationFunction.name, "the identity carries the Function");
+    equal(
+      redeemed.identity.departmentName,
+      fallbackDepartment.name,
+      "the identity carries the Function's first Department when none is named",
+    );
   }
   const createdInviteEmployee = (await listEmployees(summary.organization.id)).find(
     (employee) => employee.id === invited.employeeId,
   );
   equal(createdInviteEmployee?.jobTitle, "Principal Consultant", "the Employee row stores the job title");
+  equal(createdInviteEmployee?.departmentName, fallbackDepartment.name, "the Employee row stores the Department");
+
+  const explicit = await createEmployeeAccount(
+    {
+      organizationId: summary.organization.id,
+      createdByUserId: adminUser.id,
+      name: "Explicit Department Probe",
+      email: `explicit.department.${Date.now()}@example.test`,
+      functionId: invitationFunction.id,
+      departmentId: explicitDepartment.id,
+      jobTitle: "Manager",
+    },
+    "http://127.0.0.1:3100",
+    72,
+  );
+  const explicitRedeemed = await exchangeInvite(explicit.inviteToken, "employee-password-1");
+  if (explicitRedeemed.ok) {
+    equal(
+      explicitRedeemed.identity.departmentName,
+      explicitDepartment.name,
+      "an explicitly named Department within the Function is honoured",
+    );
+  }
+  const foreignFunction = (await listFunctions(summary.organization.id))[1];
+  const foreignDepartment = (await listDepartments(summary.organization.id)).find(
+    (department) => department.functionId === foreignFunction?.id,
+  );
+  let crossFunctionDepartmentRefused = false;
+  try {
+    await createEmployeeAccount(
+      {
+        organizationId: summary.organization.id,
+        createdByUserId: adminUser.id,
+        name: "Cross Department Probe",
+        email: `cross.department.${Date.now()}@example.test`,
+        functionId: invitationFunction.id,
+        departmentId: foreignDepartment?.id,
+        jobTitle: "Manager",
+      },
+      "http://127.0.0.1:3100",
+      72,
+    );
+  } catch (error) {
+    crossFunctionDepartmentRefused =
+      error instanceof AuthIdentityError && error.code === "DEPARTMENT_NOT_FOUND";
+  }
+  assert(
+    crossFunctionDepartmentRefused,
+    "a Department from another Function is refused when creating an Employee account",
+  );
   let jobTitleRequired = false;
   try {
     await createEmployeeAccount(

@@ -13,11 +13,21 @@ export interface SeedFunction {
   order: number;
 }
 
+/** A Department under a Function; the demo headcount is authored per Department. */
+export interface SeedDepartment {
+  slug: string;
+  name: string;
+  functionSlug: string;
+  order: number;
+  employeeCount: number;
+}
+
 export interface SeedEmployee {
   name: string;
   email: string;
   functionSlug: string;
-  /** The authored job title; Department is the Function (#234). */
+  departmentSlug: string;
+  /** The authored job title (#234). */
   jobTitle: string;
 }
 
@@ -79,14 +89,30 @@ export const SEED_FUNCTIONS: SeedFunction[] = [
 ];
 
 /**
- * Demo employee headcount per Function (#175). Business carries the folded total
- * of the retired Functions — Sales 20 + Finance 18 + Operations 8 = 46 — so the
- * demo Organization still has 66 Employees in total.
+ * The demo's Departments, the unit *within* a Function that an Employee belongs
+ * to: Business is Finance / Operations / Sales, IT is IT Service Desk / IT
+ * Infrastructure. The historical folded-Function headcounts still add up —
+ * Sales 20 + Finance 18 + Operations 8 = 46 for Business and 12 + 8 = 20 for IT,
+ * so the demo Organization keeps its 66 Employees.
  */
-export const EMPLOYEE_COUNTS: Record<string, number> = {
-  business: 46,
-  it: 20,
-};
+export const SEED_DEPARTMENTS: SeedDepartment[] = [
+  { slug: "finance", name: "Finance", functionSlug: "business", order: 1, employeeCount: 18 },
+  { slug: "operations", name: "Operations", functionSlug: "business", order: 2, employeeCount: 8 },
+  { slug: "sales", name: "Sales", functionSlug: "business", order: 3, employeeCount: 20 },
+  { slug: "it-service-desk", name: "IT Service Desk", functionSlug: "it", order: 1, employeeCount: 12 },
+  { slug: "it-infrastructure", name: "IT Infrastructure", functionSlug: "it", order: 2, employeeCount: 8 },
+];
+
+/** Demo employee headcount per Function, derived from the Department headcounts. */
+export const EMPLOYEE_COUNTS: Record<string, number> = Object.fromEntries(
+  SEED_FUNCTIONS.map((fn) => [
+    fn.slug,
+    SEED_DEPARTMENTS.filter((department) => department.functionSlug === fn.slug).reduce(
+      (sum, department) => sum + department.employeeCount,
+      0,
+    ),
+  ]),
+);
 
 const FIRST_NAMES = [
   "Amara", "Ben", "Chloe", "Daniel", "Elena", "Farid", "Grace", "Hugo", "Isabel", "Jonas",
@@ -117,26 +143,44 @@ export function buildEmployees(): SeedEmployee[] {
   const employees: SeedEmployee[] = [];
   let index = 0;
   for (const fn of SEED_FUNCTIONS) {
+    const functionDepartments = SEED_DEPARTMENTS.filter(
+      (department) => department.functionSlug === fn.slug,
+    );
+    if (functionDepartments.length === 0) {
+      throw new Error(`No demo Department declared for the ${fn.slug} Function.`);
+    }
     const count = EMPLOYEE_COUNTS[fn.slug];
     if (count === undefined) throw new Error(`No demo employee count declared for the ${fn.slug} Function.`);
-    for (let i = 0; i < count; i += 1) {
-      const first = FIRST_NAMES[index % FIRST_NAMES.length];
-      const last = LAST_NAMES[(index * 7 + i) % LAST_NAMES.length];
-      let name = `${first} ${last}`;
-      let suffix = 2;
-      while (used.has(name)) {
-        name = `${first} ${last} ${suffix}`;
-        suffix += 1;
+    // `i` is the Employee's place within the Function, so Department assignment
+    // does not change the generated names.
+    let i = 0;
+    for (const department of functionDepartments) {
+      for (let j = 0; j < department.employeeCount; j += 1) {
+        const first = FIRST_NAMES[index % FIRST_NAMES.length];
+        const last = LAST_NAMES[(index * 7 + i) % LAST_NAMES.length];
+        let name = `${first} ${last}`;
+        let suffix = 2;
+        while (used.has(name)) {
+          name = `${first} ${last} ${suffix}`;
+          suffix += 1;
+        }
+        used.add(name);
+        const emailLocal = name.toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "");
+        employees.push({
+          name,
+          email: `${emailLocal}@hk.pwc.com`,
+          functionSlug: fn.slug,
+          departmentSlug: department.slug,
+          jobTitle: JOB_TITLES[index % JOB_TITLES.length],
+        });
+        index += 1;
+        i += 1;
       }
-      used.add(name);
-      const emailLocal = name.toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "");
-      employees.push({
-        name,
-        email: `${emailLocal}@hk.pwc.com`,
-        functionSlug: fn.slug,
-        jobTitle: JOB_TITLES[index % JOB_TITLES.length],
-      });
-      index += 1;
+    }
+    if (i !== count) {
+      throw new Error(
+        `The ${fn.slug} Function's Departments declare ${i} Employees but EMPLOYEE_COUNTS says ${count}.`,
+      );
     }
   }
   return employees;

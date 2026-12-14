@@ -1,8 +1,9 @@
 /**
  * Offline demo seed for Postgres.
  *
- * Rebuilds the demo Organization, Functions, Employees, Questions, Validations and
- * Attempts from the committed fixture bundle and the developer-owned material.
+ * Rebuilds the demo Organization, Functions, Departments, Employees, Questions,
+ * Validations and Attempts from the committed fixture bundle and the
+ * developer-owned material.
  *
  * The demo is produced **through the Session Engine**, not by writing projection
  * rows directly: every Attempt is a real Session (start → Turn → finish) with the
@@ -34,6 +35,7 @@ import { getDb } from "./db/client";
 import {
   assessments,
   attempts,
+  departments,
   employees,
   events,
   functions,
@@ -48,6 +50,7 @@ import {
 import {
   createQuestion,
   getLatestValidation,
+  insertDepartment,
   insertEmployee,
   insertFunction,
   insertValidation,
@@ -116,6 +119,7 @@ import { defaultWeights } from "./question-config";
 import {
   ANSWER_PATTERNS,
   PROMPT_VARIANTS,
+  SEED_DEPARTMENTS,
   SEED_FUNCTIONS,
   buildEmployees,
   deterministicJitter,
@@ -201,6 +205,7 @@ export interface SeedSummary {
   profile: SeedProfile;
   organization: ActiveOrganization;
   functions: number;
+  departments: number;
   employees: number;
   questions: number;
   attempts: number;
@@ -281,6 +286,8 @@ async function resetDemoData(organizationId: number): Promise<void> {
     if (remaining.length === 0) await db.delete(users).where(eq(users.id, userId));
   }
   await db.delete(employees).where(eq(employees.organizationId, organizationId));
+  // Departments reference Functions, so they go between the two.
+  await db.delete(departments).where(eq(departments.organizationId, organizationId));
   await db.delete(functions).where(eq(functions.organizationId, organizationId));
 }
 
@@ -865,11 +872,30 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
     functionIds.set(fn.slug, await insertFunction(organization.id, fn.slug, fn.name, fn.order));
   }
 
+  const departmentIds = new Map<string, number>();
+  for (const department of SEED_DEPARTMENTS) {
+    const functionId = functionIds.get(department.functionSlug);
+    if (!functionId) throw new Error(`Unknown function ${department.functionSlug}`);
+    departmentIds.set(
+      department.slug,
+      await insertDepartment(organization.id, functionId, department.slug, department.name, department.order),
+    );
+  }
+
   const employees = buildEmployees();
   for (const employee of employees) {
     const functionId = functionIds.get(employee.functionSlug);
     if (!functionId) throw new Error(`Unknown function ${employee.functionSlug}`);
-    await insertEmployee(organization.id, employee.name, employee.email, functionId, employee.jobTitle);
+    const departmentId = departmentIds.get(employee.departmentSlug);
+    if (!departmentId) throw new Error(`Unknown department ${employee.departmentSlug}`);
+    await insertEmployee(
+      organization.id,
+      employee.name,
+      employee.email,
+      functionId,
+      departmentId,
+      employee.jobTitle,
+    );
   }
 
   const created = new Map<string, QuestionRecord>();
@@ -1127,6 +1153,7 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
     profile,
     organization,
     functions: SEED_FUNCTIONS.length,
+    departments: SEED_DEPARTMENTS.length,
     employees: employees.length,
     questions: created.size,
     attempts: attemptTotal,

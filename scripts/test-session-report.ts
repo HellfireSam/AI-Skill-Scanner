@@ -101,6 +101,9 @@ function identity(role: "admin" | "employee", organizationId: number, employeeId
     functionId: null,
     functionSlug: null,
     functionName: null,
+    departmentId: null,
+    departmentSlug: null,
+    departmentName: null,
     jobTitle: role === "employee" ? "Consultant" : null,
   };
 }
@@ -134,7 +137,12 @@ async function main(): Promise<void> {
   assert(conversationReport.preview === false, "an employee Attempt is not flagged as a Preview");
   equal(conversationReport.questionKey, conversationQuestion.key, "the evidence carries the Question key");
   equal(conversationReport.questionType, "conversation", "the evidence carries the Question type");
-  equal(conversationReport.functionName, "Business", "the evidence carries the Function name");
+  const attemptEmployee = employees.find((employee) => employee.id === conversationAttempt.employeeId);
+  equal(
+    conversationReport.departmentName,
+    attemptEmployee?.departmentName,
+    "the evidence carries the Examinee's Department",
+  );
   assert((conversationReport.employee?.name.length ?? 0) > 0, "the evidence names the employee who took the Attempt");
   equal(conversationReport.attempt?.status, "unscored", "the Conversation Attempt is unscored");
   assert(conversationReport.result === null, "an unscored Conversation has no fabricated EvaluationResult");

@@ -112,6 +112,7 @@ export const EMPLOYEE_NAME = "Acceptance Examiner";
 export const EMPLOYEE_PASSWORD = "acceptance-employee-password";
 export const EMPLOYEE_JOB_TITLE = "Senior Consultant";
 export const EMPLOYEE_FUNCTION = "Business";
+export const EMPLOYEE_DEPARTMENT = "Finance";
 
 /** A fresh employee email per journey, so a run against a long-lived database re-invites cleanly. */
 export function acceptanceEmployeeEmail(): string {

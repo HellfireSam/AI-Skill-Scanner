@@ -2838,13 +2838,16 @@ export async function getSessionReport(
   // Unlike scoring, the read model tolerates a Session with no pinned limit.
   const pinnedTokenGoals = tokenGoalsFromRubricSnapshot(projection.session.rubricSnapshot);
   const tokenGoal = pinnedTokenGoals?.goalSessionTokens ?? session.tokenUsage.limit;
-  // The Function row resolves from the Assessment's frozen Examinee context for a
-  // delivered Session (#336); a direct Session keeps the Question's legacy Function.
+  // The Department row is the Employee's Department. A Preview Session (or a
+  // Session whose Employee row is gone) falls back to the delivering Assessment's
+  // frozen Examinee Function (#336), then to the Question's legacy Function.
   const deliveryContext = await assessmentContextForSession(organizationId, session);
   return buildSessionReport({
     session,
     events,
-    functionName: deliveryFunctionName(deliveryContext, employee?.id ?? null, question.functionName),
+    departmentName:
+      employee?.departmentName ??
+      deliveryFunctionName(deliveryContext, employee?.id ?? null, question.functionName),
     employee: employee ? { id: employee.id, name: employee.name, jobTitle: employee.jobTitle } : null,
     conversation,
     // The pinned version's Materials, exactly as the Session resolved them: a

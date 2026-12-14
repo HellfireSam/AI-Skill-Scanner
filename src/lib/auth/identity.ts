@@ -14,6 +14,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { getDb } from "../db/client";
 import {
+  departments,
   employees,
   functions,
   invites,
@@ -38,6 +39,10 @@ export interface AuthIdentity {
   functionId: number | null;
   functionSlug: string | null;
   functionName: string | null;
+  /** The Employee's Department within their Function; null for an admin identity. */
+  departmentId: number | null;
+  departmentSlug: string | null;
+  departmentName: string | null;
   /** The employee's authored job title; null for an admin identity (#234). */
   jobTitle: string | null;
 }
@@ -48,6 +53,7 @@ export type AuthIdentityErrorCode =
   | "EMPLOYEE_NOT_FOUND"
   | "ACCOUNT_EXISTS"
   | "FUNCTION_NOT_FOUND"
+  | "DEPARTMENT_NOT_FOUND"
   | "INVALID_INVITE"
   | "EXPIRED_INVITE"
   | "USED_INVITE"
@@ -60,6 +66,7 @@ export const AUTH_IDENTITY_ERROR_STATUS: Record<AuthIdentityErrorCode, number> =
   EMPLOYEE_NOT_FOUND: 404,
   ACCOUNT_EXISTS: 409,
   FUNCTION_NOT_FOUND: 404,
+  DEPARTMENT_NOT_FOUND: 404,
   INVALID_INVITE: 404,
   EXPIRED_INVITE: 410,
   USED_INVITE: 410,
@@ -93,6 +100,9 @@ function identitySelection() {
     functionId: employees.functionId,
     functionSlug: functions.slug,
     functionName: functions.name,
+    departmentId: employees.departmentId,
+    departmentSlug: departments.slug,
+    departmentName: departments.name,
     jobTitle: employees.jobTitle,
   };
 }
@@ -104,7 +114,8 @@ function identityBaseQuery() {
     .innerJoin(users, eq(users.id, memberships.userId))
     .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
     .leftJoin(employees, eq(employees.id, memberships.employeeId))
-    .leftJoin(functions, eq(functions.id, employees.functionId));
+    .leftJoin(functions, eq(functions.id, employees.functionId))
+    .leftJoin(departments, eq(departments.id, employees.departmentId));
 }
 
 function toIdentity(row: {
@@ -119,6 +130,9 @@ function toIdentity(row: {
   functionId: number | null;
   functionSlug: string | null;
   functionName: string | null;
+  departmentId: number | null;
+  departmentSlug: string | null;
+  departmentName: string | null;
   jobTitle: string | null;
 }): AuthIdentity {
   return { ...row, role: row.role === "admin" ? "admin" : "employee" };
@@ -227,6 +241,11 @@ export interface CreateEmployeeAccountInput {
   name?: string;
   email?: string;
   functionId?: number;
+  /**
+   * The Department within `functionId`. The invite form requires it; a caller
+   * that omits it falls back to the Function's first Department.
+   */
+  departmentId?: number;
   /** The authored job title (#234); the invite form requires it. */
   jobTitle?: string;
 }
@@ -291,6 +310,39 @@ export async function createEmployeeAccount(
       .where(and(eq(functions.organizationId, input.organizationId), eq(functions.id, input.functionId)))
       .limit(1);
     if (!functionRows[0]) throw new AuthIdentityError("FUNCTION_NOT_FOUND", "Function not found.");
+    const departmentRows =
+      typeof input.departmentId === "number"
+        ? await db
+            .select()
+            .from(departments)
+            .where(
+              and(
+                eq(departments.organizationId, input.organizationId),
+                eq(departments.id, input.departmentId),
+                eq(departments.functionId, input.functionId),
+              ),
+            )
+            .limit(1)
+        : await db
+            .select()
+            .from(departments)
+            .where(
+              and(
+                eq(departments.organizationId, input.organizationId),
+                eq(departments.functionId, input.functionId),
+              ),
+            )
+            .orderBy(asc(departments.sortOrder), asc(departments.id))
+            .limit(1);
+    const scopedDepartment = departmentRows[0];
+    if (!scopedDepartment) {
+      throw new AuthIdentityError(
+        "DEPARTMENT_NOT_FOUND",
+        typeof input.departmentId === "number"
+          ? "The Department does not belong to that Function."
+          : "That Function has no Department; create one before inviting an Employee.",
+      );
+    }
     const existingEmployee = await db
       .select()
       .from(employees)
@@ -311,6 +363,7 @@ export async function createEmployeeAccount(
         name,
         email,
         functionId: input.functionId,
+        departmentId: scopedDepartment.id,
         jobTitle,
       })
       .returning();

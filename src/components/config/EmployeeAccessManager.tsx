@@ -7,14 +7,22 @@ export interface EmployeeAccessRow {
   id: number;
   name: string;
   email: string;
-  /** The employee's authored job title (#234); Department is their Function. */
+  /** The employee's authored job title (#234). */
   jobTitle: string;
   functionName: string;
+  departmentName: string;
 }
 
 export interface FunctionOption {
   id: number;
   name: string;
+}
+
+export interface DepartmentOption {
+  id: number;
+  name: string;
+  /** The Function this Department sits under. */
+  functionId: number;
 }
 
 interface InviteResult {
@@ -45,21 +53,39 @@ async function postJson(body: Record<string, unknown>): Promise<
 }
 
 /**
- * The Manage Accounts surface: one page for creating an employee account and handing
- * over its one-time invite link.
+ * The Manage Accounts surface: one page for creating an employee account and
+ * handing over its one-time invite link.
+ *
+ * An Employee belongs to a Function and to a Department *within* that Function,
+ * so the invite form asks for both: choosing a Function narrows the Department
+ * list, and the directory shows the two side by side.
  */
 export function EmployeeAccessManager({
   employees,
   functions,
+  departments,
 }: {
   employees: EmployeeAccessRow[];
   functions: FunctionOption[];
+  departments: DepartmentOption[];
 }) {
   const [rows, setRows] = useState(employees);
   const [invites, setInvites] = useState<InviteResult[]>([]);
   const [copied, setCopied] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const initialFunctionId = functions[0]?.id ?? 0;
+  const firstDepartmentIdFor = (targetFunctionId: number): number =>
+    departments.find((department) => department.functionId === targetFunctionId)?.id ?? 0;
+  const [functionId, setFunctionId] = useState(initialFunctionId);
+  const [departmentId, setDepartmentId] = useState(() => firstDepartmentIdFor(initialFunctionId));
+
+  const functionDepartments = departments.filter((department) => department.functionId === functionId);
+
+  function chooseFunction(nextFunctionId: number): void {
+    setFunctionId(nextFunctionId);
+    setDepartmentId(firstDepartmentIdFor(nextFunctionId));
+  }
 
   function recordInvite(invite: InviteResult): void {
     setInvites((current) => [invite, ...current.filter((entry) => entry.employeeId !== invite.employeeId)]);
@@ -78,17 +104,25 @@ export function EmployeeAccessManager({
   async function createAndInvite(formData: FormData): Promise<void> {
     setError(null);
     setCreating(true);
-    const functionId = Number(formData.get("functionId") ?? 0);
+    const formFunctionId = Number(formData.get("functionId") ?? 0);
+    const formDepartmentId = Number(formData.get("departmentId") ?? 0);
     const jobTitle = String(formData.get("jobTitle") ?? "").trim();
     const result = await postJson({
       name: String(formData.get("name") ?? ""),
       email: String(formData.get("email") ?? ""),
-      functionId,
+      functionId: formFunctionId,
+      departmentId: formDepartmentId,
       jobTitle,
     });
     setCreating(false);
     if (result.ok) {
       recordInvite(result.invite);
+      // A successful server action resets the native form, including the two
+      // selects. Re-render them from state in their pristine pair so the visible
+      // fields always match what the next submit would send (a reset form that
+      // showed Business next to an IT Department would otherwise be refused).
+      setFunctionId(initialFunctionId);
+      setDepartmentId(firstDepartmentIdFor(initialFunctionId));
       setRows((current) => [
         ...current,
         {
@@ -96,7 +130,9 @@ export function EmployeeAccessManager({
           name: result.invite.name,
           email: result.invite.email,
           jobTitle,
-          functionName: functions.find((entry) => entry.id === functionId)?.name ?? "—",
+          functionName: functions.find((entry) => entry.id === formFunctionId)?.name ?? "—",
+          departmentName:
+            departments.find((entry) => entry.id === formDepartmentId)?.name ?? "—",
         },
       ]);
     } else {
@@ -112,8 +148,9 @@ export function EmployeeAccessManager({
             Employee access
           </h2>
           <p className="section-sub">
-            Create the account and the invite link in one step. No email provider is required — copy the
-            link and send it to the employee yourself
+            Create the account and the invite link in one step. Every employee belongs to a Function
+            and to a Department within it. No email provider is required — copy the link and send it
+            to the employee yourself
           </p>
           {error ? (
             <p role="alert" className="note note-danger mt-4 max-w-[72ch]">
@@ -140,8 +177,14 @@ export function EmployeeAccessManager({
               />
             </label>
             <label className="field">
-              <span className="label">Department</span>
-              <select className="select" name="functionId" required defaultValue={functions[0]?.id ?? ""}>
+              <span className="label">Function</span>
+              <select
+                className="select"
+                name="functionId"
+                required
+                value={functionId}
+                onChange={(event) => chooseFunction(Number(event.target.value))}
+              >
                 {functions.map((fn) => (
                   <option key={fn.id} value={fn.id}>
                     {fn.name}
@@ -149,7 +192,28 @@ export function EmployeeAccessManager({
                 ))}
               </select>
             </label>
-            <button type="submit" className="btn btn-primary w-full" disabled={creating}>
+            <label className="field">
+              <span className="label">Department</span>
+              <select
+                className="select"
+                name="departmentId"
+                required
+                value={departmentId}
+                onChange={(event) => setDepartmentId(Number(event.target.value))}
+                disabled={functionDepartments.length === 0}
+              >
+                {functionDepartments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="submit"
+              className="btn btn-primary w-full"
+              disabled={creating || departmentId === 0}
+            >
               {creating ? "Creating…" : "Create account & invite"}
             </button>
           </form>
@@ -205,7 +269,8 @@ export function EmployeeAccessManager({
             <h2 id="directory-title" className="section-title">Directory</h2>
             <p className="section-sub">
               <span className="num">{rows.length}</span> people across{" "}
-              <span className="num">{functions.length}</span> departments
+              <span className="num">{functions.length}</span> functions and{" "}
+              <span className="num">{departments.length}</span> departments
             </p>
           </div>
         </div>
@@ -215,7 +280,8 @@ export function EmployeeAccessManager({
               <tr>
                 <th>Name</th>
                 <th>Email</th>
-                <th className="hidden md:table-cell">Job title</th>
+                <th className="hidden lg:table-cell">Job title</th>
+                <th className="hidden md:table-cell">Function</th>
                 <th className="hidden sm:table-cell">Department</th>
               </tr>
             </thead>
@@ -224,8 +290,9 @@ export function EmployeeAccessManager({
                 <tr key={row.id}>
                   <td><span className="row-title">{row.name}</span></td>
                   <td className="muted">{row.email}</td>
-                  <td className="hidden md:table-cell">{row.jobTitle}</td>
-                  <td className="hidden sm:table-cell">{row.functionName}</td>
+                  <td className="hidden lg:table-cell">{row.jobTitle}</td>
+                  <td className="hidden md:table-cell">{row.functionName}</td>
+                  <td className="hidden sm:table-cell">{row.departmentName}</td>
                 </tr>
               ))}
             </tbody>

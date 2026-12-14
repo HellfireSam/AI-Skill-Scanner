@@ -2384,7 +2384,9 @@
   }
   .access-form {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 0.9fr) auto;
+    /* Name / Email / Job title on the first row, Function / Department /
+       Create on the second: the two organizational fields sit together. */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
     align-items: end;
     margin-top: 18px;

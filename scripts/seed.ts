@@ -14,7 +14,12 @@
 import { closeDb } from "../src/lib/db/client";
 import { runMigrations } from "../src/lib/db/migrate";
 import { seedDemoData } from "../src/lib/seed";
-import { DEFAULT_SEED_PROFILE, EMPLOYEE_COUNTS, type SeedProfile } from "../src/lib/seed-content";
+import {
+  DEFAULT_SEED_PROFILE,
+  SEED_DEPARTMENTS,
+  SEED_FUNCTIONS,
+  type SeedProfile,
+} from "../src/lib/seed-content";
 
 function parseSeedProfile(argv: string[]): SeedProfile {
   const fullFlag = argv.includes("--full");
@@ -44,6 +49,7 @@ async function main(): Promise<void> {
 
   console.log(`Seed profile: ${summary.profile}`);
   console.log(`Seeded ${summary.functions} functions.`);
+  console.log(`Seeded ${summary.departments} departments.`);
   console.log(`Seeded ${summary.employees} employees.`);
   console.log(`Seeded ${summary.questions} questions.`);
   console.log(`Seeded ${summary.validations} validation records.`);
@@ -59,13 +65,22 @@ async function main(): Promise<void> {
 
   console.log(
     `\nDone (${summary.profile} profile). Organization "${summary.organization.name}" (${summary.organization.slug}), ` +
-      `${summary.functions} functions, ${summary.employees} employees, ${summary.questions} questions, ` +
-      `${summary.attempts} attempts.`,
+      `${summary.functions} functions, ${summary.departments} departments, ${summary.employees} employees, ` +
+      `${summary.questions} questions, ${summary.attempts} attempts.`,
   );
   console.log(
-    `Employees per function: ${Object.entries(EMPLOYEE_COUNTS)
-      .map(([key, value]) => `${key}:${value}`)
-      .join(", ")}`,
+    `Employees per function: ${SEED_FUNCTIONS.map((fn) => {
+      const count = SEED_DEPARTMENTS.filter((department) => department.functionSlug === fn.slug).reduce(
+        (sum, department) => sum + department.employeeCount,
+        0,
+      );
+      return `${fn.slug}:${count}`;
+    }).join(", ")}`,
+  );
+  console.log(
+    `Employees per department: ${SEED_DEPARTMENTS.map(
+      (department) => `${department.slug}:${department.employeeCount}`,
+    ).join(", ")}`,
   );
 }
 

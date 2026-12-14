@@ -49,10 +49,10 @@ The parity oracle (`npm run test:parity`) is the one dependency-free script entr
 
 Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence and analytics suites assert the live seed against them, so this table cannot drift from the database.
 
-| Profile | Command | Functions | Employees | Questions (Ready) | Validations | Attempts (scored / awaiting) |
-|---|---|---:|---:|---:|---:|---:|
-| `pilot` | `npm run seed` | 2 | 66 | 3 (3) | 2 | 71 (71 / 0) |
-| `full` | `npm run seed:full` | 2 | 66 | 19 (18) | 16 | 169 (161 / 8) |
+| Profile | Command | Functions | Departments | Employees | Questions (Ready) | Validations | Attempts (scored / awaiting) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `pilot` | `npm run seed` | 2 | 5 | 66 | 3 (3) | 2 | 71 (71 / 0) |
+| `full` | `npm run seed:full` | 2 | 5 | 66 | 19 (18) | 16 | 169 (161 / 8) |
 
 ## Decisions
 

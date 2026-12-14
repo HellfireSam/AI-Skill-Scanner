@@ -132,6 +132,7 @@ const KNOWN_COUNT_RULES = (
     { label: "Validation", field: "validations", pattern: /\b(\d{1,3})\s+Validations?\b/g },
     { label: "Employees", field: "employees", pattern: /\b(\d{1,3})\s+Employees\b/g },
     { label: "Functions", field: "functions", pattern: /\b(\d{1,3})\s+Functions\b/g },
+    { label: "Departments", field: "departments", pattern: /\b(\d{1,3})\s+Departments\b/g },
   ] as const
 ).map(({ label, field, pattern }) => ({
   label,

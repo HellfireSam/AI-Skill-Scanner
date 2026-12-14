@@ -32,6 +32,7 @@ const EMPLOYEE_NAME = "Assessment Examiner";
 const EMPLOYEE_PASSWORD = "assessment-employee-password";
 const EMPLOYEE_JOB_TITLE = "Senior Consultant";
 const EMPLOYEE_FUNCTION = "IT";
+const EMPLOYEE_DEPARTMENT = "IT Service Desk";
 
 test.use({ viewport: { width: 1440, height: 950 } });
 
@@ -61,7 +62,8 @@ test("employee Assessments: my Assessments, the take surface and Assessment-scop
     await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
     await admin.getByLabel("Email").fill(employeeEmail);
     await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
-    await admin.getByLabel("Department").selectOption({ label: EMPLOYEE_FUNCTION });
+    await admin.getByLabel("Function").selectOption({ label: EMPLOYEE_FUNCTION });
+    await admin.getByLabel("Department").selectOption({ label: EMPLOYEE_DEPARTMENT });
     await admin.getByRole("button", { name: "Create account & invite" }).click();
     const inviteLink = admin.locator("code").filter({ hasText: "/invite/" }).first();
     await expect(inviteLink).toBeVisible();
@@ -144,12 +146,12 @@ test("employee Assessments: my Assessments, the take surface and Assessment-scop
     await expect(employee).toHaveURL(/\/sessions\/\d+$/);
     // The report's Function row resolves for the delivered Session.
     await employee.getByRole("tab", { name: "Session details" }).click();
-    // #234: the report carries the authored job title and the Department (the
-    // Assessment-resolved Function) as one pair of words.
+    // #234: the report carries the authored job title and the Employee's
+    // Department (a Department under the delivering Assessment's Function).
     const jobTitleRow = employee.locator(".kv-row").filter({ hasText: "Job title" });
     await expect(jobTitleRow.getByText(EMPLOYEE_JOB_TITLE, { exact: true })).toBeVisible();
     const departmentRow = employee.locator(".kv-row").filter({ hasText: "Department" });
-    await expect(departmentRow.getByText(EMPLOYEE_FUNCTION, { exact: true })).toBeVisible();
+    await expect(departmentRow.getByText(EMPLOYEE_DEPARTMENT, { exact: true })).toBeVisible();
 
     await employee.goto("/employee");
     const card = employee.locator("#assessments").getByRole("article").filter({ hasText: ASSESSMENT_NAME });
