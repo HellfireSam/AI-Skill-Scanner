@@ -121,6 +121,7 @@ export async function insertSessionProjection(
       questionId: snapshot.questionId,
       assessmentId: snapshot.assessmentId,
       assessmentVersionId: snapshot.assessmentVersionId,
+      assessmentAttemptId: snapshot.assessmentAttemptId,
       employeeId: snapshot.employeeId,
       origin: snapshot.origin,
       status: snapshot.status,

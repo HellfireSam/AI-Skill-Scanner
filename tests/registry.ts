@@ -119,6 +119,7 @@ export const SUITES: SuiteEntry[] = [
   { id: "persistence", script: "test:persistence", file: "scripts/test-persistence.ts", lane: "integration", mode: "harness", description: "Persistence port, offline demo seed, admin reads", gates: ["G12"] },
   { id: "assessments", script: "test:assessments", file: "scripts/test-assessments.ts", lane: "integration", mode: "harness", description: "Assessment entity, draft save, publish freeze and Organization scoping (T-R1-242)" },
   { id: "assessment-delivery", script: "test:assessment-delivery", file: "scripts/test-assessment-delivery.ts", lane: "integration", mode: "harness", description: "Published-Assessment delivery: Session/Attempt links, weights and policy snapshots and Final Score context (#334)" },
+  { id: "assessment-attempts", script: "test:assessment-attempts", file: "scripts/test-assessment-attempts.ts", lane: "integration", mode: "harness", description: "Assessment-level Attempt lifecycle, deadline, policy, Final Score and read models (#338)" },
   { id: "operator-console", script: "test:operator-console", file: "scripts/test-operator-console.ts", lane: "integration", mode: "harness", description: "Operator console read models" },
   { id: "question-log", script: "test:question-log", file: "scripts/test-question-log.ts", lane: "integration", mode: "harness", description: "Question log filters and readiness lookup" },
   { id: "configuration", script: "test:configuration", file: "scripts/test-configuration.ts", lane: "integration", mode: "harness", description: "Database-backed configuration" },

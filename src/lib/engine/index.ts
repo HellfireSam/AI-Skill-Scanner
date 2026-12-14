@@ -42,6 +42,7 @@ import {
   resolveAssessmentStart,
   type AssessmentSessionStart,
 } from "../assessment-delivery";
+import { expireAssessmentAttemptRowIfDue } from "../assessment-attempts";
 import { renderConversationSystemPrompt } from "../conversation-template";
 import { conversationTemplateValues } from "../material-items";
 import type { DocumentFormat } from "../tools/builders";
@@ -882,6 +883,7 @@ async function loadSessionState(organizationId: number, sessionId: number): Prom
     organizationId: row.session.organizationId,
     assessmentId: row.session.assessmentId ?? null,
     assessmentVersionId: row.session.assessmentVersionId ?? null,
+    assessmentAttemptId: row.session.assessmentAttemptId ?? null,
     questionKey: row.questionKey,
     questionTitle: row.questionTitle,
     questionType: row.questionType,
@@ -987,6 +989,8 @@ export async function startSession(
         assessmentId: input.assessmentId,
         employeeId: employee.id,
         question,
+        now,
+        attemptNumber: input.assessmentAttemptNumber ?? null,
       });
     } else if (employee.functionId !== question.functionId) {
       // Function membership applies to a directly-delivered Question; an
@@ -1023,23 +1027,26 @@ export async function startSession(
 
   const db = getDb();
   if (employeeId !== null) {
-    // Only finished Attempts count against maxAttempts; Sessions that never
-    // produced one (including abandoned Sessions) never consume an attempt. An
-    // Assessment context counts its own Attempts (#334).
-    const attemptsUsed = await countAttemptsForEmployee(
-      organizationId,
-      employeeId,
-      question.id,
-      assessmentDelivery?.assessmentId ?? null,
-    );
-    if (!canStartAttempt(question, attemptsUsed)) {
-      throw new SessionEngineError(
-        "ATTEMPT_LIMIT_REACHED",
-        `This Question allows ${question.maxAttempts} finished attempt${question.maxAttempts === 1 ? "" : "s"}; ${attemptsUsed} already ${
-          attemptsUsed === 1 ? "counts" : "count"
-        }.`,
-        { maxAttempts: question.maxAttempts, attemptsUsed },
+    // Legacy/direct delivery keeps the per-Question Attempt Policy gate. An
+    // Assessment-delivered Session's policy is Assessment-level and was enforced
+    // when its Attempt was resolved above; the per-Question `attempts` rows are
+    // Session records, not Attempts.
+    if (!assessmentDelivery) {
+      const attemptsUsed = await countAttemptsForEmployee(
+        organizationId,
+        employeeId,
+        question.id,
+        null,
       );
+      if (!canStartAttempt(question, attemptsUsed)) {
+        throw new SessionEngineError(
+          "ATTEMPT_LIMIT_REACHED",
+          `This Question allows ${question.maxAttempts} finished attempt${question.maxAttempts === 1 ? "" : "s"}; ${attemptsUsed} already ${
+            attemptsUsed === 1 ? "counts" : "count"
+          }.`,
+          { maxAttempts: question.maxAttempts, attemptsUsed },
+        );
+      }
     }
     const existing = await findActiveExamineeSession(db, organizationId, employeeId, question.id);
     if (existing) {
@@ -1096,6 +1103,7 @@ export async function startSession(
         questionId: question.id,
         assessmentId: assessmentDelivery?.assessmentId ?? null,
         assessmentVersionId: assessmentDelivery?.assessmentVersionId ?? null,
+        assessmentAttemptId: assessmentDelivery?.assessmentAttemptId ?? null,
         employeeId,
         origin: input.origin,
         status: "active",
@@ -1120,7 +1128,8 @@ export async function startSession(
         submissionText: null,
         submissionArtifactIds: "[]",
         submissionUpdatedAt: null,
-        timeLimitSeconds: question.timeLimitSeconds,
+        timeLimitSeconds:
+          assessmentDelivery?.remainingTimeLimitSeconds ?? question.timeLimitSeconds,
         startedAt: now,
         endedAt: null,
         resultJson: null,
@@ -2658,6 +2667,14 @@ async function finalizeSession(
       ],
     });
   });
+
+  // An Assessment-level Attempt auto-submits when its deadline arrives; a Session
+  // finishing normally leaves its in-progress Attempt untouched (Submit assessment
+  // is explicit). A row-level update keeps the Engine free of the read models.
+  const attemptId = sessionRow.session.assessmentAttemptId ?? null;
+  if (attemptId !== null) {
+    await expireAssessmentAttemptRowIfDue({ organizationId, attemptId, now });
+  }
 
   return loadSessionState(organizationId, sessionId);
 }

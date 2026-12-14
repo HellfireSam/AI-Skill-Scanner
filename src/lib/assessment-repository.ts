@@ -12,6 +12,7 @@
  */
 
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { loadAssessmentMonitoringCounts } from "./assessment-monitoring";
 import { getDb } from "./db/client";
 import {
   assessmentExaminees,
@@ -315,11 +316,16 @@ export async function listAssessments(organizationId: number): Promise<Assessmen
     ]);
   }
 
+  // Real monitoring counts (#338): distinct employees with an Attempt or an
+  // examinee Session under the Assessment; Preview Runs never count as started.
+  const monitoring = await loadAssessmentMonitoringCounts(organizationId, ids);
+
   return rows.map((row) => {
     const included = new Set<number>(examineeIdsByAssessment.get(row.id) ?? []);
     for (const functionId of functionIdsByAssessment.get(row.id) ?? []) {
       for (const employeeId of employeesByFunction.get(functionId) ?? []) included.add(employeeId);
     }
+    const counts = monitoring.get(row.id);
     return {
       id: row.id,
       name: row.name,
@@ -328,9 +334,10 @@ export async function listAssessments(organizationId: number): Promise<Assessmen
       questionCount: questionCounts.get(row.id) ?? 0,
       examineeCount: included.size,
       functionNames: functionNames.get(row.id) ?? [],
-      // Delivery (a Session linked to an Assessment) does not ship in this slice;
-      // the column renders as "not started" until the delivery slice lands.
-      startedCount: 0,
+      startedCount: counts?.startedCount ?? 0,
+      inProgressAttempts: counts?.inProgressAttempts ?? 0,
+      submittedAttempts: counts?.submittedAttempts ?? 0,
+      previewRunCount: counts?.previewRunCount ?? 0,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };

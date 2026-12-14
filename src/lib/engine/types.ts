@@ -165,6 +165,8 @@ export interface SessionSnapshot {
   assessmentId?: number | null;
   /** The frozen published version that supplied the weights and Attempt policy. */
   assessmentVersionId?: number | null;
+  /** The Assessment-level Attempt this Session runs inside; null for direct/preview Sessions. */
+  assessmentAttemptId?: number | null;
   employeeId: number | null;
   origin: SessionOrigin;
   status: SessionStatus;
@@ -476,6 +478,8 @@ export interface SessionState {
   /** The published Assessment context this Session ran under, if any (#334). */
   assessmentId?: number | null;
   assessmentVersionId?: number | null;
+  /** The Assessment-level Attempt this Session runs inside, if any. */
+  assessmentAttemptId?: number | null;
   questionKey: string;
   questionTitle: string;
   questionType: QuestionType;
@@ -555,6 +559,12 @@ export interface StartSessionInput {
    * Sessions only; direct Question Sessions leave it null.
    */
   assessmentId?: number | null;
+  /**
+   * The one-based Assessment Attempt to run this Session inside. The journey
+   * starts the Attempt first and passes its number; omitted, the engine resumes
+   * the in-progress Attempt or starts the next one under the Attempt Policy.
+   */
+  assessmentAttemptNumber?: number | null;
   actor?: EventActor;
 }
 
@@ -616,6 +626,12 @@ export type SessionEngineErrorCode =
   | "TURN_CONFLICT"
   | "TURN_INTERRUPTED"
   | "ATTEMPT_LIMIT_REACHED"
+  | "ATTEMPT_NOT_FOUND"
+  | "ATTEMPT_NOT_ACTIVE"
+  | "ATTEMPT_INCOMPLETE"
+  | "ATTEMPT_DEADLINE_PASSED"
+  | "QUESTION_ALREADY_COMPLETED"
+  | "QUESTION_OUT_OF_ORDER"
   | "ARTIFACT_TYPE_REJECTED"
   | "ARTIFACT_TOO_LARGE"
   | "ARTIFACT_LIMIT_REACHED"
@@ -647,6 +663,12 @@ export const SESSION_ENGINE_ERROR_STATUS: Record<SessionEngineErrorCode, number>
   TURN_CONFLICT: 409,
   TURN_INTERRUPTED: 409,
   ATTEMPT_LIMIT_REACHED: 409,
+  ATTEMPT_NOT_FOUND: 404,
+  ATTEMPT_NOT_ACTIVE: 409,
+  ATTEMPT_INCOMPLETE: 409,
+  ATTEMPT_DEADLINE_PASSED: 409,
+  QUESTION_ALREADY_COMPLETED: 409,
+  QUESTION_OUT_OF_ORDER: 409,
   ARTIFACT_TYPE_REJECTED: 422,
   ARTIFACT_TOO_LARGE: 413,
   ARTIFACT_LIMIT_REACHED: 422,

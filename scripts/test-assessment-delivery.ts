@@ -30,6 +30,8 @@ import {
   listDeliveredAssessmentsForEmployee,
   questionDeliveryFunctionLabel,
 } from "../src/lib/assessment-delivery";
+import { getAssessmentAttemptByNumber } from "../src/lib/assessment-attempts";
+import { submitAssessmentAttemptWithSessions } from "../src/lib/assessment-attempt-runtime";
 import { closeDb, getDb } from "../src/lib/db/client";
 import * as schema from "../src/lib/db/schema";
 import { checkReadiness } from "../src/lib/readiness";
@@ -210,7 +212,33 @@ suite("assessment-delivery", async () => {
     );
     equal(afterEdit.assessmentVersionId, version.id, "the Attempt still pins the published version");
 
-    console.log("The Assessment's Attempt policy gates new Sessions");
+    console.log("The Assessment's Attempt policy gates new Attempts");
+    const firstAttempt = await getAssessmentAttemptByNumber(organizationId, created.id, employee.id, 1);
+    assert(firstAttempt !== null && firstAttempt.status === "in_progress", "the delivered Session ran inside Attempt 1");
+    assert(
+      deliveredRow.assessmentAttemptId === firstAttempt!.id,
+      "the Session links the Assessment-level Attempt it runs inside",
+    );
+    await expectEngineError(
+      () =>
+        startSession(organizationId, {
+          questionKey: question.key,
+          origin: "examinee",
+          employeeId: employee.id,
+          assessmentId: created.id,
+        }),
+      "QUESTION_ALREADY_COMPLETED",
+      "a Question already completed in the Attempt cannot be started again inside it",
+    );
+    const firstSubmit = await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: created.id,
+      employeeId: employee.id,
+      attemptNumber: 1,
+    });
+    equal(firstSubmit.status, "submitted", "Submit finishes Attempt 1");
+    equal(firstSubmit.submissionReason, "employee", "an explicit Submit records the employee reason");
+
     const second = await startSession(organizationId, {
       questionKey: question.key,
       origin: "examinee",
@@ -224,6 +252,14 @@ suite("assessment-delivery", async () => {
       { agentRunner: fakeAgentRunner },
     );
     await finishSession(organizationId, second.id, { judgeDispatcher: stubJudgeDispatcher });
+    const secondAttempt = await getAssessmentAttemptByNumber(organizationId, created.id, employee.id, 2);
+    assert(secondAttempt !== null && secondAttempt.attemptNumber === 2, "a Retake starts Attempt 2");
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: created.id,
+      employeeId: employee.id,
+      attemptNumber: 2,
+    });
     const limitError = await expectEngineError(
       () =>
         startSession(organizationId, {
@@ -233,7 +269,7 @@ suite("assessment-delivery", async () => {
           assessmentId: created.id,
         }),
       "ATTEMPT_LIMIT_REACHED",
-      "the Assessment's maxAttempts stops a third delivered Session",
+      "the Assessment's maxAttempts stops a third delivered Attempt",
     );
     assert(
       JSON.stringify(limitError?.details ?? {}).includes('"maxAttempts":2'),
@@ -379,6 +415,14 @@ suite("assessment-delivery", async () => {
       { agentRunner: fakeAgentRunner },
     );
     await finishSession(organizationId, freeSession.id, { judgeDispatcher: stubJudgeDispatcher });
+    const freeAttempt = await getAssessmentAttemptByNumber(organizationId, freeAssessment.id, employee.id, 1);
+    if (!freeAttempt) throw new Error("the Function-free Attempt is missing.");
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: freeAssessment.id,
+      employeeId: employee.id,
+      attemptNumber: 1,
+    });
 
     // The same Question in a second Assessment with its own Attempt: each
     // Assessment's Final Score is derived from its own Attempts only.
@@ -404,6 +448,12 @@ suite("assessment-delivery", async () => {
       { agentRunner: fakeAgentRunner },
     );
     await finishSession(organizationId, freeSecondSession.id, { judgeDispatcher: stubJudgeDispatcher });
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: freeSecond.id,
+      employeeId: employee.id,
+      attemptNumber: 1,
+    });
 
     // Delivery by Function membership, resolved at publish; a draft that was never
     // published and an Assessment naming a different Employee are not delivered.

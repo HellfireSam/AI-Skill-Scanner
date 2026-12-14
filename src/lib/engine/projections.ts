@@ -52,6 +52,7 @@ export function sessionRowToSnapshot(row: SessionRow): SessionSnapshot {
     questionId: row.questionId,
     assessmentId: row.assessmentId ?? null,
     assessmentVersionId: row.assessmentVersionId ?? null,
+    assessmentAttemptId: row.assessmentAttemptId ?? null,
     employeeId: row.employeeId,
     origin: row.origin as SessionSnapshot["origin"],
     status: row.status as SessionSnapshot["status"],

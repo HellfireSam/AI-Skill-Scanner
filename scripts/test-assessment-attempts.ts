@@ -1,0 +1,1223 @@
+/**
+ * Assessment-level Attempt domain test (#338, settled 14 Dec 2026).
+ *
+ * Proves against a real Postgres database that:
+ * - Start creates exactly one in-progress Attempt with a deadline and pinned
+ *   policy/version; Start/Resume are idempotent; a second in-progress Attempt is refused;
+ * - the Attempt Policy counts finished Attempts across versions, an in-progress
+ *   Attempt never consumes one, a Retake starts the next numbered Attempt, and a
+ *   republish mid-Attempt keeps the pinned version without resetting used Attempts;
+ * - a Session started inside an Attempt links `sessions.assessment_attempt_id`,
+ *   carries the remaining Attempt seconds as its time limit, enforces snapshot
+ *   order and one Session per Question, and cannot start or finish past the deadline;
+ * - Submit is explicit, idempotent and refused while any Question is unfinished;
+ *   the deadline auto-submits, a Session with a Turn becomes a judged Session record,
+ *   a zero-Turn Session is abandoned, and unanswered Questions count 0;
+ * - the equal-question@1 Attempt score and the Final Score per aggregation
+ *   (first / latest / highest / average) resolve from stored Sessions;
+ * - the list, Attempt state, entry, result-input, home and monitoring read models
+ *   return the settled shapes, with Preview Runs excluded from counts and peers;
+ * - the Ready gate inside an Attempt blocks a dropped-out Question while keeping
+ *   the Attempt resumable and the clock running;
+ * - every lifecycle call is Organization- and employee-scoped.
+ *
+ * Run with: npm run test:assessment-attempts
+ */
+import { and, eq } from "drizzle-orm";
+import {
+  createAssessment,
+  listAssessments,
+  publishAssessment,
+  updateAssessmentDraft,
+} from "../src/lib/assessment-repository";
+import {
+  aggregateFinalScore,
+  computeAttemptResult,
+  describeAssessmentDueDate,
+  getAssessmentAttemptByNumber,
+  listAssessmentAttemptsForEmployee,
+  startOrResumeAssessmentAttempt,
+  submitAssessmentAttempt,
+} from "../src/lib/assessment-attempts";
+import {
+  expireAssessmentAttemptWithSessions,
+  startOrResumeAssessmentAttemptWithSessions,
+  submitAssessmentAttemptWithSessions,
+} from "../src/lib/assessment-attempt-runtime";
+import {
+  buildAssessmentAttemptEntry,
+  buildAssessmentAttemptResultInput,
+  buildAssessmentAttemptState,
+  buildEmployeeAssessmentsList,
+  buildEmployeeHomeData,
+} from "../src/lib/assessment-attempt-reads";
+import { loadAssessmentMonitoringCounts } from "../src/lib/assessment-monitoring";
+import { closeDb, getDb } from "../src/lib/db/client";
+import * as schema from "../src/lib/db/schema";
+import { finishSession, startSession, submitTurn } from "../src/lib/engine";
+import { SessionEngineError } from "../src/lib/engine/types";
+import type { AgentRunner, JudgeDispatcher } from "../src/lib/engine/ports";
+import {
+  createQuestion,
+  insertEmployee,
+  listEmployees,
+  listFunctions,
+  updateQuestion,
+} from "../src/lib/repository";
+import type { QuestionRecord } from "../src/lib/types";
+import { assert, database, equal, suite } from "../tests/harness/index";
+
+const actor = { userId: null, name: "attempt-test" };
+
+/** A deterministic agent run; Multiple choice never calls it, other types stay offline. */
+const fakeAgentRunner: AgentRunner = async () => ({
+  agentOutput: "A normal answer with evidence.",
+  tokens: { input: 10, output: 10, total: 20 },
+  agentDurationMs: 1,
+  model: "deepseek-flash",
+});
+
+const stubJudgeDispatcher = {
+  enqueue: async () => undefined,
+} as unknown as JudgeDispatcher;
+
+const BASE_MS = Date.parse("2026-12-14T10:00:00.000Z");
+
+function at(seconds: number): string {
+  return new Date(BASE_MS + seconds * 1000).toISOString();
+}
+
+function engineOptions(now: string) {
+  return {
+    clock: () => now,
+    agentRunner: fakeAgentRunner,
+    judgeDispatcher: stubJudgeDispatcher,
+  };
+}
+
+async function expectEngineError(
+  run: () => Promise<unknown>,
+  code: string,
+  label: string,
+): Promise<SessionEngineError> {
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof SessionEngineError && error.code === code) return error;
+    throw new Error(
+      `${label}: expected ${code}, got ${error instanceof SessionEngineError ? error.code : String(error)}`,
+    );
+  }
+  throw new Error(`${label}: expected ${code}, but the call succeeded`);
+}
+
+function correctOptionIds(question: QuestionRecord): number[] {
+  return question.options.filter((option) => option.isCorrect).map((option) => option.id);
+}
+
+function wrongOptionIds(question: QuestionRecord): number[] {
+  return question.options.filter((option) => !option.isCorrect).map((option) => option.id);
+}
+
+async function startAndFinishMcq(args: {
+  organizationId: number;
+  employeeId: number;
+  assessmentId: number;
+  question: QuestionRecord;
+  correct: boolean;
+  now: string;
+  attemptNumber?: number;
+}): Promise<{ sessionId: number; attemptRowId: number | null }> {
+  const options = engineOptions(args.now);
+  const session = await startSession(
+    args.organizationId,
+    {
+      questionKey: args.question.key,
+      origin: "examinee",
+      employeeId: args.employeeId,
+      assessmentId: args.assessmentId,
+      ...(args.attemptNumber !== undefined ? { assessmentAttemptNumber: args.attemptNumber } : {}),
+    },
+    options,
+  );
+  await submitTurn(
+    args.organizationId,
+    session.id,
+    {
+      selectedOptionIds: args.correct ? correctOptionIds(args.question) : wrongOptionIds(args.question),
+      timeSpentMs: 1000,
+    },
+    options,
+  );
+  await finishSession(args.organizationId, session.id, options);
+  const [attemptRow] = await getDb()
+    .select({ id: schema.attempts.id })
+    .from(schema.attempts)
+    .where(eq(schema.attempts.sessionId, session.id));
+  return { sessionId: session.id, attemptRowId: attemptRow?.id ?? null };
+}
+
+suite("assessment-attempts", async () => {
+  async function main(): Promise<void> {
+    console.log("pure Attempt result and due-date rules");
+    const questions = [
+      { questionId: 1, key: "q1", title: "Q1", type: "multiple_choice" as const, sortOrder: 0, functionSlug: "business", functionName: "Business" },
+      { questionId: 2, key: "q2", title: "Q2", type: "multiple_choice" as const, sortOrder: 1, functionSlug: "business", functionName: "Business" },
+    ];
+    const resultTwo = computeAttemptResult(questions, [
+      {
+        sessionId: 11,
+        questionId: 1,
+        status: "finished",
+        startedAt: at(0),
+        endedAt: at(5),
+        judgeStatus: null,
+        judgeError: null,
+        outcome: {
+          id: 1,
+          status: "scored",
+          weightedTotal: 100,
+          outputScore: 100,
+          promptScore: null,
+          tokenScore: null,
+          resultJson: "{}",
+          scoredAt: at(5),
+          error: null,
+        },
+      },
+    ]);
+    equal(resultTwo.resultState, "completed", "a completed Attempt with an unanswered Question is completed");
+    equal(resultTwo.score, 50, "an unanswered Question counts 0: (100 + 0) / 2 = 50");
+    assert(resultTwo.zeroFlag, "the unanswered Question sets the zero flag");
+    equal(resultTwo.countedAsZeroQuestionIds.join(","), "2", "the unanswered Question is the counted-as-zero one");
+    const scoringResult = computeAttemptResult(questions, [
+      {
+        sessionId: 11,
+        questionId: 1,
+        status: "finished",
+        startedAt: at(0),
+        endedAt: at(5),
+        judgeStatus: "pending",
+        judgeError: null,
+        outcome: {
+          id: 1,
+          status: "scoring",
+          weightedTotal: null,
+          outputScore: null,
+          promptScore: null,
+          tokenScore: null,
+          resultJson: null,
+          scoredAt: null,
+          error: null,
+        },
+      },
+    ]);
+    equal(scoringResult.resultState, "scoring", "a pending judge keeps the Attempt in scoring");
+    equal(scoringResult.score, null, "a scoring Attempt fabricates no figure");
+    const failedResult = computeAttemptResult(questions, [
+      {
+        sessionId: 11,
+        questionId: 1,
+        status: "finished",
+        startedAt: at(0),
+        endedAt: at(5),
+        judgeStatus: "failed",
+        judgeError: "judge failed",
+        outcome: {
+          id: 1,
+          status: "failed",
+          weightedTotal: null,
+          outputScore: null,
+          promptScore: null,
+          tokenScore: null,
+          resultJson: null,
+          scoredAt: null,
+          error: "judge failed",
+        },
+      },
+    ]);
+    equal(failedResult.score, 0, "a failed Question folds into 0");
+    const averageFinal = aggregateFinalScore(
+      [
+        {
+          attempt: {
+            id: 1,
+            organizationId: 1,
+            assessmentId: 1,
+            assessmentVersionId: 1,
+            employeeId: 1,
+            attemptNumber: 1,
+            status: "submitted",
+            startedAt: at(0),
+            deadlineAt: at(600),
+            submittedAt: at(50),
+            submissionReason: "employee",
+            attemptPolicy: { maxAttempts: 3, unlimitedAttempts: false, attemptAggregation: "average" },
+            createdAt: at(0),
+          },
+          resultState: "completed",
+          score: 80,
+        },
+        {
+          attempt: {
+            id: 2,
+            organizationId: 1,
+            assessmentId: 1,
+            assessmentVersionId: 1,
+            employeeId: 1,
+            attemptNumber: 2,
+            status: "submitted",
+            startedAt: at(100),
+            deadlineAt: at(700),
+            submittedAt: at(150),
+            submissionReason: "employee",
+            attemptPolicy: { maxAttempts: 3, unlimitedAttempts: false, attemptAggregation: "average" },
+            createdAt: at(100),
+          },
+          resultState: "completed",
+          score: 60,
+        },
+      ],
+      "highest",
+    );
+    equal(averageFinal.finalScore, 70, "the average aggregation is the mean of finished Attempts");
+    equal(averageFinal.context.sourceAttemptNumber, null, "an average has no source Attempt");
+    equal(averageFinal.context.attemptsUsed, 2, "both finished Attempts are counted");
+    const overdue = describeAssessmentDueDate("2026-12-11", "2026-12-14T10:00:00.000Z");
+    equal(overdue.status, "overdue", "a past due date is overdue");
+    equal(overdue.label, "Due 3 days ago", "overdue reads 'Due 3 days ago'");
+    equal(describeAssessmentDueDate("2026-12-14", "2026-12-14T10:00:00.000Z").label, "Due today", "today reads 'Due today'");
+    equal(describeAssessmentDueDate(null, at(0)).status, "none", "no due date renders nothing");
+
+    console.log("seeded Organization, a fresh Employee and deterministic MCQ Questions");
+    const { summary } = await database("pilot");
+    const organizationId = summary.organization.id;
+    const functions = await listFunctions(organizationId);
+    const employees = await listEmployees(organizationId);
+    if (functions.length === 0 || employees.length === 0) throw new Error("the pilot seed needs a Function and an Employee.");
+    const seeded = employees[0];
+    let employeeCounter = 0;
+    const newEmployee = async (label: string): Promise<number> => {
+      employeeCounter += 1;
+      return insertEmployee(
+        organizationId,
+        `Attempt ${label}`,
+        `attempt-${label.toLowerCase()}-${employeeCounter}@example.test`,
+        seeded.functionId,
+        seeded.departmentId,
+        "Analyst",
+      );
+    };
+
+    const employee = await newEmployee("Main");
+    const makeQuestion = async (title: string, withSecondCorrect = false): Promise<QuestionRecord> =>
+      createQuestion(organizationId, {
+        functionId: null,
+        title,
+        type: "multiple_choice",
+        statement: `Pick the right answer for ${title}.`,
+        desiredAnswer: "",
+        timeLimitSeconds: 600,
+        nRuns: 1,
+        dimensionWeights: { output: 100, prompt: 0, token_efficiency: 0 },
+        fields: [],
+        options: [
+          { label: "A", text: "One", isCorrect: true },
+          { label: "B", text: "Two", isCorrect: withSecondCorrect },
+        ],
+      });
+    const q1 = await makeQuestion("Attempt Q1");
+    const q2 = await makeQuestion("Attempt Q2");
+
+    const publishAssessmentWith = async (
+      name: string,
+      config: {
+        questionIds: number[];
+        employeeIds: number[];
+        maxAttempts: number;
+        aggregation: "first" | "latest" | "highest" | "average";
+        timeLimitSeconds?: number;
+        dueDate?: string | null;
+      },
+    ): Promise<{ assessmentId: number; versionId: number }> => {
+      const created = await createAssessment(organizationId, { name });
+      await updateAssessmentDraft(organizationId, created.id, {
+        name,
+        questionIds: config.questionIds,
+        examineeIds: config.employeeIds,
+        attemptPolicy: {
+          maxAttempts: config.maxAttempts,
+          unlimitedAttempts: false,
+          attemptAggregation: config.aggregation,
+        },
+        ...(config.timeLimitSeconds !== undefined ? { timeLimitSeconds: config.timeLimitSeconds } : {}),
+        ...(config.dueDate !== undefined ? { dueDate: config.dueDate } : {}),
+      });
+      const published = await publishAssessment(organizationId, created.id, actor);
+      if ("error" in published) throw new Error(`publish failed: ${published.error}`);
+      return { assessmentId: created.id, versionId: published.version.id };
+    };
+
+    console.log("Start, Resume, ordered progression, Submit and Retake");
+    const lifecycle = await publishAssessmentWith("Attempt lifecycle", {
+      questionIds: [q1.id, q2.id],
+      employeeIds: [employee],
+      maxAttempts: 2,
+      aggregation: "highest",
+      timeLimitSeconds: 600,
+    });
+    const started = await startOrResumeAssessmentAttempt({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      now: at(0),
+    });
+    assert(started.created, "Start creates the Attempt");
+    equal(started.attempt.attemptNumber, 1, "the first Attempt is Attempt 1");
+    equal(started.attempt.status, "in_progress", "a started Attempt is in progress");
+    equal(started.attempt.deadlineAt, at(600), "the deadline is started_at + the frozen time limit");
+    equal(started.attempt.attemptPolicy.maxAttempts, 2, "the Attempt pins the policy snapshot");
+    const resumed = await startOrResumeAssessmentAttempt({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      now: at(5),
+    });
+    equal(resumed.created, false, "Start/Resume returns the one in-progress Attempt");
+    equal(resumed.attempt.id, started.attempt.id, "Resume reopens the same Attempt");
+    equal(
+      (await listAssessmentAttemptsForEmployee(organizationId, employee, lifecycle.assessmentId)).length,
+      1,
+      "only one in-progress Attempt exists for the employee and Assessment",
+    );
+
+    const initialState = await buildAssessmentAttemptState({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      now: at(0),
+    });
+    assert(initialState !== null, "the Attempt state is readable");
+    equal(initialState!.questionsTotal, 2, "the state lists the ordered Questions");
+    equal(initialState!.currentQuestionKey, q1.key, "the current Question is the first in snapshot order");
+    equal(initialState!.remainingSeconds, 600, "the one Assessment clock starts with the full limit");
+    equal(initialState!.submitEligible, false, "Submit is not eligible while Questions are unfinished");
+    equal(initialState!.questions[0]?.canOpen, true, "the current Question can be opened");
+    equal(initialState!.questions[1]?.canOpen, false, "a later Question cannot be opened yet");
+
+    await expectEngineError(
+      () =>
+        startSession(
+          organizationId,
+          {
+            questionKey: q2.key,
+            origin: "examinee",
+            employeeId: employee,
+            assessmentId: lifecycle.assessmentId,
+          },
+          engineOptions(at(0)),
+        ),
+      "QUESTION_OUT_OF_ORDER",
+      "a later Question cannot open before the current one finishes",
+    );
+
+    const sessionOne = await startSession(
+      organizationId,
+      {
+        questionKey: q1.key,
+        origin: "examinee",
+        employeeId: employee,
+        assessmentId: lifecycle.assessmentId,
+      },
+      engineOptions(at(0)),
+    );
+    equal(sessionOne.assessmentAttemptId, started.attempt.id, "the Session links the Attempt it runs inside");
+    equal(sessionOne.assessmentId, lifecycle.assessmentId, "the Session keeps its Assessment link");
+    equal(sessionOne.timeLimitSeconds, 600, "the Session's time limit is the remaining Attempt seconds");
+    await submitTurn(
+      organizationId,
+      sessionOne.id,
+      { selectedOptionIds: correctOptionIds(q1), timeSpentMs: 1000 },
+      engineOptions(at(10)),
+    );
+    await finishSession(organizationId, sessionOne.id, engineOptions(at(10)));
+
+    const incompleteSubmit = await expectEngineError(
+      () =>
+        submitAssessmentAttempt({
+          organizationId,
+          assessmentId: lifecycle.assessmentId,
+          employeeId: employee,
+          attemptNumber: 1,
+          now: at(20),
+        }),
+      "ATTEMPT_INCOMPLETE",
+      "Submit is refused while an earlier Question has no finished Session",
+    );
+    assert(
+      JSON.stringify(incompleteSubmit.details).includes(q2.key),
+      "the refusal names the unfinished Question",
+    );
+    await expectEngineError(
+      () =>
+        startSession(
+          organizationId,
+          {
+            questionKey: q1.key,
+            origin: "examinee",
+            employeeId: employee,
+            assessmentId: lifecycle.assessmentId,
+          },
+          engineOptions(at(20)),
+        ),
+      "QUESTION_ALREADY_COMPLETED",
+      "a Question is never taken twice inside one Attempt",
+    );
+
+    const sessionTwo = await startSession(
+      organizationId,
+      {
+        questionKey: q2.key,
+        origin: "examinee",
+        employeeId: employee,
+        assessmentId: lifecycle.assessmentId,
+        assessmentAttemptNumber: 1,
+      },
+      engineOptions(at(20)),
+    );
+    equal(sessionTwo.timeLimitSeconds, 580, "the second Session carries the remaining Attempt seconds");
+    await submitTurn(
+      organizationId,
+      sessionTwo.id,
+      { selectedOptionIds: wrongOptionIds(q2), timeSpentMs: 1000 },
+      engineOptions(at(30)),
+    );
+    await finishSession(organizationId, sessionTwo.id, engineOptions(at(30)));
+
+    const beforeSubmit = await buildAssessmentAttemptState({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      now: at(40),
+    });
+    assert(beforeSubmit !== null, "the finished Attempt state is readable");
+    equal(beforeSubmit!.questionsDone, 2, "both Questions are done");
+    equal(beforeSubmit!.unansweredCount, 0, "no Question is unanswered");
+    equal(beforeSubmit!.submitEligible, true, "Submit is eligible after the last Question");
+    equal(beforeSubmit!.remainingSeconds, 560, "the clock keeps running across the Questions");
+    const submitted = await submitAssessmentAttempt({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      attemptNumber: 1,
+      now: at(50),
+    });
+    equal(submitted.status, "submitted", "explicit Submit completes the Attempt");
+    equal(submitted.submissionReason, "employee", "the Attempt records the employee reason");
+    equal(submitted.submittedAt, at(50), "the Attempt records its completion time");
+    const repeated = await submitAssessmentAttempt({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      attemptNumber: 1,
+      now: at(60),
+    });
+    equal(repeated.submittedAt, at(50), "a repeat Submit is an idempotent no-op");
+
+    const attemptOneResult = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      attemptNumber: 1,
+      now: at(60),
+    });
+    assert(attemptOneResult !== null, "the report input is readable");
+    equal(attemptOneResult!.resultState, "completed", "the Attempt result is derived on read");
+    equal(attemptOneResult!.score, 50, "(100 + 0) / 2 = 50 with one wrong MCQ counted as 0");
+    assert(attemptOneResult!.zeroFlag, "the wrong Question sets the zero flag");
+    equal(attemptOneResult!.finalScore, 50, "the Final Score equals the only finished Attempt");
+    equal(attemptOneResult!.finalScoreContext.attemptsUsed, 1, "one finished Attempt is counted");
+    equal(attemptOneResult!.finalScoreContext.sourceAttemptNumber, 1, "the source Attempt is Attempt 1");
+    equal(attemptOneResult!.attemptScores.length, 1, "the report input lists the finished Attempt's score");
+    equal(attemptOneResult!.cohort.length, 0, "no peers exist yet");
+    equal(attemptOneResult!.viewAttemptsHref, `/employee/assessments?expanded=${lifecycle.assessmentId}#assessment-${lifecycle.assessmentId}`, "View Attempts targets the expanded list");
+
+    const retake = await startOrResumeAssessmentAttempt({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      now: at(100),
+    });
+    assert(retake.created, "a Retake starts a new Attempt");
+    equal(retake.attempt.attemptNumber, 2, "the Retake is Attempt 2");
+    equal(retake.attempt.status, "in_progress", "the new Attempt is in progress");
+    equal(retake.attempt.deadlineAt, at(700), "the new Attempt gets a fresh deadline");
+    await startAndFinishMcq({
+      organizationId,
+      employeeId: employee,
+      assessmentId: lifecycle.assessmentId,
+      question: q1,
+      correct: true,
+      now: at(110),
+    });
+    await startAndFinishMcq({
+      organizationId,
+      employeeId: employee,
+      assessmentId: lifecycle.assessmentId,
+      question: q2,
+      correct: true,
+      now: at(120),
+    });
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      attemptNumber: 2,
+      now: at(130),
+    });
+    const afterRetake = await buildEmployeeAssessmentsList({
+      organizationId,
+      employeeId: employee,
+      now: at(140),
+    });
+    const lifecycleRow = afterRetake.find((row) => row.assessmentId === lifecycle.assessmentId);
+    assert(lifecycleRow !== undefined, "the Assessment row is listed");
+    equal(lifecycleRow!.state, "completed", "the row is completed after two finished Attempts");
+    equal(lifecycleRow!.attemptsUsed, 2, "two finished Attempts are used");
+    equal(lifecycleRow!.remainingAttempts, 0, "the Attempt Policy maximum is reached");
+    equal(lifecycleRow!.finalScore, 100, "Highest counts: Final Score is 100 from Attempt 2");
+    equal(lifecycleRow!.finalScoreContext.sourceAttemptNumber, 2, "the Final Score names its source Attempt");
+    equal(lifecycleRow!.attempts.length, 2, "both Attempts are listed");
+    equal(lifecycleRow!.attempts[0]!.score, 50, "Attempt 1 keeps its own score");
+    equal(lifecycleRow!.attempts[1]!.score, 100, "Attempt 2 keeps its own score");
+    equal(lifecycleRow!.canRetake, false, "no Retake is offered once Attempts are exhausted");
+    await expectEngineError(
+      () =>
+        startOrResumeAssessmentAttempt({
+          organizationId,
+          assessmentId: lifecycle.assessmentId,
+          employeeId: employee,
+          now: at(150),
+        }),
+      "ATTEMPT_LIMIT_REACHED",
+      "a Retake while attempts are exhausted is refused",
+    );
+
+    console.log("the deadline auto-submits, abandons zero-Turn work and records Turn work");
+    const deadlineAssessment = await publishAssessmentWith("Attempt deadline", {
+      questionIds: [q1.id, q2.id],
+      employeeIds: [employee],
+      maxAttempts: 3,
+      aggregation: "latest",
+      timeLimitSeconds: 300,
+    });
+    const deadlineAttempt = await startOrResumeAssessmentAttempt({
+      organizationId,
+      assessmentId: deadlineAssessment.assessmentId,
+      employeeId: employee,
+      now: at(0),
+    });
+    const lateQ1 = await startSession(
+      organizationId,
+      {
+        questionKey: q1.key,
+        origin: "examinee",
+        employeeId: employee,
+        assessmentId: deadlineAssessment.assessmentId,
+      },
+      engineOptions(at(290)),
+    );
+    equal(lateQ1.timeLimitSeconds, 10, "a Session near the deadline carries only the remaining seconds");
+    await submitTurn(
+      organizationId,
+      lateQ1.id,
+      { selectedOptionIds: correctOptionIds(q1), timeSpentMs: 1000 },
+      engineOptions(at(291)),
+    );
+    await finishSession(organizationId, lateQ1.id, engineOptions(at(291)));
+    const lateQ2 = await startSession(
+      organizationId,
+      {
+        questionKey: q2.key,
+        origin: "examinee",
+        employeeId: employee,
+        assessmentId: deadlineAssessment.assessmentId,
+      },
+      engineOptions(at(295)),
+    );
+    equal(lateQ2.timeLimitSeconds, 5, "the second Session carries the last remaining seconds");
+    await expireAssessmentAttemptWithSessions({
+      organizationId,
+      attemptId: deadlineAttempt.attempt.id,
+      now: at(301),
+      engineOptions: engineOptions(at(301)),
+    });
+    const expiredAttempt = await getAssessmentAttemptByNumber(
+      organizationId,
+      deadlineAssessment.assessmentId,
+      employee,
+      1,
+    );
+    equal(expiredAttempt?.status, "submitted", "the expired Attempt auto-submits");
+    equal(expiredAttempt?.submissionReason, "time_limit", "auto-submit records the time-limit reason");
+    const [lateQ2Row] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, lateQ2.id));
+    equal(lateQ2Row.status, "abandoned", "a zero-Turn Session at expiry is abandoned");
+    const [lateQ1Row] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, lateQ1.id));
+    equal(lateQ1Row.status, "finished", "the finished Session stays a finished Session");
+    const deadlineResult = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: deadlineAssessment.assessmentId,
+      employeeId: employee,
+      attemptNumber: 1,
+      now: at(302),
+    });
+    assert(deadlineResult !== null, "the auto-submitted Attempt's report input is readable");
+    equal(deadlineResult!.score, 50, "the unanswered Question counts 0 after auto-submit");
+    equal(deadlineResult!.sessions.filter((session) => session.status === "abandoned").length, 1, "the abandoned Session is retained, not counted");
+
+    // Attempt 2: a live Session with a Turn at the deadline becomes a judged Session
+    // record and the Attempt auto-submits with `time_limit`.
+    const turnAttempt = await startOrResumeAssessmentAttempt({
+      organizationId,
+      assessmentId: deadlineAssessment.assessmentId,
+      employeeId: employee,
+      now: at(310),
+    });
+    await startAndFinishMcq({
+      organizationId,
+      employeeId: employee,
+      assessmentId: deadlineAssessment.assessmentId,
+      question: q1,
+      correct: true,
+      now: at(320),
+    });
+    const liveQ2 = await startSession(
+      organizationId,
+      {
+        questionKey: q2.key,
+        origin: "examinee",
+        employeeId: employee,
+        assessmentId: deadlineAssessment.assessmentId,
+      },
+      engineOptions(at(330)),
+    );
+    await submitTurn(
+      organizationId,
+      liveQ2.id,
+      { selectedOptionIds: correctOptionIds(q2), timeSpentMs: 1000 },
+      engineOptions(at(340)),
+    );
+    const afterDeadline = await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: deadlineAssessment.assessmentId,
+      employeeId: employee,
+      attemptNumber: 2,
+      now: at(700),
+    });
+    equal(afterDeadline.status, "submitted", "a Submit past the deadline still completes the Attempt");
+    equal(afterDeadline.submissionReason, "time_limit", "a Submit past the deadline records time_limit");
+    const [expiredWithTurn] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, liveQ2.id));
+    equal(expiredWithTurn.status, "expired", "a live Session with a Turn expires into a Session record");
+    const expiredWithTurnAttempt = await getDb()
+      .select()
+      .from(schema.attempts)
+      .where(eq(schema.attempts.sessionId, liveQ2.id));
+    equal(expiredWithTurnAttempt.length, 1, "the expired Session with a Turn keeps its judged outcome");
+    equal(expiredWithTurnAttempt[0]?.status, "scored", "the expired Multiple choice outcome is scored");
+    const turnResult = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: deadlineAssessment.assessmentId,
+      employeeId: employee,
+      attemptNumber: 2,
+      now: at(701),
+    });
+    equal(turnResult?.score, 100, "the Turn work counts in the expired Attempt's result");
+
+    // Attempt 3: starting a Session past the deadline is refused server-side.
+    const thirdAttempt = await startOrResumeAssessmentAttempt({
+      organizationId,
+      assessmentId: deadlineAssessment.assessmentId,
+      employeeId: employee,
+      now: at(710),
+    });
+    equal(thirdAttempt.attempt.attemptNumber, 3, "the deadline assessment still had Attempt 3 available");
+    await expectEngineError(
+      () =>
+        startSession(
+          organizationId,
+          {
+            questionKey: q1.key,
+            origin: "examinee",
+            employeeId: employee,
+            assessmentId: deadlineAssessment.assessmentId,
+          },
+          engineOptions(at(1010)),
+        ),
+      "ATTEMPT_DEADLINE_PASSED",
+      "starting a Session after the Attempt deadline is refused",
+    );
+    const autoSubmitted = await getAssessmentAttemptByNumber(
+      organizationId,
+      deadlineAssessment.assessmentId,
+      employee,
+      3,
+    );
+    equal(autoSubmitted?.submissionReason, "time_limit", "the refused late start auto-submitted the Attempt");
+
+    console.log("Final Score per aggregation policy");
+    const aggregationScores: Record<string, number | null> = {};
+    for (const aggregation of ["first", "latest", "highest", "average"] as const) {
+      const aggregationAssessment = await publishAssessmentWith(`Aggregation ${aggregation}`, {
+        questionIds: [q1.id, q2.id],
+        employeeIds: [employee],
+        maxAttempts: 4,
+        aggregation,
+        timeLimitSeconds: 600,
+      });
+      const results = [
+        { q1: true, q2: true },
+        { q1: true, q2: false },
+        { q1: false, q2: false },
+      ];
+      for (const [index, pattern] of results.entries()) {
+        const startedAttempt = await startOrResumeAssessmentAttempt({
+          organizationId,
+          assessmentId: aggregationAssessment.assessmentId,
+          employeeId: employee,
+          now: at(0),
+        });
+        equal(startedAttempt.attempt.attemptNumber, index + 1, `${aggregation}: Attempt ${index + 1} is numbered in order`);
+        await startAndFinishMcq({
+          organizationId,
+          employeeId: employee,
+          assessmentId: aggregationAssessment.assessmentId,
+          question: q1,
+          correct: pattern.q1,
+          now: at(10),
+        });
+        await startAndFinishMcq({
+          organizationId,
+          employeeId: employee,
+          assessmentId: aggregationAssessment.assessmentId,
+          question: q2,
+          correct: pattern.q2,
+          now: at(20),
+        });
+        await submitAssessmentAttemptWithSessions({
+          organizationId,
+          assessmentId: aggregationAssessment.assessmentId,
+          employeeId: employee,
+          attemptNumber: index + 1,
+          now: at(30),
+        });
+      }
+      const row = (await buildEmployeeAssessmentsList({ organizationId, employeeId: employee, now: at(40) })).find(
+        (entry) => entry.assessmentId === aggregationAssessment.assessmentId,
+      );
+      assert(row !== undefined, `${aggregation}: the Assessment row is listed`);
+      aggregationScores[aggregation] = row!.finalScore;
+      equal(row!.attemptsUsed, 3, `${aggregation}: three finished Attempts are used`);
+      if (aggregation === "first") {
+        equal(row!.finalScore, 100, "first: the first Attempt's 100 counts");
+        equal(row!.finalScoreContext.sourceAttemptNumber, 1, "first: the source is Attempt 1");
+      } else if (aggregation === "latest") {
+        equal(row!.finalScore, 0, "latest: the latest Attempt's 0 counts");
+        equal(row!.finalScoreContext.sourceAttemptNumber, 3, "latest: the source is Attempt 3");
+      } else if (aggregation === "highest") {
+        equal(row!.finalScore, 100, "highest: the highest Attempt's 100 counts");
+        equal(row!.finalScoreContext.sourceAttemptNumber, 1, "highest: the source is Attempt 1");
+      } else {
+        equal(row!.finalScore, 50, "average: (100 + 50 + 0) / 3 = 50");
+        equal(row!.finalScoreContext.sourceAttemptNumber, null, "average: no single source Attempt");
+      }
+    }
+    equal(aggregationScores.first, 100, "the first aggregation is recorded");
+    equal(aggregationScores.latest, 0, "the latest aggregation is recorded");
+
+    console.log("a republish mid-Attempt keeps the pinned version and does not reset used Attempts");
+    const repro = await publishAssessmentWith("Attempt republish", {
+      questionIds: [q1.id],
+      employeeIds: [employee],
+      maxAttempts: 2,
+      aggregation: "highest",
+      timeLimitSeconds: 600,
+    });
+    const reproAttempt = await startOrResumeAssessmentAttempt({
+      organizationId,
+      assessmentId: repro.assessmentId,
+      employeeId: employee,
+      now: at(0),
+    });
+    await updateAssessmentDraft(organizationId, repro.assessmentId, {
+      timeLimitSeconds: 1200,
+      weights: { output: 100, prompt: 0, token_efficiency: 0 },
+    });
+    const reproPublished = await publishAssessment(organizationId, repro.assessmentId, actor);
+    if ("error" in reproPublished) throw new Error(`republish failed: ${reproPublished.error}`);
+    assert(reproPublished.version.id !== repro.versionId, "republishing appends a new version");
+    const pinnedSession = await startSession(
+      organizationId,
+      {
+        questionKey: q1.key,
+        origin: "examinee",
+        employeeId: employee,
+        assessmentId: repro.assessmentId,
+      },
+      engineOptions(at(10)),
+    );
+    equal(pinnedSession.assessmentVersionId, repro.versionId, "the in-progress Attempt keeps its pinned version");
+    equal(pinnedSession.timeLimitSeconds, 590, "the Session uses the pinned version's remaining Attempt time");
+    await submitTurn(
+      organizationId,
+      pinnedSession.id,
+      { selectedOptionIds: correctOptionIds(q1), timeSpentMs: 1000 },
+      engineOptions(at(20)),
+    );
+    await finishSession(organizationId, pinnedSession.id, engineOptions(at(20)));
+    await submitAssessmentAttempt({ organizationId, assessmentId: repro.assessmentId, employeeId: employee, attemptNumber: 1, now: at(30) });
+    const reproRetake = await startOrResumeAssessmentAttempt({
+      organizationId,
+      assessmentId: repro.assessmentId,
+      employeeId: employee,
+      now: at(40),
+    });
+    equal(reproRetake.attempt.attemptNumber, 2, "the republish did not reset used Attempts");
+    equal(reproRetake.attempt.assessmentVersionId, reproPublished.version.id, "the retake pins the latest published version");
+    equal(reproRetake.attempt.deadlineAt, at(1240), "the retake uses the republished 20-minute limit");
+
+    console.log("the Ready gate inside an Attempt keeps the Attempt resumable and the clock running");
+    const readyGate = await publishAssessmentWith("Attempt Ready gate", {
+      questionIds: [q1.id, q2.id],
+      employeeIds: [employee],
+      maxAttempts: 1,
+      aggregation: "highest",
+      timeLimitSeconds: 600,
+    });
+    const readyAttempt = await startOrResumeAssessmentAttempt({
+      organizationId,
+      assessmentId: readyGate.assessmentId,
+      employeeId: employee,
+      now: at(0),
+    });
+    await startAndFinishMcq({
+      organizationId,
+      employeeId: employee,
+      assessmentId: readyGate.assessmentId,
+      question: q1,
+      correct: true,
+      now: at(10),
+    });
+    await updateQuestion(organizationId, q2.key, { archived: true });
+    const blockedState = await buildAssessmentAttemptState({
+      organizationId,
+      assessmentId: readyGate.assessmentId,
+      employeeId: employee,
+      attemptNumber: 1,
+      now: at(20),
+    });
+    equal(blockedState?.questions[1]?.state, "unavailable", "a Question that dropped out of Ready reads unavailable");
+    equal(blockedState?.questions[1]?.canOpen, false, "a dropped-Ready Question cannot be opened");
+    equal(blockedState?.status, "in_progress", "the Attempt stays in progress");
+    await expectEngineError(
+      () =>
+        startSession(
+          organizationId,
+          {
+            questionKey: q2.key,
+            origin: "examinee",
+            employeeId: employee,
+            assessmentId: readyGate.assessmentId,
+          },
+          engineOptions(at(30)),
+        ),
+      "NOT_READY",
+      "a Question that dropped out of Ready refuses a new Session",
+    );
+    await updateQuestion(organizationId, q2.key, { archived: false });
+    const restoredSession = await startSession(
+      organizationId,
+      {
+        questionKey: q2.key,
+        origin: "examinee",
+        employeeId: employee,
+        assessmentId: readyGate.assessmentId,
+      },
+      engineOptions(at(120)),
+    );
+    equal(restoredSession.timeLimitSeconds, 480, "the deadline kept running while the Question was unavailable");
+    await submitTurn(
+      organizationId,
+      restoredSession.id,
+      { selectedOptionIds: correctOptionIds(q2), timeSpentMs: 1000 },
+      engineOptions(at(120)),
+    );
+    await finishSession(organizationId, restoredSession.id, engineOptions(at(121)));
+    const readyAttemptAfter = await getAssessmentAttemptByNumber(
+      organizationId,
+      readyGate.assessmentId,
+      employee,
+      1,
+    );
+    equal(readyAttemptAfter?.id, readyAttempt.attempt.id, "the same Attempt resumed after Ready was restored");
+
+    console.log("employee list, entry, home, monitoring and Preview exclusion");
+    const readEmployee = await newEmployee("Read");
+    const readAssessment = await publishAssessmentWith("Attempt read models", {
+      questionIds: [q1.id],
+      employeeIds: [readEmployee],
+      maxAttempts: 2,
+      aggregation: "highest",
+      timeLimitSeconds: 600,
+      dueDate: "2026-12-11",
+    });
+    const initialList = await buildEmployeeAssessmentsList({
+      organizationId,
+      employeeId: readEmployee,
+      now: at(0),
+    });
+    const initialRow = initialList.find((row) => row.assessmentId === readAssessment.assessmentId);
+    assert(initialRow !== undefined, "a delivered Assessment is listed before any Attempt");
+    equal(initialRow!.state, "not_started", "a delivered Assessment with no Attempt is not started");
+    equal(initialRow!.questionsDone, 0, "no Question is done before starting");
+    equal(initialRow!.dueDateStatus, "overdue", "the due date is display-only and overdue");
+    equal(initialRow!.dueDateLabel, "Due 3 days ago", "the overdue row reads 'Due 3 days ago'");
+    equal(initialRow!.canStart, true, "an overdue Assessment still allows Start");
+    equal(initialRow!.entryHref, `/employee/assessments/${readAssessment.assessmentId}`, "the entry route is pinned");
+    const initialEntry = await buildAssessmentAttemptEntry({
+      organizationId,
+      assessmentId: readAssessment.assessmentId,
+      employeeId: readEmployee,
+      now: at(0),
+    });
+    equal(initialEntry?.nextAction, "start", "the entry offers Start");
+    equal(initialEntry?.state, null, "the entry has no Attempt state before starting");
+    const initialHome = await buildEmployeeHomeData({ organizationId, employeeId: readEmployee, now: at(0) });
+    equal(initialHome.outstanding.length, 1, "the home lists the outstanding Assessment");
+    equal(initialHome.completed.length, 0, "the home lists no completed Assessment yet");
+    equal(initialHome.nextWork?.kind, "start_attempt", "next work is the not-started Assessment");
+    equal(initialHome.courseLibraryHref, "/employee/course-library", "the home links the Course Library");
+
+    const readAttempt = await startOrResumeAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: readAssessment.assessmentId,
+      employeeId: readEmployee,
+      now: at(0),
+      engineOptions: engineOptions(at(0)),
+    });
+    const liveSession = await startSession(
+      organizationId,
+      {
+        questionKey: q1.key,
+        origin: "examinee",
+        employeeId: readEmployee,
+        assessmentId: readAssessment.assessmentId,
+      },
+      engineOptions(at(5)),
+    );
+    const liveList = await buildEmployeeAssessmentsList({
+      organizationId,
+      employeeId: readEmployee,
+      now: at(6),
+    });
+    const liveRow = liveList.find((row) => row.assessmentId === readAssessment.assessmentId);
+    equal(liveRow?.state, "in_progress", "a started Attempt puts the row in progress");
+    equal(liveRow?.liveSessionId, liveSession.id, "the row exposes the live Session");
+    equal(liveRow?.currentAttemptId, readAttempt.attempt.id, "the row exposes the current Attempt");
+    equal(liveRow?.liveQuestionKey, q1.key, "the row exposes the live Question");
+    equal(liveRow?.currentQuestionKey, q1.key, "the row exposes the current Question");
+    equal(liveRow?.questionsTotal, 1, "the row shows Questions done of N");
+    const liveHome = await buildEmployeeHomeData({ organizationId, employeeId: readEmployee, now: at(6) });
+    equal(liveHome.nextWork?.kind, "resume_session", "next work resumes the live Session");
+    equal(liveHome.nextWork?.questionKey, q1.key, "next work names the live Question");
+    equal(
+      liveHome.nextWork?.href,
+      `/employee/questions/${q1.key}?assessmentId=${readAssessment.assessmentId}&attempt=1`,
+      "next work targets the Attempt-aware take route",
+    );
+    const liveEntry = await buildAssessmentAttemptEntry({
+      organizationId,
+      assessmentId: readAssessment.assessmentId,
+      employeeId: readEmployee,
+      now: at(6),
+    });
+    equal(liveEntry?.nextAction, "resume", "the entry offers Resume while an Attempt is in progress");
+    equal(liveEntry?.state?.liveSessionId, liveSession.id, "the entry state carries the live Session");
+
+    // Preview Runs never count as started work.
+    const previewTimestamp = at(7);
+    await getDb()
+      .insert(schema.sessions)
+      .values({
+        organizationId,
+        questionId: q1.id,
+        assessmentId: readAssessment.assessmentId,
+        origin: "preview",
+        status: "active",
+        timeLimitSeconds: 600,
+        startedAt: previewTimestamp,
+        createdAt: previewTimestamp,
+      });
+    const monitoring = await loadAssessmentMonitoringCounts(organizationId, [readAssessment.assessmentId]);
+    const counts = monitoring.get(readAssessment.assessmentId);
+    equal(counts?.startedCount, 1, "a Preview Run never counts in Started");
+    equal(counts?.inProgressAttempts, 1, "one Attempt is in progress");
+    equal(counts?.submittedAttempts, 0, "no Attempt is submitted yet");
+    equal(counts?.previewRunCount, 1, "the Preview Run is reported separately");
+    const adminRow = (await listAssessments(organizationId)).find(
+      (row) => row.id === readAssessment.assessmentId,
+    );
+    equal(adminRow?.startedCount, 1, "the admin list uses the real Started count");
+    equal(adminRow?.inProgressAttempts, 1, "the admin list reports in-progress Attempts");
+    equal(adminRow?.previewRunCount, 1, "the admin list reports Preview Runs separately");
+
+    // Finish the read-model Assessment's live Attempt so its Question is free for the
+    // cohort Assessment (one active examinee Session per Question).
+    await submitTurn(
+      organizationId,
+      liveSession.id,
+      { selectedOptionIds: correctOptionIds(q1), timeSpentMs: 1000 },
+      engineOptions(at(8)),
+    );
+    await finishSession(organizationId, liveSession.id, engineOptions(at(8)));
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: readAssessment.assessmentId,
+      employeeId: readEmployee,
+      attemptNumber: 1,
+      now: at(9),
+    });
+
+    // A peer's completed Attempt at the same version enters the cohort; self is excluded.
+    const peerEmployee = await newEmployee("Peer");
+    const cohortAssessment = await publishAssessmentWith("Attempt cohort", {
+      questionIds: [q1.id],
+      employeeIds: [readEmployee, peerEmployee],
+      maxAttempts: 2,
+      aggregation: "highest",
+      timeLimitSeconds: 600,
+    });
+    await startOrResumeAssessmentAttempt({
+      organizationId,
+      assessmentId: cohortAssessment.assessmentId,
+      employeeId: readEmployee,
+      now: at(0),
+    });
+    await startAndFinishMcq({
+      organizationId,
+      employeeId: readEmployee,
+      assessmentId: cohortAssessment.assessmentId,
+      question: q1,
+      correct: true,
+      now: at(5),
+    });
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: cohortAssessment.assessmentId,
+      employeeId: readEmployee,
+      attemptNumber: 1,
+      now: at(10),
+    });
+    await startOrResumeAssessmentAttempt({
+      organizationId,
+      assessmentId: cohortAssessment.assessmentId,
+      employeeId: peerEmployee,
+      now: at(0),
+    });
+    await startAndFinishMcq({
+      organizationId,
+      employeeId: peerEmployee,
+      assessmentId: cohortAssessment.assessmentId,
+      question: q1,
+      correct: false,
+      now: at(5),
+    });
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: cohortAssessment.assessmentId,
+      employeeId: peerEmployee,
+      attemptNumber: 1,
+      now: at(10),
+    });
+    const peerInput = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: cohortAssessment.assessmentId,
+      employeeId: readEmployee,
+      attemptNumber: 1,
+      now: at(20),
+    });
+    equal(peerInput?.cohort.length, 1, "the peer's same-version Attempt enters the cohort");
+    equal(peerInput?.cohort[0]?.employeeId, peerEmployee, "the cohort excludes the viewed employee");
+    equal(peerInput?.cohort[0]?.score, 0, "the cohort uses the same 0-rule");
+    equal(peerInput?.finalScore, 100, "the viewed employee's Final Score uses only their own Attempts");
+
+    // The bare report route opens the latest Attempt; the entry offers View report after completion.
+    const completedRow = (await buildEmployeeAssessmentsList({
+      organizationId,
+      employeeId: readEmployee,
+      now: at(20),
+    })).find((row) => row.assessmentId === cohortAssessment.assessmentId);
+    equal(completedRow?.state, "completed", "the row is completed after Submit");
+    equal(
+      completedRow?.finalReportHref,
+      `/employee/assessments/${cohortAssessment.assessmentId}/result?attempt=1`,
+      "View report opens the per-Attempt report",
+    );
+    const bareBare = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: cohortAssessment.assessmentId,
+      employeeId: readEmployee,
+      now: at(20),
+    });
+    equal(bareBare?.attempt.attemptNumber, 1, "the bare report route opens the latest Attempt");
+    equal(bareBare?.viewAttemptsHref, `/employee/assessments?expanded=${cohortAssessment.assessmentId}#assessment-${cohortAssessment.assessmentId}`, "the report links View Attempts");
+
+    console.log("Organization and employee scoping");
+    const otherEmployee = await newEmployee("Other");
+    equal(
+      await getAssessmentAttemptByNumber(organizationId, lifecycle.assessmentId, otherEmployee, 1),
+      null,
+      "an Attempt is scoped to its employee",
+    );
+    await expectEngineError(
+      () =>
+        submitAssessmentAttempt({
+          organizationId,
+          assessmentId: lifecycle.assessmentId,
+          employeeId: otherEmployee,
+          attemptNumber: 1,
+          now: at(0),
+        }),
+      "ATTEMPT_NOT_FOUND",
+      "another employee cannot submit someone else's Attempt",
+    );
+    const [otherOrg] = await getDb()
+      .insert(schema.organizations)
+      .values({ slug: "attempt-other-org", name: "Attempt Other Organization", createdAt: at(0) })
+      .returning();
+    assert(otherOrg !== undefined, "a second Organization exists for the scoping check");
+    await expectEngineError(
+      () =>
+        startOrResumeAssessmentAttempt({
+          organizationId: otherOrg.id,
+          assessmentId: lifecycle.assessmentId,
+          employeeId: otherEmployee,
+          now: at(0),
+        }),
+      "ASSESSMENT_NOT_FOUND",
+      "another Organization's Attempt start cannot reach this Assessment",
+    );
+    const crossOrgAttempts = await getDb()
+      .select({ id: schema.assessmentAttempts.id })
+      .from(schema.assessmentAttempts)
+      .where(
+        and(
+          eq(schema.assessmentAttempts.organizationId, otherOrg.id),
+          eq(schema.assessmentAttempts.assessmentId, lifecycle.assessmentId),
+        ),
+      );
+    equal(crossOrgAttempts.length, 0, "no cross-Organization Attempt row is written");
+  }
+
+  await main();
+  await closeDb();
+});
