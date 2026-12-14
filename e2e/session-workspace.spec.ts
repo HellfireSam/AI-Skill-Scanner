@@ -14,7 +14,8 @@ import type { Page } from "@playwright/test";
  * - the three-column workspace: file rows open tabs, the viewer renders the file,
  *   a tab closes with × and with a middle-click;
  * - collapsing to the centred two-column chat when the last tab closes, and
- *   reopening the workspace from the note (or a file row);
+ *   reopening the workspace from a brief file row (the retired "Materials viewer
+ *   closed" chat note must not render);
  * - pointer tab reorder, including focusing a tab that was not focused;
  * - persisted split widths and the double-click reset;
  * - the PDF fallback (no in-browser renderer, download only);
@@ -214,25 +215,20 @@ test("three-column workspace: tabs, reorder, collapse, resize, PDF fallback and 
   });
 
   // -------------------------------------------------------------------------
-  await test.step("closing the last tab collapses to the centred two-column chat, and it reopens", async () => {
+  await test.step("closing the last tab collapses to the centred two-column chat, and a brief row reopens it", async () => {
     await tabs(page).first().getByRole("button", { name: /^Close / }).click();
     await expect(tabs(page)).toHaveCount(0);
     const shell = page.locator(".chat-shell");
     await expect(shell).toHaveClass(/is-two-col/);
-    const note = page.locator(".viewer-closed-note");
-    await expect(note).toBeVisible();
-    await expect(note.getByText("Materials viewer closed.", { exact: false })).toBeVisible();
+    // The chat column stays copy-free: the brief file rows are the reopen
+    // affordance, so the retired "Materials viewer closed" note is gone.
+    await expect(page.locator(".viewer-closed-note")).toHaveCount(0);
+    await expect(page.getByText("Materials viewer closed.")).toHaveCount(0);
     // The chat keeps a readable centred cap in the freed width.
     const chat = page.locator(".chat-main");
     const chatBox = await chat.boundingBox();
     expect(chatBox?.width ?? 0).toBeLessThanOrEqual(722);
-    // Reopen from the note.
-    await note.getByRole("button", { name: /^Open / }).click();
-    await expect(shell).not.toHaveClass(/is-two-col/);
-    await expect(tabs(page)).toHaveCount(1);
-    // Reopen by clicking a brief file row too.
-    await tabs(page).first().getByRole("button", { name: /^Close / }).click();
-    await expect(shell).toHaveClass(/is-two-col/);
+    // Reopen from a brief file row.
     await fileRows(page).filter({ hasText: "01_crm_pipeline_export.csv" }).click();
     await expect(shell).not.toHaveClass(/is-two-col/);
     await expect(tabs(page).filter({ hasText: "01_crm_pipeline_export.csv" })).toHaveAttribute(

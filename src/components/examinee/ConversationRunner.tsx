@@ -23,7 +23,6 @@ import {
   activateMaterialTab,
   closeMaterialTab,
   initialMaterialTabState,
-  materialDisplayName,
   moveMaterialTab,
   openMaterialTab,
   workspaceColumns,
@@ -206,7 +205,6 @@ export function ConversationRunner({
   }, [narrow]);
 
   const materialIds = useMemo(() => new Set(materialItems.map((material) => material.id)), [materialItems]);
-  const firstMaterial = materialItems[0];
   const openTabs = useMemo(
     () => tabState.tabs.filter((id) => materialIds.has(id)),
     [materialIds, tabState.tabs],
@@ -751,22 +749,6 @@ export function ConversationRunner({
         <SplitterHandle split={chatSplit} className="chat-viewer-handle" />
 
         <div className="chat-main">
-          {twoColumn && materialItems.length > 0 ? (
-            <div className="viewer-closed-note">
-              <span>
-                <strong>Materials viewer closed.</strong> Open a file from the brief to bring the workspace back.
-              </span>
-              {firstMaterial ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => openMaterial(firstMaterial.id)}
-                >
-                  Open {materialDisplayName(firstMaterial)}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
           {starting ? (
             <div className="transcript">
               <div className="transcript-inner">
