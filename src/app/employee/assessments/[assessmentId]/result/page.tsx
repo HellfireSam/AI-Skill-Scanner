@@ -2,35 +2,51 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AssessmentResult } from "@/components/employee-result/AssessmentResult";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
-import { buildEmployeeAssessmentResult } from "@/lib/employee-assessment-result";
+import { parseAttemptParameter } from "@/lib/employee-assessment-report";
+import { buildEmployeeAssessmentReport } from "@/lib/employee-assessment-result";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Assessment results" };
+export const metadata: Metadata = { title: "Assessment report" };
 
 /**
- * The employee's result for one delivered Assessment — ticket T-20261214-002
- * (confirmed). The issuer chose the proposal's `dashboard` design and approved
- * shipping it as an approved demo-data result surface (the T-20261211-001/002
- * precedent): the Assessment's identity, name and Question composition and the
- * employee's own identity are real; the result figures are the approved demo
- * data selected by `buildEmployeeAssessmentResult`.
+ * The employee's **Assessment report** for one Attempt of a delivered
+ * Assessment (#344; settled decisions 7–15, 21–22, spec §4–§5).
  *
- * Only an Assessment delivered to the signed-in employee resolves — anything
- * else is `notFound()`, so the route never reveals another employee's result.
+ * `/employee/assessments/[assessmentId]/result` opens the latest Attempt;
+ * `?attempt=<attemptNumber>` opens that Attempt. Every figure derives on read
+ * from the Attempt's Sessions and pinned version through
+ * `buildAssessmentAttemptResultInput` (#338) and the pure computation in
+ * `employee-assessment-report.ts`.
+ *
+ * Only an Assessment delivered to the signed-in employee and that employee's own
+ * Attempt resolve; an unknown Assessment, undelivered Assessment, unknown
+ * Attempt, another employee's Attempt or invalid `attempt` parameter is
+ * `notFound()`, so the route never leaks another employee's data.
  */
-export default async function EmployeeAssessmentResultPage({
+export default async function EmployeeAssessmentReportPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ assessmentId: string }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const { assessmentId: rawAssessmentId } = await params;
+  const [{ assessmentId: rawAssessmentId }, query] = await Promise.all([params, searchParams]);
   const identity = await requireEmployeeIdentity();
+  if (identity.employeeId === null) notFound();
 
   const assessmentId = Number(rawAssessmentId);
   if (!Number.isSafeInteger(assessmentId) || assessmentId <= 0) notFound();
 
-  const model = await buildEmployeeAssessmentResult(identity, assessmentId);
-  if (model === null) notFound();
+  const attempt = parseAttemptParameter(query.attempt);
+  if (!attempt.valid) notFound();
 
-  return <AssessmentResult identity={identity} model={model} />;
+  const loaded = await buildEmployeeAssessmentReport({
+    organizationId: identity.organizationId,
+    employeeId: identity.employeeId,
+    assessmentId,
+    attemptNumber: attempt.attemptNumber,
+  });
+  if (loaded === null) notFound();
+
+  return <AssessmentResult identity={identity} report={loaded.report} />;
 }

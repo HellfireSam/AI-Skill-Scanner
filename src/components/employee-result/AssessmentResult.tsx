@@ -1,51 +1,44 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { PwCLogo } from "@/components/icons";
 import type { AuthIdentity } from "@/lib/auth/identity";
-import type { EmployeeAssessmentResultModel } from "@/lib/employee-assessment-result";
 import {
-  DEMO_LABEL,
   INCOMPLETE_COPY,
-  LABELS,
+  LEARNER_LABEL_BANDS,
   MCQ_NOT_APPLICABLE_COPY,
   SCORING_COPY,
-  labelIndex,
+  type AssessmentReportComparison,
+  type AssessmentReportFeedbackPoint,
+  type AssessmentReportModel,
   type PendingPanelCopy,
-  type ResultFigures,
-} from "./demo-data";
+} from "@/lib/employee-assessment-report";
 import { ResultIcon, type ResultIconName } from "./icons";
 import styles from "./AssessmentResult.module.css";
 
 /**
- * The employee's per-Assessment result — ticket T-20261214-002 (confirmed).
+ * The employee's **Assessment report** for one Attempt — #344 (settled
+ * decisions 7–15, 21–22; the approved T-20261214-002 Dashboard visual
+ * language, wired to real data).
  *
- * The issuer chose the `dashboard` design and approved shipping it as an
- * approved demo-data result surface, so this component is a 1:1 port of the
- * proposal's reference chrome (nav + hero + six-card grid) with the Assessment's
- * real name/composition and the employee's real identity; the result figures are
- * the approved demo data selected by the server read model.
+ * Every figure arrives in `AssessmentReportModel` from the pure
+ * `employee-assessment-report.ts` computation (server-side, or an in-memory
+ * preview input in #346). The component renders only what the model contains:
+ * the client-facing name is **Assessment report**, there is no "demo" wording,
+ * no per-Question detail and no Retake action (Retake lives on the Assessments
+ * list). The approved viewport-fitting loop (`--rep-dh`, 0.6–1.02) is kept.
  *
- * The proposal's viewport fitting is part of the design, not decoration: the
- * page is a fixed-height sheet and `--rep-dh` is the factor every length is
- * multiplied by. The measuring loop below picks the largest factor between 0.6
- * and 1.02 at which no card clips and the content does not scroll — the same
- * loop, range and step as the proposal. It is not a page-wide `transform: scale`,
- * so type is never raster-scaled, and nothing shrinks unless the viewport
- * genuinely cannot fit the 1440 design.
- *
- * The design's other finish states (scoring in progress, not finished, one
- * Question counted as 0) are rendered from the model's `state`; the route ships
- * `completed`.
+ * States: `completed` (including the zero flag), `scoring` (no figures, refresh)
+ * and `incomplete` (no completed figures, Continue assessment).
  */
 
 const MIN_SCALE = 0.6;
 const MAX_SCALE = 1.02;
 const SCALE_STEP = 0.02;
 
-/** One decimal, matching the proposal's printed figures (84.0, 78.2, …). */
+/** One decimal, matching the approved figures (84.0, 78.2, …). */
 function fmt(value: number): string {
   return value.toFixed(1);
 }
@@ -76,10 +69,10 @@ const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLa
 
 export function AssessmentResult({
   identity,
-  model,
+  report,
 }: {
   identity: AuthIdentity;
-  model: EmployeeAssessmentResultModel;
+  report: AssessmentReportModel;
 }) {
   const appRef = useRef<HTMLDivElement>(null);
 
@@ -92,7 +85,6 @@ export function AssessmentResult({
     // snapshot and the stylesheet's viewport breakpoints take over there.
     const root = document.documentElement;
     const fit = () => {
-      // Start at the design's largest factor, then step down to the first fit.
       let best = MIN_SCALE;
       for (let scale = MAX_SCALE; scale >= MIN_SCALE - 1e-9; scale -= SCALE_STEP) {
         root.style.setProperty("--rep-dh", scale.toFixed(4));
@@ -106,8 +98,6 @@ export function AssessmentResult({
 
     fit();
     window.addEventListener("resize", fit);
-    // Fonts change text metrics; re-fit once they settle (the proposal does the
-    // same through `document.fonts.ready`).
     const fontsReady = document.fonts?.ready;
     let cancelled = false;
     if (fontsReady) {
@@ -124,25 +114,13 @@ export function AssessmentResult({
       observer.disconnect();
       root.style.removeProperty("--rep-dh");
     };
-    // Re-fit when the rendered state or make-up changes.
-  }, [model.state, model.makeup]);
+  }, [report.state, report.makeup, report.dimensions.length, report.strengths.length, report.gaps.length]);
 
-  const { state, makeup, composition, figures } = model;
-
-  // The result grid renders for a scored result; MCQ-only has no zero state
-  // because an answer-key Question cannot be unscorable (the design says so
-  // instead of fabricating one).
-  const showsResult = (state === "completed" || state === "zero") && figures !== null;
+  const { state, makeup, composition } = report;
+  const showsResult = state === "completed";
   const showsScoring = state === "scoring" && makeup !== "mcq";
   const showsIncomplete = state === "incomplete";
-  const showsNotApplicable = makeup === "mcq" && (state === "scoring" || state === "zero");
-
-  const completedPart =
-    state === "incomplete"
-      ? "In progress"
-      : state === "scoring"
-        ? `${model.completedLabel} · result pending`
-        : model.completedLabel;
+  const showsNotApplicable = makeup === "mcq" && state === "scoring";
 
   const meta: { icon: ResultIconName; label: string }[] = [
     { icon: "list", label: `Total questions: ${composition.total}` },
@@ -163,17 +141,16 @@ export function AssessmentResult({
             <Link className={styles.dashLink} href="/employee">
               Dashboard
             </Link>
-            <span className={`${styles.dashLink} ${styles.dashLinkActive}`} aria-current="page">
+            <Link
+              className={`${styles.dashLink} ${styles.dashLinkActive}`}
+              href="/employee/assessments"
+              aria-current="page"
+            >
               Assessments
-            </span>
-            {/* No employee Learning library or Insights route ships yet: the
-                design's labels stay as plain text rather than fake links. */}
-            <span className={styles.dashLink} aria-disabled="true">
-              Learning library
-            </span>
-            <span className={styles.dashLink} aria-disabled="true">
-              Insights
-            </span>
+            </Link>
+            <Link className={styles.dashLink} href="/employee/course-library">
+              Course Library
+            </Link>
           </nav>
           <div className={styles.dashUtils}>
             <AccountMenu identity={identity} />
@@ -185,10 +162,9 @@ export function AssessmentResult({
         <div className={styles.dashHeroImg} aria-hidden="true" />
         <div className={styles.dashHeroInner}>
           <div className={styles.heroMain}>
-            <h1 className={styles.dashTitle}>Assessment results</h1>
-            <p className={styles.dashSub}>
-              {model.assessmentName} · {completedPart} · {DEMO_LABEL}
-            </p>
+            <h1 className={styles.dashTitle}>Assessment report</h1>
+            <p className={styles.dashSub}>{report.identityLine}</p>
+            <p className={styles.contextLine}>{report.contextLine}</p>
             <div className={styles.dashMeta}>
               {meta.map((item) => (
                 <span key={item.label} className={styles.dashMetaItem}>
@@ -199,41 +175,51 @@ export function AssessmentResult({
             </div>
           </div>
           <div className={styles.dashActions}>
-            <Link className="btn btn-secondary" href="/employee">
+            <Link className="btn btn-secondary" href={report.actions.backToHomeHref}>
               Back to home
             </Link>
-            {/* No employee Assessments list route ships yet: the design's
-                second action is kept as labelled text, not a fake link. */}
-            <span
-              className="btn btn-primary"
-              title="Return to Assessments is not available yet: the employee Assessments list has not shipped"
-            >
+            <Link className="btn btn-secondary" href={report.actions.viewAttemptsHref}>
+              View Attempts
+            </Link>
+            <Link className="btn btn-primary" href={report.actions.returnToAssessmentsHref}>
               Return to Assessments
-            </span>
+            </Link>
           </div>
         </div>
       </div>
 
       <main className={styles.repWrap} data-fit="wrap">
-        {showsResult && figures !== null ? (
-          <ResultGrid figures={figures} />
-        ) : null}
+        {showsResult ? <ResultGrid report={report} /> : null}
 
         {showsScoring ? (
           <PendingPanel
             copy={SCORING_COPY}
-            total={composition.total}
-            done={Math.max(0, composition.total - 1)}
+            total={report.questionsTotal}
+            done={report.questionsScored}
             idle={false}
+            actions={
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => window.location.reload()}
+              >
+                Refresh report
+              </button>
+            }
           />
         ) : null}
 
         {showsIncomplete ? (
           <PendingPanel
             copy={INCOMPLETE_COPY}
-            total={composition.total}
-            done={makeup === "mcq" ? 0 : Math.max(0, composition.total - 1)}
+            total={report.questionsTotal}
+            done={report.questionsFinished}
             idle
+            actions={
+              <Link className="btn btn-primary" href={report.actions.continueAssessmentHref}>
+                Continue assessment
+              </Link>
+            }
           />
         ) : null}
 
@@ -245,14 +231,14 @@ export function AssessmentResult({
 
 /* ------------------------------------------------------------ result grid */
 
-function ResultGrid({ figures }: { figures: ResultFigures }) {
+function ResultGrid({ report }: { report: AssessmentReportModel }) {
+  const score = report.attemptScore ?? 0;
   const gaugeRadius = 66;
   const gaugeCircumference = 2 * Math.PI * gaugeRadius;
-  const gaugeOffset = gaugeCircumference * (1 - clampPercent(figures.overall) / 100);
-  const currentLabelIndex = labelIndex(figures.label.name);
-  const weighting = figures.dimensions
-    .map((dimension) => `${dimension.label} ${dimension.weight}%`)
-    .join(" · ");
+  const gaugeOffset = gaugeCircumference * (1 - clampPercent(score) / 100);
+  const currentLabelIndex = report.learnerLabel
+    ? LEARNER_LABEL_BANDS.findIndex((entry) => entry.name === report.learnerLabel?.name)
+    : -1;
 
   return (
     <div className={styles.repGrid} data-fit="grid">
@@ -264,7 +250,7 @@ function ResultGrid({ figures }: { figures: ResultFigures }) {
       >
         <div className={styles.cardHead}>
           <h2 className={styles.cardTitle} id="result-overall-title">
-            Overall result
+            This Attempt&apos;s result
           </h2>
         </div>
         <div className={styles.overall}>
@@ -289,9 +275,9 @@ function ResultGrid({ figures }: { figures: ResultFigures }) {
               <div
                 className={styles.gaugeCenter}
                 role="img"
-                aria-label={`Overall score ${fmt(figures.overall)} out of 100`}
+                aria-label={`This Attempt's overall score ${fmt(score)} out of 100`}
               >
-                <span className={styles.gaugeNum}>{fmt(figures.overall)}</span>
+                <span className={styles.gaugeNum}>{fmt(score)}</span>
                 <span className={styles.gaugeOut}>/ 100</span>
               </div>
             </div>
@@ -299,21 +285,7 @@ function ResultGrid({ figures }: { figures: ResultFigures }) {
           </div>
 
           <div className={styles.overallSide}>
-            <div className={styles.overline}>Peer average</div>
-            <div className={styles.peerNum}>
-              <span>{fmt(figures.peerAverage)}</span> <span>/ 100</span>
-            </div>
-            <div className={styles.peerFrom}>
-              from <span>{figures.peerCount}</span> employees
-            </div>
-            <hr className={styles.overallDivider} />
-            <div className={styles.percentile}>
-              <ResultIcon name="info" className={styles.percentileIcon} />
-              <p>
-                You scored higher than <b>{figures.percentile}%</b> of employees who completed this
-                Assessment.
-              </p>
-            </div>
+            <ComparisonSide comparison={report.comparison} />
           </div>
         </div>
       </section>
@@ -329,39 +301,50 @@ function ResultGrid({ figures }: { figures: ResultFigures }) {
             Your learner label
           </h2>
         </div>
-        <div className={styles.labelMain}>
-          <div className={styles.heroMain}>
-            <div className={styles.labelName}>
-              <b>{figures.label.name}</b>
-              <span className={styles.labelChip}>{figures.label.level}</span>
-            </div>
-          </div>
-          <div className={styles.labelGoal}>
-            <b>{figures.label.points}</b>
-            <span>{figures.label.next}</span>
-          </div>
-        </div>
-
-        <div className={styles.scale} aria-label="Learner label scale">
-          <div className={styles.scaleLine} aria-hidden="true" />
-          <div className={styles.scaleGrid}>
-            {LABELS.map((entry, index) => {
-              const current = index === currentLabelIndex;
-              return (
-                <div
-                  key={entry.name}
-                  className={`${styles.scaleItem} ${current ? styles.scaleItemCurrent : ""}`}
-                  aria-current={current ? "step" : undefined}
-                >
-                  <div className={styles.scaleDot} />
-                  <span className={styles.scaleName}>{entry.name}</span>
-                  <span className={styles.scaleRange}>{entry.range}</span>
-                  <span className={styles.scaleCopy}>{entry.copy}</span>
+        {report.learnerLabel ? (
+          <>
+            <div className={styles.labelMain}>
+              <div className={styles.heroMain}>
+                <div className={styles.labelName}>
+                  <b>{report.learnerLabel.name}</b>
+                  <span className={styles.labelChip}>{report.learnerLabel.level}</span>
                 </div>
-              );
-            })}
+              </div>
+              {report.learnerLabel.pointsToNext !== null && report.learnerLabel.nextLabelText ? (
+                <div className={styles.labelGoal}>
+                  <b>{report.learnerLabel.pointsToNext.toFixed(1)} points</b>
+                  <span>{report.learnerLabel.nextLabelText}</span>
+                </div>
+              ) : null}
+            </div>
+
+            <div className={styles.scale} aria-label="Learner label scale">
+              <div className={styles.scaleLine} aria-hidden="true" />
+              <div className={styles.scaleGrid}>
+                {LEARNER_LABEL_BANDS.map((entry, index) => {
+                  const current = index === currentLabelIndex;
+                  return (
+                    <div
+                      key={entry.name}
+                      className={`${styles.scaleItem} ${current ? styles.scaleItemCurrent : ""}`}
+                      aria-current={current ? "step" : undefined}
+                    >
+                      <div className={styles.scaleDot} />
+                      <span className={styles.scaleName}>{entry.name}</span>
+                      <span className={styles.scaleRange}>{entry.range}</span>
+                      <span className={styles.scaleCopy}>{entry.copy}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className={styles.labelNa}>
+            <span className={styles.helper}>No learner label for this Assessment</span>
+            <p className={styles.note}>{report.notes.labelUnavailable}</p>
           </div>
-        </div>
+        )}
       </section>
 
       {/* What you did well */}
@@ -380,13 +363,17 @@ function ResultGrid({ figures }: { figures: ResultFigures }) {
           />
           <span id="result-well-title">What you did well</span>
         </div>
-        <ul className={styles.points}>
-          {figures.well.map((point) => (
-            <li key={point.lead}>
-              <b>{point.lead}</b> — {point.detail}
-            </li>
-          ))}
-        </ul>
+        {report.strengths.length > 0 ? (
+          <ul className={styles.points}>
+            {report.strengths.map((point) => (
+              <FeedbackItem key={point.behaviour} point={point} />
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.note}>
+            {report.notes.strengthsEmpty ?? report.notes.feedbackEmpty}
+          </p>
+        )}
       </section>
 
       {/* Result breakdown */}
@@ -400,50 +387,37 @@ function ResultGrid({ figures }: { figures: ResultFigures }) {
             Result breakdown
           </h2>
         </div>
-        <p className={styles.weighting}>Overall result weighting: {weighting}</p>
-        <div className={styles.brows}>
-          {figures.dimensions.map((dimension) => (
-            <div key={dimension.label} className={styles.brow}>
-              <span className={styles.browLabel}>{dimension.label}</span>
-              <span className={styles.browScore}>
-                <b>{fmt(dimension.score)}</b> / 100
-              </span>
-              <span className={styles.bar} aria-hidden="true">
-                <span
-                  className={styles.barFill}
-                  style={{ width: `${clampPercent(dimension.score)}%` }}
-                />
-                <span
-                  className={styles.barPeer}
-                  style={{ left: `${clampPercent(dimension.peer)}%` }}
-                />
-              </span>
-              <span className={styles.browPeer}>
-                Peer: <b>{fmt(dimension.peer)}</b>
-              </span>
-              <span className={styles.browWeight}>Weight: {dimension.weight}%</span>
+        {report.dimensions.length > 0 ? (
+          <>
+            <p className={styles.weighting}>Result weighting: {report.weightingLine}</p>
+            <div className={styles.brows}>
+              {report.dimensions.map((dimension) => (
+                <div key={dimension.key} className={styles.brow}>
+                  <span className={styles.browLabel}>{dimension.label}</span>
+                  <span className={styles.browScore}>
+                    <b>{fmt(dimension.score)}</b> / 100
+                  </span>
+                  <span className={styles.bar} aria-hidden="true">
+                    <span
+                      className={styles.barFill}
+                      style={{ width: `${clampPercent(dimension.score)}%` }}
+                    />
+                  </span>
+                  <span className={styles.browWeight}>Weight: {dimension.weight}%</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className={styles.legend}>
-          <span>
-            <span className={`${styles.key} ${styles.keyYou}`} aria-hidden="true" />
-            Your score
-          </span>
-          <span>
-            <span className={`${styles.key} ${styles.keyPeer}`} aria-hidden="true" />
-            Peer average
-          </span>
-        </div>
-        <p className={styles.note}>
-          {figures.note.strong ? (
-            <>
-              <b>{figures.note.strong}</b> {figures.note.text}
-            </>
-          ) : (
-            figures.note.text
-          )}
-        </p>
+          </>
+        ) : (
+          <div className={styles.breakdownNa}>
+            <span className={styles.helper}>Multiple choice-only Assessment</span>
+            <p className={styles.note}>{report.notes.breakdownUnavailable}</p>
+          </div>
+        )}
+        {report.notes.zero ? <p className={styles.note}>{report.notes.zero}</p> : null}
+        {report.notes.conversation ? (
+          <p className={styles.note}>{report.notes.conversation}</p>
+        ) : null}
       </section>
 
       {/* What to work on */}
@@ -459,16 +433,16 @@ function ResultGrid({ figures }: { figures: ResultFigures }) {
           <ResultIcon name="alert" className={`${styles.feedbackIcon} ${styles.feedbackIconWork}`} />
           <span id="result-work-title">What to work on</span>
         </div>
-        <ul className={styles.points}>
-          {figures.work.map((point) => (
-            <li key={point.lead}>
-              <b>{point.lead}</b> — {point.detail}
-            </li>
-          ))}
-        </ul>
-        {figures.feedbackNote !== "" ? (
-          <p className={styles.note}>{figures.feedbackNote}</p>
-        ) : null}
+        {report.gaps.length > 0 ? (
+          <ul className={styles.points}>
+            {report.gaps.map((point) => (
+              <FeedbackItem key={point.behaviour} point={point} />
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.note}>{report.notes.gapsEmpty ?? report.notes.feedbackEmpty}</p>
+        )}
+        {report.notes.feedback ? <p className={styles.note}>{report.notes.feedback}</p> : null}
       </section>
 
       {/* Recommended courses */}
@@ -482,23 +456,64 @@ function ResultGrid({ figures }: { figures: ResultFigures }) {
             Recommended courses
           </h2>
         </div>
-        <ul className={styles.courseList}>
-          {figures.courses.map((course) => (
-            <li key={course}>
-              {/* Placeholder target until the course catalogue ships. */}
-              <a
-                className={styles.courseLink}
-                href="#"
-                onClick={(event) => event.preventDefault()}
-              >
-                <span>{course}</span>
-                <ResultIcon name="chevronRight" className={styles.courseLinkIcon} />
-              </a>
-            </li>
-          ))}
-        </ul>
+        {report.courses.length > 0 ? (
+          <ul className={styles.courseList}>
+            {report.courses.map((course) => (
+              <li key={course.slug}>
+                <a className={styles.courseLink} href={course.href}>
+                  <span>{course.name}</span>
+                  <ResultIcon name="chevronRight" className={styles.courseLinkIcon} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.note}>{report.notes.coursesEmpty}</p>
+        )}
       </section>
     </div>
+  );
+}
+
+function ComparisonSide({ comparison }: { comparison: AssessmentReportComparison | null }) {
+  if (!comparison) return null;
+  const average = comparison.average;
+  const showAverage = comparison.averageAvailable && average !== null;
+  const showPercentile = comparison.percentileAvailable && comparison.percentileSentence !== null;
+  return (
+    <>
+      <div className={styles.overline}>Peer average</div>
+      {showAverage ? (
+        <>
+          <div className={styles.peerNum}>
+            <span>{fmt(average)}</span> <span>/ 100</span>
+          </div>
+          <div className={styles.peerFrom}>
+            from <span>{comparison.peerCount}</span> employees
+          </div>
+        </>
+      ) : null}
+      <hr className={styles.overallDivider} />
+      <div className={styles.percentile}>
+        <ResultIcon name="info" className={styles.percentileIcon} />
+        {showPercentile ? (
+          <p>
+            You scored higher than <b>{comparison.percentile}%</b> of employees who completed this
+            Assessment.
+          </p>
+        ) : (
+          <p>{comparison.fallback ?? "Not enough completions yet."}</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function FeedbackItem({ point }: { point: AssessmentReportFeedbackPoint }) {
+  return (
+    <li>
+      <b>{point.lead}</b> — {point.detail}
+    </li>
   );
 }
 
@@ -509,11 +524,13 @@ function PendingPanel({
   total,
   done,
   idle,
+  actions,
 }: {
   copy: PendingPanelCopy;
   total: number;
   done: number;
   idle: boolean;
+  actions: ReactNode;
 }) {
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
   const ringRadius = 52;
@@ -564,6 +581,7 @@ function PendingPanel({
           </div>
         </div>
         <p className={styles.stateHelp}>{copy.help}</p>
+        <div className={styles.stateActions}>{actions}</div>
       </div>
       <div className={styles.pendingRing} aria-hidden="true">
         <svg viewBox="0 0 120 120" focusable="false">

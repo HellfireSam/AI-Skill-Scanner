@@ -10,7 +10,8 @@ import { getSessionAccess, getSessionReport, getSessionEvents, getPeerComparison
 import { getQuestionAtConfigurationVersion, getQuestionByKey } from "@/lib/repository";
 import { turnEventSeqsFromEvents } from "@/lib/report-transcript";
 import { currentIdentity, homePathFor } from "@/lib/auth/server";
-import { findAssessmentIdForSession } from "@/lib/employee-assessment-result";
+import { buildAttemptReportHref } from "@/lib/assessment-attempts";
+import { findSessionAssessmentReportTarget } from "@/lib/employee-assessment-result";
 import { ATTEMPT_STATUS_COPY, SESSION_STATUS_COPY } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
@@ -71,6 +72,16 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
   if (!canReadSession(identity, access)) notFound();
 
   const admin = identity.role === "admin";
+  // The per-Question Session report is an admin surface (#344; settled decision
+  // 7): an employee is sent to the Assessment report for the Attempt their
+  // Session ran under, and a Session that is not part of an Assessment (legacy
+  // direct delivery) is refused rather than shown as an employee report.
+  if (!admin) {
+    const target = await findSessionAssessmentReportTarget(identity.organizationId, sessionId);
+    if (target === null) notFound();
+    redirect(buildAttemptReportHref(target.assessmentId, target.attemptNumber));
+  }
+
   const homeHref = homePathFor(identity.role);
   const header = <AppTopbar identity={identity} homeHref={homeHref} />;
 
@@ -102,13 +113,9 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
     );
   }
 
-  const [report, events, assessmentId] = await Promise.all([
+  const [report, events] = await Promise.all([
     getSessionReport(identity.organizationId, sessionId),
     getSessionEvents(identity.organizationId, sessionId),
-    // Employees get one way up to the Assessment-level result this Session
-    // belongs to; a directly delivered Session has none, and the admin report
-    // is unchanged.
-    admin ? Promise.resolve(null) : findAssessmentIdForSession(identity.organizationId, sessionId),
   ]);
   // The frozen evidence keeps each Turn's ordinal but not its prompt Event
   // sequence; the Event log anchors guardrail notices to the moment they happened.
@@ -184,14 +191,6 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
           }
           actions={
             <>
-              {assessmentId === null ? null : (
-                <Link
-                  href={`/employee/assessments/${assessmentId}/result`}
-                  className="btn btn-secondary"
-                >
-                  Assessment result
-                </Link>
-              )}
               <Link href={backHref} className="btn btn-secondary">
                 {admin ? "Back to Sessions" : "Back to your home"}
               </Link>

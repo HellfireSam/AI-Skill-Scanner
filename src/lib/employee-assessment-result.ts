@@ -1,151 +1,91 @@
 /**
- * Employee per-Assessment result read model — ticket T-20261214-002 (confirmed).
+ * Employee Assessment report — server read wiring (#344; settled decisions
+ * 7–15, 21–22).
  *
- * The confirmed design (`proposal/assessment-result.html?design=dashboard`) was
- * approved for shipping AS an approved demo-data result surface, the same
- * precedent as the shipped Employee home dashboards (T-20261211-001/002). This
- * module therefore supplies the two halves separately:
+ * The figures live in the pure `employee-assessment-report.ts` computation.
+ * This module supplies the two database-backed pieces around it:
  *
- * - **Real**: the delivered Assessment's identity, name and Question composition.
- *   The Assessment must be delivered to the signed-in employee — the page looks
- *   the Assessment up through `listDeliveredAssessmentsForEmployee` and renders
- *   `notFound()` when it is not assigned, so the route never reveals another
- *   employee's Assessment.
- * - **Approved demo data**: every result figure — the overall score, peer
- *   average/count and percentile, the learner label, the dimension scores/peer
- *   values/weights, the strengths/gaps copy and the recommended courses. They are
- *   selected from `src/components/employee-result/demo-data.ts` by the
- *   Assessment's make-up (MCQ-only / weighted-only / mixed).
+ * - `buildEmployeeAssessmentReport`: loads one Attempt's canonical report input
+ *   through `buildAssessmentAttemptResultInput` (#338) and derives the report.
+ *   An undelivered Assessment, an unknown Attempt or another employee's Attempt
+ *   returns null, which the route turns into `notFound()`.
+ * - `findSessionAssessmentReportTarget`: resolves the Assessment report an
+ *   employee's Session belongs to, so `/sessions/[sessionId]` no longer renders
+ *   a per-Question report for an employee (the admin Session report is
+ *   unchanged).
  *
- * The unmodelled backend rules those figures stand in for — per-Assessment
- * aggregation, the peer cohort and percentile seam, learner labels, the coaching
- * rollup and the course catalogue — stay demo data and are recorded as risks by
- * the Lead. This module writes nothing and computes no new analytics.
- *
- * Server-only: it reads Postgres through the delivery and Session read models.
+ * Server-only: it reads Postgres through the Attempt read models.
  */
 
 import { and, eq } from "drizzle-orm";
+import { buildAssessmentAttemptResultInput } from "./assessment-attempt-reads";
 import {
-  COMPLETED_LABEL,
-  demoResultFigures,
-  type ResultFigures,
-  type ResultMakeup,
-  type ResultState,
-} from "@/components/employee-result/demo-data";
-import type { AuthIdentity } from "./auth/identity";
+  computeEmployeeAssessmentReport,
+  type AssessmentReportModel,
+  type ComputeEmployeeAssessmentReportOptions,
+} from "./employee-assessment-report";
 import { getDb } from "./db/client";
-import { sessions } from "./db/schema";
-import { listDeliveredAssessmentsForEmployee } from "./assessment-delivery";
+import { assessmentAttempts, sessions } from "./db/schema";
+import type { AssessmentAttemptResultInput } from "./types";
 
-export type { ResultMakeup, ResultState } from "@/components/employee-result/demo-data";
+export type { AssessmentReportModel } from "./employee-assessment-report";
 
-/** The Assessment's Question counts by type, from the delivered published version. */
-export interface AssessmentComposition {
-  total: number;
-  multipleChoice: number;
-  singlePrompt: number;
-  conversation: number;
+export interface LoadedEmployeeAssessmentReport {
+  input: AssessmentAttemptResultInput;
+  report: AssessmentReportModel;
 }
 
-/** Everything the result surface renders. Serializable: it crosses to a client component. */
-export interface EmployeeAssessmentResultModel {
+/**
+ * Loads the Assessment report for one Attempt of the signed-in employee.
+ * `attemptNumber` absent means the latest Attempt (the bare report route).
+ * Returns null when the Assessment is not delivered to this employee, the
+ * Attempt does not exist for them, or there is no Attempt yet.
+ */
+export async function buildEmployeeAssessmentReport(args: {
+  organizationId: number;
+  employeeId: number;
   assessmentId: number;
-  assessmentName: string;
-  composition: AssessmentComposition;
-  /** Which approved demo figure set applies to this Assessment's make-up. */
-  makeup: ResultMakeup;
-  /**
-   * The finish state the surface renders. Modelled states are `completed`,
-   * `scoring`, `incomplete` and `zero`; the route ships `completed` (below).
-   */
-  state: ResultState;
-  /** The demo completion date on the identity line (`Completed 14 December 2026`). */
-  completedLabel: string;
-  /** The approved demo result for the state; null for pending states and MCQ `zero`. */
-  figures: ResultFigures | null;
+  attemptNumber?: number | null;
+  now?: string;
+  /** Test/preview seam for the report computation (never used by the route). */
+  reportOptions?: ComputeEmployeeAssessmentReportOptions;
+}): Promise<LoadedEmployeeAssessmentReport | null> {
+  const input = await buildAssessmentAttemptResultInput({
+    organizationId: args.organizationId,
+    assessmentId: args.assessmentId,
+    employeeId: args.employeeId,
+    attemptNumber: args.attemptNumber ?? null,
+    ...(args.now !== undefined ? { now: args.now } : {}),
+  });
+  if (!input) return null;
+  return { input, report: computeEmployeeAssessmentReport(input, args.reportOptions) };
+}
+
+export interface SessionAssessmentReportTarget {
+  assessmentId: number;
+  /** The Attempt the Session ran inside, or null for a legacy Assessment Session. */
+  attemptNumber: number | null;
 }
 
 /**
- * The finish state the shipped route renders. The Assessment-level finish and
- * attempt rules are not modelled yet (they are approved demo data here), so the
- * route always ships the completed result; `scoring`, `incomplete` and `zero`
- * are implemented code paths the surface renders when this value says so.
+ * The Assessment report target for a Session, or null when the Session did not
+ * run under an Assessment (a directly-delivered / legacy Session has no employee
+ * report). Employees are redirected to the Assessment report by
+ * `/sessions/[sessionId]`; admins keep the per-Question Session report.
  */
-const SHIPPED_RESULT_STATE: ResultState = "completed";
-
-/** The make-up implied by the Assessment's real Question composition. */
-function makeupFor(composition: AssessmentComposition): ResultMakeup {
-  const weighted = composition.singlePrompt + composition.conversation;
-  if (composition.multipleChoice > 0 && weighted > 0) return "mixed";
-  return composition.multipleChoice > 0 ? "mcq" : "weighted";
-}
-
-/** Counts the delivered Questions by type. */
-function compositionOf(
-  questions: Awaited<ReturnType<typeof listDeliveredAssessmentsForEmployee>>[number]["questions"],
-): AssessmentComposition {
-  let multipleChoice = 0;
-  let singlePrompt = 0;
-  let conversation = 0;
-  for (const question of questions) {
-    if (question.type === "multiple_choice") multipleChoice += 1;
-    else if (question.type === "conversation") conversation += 1;
-    else singlePrompt += 1;
-  }
-  return {
-    total: questions.length,
-    multipleChoice,
-    singlePrompt,
-    conversation,
-  };
-}
-
-/**
- * Builds the result surface for one Assessment, or null when the employee is not
- * assigned it (the page turns that into `notFound()`).
- */
-export async function buildEmployeeAssessmentResult(
-  identity: AuthIdentity,
-  assessmentId: number,
-): Promise<EmployeeAssessmentResultModel | null> {
-  if (identity.employeeId === null) return null;
-
-  const delivered = await listDeliveredAssessmentsForEmployee(
-    identity.organizationId,
-    identity.employeeId,
-  );
-  const assessment = delivered.find((entry) => entry.assessmentId === assessmentId);
-  if (!assessment) return null;
-
-  const composition = compositionOf(assessment.questions);
-  const makeup = makeupFor(composition);
-  const state = SHIPPED_RESULT_STATE;
-
-  return {
-    assessmentId: assessment.assessmentId,
-    assessmentName: assessment.name,
-    composition,
-    makeup,
-    state,
-    completedLabel: COMPLETED_LABEL,
-    figures: demoResultFigures(makeup, state),
-  };
-}
-
-/**
- * The published Assessment a Session ran under, for the per-Question Session
- * report's "Assessment result" entry point. Null for a directly-delivered
- * Session; the report then keeps its existing actions only.
- */
-export async function findAssessmentIdForSession(
+export async function findSessionAssessmentReportTarget(
   organizationId: number,
   sessionId: number,
-): Promise<number | null> {
+): Promise<SessionAssessmentReportTarget | null> {
   const [row] = await getDb()
-    .select({ assessmentId: sessions.assessmentId })
+    .select({
+      assessmentId: sessions.assessmentId,
+      attemptNumber: assessmentAttempts.attemptNumber,
+    })
     .from(sessions)
+    .leftJoin(assessmentAttempts, eq(assessmentAttempts.id, sessions.assessmentAttemptId))
     .where(and(eq(sessions.organizationId, organizationId), eq(sessions.id, sessionId)))
     .limit(1);
-  return row?.assessmentId ?? null;
+  if (!row || row.assessmentId === null) return null;
+  return { assessmentId: row.assessmentId, attemptNumber: row.attemptNumber ?? null };
 }
