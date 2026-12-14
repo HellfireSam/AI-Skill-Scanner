@@ -830,9 +830,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.getByRole("tab", { name: "Session details" }).click();
       await expect(admin.getByText(EMPLOYEE_NAME).first()).toBeVisible();
       await expect(admin.getByText("Provider model", { exact: true })).toBeVisible();
-      // #178: Function and Question type are separate rows, the Score reads x/100,
-      // and there is no Question key and no image-materials row.
-      await expect(admin.getByText("Function", { exact: true })).toBeVisible();
+      // #178/#234: Department, Job title and Question type are separate rows, the
+      // Score reads x/100, and there is no Question key and no image-materials row.
+      await expect(admin.getByText("Department", { exact: true })).toBeVisible();
+      await expect(admin.getByText("Job title", { exact: true })).toBeVisible();
+      await expect(admin.getByText(EMPLOYEE_JOB_TITLE).first()).toBeVisible();
       await expect(admin.getByText("Question type", { exact: true })).toBeVisible();
       await expect(admin.getByText("Score", { exact: true })).toBeVisible();
       for (const removed of [
