@@ -109,7 +109,11 @@
     "status:check": "tsx scripts/generate-status.ts --check",
     "catalogue:generate": "tsx scripts/generate-instrument-catalogue.ts",
     "catalogue:check": "tsx scripts/generate-instrument-catalogue.ts --check",
-    "docs:check": "tsx scripts/docs-check.ts"
+    "docs:check": "tsx scripts/docs-check.ts",
+    "test:employee-home": "tsx scripts/test-employee-home.ts",
+    "test:employee-assessments-list": "tsx scripts/test-employee-assessments-list.ts",
+    "test:employee-assessment-report": "tsx scripts/test-employee-assessment-report.ts",
+    "test:assessment-preview": "tsx scripts/test-assessment-preview.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

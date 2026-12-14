@@ -112,6 +112,8 @@ export const SUITES: SuiteEntry[] = [
   { id: "acceptance-fixtures", script: "test:acceptance-fixtures", file: "scripts/test-acceptance-fixtures.ts", lane: "fast", mode: "harness", description: "G5 acceptance provider fixture contract", gates: ["G5"] },
   { id: "assessor-context", script: "test:assessor-context", file: "scripts/test-assessor-context.ts", lane: "fast", mode: "harness", description: "Assessor context and rubric Ready gates", gates: ["G11"] },
   { id: "ship-gate", script: "test:ship-gate", file: "scripts/test-ship-gate.ts", lane: "fast", mode: "harness", description: "Ship-gate argv and protocol ordering" },
+  { id: "employee-home", script: "test:employee-home", file: "scripts/test-employee-home.ts", lane: "fast", mode: "harness", description: "Employee home mapping: nav, next-work, row copy and static figures (#345)" },
+  { id: "employee-assessments-list", script: "test:employee-assessments-list", file: "scripts/test-employee-assessments-list.ts", lane: "fast", mode: "harness", description: "Employee Assessments list view mapping: rows, actions, Attempts expansion and due date (#342)" },
 
   // Integration lane — Postgres, local services, the Python worker or a build.
   { id: "db", script: "test:db", file: "scripts/test-db.ts", lane: "integration", mode: "harness", description: "Persistence foundation: migrations, schema, health" },
@@ -146,6 +148,8 @@ export const SUITES: SuiteEntry[] = [
   { id: "egress", script: "test:egress", file: "scripts/test-egress.ts", lane: "integration", mode: "harness", description: "G10 Governed network egress", gates: ["G10"] },
   { id: "conversation-assessment", script: "test:conversation-assessment", file: "scripts/test-conversation-assessment.ts", lane: "integration", mode: "harness", description: "G11 Conversation assessment", gates: ["G11"] },
   { id: "reseed-conversation-rubrics", script: "test:reseed-conversation-rubrics", file: "scripts/test-reseed-conversation-rubrics.ts", lane: "integration", mode: "harness", description: "Conversation rubric reseed policy" },
+  { id: "employee-assessment-report", script: "test:employee-assessment-report", file: "scripts/test-employee-assessment-report.ts", lane: "fast", mode: "harness", description: "Employee Assessment report computation: worked examples, states, comparison, behaviours and courses (#344)" },
+  { id: "assessment-preview", script: "test:assessment-preview", file: "scripts/test-assessment-preview.ts", lane: "fast", mode: "harness", description: "Admin Assessment preview: material-valid gate, in-memory Preview Run report input and preview report model (#346)" },
 ];
 
 /** Scripts that are runner/aggregate entry points rather than suites. */
