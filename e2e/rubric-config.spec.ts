@@ -274,7 +274,14 @@ test("optional system prompt and Materials on the weighted Question types (#321/
       page.locator("#materials").getByRole("textbox", { name: "Material item 1 title" }),
     ).toHaveValue("Incident field list");
     await page.goto(`/admin/questions/${mcqKey}/examinee`);
-    await expect(page.getByText("Incident field list").first()).toBeVisible();
+    // The rail lists the Material by filename and the viewer opens its authored
+    // content (#286 file-row rail; the authored title stays in the config).
+    await expect(
+      page.getByRole("button", { name: /incident-field-list\.md/ }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText("The incident report must keep four fields: incident_id, severity, summary, owner."),
+    ).toBeVisible();
   });
 });
 

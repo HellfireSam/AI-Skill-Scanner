@@ -30,7 +30,7 @@ export default async function DashboardPage() {
   return (
     <div className={styles.dashboard}>
       <p className="sr-only">
-        The Function and team filters and Export are illustrative in this static demo
+        The Function and team filters and Export are illustrative.
       </p>
 
       <div className={styles.head}>

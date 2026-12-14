@@ -227,7 +227,7 @@ test("employee home: real Outstanding work, next work, nav and empty state (#345
       ]) {
         await expect(employee.getByRole("heading", { name: card, level: 2 })).toBeVisible();
       }
-      await expect(employee.getByText("Practitioner", { exact: true })).toBeVisible();
+      await expect(employee.getByText("Practitioner", { exact: true }).first()).toBeVisible();
 
       // Nav: Dashboard current, Assessments -> list, Course Library -> library,
       // Insights removed (not a dead or disabled label).

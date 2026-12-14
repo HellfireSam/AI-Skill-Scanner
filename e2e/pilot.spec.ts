@@ -131,6 +131,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     await route.continue();
   });
   let employeeSessionId: string | null = null;
+  const conversationAssessmentName = `Pilot acceptance Conversation ${Date.now()}.${Math.random()
+    .toString(16)
+    .slice(2, 8)}`;
+  let conversationAssessmentId = 0;
 
   try {
     await test.step("admin signs in and previews the Conversation", async () => {
@@ -149,6 +153,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // utility strip and its "Pilot" label are gone.
       await expect(admin.getByText("Synthetic demo dataset")).toHaveCount(0);
       await expect(admin.getByText("Pilot", { exact: true })).toHaveCount(0);
+      // No client-facing "demo" wording remains on the admin dashboard either
+      // (the hidden "static demo" line was swept by #348).
+      expect(await admin.locator("body").innerText()).not.toMatch(/\bdemo\b/i);
       const primaryNav = admin.getByRole("navigation", { name: "Primary" });
       await expect(primaryNav.getByRole("link", { name: "Dashboard" })).toBeVisible();
       await expect(primaryNav.getByRole("link", { name: "Question log" })).toBeVisible();
@@ -367,11 +374,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.locator("#agent")).toBeVisible();
       // #212: Temperature carries the one-line range hint, tied to its input, and
       // the stated default matches a newly created Question's real default.
-      await expect(admin.locator("#agent-temperature")).toHaveAttribute(
-        "aria-describedby",
-        "agent-temperature-hint",
-      );
-      await expect(admin.locator("#agent-temperature-hint")).toHaveText(
+      const temperatureInput = admin.locator("#agent-temperature");
+      const temperatureHintId = await temperatureInput.getAttribute("aria-describedby");
+      expect(temperatureHintId).toBeTruthy();
+      await expect(admin.locator(`[id="${temperatureHintId}"]`)).toHaveText(
         "0 = deterministic, 2 = creative · Default 0.3",
       );
       await admin.getByRole("tab", { name: "Limits" }).click();
@@ -676,6 +682,52 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.locator("#reference-conversation")).toBeInViewport();
     });
 
+    await test.step("admin publishes a dedicated Conversation Assessment for the employee", async () => {
+      // Delivery is snapshot-frozen: the employee must exist before the
+      // Assessment is published. Taking the Conversation inside this delivered
+      // Assessment is the Assessment-level Attempt journey: Submit assessment
+      // lands on the per-Attempt Assessment report, never a per-Question report.
+      await admin.goto("/admin/assessments");
+      await admin.getByRole("link", { name: "New assessment" }).click();
+      await expect(admin.getByRole("heading", { name: "New assessment", exact: true })).toBeVisible();
+      await admin.getByLabel("Name").fill(conversationAssessmentName);
+      await admin.getByRole("button", { name: "Create assessment" }).click();
+      await expect(admin).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
+      conversationAssessmentId = Number(new URL(admin.url()).pathname.split("/").pop());
+      expect(Number.isInteger(conversationAssessmentId) && conversationAssessmentId > 0).toBe(true);
+
+      const sections = admin.getByRole("tablist", { name: "Assessment sections" });
+      await sections.getByRole("tab", { name: "Questions", exact: true }).click();
+      await admin
+        .getByLabel("Add a Question")
+        .selectOption({ label: `${CONVERSATION_TITLE} · Conversation` });
+      await admin.getByRole("button", { name: "Add question" }).click();
+      await expect(
+        admin.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem"),
+      ).toHaveCount(1);
+      await admin.getByRole("button", { name: "Save draft" }).first().click();
+      await expect(admin.getByText("Saved just now")).toBeVisible();
+
+      await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
+      await admin.getByLabel("Search the directory").fill(employeeEmail);
+      const searchResults = admin.getByRole("list", { name: "Search results" });
+      const employeeResult = searchResults
+        .getByRole("listitem")
+        .filter({ hasText: employeeEmail })
+        .first();
+      await expect(employeeResult).toBeVisible();
+      await employeeResult.getByRole("button", { name: "Add", exact: true }).click();
+      await expect(
+        admin.getByRole("list", { name: "Named Examinees" }).getByRole("listitem"),
+      ).toHaveCount(1);
+      await admin.getByRole("button", { name: "Save draft" }).first().click();
+      await expect(admin.getByText("Saved just now")).toBeVisible();
+
+      await sections.getByRole("tab", { name: "Publish", exact: true }).click();
+      await admin.getByRole("button", { name: "Publish assessment" }).click();
+      await expect(admin.getByText(/Published as version/)).toBeVisible();
+    });
+
     await test.step("a seeded scored demo Attempt renders the scored Session report", async () => {
       // #169 seeds five scored demo Attempts for the pilot Conversation through the
       // normal engine path from committed protocol-v3 verdicts. The register is
@@ -719,11 +771,27 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     });
 
     await test.step("employee starts the Conversation and branches with streamed replies", async () => {
-      // The dashboard home no longer lists Ready Questions; the employee reaches the
-      // take surface directly (the dashboard's wired action does the same for the
-      // first piece of work).
-      await employee.goto(`/employee/questions/${CONVERSATION_KEY}`);
-      await expect(employee).toHaveURL(new RegExp(`/employee/questions/${CONVERSATION_KEY}$`));
+      // The employee takes the delivered Conversation as an Assessment Attempt
+      // (the home's next-work action points at this Assessment); the take surface
+      // is the same Examinee View, under the Attempt shell.
+      await employee.goto("/employee");
+      const card = employee.getByRole("region", { name: "Outstanding work" });
+      const row = card.locator("[data-home-row]").filter({ hasText: conversationAssessmentName });
+      await expect(row).toHaveCount(1);
+      await row.getByRole("link", { name: `Start ${conversationAssessmentName}` }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/assessments/${conversationAssessmentId}$`),
+      );
+      await employee.getByRole("button", { name: "Start assessment" }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(
+          `/employee/questions/${CONVERSATION_KEY}\\?assessmentId=${conversationAssessmentId}&attempt=1$`,
+        ),
+      );
+      await expect(employee.locator("[data-attempt-shell]")).toContainText(
+        conversationAssessmentName,
+      );
+      await expect(employee.locator("[data-attempt-shell]")).toContainText("Question 1 of 1");
       await expect(employee.getByLabel("Message", { exact: true })).toBeEnabled();
       expect(eventStreamUrls.some((url) => url.includes("/events?after="))).toBe(true);
 
@@ -794,51 +862,47 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await submitTrigger.click();
       await expect(submitDialog).toBeVisible();
       await submitDialog.getByRole("button", { name: "Submit for evaluation" }).click();
-      // #177: finishing navigates straight to the Session report. There is no
-      // Session finished notice, no Conversation submitted card and no View report
-      // step; the chat composer is gone with the surface.
-      await expect(employee).toHaveURL(/\/sessions\/\d+$/, { timeout: 60_000 });
+      // Inside an Attempt, finishing the Question offers the next Question or
+      // Submit assessment — never a per-Question Session report. There is no
+      // Session finished notice and no Conversation submitted card.
+      await expect(employee.getByText("Last Question complete")).toBeVisible({ timeout: 120_000 });
+      await expect(employee.getByRole("button", { name: "Submit assessment" })).toBeVisible();
       await expect(submitDialog).toHaveCount(0);
+      await expect(employee).toHaveURL(
+        new RegExp(
+          `/employee/questions/${CONVERSATION_KEY}\\?assessmentId=${conversationAssessmentId}&attempt=1$`,
+        ),
+      );
       await expect(employee.getByText("Session finished")).toHaveCount(0);
       await expect(employee.getByText("Conversation submitted")).toHaveCount(0);
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
       // The planned 55-second SSE rotation is never reported as a dropped
       // connection: no reconnect banner may appear during the journey.
       await expect(employee.getByText(/event stream dropped/i)).toHaveCount(0);
     });
 
-    await test.step("the Attempt is stored and its Session report carries the evidence", async () => {
-      // Finishing navigated straight to the Session report. In fixture mode the
-      // committed judge verdicts replay through the real judge path, so the live
-      // instrumented Attempt settles **scored** — deterministically, from the
-      // recorded Reference Conversation verdicts. Wait for the settled score.
-      await expect(employee).toHaveURL(/\/sessions\/\d+$/);
-      employeeSessionId = employee.url().match(/\/sessions\/(\d+)/)?.[1] ?? null;
-      expect(employeeSessionId).toBeTruthy();
-      await expect
-        .poll(
-          async () => {
-            await employee.reload();
-            return employee.getByText("91", { exact: true }).count();
-          },
-          { timeout: 150_000, intervals: [2_000, 5_000] },
-        )
-        .toBeGreaterThan(0);
-      await expect(employee).toHaveURL(new RegExp(`/sessions/${employeeSessionId}$`));
-      // #178: there is no Overview section; Scoring is the default for a scored
-      // Conversation report.
+    await test.step("employee submits the Assessment and opens the per-Attempt Assessment report", async () => {
+      await employee.getByRole("button", { name: "Submit assessment" }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/assessments/${conversationAssessmentId}/result\\?attempt=1$`),
+      );
+      await expect(employee.getByRole("heading", { name: "Assessment report", level: 1 })).toBeVisible();
+      // The per-Attempt context line names this Attempt and its Final Score (or
+      // pending/scoring state); the report never offers Retake or the admin-only
+      // per-Question Session report.
+      await expect(
+        employee.getByText(/Attempt 1 of 1 · highest counts · Final Score/),
+      ).toBeVisible();
       await expect(employee.getByRole("tab", { name: "Overview" })).toHaveCount(0);
-      await expect(employee.getByRole("tab", { name: "Scoring" })).toHaveAttribute("aria-selected", "true");
-      await expect(employee.getByRole("tab", { name: "Scoring" })).toBeVisible();
-      await expect(employee.getByText("Assessment failed")).toHaveCount(0);
-      await expect(employee.getByText("Weighted total")).toHaveCount(0);
-      await expect(employee.getByRole("tab", { name: "Deliverable" })).toBeVisible();
-      await employee.getByRole("tab", { name: "Deliverable" }).click();
-      await expect(employee).toHaveURL(/#deliverable$/);
-      // #143: the Deliverable section shows the confirmed final response and the
-      // files the Agent generated on the Active Path; there is no typed Submission.
-      await expect(employee.getByText("Confirmed final response")).toBeVisible();
-      await expect(employee.getByText(recordedReplySnippet(4)).first()).toBeVisible();
-      await expect(employee.getByText("No files were generated on the Active Path.")).toBeVisible();
+      await expect(employee.getByRole("tab", { name: "Session details" })).toHaveCount(0);
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      await expect(employee.getByRole("link", { name: /Retake/i })).toHaveCount(0);
+      await expect(employee.getByRole("link", { name: "Back to home" })).toBeVisible();
+      await expect(employee.getByRole("link", { name: "Return to Assessments" })).toBeVisible();
+      await expect(employee.getByRole("link", { name: "View Attempts" })).toBeVisible();
+      const reportText = await employee.locator("body").innerText();
+      expect(reportText).not.toContain("Assessment result");
+      expect(reportText).not.toMatch(/\bdemo\b/i);
     });
 
     await test.step("admin opens the stored Attempt's Session report", async () => {
@@ -854,10 +918,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       const attemptRow = admin.getByRole("row", { name: new RegExp(EMPLOYEE_NAME) }).first();
       await expect(attemptRow).toBeVisible();
       await attemptRow.getByRole("link", { name: "Report" }).click();
-      await expect(admin).toHaveURL(new RegExp(`/sessions/${employeeSessionId}$`));
-      // #178: the report has no Overview section; Scoring is the default when the
-      // record stored a score (this Attempt's assessment failed offline, so it
-      // opens on Transcript).
+      await expect(admin).toHaveURL(/\/sessions\/\d+$/);
+      employeeSessionId = admin.url().match(/\/sessions\/(\d+)/)?.[1] ?? null;
+      expect(employeeSessionId).toBeTruthy();
+      // #178: the report has no Overview section; the per-Question Session report
+      // remains the admin evidence surface for the stored Conversation Session.
       await expect(admin.getByRole("tab", { name: "Overview" })).toHaveCount(0);
       // #141: the report stops reading like debug output — no Overview guardrail
       // count, no Session-tokens hint, no separate Checks/Refused attempts sections,

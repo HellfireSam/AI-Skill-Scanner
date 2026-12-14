@@ -830,7 +830,11 @@ export function ExamineeRunner({
                     </button>
                     {homeHref ? (
                       <Link href={homeHref} className="btn btn-primary btn-sm">
-                        {attempt === null ? "Back to Ready Questions" : "Back to Assessment overview"}
+                        {attempt !== null
+                          ? "Back to Assessment overview"
+                          : preview
+                            ? "Back to Ready Questions"
+                            : "Back to Employee home"}
                       </Link>
                     ) : null}
                   </div>
@@ -846,7 +850,7 @@ export function ExamineeRunner({
                       <span className="helper faint">
                         {preview
                           ? "Preview Session stored — the Session report is read-only"
-                          : "Attempt recorded — the Session report is read-only"}
+                          : "Attempt recorded"}
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
                         {preview ? (
@@ -854,14 +858,14 @@ export function ExamineeRunner({
                             New attempt
                           </button>
                         ) : null}
-                        {sessionId !== null ? (
+                        {preview && sessionId !== null ? (
                           <Link href={`/sessions/${sessionId}`} className="btn btn-secondary btn-sm">
                             View report
                           </Link>
                         ) : null}
                         {homeHref ? (
                           <Link href={homeHref} className="btn btn-primary btn-sm">
-                            Back to Ready Questions
+                            {attempt === null && !preview ? "Back to Employee home" : "Back to Ready Questions"}
                           </Link>
                         ) : null}
                       </div>

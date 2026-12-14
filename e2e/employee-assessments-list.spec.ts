@@ -199,7 +199,10 @@ async function publishNewPolicy(admin: Page, name: string, maxAttempts: number):
   await admin.getByRole("button", { name: "Save draft" }).first().click();
   await expect(admin.getByText("Saved just now")).toBeVisible();
   await sections.getByRole("tab", { name: "Publish", exact: true }).click();
-  const publish = admin.getByRole("button", { name: "Publish new version" });
+  // Editing a published Assessment and saving its draft flips the builder status
+  // to Draft, whose Publish action reads "Publish assessment"; either label
+  // appends a new frozen version when the draft differs from the last published.
+  const publish = admin.getByRole("button", { name: /^Publish (new version|assessment)$/ });
   await expect(publish).toBeEnabled();
   await publish.click();
   await expect(admin.getByText(/Published as version/)).toBeVisible();
@@ -542,11 +545,12 @@ test("employee Assessments list: rows, expansion, actions per state and empty st
       ).toBeVisible();
       await expect(emptyEmployee.locator("[data-assessment-row]")).toHaveCount(0);
       await expect(emptyEmployee.getByText("No Assessments assigned", { exact: true })).toBeVisible();
-      await expect(emptyEmployee.getByRole("link", { name: "Employee home" })).toHaveAttribute(
+      const emptyRegion = emptyEmployee.getByRole("region", { name: "Your Assessments" });
+      await expect(emptyRegion.getByRole("link", { name: "Employee home" })).toHaveAttribute(
         "href",
         "/employee",
       );
-      await expect(emptyEmployee.getByRole("link", { name: "Course Library" })).toHaveAttribute(
+      await expect(emptyRegion.getByRole("link", { name: "Course Library" })).toHaveAttribute(
         "href",
         "/employee/course-library",
       );
@@ -555,12 +559,12 @@ test("employee Assessments list: rows, expansion, actions per state and empty st
         "/employee",
       );
       await expect(emptyEmployee.getByRole("link", { name: /^Start|^Resume|^Retake/ })).toHaveCount(0);
-      await expect(emptyEmployee.getByRole("button")).toHaveCount(0);
+      await expect(emptyEmployee.locator("main").getByRole("button")).toHaveCount(0);
       const emptyText = await emptyEmployee.locator("body").innerText();
       expect(emptyText).not.toMatch(/\bdemo\b/i);
       expect(emptyText).not.toContain("Assessment result");
 
-      await emptyEmployee.getByRole("link", { name: "Employee home" }).click();
+      await emptyRegion.getByRole("link", { name: "Employee home" }).click();
       await expect(emptyEmployee).toHaveURL(/\/employee$/);
     });
 

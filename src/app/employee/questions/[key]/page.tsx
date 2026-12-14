@@ -260,7 +260,7 @@ async function DirectQuestionTakePage({ identity, questionKey }: { identity: Rou
         identity={identity}
         title={question.title}
         heading="You have used every attempt for this Question"
-        body={`This Question allows ${unlimitedAttempts ? "unlimited finished attempts" : `${maxAttempts} finished attempt${maxAttempts === 1 ? "" : "s"}`}, and ${attemptsUsed} ${attemptsUsed === 1 ? "has" : "have"} been recorded. Your Attempts and their evidence are available from your home page.`}
+        body={`This Question allows ${unlimitedAttempts ? "unlimited finished attempts" : `${maxAttempts} finished attempt${maxAttempts === 1 ? "" : "s"}`}, and ${attemptsUsed} ${attemptsUsed === 1 ? "has" : "have"} been recorded. Your Assessments and their reports are available from your home page.`}
       />
     );
   }

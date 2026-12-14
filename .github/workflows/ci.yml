@@ -172,6 +172,9 @@ jobs:
       # Replay recorded provider responses: no key, no network, no token spend.
       PFE_PROVIDER_MODE: fixture
       PROVIDER_FIXTURES_DIR: data/provider-fixtures
+      # The browser suite drives many admin saves in quick succession as the one
+      # seeded admin; keep the G4 per-user rate limit from tripping the harness.
+      RATE_LIMIT_MUTATIONS_PER_MINUTE: "600"
       # The seeded demo admin the acceptance journey signs in with.
       SEED_ADMIN_EMAIL: admin@hk.pwc.com
       SEED_ADMIN_PASSWORD: admin

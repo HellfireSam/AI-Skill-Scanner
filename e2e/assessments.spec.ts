@@ -130,8 +130,15 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
 
     await index.getByRole("tab", { name: "Questions", exact: true }).click();
     await expect(page.getByText("No Questions yet")).toBeVisible();
-    for (let added = 0; added < 2; added += 1) {
-      await page.getByLabel("Add a Question").selectOption({ index: 1 });
+    // Pick the seeded pilot Questions by their visible labels rather than by
+    // option index: other specs add Questions (including Not ready ones) to the
+    // shared stack, and an index pick could add one of those instead.
+    const pickedQuestions = [
+      "JSON incident extraction prompt · Multiple choice",
+      "Vendor invoice discrepancy audit · Single prompt",
+    ];
+    for (const [added, label] of pickedQuestions.entries()) {
+      await page.getByLabel("Add a Question").selectOption({ label });
       await page.getByRole("button", { name: "Add question" }).click();
       await expect(page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem")).toHaveCount(added + 1);
     }

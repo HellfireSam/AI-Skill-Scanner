@@ -46,6 +46,9 @@ x-app: &app
     DATABASE_URL: postgres://pfe:pfe@postgres:5432/pfe_dev
     DATABASE_POOL_MAX: "10"
     LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Per-user state-changing request limit (G4). The pilot default stays 60; the
+    # G5 browser suite raises it because its admin saves share one seeded user.
+    RATE_LIMIT_MUTATIONS_PER_MINUTE: ${RATE_LIMIT_MUTATIONS_PER_MINUTE:-60}
     # Operator configuration console (ADR-0024). The compose stack is the internal
     # operator deployment, so the console is on; a customer deployment sets it off
     # and the register, Platform record and workbench then 404 server-side.

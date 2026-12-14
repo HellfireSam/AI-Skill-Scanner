@@ -485,9 +485,12 @@ export function ConversationRunner({
       state.sessionId !== null &&
       (state.status === "finished" || state.status === "expired")
     ) {
-      router.replace(`/sessions/${state.sessionId}`);
+      // The per-Question Session report is an admin surface (#344): an admin
+      // Preview Run opens it, while an employee direct Session has no report and
+      // returns home (direct delivery is legacy; Assessments carry the report).
+      router.replace(preview ? `/sessions/${state.sessionId}` : backHref);
     }
-  }, [attempt, router, state.sessionId, state.status]);
+  }, [attempt, backHref, preview, router, state.sessionId, state.status]);
 
   // Close either narrow sheet with Escape, like any other disclosure.
   useEffect(() => {
