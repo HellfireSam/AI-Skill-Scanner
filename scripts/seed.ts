@@ -53,9 +53,16 @@ async function main(): Promise<void> {
   console.log(`Seeded ${summary.employees} employees.`);
   console.log(`Seeded ${summary.questions} questions.`);
   console.log(`Seeded ${summary.validations} validation records.`);
-  console.log(`Seeded ${summary.attempts} attempts.`);
+  console.log(`Seeded ${summary.attempts} per-Question Session records (engine attempts rows).`);
+  console.log(`Seeded ${summary.assessmentAttempts} Assessment-level Attempts.`);
   const adminPassword = process.env.SEED_ADMIN_PASSWORD || "admin";
   console.log(`Seeded admin login: ${summary.adminEmail} / ${adminPassword} (demo only — change it for any real use).`);
+  const reviewEmails = [process.env.REVIEW_EMPLOYEE_EMAIL, process.env.REVIEW_IT_EMPLOYEE_EMAIL]
+    .map((email) => (email ?? "").trim())
+    .filter((email) => email.length > 0);
+  if (reviewEmails.length > 0) {
+    console.log(`Seeded review employee logins: ${reviewEmails.join(", ")} (passwords from REVIEW_* environment).`);
+  }
 
   console.log("\nQuestion readiness:");
   for (const entry of summary.readiness) {
@@ -66,7 +73,8 @@ async function main(): Promise<void> {
   console.log(
     `\nDone (${summary.profile} profile). Organization "${summary.organization.name}" (${summary.organization.slug}), ` +
       `${summary.functions} functions, ${summary.departments} departments, ${summary.employees} employees, ` +
-      `${summary.questions} questions, ${summary.attempts} attempts.`,
+      `${summary.questions} questions, ${summary.attempts} per-Question Session records, ` +
+      `${summary.assessmentAttempts} Assessment-level Attempts.`,
   );
   console.log(
     `Employees per function: ${SEED_FUNCTIONS.map((fn) => {
