@@ -132,3 +132,92 @@ One engine, identical on all four surfaces: config Materials items, rubric field
 - Round 7: the three page ledes use the same two-sentence lens and a similar length (Conversation 32 words, Single prompt 26, Multiple choice 24); the Single prompt and MCQ descriptions no longer carry the extra materials/guardrails/weights/Insert/no-agent clauses; no other content changed.
 - Round 8: every config breadcrumb reads only "Question log" (no Business/IT segment); no Question row anywhere in the proposal prints a Question Function; the Assessment-builder examinee Function filter is unchanged (people still have Functions); no other content changed, no duplicate ids/overflow/console errors.
 - Write scope: only `docs/review/tickets/T-20261214-001/` was written.
+
+## Implementation (2026-12-14)
+
+Ticket confirmed on the issuer's behalf (`confirmedAt` 2026-12-14T09:47:19Z) with the chosen variants
+**Archive / delete placement A** (page head, directly below Open examinee view) and **reorder motion
+B** (ghost follows pointer + FLIP). Implemented in `src/` in the same change; the source tree was
+recaptured from the shipped app; the ticket is marked implemented.
+
+### What shipped (`src/`)
+
+- **Page cleanup** — Conversation lede sentence removed; Index head ("On this page" / "N of M") and
+  footer gone on all three Question types; Scoring weights line removed; the Configuration plate and
+  its copy removed; `Archive / delete` now sits directly below Export / Reports / Open examinee view
+  in the page head (`LifecycleAction` + the unchanged Lifecycle dialog, both delete confirmations
+  kept); revised one-lens page ledes for all three types (`configLedeFor`); Function segment removed
+  from the config breadcrumb (it reads **Question log** only); no full-caps labels on the workbench
+  (Index group labels, type chip, locked-rubric labels are sentence case).
+- **Field info** — Temperature and both guardrail confidence thresholds show their default/range
+  helper in the shipped (i) tooltip (`src/components/config/FieldInfo.tsx`); the visible helper lines
+  and their `aria-describedby` wiring are gone. Token Efficiency already shipped the FieldInfo
+  formula tooltip; its Target token usage / Session token limit group is unchanged and matches the
+  restored design.
+- **Rubric rows** — metadata renders as `Scoring rule … │ Target N │ Weight N` with hairline
+  separators and normal-weight values; up/down arrows are gone from every draggable row.
+- **MCQ** — the Answer options head is a wrapping flex row (stamp + Add option no longer jam); the
+  multi-select explainer line is removed; option rows carry the shared grip and re-letter A/B/C/D on
+  drop (the correct flag travels with its text).
+- **Drag-to-reorder (app-wide)** — one shared, dependency-free engine in
+  `src/components/reorder/useReorder.ts` + `ReorderGrip.tsx`: a drag starts **only** from the
+  visible grip (row bodies still focus/edit); FLIP at 170 ms (`cubic-bezier(.2,0,.2,1)`) with a
+  lifted ghost following the pointer and the dragged row dimmed; keyboard fallback **Alt / Ctrl /
+  Cmd + Arrow** (Home / End to the ends) with focus kept on the grip and a polite `aria-live`
+  announcement; `prefers-reduced-motion` skips the FLIP/ghost motion while the reorder still works.
+  Wired to all five surfaces: config Materials, rubric fields, Reference conversation turns (delete
+  icon now in each row's top-right corner), MCQ Answer options (auto-reletter) and Assessment-builder
+  Questions. Locked Conversation Prompting rows keep no grip and no arrows. Order changes are
+  authoring state only; Save / Save & validate semantics are untouched.
+- **One Reference prompt** (issuer chose "implement it now") — implemented end to end and recorded in
+  [`docs/specs/reference-prompt-model.md`](../../../specs/reference-prompt-model.md) and
+  [ADR-0064](../../../adr/0064-one-reference-prompt.md). The configuration document gains a canonical
+  `referencePrompt`; the contract derives the one internal replay case (`reference-prompt`) from it
+  and uses the Question's Materials as the replay input, so Validation, the judge payload and the
+  stored per-case report shape keep working. Legacy documents without `referencePrompt` keep their
+  Test Cases untouched and show their live/first Reference Answer in the editor; the first re-save
+  writes `referencePrompt` and collapses the list to the single derived case (one new configuration
+  version). The exported file contract stays `pfe-question-config/1` (optional `referencePrompt`
+  string, older files import unchanged). UI: one Reference prompt plate with one textarea and the
+  approved copy, no case list, count, Test Case id, per-case input material or live-run radio; the
+  Index label is sentence case **Reference prompt**. Replay log's third edit link targets it.
+- **Files** — `src/components/reorder/*` (new); `src/components/config/FieldInfo.tsx`,
+  `src/components/config/LifecycleAction.tsx` (new); `ConfigEditor`, `MaterialsEditor`, `AgentTab`,
+  `QuestionTab`, `ReferenceTab`, `RubricFieldEditor`, `ScoringTabPanel`, `AnswerOptionsSection`,
+  `RubricSection`, `imported-configuration`, `useConfigurationDraft`, `scoring/types`;
+  `src/components/assessments/AssessmentBuilder.tsx`; `src/app/admin/questions/[key]/config/page.tsx`;
+  `src/lib/question-config.ts`, `question-configuration.ts`, `question-config-file.ts`, `types.ts`;
+  `src/app/globals.css` (reorder grip/ghost/lifted, rubric metadata, config head actions,
+  sentence-case overrides); docs (`specs`, ADR-0064, CONTEXT/PRODUCT/DESIGN, ADR-0063 status note);
+  `scripts/test-configuration.ts` (reference-prompt contract test) and `scripts/test-scoring-editor.ts`
+  (updated labels/targets).
+
+### Verification performed
+
+- `npx tsc --noEmit` clean; eslint clean on every changed file; `npm run build` succeeds.
+- Fast suite and the configuration suite (including the new one-Reference-prompt contract test) pass;
+  docs/status/ticket gates pass apart from a parallel ticket's note (T-004) outside this scope.
+- Browser check at 1440 on the shipped app: Index has no head/counter/footer; no Configuration
+  plate; Archive / delete sits below the page-head action row and opens the Lifecycle dialog;
+  rubric metadata hairlines/normal weight; Temperature and guardrail defaults only in the (i)
+  tooltips; Reference prompt plate has one textarea and no case list; MCQ options drag from the grip
+  and re-letter A/B/C/D with the correct flag travelling; keyboard reorder moves rows and keeps
+  focus; pointer drag shows the ghost and runs FLIP animations on the other rows. (Source tree
+  recapture from the same app shows the shipped state.)
+- No element is scaled down vs the ticket: the config surfaces use the shipped captured stylesheet
+  classes at the 1440 desktop layout (no zoom, no `transform: scale`, no iframe CSS); the source
+  capture reproduces the shipped app at the same viewport.
+
+### Remaining gaps / follow-ups
+
+- **T-003 supersedes the Assessment-builder screen** once confirmed (the builder's Index/head/publish
+  redesign is T-003's scope); this ticket only changed the builder's reorder affordance and removed
+  its arrows, which T-003 builds on.
+- **Reference-prompt migration choice** (implemented as specified): a legacy multi-case Question
+  collapses to its live/first Reference Answer on first re-save; Validation keeps the per-case report
+  wrapper containing one case; the replay input is the Question Materials. Whether to drop the
+  per-case wrapper from the report/file later is a follow-up.
+- **Kit promotion** — the reorder engine is proposal-reusable but was not promoted into the review
+  kit this round; `snippets/reorder-list.html` remains a candidate.
+- **Source tree** was recaptured from the new build, so the config snapshots now show the shipped
+  cleanup/reorder and the MCQ Materials plate; old T-R1-242/T-R1-273 ticket screens stay historical.

@@ -121,11 +121,15 @@
   /* ---- Directory filters (the Question log treatment) -------------------- */
   .wr-filter-row { margin-top: 12px; }
   .wr-status { margin: 14px 0 0; }
+  .page-head { align-items: flex-start; }
+  .page-head .page-actions { margin-top: 8px; }
   .page-head .page-actions .btn .kit-icon { width: 14px; height: 14px; }
+  .wr-directory { padding-top: 40px; }
 
-  /* a newly created account is marked in the Directory until the page reloads */
-  .wr-new-row td { background: var(--orange-wash); }
-  .wr-new-row td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
+  /* a newly created account is marked in the Directory until the page reloads
+     (selector repeated at table specificity so it beats `table.data tbody td`) */
+  table.data tbody tr.wr-new-row td { background: var(--orange-wash); }
+  table.data tbody tr.wr-new-row td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 
   .wr-annotation { margin: 0 0 26px; }
 </style>
@@ -136,15 +140,15 @@
 <div class="kit-rb" role="note" aria-label="Proposal review controls">
   <div class="kit-rb-inner">
     <span class="kit-rb-id">T-20261214-004</span>
-    <span class="kit-rb-title">Manage Accounts — the Directory leads; New account opens the workflow</span>
+    <span class="kit-rb-title">Manage Accounts — add-account flow behind a button</span>
     <div class="kit-rb-controls">
       <span class="kit-seg">
-        <span class="kit-seg-label">Placement / opening</span>
-        <button type="button" data-kit-set="variant:A" aria-pressed="true">A · Right-hand drawer (rec.)</button>
-        <button type="button" data-kit-set="variant:B" aria-pressed="false">B · Modal dialog</button>
+        <span class="kit-seg-label">Variant</span>
+        <button type="button" data-kit-set="variant:A" aria-pressed="true">A · Drawer (rec.)</button>
+        <button type="button" data-kit-set="variant:B" aria-pressed="false">B · Modal</button>
         <button type="button" data-kit-set="variant:C" aria-pressed="false">C · Inline panel</button>
       </span>
-      <span class="kit-rb-note" id="wr-note">A recommended · switch A/B/C to compare where the button lives and how the workflow opens.</span>
+      <span class="kit-rb-note" id="wr-note">A recommended · switch A/B/C to compare.</span>
       <a href="?chrome=0&amp;variant=A" id="wr-hide-chrome">Hide chrome</a>
     </div>
   </div>
@@ -277,7 +281,7 @@
     </section>
 
     <!-- ── Directory: the page content, with the Question log filter treatment ── -->
-    <section class="section" id="directory" aria-labelledby="directory-title">
+    <section class="section wr-directory" id="directory" aria-labelledby="directory-title">
       <div class="section-head">
         <div>
           <h2 id="directory-title" class="section-title">Directory</h2>
@@ -868,14 +872,15 @@
   ];
 
   var NOTES = {
-    A: "A · Right-hand drawer (recommended). The Directory stays visible; close or Cancel returns focus to New account.",
-    B: "B · Modal dialog. Centred over the Directory; nothing outside it is reachable while open.",
-    C: "C · Inline panel. Expands under the page head; the Directory stays visible below it."
+    A: "A · Drawer (rec.) — Directory stays visible.",
+    B: "B · Modal — centred over the Directory.",
+    C: "C · Inline panel — opens under the page head."
   };
   var ANNOTATION = {
     closed: "<b>Default state.</b> The Directory leads the page; the always-expanded Employee access form now sits behind <b>New account</b> in the page head. Open it, then press <b>Create account &amp; invite</b> to see the invite-link result. A / B / C in the review bar switch where the action lives and how the workflow opens.",
     form: "<b>Opened workflow.</b> The shipped Employee access form (Name, Email, Job title, Function, Department, Create account &amp; invite) and its copy open from one page-head action. Focus moves to the first field, Escape / Cancel / the close control dismiss it, and the Directory behind is untouched.",
-    result: "<b>Invite-link result.</b> The shipped result copy and structure are kept. The 43-character token, the <code>…/invite/&lt;token&gt;</code> URL and the expiry are a clearly labelled representative state — the shipped API builds the link from APP_BASE_URL (72 h TTL), so no captured URL exists to reuse. <b>Done</b> leaves the link in the shipped on-page invite list."
+    result: "<b>Invite-link result.</b> The shipped result copy and structure are kept. The 43-character token, the <code>…/invite/&lt;token&gt;</code> URL and the expiry are a clearly labelled representative state — the shipped API builds the link from APP_BASE_URL (72 h TTL), so no captured URL exists to reuse. <b>Done</b> leaves the link in the shipped on-page invite list.",
+    done: "<b>Result state — after Done.</b> The workflow is dismissed and the invite link stays on the page in the shipped invite-links list, above the Directory; the created account is marked in its Directory row. <b>New account</b> opens a fresh form."
   };
 
   var variant = function () { return body.getAttribute("data-variant") || "A"; };
@@ -901,17 +906,33 @@
   }
 
   /* ── placement switch bookkeeping ───────────────────────────────────────── */
+  var reviewBar = document.querySelector(".kit-rb");
+
+  /* The overlay starts under the review bar, which wraps at some widths and in
+     some states: measure it rather than assuming 44px. ?chrome=0 collapses it to 0. */
+  function syncBarHeight() {
+    var height = 0;
+    if (reviewBar && getComputedStyle(reviewBar).display !== "none") {
+      height = Math.ceil(reviewBar.getBoundingClientRect().height);
+    }
+    body.style.setProperty("--rb-h", height + "px");
+  }
+
   function updateNote() {
     var v = variant();
     if (!isOpen) {
-      note.textContent = "A recommended · switch A/B/C to compare where the button lives and how the workflow opens.";
-      annotation.innerHTML = ANNOTATION.closed;
+      note.textContent = invites.length > 0
+        ? "A recommended · invite link kept on the page."
+        : "A recommended · switch A/B/C to compare.";
+      annotation.innerHTML = invites.length > 0 ? ANNOTATION.done : ANNOTATION.closed;
+      syncBarHeight();
       return;
     }
     note.textContent = NOTES[v] + " " + (resultView.hidden
-      ? "Demo values are prefilled — press Create account & invite for the invite-link result."
+      ? "Demo values prefilled."
       : "Showing the invite-link result.");
     annotation.innerHTML = resultView.hidden ? ANNOTATION.form : ANNOTATION.result;
+    syncBarHeight();
   }
 
   function syncChrome() {
@@ -959,8 +980,7 @@
     body.classList.toggle("wr-locked", variant() !== "C");
     openButton.setAttribute("aria-expanded", "true");
     refreshInviteBandVisibility();
-    note.textContent = NOTES[variant()] + " Demo values are prefilled — press Create account & invite for the invite-link result.";
-    annotation.innerHTML = ANNOTATION.form;
+    updateNote();
     nameInput.focus();
   }
 
@@ -1214,6 +1234,10 @@
   function init() {
     populateDepartments(functionSelect.value, departmentSelect.value);
     syncChrome();
+    syncBarHeight();
+    window.addEventListener("resize", syncBarHeight);
+    window.addEventListener("load", syncBarHeight);
+    window.setTimeout(syncBarHeight, 350);
     applyFilters();
     /* Direct-URL states for review/evidence: ?state=open or ?state=result. */
     var state = new URLSearchParams(window.location.search).get("state");

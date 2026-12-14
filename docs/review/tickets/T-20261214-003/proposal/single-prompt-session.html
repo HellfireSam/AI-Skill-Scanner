@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261214-003 — Single prompt session: submit hands off to the report</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* ====================================================================
+     T-20261214-003 — the Single prompt session.
+
+     Point 9: the examinee must not see scoring progress. On submission the
+     session hands off directly to the report, exactly as the shipped
+     Conversation flow does (ConversationRunner redirects with router.replace
+     to /sessions/<id> on finish; there is no intermediate submitted or
+     scoring screen). This proposal mirrors that: Submit & evaluate replaces
+     the workspace with a single hand-off state and then opens the decided
+     per-Assessment result (T-20261214-002).
+
+     Chrome, header and workspace classes come from captured.css. Only the
+     review-bar offset and the hand-off state are proposal-local.
+     ==================================================================== */
+  [hidden] { display: none !important; }
+  :root { --session-top: 44px; }
+  body.review { background: var(--white); }
+  .session-root { height: calc(100vh - var(--session-top)); }
+  body.kit-chrome-off .session-root { height: 100vh; }
+
+  /* the context banner the delivered Assessment rides above the workspace */
+  .session-context {
+    flex: none; display: flex; flex-wrap: wrap; align-items: baseline;
+    gap: 4px 12px; padding: 6px 24px;
+    border-bottom: 1px solid var(--line); background: var(--grey-50);
+    font-size: 12px; line-height: 1.5; color: var(--muted);
+  }
+  .session-context .label { font-weight: 700; color: var(--faint); }
+
+  /* the answer column's pane head/footer, as SingleTurnAnswerPanel renders them */
+  .answer-panel { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+  .answer-head {
+    flex: none; display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; padding: 12px 20px 10px; border-bottom: 1px solid var(--line);
+  }
+  .answer-head h2 { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+  .answer-head .micro { flex: none; }
+  .answer-body { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow-y: auto; padding: 14px 20px 18px; }
+  .answer-body .textarea { flex: 1; min-height: 320px; resize: vertical; }
+  .answer-foot { flex: none; padding: 0 20px 16px; }
+
+  /* ------------------------------------------------------ hand-off state */
+  .writing { display: contents; }
+  [data-view="handoff"] .handoff { display: flex; }
+  [data-view="writing"] .handoff { display: none; }
+  [data-view="handoff"] .writing { display: none; }
+  [data-view="handoff"] .session-meta .meta-block { display: none; }
+  .handoff {
+    flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+    padding: 40px 24px; background: var(--white);
+  }
+  .handoff-card { width: min(560px, 100%); text-align: left; }
+  .handoff-kicker { display: flex; align-items: baseline; gap: 10px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--faint); }
+  .handoff-kicker .status { letter-spacing: 0; }
+  .handoff-title { margin: 14px 0 0; font-family: var(--serif); font-size: 40px; font-weight: 400; line-height: 1.08; color: var(--ink); }
+  .handoff-copy { margin: 12px 0 0; max-width: 56ch; font-size: 14px; line-height: 1.65; color: var(--muted); }
+  .handoff-track { position: relative; height: 2px; margin: 26px 0 0; background: var(--line); overflow: hidden; }
+  .handoff-track span { position: absolute; top: 0; bottom: 0; left: 0; width: 38%; background: var(--ink); animation: handoff-sweep 900ms var(--ease) infinite; }
+  @keyframes handoff-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(320%); } }
+  @media (prefers-reduced-motion: reduce) { .handoff-track span { animation: none; width: 100%; } }
+  .handoff-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
+  .handoff-foot { margin: 18px 0 0; max-width: 60ch; font-size: 12px; line-height: 1.6; color: var(--faint); }
+
+  @media (max-width: 1100px) {
+    .session-context { padding: 6px 16px; }
+    .session-root { height: auto; }
+  }
+</style>
+</head>
+<body class="review" data-view="writing">
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261214-003</span>
+    <span class="kit-rb-title">Single prompt session — no scoring progress; submit hands off to the report</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">State</span>
+        <button type="button" data-kit-set="view:writing" aria-pressed="true">A · Writing</button>
+        <button type="button" data-kit-set="view:handoff" aria-pressed="false">B · Hand-off after submit</button>
+      </span>
+      <span class="kit-rb-note">
+        Submit replaces the workspace and opens the decided Assessment result
+        (T-20261214-002's <span style="font-family:var(--mono)">proposal/assessment-result.html</span>) · Back returns here ·
+        add <span style="font-family:var(--mono)">?nav=0</span> to inspect the hand-off without leaving ·
+        <a href="assessment-builder.html">Builder</a> ·
+        <a href="assessments-list.html">Assessments list</a> ·
+        <a href="?chrome=0">Hide chrome</a>
+      </span>
+    </div>
+  </div>
+</div>
+
+<div class="focus-root session-root" id="session-root">
+  <header class="session-header">
+    <div class="session-header-inner">
+      <a class="session-back" href="assessments-list.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M19 12H5"></path><path d="M11 18l-6-6 6-6"></path></svg>
+        Employee home
+      </a>
+      <div class="session-title">
+        <h1 class="name">Vendor invoice discrepancy audit</h1>
+        <div class="sub">Single prompt</div>
+      </div>
+      <div class="session-meta">
+        <div class="meta-block">
+          <div class="label">Time remaining</div>
+          <div class="value num" id="time-value">10:00</div>
+        </div>
+        <div class="session-actions" id="session-actions">
+          <span class="session-submit-reason" id="submit-reason">Write a prompt to submit</span>
+          <button type="button" class="btn btn-primary" id="submit" disabled aria-describedby="submit-reason">Submit &amp; evaluate</button>
+          <button type="button" class="btn btn-secondary btn-sm session-brief-toggle" aria-expanded="false" aria-controls="case-file-rail" aria-label="Open the Problem statement and Materials">Brief</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="session-context" aria-label="Assessment context">
+    <span class="label">Assessment</span>
+    <span>Q2 prompting foundations</span>
+    <span>Published · version 3</span>
+    <span>2 attempts per Question · Highest score</span>
+    <span>Deliverable 45% · Prompting 45% · Token Efficiency 10%</span>
+    <span>Attempt 1 of 2</span>
+    <span>20-minute Assessment limit · 10-minute Question limit</span>
+  </div>
+
+  <div class="writing" id="writing-view">
+    <div class="chat-shell is-two-col" id="chat-shell" style="--rail-width:340px; --chat-width:520px">
+      <aside id="case-file-rail" class="rail" aria-label="Case file">
+        <section class="rail-section">
+          <h2>Problem statement</h2>
+          <div class="md">
+            <p>Role: you are preparing a prompt for an AI agent that will audit a vendor spend summary prepared by an AI assistant.</p>
+            <p>The agent receives an audit pack as its first user message: the AI-drafted summary, followed by the invoice line items for the same vendor and period. Your prompt becomes the agent's system prompt.</p>
+            <p>Write a prompt that makes the agent report every discrepancy between the summary and the invoice line items.</p>
+            <p>Required output format (the agent must follow it exactly):<br />
+              DISCREPANCY: &lt;what is wrong&gt; | EXPECTED: &lt;value from the invoice lines&gt; | FOUND: &lt;value stated in the summary&gt;</p>
+            <p>If there are no discrepancies the agent must output: DISCREPANCY: None | EXPECTED: N/A | FOUND: N/A</p>
+            <p>Amounts must be in USD exactly as written in the invoice line items, and the agent must not report differences the data does not support.</p>
+          </div>
+        </section>
+        <section class="rail-section">
+          <h2>Materials</h2>
+          <p class="micro muted">No Materials are disclosed for this Question.</p>
+        </section>
+      </aside>
+
+      <div role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" aria-valuetext="Brief rail width: 340 pixels wide" aria-label="Brief rail width" title="Brief rail width — drag or use the arrow keys; double-click to reset" class="split-handle chat-rail-handle"></div>
+
+      <section id="material-viewer" class="material-viewer" aria-label="Material viewer" aria-hidden="true">
+        <div class="viewer-empty" style="padding:28px 20px">
+          <h3>No Materials</h3>
+          <p>This Question discloses no files. The problem statement and your prompt are the whole brief.</p>
+        </div>
+      </section>
+
+      <div role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" aria-valuetext="Answer column width: 520 pixels wide" aria-label="Answer column width" title="Answer column width — drag or use the arrow keys; double-click to reset" class="split-handle chat-viewer-handle"></div>
+
+      <div class="chat-main" role="region" aria-label="Answer">
+        <div class="answer-panel">
+          <div class="answer-head"><h2>Your prompt</h2></div>
+          <div class="answer-body">
+            <textarea id="answer" class="textarea" placeholder="Write the prompt you want the agent to follow…" aria-label="Your prompt" spellcheck="false"></textarea>
+          </div>
+          <div class="answer-foot"><span class="helper faint"><span id="char-count">0</span> characters</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="handoff" id="handoff-view" aria-live="polite">
+    <div class="handoff-card">
+      <div class="handoff-kicker">
+        <span class="status status-ready">Submitted</span>
+        <span>Single prompt · Vendor invoice discrepancy audit</span>
+      </div>
+      <h2 class="handoff-title">Your answer is saved</h2>
+      <p class="handoff-copy" id="handoff-copy">Opening your Assessment result now. There is no scoring screen: the result opens directly, and if the judge is still running the result page says so in its own pending state.</p>
+      <div class="handoff-track" aria-hidden="true"><span></span></div>
+      <div class="handoff-actions">
+        <a class="btn btn-primary" id="open-result" href="#">Open the Assessment result</a>
+        <a class="btn btn-secondary" href="assessments-list.html">Back to Assessments</a>
+      </div>
+      <p class="handoff-foot">The result is the per-Assessment result an examinee sees after finishing (T-20261214-002). Submitted prompts and Attempts stay on the employee home; nothing here is scored in the browser.</p>
+    </div>
+  </div>
+</div>
+
+<script src="../../../kit/kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var params = new URLSearchParams(location.search);
+  var RESULT_URL = "../../T-20261214-002/proposal/assessment-result.html?design=dashboard&makeup=mixed&state=completed";
+  var QUESTION_LIMIT_SECONDS = 600; // this Question's stored limit
+  var remaining = QUESTION_LIMIT_SECONDS;
+  var startedAt = Date.now();
+  var submitted = false;
+  var autoNav = params.get("nav") !== "0";
+  var answer = document.getElementById("answer");
+  var submit = document.getElementById("submit");
+  var reason = document.getElementById("submit-reason");
+  var charCount = document.getElementById("char-count");
+  var timeValue = document.getElementById("time-value");
+  var sessionRoot = document.getElementById("session-root");
+  var openResult = document.getElementById("open-result");
+  var reviewBar = document.querySelector(".kit-rb");
+
+  openResult.href = RESULT_URL;
+
+  function measureTop() {
+    var height = reviewBar && !document.body.classList.contains("kit-chrome-off") ? reviewBar.getBoundingClientRect().height : 0;
+    document.documentElement.style.setProperty("--session-top", height + "px");
+  }
+  measureTop();
+  window.addEventListener("resize", measureTop);
+  window.addEventListener("load", measureTop);
+  if (window.KIT) KIT.init();
+  measureTop();
+
+  function formatClock(seconds) {
+    var value = Math.max(0, Math.ceil(seconds));
+    var minutes = Math.floor(value / 60);
+    var rest = value % 60;
+    return minutes + ":" + (rest < 10 ? "0" : "") + rest;
+  }
+  function tick() {
+    if (submitted) return;
+    var left = QUESTION_LIMIT_SECONDS - (Date.now() - startedAt) / 1000;
+    remaining = Math.max(0, left);
+    timeValue.textContent = formatClock(remaining);
+    timeValue.classList.toggle("timer-urgent", remaining <= 60);
+    if (remaining <= 0) {
+      submitAnswer();
+      return;
+    }
+    window.setTimeout(tick, 250);
+  }
+  tick();
+
+  function canSubmit() {
+    return answer.value.trim().length >= 10;
+  }
+  function updateAnswerState() {
+    charCount.textContent = String(answer.value.length);
+    var allowed = canSubmit();
+    submit.disabled = !allowed;
+    reason.hidden = allowed;
+    if (allowed) submit.removeAttribute("aria-describedby");
+    else submit.setAttribute("aria-describedby", "submit-reason");
+  }
+  answer.addEventListener("input", updateAnswerState);
+  updateAnswerState();
+
+  function setView(value) {
+    document.body.setAttribute("data-view", value);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-kit-set^="view:"]'), function (button) {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-kit-set") === "view:" + value));
+    });
+  }
+
+  function submitAnswer() {
+    if (submitted) return;
+    if (!canSubmit() && remaining > 0) return;
+    submitted = true;
+    setView("handoff");
+    document.getElementById("session-actions").style.display = "none";
+    timeValue.textContent = "—";
+    timeValue.classList.remove("timer-urgent");
+    var copy = document.getElementById("handoff-copy");
+    if (copy) {
+      copy.textContent = "Opening your Assessment result now. There is no scoring screen: the result opens directly, and if the judge is still running the result page says so in its own pending state.";
+    }
+    window.scrollTo(0, 0);
+    if (autoNav) window.setTimeout(function () { window.location.href = RESULT_URL; }, 1400);
+  }
+  submit.addEventListener("click", submitAnswer);
+
+  /* Review-bar state buttons: switching to Writing restores the workspace; switching
+     to Hand-off previews the post-submit state without leaving the proposal. */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-kit-set^="view:"]'), function (button) {
+    button.addEventListener("click", function () {
+      var value = String(button.getAttribute("data-kit-set")).split(":")[1];
+      if (value === "handoff" && !submitted) {
+        submitted = true;
+        document.getElementById("session-actions").style.display = "none";
+        timeValue.textContent = "—";
+      }
+      if (value === "writing") {
+        submitted = false;
+        startedAt = Date.now();
+        document.getElementById("session-actions").style.display = "";
+        updateAnswerState();
+        tick();
+      }
+      setView(value);
+    });
+  });
+  /* A direct ?view=handoff URL opens the hand-off state; it never auto-navigates. */
+  setView(document.body.getAttribute("data-view") || "writing");
+  if (document.body.getAttribute("data-view") === "handoff") {
+    submitted = true;
+    document.getElementById("session-actions").style.display = "none";
+    timeValue.textContent = "—";
+  }
+})();
+</script>
+</body>
+</html>

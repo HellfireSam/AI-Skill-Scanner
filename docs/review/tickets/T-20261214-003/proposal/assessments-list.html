@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261214-003 — Assessments list</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* ====================================================================
+     T-20261214-003 — the Assessments list.
+
+     Point 1: this page now uses the shipped Question log page's own
+     structure and classes: .filter-link filter rows, the .data table, the
+     .row-title / .row-action / .status / .num cells and the search form.
+     Nothing here re-invents the admin tables.
+
+     Point 8: one Reports column for all attemptees. Variant A links to the
+     rolled-up Assessment report list (recommended); variant B links to the
+     existing per-Question Session lists.
+     ==================================================================== */
+  [hidden] { display: none !important; }
+  .al-count { margin: 20px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .al-table { margin-top: 6px; }
+  .al-table td.report-cell { white-space: nowrap; }
+  .al-report-link { display: inline-flex; align-items: baseline; gap: 6px; }
+  .al-report-note { color: var(--faint); font-size: 11.5px; }
+  .al-none { color: var(--faint); }
+  .al-empty-row td { padding: 26px 10px; font-size: 13px; color: var(--muted); }
+  body[data-reports="A"] .al-reports-b,
+  body[data-reports="B"] .al-reports-a { display: none; }
+</style>
+</head>
+<body class="review" data-reports="A">
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261214-003</span>
+    <span class="kit-rb-title">Assessments — list aligned to the Question log, with a Reports column</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Reports column</span>
+        <button type="button" data-kit-set="reports:A" aria-pressed="true">A · Rolled-up (recommended)</button>
+        <button type="button" data-kit-set="reports:B" aria-pressed="false">B · Per Question</button>
+      </span>
+      <span class="kit-rb-note">
+        Question log filter rows and table ·
+        <a href="assessment-builder.html">Open builder</a> ·
+        <a href="single-prompt-session.html">Single prompt session</a> ·
+        <a href="?chrome=0">Hide chrome</a>
+      </span>
+    </div>
+  </div>
+</div>
+
+<header class="site-header kit-header">
+  <div class="site-header-inner">
+    <a class="brand" href="#" onclick="return false;">
+      <span data-kit-logo></span>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-word">AI Skill Scanner</span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a class="nav-link" href="#" onclick="return false;">Dashboard</a>
+      <a class="nav-link" href="#" onclick="return false;">Question log</a>
+      <a class="nav-link" aria-current="page" href="#" onclick="return false;">Assessments</a>
+      <a class="nav-link" href="#" onclick="return false;">Manage Accounts</a>
+    </nav>
+    <div class="header-utils">
+      <button type="button" class="avatar" aria-label="Account menu"><span aria-hidden="true">PA</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div>
+    <div class="page-head">
+      <div class="min-w-0">
+        <h1 class="page-title">Assessments</h1>
+        <p class="page-lede">Assessments delivered to Functions and named Examinees, with one shared Attempt policy and one report for every Examinee.</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-primary" href="assessment-builder.html">New assessment</a>
+      </div>
+    </div>
+    <hr class="rule-orange" />
+
+    <div class="kit-note" style="margin-top:20px">
+      <span class="kit-note-label">Proposal note</span>
+      <span><b>Point 1, align with the Question log.</b> The same filter-label rows, underline filters, search form and <span style="font-family:var(--mono);font-size:11.5px">.data</span> table as <i>Question log</i>. <b>Point 8, Reports column.</b> A · rolled-up (recommended) opens the Assessment's attemptee report list — one row per examinee who has a report. B · per Question opens the shipped per-Question Session lists. The counts are read from the same per-Attempt Session report the product already stores; the rolled-up list is a read-model gap noted on the ticket, not a new stored field.</span>
+    </div>
+
+    <section class="scroll-mt-24 pt-7" id="assessments" aria-label="Assessments">
+      <nav aria-label="Assessment filters">
+        <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+          <span class="helper">Status</span>
+          <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1" role="group" aria-label="Filter by status">
+            <a aria-current="page" class="filter-link filter-link-active" href="#" data-status="all">All assessments</a>
+            <a class="filter-link" href="#" data-status="published">Published</a>
+            <a class="filter-link" href="#" data-status="draft">Draft</a>
+          </div>
+        </div>
+        <div class="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2">
+          <span class="helper">Function</span>
+          <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1" role="group" aria-label="Filter by function">
+            <a aria-current="page" class="filter-link filter-link-active" href="#" data-function="all">All functions</a>
+            <a class="filter-link" href="#" data-function="business">Business</a>
+            <a class="filter-link" href="#" data-function="it">IT</a>
+          </div>
+        </div>
+        <form role="search" class="mt-4 flex flex-wrap items-end gap-2" action="#" onsubmit="return false;">
+          <div>
+            <label class="label" for="assessment-search">Keyword</label>
+            <input id="assessment-search" class="input mt-1 w-[260px]" type="search" placeholder="Search assessment name" maxlength="200" autocomplete="off" />
+          </div>
+          <button type="submit" class="btn btn-secondary">Search</button>
+        </form>
+      </nav>
+
+      <p class="al-count" id="al-count" role="status">4 assessments</p>
+
+      <div class="table-wrap mt-6">
+        <table class="data al-table">
+          <thead>
+            <tr>
+              <th>Assessment</th>
+              <th class="hidden lg:table-cell">Function</th>
+              <th class="right hidden lg:table-cell">Examinees</th>
+              <th class="right hidden lg:table-cell">Questions</th>
+              <th class="hidden lg:table-cell">Started</th>
+              <th class="hidden lg:table-cell">Status</th>
+              <th class="action-head right hidden lg:table-cell">Reports</th>
+              <th class="action-head right hidden lg:table-cell">Config</th>
+            </tr>
+          </thead>
+          <tbody id="al-body">
+            <tr data-row-status="published" data-row-function="business" data-search="prompt foundations">
+              <td>
+                <a class="row-title inline-block text-ink hover:underline hover:underline-offset-[3px]" href="assessment-builder.html">Prompt foundations</a>
+                <div class="mt-2 lg:hidden">
+                  <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 helper"><span>Business</span><span class="status status-ready">Published</span></div>
+                </div>
+              </td>
+              <td class="hidden lg:table-cell">Business</td>
+              <td class="right num hidden lg:table-cell">46</td>
+              <td class="right num hidden lg:table-cell">3</td>
+              <td class="hidden lg:table-cell"><span class="al-none">31 of 46</span></td>
+              <td class="hidden lg:table-cell"><span class="status status-ready">Published</span></td>
+              <td class="action-cell report-cell hidden lg:table-cell">
+                <a class="row-action al-reports-a" href="#" onclick="return false;" title="Open the Attemptee reports for Prompt foundations — one row per examinee who has a report">29 of 46 reported</a>
+                <a class="row-action al-reports-b" href="#" onclick="return false;" title="Open the per-Question Session report lists for Prompt foundations">29 reports</a>
+              </td>
+              <td class="action-cell hidden lg:table-cell"><a class="row-action" href="assessment-builder.html" aria-label="Edit Prompt foundations">Edit</a></td>
+            </tr>
+            <tr data-row-status="published" data-row-function="business" data-search="vendor spend audit">
+              <td>
+                <a class="row-title inline-block text-ink hover:underline hover:underline-offset-[3px]" href="assessment-builder.html">Vendor spend audit</a>
+                <div class="mt-2 lg:hidden">
+                  <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 helper"><span>Business</span><span class="status status-ready">Published</span></div>
+                </div>
+              </td>
+              <td class="hidden lg:table-cell">Business</td>
+              <td class="right num hidden lg:table-cell">46</td>
+              <td class="right num hidden lg:table-cell">1</td>
+              <td class="hidden lg:table-cell"><span class="al-none">18 of 46</span></td>
+              <td class="hidden lg:table-cell"><span class="status status-ready">Published</span></td>
+              <td class="action-cell report-cell hidden lg:table-cell">
+                <a class="row-action al-reports-a" href="#" onclick="return false;" title="Open the Attemptee reports for Vendor spend audit — one row per examinee who has a report">17 of 46 reported</a>
+                <a class="row-action al-reports-b" href="#" onclick="return false;" title="Open the per-Question Session report lists for Vendor spend audit">17 reports</a>
+              </td>
+              <td class="action-cell hidden lg:table-cell"><a class="row-action" href="assessment-builder.html" aria-label="Edit Vendor spend audit">Edit</a></td>
+            </tr>
+            <tr data-row-status="published" data-row-function="it" data-search="incident response essentials">
+              <td>
+                <a class="row-title inline-block text-ink hover:underline hover:underline-offset-[3px]" href="assessment-builder.html">Incident response essentials</a>
+                <div class="mt-2 lg:hidden">
+                  <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 helper"><span>IT</span><span class="status status-ready">Published</span></div>
+                </div>
+              </td>
+              <td class="hidden lg:table-cell">IT</td>
+              <td class="right num hidden lg:table-cell">20</td>
+              <td class="right num hidden lg:table-cell">1</td>
+              <td class="hidden lg:table-cell"><span class="al-none">14 of 20</span></td>
+              <td class="hidden lg:table-cell"><span class="status status-ready">Published</span></td>
+              <td class="action-cell report-cell hidden lg:table-cell">
+                <a class="row-action al-reports-a" href="#" onclick="return false;" title="Open the Attemptee reports for Incident response essentials — one row per examinee who has a report">14 of 20 reported</a>
+                <a class="row-action al-reports-b" href="#" onclick="return false;" title="Open the per-Question Session report lists for Incident response essentials">14 reports</a>
+              </td>
+              <td class="action-cell hidden lg:table-cell"><a class="row-action" href="assessment-builder.html" aria-label="Edit Incident response essentials">Edit</a></td>
+            </tr>
+            <tr data-row-status="draft" data-row-function="business" data-search="q3 customer insight">
+              <td>
+                <a class="row-title inline-block text-ink hover:underline hover:underline-offset-[3px]" href="assessment-builder.html">Q3 customer insight</a>
+                <div class="mt-2 lg:hidden">
+                  <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 helper"><span>Business</span><span class="status status-pending">Draft</span></div>
+                </div>
+              </td>
+              <td class="hidden lg:table-cell">Business</td>
+              <td class="right num hidden lg:table-cell">46</td>
+              <td class="right num hidden lg:table-cell">2</td>
+              <td class="hidden lg:table-cell"><span class="al-none">—</span></td>
+              <td class="hidden lg:table-cell"><span class="status status-pending">Draft</span></td>
+              <td class="action-cell report-cell hidden lg:table-cell">
+                <span class="al-none al-reports-a">—</span>
+                <span class="al-none al-reports-b">—</span>
+              </td>
+              <td class="action-cell hidden lg:table-cell"><a class="row-action" href="assessment-builder.html" aria-label="Edit Q3 customer insight">Edit</a></td>
+            </tr>
+            <tr class="al-empty-row" id="al-empty" hidden>
+              <td colspan="8">No assessments match “<span id="al-term"></span>”. <button class="btn-link" type="button" id="al-clear">Clear search and filters</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="kit-note" style="margin-top:28px">
+        <span class="kit-note-label">What changed from the current list</span>
+        <span>Page head and product chrome are unchanged. The bespoke <span style="font-family:var(--mono);font-size:11.5px">.al-*</span> table is replaced by the Question log's own elements, and the status tabs become the same underline <span style="font-family:var(--mono);font-size:11.5px">.filter-link</span> rows (plus a Function row, as on the Question log). "Closed" is not a shipped Assessment status, so the filters are All / Published / Draft.</span>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="../../../kit/kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var state = { status: "all", fn: "all", query: "" };
+  var rows = Array.prototype.slice.call(document.querySelectorAll("#al-body tr[data-search]"));
+  var count = document.getElementById("al-count");
+  var empty = document.getElementById("al-empty");
+  var term = document.getElementById("al-term");
+
+  function apply() {
+    var query = state.query.trim().toLowerCase();
+    var shown = 0;
+    rows.forEach(function (row) {
+      var matchStatus = state.status === "all" || row.getAttribute("data-row-status") === state.status;
+      var matchFn = state.fn === "all" || row.getAttribute("data-row-function") === state.fn;
+      var matchQuery = !query || row.getAttribute("data-search").indexOf(query) >= 0;
+      var match = matchStatus && matchFn && matchQuery;
+      row.hidden = !match;
+      if (match) shown += 1;
+    });
+    if (count) count.textContent = shown === rows.length ? rows.length + " assessments" : "Showing " + shown + " of " + rows.length + " assessments";
+    if (empty) empty.hidden = shown !== 0;
+    if (term) term.textContent = state.query.trim() || "the current filters";
+  }
+
+  function setActive(group, button) {
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-' + group + ']'), function (link) {
+      var active = link === button;
+      link.classList.toggle("filter-link-active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("a[data-status]"), function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      state.status = link.getAttribute("data-status");
+      setActive("status", link);
+      apply();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("a[data-function]"), function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      state.fn = link.getAttribute("data-function");
+      setActive("function", link);
+      apply();
+    });
+  });
+  var search = document.getElementById("assessment-search");
+  if (search) {
+    search.addEventListener("input", function () { state.query = search.value; apply(); });
+    var form = search.closest("form");
+    if (form) form.addEventListener("submit", function (event) { event.preventDefault(); state.query = search.value; apply(); });
+  }
+  var clear = document.getElementById("al-clear");
+  if (clear) clear.addEventListener("click", function () {
+    state = { status: "all", fn: "all", query: "" };
+    if (search) search.value = "";
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-status], a[data-function]'), function (link) {
+      var active = link.getAttribute("data-status") === "all" || link.getAttribute("data-function") === "all";
+      link.classList.toggle("filter-link-active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    apply();
+    if (search) search.focus();
+  });
+  apply();
+  if (window.KIT) KIT.init();
+})();
+</script>
+</body>
+</html>

@@ -596,3 +596,54 @@ should not be merged into product code from here.
    context read model is the one that blocks implementation of this exact surface; levels/percentile/
    coaching rules are optional product decisions)?
 6. Should the unscored-Conversation finish state be added to the reviewed state set?
+
+## Implementation (2026-12-14)
+
+Ticket confirmed on the issuer's behalf (`confirmedAt` 2026-12-14T09:47:19Z) with the issuer's
+direction recorded above: **ship the Dashboard design** (the registered default) as an **approved
+demo-data result surface now**, the same precedent as the shipped T-20261211-001/002 dashboards. The
+existing per-Question `/sessions/[sessionId]` report stays the drill-down (no redesign).
+
+### What shipped (`src/`)
+
+- **Route** — `src/app/employee/assessments/[assessmentId]/result` renders the confirmed Dashboard
+  design for one delivered Assessment: `requireEmployeeIdentity`, a delivered-Assessment check
+  through `listDeliveredAssessmentsForEmployee` (unassigned/malformed ids `notFound()`), real
+  Assessment name + Question composition, the employee's real identity and the shipped AccountMenu.
+  The employee Session report now links up to it (`Assessment result`) when the Session ran under an
+  Assessment; the admin report is unchanged.
+- **Surface** — 1:1 port of `proposal/assessment-result.html?design=dashboard` (reference nav +
+  gradient hero with the issuer-supplied PNG + the six-card grid): overall score donut, peer average,
+  percentile note, learner label card and five-label scale, general AI-fluency feedback, weighted
+  breakdown with peer diamond markers and weights, recommended courses (placeholder links), and the
+  two actions. The Assessment's seeded `Prompt foundations` composition is weighted-only (two
+  weighted Questions), so the shipped demo figures are the ticket's **weighted-only** set:
+  Deliverable 76.8 · Prompting 77.5 · Token Efficiency 88.2 → **78.2**, **Advanced** (4 of 5),
+  weights 45/45/10, peer 73.2, percentile 68%. The identity line carries the quiet `· demo data`
+  marker, matching the shipped Employee home.
+- **States** — the surface renders the design's `completed`, `zero`, `scoring`/`incomplete` and
+  MCQ-only not-applicable panels from the model's `state`; the route ships `completed`.
+- **Scale** — the proposal's viewport fit was ported verbatim (the `--rep-dh` 0.6–1.02 measuring
+  loop, not a page transform). Measured at 1440×900: src 0.96 vs proposal weighted 0.94 / ticket
+  default mixed 0.92; at 1440×1000 both 1.02; across 29 text roles **none is smaller** than the
+  ticket's rendering (e.g. h1 38.4px vs 37.6px). No page scroll, no horizontal overflow, no clipped
+  cards, no console/page errors.
+- **Files** — `src/app/employee/assessments/[assessmentId]/result/page.tsx`,
+  `src/lib/employee-assessment-result.ts`, `src/components/employee-result/*` (new);
+  `src/app/sessions/[sessionId]/page.tsx`, `scripts/review/src-pages.mjs` (edited); docs
+  (`PRODUCT.md`, `CONTEXT.md`) record the shipped surface and the demo-data risk.
+
+### Recorded risks / follow-ups
+
+- **Demo data only** — the per-Assessment aggregation rule, the peer cohort/percentile seam, the
+  learner-label thresholds, the coaching rollup and the course catalogue are not modelled; the
+  figures stand in for them and are labelled `demo data`. Wiring them needs a spec (and is the same
+  recorded-risk class as the shipped demo dashboards).
+- **Static actions** — "Return to Assessments" and the nav's Learning library / Insights are honest
+  non-link labels because no employee Assessments-list or learning-library route ships yet (the
+  employee home uses the same convention); course links are `href="#"` placeholders as approved.
+- **Entry link not exercised in a live Session** — no seeded employee Session currently carries an
+  `assessment_id`, so the session-report entry was verified by code path and admin branch only.
+- **Non-completed states** were verified by typecheck/code path, not browser-rendered this pass.
+- The per-Question employee report redesign was deliberately not shipped (issuer decision): the
+  existing session report remains the drill-down, with the new "Assessment result" link.

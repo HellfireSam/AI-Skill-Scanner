@@ -23,6 +23,7 @@
      Chrome is captured.css + kit.css. Everything below is proposal-local.
      ==================================================================== */
 
+  [hidden] { display: none !important; }
   .ab-app { min-height: 100vh; background: var(--white); }
   .ab-i { width: 14px; height: 14px; display: block; flex: none; }
 
@@ -226,10 +227,12 @@
   .ab-picker-foot .count { margin-right: auto; font-size: 12px; color: var(--muted); }
 
   /* -------------------------------------------------------- examinees */
-  .ab-pick-intro { margin: 0 0 18px; max-width: 78ch; font-size: 13px; line-height: 1.6; color: var(--muted); }
   .ab-pick-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; padding-bottom: 12px; }
   .ab-pick-tools .field { margin: 0; }
-  .ab-pick-tools .input, .ab-pick-tools .select { height: 34px; }
+  .ab-pick-tools .label { margin-bottom: 3px; }
+  .ab-pick-tools .input, .ab-pick-tools .select { height: 34px; padding: 6px 10px; font-size: 12.5px; }
+  .ab-pick-tools .select { width: 190px; min-width: 150px; padding-right: 32px; background-position: right 10px center; }
+  .ab-pick-tools .input::placeholder { font-size: 12.5px; }
   .ab-pick-search { flex: 1 1 260px; max-width: 330px; }
   .ab-pick-count { margin: 0 0 8px; font-size: 11.5px; line-height: 1.5; color: var(--faint); }
   .ab-pick-layout { display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 24px; align-items: start; }
@@ -287,8 +290,9 @@
     background: var(--grey-50); padding: 15px 16px 16px;
   }
   body[data-picker="B"] .ab-pick-summary {
-    position: sticky; bottom: 0; margin-top: 12px; background: var(--white);
+    position: static; margin-top: 0; background: var(--white);
     display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px;
+    border-left: 0; border-right: 0; border-bottom: 1px solid var(--line-strong);
   }
   .ab-sum-kicker { display: block; font-size: 10.5px; font-weight: 700; line-height: 1.4; color: var(--faint); }
   .ab-sum-total { display: block; margin-top: 8px; font-family: var(--serif); font-size: 30px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -455,7 +459,7 @@
       </span>
       <span class="kit-rb-note">
         <a href="#" data-goto="examinees">Examinees</a> ·
-        <a href="#" data-goto="questions">Add question</a> ·
+        <a href="#" data-goto-picker>Add question panel</a> ·
         <a href="#" data-goto="policy">Time limit</a> ·
         <a href="#" data-goto="publish">Publish</a> · drag only from the grip ·
         <a href="?chrome=0">Hide chrome</a>
@@ -473,7 +477,7 @@
 /* ====================================================================
    T-20261214-003 — the assessment builder only.
    One section per page; the section lives in ?section / #section.
-   No Report granularity section or reference exists anywhere in this file.
+   No Report granularity section, control or product copy exists in this file.
    ==================================================================== */
 const params = new URLSearchParams(location.search);
 
@@ -692,9 +696,6 @@ function includedEmployees() {
 function includedCount() {
   return includedEmployees().length;
 }
-function futureIncluded(employee) {
-  return employeeIncluded(employee);
-}
 function publishBlockers() {
   const blockers = [];
   const notReady = draft.questions.filter(function (question) { return !questionIsReady(question); });
@@ -735,7 +736,7 @@ function builderBar() {
       '<span class="ab-bar-hint" id="ab-save-hint" role="status" aria-live="polite"></span>' +
       gate +
       '<button class="btn btn-secondary" type="button" data-save>Save draft</button>' +
-      '<button class="btn btn-primary" type="button" data-publish' + (ready ? '' : ' disabled title="Resolve the items on the Publish page before publishing"') + '>Publish</button>' +
+      '<button class="btn btn-primary" type="button" data-publish-action' + (ready ? '' : ' disabled title="Resolve the items on the Publish page before publishing"') + '>Publish</button>' +
     '</div>' +
   '</div>';
 }
@@ -819,7 +820,7 @@ function publishBody() {
           '<ul class="ab-pub-gate-list">' + gateRows + '</ul>' +
         '</div>' +
         '<div class="ab-pub-gate-actions">' +
-          '<button class="btn btn-primary" type="button" data-publish' + (ready ? '' : ' disabled title="Resolve the items above before publishing"') + '>Publish assessment</button>' +
+          '<button class="btn btn-primary" type="button" data-publish-action' + (ready ? '' : ' disabled title="Resolve the items above before publishing"') + '>Publish assessment</button>' +
           '<button class="btn btn-secondary" type="button" data-save>Save draft</button>' +
         '</div>' +
       '</section>' +
@@ -1035,8 +1036,7 @@ function examineeDepartmentOptions() {
 }
 function examineesBody() {
   const included = includedCount();
-  return '<p class="ab-pick-intro">Include a whole Function in one move, select or clear any Department, then add or remove individuals on top. The selection is a snapshot — publishing freezes exactly who is included.</p>' +
-    '<div class="ab-picker-tools">' +
+  return '<div class="ab-pick-tools">' +
       '<div class="field ab-pick-search"><label class="label" for="ab-x-search">Search employees</label>' +
         '<input class="input" id="ab-x-search" data-x-search type="search" placeholder="Name, email or job title" value="' + esc(draft.examineeSearch) + '" autocomplete="off" /></div>' +
       '<div class="field"><label class="label" for="ab-x-function">Function</label>' +
@@ -1053,7 +1053,7 @@ function examineesBody() {
       '<aside class="ab-pick-summary" data-x-summary aria-label="Selection summary">' + examineeSummaryMarkup() + '</aside>' +
     '</div>' +
     '<div class="ab-pick-empty" data-x-empty hidden><p>No employees match “<span data-x-term></span>”.</p><button class="btn-link" type="button" data-x-clear-search>Clear search and filters</button></div>' +
-    '<p class="kit-note" style="margin-top:20px"><span class="kit-note-label">Two variants</span><span><b>A · staged list + selection rail</b> (recommended) keeps the directory scrollable beside a running count of who will be included. <b>B · directory table</b> adds Function and Department columns and folds the selection into a sticky bar.</span></p>';
+    '<p class="kit-note" style="margin-top:20px"><span class="kit-note-label">Two variants</span><span><b>A · staged list + selection rail</b> (recommended) keeps the directory scrollable beside a running count of who will be included. <b>B · directory table</b> adds Function and Department columns and folds the selection into one bar under the list.</span></p>';
 }
 
 /* -------------------------------------------------------------- scoring */
@@ -1106,7 +1106,7 @@ function scoringBody() {
     '</div>' +
   '</section>' +
   '<p class="ab-note" data-weight-summary>' + esc(weightSummary()) + '</p>' +
-  '<p class="kit-note"><span class="kit-note-label">Unchanged</span><span>The assessment-wide split from T-R1-242 is kept. There is no report-granularity control on this screen: one shared report is the decision.</span></p>';
+  '<p class="kit-note"><span class="kit-note-label">Unchanged</span><span>The assessment-wide split from T-R1-242 is kept. The report is not configured anywhere in this builder: one shared report for the Examinee is the decision.</span></p>';
 }
 
 /* --------------------------------------------------------------- policy */
@@ -1121,7 +1121,7 @@ function policyBody() {
       '<div class="ab-number"><label class="sr-only" for="ab-time-limit">Session time limit in minutes</label>' +
         '<input class="input" id="ab-time-limit" data-draft="timeLimitMinutes" type="number" min="1" max="240" step="1" inputmode="numeric" value="' + esc(draft.timeLimitMinutes) + '" />' +
         '<span>minutes</span></div>' +
-      '<p class="helper" data-time-hint role="status"></p>' +
+      '<p class="helper" data-time-hint role="status">' + (Number(draft.timeLimitMinutes) > 0 ? "Sessions cannot run longer than " + esc(draft.timeLimitMinutes) + " minutes." : "A time limit is required before publishing.") + '</p>' +
     '</div>' +
     '<div class="ab-policy-block">' +
       '<h3>Attempts</h3>' +
@@ -1247,12 +1247,17 @@ function applyExamineeFilter() {
     row.hidden = !match;
     if (match) shown += 1;
   });
+  /* Department headers are siblings of the rows, not their parent: match the rows by
+     their data-dept (and data-fn) attribute so a header stays visible exactly while
+     that Department has visible rows. */
   Array.prototype.forEach.call(document.querySelectorAll("[data-x-dept-group]"), function (group) {
-    const any = !!group.querySelector("[data-x-row]:not([hidden])");
+    const slug = group.getAttribute("data-x-dept-group");
+    const any = !!document.querySelector('[data-x-row]:not([hidden])[data-dept="' + slug + '"]');
     group.hidden = !any;
   });
   Array.prototype.forEach.call(document.querySelectorAll("[data-x-fn-group]"), function (group) {
-    const any = !!group.querySelector("[data-x-row]:not([hidden])");
+    const slug = group.getAttribute("data-x-fn-group");
+    const any = !!document.querySelector('[data-x-row]:not([hidden])[data-fn="' + slug + '"]');
     group.hidden = !any;
   });
   const count = document.querySelector("[data-x-count]");
@@ -1587,6 +1592,13 @@ function wire() {
       go(link.getAttribute("data-goto"));
     });
   });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-goto-picker]"), function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      go("questions");
+      window.setTimeout(openPicker, 60);
+    });
+  });
   Array.prototype.forEach.call(document.querySelectorAll("[data-draft]"), function (field) {
     field.addEventListener("input", function () {
       draft[field.getAttribute("data-draft")] = field.value;
@@ -1607,10 +1619,12 @@ function wire() {
   Array.prototype.forEach.call(document.querySelectorAll("[data-save]"), function (button) {
     button.addEventListener("click", function () { saveHint("Saved just now"); });
   });
-  Array.prototype.forEach.call(document.querySelectorAll("[data-publish]"), function (button) {
+  Array.prototype.forEach.call(document.querySelectorAll("button[data-publish-action]"), function (button) {
     if (button.disabled) return;
     button.addEventListener("click", function () {
-      publishHint("Ready to publish — publishing confirmation is unchanged in the product; this proposal stops at the gate.");
+      const message = "Publishing is a product action. This proposal stops at the readiness gate; the product's publish confirmation is unchanged.";
+      if (document.getElementById("ab-publish-hint")) publishHint(message);
+      else saveHint("Ready to publish");
     });
   });
   Array.prototype.forEach.call(document.querySelectorAll("[data-weight]"), function (input) {

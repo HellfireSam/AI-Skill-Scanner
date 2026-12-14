@@ -100,6 +100,12 @@
         "session-mcq",
         "session-single"
       ]
+    },
+    {
+      "label": "Employee · Results",
+      "nodes": [
+        "employee-assessment-result"
+      ]
     }
   ],
   "nodes": {
@@ -125,23 +131,23 @@
     "admin-config-mcq": {
       "label": "Question config · Multiple choice",
       "group": "Admin · Question config",
-      "src": "../tickets/T-R1-273/proposal/material-picker.html?config=mcq",
+      "src": "../tickets/T-20261214-001/proposal/config-workbench.html?config=mcq",
       "path": "/admin/questions/it-json-incident-extraction/config",
-      "reworkTicket": "T-R1-273"
+      "reworkTicket": "T-20261214-001"
     },
     "admin-config-single": {
       "label": "Question config · Single prompt",
       "group": "Admin · Question config",
-      "src": "../tickets/T-R1-273/proposal/material-picker.html?config=single",
+      "src": "../tickets/T-20261214-001/proposal/config-workbench.html?config=single",
       "path": "/admin/questions/finance-vendor-invoice-audit/config",
-      "reworkTicket": "T-R1-273"
+      "reworkTicket": "T-20261214-001"
     },
     "admin-config-conversation": {
       "label": "Question config · Conversation",
       "group": "Admin · Question config",
-      "src": "../tickets/T-R1-273/proposal/material-picker.html?config=conversation",
+      "src": "../tickets/T-20261214-001/proposal/config-workbench.html?config=conversation",
       "path": "/admin/questions/operations-fix-prioritisation-evidence/config",
-      "reworkTicket": "T-R1-273"
+      "reworkTicket": "T-20261214-001"
     },
     "admin-demo-mcq": {
       "label": "Examinee preview · Multiple choice",
@@ -182,20 +188,23 @@
     "admin-session-report-mcq": {
       "label": "Session report · Multiple choice",
       "group": "Admin · Reports",
-      "src": "../src/pages/admin-session-report-mcq.html",
-      "path": "/sessions/8587"
+      "src": "../tickets/T-20261214-002/proposal/report.html?type=mcq",
+      "path": "/sessions/8587",
+      "reworkTicket": "T-20261214-002"
     },
     "admin-session-report-single": {
       "label": "Session report · Single prompt",
       "group": "Admin · Reports",
-      "src": "../src/pages/admin-session-report-single.html",
-      "path": "/sessions/8541"
+      "src": "../tickets/T-20261214-002/proposal/report.html?type=single",
+      "path": "/sessions/8541",
+      "reworkTicket": "T-20261214-002"
     },
     "admin-session-report-conversation": {
       "label": "Session report · Conversation",
       "group": "Admin · Reports",
-      "src": "../src/pages/admin-session-report-conversation.html",
-      "path": "/sessions/8607"
+      "src": "../tickets/T-20261214-002/proposal/report.html?type=conversation",
+      "path": "/sessions/8607",
+      "reworkTicket": "T-20261214-002"
     },
     "admin-assessments": {
       "label": "Assessments",
@@ -274,8 +283,8 @@
       "label": "New assessment",
       "group": "Assessments",
       "parent": "assessments",
-      "src": "../tickets/T-R1-242/proposal/assessment-builder.html",
-      "reworkTicket": "T-R1-242"
+      "src": "../tickets/T-20261214-001/proposal/assessment-builder.html",
+      "reworkTicket": "T-20261214-001"
     },
     "session-mcq": {
       "label": "Session · Multiple choice",
@@ -290,6 +299,12 @@
       "parent": "examinee-home",
       "src": "../tickets/T-R1-271/proposal/session.html?type=single",
       "reworkTicket": "T-R1-271"
+    },
+    "employee-assessment-result": {
+      "label": "Assessment result · Examinee",
+      "group": "Employee · Results",
+      "src": "../tickets/T-20261214-002/proposal/assessment-result.html?design=dashboard",
+      "reworkTicket": "T-20261214-002"
     }
   },
   "confirmedTickets": [
@@ -297,6 +312,8 @@
     "T-R1-271",
     "T-R1-273",
     "T-20261211-001",
-    "T-20261211-002"
+    "T-20261211-002",
+    "T-20261214-001",
+    "T-20261214-002"
   ]
 }

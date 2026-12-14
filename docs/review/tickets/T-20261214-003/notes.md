@@ -104,6 +104,243 @@ Two agents work in this checkout at once; T-20261214-004 is the other ticket. Ru
 - This `notes.md`: what changed, how to open/switch, what to look at, decisions taken without asking,
   known gaps/open questions (including the backend-shaped list above).
 
-## Proposal
+## Proposal (2026-12-14, assessment-creation agent)
 
-_Pending AI proposal._
+**Files written (this ticket only):**
+
+- `proposal/assessments-list.html` — the Assessments list, points 1 and 8.
+- `proposal/assessment-builder.html` — the builder, points 2–7 and 10.
+- `proposal/single-prompt-session.html` — the Single prompt session, point 9.
+- `proposal/reorder.css`, `proposal/reorder.js` — copied **verbatim** from
+  `T-20261214-001/proposal/` per the handoff composition guidance; the settled
+  grip-only drag + FLIP engine (motion B, keyboard path, reduced motion) is reused, not re-implemented.
+- `ticket.json` — `proposal.screens` registered for the three nodes, `summary` and `updatedAt`
+  updated. Title, brief, status and nodes are untouched.
+- This `notes.md`.
+
+The `T-20261214-001` and `T-R1-242` proposal files were **read only**; T-001's `assessment-builder`
+screen is superseded by this one once this ticket is confirmed (per the handoff), so its decisions were
+carried forward here instead of editing it.
+
+**Registered screens:**
+
+| Rework node | Proposal screen |
+| --- | --- |
+| `assessments` | `proposal/assessments-list.html` |
+| `assessment-builder` | `proposal/assessment-builder.html` |
+| `employee-session-single` | `proposal/single-prompt-session.html` |
+
+### How to open and switch (1440 desktop, direct URL — the board index is rebuilt once by the Lead)
+
+Base: `http://127.0.0.1:4175/docs/review/tickets/T-20261214-003/proposal/`
+
+- **Assessments list** — `assessments-list.html`
+  - Reports column variant in the review bar or by URL: `?reports=A` (default, recommended —
+    rolled-up attemptee report list) / `?reports=B` (per-Question Session lists).
+  - The Status and Function filter rows and the keyword search work in the page: filters combine,
+    the count updates, and the empty state offers a clear action.
+- **Assessment builder** — `assessment-builder.html`
+  - Sections are the index panel / review-bar links, `?section=` or `#`: `publish`, `details`,
+    `questions`, `scoring`, `examinees`, `policy` (Attempt policy). `?section=examinees` etc.
+  - Variants in the review bar or by URL:
+    - `?picker=A` (default, recommended — staged list + selection rail) / `?picker=B` (directory table);
+    - `?publish=A` (default, recommended — gate first) / `?publish=B` (facts first);
+    - `?panel=A` (default, recommended — 480 px) / `?panel=B` (640 px) for the Add question panel;
+    - `?readiness=blocked` (default, one demo Question is not ready) / `?readiness=ready` (the gate
+      passes and both Publish actions enable — this is a demo state switch, not a design variant).
+  - Interactions that are the decision: `Add question` opens the right-hand panel (question bank, type
+    filters with counts, keyword search, multi-select, add); drag from a grip reorders with FLIP and the
+    keyboard path (focus a grip, Alt / Ctrl / Cmd + ↑ ↓ / Home / End) moves the row; examinee Function
+    checkboxes, Department "Select all / Remove all" actions and individual checkboxes all update the
+    count and the selection summary; the time-limit field validates (empty ⇒ a publish blocker); Publish
+    stays unavailable until the gate is clear.
+  - `?chrome=0` hides the review bar only. `?picker=B&publish=B&panel=B&readiness=ready` combines.
+- **Single prompt session** — `single-prompt-session.html`
+  - States in the review bar or by URL: `?view=writing` (default) / `?view=handoff`.
+  - Type at least 10 characters, then **Submit & evaluate**: the workspace is replaced by the hand-off
+    state (no scoring steps, no scoring timer, no stages, no score) and the page opens the decided
+    per-Assessment result — `../../T-20261214-002/proposal/assessment-result.html?design=dashboard&makeup=mixed&state=completed`.
+    Browser Back returns here. Add `?nav=0` to inspect the hand-off without leaving the proposal. The
+    countdown auto-submits at 0:00, matching the shipped behaviour.
+
+### What to look at first
+
+1. `assessment-builder.html?section=examinees` — scroll the 66-employee directory, search a name, toggle
+   the whole Business Function, "Remove all 18" in Finance, then add one person back; compare A and B.
+2. `assessment-builder.html?section=policy` — the new session time-limit field, then clear it and go to
+   Publish to see the gate pick the blocker up.
+3. `assessment-builder.html?section=publish&readiness=ready` — the calm gate with the publish action, in
+   both publish layouts.
+4. `assessment-builder.html?section=questions` — Add question, filter to Conversation, search “renewal”,
+   add, then reorder the list by grip drag and by keyboard.
+5. `single-prompt-session.html` — submit and watch the hand-off open the T-20261214-002 result.
+
+### What changed, against the issuer's comments
+
+1. **Assessments tab alignment.** The page now uses the Question log's own structure: the page head with
+   one primary action and the orange rule, two underline `.filter-link` rows (Status, and Function as the
+   Question log has), the keyword search form, and the shipped `.data` table with `.row-title`,
+   `.row-action`, `.status` and `.num` cells. The bespoke `.al-*` table/tabs from T-R1-242 are gone.
+   "Closed" was dropped from the status filters because the shipped `AssessmentStatus` is
+   `draft | published` only. The page lede no longer mentions report granularity.
+2. **Reordering.** Carried forward unchanged from T-20261214-001: a drag starts only from the grip, the
+   other rows FLIP (motion B — ghost follows the pointer), the keyboard path works from the focused grip,
+   and reduced motion removes the animation but keeps the move.
+3. **Builder left side.** The settled `.abp-index`: white identity block, grey label-only list, group
+   labels, active row on white with a hairline, no state/meta text in the index.
+4. **Configurable time limit.** Attempt policy now leads with **Session time limit** in minutes
+   (default 20), with live helper copy and a publish blocker when empty. The publish snapshot facts show
+   it, and the read-only Question-limits list below it makes the precedence question visible. The session
+   screen's context banner shows both: “20-minute Assessment limit · 10-minute Question limit”.
+5. **Report granularity removed.** The section, its `GRANULARITY` data, its `granularityBody`, the
+   Report-granularity publish row, the “report granularity” mentions in the Details lede / file copy /
+   Publish lede / Publish note, and the whole preview screen (whose only entry point and copy referred to
+   the removed levels) are gone. No product copy in any of the three screens refers to it.
+6. **Select examinees rebuilt.** The directory is the real seeded Organization: 2 Functions, 5
+   Departments, all 66 employees (names/emails/titles generated with the shipped seed algorithm;
+   headcounts 18 + 8 + 20 + 12 + 8). A whole Function is included with one checkbox; every Department has
+   a Select all / Remove all action; individuals can be checked or unchecked on top. Search matches name,
+   email, job title, Function and Department; Function and Department selects filter the list; the count,
+   empty state and selection summary (Functions, added by name, removed, names) stay in step. The demo
+   state is Business included, `Keiko Duarte` added by name, `Daniel Dubois` removed — 46 of 66.
+   Variant A (recommended) puts the directory beside the selection rail; variant B turns the list into a
+   table with Function/Department columns and one selection bar under it.
+7. **Publish calmed.** The gate and the publish action are kept; the per-row state column, the duplicated
+   callout and the long paragraph are gone. Variant A leads with one gate card (status, the blocking item
+   and its review link, Publish / Save draft), then a single read-only “What publishing freezes” list and
+   one short footnote; variant B puts the compact gate strip first and the facts in a two-column grid. The
+   builder-bar gate mirrors the page. The demo has one not-ready Question, so the blocked gate is the
+   default; `?readiness=ready` shows the pass state and enables both Publish actions.
+8. **Reports column.** Added after Status: A · “29 of 46 reported” links to a rolled-up attemptee report
+   list (one row per examinee who has a report — the recommended read); B · “29 reports” links to the
+   shipped per-Question Session report lists. Draft/no-reports rows show “—”. No new stored field is
+   invented: a report already exists per Attempt; the rolled-up list is a read-model gap (below).
+9. **Single prompt session.** The scoring-progress view is removed — no stage list, no scoring timer, no
+   progress bar, no intermediate “Submitted” screen. The shipped Conversation behaviour was read in
+   `src/components/examinee/ConversationRunner.tsx`: on finish it closes the stream and
+   `router.replace('/sessions/<id>')`; the report route owns the pending state (`ATTEMPT_STATUS_COPY.scoring`
+   stamp) instead of the runner showing a scoring surface. `SubmitConversationCard` confirms the finish and
+   calls `onFinished`, which is what triggers that redirect. The proposal mirrors this: the workspace is
+   replaced by one calm hand-off state and the page opens the decided per-Assessment result
+   (T-20261214-002). The shipped `ExamineeRunner` (single-turn) is the surface that shows scoring stages
+   (`AGENT_STAGES` / `JUDGE_STAGES`, run and scoring timers, `measure-sweep`, then the inline
+   `EvaluationResultView`) — that is exactly what this ticket removes. The shipped single-prompt session
+   *also* differs from Conversation in that it renders the result inline with a “View report” link rather
+   than navigating; the proposal follows Conversation and the per-Assessment result.
+10. **Add question panel.** Add question opens a right-hand panel that slides in over a scrim beneath the
+    review bar. It carries the real seeded question bank (19 titles/types/Functions), a keyword search,
+    question-type chips with counts (All / Multiple choice / Single prompt / Conversation), a scrolling
+    result list that marks not-ready questions and disables questions already in the Assessment, a live
+    selected count and an Add button. Escape, Cancel, the close button or the scrim close it; focus returns
+    to Add question. Panel width is the open A/B choice.
+
+### Decisions taken without asking
+
+- **Time limit lives on the Attempt policy page** (first block), not Details: it is a delivery constraint
+  and the section already carries the other per-Session rules. Whether it should be its own page or move
+  to Details is a one-line change.
+- **Time limit is the Assessment ceiling**, with the per-Question limit still applying inside it; the
+  precedence and storage questions are flagged below rather than decided.
+- **Examinee removal is shown as an individual override** on top of Function inclusion. The stored model
+  has `functionIds` + `examineeIds` only (add-on-top), so the negative override is the gap recorded
+  below.
+- **Department bulk actions resolve to individual employee choices in the mock** (the stored snapshot is
+  an employee list); whether a Department is stored as a unit is part of the same gap.
+- **Reports column A is recommended** (rolled-up attemptee report list) because the list row is about the
+  Assessment, not about one Question; B is kept because it needs no new read model.
+- **"Closed" removed** from the Assessments status filters (not a shipped status).
+- **The builder preview screen was removed**, because preview only existed to show the removed report
+  levels; the examinee result itself is T-20261214-002's screen.
+- **Demo data**: the demo Assessment keeps T-R1-242's “Q2 prompting foundations”, its three Questions and
+  its overall readiness (one Conversation not ready); Publishers/Examinees numbers are consistent demo
+  values, not invented stored fields. The list numbers keep the shipped list's shape (Examinees,
+  Questions, Started) and add the Reports count.
+- **Scoring page styling**: T-R1-242's `.dimension-card` / `.weight-ruler` markup had no stylesheet
+  anywhere (not in `captured.css`, not in the T-R1-242 file); proposal-local CSS now renders it in the
+  product language. No behaviour changed.
+
+### Backend-shaped gaps (not invented in the mock)
+
+- **Assessment time limit** (point 4). The stored model has only per-Question
+  `timeLimitSeconds`; `AssessmentRecord` / `AssessmentVersionSnapshot` have no Assessment-level limit. This
+  proposal shows the field, the ceiling semantics and the Publish snapshot fact. Still to decide in a
+  `docs/specs/` page: where it is stored, whether publishing freezes it, precedence when a Question limit
+  is longer than the Assessment limit (cap vs refuse), whether the session still auto-submits at 0:00, and
+  whether the existing `attemptPolicy` envelope is the right home or a new field/migration is needed.
+- **Reports for all attemptees on the list** (point 8). One Session report per Attempt is already stored
+  (`session-report` read model / `getSessionReport`), and `AssessmentSummary` already carries
+  `startedCount`; there is no Assessment-level report count or attemptee report list. Variant A needs a
+  read model / route that lists the delivered Assessment's attemptees with their per-Assessment result;
+  variant B reuses the existing per-Question Session list route. Also to decide: does the number count
+  examinees who have at least one report, or all reports, and does the list show a rolled-up result? No
+  new stored report field is needed; an export is a separate decision.
+- **Retiring Report granularity** (point 5). `reportGranularity` is stored on the Assessment, frozen in the
+  published `AssessmentVersionSnapshot`, and read by the examinee report. Removing the builder surface
+  leaves the field in the model and API; a one-page spec is needed for either dropping it (migration,
+  historical snapshots, export/import files) or fixing it to the agreed single shared report. This proposal
+  only removes the UI surface and every reference to it.
+- **Individual remove on top of an included Function** (point 6). The stored Assessment is
+  `functionIds` + `examineeIds` (whole Functions plus named examinees *added* on top). “Remove an individual
+  from an included Function” needs an exclusion list (or per-employee override) in the model, API,
+  publish snapshot and import/export file; Department bulk selection needs a rule for whether a Department
+  is stored or resolved to employees at publish. The mock shows the interaction only.
+- **Single prompt hand-off destination** (point 9). No storage change, but the shipped single-turn flow
+  renders the result inline in the session and links to the per-Question Session report; Conversation
+  redirects on finish. The proposal routes the Single prompt session to the per-Assessment result
+  (T-20261214-002) and assumes it is the last unfinished Question. Still to decide: the result route for an
+  Assessment finish, where the next-Question redirect goes when the Assessment is not finished, and the
+  exact hand-off while judging is still pending (the result route owns the pending state today only for
+  the per-Question report).
+- **Attempt policy** is unchanged by this ticket; the time-limit field sits beside it.
+
+### Kit-promotion candidates (kit was read-only this round)
+
+Built proposal-locally because the kit has no such components; all are review-only and should not be
+merged into product code from here:
+
+- the examinee selection surface (grouped scrollable directory, Function/Department bulk controls,
+  selection summary rail);
+- the publish readiness gate + snapshot facts list;
+- the right-hand question-picker drawer (type chips, search, add footer);
+- the session hand-off state (status kicker, title, indeterminate rule, report action);
+- the scoring dimension cards + weight ruler CSS (the markup existed in T-R1-242 with no stylesheet).
+
+`reorder.css`/`reorder.js` are still owned by T-20261214-001; if that ticket changes them, copy the new
+version rather than forking.
+
+### Acceptance check — performed
+
+- All three screens open by direct URL at 1440 with **no console or page errors** (Chromium via
+  Playwright; every section, every variant group and every state was loaded).
+- Every issuer point is visible or interactable: list styling + Reports column and its A/B switch; grip
+  drag reorder by pointer **and** keyboard; time-limit field (and its blocker); no Report granularity
+  section or product copy anywhere; Select examinees scroll/search/filter/select-all-by-Function and
+  -Department/individual add-remove/counts/empty state in both variants; Publish gate blocked and ready,
+  with the publish action in both layouts; Add question panel open/filter/search/add/close at both widths;
+  Single prompt submit → hand-off → T-20261214-002 result navigation (and `?nav=0` to stay).
+- Variant and state controls switch without reload; `?chrome=0` hides only the review bar; no horizontal
+  overflow at 1440.
+- Write scope stayed inside `docs/review/tickets/T-20261214-003/` (`proposal/*` incl. the two copied
+  reorder assets, `ticket.json`, `notes.md`). No kit, `src/**`, `docs/review/src/**`, `docs/review/rework/**`,
+  other ticket, index or `docs/specs/**` writes; no git state changes; no review-server changes; no
+  `review:build-tickets` (the Lead's single rebuild is pending).
+
+### Open questions for the issuer
+
+1. Reports column: A · rolled-up attemptee report list (recommended) or B · per-Question Session lists?
+   And should the count be examinees with a report or all reports?
+2. Select examinees: A · staged list + selection rail (recommended) or B · directory table? Is individual
+   **removal** from an included Function in scope for the stored model (it needs an exclusion list)?
+3. Publish: A · gate first (recommended) or B · facts first? Is the amount of snapshot detail right, or
+   should the facts move into a disclosure?
+4. Add-question panel width: A · 480 px (recommended) or B · 640 px? Should the panel also filter by
+   Function, and should it allow adding a not-ready Question (currently allowed, which keeps the gate
+   closed)?
+5. Time limit: is the Attempt policy page the right home, and is “Assessment ceiling over the per-Question
+   limit” the intended rule? Should the field replace per-Question limits instead?
+6. Single prompt hand-off: is the per-Assessment result the destination even when Questions remain, or
+   should a mid-Assessment finish go to the next Question (the ticket says the report)?
+7. Report granularity retirement: drop the stored field (migration + historical snapshots + import/export)
+   or fix it to the one agreed shared report? A `docs/specs/` page is recommended either way.
+8. Should the Reports column eventually offer an export, and does the rolled-up attemptee list need its
+   own screen in a later ticket?
