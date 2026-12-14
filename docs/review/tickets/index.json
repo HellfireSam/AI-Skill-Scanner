@@ -151,14 +151,14 @@
         "admin-session-report-single",
         "admin-session-report-conversation"
       ],
-      "summary": "Per-Assessment examinee report: overall weighted result, dimension breakdown by Assessment make-up (MCQ only shows the answer-key score; any mix with a Single prompt or Conversation Question shows Multiple choice / Deliverable / Prompting / Token Efficiency), peer averages, percentile line, learner label (Novice–Expert), general AI-fluency strengths/gaps and recommended courses. Actions are Back to home / Return to Assessments only; no question-level detail, no integrity footer. States: completed, one Question still scoring, not finished, and one unscorable Question counted as 0.",
+      "summary": "Per-Assessment examinee report in four switchable design options: Current (retained), A · Warm panels, B · Editorial, and a full-screen Dashboard mimic of the supplied reference layout. Content: overall score donut with peer average and percentile, learner label with the Novice–Expert scale, dimension breakdown with peer markers/weights by Assessment make-up (MCQ-only excludes Deliverable/Prompting/Token Efficiency; mixed shows all four), general AI-fluency strengths/gaps, recommended courses, Back to home / Return to Assessments only; the learner-label coaching-aid sentence is removed. States: completed, scoring, not finished, one unscorable Question counted as 0.",
       "brief": "Design the report an Examinee sees when they finish an Assessment. Today the employee lands on the same Session report an admin reads: app chrome, page head, the Overview / Transcript / Scoring tabs and the full evidence tables — a compliance record, not a result the employee can act on. Design the employee-facing result surface for the three Question types (Multiple choice, Single prompt, Conversation) under a published Assessment, covering: the score and what it means (scale, level or band, comparison to own history or Function only where honest); the dimension breakdown the Question measures; the specific evidence behind the score (rubric field outcomes, transcript moments, material use); clearly worded strengths and gaps; the Attempt context (attempt N of M, aggregation rule, the other attempts); one clear next step (retry, next Question, or learning); and the way back to the employee home. Handle the finish states: scored, scoring, failed, and one attempt within a multi-attempt Assessment. Propose 2–3 coherent directions over the same data (for example A · Result-first, B · Evidence-led, C · Coaching-first) for the issuer to choose. Keep product copy truthful — never invent a score; UIUX only, and any analytics / percentile / coaching data model needed goes to a one-page docs/specs draft linked from notes. Source truth: docs/review/src/pages/admin-session-report-*.html and src/components/report/*. Out of scope: changing scoring, storage, or the admin report.",
       "createdAt": "2026-12-14T03:06:09.724Z",
-      "updatedAt": "2026-12-14T06:55:00.000Z",
+      "updatedAt": "2026-12-14T09:10:00.000Z",
       "confirmedAt": null,
       "implementedAt": null,
       "proposalScreens": {
-        "employee-assessment-result": "proposal/assessment-result.html",
+        "employee-assessment-result": "proposal/assessment-result.html?design=a",
         "admin-session-report-mcq": "proposal/report.html?type=mcq",
         "admin-session-report-single": "proposal/report.html?type=single",
         "admin-session-report-conversation": "proposal/report.html?type=conversation"

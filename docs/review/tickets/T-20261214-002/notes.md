@@ -193,6 +193,53 @@ mapping, and every course link is a placeholder until the catalogue ships.
   MCQ-only 66.7; weighted-only 78.2 / zero 40.7); no question-level score is shown; each learner band
   matches its score. The screens list opens with the per-Assessment report, not the per-Question one.
 
+**Layout revision (second 2026-12-14 pass): mirror the approved design reference**
+
+The issuer supplied an Assessment-results design reference (donut overall score with peer average and percentile,
+learner-label card with the full five-label scale, feedback cards, dimension bars with peer markers and weights,
+recommended-course rows, Back to home / Return to Assessments in the page head). The per-Assessment screen now
+mirrors that layout:
+
+- Our **original product header** is retained (shipped employee site header: brand + account menu), not the
+  reference's nav. The page title/identity block also uses our shipped page-head and orange rule.
+- Layout: two-column card grid — Overall result + Your learner label; What you did well + Result breakdown;
+  What to work on + Recommended courses. The assessment identity, completion state and question counts sit in the
+  page head; the two actions sit there too (there is no second action row and no annotation strip in the page).
+- Overall result is a donut with the score out of 100, the peer average and employee count, and the percentile
+  sentence. Learner label shows the current label, level, description, points to the next label, the five-label
+  scale with the current label marked, and the coaching-aid note.
+- Result breakdown shows the overall weighting line, one row per applicable dimension with score /100, a peer
+  marker on the score bar, the peer value and the dimension weight, plus the legend and the existing notes
+  (uncalibrated Conversation; counted-as-0; MCQ-only exclusion).
+- Feedback cards and the recommended-course link rows mirror the reference; no extra content was added.
+- Make-up and finish-state switches remain in the review bar; MCQ-only + Scoring/0 and the unscorable state keep
+  the explicit panels described above.
+
+Verification for this pass: 12 make-up × state combinations at 1440 with no console/page errors, no horizontal
+overflow at 1440/1280/1024/390, and the ticket viewer still opens the per-Assessment screen by default. The
+per-Question drill-down (`proposal/report.html`) is unchanged by this pass except for the earlier feedback cleanup.
+
+**Design options (third 2026-12-14 pass)**
+
+The issuer asked for two refined visual alternatives plus a direct landscape/full-screen dashboard mimic of the
+supplied reference, with the current design retained as an option and the learner-label coaching-aid sentence
+removed.
+
+- `?design=skeleton` — **Current** (the previous card layout, retained unchanged apart from the removed sentence).
+- `?design=a` — **A · Warm panels** (default): warm page background, rounded cards with soft shadows, pill level
+  chip, tinted percentile note, rounded score bars and bordered course rows.
+- `?design=b` — **B · Editorial**: flat panels on 2px ink rules, serif section titles, ink donut and bars,
+  underlined current label step, no card chrome.
+- `?design=dashboard` — **Dashboard · reference**: full-bleed landscape layout mirroring the supplied image — the
+  reference-style nav (Dashboard, Assessments, Learning library, Insights), orange gradient hero with identity,
+  question-count meta and the two white actions, rounded shadowed cards, orange bars with peer markers, five-label
+  stepper. Current/A/B keep the shipped product header; the Dashboard option deliberately adopts the reference
+  chrome because the issuer asked to mimic it.
+- The learner-label caveat ("a coaching aid...") is removed from every design.
+- The screen is registered as `proposal/assessment-result.html?design=a`; all designs switch in the review bar.
+- Verification: 4 designs × 3 make-ups × 4 states (48 combinations) at 1440 with no console/page errors and no
+  horizontal overflow at 1440/1280/1024/390. Board rebuild and `review:check-tickets` pass.
+
 **Open questions for the issuer (per-Assessment report)**
 
 1. Sign off the **Assessment aggregation rule** (equal Question weight; MCQ as its own part; weighted Questions split by the published 45/45/10) and freeze it in the published version.

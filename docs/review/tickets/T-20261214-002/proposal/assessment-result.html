@@ -44,7 +44,7 @@
   .rep-card-head::before { content: ""; flex: none; width: 3px; height: 17px; background: var(--orange); }
   .rep-card-title { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--ink); }
 
-  .rep-overall-card { grid-column: 1; grid-row: 1; }
+  .rep-overall-card { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; }
   .rep-label-card { grid-column: 2; grid-row: 1; }
   .rep-well-card { grid-column: 1; grid-row: 2; }
   .rep-breakdown-card { grid-column: 2; grid-row: 2; }
@@ -52,7 +52,7 @@
   .rep-courses-card { grid-column: 2; grid-row: 3; }
 
   /* ---------- overall result ---------- */
-  .rep-overall { display: flex; gap: 26px; align-items: flex-start; }
+  .rep-overall { display: flex; flex: 1 1 auto; gap: 26px; align-items: center; }
   .rep-gauge { flex: none; width: 150px; text-align: center; }
   .rep-gauge-wrap { position: relative; width: 150px; height: 150px; }
   .rep-gauge svg { display: block; width: 150px; height: 150px; }
@@ -172,6 +172,134 @@
   .rep-state-meta { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 14px; font-size: 13px; color: var(--muted); }
   .rep-state-help { margin-top: 12px; font-size: 13px; line-height: 1.55; color: var(--muted); }
 
+
+  /* ==================================================================
+     DESIGN OPTIONS. The base rules above are the current skeleton, kept
+     as the "Current" option. A and B refine the same content; Dashboard
+     mirrors the supplied landscape reference including its chrome.
+     ================================================================== */
+
+  /* ---- A · Warm panels ---- */
+  body[data-design="a"] { background: #faf7f2; }
+  body[data-design="a"] .shell { background: #faf7f2; }
+  body[data-design="a"] .rep-card {
+    border: 1px solid #e9e2d8;
+    border-radius: 10px;
+    background: var(--white);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 28px rgba(16, 24, 40, 0.05);
+    padding: 22px 24px 24px;
+  }
+  body[data-design="a"] .rep-card-head::before { width: 4px; height: 20px; border-radius: 2px; }
+  body[data-design="a"] .rep-gauge svg circle:last-of-type { stroke-width: 14; }
+  body[data-design="a"] .rep-label-chip {
+    border-radius: 999px; border-color: var(--orange-tint); background: var(--orange-wash); color: var(--orange-deep);
+  }
+  body[data-design="a"] .rep-scale { margin-top: 20px; }
+  body[data-design="a"] .rep-scale-item.is-current { border-radius: 8px; }
+  body[data-design="a"] .rep-scale-dot { box-shadow: 0 0 0 3px var(--white); }
+  body[data-design="a"] .rep-percentile {
+    border: 1px solid var(--orange-tint); border-radius: 8px; background: var(--orange-wash); padding: 10px 12px;
+  }
+  body[data-design="a"] .rep-bar { border-radius: 999px; }
+  body[data-design="a"] .rep-bar-fill { border-radius: 999px; }
+  body[data-design="a"] .rep-course-list { border-top: 0; }
+  body[data-design="a"] .rep-course-list li { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+  body[data-design="a"] .rep-course-list li:last-child { border-bottom: 1px solid var(--line); margin-bottom: 0; }
+  body[data-design="a"] .rep-course-link { padding: 12px 14px; }
+  body[data-design="a"] .rep-course-link:hover { background: var(--grey-50); text-decoration: none; }
+
+  /* ---- B · Editorial ---- */
+  body[data-design="b"] { background: var(--white); }
+  body[data-design="b"] .rep-grid { gap: 30px 40px; }
+  body[data-design="b"] .rep-card {
+    border: 0; border-top: 2px solid var(--ink); border-radius: 0; box-shadow: none; background: transparent; padding: 14px 0 22px;
+  }
+  body[data-design="b"] .rep-card-head { margin-bottom: 12px; }
+  body[data-design="b"] .rep-card-head::before { display: none; }
+  body[data-design="b"] .rep-card-title { font-family: var(--serif); font-size: 24px; font-weight: 400; line-height: 1.2; }
+  body[data-design="b"] #rep-gauge-arc { stroke: var(--ink); }
+  body[data-design="b"] .rep-gauge-label { font-size: 12px; font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  body[data-design="b"] .rep-label-name b { font-family: var(--serif); font-size: 36px; font-weight: 400; }
+  body[data-design="b"] .rep-label-chip { border-radius: 0; background: transparent; border-color: var(--line-strong); color: var(--ink); }
+  body[data-design="b"] .rep-label-copy { font-size: 14px; }
+  body[data-design="b"] .rep-scale-item.is-current { background: transparent; border: 0; border-bottom: 3px solid var(--orange); }
+  body[data-design="b"] .rep-scale-item.is-current .rep-scale-dot { background: var(--orange); border-color: var(--orange); }
+  body[data-design="b"] .rep-bar-fill { background: var(--ink); }
+  body[data-design="b"] .rep-key.is-you { background: var(--ink); }
+  body[data-design="b"] .rep-key.is-peer { background: var(--orange); }
+  body[data-design="b"] .rep-course-list { border-top: 1px solid var(--line); }
+  body[data-design="b"] .rep-course-list li { border-bottom: 1px solid var(--line); }
+  body[data-design="b"] .rep-course-link { padding: 14px 0; }
+
+  /* ---- Dashboard · landscape reference mimic ---- */
+  .dash-nav, .dash-hero { display: none; }
+  body[data-design="dashboard"] { background: #f5f3f0; }
+  body[data-design="dashboard"] .shell { background: #f5f3f0; }
+  body[data-design="dashboard"] .rep-product-header,
+  body[data-design="dashboard"] .rep-page-head,
+  body[data-design="dashboard"] .rep-rule { display: none !important; }
+  body[data-design="dashboard"] .dash-nav { display: block; background: #fff; border-bottom: 1px solid #e7e1da; }
+  body[data-design="dashboard"] .dash-nav-inner { display: flex; align-items: center; gap: 30px; min-height: 64px; padding: 0 28px; }
+  body[data-design="dashboard"] .dash-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+  body[data-design="dashboard"] .dash-brand .brand-logo { height: 30px; }
+  body[data-design="dashboard"] .dash-brand-word { font-family: var(--sans); font-size: 16px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
+  body[data-design="dashboard"] .dash-links { display: flex; align-items: center; gap: 28px; margin-left: 14px; }
+  body[data-design="dashboard"] .dash-link { font-size: 14px; line-height: 1; color: #2d2d2d; text-decoration: none; }
+  body[data-design="dashboard"] .dash-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+  body[data-design="dashboard"] .dash-link.is-active { font-weight: 700; color: #000; }
+  body[data-design="dashboard"] .dash-utils { margin-left: auto; }
+  body[data-design="dashboard"] .dash-avatar {
+    width: 36px; height: 36px; border-radius: 50%; border: 0; background: #000; color: #fff;
+    font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; cursor: pointer;
+  }
+  body[data-design="dashboard"] .dash-hero {
+    display: block; position: relative; overflow: hidden; padding: 24px 28px 28px;
+    background: linear-gradient(101deg, #fff7ef 0%, #ffe7d4 24%, #ffb27c 52%, #fd5108 78%, #ef4b04 100%);
+  }
+  body[data-design="dashboard"] .dash-hero::before,
+  body[data-design="dashboard"] .dash-hero::after {
+    content: ""; position: absolute; top: -60px; background: rgba(255, 255, 255, 0.16); transform: skewX(-24deg);
+  }
+  body[data-design="dashboard"] .dash-hero::before { right: 210px; width: 220px; height: 300px; }
+  body[data-design="dashboard"] .dash-hero::after { right: 470px; width: 120px; height: 260px; background: rgba(255, 255, 255, 0.11); }
+  body[data-design="dashboard"] .dash-hero-inner { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; }
+  body[data-design="dashboard"] .dash-title { margin: 0; font-family: var(--serif); font-size: 40px; font-weight: 400; line-height: 1.1; color: var(--ink); }
+  body[data-design="dashboard"] .dash-sub { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #3f2a1c; }
+  body[data-design="dashboard"] .dash-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 14px; }
+  body[data-design="dashboard"] .dash-meta span { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; line-height: 1.4; color: #3f2a1c; }
+  body[data-design="dashboard"] .dash-meta svg { width: 15px; height: 15px; flex: none; color: var(--orange-deep); }
+  body[data-design="dashboard"] .dash-actions { flex: none; display: flex; gap: 12px; }
+  body[data-design="dashboard"] .dash-actions .btn {
+    background: #fff; border: 1px solid #fff; color: var(--ink); text-decoration: none;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  body[data-design="dashboard"] .dash-actions .btn:hover { background: var(--grey-50); border-color: var(--grey-50); color: var(--ink); }
+  body[data-design="dashboard"] .rep-wrap { max-width: none; padding: 20px 28px 44px; }
+  body[data-design="dashboard"] .rep-grid { gap: 18px; margin-top: 0; }
+  body[data-design="dashboard"] .rep-card {
+    border: 1px solid #e7e1da; border-radius: 8px; background: #fff; padding: 17px 20px 19px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 18px rgba(16, 24, 40, 0.04);
+  }
+  body[data-design="dashboard"] .rep-card-head { margin-bottom: 12px; }
+  body[data-design="dashboard"] .rep-card-head::before { width: 3px; height: 18px; border-radius: 2px; }
+  body[data-design="dashboard"] .rep-card-title { font-size: 15px; }
+  body[data-design="dashboard"] .rep-gauge { width: 140px; }
+  body[data-design="dashboard"] .rep-gauge svg { width: 140px; height: 140px; }
+  body[data-design="dashboard"] .rep-gauge-wrap { width: 140px; height: 140px; }
+  body[data-design="dashboard"] .rep-gauge-num { font-size: 36px; }
+  body[data-design="dashboard"] .rep-label-chip { border-radius: 999px; border-color: var(--orange-tint); background: var(--orange-wash); color: var(--orange-deep); }
+  body[data-design="dashboard"] .rep-scale-item.is-current { border-radius: 8px; }
+  body[data-design="dashboard"] .rep-scale-dot { box-shadow: 0 0 0 3px #fff; }
+  body[data-design="dashboard"] .rep-bar { border-radius: 999px; background: #f1eeea; border-color: #e7e1da; }
+  body[data-design="dashboard"] .rep-bar-fill { border-radius: 999px; }
+  body[data-design="dashboard"] .rep-percentile { border: 1px solid var(--orange-tint); border-radius: 8px; background: var(--orange-wash); padding: 9px 11px; }
+  body[data-design="dashboard"] .rep-course-list { border-top: 0; }
+  body[data-design="dashboard"] .rep-course-list li { border: 1px solid #e7e1da; border-radius: 8px; margin-bottom: 8px; }
+  body[data-design="dashboard"] .rep-course-list li:last-child { border-bottom: 1px solid #e7e1da; margin-bottom: 0; }
+  body[data-design="dashboard"] .rep-course-link { padding: 12px 14px; }
+  body[data-design="dashboard"] .rep-course-link:hover { background: #faf8f4; text-decoration: none; }
+  body[data-design="dashboard"] .rep-state { max-width: 760px; border-radius: 8px; background: #fff; }
+
   /* ---------- narrow screens ---------- */
   @media (max-width: 1100px) {
     .rep-grid { grid-template-columns: minmax(0, 1fr); }
@@ -189,16 +317,27 @@
     .rep-brow-peer { grid-column: 2; grid-row: 1; text-align: right; }
     .rep-brow-weight { grid-column: 3; grid-row: 1; }
     .rep-wrap { padding-left: 24px; padding-right: 24px; }
+    body[data-design="dashboard"] .dash-links { display: none; }
+    body[data-design="dashboard"] .dash-hero-inner { flex-direction: column; }
+    body[data-design="dashboard"] .dash-actions { flex-wrap: wrap; }
+    body[data-design="dashboard"] .rep-wrap { padding-left: 20px; padding-right: 20px; }
   }
 </style>
 </head>
-<body data-state="completed" data-makeup="mixed">
+<body data-state="completed" data-makeup="mixed" data-design="a">
 
 <div class="kit-rb" role="note" aria-label="Proposal review controls">
   <div class="kit-rb-inner">
     <span class="kit-rb-id">T-20261214-002</span>
     <span class="kit-rb-title">Assessment results — the examinee report after an Assessment finishes</span>
     <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Design</span>
+        <button type="button" data-kit-set="design:a" aria-pressed="true">A · Warm panels</button>
+        <button type="button" data-kit-set="design:b" aria-pressed="false">B · Editorial</button>
+        <button type="button" data-kit-set="design:dashboard" aria-pressed="false">Dashboard · reference</button>
+        <button type="button" data-kit-set="design:skeleton" aria-pressed="false">Current</button>
+      </span>
       <span class="kit-seg">
         <span class="kit-seg-label">Assessment make-up</span>
         <button type="button" data-kit-set="makeup:mixed" aria-pressed="true">Mixed</button>
@@ -212,14 +351,53 @@
         <button type="button" data-kit-set="state:incomplete" aria-pressed="false">Not finished</button>
         <button type="button" data-kit-set="state:zero" aria-pressed="false">One Question unscorable</button>
       </span>
-      <span class="kit-rb-note">Layout mirrors the approved design reference · demo data · course links are placeholders</span>
+      <span class="kit-rb-note">Design variants · demo data · course links are placeholders</span>
     </div>
   </div>
 </div>
 
+
 <div class="shell">
-  <!-- The product header stays the shipped employee header, not the reference's nav. -->
-  <header class="site-header kit-header">
+
+  <!-- Dashboard design only: the reference's nav and gradient hero. -->
+  <header class="dash-nav">
+    <div class="dash-nav-inner">
+      <a class="dash-brand" href="#" onclick="return false;">
+        <span data-kit-logo></span>
+        <span class="dash-brand-word">AI Skill Scanner</span>
+      </a>
+      <nav class="dash-links" aria-label="Primary">
+        <a class="dash-link" href="#" onclick="return false;">Dashboard</a>
+        <a class="dash-link is-active" href="#" onclick="return false;">Assessments</a>
+        <a class="dash-link" href="#" onclick="return false;">Learning library</a>
+        <a class="dash-link" href="#" onclick="return false;">Insights</a>
+      </nav>
+      <div class="dash-utils">
+        <button type="button" class="dash-avatar" aria-label="Account menu">AO</button>
+      </div>
+    </div>
+  </header>
+  <div class="dash-hero">
+    <div class="dash-hero-inner">
+      <div class="min-w-0">
+        <h1 class="dash-title">Assessment results</h1>
+        <p class="dash-sub" data-rep-identity>Prompt foundations · published version 3 · Completed 14 December 2026</p>
+        <div class="dash-meta" data-rep-meta data-rep-meta-icons>
+          <span>Total questions: 3</span>
+          <span>Multiple choice: 1</span>
+          <span>Single prompt: 1</span>
+          <span>Conversation: 1</span>
+        </div>
+      </div>
+      <div class="dash-actions">
+        <a class="btn btn-secondary" href="#" onclick="return false;">Back to home</a>
+        <a class="btn btn-primary" href="#" onclick="return false;">Return to Assessments</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- The product header stays the shipped employee header (used by the Current, A and B designs). -->
+  <header class="site-header kit-header rep-product-header">
     <div class="site-header-inner">
       <a class="brand" href="#" onclick="return false;">
         <span data-kit-logo></span>
@@ -234,11 +412,11 @@
 
   <main class="wrap rep-wrap">
 
-    <div class="page-head">
+    <div class="page-head rep-page-head">
       <div class="min-w-0">
         <h1 class="page-title">Assessment results</h1>
-        <p class="page-lede" id="rep-identity">Prompt foundations · published version 3 · Completed 14 December 2026</p>
-        <div class="rep-meta" id="rep-meta">
+        <p class="page-lede" id="rep-identity" data-rep-identity>Prompt foundations · published version 3 · Completed 14 December 2026</p>
+        <div class="rep-meta" id="rep-meta" data-rep-meta>
           <span>Total questions: 3</span>
           <span>Multiple choice: 1</span>
           <span>Single prompt: 1</span>
@@ -250,7 +428,7 @@
         <a class="btn btn-primary" href="#" onclick="return false;">Return to Assessments</a>
       </div>
     </div>
-    <hr class="rule-orange" />
+    <hr class="rule-orange rep-rule" />
 
     <!-- ============================================================
          COMPLETED / ONE QUESTION UNSCORABLE — the result cards.
@@ -312,11 +490,6 @@
         <div class="rep-scale" aria-label="Learner label scale">
           <div class="rep-scale-line" aria-hidden="true"></div>
           <div class="rep-scale-grid" id="rep-scale"></div>
-        </div>
-
-        <div class="rep-label-caveat">
-          <span data-kit-icon="info" aria-hidden="true"></span>
-          <p>Your learner label is a coaching aid based on your Assessment score, not a qualification.</p>
         </div>
       </section>
 
@@ -479,6 +652,13 @@
         ],
         note: "This Assessment is Multiple choice only, so it has no Deliverable, Prompting or Token Efficiency dimensions.",
         feedbackNote: "",
+        well: [
+          ["Prompting knowledge", "You recognised the prompt changes that make the model show where its answers come from."],
+          ["Evidence over folklore", "You avoided generic “be accurate” instructions and chose changes that give the model something to check."]
+        ],
+        work: [
+          ["Choose prompt changes that change the evidence", "One selection relied on a generic instruction that gives the model no way to verify or trace its output."]
+        ],
         courses: ["Choosing the Right Prompt: Evidence over Folklore"]
       }
     },
@@ -530,19 +710,29 @@
     return { head: head, meta: meta };
   }
 
+  var META_ICONS = [
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h14M5 18h14"></path></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="7" height="7"></rect><rect x="13" y="4" width="7" height="7"></rect><rect x="4" y="13" width="7" height="7"></rect><rect x="13" y="13" width="7" height="7"></rect></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h10M4 17h7"></path></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"></path></svg>'
+  ];
+
   function renderIdentity(state, makeup) {
     var identity = identityFor(state, makeup);
-    setText("rep-identity", identity.head);
-    var meta = byId("rep-meta");
-    if (meta) {
-      var parts = identity.meta.split(" · ");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-rep-identity]"), function (el) {
+      el.textContent = identity.head;
+    });
+    var parts = identity.meta.split(" · ");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-rep-meta]"), function (meta) {
+      var withIcons = meta.hasAttribute("data-rep-meta-icons");
       meta.textContent = "";
-      parts.forEach(function (part) {
+      parts.forEach(function (part, index) {
         var span = document.createElement("span");
-        span.textContent = part;
+        if (withIcons && META_ICONS[index]) span.insertAdjacentHTML("beforeend", META_ICONS[index]);
+        span.appendChild(document.createTextNode(part));
         meta.appendChild(span);
       });
-    }
+    });
   }
 
   function renderGauge(overall) {
@@ -693,8 +883,8 @@
     renderGauge(set.overall);
     renderLabel(set.label);
     renderBreakdown(set);
-    renderFeedback("rep-well", FEEDBACK.well);
-    renderFeedback("rep-work", FEEDBACK.work);
+    renderFeedback("rep-well", set.well || FEEDBACK.well);
+    renderFeedback("rep-work", set.work || FEEDBACK.work);
     var feedbackNote = byId("rep-feedback-note");
     if (feedbackNote) {
       feedbackNote.textContent = set.feedbackNote || "";
@@ -726,7 +916,7 @@
     document.body.classList.add("rep-ready");
   }
 
-  ["makeup", "state"].forEach(function (group) {
+  ["design", "makeup", "state"].forEach(function (group) {
     Array.prototype.forEach.call(
       document.querySelectorAll('[data-kit-set^="' + group + ':"]'),
       function (button) { button.addEventListener("click", render); }
