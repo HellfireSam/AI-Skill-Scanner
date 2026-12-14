@@ -1,0 +1,1452 @@
+/* ==========================================================================
+   T-20261211-002 — Admin dashboard, "Organisation overview".
+   The approved proposal ships a full-width, single-screen 2x2 card grid in a
+   reference visual language that is a deliberate exception to DESIGN.md (cards,
+   radius, ring/270° gauges, five-step heat scale — recorded as a design-record
+   exception on the ticket). This module carries that language unchanged except
+   for two integration points: the real app top bar stays (72px + 1px rule, not
+   the reference's 56px), and the page breaks out of the 1280px `.wrap`
+   container so the dashboard is full-bleed.
+
+   No global stylesheet is edited: everything here is scoped to the component.
+   ========================================================================== */
+
+.dashboard {
+  --cardLine: #ececec;
+  --cardRadius: 8px;
+  --heat0: #fdf1e7;
+  --heat1: #fbd0b0;
+  --heat2: #ffa878;
+  --heat3: #f97d3e;
+  --heat4: #f7520a;
+  --band1: #fff9f3;
+  --band2: #fff3ea;
+  --band3: #ffece0;
+  --band4: #ffe4d4;
+  --band5: #ffd9c4;
+  --dotNovice: #f6cdb0;
+  --dotExplorer: #f5a97a;
+  --dotPractitioner: #ef7d46;
+  --dotAdvanced: #dd5a26;
+  --dotExpert: #b8461a;
+  --pagePad: clamp(22px, 2.15vw, 31px);
+
+  /* Full-bleed inside `main.wrap`: cancel its 48px/72px block padding and its
+     1280px measure, then take the whole viewport under the 72px app header. */
+  display: flex;
+  flex-direction: column;
+  gap: clamp(9px, 1.55vh, 14px);
+  width: auto;
+  margin: -48px calc(50% - 50vw) -72px;
+  padding: clamp(14px, 1.9vh, 20px) var(--pagePad) clamp(22px, 3.6vh, 38px);
+  background: var(--white);
+  color: var(--text);
+  font-family: var(--sans);
+}
+
+/* Desktop is the single-screen cut: exactly the viewport under the header.
+   (Below 1081px the grid stacks and the page scrolls, as the proposal does.) */
+@media (min-width: 1081px) {
+  .dashboard {
+    height: calc(100vh - var(--header-h) - 1px);
+    overflow: hidden;
+  }
+}
+
+/* ---------------------------------------------------------------- page head */
+.head {
+  flex: none;
+  min-height: clamp(27px, 3.7vh, 33px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.headCopy {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(23px, 2.95vh, 27px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* The demo Organization context line (real Organization name + the ticket's
+   static Q4 2026 / headcount). */
+.subtitle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filterLabel {
+  margin-right: 1px;
+  font-size: 13px;
+  color: var(--faint);
+}
+
+.seg {
+  display: inline-flex;
+  height: clamp(29px, 3.7vh, 33px);
+  overflow: hidden;
+  border: 1px solid #d9d9d9;
+  border-radius: 5px;
+  background: var(--white);
+}
+
+.segButton {
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.segButton + .segButton {
+  border-left: 1px solid #e8e8e8;
+}
+
+.segButton[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 700;
+}
+
+.select {
+  width: 94px;
+  height: clamp(29px, 3.7vh, 33px);
+  padding: 0 22px 0 10px;
+  border: 1px solid #d9d9d9;
+  border-radius: 5px;
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%),
+    linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+/* The shared primary button, sized to the compact reference controls. */
+.export {
+  height: clamp(29px, 3.7vh, 33px);
+  margin-left: 16px;
+  padding: 0 15px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------ shared grid */
+.grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 900fr) minmax(0, 463fr);
+  grid-template-rows: minmax(0, 420fr) minmax(0, 290fr);
+  gap: clamp(9px, 1.55vh, 14px);
+}
+
+.card {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: clamp(12px, 2.1vh, 19px) 24px clamp(9px, 1.55vh, 14px);
+  background: var(--white);
+  border: 1px solid var(--cardLine);
+  border-radius: var(--cardRadius);
+}
+
+.cardHead {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+/* Card headings are UI copy, so they stay on the repo's sans face; the page
+   title alone keeps the serif display face (DESIGN.md). */
+.cardTitle {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: clamp(14.5px, 1.72vh, 15.5px);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+.cardSub {
+  flex: none;
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+/* --------------------------------------------------- capability overview */
+.capability {
+  /* names the top-left card for the narrow-screen order, nothing to style */
+}
+
+.tiles {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(9px, 1.35vh, 13px);
+  margin-top: clamp(7px, 1.3vh, 12px);
+}
+
+.tile {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: clamp(64px, 9.1vh, 82px);
+  padding: 0 clamp(12px, 1.15vh, 16px);
+  border: 1px solid var(--cardLine);
+  border-radius: 6px;
+  background: var(--white);
+}
+
+.tileValue {
+  display: block;
+  flex: none;
+  font-size: clamp(28px, 4vh, 36px);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tileValueName {
+  font-size: clamp(24px, 3.3vh, 30px);
+  letter-spacing: -0.01em;
+}
+
+.tileCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.tileLabel {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tileMeta {
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ringWrap {
+  position: relative;
+  flex: none;
+  width: clamp(42px, 5.8vh, 52px);
+  height: clamp(42px, 5.8vh, 52px);
+  margin-left: auto;
+}
+
+.ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ringTrack {
+  fill: none;
+  stroke: #ececec;
+  stroke-width: 4;
+}
+
+.ringValueArc {
+  fill: none;
+  stroke: var(--orange);
+  stroke-width: 4;
+  stroke-linecap: butt;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+.ringValue {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------- individual-score plot */
+.chart {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: clamp(9px, 1.55vh, 14px);
+}
+
+.chartHead {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.chartTitle {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.key i {
+  display: inline-block;
+  width: 20px;
+  height: 0;
+  border-top: 2px solid currentColor;
+}
+
+.keyCompany {
+  color: #1a1a1a;
+}
+
+.keyCompany i {
+  border-top-style: solid;
+}
+
+.keyBusiness {
+  color: var(--orange);
+}
+
+.keyBusiness i {
+  border-top-style: dashed;
+}
+
+.keyIt {
+  color: var(--faint);
+}
+
+.keyIt i {
+  border-top-style: dotted;
+  border-top-width: 2px;
+}
+
+.levels {
+  position: relative;
+  flex: none;
+  height: 22px;
+  margin-top: clamp(4px, 0.8vh, 8px);
+}
+
+.levelChip {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 1px 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 999px;
+  background: var(--white);
+  font-size: 11px;
+  line-height: 1.5;
+  color: #3d3d3d;
+  white-space: nowrap;
+}
+
+.plot {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  margin-top: 3px;
+}
+
+.plotArea {
+  --dot: clamp(8px, 1.12vh, 10.5px);
+  --step: calc(var(--dot) + 2.2px);
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+}
+
+.band1 {
+  background: var(--band1);
+}
+
+.band2 {
+  background: var(--band2);
+}
+
+.band3 {
+  background: var(--band3);
+}
+
+.band4 {
+  background: var(--band4);
+}
+
+.band5 {
+  background: var(--band5);
+}
+
+.bench {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 2px;
+  margin-left: -1px;
+}
+
+.benchCompany {
+  background: #1a1a1a;
+}
+
+.benchBusiness {
+  background-image: repeating-linear-gradient(to bottom, var(--orange) 0 7px, transparent 7px 11px);
+}
+
+.benchIt {
+  background-image: repeating-linear-gradient(to bottom, var(--faint) 0 2px, transparent 2px 6px);
+}
+
+/* One dot per assessed employee. Dots in the same five-point score interval
+   accumulate symmetrically around the plot's vertical centre: a column starts on
+   the centre line and grows up and down as more people fall in that interval. */
+.dot {
+  position: absolute;
+  bottom: 50%;
+  z-index: 2;
+  width: var(--dot);
+  height: var(--dot);
+  margin: 0 0 calc(var(--dot) / -2) calc(var(--dot) / -2);
+  border-radius: 50%;
+}
+
+.dotUp1 {
+  bottom: calc(50% + var(--step));
+}
+
+.dotUp2 {
+  bottom: calc(50% + var(--step) + var(--step));
+}
+
+.dotUp3 {
+  bottom: calc(50% + var(--step) + var(--step) + var(--step));
+}
+
+.dotDown1 {
+  bottom: calc(50% - var(--step));
+}
+
+.dotDown2 {
+  bottom: calc(50% - var(--step) - var(--step));
+}
+
+.dotDown3 {
+  bottom: calc(50% - var(--step) - var(--step) - var(--step));
+}
+
+.dotNovice {
+  background: var(--dotNovice);
+}
+
+.dotExplorer {
+  background: var(--dotExplorer);
+}
+
+.dotPractitioner {
+  background: var(--dotPractitioner);
+}
+
+.dotAdvanced {
+  background: var(--dotAdvanced);
+}
+
+.dotExpert {
+  background: var(--dotExpert);
+}
+
+.xaxis {
+  position: relative;
+  flex: none;
+  height: 18px;
+}
+
+.xaxis span {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------- area progress (gauges) */
+.areaRings {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  align-content: start;
+  justify-items: center;
+  gap: 8px;
+  padding: clamp(28px, 7.4vh, 66px) 0 0;
+  margin: 0;
+  list-style: none;
+}
+
+.area {
+  --gauge: clamp(82px, 11.8vh, 106px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  text-align: center;
+}
+
+.gauge {
+  position: relative;
+  flex: none;
+  width: var(--gauge);
+  height: var(--gauge);
+}
+
+.gauge svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gaugeTrack {
+  fill: none;
+  stroke: #ececec;
+  stroke-width: 4.2;
+  stroke-linecap: round;
+}
+
+.gaugeArc {
+  fill: none;
+  stroke: var(--orange);
+  stroke-width: 4.2;
+  stroke-linecap: round;
+}
+
+.gaugeTick {
+  stroke: #1a1a1a;
+  stroke-width: 1.5;
+  stroke-linecap: butt;
+}
+
+.gaugeValue {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(21px, 3vh, 27px);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.areaState {
+  display: inline-block;
+  margin-top: calc(var(--gauge) * -0.055);
+  padding: clamp(3px, 0.5vh, 4px) 12px;
+  border-radius: 3px;
+  background: #ededed;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #1a1a1a;
+  white-space: nowrap;
+}
+
+.areaStateLow {
+  background: #ffebdd;
+}
+
+.areaName {
+  margin-top: calc(var(--gauge) * 0.105);
+  max-width: 132px;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.progressFoot {
+  flex: none;
+  margin: 0;
+  padding-top: clamp(7px, 1.2vh, 11px);
+  border-top: 1px solid var(--cardLine);
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.progressFoot b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- heat map */
+.heat {
+  padding-bottom: clamp(5px, 0.9vh, 8px);
+}
+
+.heatLegend {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.heatScale {
+  display: inline-flex;
+  height: 13px;
+}
+
+.heatSwatch {
+  display: block;
+  width: clamp(20px, 1.85vw, 26px);
+  height: 13px;
+}
+
+.heatSwatch0 {
+  background: var(--heat0);
+}
+
+.heatSwatch1 {
+  background: var(--heat1);
+}
+
+.heatSwatch2 {
+  background: var(--heat2);
+}
+
+.heatSwatch3 {
+  background: var(--heat3);
+}
+
+.heatSwatch4 {
+  background: var(--heat4);
+}
+
+.heatWrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  margin-top: clamp(5px, 0.9vh, 8px);
+}
+
+.heatTable {
+  width: 100%;
+  height: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+.heatTable th {
+  padding: 0 4px clamp(3px, 0.5vh, 4px);
+  vertical-align: bottom;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+  text-align: center;
+}
+
+.heatTable th:first-child {
+  text-align: left;
+  padding-left: 1px;
+}
+
+.heatTable th.num {
+  text-align: right;
+  padding-right: 7px;
+}
+
+.heatTable td {
+  padding: 0;
+  vertical-align: middle;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.heatTable td.label {
+  padding-left: 1px;
+  color: var(--muted);
+}
+
+.heatTable td.num {
+  padding-right: 7px;
+  text-align: right;
+  color: var(--text);
+}
+
+.heatTable tr.group td.label {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.heatTable tr.team td.label {
+  padding-left: 22px;
+}
+
+.heatTable tr.total td {
+  border-top: 2px solid #1a1a1a;
+  color: var(--ink);
+}
+
+.heatTable tr.total td.label {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.heatTable tr.total td.num {
+  font-weight: 400;
+}
+
+.cell {
+  display: block;
+  margin: 1.5px 3px;
+  padding: clamp(1px, 0.3vh, 2.5px) 0;
+  border-radius: 2px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.heatCell0 {
+  background: var(--heat0);
+  color: #1a1a1a;
+}
+
+.heatCell1 {
+  background: var(--heat1);
+  color: #1a1a1a;
+}
+
+.heatCell2 {
+  background: var(--heat2);
+  color: #1a1a1a;
+}
+
+.heatCell3 {
+  background: var(--heat3);
+  color: #1a1a1a;
+}
+
+.heatCell4 {
+  background: var(--heat4);
+  color: var(--white);
+}
+
+/* ---------------------------------------------------------------- employees */
+.tabstrip {
+  flex: none;
+  display: flex;
+  gap: 22px;
+  margin-top: clamp(9px, 1.7vh, 16px);
+  border-bottom: 1px solid var(--cardLine);
+}
+
+.tab {
+  padding: 4px 0 clamp(4px, 0.75vh, 6px);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.employeePanel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 2px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.employee {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: 1 1 0;
+  width: 100%;
+  max-height: 54px;
+  min-height: 0;
+  padding: 3px 0;
+  border: 0;
+  border-bottom: 1px solid #f1f1f1;
+  background: transparent;
+  font-family: var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.employee:last-child {
+  border-bottom: 0;
+}
+
+.employee:hover {
+  background: var(--grey-50);
+}
+
+.avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #e6e6e6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.employeeMain {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.pName {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pMeta {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.levelBadge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 88px;
+  height: 27px;
+  padding: 0 10px;
+  border: 1px solid #dcdcdc;
+  border-radius: 4px;
+  background: var(--white);
+  font-size: 11.5px;
+  line-height: 1;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------- assigned-work floating window */
+/* Rendered through the shared Dialog primitive (focus trap, Escape, backdrop,
+   body scroll lock); these classes only carry the proposal's surface. */
+.modalWindow {
+  position: relative;
+  width: min(720px, 100%);
+  max-height: min(86vh, 620px);
+  overflow: auto;
+  background: var(--white);
+  border: 1px solid #1a1a1a;
+  border-radius: 10px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.18), 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.modalHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.avatarLg {
+  width: 44px;
+  height: 44px;
+  font-size: 13.5px;
+}
+
+.modalIdent {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* The window's name is the dialog's accessible name: sans, 20px/700. */
+.modalName {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+.modalMeta {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.levelPill {
+  flex: none;
+  align-self: center;
+  padding: 3px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.modalClose {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.modalClose:hover {
+  background: var(--grey-50);
+}
+
+.modalClose svg {
+  width: 18px;
+  height: 18px;
+}
+
+.modalSummary {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--grey-50);
+}
+
+.sum {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding-right: 22px;
+  margin-right: 22px;
+  border-right: 1px solid var(--line-strong);
+}
+
+.sum:last-of-type {
+  border-right: 0;
+}
+
+.sumLabel {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sum strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.assignWrap {
+  overflow-x: auto;
+}
+
+.assignTable {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.assignTable th {
+  padding: 10px 20px 8px;
+  border-bottom: 1px solid var(--line-strong);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.assignTable td {
+  padding: 11px 20px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  color: var(--text);
+}
+
+.assignTable tr:last-child td {
+  border-bottom: 0;
+}
+
+.assignTable td:first-child {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.assignDue {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.assignType {
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.assignScore {
+  text-align: right;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.assignScoreEmpty {
+  font-weight: 400;
+  color: var(--faint);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+}
+
+.statusDone {
+  color: var(--success-text);
+}
+
+.statusDone i {
+  background: var(--success);
+}
+
+.statusProgress {
+  color: var(--pending);
+}
+
+.statusProgress i {
+  background: var(--orange);
+}
+
+.statusTodo {
+  color: var(--muted);
+}
+
+.statusTodo i {
+  background: var(--line-strong);
+}
+
+.modalFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.modalFoot p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------- short viewports */
+@media (max-height: 820px) {
+  .dashboard {
+    padding-top: 12px;
+    padding-bottom: 24px;
+  }
+
+  .title {
+    font-size: 24px;
+  }
+
+  .card {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .chartTitle {
+    font-size: 13px;
+  }
+
+  .key {
+    font-size: 11px;
+  }
+
+  .areaName {
+    font-size: 13px;
+  }
+
+  .progressFoot {
+    font-size: 12.5px;
+  }
+
+  .tab {
+    font-size: 13px;
+  }
+
+  .pName {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .pMeta {
+    margin-top: 0;
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+
+  .levelBadge {
+    min-width: 82px;
+    height: 25px;
+    font-size: 11px;
+  }
+
+  /* Short desktop frames are the tightest layout in this cut: the five rows
+     must all stay visible inside the card. */
+  .avatar {
+    width: 26px;
+    height: 26px;
+  }
+
+  .employee {
+    max-height: 48px;
+    gap: 9px;
+    padding: 2px 0;
+  }
+
+  .heatSwatch {
+    width: 20px;
+  }
+
+  .heatTable {
+    font-size: 12px;
+  }
+
+  .heatTable th {
+    padding-bottom: 3px;
+    font-size: 11px;
+  }
+
+  .cell {
+    margin: 1.5px 3px;
+    padding: 1.5px 0;
+  }
+}
+
+@media (max-height: 750px) {
+  .dashboard {
+    padding-top: 9px;
+    padding-bottom: 18px;
+  }
+
+  .head {
+    min-height: 25px;
+  }
+
+  .title {
+    font-size: 22px;
+  }
+
+  .tiles {
+    margin-top: 8px;
+  }
+
+  .chart {
+    margin-top: 8px;
+  }
+
+  .levels {
+    height: 20px;
+    margin-top: 3px;
+  }
+
+  .levelChip {
+    font-size: 10.5px;
+    padding: 1px 8px;
+  }
+
+  .xaxis {
+    height: 16px;
+  }
+
+  .area {
+    --gauge: clamp(62px, 9.6vh, 78px);
+  }
+
+  .gaugeValue {
+    font-size: 21px;
+  }
+
+  .areaState {
+    margin-top: 0;
+    font-size: 10.5px;
+    padding: 2px 9px;
+  }
+
+  .areaName {
+    margin-top: 5px;
+    font-size: 12.5px;
+  }
+
+  .card {
+    padding: 8px 16px;
+  }
+
+  .cardTitle {
+    font-size: 14px;
+  }
+
+  .cardHead {
+    min-height: 17px;
+  }
+
+  .tabstrip {
+    margin-top: 6px;
+  }
+
+  .tab {
+    font-size: 12px;
+    padding: 3px 0;
+  }
+
+  .employeePanel {
+    padding-top: 1px;
+  }
+
+  .employee {
+    max-height: 34px;
+    padding: 0;
+    gap: 8px;
+  }
+
+  .avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+
+  .pName {
+    font-size: 11.5px;
+  }
+
+  .pMeta {
+    font-size: 10.5px;
+    margin-top: 0;
+  }
+
+  .levelBadge {
+    min-width: 70px;
+    height: 21px;
+    font-size: 10px;
+  }
+
+  .heatTable {
+    font-size: 11.5px;
+  }
+
+  .heatTable th {
+    font-size: 10.5px;
+    padding-bottom: 2px;
+  }
+
+  .cell {
+    margin: 1px 3px;
+    padding: 1px 0;
+  }
+}
+
+/* ------------------------------------------------------- narrow screens */
+@media (max-width: 1080px) {
+  .dashboard {
+    height: auto;
+    overflow: visible;
+    padding: 16px;
+  }
+
+  .head {
+    flex-wrap: wrap;
+    min-height: 0;
+    height: auto;
+    gap: 12px;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .card {
+    min-height: 320px;
+  }
+
+  .capability {
+    min-height: 520px;
+  }
+
+  .plot {
+    min-height: 220px;
+  }
+
+  .heatWrap {
+    overflow-x: auto;
+  }
+
+  .heatTable {
+    min-width: 620px;
+  }
+
+  .modalSummary {
+    flex-wrap: wrap;
+    gap: 6px 0;
+  }
+
+  .modalFoot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 700px) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filters {
+    flex-wrap: wrap;
+  }
+
+  .levels {
+    display: none;
+  }
+}

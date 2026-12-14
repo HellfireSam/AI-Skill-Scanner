@@ -1184,7 +1184,7 @@ Export action's stated reason, and the hostile-key header hardening.
 npm run test:e2e
 ```
 
-Five Playwright specs over the real compose stack in **fixture mode**, **seeded with the
+Six Playwright specs over the real compose stack in **fixture mode**, **seeded with the
 pilot profile** — no provider key, public network or token spend, and no journey step
 references a Question outside the pilot bank (#170). The stack must be up, healthy and
 pilot-seeded first; CI does exactly this in the G5 job:
@@ -1193,6 +1193,11 @@ pilot-seeded first; CI does exactly this in the G5 job:
 - `e2e/rubric-config.spec.ts` (#288) — the read-only fixed rubrics, the guidance pencil and
   its canonical save, the zero-Deliverable Ready block and the Token Efficiency
   target/limit display;
+- `e2e/session-assessment-delivery.spec.ts` (#334) — a published Assessment delivered to a
+  Function and an employee: publishing a new frozen version that includes the new employee, the
+  employee home's real next-work action starting the Assessment-scoped Session, the Question's
+  Assessment context on the take surface, the Assessment-scoped Attempt and its Session report,
+  and the Attempt policy being enforced per Assessment;
 - `e2e/assessments.spec.ts` (T-R1-242) — the Assessments list and builder: search and status
   tabs, one-section-at-a-time navigation, draft save, the assessment-wide Scoring split and its
   100% validation, Examinees/Attempt policy/report granularity, and the publish freeze. It creates
@@ -1225,8 +1230,9 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
 
 - **admin login** and a persisted **Preview Run** of the Conversation, confirmed and submitted
   through the top-bar **Submit conversation** dialog and still never becoming an Attempt; the
-  **Dashboard** closing with the totals table on a clean pilot bank — no "everything is fine"
-  lines, no footer Question-log action and only the nav link plus page-header action to the log;
+  **Dashboard** as the confirmed **Organisation overview** (T-20261211-002) — the agreed 2×2
+  grid of static demo cards, with the Employees list opening and dismissing its assigned-work
+  window (Escape returns focus);
 - an **admin configuration edit** in the four-tab workbench that drops the Question out of
   **Ready** — using the refreshed labels (Relevance check, task-relevant wording, no reset, no
   classifier) and the reworked **Reference conversation** tab; the Not-ready state survives a
@@ -1234,25 +1240,27 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
 - the replay log opened from the Validation rail and its **three edit links** (Edit scoring rubric /
   Edit system prompt / Edit reference turns) switching tab and scrolling the section into view;
 - an **employee account created through the bounded invite flow** (admin creates the account,
-  the invite link is redeemed out of band, then login), the **Ready list** for the **Business**
-  Function, and the not-Ready Conversation absent from it and unavailable by direct link while
-  the gate is stale;
+  the invite link is redeemed out of band, then login), the **Employee home** dashboard
+  (T-20261211-001) showing the employee's real Department and Function beside the agreed static
+  demo figures, and the not-Ready Conversation unavailable by direct link while the gate is
+  stale;
 - the admin **Save & validate** replay of the Reference conversation through the queued
   `validation.run` job settling `passed` and restoring **Ready**;
 - a **seeded scored demo Attempt** (#169) opening its scored **Session report** — **Scoring** as
   the default section with no Overview, the Score hero, the three-column weighted table with its
   totals row and the per-field breakdowns; the blocked message is labelled and the Session
-  details rows are Function / Question type / Score (no Question key, no image row);
-- the **employee takes the Conversation**: the header reads **Conversation · <model>** with no
+  details rows are Department / Question type / Score (no Question key, no image row);
+- the **employee takes the Conversation** (reached directly, as the dashboard's wired action
+  points at the next takeable work): the header reads **Conversation · <model>** with no
   harness version, **Session started** is title-only, the working state reads Thinking… with
   **Show N steps**, a refused prompt reads as an ordinary message plus the reply
   **I can't help with that request.**, replies stream and a **branch by editing an earlier Turn**
   retains the sibling and moves the active path, then **Submit conversation** finishes and
   navigates **directly to the Session report** with no intermediate submitted screen;
 - the stored **Attempt** composed from the final Active-Path reply, and the admin's view of
-  its **Session report**. The acceptance image has no judge (no Python, no provider key), so
-  the employee's Attempt is evidence-only and settles as a failed assessment rather than a
-  fabricated score; the seeded scored Attempts supply the scored surfaces.
+  its **Session report**. In fixture mode the committed judge verdicts replay through the real
+  judge path, so the employee's Attempt settles **scored** (91 for the recorded transaction)
+  with the recorded Turn-anchored evidence; no provider key, public network or Python is used.
 - The pilot demo is **71 Attempts (20 IT Multiple Choice + 46 Business Single prompt + 5 Business
   Conversation)** wherever the journey asserts a count, and copied interface labels carry no
   terminal full stop.

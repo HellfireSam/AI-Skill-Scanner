@@ -94,26 +94,20 @@ test("employee Assessments: my Assessments, the take surface and Assessment-scop
     await expect(employee).toHaveURL(/\/employee$/);
   });
 
-  await test.step("the employee home lists My Assessments with the published policy and scoring", async () => {
-    const assessments = employee.locator("#assessments");
-    await expect(assessments.getByRole("heading", { name: "My Assessments" })).toBeVisible();
-    const card = assessments.getByRole("article").filter({ hasText: ASSESSMENT_NAME });
-    await expect(card).toBeVisible();
-    await expect(card.getByText(/^Published · version \d+$/)).toBeVisible();
-    await expect(card.getByText("1 attempt per Question · Average score")).toBeVisible();
-    await expect(card.getByText(/^Answer-key scored/)).toBeVisible();
-    await expect(card.getByText(MCQ_TITLE)).toBeVisible();
-    // A Multiple-choice-only Assessment has no weighted Questions, so no weights.
-    await expect(card.getByText(/Deliverable \d+%/)).toHaveCount(0);
-
-    // Legacy direct-delivery Questions keep working beside the Assessments.
-    await expect(employee.locator("#ready").getByText(MCQ_TITLE).first()).toBeVisible();
+  await test.step("the employee home is the dashboard and wires the published Assessment", async () => {
+    // T-20261211-001: the agreed static dashboard, with the employee's real identity
+    // in its sub-line. One action is real — it points at the next takeable piece of
+    // work, here the delivered Assessment's Multiple choice Question.
+    await expect(employee.getByRole("heading", { name: /^Welcome back, / })).toBeVisible();
+    await expect(employee.getByRole("heading", { name: "Your AI fluency", level: 2 })).toBeVisible();
+    await expect(employee.getByRole("link", { name: "Continue learning" })).toHaveAttribute(
+      "href",
+      new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=\\d+$`),
+    );
   });
 
   await test.step("a Question starts a Session in the Assessment's context", async () => {
-    const assessments = employee.locator("#assessments");
-    const card = assessments.getByRole("article").filter({ hasText: ASSESSMENT_NAME });
-    await card.getByRole("link", { name: "Start" }).click();
+    await employee.getByRole("link", { name: "Continue learning" }).click();
     await expect(employee).toHaveURL(new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=\\d+$`));
 
     // The take surface names the Assessment and its published context.
@@ -153,12 +147,15 @@ test("employee Assessments: my Assessments, the take surface and Assessment-scop
     const departmentRow = employee.locator(".kv-row").filter({ hasText: "Department" });
     await expect(departmentRow.getByText(EMPLOYEE_DEPARTMENT, { exact: true })).toBeVisible();
 
+    // Back on the dashboard: the Assessment-scoped attempt limit (1 of 1) is
+    // exhausted, so the wired next-work action falls back to the legacy
+    // direct-delivery route for the same Question — no assessmentId in the href.
     await employee.goto("/employee");
-    const card = employee.locator("#assessments").getByRole("article").filter({ hasText: ASSESSMENT_NAME });
-    await expect(card.getByText("1 of 1 attempt")).toBeVisible();
-    await expect(card.getByText("100", { exact: true })).toBeVisible();
-    await expect(card.getByText("Attempt limit reached")).toBeVisible();
-    await expect(card.getByRole("link", { name: "Start" })).toHaveCount(0);
+    await expect(employee.getByRole("heading", { name: /^Welcome back, / })).toBeVisible();
+    await expect(employee.getByRole("link", { name: "Continue learning" })).toHaveAttribute(
+      "href",
+      `/employee/questions/${MCQ_KEY}`,
+    );
   });
 
   await adminContext.close();
