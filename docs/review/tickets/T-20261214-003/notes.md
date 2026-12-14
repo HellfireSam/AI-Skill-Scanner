@@ -210,7 +210,9 @@ Base: `http://127.0.0.1:4175/docs/review/tickets/T-20261214-003/proposal/`
    and its review link, Publish / Save draft), then a single read-only “What publishing freezes” list and
    one short footnote; variant B puts the compact gate strip first and the facts in a two-column grid. The
    builder-bar gate mirrors the page. The demo has one not-ready Question, so the blocked gate is the
-   default; `?readiness=ready` shows the pass state and enables both Publish actions.
+   default; `?readiness=ready` shows the pass state and enables both Publish actions. The bar gate and
+   both Publish actions stay in sync with field edits live (time limit, weights, examinee selection), so
+   the bar can never show "Ready to publish" while a section is blocking.
 8. **Reports column.** Added after Status: A · “29 of 46 reported” links to a rolled-up attemptee report
    list (one row per examinee who has a report — the recommended read); B · “29 reports” links to the
    shipped per-Question Session report lists. Draft/no-reports rows show “—”. No new stored field is
@@ -246,6 +248,12 @@ Base: `http://127.0.0.1:4175/docs/review/tickets/T-20261214-003/proposal/`
   below.
 - **Department bulk actions resolve to individual employee choices in the mock** (the stored snapshot is
   an employee list); whether a Department is stored as a unit is part of the same gap.
+- **A Function checkbox changes selection only; the directory keeps every employee listed.** Unchecking
+  a Function leaves its rows and Department headers in the list (unchecked), so an individual from an
+  excluded Function can still be added by name and a whole Department of it can be selected on top — the
+  demo state relies on this (IT is excluded while `Keiko Duarte` is added by name). Search and the
+  Function/Department filters are what hide rows and empty group headers; a Department header is shown
+  exactly while that Department has visible rows.
 - **Reports column A is recommended** (rolled-up attemptee report list) because the list row is about the
   Assessment, not about one Question; B is kept because it needs no new read model.
 - **"Closed" removed** from the Assessments status filters (not a shipped status).
@@ -315,9 +323,24 @@ version rather than forking.
 - Every issuer point is visible or interactable: list styling + Reports column and its A/B switch; grip
   drag reorder by pointer **and** keyboard; time-limit field (and its blocker); no Report granularity
   section or product copy anywhere; Select examinees scroll/search/filter/select-all-by-Function and
-  -Department/individual add-remove/counts/empty state in both variants; Publish gate blocked and ready,
-  with the publish action in both layouts; Add question panel open/filter/search/add/close at both widths;
-  Single prompt submit → hand-off → T-20261214-002 result navigation (and `?nav=0` to stay).
+  -Department/individual add-remove/counts/empty state in both variants (Department headers and their
+  Select all / Remove all control are visible while the Department has visible rows — Finance 17 of 18 →
+  Select all 18 → 18 of 18 → Remove all 18 → 0 of 18 — and hidden when search/filter leaves no rows in
+  them); Publish gate blocked and ready, with the publish action in both layouts; Add question panel
+  open/filter/search/add/close at both widths; Single prompt submit → hand-off → T-20261214-002 result
+  navigation (and `?nav=0` to stay). The builder-bar Save/Publish hints appear only on a deliberate click
+  of Save draft or a real Publish button (never on section navigation or typing), and the bar never reads
+  "Ready to publish" while a gate blocker exists.
+- **Live gate sync.** The bar gate text and every `button[data-publish-action]` (bar and Publish page)
+  update in place through `syncBar()` on every edit that can change a blocker — the time-limit field,
+  scoring weights (and Reset to defaults), Function/Department/individual examinee selection and Clear
+  selection — without re-rendering the section, so focus and scroll stay put. Verified with
+  `?readiness=ready`: clearing Session time limit → "Session time limit missing" + Publish disabled,
+  restoring 20 → "Ready to publish" + enabled; Deliverable weight 10 → "Scoring totals 65%" + disabled,
+  Reset to defaults → ready; Clear selection → "No Examinees selected" + disabled, re-including a
+  Function or one individual or a Department Select all → ready; with `?readiness=blocked` the question
+  blocker always remains and a second blocker is counted ("2 items need attention"). A Publish button
+  re-enabled by `syncBar()` still fires its click handler.
 - Variant and state controls switch without reload; `?chrome=0` hides only the review bar; no horizontal
   overflow at 1440.
 - Write scope stayed inside `docs/review/tickets/T-20261214-003/` (`proposal/*` incl. the two copied

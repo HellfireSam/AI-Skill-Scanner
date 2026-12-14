@@ -719,12 +719,20 @@ function publishBlockers() {
   }
   return blockers;
 }
-function builderBar() {
+/* The bar gate is a single source of truth for both the rendered bar and the in-place
+   syncBar() update, so a field edit can never leave the bar contradicting the section. */
+function barGate() {
   const blockers = publishBlockers();
-  const ready = blockers.length === 0;
-  const gate = ready
-    ? '<span class="status status-ready">Ready to publish</span>'
-    : '<span class="status status-blocked">' + (blockers.length === 1 ? blockers[0].label : blockers.length + " items need attention") + '</span>';
+  if (blockers.length === 0) return { ready: true, className: "status status-ready", label: "Ready to publish" };
+  return {
+    ready: false,
+    className: "status status-blocked",
+    label: blockers.length === 1 ? blockers[0].label : blockers.length + " items need attention"
+  };
+}
+function builderBar() {
+  const gate = barGate();
+  const ready = gate.ready;
   return '<div class="ab-bar" id="ab-bar">' +
     '<div class="ab-bar-start">' +
       '<a class="ab-back" href="assessments-list.html" aria-label="Back to Assessments">' + icon("chevronLeft") + 'Assessments</a>' +
@@ -734,11 +742,31 @@ function builderBar() {
     '</div>' +
     '<div class="ab-bar-actions">' +
       '<span class="ab-bar-hint" id="ab-save-hint" role="status" aria-live="polite"></span>' +
-      gate +
+      '<span class="' + gate.className + '" id="ab-bar-gate">' + esc(gate.label) + '</span>' +
       '<button class="btn btn-secondary" type="button" data-save>Save draft</button>' +
       '<button class="btn btn-primary" type="button" data-publish-action' + (ready ? '' : ' disabled title="Resolve the items on the Publish page before publishing"') + '>Publish</button>' +
     '</div>' +
   '</div>';
+}
+/* Update the bar gate and every Publish action in place after a field edit (or an
+   examinee-selection change). No section re-render: focus and scroll stay put. */
+function syncBar() {
+  const gate = barGate();
+  const node = document.getElementById("ab-bar-gate");
+  if (node) {
+    node.className = gate.className;
+    node.textContent = gate.label;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("button[data-publish-action]"), function (button) {
+    button.disabled = !gate.ready;
+    if (gate.ready) {
+      button.removeAttribute("title");
+    } else {
+      button.title = button.closest("#ab-bar")
+        ? "Resolve the items on the Publish page before publishing"
+        : "Resolve the items above before publishing";
+    }
+  });
 }
 
 /* ------------------------------------------------------- the Index panel */
@@ -1317,6 +1345,7 @@ function setFunctionSelection(slug, on) {
   });
   refreshExamineeCounts();
   applyExamineeFilter();
+  syncBar();
 }
 function toggleEmployee(id) {
   const employee = EMPLOYEE_BY_ID[id];
@@ -1330,6 +1359,7 @@ function toggleEmployee(id) {
   }
   refreshExamineeCounts();
   applyExamineeFilter();
+  syncBar();
   const input = document.querySelector('[data-x-emp="' + id + '"]');
   if (input) input.focus({ preventScroll: true });
 }
@@ -1346,6 +1376,7 @@ function setDepartmentSelection(slug, on) {
   });
   refreshExamineeCounts();
   applyExamineeFilter();
+  syncBar();
 }
 function clearAllExaminees() {
   FUNCTIONS.forEach(function (fn) { draft.functions[fn.slug] = false; });
@@ -1353,6 +1384,7 @@ function clearAllExaminees() {
   draft.removed.clear();
   refreshExamineeCounts();
   applyExamineeFilter();
+  syncBar();
   saveHint("Selection cleared");
 }
 function wireExaminees() {
@@ -1614,23 +1646,25 @@ function wire() {
           ? "Sessions cannot run longer than " + field.value + " minutes."
           : "A time limit is required before publishing.";
       }
+      syncBar();
     });
   });
   Array.prototype.forEach.call(document.querySelectorAll("[data-save]"), function (button) {
     button.addEventListener("click", function () { saveHint("Saved just now"); });
   });
   Array.prototype.forEach.call(document.querySelectorAll("button[data-publish-action]"), function (button) {
-    if (button.disabled) return;
     button.addEventListener("click", function () {
+      if (button.disabled) return;
       const message = "Publishing is a product action. This proposal stops at the readiness gate; the product's publish confirmation is unchanged.";
       if (document.getElementById("ab-publish-hint")) publishHint(message);
-      else saveHint("Ready to publish");
+      else saveHint("Publishing is a product action — this proposal stops at the gate");
     });
   });
   Array.prototype.forEach.call(document.querySelectorAll("[data-weight]"), function (input) {
     input.addEventListener("input", function () {
       draft.weights[input.getAttribute("data-weight")] = Number(input.value) || 0;
       syncWeightRuler();
+      syncBar();
     });
   });
   const resetWeights = document.querySelector("[data-reset-weights]");
@@ -1640,6 +1674,7 @@ function wire() {
       input.value = draft.weights[input.getAttribute("data-weight")];
     });
     syncWeightRuler();
+    syncBar();
   });
   if (state.section === "examinees") wireExaminees();
   if (state.section === "questions") wirePicker();
