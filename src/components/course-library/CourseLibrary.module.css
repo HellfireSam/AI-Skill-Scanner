@@ -1,0 +1,50 @@
+/* ==========================================================================
+   Employee Course Library — ticket T-20261214-008 (provisional).
+
+   The list uses the shared flat data-table language from globals.css
+   (`table.data.table-stack`): 2px black head rule, 1px hairlines, labelled
+   stacked rows below the desktop breakpoint. This module only adds what the
+   shared table cannot express — the stable anchor target's selection tint and
+   the non-interactive Assessments nav item — using the canonical tokens.
+
+   No local palette, no radius, no shadow; the page reuses the shipped app shell
+   and role-based type scale.
+   ========================================================================== */
+
+.navItem {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-control);
+  line-height: 1;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.section {
+  margin-top: 40px;
+}
+
+.table {
+  margin-top: 18px;
+}
+
+.row {
+  scroll-margin-top: 24px;
+}
+
+/* The row a report link targets is the selected row: the warm orange tint is
+   the design system's selection colour, not a new orange job. */
+.row:target td {
+  background: var(--orange-wash);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+
+@media (max-width: 1023px) {
+  .table {
+    margin-top: 14px;
+  }
+}
