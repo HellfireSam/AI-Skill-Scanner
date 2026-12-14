@@ -41,7 +41,7 @@ Supporting live documents:
 
 | Question | Document |
 |---|---|
-| Is the build green; what does each CI job and gate run; how many Questions and Attempts does the demo seed; what is each ADR's status | [STATUS.md](../STATUS.md) and [adr/README.md](adr/README.md) (generated) |
+| Is the build green; what does each CI job and gate run; how many Questions, per-Question Session records and Assessment-level Attempts does the demo seed; what is each ADR's status | [STATUS.md](../STATUS.md) and [adr/README.md](adr/README.md) (generated) |
 | How do I install, run or deploy it, and how do I roll back | [README](../README.md), [deployment.md](deployment.md), [deployment-notes.md](deployment-notes.md) |
 | How do I run the tests; what does each gate prove | [testing.md](testing.md) |
 | What does a domain term mean | [CONTEXT.md](../CONTEXT.md) |

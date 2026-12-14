@@ -11,11 +11,13 @@
  *    deleted routes);
  * 5. the demo seed counts quoted in live docs match the canonical constants.
  *
- * Historical material — ADR bodies, research notes and `docs/history/` — may
- * mention retired facts and stale references by design. Everything else must be
- * current. The baseline allowlist records the violations the corpus still
- * carries, each with a reason; it must shrink, and a stale entry fails the check
- * so a fixed claim's waiver cannot linger.
+ * Historical material — ADR bodies, research notes, `docs/history/` and the
+ * design-stream review records under `docs/review/` (tickets, rework, handoffs) —
+ * may mention retired facts and stale code references by design: they record what
+ * was reviewed or shipped when written. Everything else must be current. The
+ * baseline allowlist records the violations the corpus still carries, each with a
+ * reason; it must shrink, and a stale entry fails the check so a fixed claim's
+ * waiver cannot linger.
  *
  * Usage:
  *
@@ -39,6 +41,10 @@ const HISTORICAL_SOURCES: ReadonlyArray<{ prefix: string; reason: string }> = [
   { prefix: "docs/adr/", reason: "decision records keep the reasoning and superseded decisions of their time" },
   { prefix: "docs/research/", reason: "primary-source research notes, explicitly research-era" },
   { prefix: "docs/history/", reason: "the archive: the release narrative and the retired plan/walkthrough" },
+  {
+    prefix: "docs/review/",
+    reason: "design-stream review records (tickets, rework, handoffs) cite the source tree as captured at review time",
+  },
 ];
 const SKIP_DIRECTORIES = new Set([
  "node_modules",
@@ -106,16 +112,24 @@ const RETIRED_TOKEN_RULES: RetiredTokenRule[] = [
 const KNOWN_ATTEMPT_COUNTS = new Set<number>([
   SEED_COUNTS.pilot.attempts,
   SEED_COUNTS.pilot.scoredAttempts,
+  SEED_COUNTS.pilot.assessmentAttempts,
   SEED_COUNTS.full.attempts,
   SEED_COUNTS.full.scoredAttempts,
   SEED_COUNTS.full.awaitingAttempts,
   SEED_COUNTS.full.conversationScoredAttempts,
+  SEED_COUNTS.full.assessmentAttempts,
   SEED_DEMO_BREAKDOWN.multipleChoiceScored,
   SEED_DEMO_BREAKDOWN.businessScored,
   SEED_DEMO_BREAKDOWN.itScored,
   SEED_DEMO_BREAKDOWN.pilotConversationScored,
   SEED_DEMO_BREAKDOWN.demoConversationScored,
   SEED_DEMO_BREAKDOWN.demoConversationAwaiting,
+  SEED_DEMO_BREAKDOWN.pilotPromptFoundationsAttempts,
+  SEED_DEMO_BREAKDOWN.pilotVendorSpendAttempts,
+  SEED_DEMO_BREAKDOWN.incidentResponseAttempts,
+  SEED_DEMO_BREAKDOWN.fullPromptFoundationsAttempts,
+  SEED_DEMO_BREAKDOWN.fullVendorSpendAttempts,
+  SEED_DEMO_BREAKDOWN.fullLegacyDirectSessions,
 ]);
 
 /** A line must be talking about the demo/seed catalogue before its counts are checked. */

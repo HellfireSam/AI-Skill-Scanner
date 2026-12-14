@@ -4,6 +4,12 @@
 
 This repository runs the Session Engine; the legacy single-turn path is deleted and a build guard keeps it deleted. Gate membership, the suites serving each gate and the CI jobs they run in are generated in [STATUS.md](../STATUS.md); this page records what each gate proves and how to run it. The delivery plan the gates came from is archived as [history](./history/implementation-plan.md).
 
+**Vocabulary in this page.** An **Attempt** now means the Assessment-level `assessment_attempts` row
+(ADR-0065); a **Session record** is the per-Question `attempts` row a finished Session produces.
+Older suite narratives and fixture names below sometimes call a per-Question record an "Attempt" —
+where they do, read it as the Session record; the Assessment-level model is covered by the
+`test:assessment-attempts` suite and the employee/preview suites in the walkthrough section.
+
 ## Gates and current status
 
 Gate membership, the suites that serve each gate and the CI jobs they run in are generated in [STATUS.md](../STATUS.md). This page is the gate narrative: what each gate proves and how to run it.
@@ -14,9 +20,9 @@ Every non-e2e suite is a scenario under one harness (`tests/harness`: assertions
 
 | Command | Lane | What it runs |
 |---|---|---|
-| `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (about 6 s with four workers on the development host) |
-| `npm run test:integration` | integration | every database/service suite against cloned template databases (about 75 s with four workers) |
-| `npm run test:all` | both | every non-e2e suite (about 2.5 min serially) |
+| `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (29 suites; about 8 s with four workers on the development host) |
+| `npm run test:integration` | integration | every database/service suite against cloned template databases (32 suites; about 2 min with four workers; the build-dependent `boot` suite needs `npm run build` first, which CI's quality job provides) |
+| `npm run test:all` | both | every non-e2e suite (61 suites; several minutes serially) |
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
 
@@ -34,7 +40,7 @@ The seeded Postgres suites that exercise the demo dataset prepare their database
 - The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
 - `TEST_DB_TEMPLATE=0` forces the old per-suite path; `TEST_DB_OBJECT_STORAGE=0` leaves a suite's own object-store setup in place. `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand; it takes the same advisory lock as a suite, so a manual rebuild waits for a running clone instead of dropping the template underneath it.
 - Suites that deliberately test the seed itself (the persistence suite keeps one real reseed for idempotency) and the storage suite, which owns its object-store setup, keep explicit seeding where they need it. The remaining seeded Postgres suites clone the template.
-- Measured after adoption: `npm run test:all` (every non-e2e suite, including one real full reseed, the Python judge suite and the template-database contract) runs **54/54 suites green in about 150 s serially** and the integration lane runs **29/29 in about 75 s across four workers**, down from **508 s** (about 8.5 minutes) before adoption. The browser acceptance journey stays a separate ship-gate/nightly lane.
+- Measured after adoption: the registry holds **61 suites (29 fast + 32 integration)**; the fast lane runs **29/29 in about 8 s** and the integration lane runs **32/32 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
 
 ## G1 — unit baseline
 
@@ -49,7 +55,9 @@ These are offline logic tests over pure functions and the committed catalogue fi
 
 ## G2 — fixture parity oracle
 
-The frozen pre-cutover scoring reference (`scripts/parity/legacy-scoring.ts`, built on `src/lib/scoring.ts`) and the legacy Repeat Count aggregation policy (now ported to `src/lib/repeat-count.ts`, frozen against `scripts/parity/legacy-runs-policy.py`) are captured in a committed oracle **before any scoring code moves**. After the Phase 2 cutover deleted the legacy surface, the engine must reproduce this snapshot byte-for-byte.
+The frozen fixture parity oracle and the engine replay below freeze the per-Question **Session
+record** shape (`attempts` rows); their "Attempt fixtures" and "Attempt snapshots" are those legacy
+records, not Assessment-level Attempts (ADR-0065). The frozen pre-cutover scoring reference (`scripts/parity/legacy-scoring.ts`, built on `src/lib/scoring.ts`) and the legacy Repeat Count aggregation policy (now ported to `src/lib/repeat-count.ts`, frozen against `scripts/parity/legacy-runs-policy.py`) are captured in a committed oracle **before any scoring code moves**. After the Phase 2 cutover deleted the legacy surface, the engine must reproduce this snapshot byte-for-byte.
 
 - **Snapshots:** `data/parity/oracle.json` (Single prompt end-to-end) and `data/parity/multiple-choice-cases.json` (10 Multiple Choice answer-key cases)
 - **Attempts covered:** all 12 committed Attempt fixtures — Dimension Scores, Weighted Total, field values and order, prompt-field values, tokens, agent duration and warnings.
@@ -103,19 +111,19 @@ byte equality with the frozen oracle, with **no network, no provider key and no
 Python** (`fetch` is blocked, `PATH` is emptied, provider config is injected, the
 judge is scripted and the queue is never started):
 
-- **12 Attempt fixtures:** starts a real Single prompt examinee Session, runs the
+- **12 Attempt fixtures (per-Question Session records):** starts a real Single prompt examinee Session, runs the
   recorded Agent Under Test outputs through an injected `agentRunner` (including
   the finance Question's Repeat Count of 2, with a deliberately non-degenerate
   per-run split so a broken sum/mean aggregation fails the replay), finishes into
-  a `scoring` Attempt, captures the queued judge request, records
+  a `scoring` Session record, captures the queued judge request, records
   `judging_started`, and applies the recorded judgement through
   `applyJudgeOutcome`. Dimension Scores, Weighted Totals, bands, field evidence,
   tokens, duration, model, time spent and warnings all match the oracle.
 - **G3 on judged data:** each judged Session's projection (Session + Turn +
-  Attempt, including the judging evidence) is dropped and rebuilt from its Event
+  Session record, including the judging evidence) is dropped and rebuilt from its Event
   log to identical state.
 - **1 Preview Session** replayed through the same async path: the result lands on
-  the Session and no Attempt is created.
+  the Session and no Session record is created.
 - **Both Validation fixtures:** recorded per-case judgements are scored through
   the engine's field-scoring path and match the oracle's cases and pass/fail
   outcome (the queued validation job reuses the same field scoring — see below).
@@ -158,21 +166,21 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
   is internal and derived, there is no Turn cap and no per-Turn output-token cap (ADR-0043); an
   oversized reply never enters the transcript.
 - **Stop:** a Turn stopped mid-reply settles as `TURN_INTERRUPTED`, records one `turn_interrupted`
-  Event with the input verbatim, reason and elapsed time, creates no Turn and no Attempt, keeps the
+  Event with the input verbatim, reason and elapsed time, creates no Turn and no Session record, keeps the
   Session active, is not duplicated by a retried request id, accepts the next Turn, and does not
   block finishing.
 - **Branching limits:** editing or regenerating a Turn that is no longer on the active path is
   rejected with a clear error instead of appending a Turn that can never become active.
 - **Compose and submit (#143):** finishing needs at least one Turn and nothing else — there is no
-  typed Submission path. The Attempt stores the Submission composed from the Active Path (the
+  typed Submission path. The Session record stores the Submission composed from the Active Path (the
   final Agent reply plus the generated Artifacts on that path), no `submission_updated` Event is
   written, and the frozen evidence JSON carries the same value (active path, displaced Turns,
   per-Turn tokens and latency, composed Submission, guardrail verdicts, harness/config/model
   provenance, start/end timestamps). A zero-Turn finish is still refused.
-- **Expiry and previews:** an expired Conversation with at least one Turn becomes a judged Attempt
-  with the composed Submission; an expired one with zero Turns is abandoned (the
-  `time_limit_no_submission` reason is retired); a Preview Session persists, is judged like an
-  Attempt when its instrument has rubric fields, and never becomes an Attempt.
+- **Expiry and previews:** an expired Conversation with at least one Turn becomes a judged Session
+  record with the composed Submission; an expired one with zero Turns is abandoned (the
+  `time_limit_no_submission` reason is retired); a Preview Session persists, is judged like a
+  Session record when its instrument has rubric fields, and never becomes an Attempt.
 - **SSE API:** `GET /api/sessions/<id>/events` returns `text/event-stream`, each frame's `id` is the
   Event sequence and `event` name is the Event kind, both `?after=` and the `Last-Event-ID` header
   resume exactly after a sequence number (the header wins when both are present), no Event is
@@ -181,7 +189,7 @@ Agent Under Test is injected; the HTTP boundary uses a one-exchange provider fix
   `reason: "rotation"` and the last sequence (ADR-0020 addendum); the turn/finish routes and the
   401/403 boundary are covered end to end. The retired Submission route and its engine entry point
   are absent rather than merely unauthorised (asserted by `test:security`).
-- **G3:** the Conversation projection (Turn tree, composed Submission, Attempt evidence) rebuilds
+- **G3:** the Conversation projection (Turn tree, composed Submission, Session-record evidence) rebuilds
   from the Event log to identical state.
 
 ## Session token limit seam (ADR-0043)
@@ -262,7 +270,7 @@ npm run test:vocabulary
 
 A pure, no-database/no-browser unit suite for `src/lib/vocabulary.ts`, the one
 mapping from frozen stored values to interface copy: every Session status,
-Attempt status, guardrail outcome, validation status and Artifact scan status maps
+Session-record status, guardrail outcome, validation status and Artifact scan status maps
 to a word plus a marker tone (an Artifact kind maps to a phrase, with no tone);
 `statusMarkerClass()` is the one tone→`status-*` mapping (so `danger` renders as
 the shipped `status-blocked`, never a missing `status-danger`); the product vocabulary replaces the
@@ -272,7 +280,7 @@ value; the #174 retirements are asserted — a time-limit Session reads **Finish
 (the stored `expired` token keeps its mapping) and **Not assessed** is gone; the
 Preview, not an Attempt disclosure constant is retired (#194); tones follow the
 marker policy (Finished = ready, awaiting = pending, failed = danger,
-abandoned/Archived = pending/neutral, a no-score Attempt = plain text with no
+abandoned/Archived = pending/neutral, a no-score Session record = plain text with no
 marker); and no copy label is itself a raw stored token.
 
 ## Conversation Submission seam
@@ -307,15 +315,20 @@ composes only the final reply, and no `submission_updated` Event is written.
 npm run test:policy
 ```
 
+This suite covers the **legacy per-Question Session-record policy** retained for direct Sessions
+and historical evidence (`attempts` rows); the Assessment-level Attempt Policy, its counting across
+versions and the per-Attempt result are covered by `test:assessment-attempts` (see the walkthrough
+section).
+
 A real-Postgres suite with a scripted clock proving: the pure Final Score
-derivation for `first`, `latest`, `highest` and `average` (unscored Attempts
-counted but never scored); the policy is admin-editable through the question API,
+derivation for `first`, `latest`, `highest` and `average` (unscored Session records
+counted but never scored); the legacy policy is admin-editable through the question API,
 defaults to 1/highest, clamps out-of-range input, and is **excluded from the config
 hash** so a policy change leaves the stored Validation and Ready intact; only
-finished Attempts count against `maxAttempts`, with a start beyond the limit
+finished Session records count against `maxAttempts`, with a start beyond the limit
 returning `409 ATTEMPT_LIMIT_REACHED`; opening and abandoning Sessions consume no
-Attempt; every Attempt snapshots the policy in force and later policy changes never
-rewrite stored scores/results; an unscored Conversation Attempt (a Question with no configured
+Session record; every Session record snapshots the policy in force and later policy changes never
+rewrite stored scores/results; an unscored Conversation Session record (a Question with no configured
 instrument) derives no Final Score; the dashboard's derived `finalScores` rows (including a null score for a
 Conversation-only employee/Question); and a partial question PATCH preserves
 answer-option ids.
@@ -329,27 +342,27 @@ npm run test:analytics
 A real-Postgres suite over **both seed profiles**. It proves the pilot dashboard on the
 default **pilot** profile first:
 
-- groups the pilot Attempts by Function with attempt counts and derived Final Scores
-  (the 20 IT Multiple Choice and 46 Business Single prompt demo Attempts), with the
-  pilot Conversation contributing its 5 scored demo Attempts (#169) — 71 Attempts in
-  total, all scored;
-- derives one scored Final Score per scored Attempt, with the null-score rows the demo
+- groups the pilot Session records (the per-Question `attempts` rows) by Function with counts
+  and derived Final Scores (the 20 IT Multiple Choice and 46 Business Single prompt demo
+  Session records), with the pilot Conversation contributing its 5 scored demo Session records
+  (#169) — 71 scored Session records in total;
+- derives one scored Final Score per scored Session record, with the null-score rows the demo
   leaves where no scored type exists for a group;
 - reports per-Question usage covering exactly the three pilot Questions, with a score
-  histogram that counts only scored Attempts;
+  histogram that counts only scored Session records;
 - proves Preview Sessions are excluded from every analytic, including token usage, by
   finishing a real Preview Session between two builds and asserting the dashboard is
   unchanged;
-- proves abandoned examinee work adds no Attempt count but still contributes its real
+- proves abandoned examinee work adds no Session-record count but still contributes its real
   token spend to the per-Question usage figure;
 - narrows all of it with the Function filter, which now offers **Business** and **IT**.
 
 It then reseeds the explicit **full** profile and repeats its original assertions over the
-whole demo: the 161 scored / 8 no-score split (169 Attempts in total) with the
-instrumented Conversation Attempts in the scored set, the 8 pre-instrument Conversation
-Attempts proved never to enter the score histogram, dimension averages or score
+whole demo: the 161 scored / 8 no-score split (169 Attempts — the per-Question Session
+records — in total) with the instrumented Conversation Session records in the scored set, the 8 pre-instrument Conversation
+Session records proved never to enter the score histogram, dimension averages or score
 distributions (no backfill), per-Question scored/awaiting splits and recorded Agent Under
-Test token usage — including the not-ready Question with zero Attempts.
+Test token usage — including the not-ready Question with zero Session records.
 
 ## Session report and Session register
 
@@ -360,17 +373,17 @@ npm run test:session-report
 A real-Postgres suite over the offline seed with an injected Agent Under Test (no
 provider key, network, Python or sleeping) proving the read-only Session report:
 
-- a stored **scored** Conversation Attempt exposes the instrument's per-field evidence —
+- a stored **scored** Conversation Session record exposes the instrument's per-field evidence —
   value, elicited state, Active-Path Turn anchor and verbatim quote — with the
-  protocol v5 judge identity, while a pre-instrument Attempt stays unscored with
+  protocol v5 judge identity, while a pre-instrument Session record stays unscored with
   its frozen evidence (no backfill);
-- a stored Conversation Attempt exposes its frozen evidence — the active path,
+- a stored Conversation Session record exposes its frozen evidence — the active path,
   displaced Turn ids, per-Turn tokens/latency/model, tool calls, Session tokens
   against the Session token limit, guardrail verdicts (including a blocked
   verdict), the composed Submission and the provenance (provider model id, Session
   start/finish; the configuration hash stays in the read model and evidence, it is not
   printed in the report copy);
-- scored Attempts expose the stored EvaluationResult: dimension scores, the
+- scored Session records expose the stored EvaluationResult: dimension scores, the
   Multiple Choice answer key, Single prompt rubric and prompt-field evidence, tokens
   and judge duration, so a result can be explained and replayed;
 - generated Files-Out Artifacts appear as the confirmed final response's files,
@@ -379,7 +392,7 @@ provider key, network, Python or sleeping) proving the read-only Session report:
 - Preview Sessions derive the same evidence shape from the Session projection,
   are flagged as previews, have no employee or Attempt, and a scored Preview
   keeps its result flagged as a Preview;
-- the Session register lists Employee Attempts and Preview Sessions in
+- the Session register lists **Employee Sessions** and **Preview Runs** in
   separate groups, excludes abandoned Sessions and is scoped to the Question;
 - the refreshed report presentation (#178/#180): **Scoring is the first rendered
   section** and **no Overview section exists** (a stale `#overview` link falls back to
@@ -390,23 +403,70 @@ provider key, network, Python or sleeping) proving the read-only Session report:
   marked "(coming soon)"); a refused input renders **Examinee · Blocked message** with
   one **Message blocked** notice naming the configuration guardrails; Session details
   prints Function, Question type and Score out of 100 with no Question key and no
-  image-materials row; a historical Attempt renders only stored content and never
+  image-materials row; a historical Session record renders only stored content and never
   fabricates an overview, tip or peer figure;
 - the peer comparison seam (#179/#180): only other employees' stored **scored**
-  Attempts at the same Question count, the viewed employee is excluded, Preview
+  Session records at the same Question count, the viewed employee is excluded, Preview
   Sessions are excluded, field averages come from stored per-field results, and a
   measure below the low-sample threshold reads **Not enough peer attempts yet** with
   no marker or delta;
-- read authorisation allows an employee their own examinee records and an admin
-  the Organization's Attempts and Preview Sessions, while a colleague's or a
+- the shared read-authorisation seam allows an employee their own examinee records and
+  an admin the Organization's Session records and Preview Runs, while a colleague's or a
   Preview Session record is refused; the record is frozen, so an active Session is
-  rejected.
+  rejected. In the browser route, an employee visiting `/sessions/[id]` is redirected to
+  the Assessment report for its Attempt (or refused for a legacy direct Session); the
+  per-Question Session report is an admin surface (#344), proved by the Assessment report
+  e2e spec.
 
 ```bash
 npm run test:peer-comparison        # pure: the org/Question aggregate and the track formatter
 npm run test:peer-comparison-seam   # DB: the repository aggregate's scope and exclusions
 npm run test:rubric-display         # pure: Scoring rule words, count/found evidence, Related course map
 ```
+
+## Employee walkthrough suites (#342–#346)
+
+```bash
+npm run test:employee-home             # pure: Employee home mapping
+npm run test:employee-assessments-list # pure: Assessments list view mapping
+npm run test:employee-assessment-report # pure: per-Attempt Assessment report computation
+npm run test:assessment-preview        # pure: admin Assessment preview gate and in-memory report
+npm run test:assessment-attempts       # DB: Assessment-level Attempt domain and read models
+```
+
+The four fast suites need no database, browser or network; `test:assessment-attempts` is a real-Postgres
+suite (described under the persistence foundation above).
+
+- **`test:employee-home`** (`src/components/employee-home/presentation.ts`, #345): the settled employee
+  navigation (Insights removed, Assessments and Course Library present), the next-work action, each
+  delivered row's state / Questions done of N / Attempts used / Final Score with its Attempt context /
+  muted display-only due date, the Start, Resume and View report hrefs (no Retake, no per-Question
+  report link), the page-head status strip and the empty state; the approved static figures carry no
+  client-facing provenance label.
+- **`test:employee-assessments-list`** (`src/lib/employee-assessments-list.ts`, #342): state labels,
+  Questions done and Attempts used wording (including Unlimited), Final Score always labelled with its
+  Attempt context and never fabricated while scoring, the actions per state (Start, Resume, View report,
+  Retake only while `canRetake`), the Attempts expansion with per-Attempt report hrefs, the muted
+  display-only due date, `?expanded=<assessmentId>` parsing, and the absence of "demo" or "Assessment
+  result" from the view text.
+- **`test:employee-assessment-report`** (`src/lib/employee-assessment-report.ts`, #344): the T-002
+  worked examples (mixed 74.4, zero 49.4, MCQ-only 66.7, weighted-only 78.2, weighted zero 40.7); the
+  `scoring`, `incomplete` and completed states; the Assessment comparison thresholds (peer average ≥3,
+  percentile ≥20, honest fallback, self excluded, strict-lower percentile); the Learner label only with
+  a weighted Question; the six-behaviour rollup and up to three Course Library course links; the 0-rule
+  wording; the context line with Final Score and source Attempt; and the report actions (no Retake).
+- **`test:assessment-preview`** (`src/lib/assessment-preview.ts`, #346): the material-valid preview gate
+  (Ready never gates an admin preview, empty Assessments block, the first blocker's reason word for
+  word); the in-memory preview report input from Preview Sessions through the same equal-question@1
+  aggregation and report computation; no cohort/peers/percentiles, no Final Score and no Attempt
+  context; no fabricated figures while scoring or incomplete; a mixed preview's score, dimensions,
+  learner label, strengths/gaps and course anchors; and the never-published Draft snapshot.
+- **`test:assessment-attempts`** (`scripts/test-assessment-attempts.ts`, #338): see the persistence
+  section for the full scenario list (lifecycle, deadline, policy across versions, Submit/auto-submit,
+  equal-question@1, Final Score, read models and Ready gate).
+
+The **Course Library** page (#340) has no separate unit suite; its ten-course catalogue source is
+covered by the employee e2e spec and the report suite's course anchors.
 
 ## Artifact uploads, storage and signed links
 
@@ -439,7 +499,7 @@ clamd):
   refused with 403; listing a Session's Artifacts returns fresh signed URLs.
 - **Composed deliverable and evidence:** an uploaded Session Artifact stays stored
   evidence but never joins the composed Submission, a Turn is all the finish rule
-  needs, no `submission_updated` Event is written, and the Attempt evidence keeps
+  needs, no `submission_updated` Event is written, and the Session-record evidence keeps
   every Session Artifact id.
 - **G3:** the Artifact projection rebuilds from the Event log with identical ids
   and content hashes, and the chain still verifies.
@@ -451,22 +511,24 @@ npm run test:engine
 ```
 
 A real-Postgres, scripted-clock suite (no provider key, network, Python or sleeping)
-that drives the engine facade and the authenticated HTTP boundary:
+that drives the engine facade and the authenticated HTTP boundary (this suite still calls
+the per-Question Session record an "Attempt"; the Assessment-level Attempt model is
+covered by `test:assessment-attempts`):
 
 - **Lifecycle:** start/read/turn/finish for Multiple Choice Selection; explicit finish;
   time-limit expiry through the injected clock (a zero-Turn Session is abandoned with no
-  Attempt, an expiry with Turns becomes an Attempt, and clicking Finish at the deadline
+  Session record, an expiry with Turns becomes a Session record, and clicking Finish at the deadline
   returns the expired outcome rather than an error); a timed-out Session does not block a
   fresh start; one active examinee Session per employee per Question (also enforced by a
-  partial unique index); Preview Sessions are persisted and never become Attempts or
+  partial unique index); Preview Sessions are persisted and never become Session records or
   appear in analytics; an unauthorised read never lazily expires someone else's Session;
   deleting a Question with recorded Sessions is refused unless forced.
 - **Event log:** per-Session monotonic `seq`, prev-hash linking and content hashes; an
   edited payload or reordered event breaks verification; finishing events carry the
-  serialised Attempt snapshot so projections replay byte-identically.
+  serialised Session-record snapshot so projections replay byte-identically.
 - **G3:** for a finished examinee Session, a finished Preview Session, an expired Session
-  with an Attempt and an abandoned zero-Turn Session, the whole projection is dropped —
-  the Session row itself, its Turns and its Attempt — and rebuilt from the verified Event
+  with a Session record and an abandoned zero-Turn Session, the whole projection is dropped —
+  the Session row itself, its Turns and its Session record — and rebuilt from the verified Event
   log to an identical state. The Event log has no foreign key to the Session projection,
   so the rebuild works from zero; a tampered log refuses to rebuild, and a rebuild never
   appends or removes an Event.
@@ -477,11 +539,11 @@ that drives the engine facade and the authenticated HTTP boundary:
   reproduces that bundle from the legacy scorer.
 - **Single prompt async judging:** the engine runs the Agent Under Test through the
   provider seam, records `model_request`/`model_response`/`usage` Events, finishes
-  into a `scoring` Attempt and dispatches the judge job in the same transaction; a
+  into a `scoring` Session record and dispatches the judge job in the same transaction; a
   dispatcher failure rolls the whole finish back. `applyJudgeOutcome` produces the
   scored result through the moved scoring math (idempotently); the Repeat Count
   aggregation sums tokens and means durations across runs; `applyJudgeFailure`
-  records a terminal failure instead of stranding the Attempt; a late success
+  records a terminal failure instead of stranding the Session record; a late success
   cannot overwrite a terminal failure.
 - **HTTP boundary:** `/api/sessions`, `/api/sessions/[id]`, `/api/sessions/[id]/turns`
   and `/api/sessions/[id]/finish` return `401` unauthenticated, bind examinee Sessions to
@@ -518,8 +580,9 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
 - **`test:assessments`** proves the T-R1-242 Assessment entity, rules and repository: the seeded four demo Assessments, the draft round-trip (ordered Questions, Function/named-Examinee membership, weights, Attempt policy, report granularity), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the MCQ-only no-weights snapshot, the publish gate, and Organization scoping.
-- **`test:assessment-delivery`** proves the #334 delivery consumption: a Session started under a published Assessment pins the version and runs with its frozen weights and Attempt policy, the Attempt stores the effective weights/policy snapshot and the Assessment link, a later draft edit never rewrites it, the Assessment policy gates new Attempts (delivery-scoped), a Question may belong to more than one Assessment, and direct Sessions/Attempts keep the pre-Assessment behaviour.
-- **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 5 Departments, 66 Employees**, exactly 3 Questions (one per Question Type, all Ready), 2 Validations and **71 scored demo Attempts** (20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5, #169), with no unscored rows; the explicit **full** profile rebuilds the same 2 Functions, 5 Departments and 66 Employees, 19 Questions (18 Ready), 16 Validations and **169 Attempts** (161 scored — including the pilot Conversation's 5 scored demo Attempts and the folded-function Single prompt counts — plus 8 unscored pre-instrument Conversation Attempts). In both it proves every Attempt is a real engine Session (finished, with a verifiable hash-chained Event log) and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the eight pre-instrument Conversation Attempts stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the scored Conversation Attempts store a protocol v5 result with Turn-anchored field evidence.
+- **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; a Question may belong to more than one Assessment; and old Sessions/records without an Assessment link stay readable.
+- **`test:assessment-attempts`** proves the #338 Assessment-level Attempt domain against real Postgres with a scripted clock: one in-progress Attempt with a deadline and pinned policy/version, idempotent Start/Resume, a second in-progress Attempt refused; the Attempt Policy counting finished Attempts across versions, an in-progress Attempt never consuming one, Retake starting the next numbered Attempt, a republish mid-Attempt keeping the pinned version without resetting used Attempts; Sessions linking `sessions.assessment_attempt_id`, carrying the remaining Attempt seconds, enforcing snapshot order and one Session per Question, and refused/expired past the deadline; explicit idempotent Submit refused while any Question is unfinished; deadline auto-submit with a zero-Turn Session abandoned and unanswered Questions counted 0; the equal-question@1 Attempt score and Final Score per aggregation (`first`/`latest`/`highest`/`average`); the list, Attempt-state, entry, result-input, home and monitoring read models (Preview Runs excluded from counts and peers); the Ready gate inside an Attempt; and Organization/employee scoping.
+- **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 5 Departments, 66 Employees**, exactly 3 Questions (one per Question Type, all Ready), 2 Validations, **71 scored Session records** (the per-Question `attempts` rows: 20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5, #169, with no unscored rows) and **66 Assessment-level Attempts** (Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20); the explicit **full** profile rebuilds the same 2 Functions, 5 Departments and 66 Employees, 19 Questions (18 Ready), 16 Validations, **169 Attempts** as the historical per-Question Session records (161 scored — including the pilot Conversation's 5 scored demo Session records and the folded-function Single prompt counts — plus 8 unscored pre-instrument Conversation Session records) and **71 Assessment-level Attempts** (Prompt foundations 46, Vendor spend audit 5, Incident response essentials 20; 22 of the Session records are fixture-backed direct Sessions outside any Attempt). In both it proves every Session record is a real engine Session (finished, with a verifiable hash-chained Event log), every Assessment-level Attempt is pinned to a published Assessment version and its Sessions, and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the eight pre-instrument Conversation Session records stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the scored Conversation Session records store a protocol v5 result with Turn-anchored field evidence.
 
 ### Seed profiles and demo data
 
@@ -531,7 +594,8 @@ every test suite pins the profile it depends on.
 |---|---|---|
 | Questions | **3**, one per Question Type: `it-json-incident-extraction` (Multiple Choice Selection), `finance-vendor-invoice-audit` (Single prompt), `operations-fix-prioritisation-evidence` (Conversation) | **19** — 3 Multiple Choice, 5 Single prompt, 11 Conversation |
 | Ready | **3 / 3** | **18 / 19** — `operations-supplier-escalation-summary` stays Not Ready pending a Reference Answer |
-| Demo Attempts | **71 scored** — 20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5 scored demo Attempts (#169); no unscored rows | **169** — 161 scored (including the pilot Conversation's 5 and the other instrumented Conversation Attempts, with the folded-function Single prompt counts) + 8 pre-instrument Conversation Attempts kept unscored (no backfill) |
+| Session records (per-Question `attempts`) | **71 scored** — 20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5 scored demo Session records (#169); no unscored rows | **169 Attempts** in the historical table — 161 scored (including the pilot Conversation's 5 and the other instrumented Conversation Session records, with the folded-function Single prompt counts) + 8 pre-instrument Conversation Session records kept unscored (no backfill); 22 are fixture-backed direct Session records outside any Attempt |
+| Assessment-level Attempts (`assessment_attempts`) | **66** — Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20 | **71** — Prompt foundations 46, Vendor spend audit 5, Incident response essentials 20 |
 | Validation certificates | **2** (the Single prompt and Conversation certificates) | **16** |
 | Assessments | **4** (three published, one draft) authored through the repository seam | **4** |
 | Functions / Departments / Employees | **2** / 5 / 66 (Business: Finance 18, Operations 8, Sales 20; IT: IT Service Desk 12, IT Infrastructure 8) | **2** / 5 / 66 |
@@ -539,9 +603,13 @@ every test suite pins the profile it depends on.
 Both profiles seed through the engine from committed fixtures with no provider key, network or
 token spend; the seeded replays and protocol v5 verdicts are recorded-shape and must be re-recorded
 against a live Provider before a live pilot. `test:persistence` proves the pilot profile first and
-then reseeds the full profile; `test:analytics` and `test:question-log` do the same; the remaining
-DB suites pin `profile: "full"` where they need Questions outside the pilot bank. The G5 acceptance
-stack seeds the pilot profile.
+then reseeds the full profile, including the seeded Assessment-level Attempts (#347) and the split
+between Attempt Sessions and legacy direct Session records; `test:analytics` and `test:question-log`
+do the same; the remaining DB suites pin `profile: "full"` where they need Questions outside the
+pilot bank. The G5 acceptance stack seeds the pilot profile. The canonical Assessment-level Attempt
+counts are `SEED_COUNTS.pilot.assessmentAttempts` (66) and `SEED_COUNTS.full.assessmentAttempts`
+(71); the generated `STATUS.md` seed table's "Attempts (scored / awaiting)" column lists the
+per-Question Session records (`attempts`), not Assessment-level Attempts.
 
 **What the pilot cut changed in the suites.** `test:question-bank` and `test:configuration` cover the
 constant Conversation template and the authored-revision-only seed path; `test:rubric-display`
@@ -550,7 +618,7 @@ covers plain-word source storage and the legacy-tag resolver; `test:materials` a
 `test:conversation-assessment` covers the every-configured-field-elicited certificate rule;
 `test:persistence`, `test:analytics` and `test:question-log` prove the pilot profile and then the
 full profile with per-profile counts; `test:session-report`, `test:scoring`, `test:transcript` and
-`test:conversation-assessment` cover the pilot Conversation's scored demo Attempts; and G5 is the
+`test:conversation-assessment` cover the pilot Conversation's scored demo Session records; and G5 is the
 retargeted Playwright journey over the pilot seed.
 
 The **boot smoke test** exercises the real production server end to end:
@@ -639,33 +707,33 @@ proves, with no provider key, network or token spend:
   plus the generated Artifacts on its Active Path, extracted and carried as protocol v5 attachments,
   composed by the same function a live Session uses — with no authored reference submission in the
   configuration document, the replay input or the surface;
-- finishing an instrumented Conversation creates a `scoring` Attempt and enqueues v4 in the same
+- finishing an instrumented Conversation creates a `scoring` Session record and enqueues v4 in the same
   transaction (a dispatch failure rolls both back), the judge result scores the three dimensions and
   stores per-field evidence with Turn anchors, judge usage is attributed to the judge Model, a
   replayed job never double-scores, a terminal failure records `failed` with no fabricated score,
   the stale sweep fails a lost job, an instrumented Preview Session enqueues the same v4 job and
-  stores a preview-flagged result on the Session without creating an Attempt (a failed Preview
-  judgement stores no score), and the scored Attempt rebuilds byte-identically from its Event log (G3);
+  stores a preview-flagged result on the Session without creating an Attempt or Session-record row (a failed Preview
+  judgement stores no score), and the scored Session record rebuilds byte-identically from its Event log (G3);
 - `JUDGE_MODEL` resolves through the catalog, is boot-validated, masked in the Platform record and
   drives v4 only, while v2 keeps the harness Model (G2 parity is untouched);
-- the offline seed itself is covered: the full profile's instrumented Conversation Attempts are scored
+- the offline seed itself is covered: the full profile's instrumented Conversation Session records are scored
   through the assembled engine from committed protocol v5 judge fixtures (mapped onto the real Turn
-  ids with verbatim quotes proven in place) while the eight pre-instrument Attempts stay unscored; the
-  pilot profile scores its Conversation Question's demo Attempts the same way (#169). The committed
+  ids with verbatim quotes proven in place) while the eight pre-instrument Session records stay unscored; the
+  pilot profile scores its Conversation Question's demo Session records the same way (#169). The committed
   replay fixture's final recorded Agent reply is the composed deliverable (#145), so Validation and
-  the demo Attempts judge the same text a live finish composes. The replay and
+  the demo Session records judge the same text a live finish composes. The replay and
   judge fixtures are recorded-shape and must be re-recorded against a live provider before a live
   pilot; the committed demo needs no key, network or token spend.
 
-`calibration:agreement` re-judges the committed fixture (or `--live` stored scored Attempts with
+`calibration:agreement` re-judges the committed fixture (or `--live` stored scored Session records with
 two passes), writes `judge-agreement.csv` and the blank `rater-worksheet.csv`, and its `--kappa
 <filled.csv>` mode computes per-field Cohen's κ with the documented keep/rewrite/drop decision. It
-is operator tooling, **not a CI gate**: the κ study runs on the first real pilot's Attempts and
+is operator tooling, **not a CI gate**: the κ study runs on the first real pilot's Session records and
 only a completed study record can advance the instrument status beyond `draft` / “Not calibrated —
 evidence attached”.
 
 `judge:verify-conversation -- [--question <key>] [--attempt <id>] [--runs 5] [--passes 1]` re-runs
-the **live** Conversation assessor over a stored scored Attempt (default: the stored instrument with
+the **live** Conversation assessor over a stored scored Session record (default: the stored instrument with
 the most fields), bypasses the response cache and reports the success rate, field coverage and how
 often the worker retried or repaired the reply. It is the measured check for an assessor-prompt or
 recovery change (ADR-0053), not a CI gate: it spends provider tokens and needs a seeded
@@ -718,7 +786,7 @@ harness and judge are injected with recorded evidence):
   complete answer key and Not Ready when the key is incomplete.
 - **Archiving:** an archived Question is Not Ready, starting it returns
   `409 NOT_READY` with the archive reason, and restoring it preserves recorded
-  Attempts, Sessions, Events and Validations.
+  Session records, Sessions, Events and Validations.
 - **Queued trigger:** the admin route returns `202` with a `queued` run, a second
   trigger while it is queued returns `409 VALIDATION_IN_FLIGHT`, the GET status
   reports the in-flight reason, and archived / Multiple-Choice / missing-material
@@ -972,8 +1040,8 @@ precedence, an unpriced Model recording zero, and a price change never rewriting
 stored history); the aggregation (totals and breakdowns by Question, Function,
 employee and UTC day, split by Agent/judge/screening/extraction, Preview
 Sessions excluded, another currency excluded and named); the engine write path
-(per-Turn and per-Attempt token/cost totals, screening token attribution, a
-provider-reported cost on a Turn, judge usage landing on the Attempt when the
+(per-Turn and per-Session-record token/cost totals, screening token attribution, a
+provider-reported cost on a Turn, judge usage landing on the Session record when the
 judge result is applied, and a G3 rebuild restoring the totals); and the read-only
 API returning the report. It runs in CI but is not a lettered gate: cost reporting
 must never block an employee, and the report itself is documented as reporting-only
@@ -1031,9 +1099,9 @@ proves Validation judges the replayed final reply plus the generated workbook's
 extracted text as the composed deliverable (#145). `test:files` proves
 an uploaded document is extracted once for the Agent and the Session report prints
 its provenance. `test:session-report` proves the composed Submission of a seeded
-Files-Out Attempt attaches exactly the Artifacts generated on its Active Path, and
+Files-Out Session record attaches exactly the Artifacts generated on its Active Path, and
 `test:persistence` proves the four file-work Questions are seeded Ready with those
-demo Attempts. The design and judging limits are in
+demo Session records. The design and judging limits are in
 [question-bank/file-work-conversations.md](./question-bank/file-work-conversations.md).
 
 ## Auth and tenancy seam
@@ -1109,35 +1177,39 @@ sleeping is used.
 npm run test:workspace
 ```
 
+This suite covers the **legacy direct Question workspace** and its Session-record policy (it still
+names the per-Question `attempts` rows "Attempts"); the Assessment-level employee surfaces are covered
+by the walkthrough suites above and the e2e specs below.
+
 Resets a `_test` database, applies migrations, seeds the demo dataset and drives the
 Employee View read model plus the authenticated Session routes in-process (real signed
 Auth.js cookie, no provider key, network, Python or sleeping):
 
 - a fresh employee's workspace lists exactly the Ready Questions for their Function,
-  with finished-Attempt count, remaining attempts under the Attempt Policy, a null
+  with finished Session-record count, remaining attempts under the legacy policy, a null
   Final Score and no in-flight Session; another Function's Question is absent;
 - a structurally Not-Ready Question and an archived Question are absent from the list
   (the take gate still reports the readiness state for a direct link), and another
   Function's Question key returns `null` from the take gate;
 - the HTTP journey: start an examinee Session, get `409 SESSION_ACTIVE` with the
   resumable `sessionId` on a second start, read that Session back (resume), submit the
-  Turn and finish into a scored Attempt; the workspace then counts the Attempt, shows
+  Turn and finish into a scored Session record; the workspace then counts the Session record, shows
   zero remaining, derives the Final Score, and refuses a further start with
   `409 ATTEMPT_LIMIT_REACHED` and a human-readable reason;
 - **resume after the Turn**: a reload that lands after the single Turn was recorded but
-  before Finish reads back an active Session holding one Turn and no Attempt; the
-  workspace still offers Resume, and finishing the stored Turn completes the Attempt
+  before Finish reads back an active Session holding one Turn and no Session record; the
+  workspace still offers Resume, and finishing the stored Turn completes the Session record
   (the runner's recovery path), so the work is never stranded until expiry;
 - **resume-only rows**: when a configuration change drops a Question out of Ready while
   a Session is live, the workspace still lists it flagged `resumeOnly` with the live
   Session (no new start), the take gate offers the Session, a fresh start stays
-  `NOT_READY`, and the Session can still finish into its awaiting-assessment Attempt;
-- with `maxAttempts=2` the employee may retry after the first Attempt, and only the
-  second Attempt exhausts the policy;
-- the employee's own read-only Attempt history contains the finished Attempt;
+  `NOT_READY`, and the Session can still finish into its awaiting-assessment Session record;
+- with legacy `maxAttempts=2` the employee may retry after the first Session record, and only the
+  second exhausts the policy;
+- the employee's own read-only Session-record history contains the finished Session record;
 - a Conversation Session is offered for resume, a reload reads its recorded Turn back,
   and an expired Conversation with Turns becomes a judged (or, without an instrument,
-  unscored) Attempt with the composed Submission and no fabricated score;
+  unscored) Session record with the composed Submission and no fabricated score;
 - an expired Session with no Turns is abandoned, consumes no attempt, keeps every
   remaining attempt and is no longer offered for resume.
 
@@ -1184,7 +1256,7 @@ Export action's stated reason, and the hostile-key header hardening.
 npm run test:e2e
 ```
 
-Six Playwright specs over the real compose stack in **fixture mode**, **seeded with the
+Thirteen Playwright specs over the real compose stack in **fixture mode**, **seeded with the
 pilot profile** — no provider key, public network or token spend, and no journey step
 references a Question outside the pilot bank (#170). The stack must be up, healthy and
 pilot-seeded first; CI does exactly this in the G5 job:
@@ -1193,15 +1265,18 @@ pilot-seeded first; CI does exactly this in the G5 job:
 - `e2e/rubric-config.spec.ts` (#288) — the read-only fixed rubrics, the guidance pencil and
   its canonical save, the zero-Deliverable Ready block and the Token Efficiency
   target/limit display;
-- `e2e/session-assessment-delivery.spec.ts` (#334) — a published Assessment delivered to a
-  Function and an employee: publishing a new frozen version that includes the new employee, the
-  employee home's real next-work action starting the Assessment-scoped Session, the Question's
-  Assessment context on the take surface, the Assessment-scoped Attempt and its Session report,
-  and the Attempt policy being enforced per Assessment;
-- `e2e/assessments.spec.ts` (T-R1-242) — the Assessments list and builder: search and status
-  tabs, one-section-at-a-time navigation, draft save, the assessment-wide Scoring split and its
-  100% validation, Examinees/Attempt policy/report granularity, and the publish freeze. It creates
-  its own Assessment through the New-assessment form, so it never depends on a seeded
+- `e2e/session-assessment-delivery.spec.ts` (#334, updated for the Assessment-level model) — a
+  published Assessment delivered to a Function and an employee: publishing a new frozen version that
+  includes the new employee, the employee home's live **Outstanding work** starting the delivered
+  Attempt, the Attempt shell and Assessment context on the take surface, **Submit assessment** on the
+  last Question landing on the per-Attempt Assessment report, the Final Score on the home/Assessments
+  list with the 1-Attempt policy exhausted, and the admin Session register finding the employee's
+  Session with its Department and Job title;
+- `e2e/assessments.spec.ts` (T-R1-242, updated #341) — the Assessments list and builder: search
+  and status tabs, one-section-at-a-time navigation, draft save, the assessment-wide Scoring split
+  and its 100% validation, the required time limit, display-only due date and Question
+  time-limit retirement, Examinees/Attempt policy/report granularity, and the publish freeze. It
+  creates its own Assessment through the New-assessment form, so it never depends on a seeded
   Assessment's mutable state;
 - `e2e/config-file-actions.spec.ts` (#319) — Export config as the page-head download (the saved
   file's contract), Import leaving the config page, and the New question Import: the malformed-file
@@ -1213,7 +1288,48 @@ pilot-seeded first; CI does exactly this in the G5 job:
   creates its own Conversation Question and uploads its own files, so it never depends on
   the pilot bank's mutable state. The #293 viewer **arithmetic** (zoom state, range→TSV,
   grid paging) is unit-tested by `test:material-workspace`; this spec covers the rendered
-  workspace and the download-only fallback.
+  workspace and the download-only fallback;
+- `e2e/course-library.spec.ts` (T-20261214-008, #340) — the ten-course Course Library list with
+  its name/level/length/behaviour rows, stable anchors, no per-course detail page, employee
+  navigation (Insights removed) and the absence of client-facing "demo" wording;
+- `e2e/employee-home.spec.ts` (#345) — the Employee home's real identity, settled navigation,
+  Course Library / Continue learning actions, unlabelled static cards, live Outstanding work
+  (state, progress, Attempts, muted display-only due date, Start/Resume, Completed Final Score
+  context and View report), the matching next-work action and the empty state;
+- `e2e/employee-assessments-list.spec.ts` (#342) — the Assessments list rows, Start/Resume/Retake/
+  View report actions, Final Score with Attempt context, the Attempts expansion (including the
+  `?expanded=<id>#assessment-<id>` View Attempts target, keyboard toggle and Escape), publishing a
+  new version without resetting used Attempts, and no per-Question scores, "demo" wording or
+  "Assessment result" naming;
+- `e2e/employee-assessment-report.spec.ts` (#344) — the per-Attempt Assessment report states
+  (incomplete with Continue assessment, completed with Score/learner-label/feedback/course
+  links, no Retake), View Attempts and Retake flow across two Attempts, the Final Score context
+  when viewing an earlier Attempt, the bare route opening the latest Attempt, the employee's
+  `/sessions/[id]` redirect to the Assessment report versus the admin Session report, and the
+  404 boundaries;
+- `e2e/employee-attempt-journey.spec.ts` (#343) — the Attempt overview and Start, the one
+  Assessment clock across Exit/Resume, Single-turn **Expected output** visible throughout,
+  refused incomplete Submit, the last-Question **Submit assessment** opening the per-Attempt
+  Assessment report, Retake as Attempt 2 and `ATTEMPT_LIMIT_REACHED` once Attempts are exhausted;
+- `e2e/admin-assessment-preview.spec.ts` (#346) — the builder-bar and list-row Preview entries,
+  the Draft and published preview walking the Questions to the Assessment report in preview mode,
+  Single-turn Expected output, the persistent word-only `Preview Run — no Attempt recorded` line,
+  no `assessment_attempts`/Attempt/monitoring/count write, Preview Runs in the Session register's
+  Preview Runs section only, and the material-valid gate agreeing across the Question log, Session
+  register, Examinee preview page, builder, Assessments list and preview page;
+- `e2e/employee-walkthrough.spec.ts` (#348) — the issued eight-step journey on a fresh pilot seed:
+  the seeded outstanding Assessment entered from the home outstanding card and the Assessments tab,
+  a deterministic Multiple-choice Attempt in the Attempt shell with Expected output throughout,
+  **Submit assessment** on the last Question landing on the per-Attempt **Assessment report** (score,
+  Attempt/Final Score context, actions, no Retake), the updated home, the muted overdue due date and
+  Final Score row, Retake as Attempt 2 and `ATTEMPT_LIMIT_REACHED` once the policy is exhausted; no
+  client-facing "demo" or "Assessment result", and no employee link to the admin per-Question Session
+  report.
+
+The Playwright config's default test timeout is 300 s with a 20 s expect timeout; the longer
+multi-role journeys set their own budget where needed (up to 600 s for the Assessment report and
+walkthrough specs), and the config keeps one worker and no retries because the journey changes
+durable state.
 
 
 
@@ -1231,7 +1347,7 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
 - **admin login** and a persisted **Preview Run** of the Conversation, confirmed and submitted
   through the top-bar **Submit conversation** dialog and still never becoming an Attempt; the
   **Dashboard** as the confirmed **Organisation overview** (T-20261211-002) — the agreed 2×2
-  grid of static demo cards, with the Employees list opening and dismissing its assigned-work
+  grid of approved static figures, with the Employees list opening and dismissing its assigned-work
   window (Escape returns focus);
 - an **admin configuration edit** in the four-tab workbench that drops the Question out of
   **Ready** — using the refreshed labels (Relevance check, task-relevant wording, no reset, no
@@ -1241,29 +1357,33 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
   Edit system prompt / Edit reference turns) switching tab and scrolling the section into view;
 - an **employee account created through the bounded invite flow** (admin creates the account,
   the invite link is redeemed out of band, then login), the **Employee home** dashboard
-  (T-20261211-001) showing the employee's real Department and Function beside the agreed static
-  demo figures, and the not-Ready Conversation unavailable by direct link while the gate is
-  stale;
+  (T-20261211-001) showing the employee's real Department and Function, its live Outstanding work
+  and unlabelled approved static cards, and the not-Ready Conversation unavailable by direct link
+  while the gate is stale;
 - the admin **Save & validate** replay of the Reference conversation through the queued
   `validation.run` job settling `passed` and restoring **Ready**;
-- a **seeded scored demo Attempt** (#169) opening its scored **Session report** — **Scoring** as
+- a **seeded scored demo Session record** (#169) opening its scored **Session report** — **Scoring** as
   the default section with no Overview, the Score hero, the three-column weighted table with its
   totals row and the per-field breakdowns; the blocked message is labelled and the Session
   details rows are Department / Question type / Score (no Question key, no image row);
-- the **employee takes the Conversation** (reached directly, as the dashboard's wired action
-  points at the next takeable work): the header reads **Conversation · <model>** with no
-  harness version, **Session started** is title-only, the working state reads Thinking… with
-  **Show N steps**, a refused prompt reads as an ordinary message plus the reply
-  **I can't help with that request.**, replies stream and a **branch by editing an earlier Turn**
-  retains the sibling and moves the active path, then **Submit conversation** finishes and
-  navigates **directly to the Session report** with no intermediate submitted screen;
-- the stored **Attempt** composed from the final Active-Path reply, and the admin's view of
-  its **Session report**. In fixture mode the committed judge verdicts replay through the real
-  judge path, so the employee's Attempt settles **scored** (91 for the recorded transaction)
-  with the recorded Turn-anchored evidence; no provider key, public network or Python is used.
-- Copied interface labels carry no terminal full stop. The seeded demo Attempt counts are pinned by
-  the non-e2e suites (`test:persistence`, `test:analytics`) rather than by the browser journey, which
-  now asserts surfaces and the live transaction instead of hard-coded totals.
+- the **employee starts the delivered Conversation as an Assessment Attempt** from the home's
+  Outstanding work: the Attempt shell names the Assessment, Question and Attempt position, the
+  header reads **Conversation · <model>** with no harness version, **Session started** is
+  title-only, the working state reads Thinking… with **Show N steps**, a refused prompt reads as
+  an ordinary message plus the reply **I can't help with that request.**, replies stream and a
+  **branch by editing an earlier Turn** retains the sibling and moves the active path, then
+  **Submit conversation** finishes the Question and offers **Submit assessment** — never a
+  per-Question Session report;
+- **Submit assessment** opens the per-Attempt **Assessment report** (Attempt 1, Final Score
+  context, no Retake, Back to home / Return to Assessments / View Attempts), and the admin later
+  opens the stored Session record's **Session report**. In fixture mode the committed judge
+  verdicts replay through the real judge path, so the Session record settles **scored** (91 for
+  the recorded transaction) with the recorded Turn-anchored evidence; no provider key, public
+  network or Python is used.
+- Copied interface labels carry no terminal full stop. The seeded Session-record and
+  Assessment-level Attempt counts are pinned by the non-e2e suites (`test:persistence`,
+  `test:analytics`) rather than by the browser journey, which now asserts surfaces and the live
+  transaction instead of hard-coded totals.
 
 **Provider fixtures.** The Standard harness and the Reference Conversation replay resolve recorded
 provider exchanges from `data/provider-fixtures/acceptance.json`, keyed by the

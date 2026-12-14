@@ -16,14 +16,16 @@ _Avoid_: company, customer, account
 An organizational unit within an Organization that Questions and Employees are grouped under and that Assessments are delivered to. The demo Organization has exactly two, **Business** (order 1) and **IT** (order 2); the retired Sales, Finance and Operations Functions folded into Business (#175). A **Question Key** that names a retired Function stays immutable — `finance-vendor-invoice-audit` and `operations-…` keys keep their names; only the organizational grouping changed. A Function contains one or more **Departments**, and an Employee belongs to a Department under exactly one Function.
 _Avoid_: team, category
 
-**Demo dashboard vocabulary** (display-only, not modelled yet):
-The two confirmed static demo screens — the Employee home (T-20261211-001) and the Admin Organisation
-overview (T-20261211-002) — print **Level** (Novice → Expert), **percentile**, **benchmark**, **company
-average** and **team** figures agreed with the issuer from their reference screens. On those screens
-"team" means a Department and the percentile/level/benchmark figures are demo data; they are not stored
-domain attributes. The level model, the peer-cohort/privacy rule, the learning/course model and the
-assignment programme still need a spec. Elsewhere use the canonical words: Department (not team),
-Final Score (not percentile).
+**Approved static dashboard vocabulary** (display-only, not modelled yet):
+The Admin Organisation overview (T-20261211-002) prints **Level** (Novice → Expert), **percentile**,
+**benchmark**, **company average** and **team** figures agreed with the issuer from its reference
+screen; the Employee home's four analytics cards (Your AI fluency, Learning progress, Score breakdown,
+Key takeaways — T-20261211-001) keep the same approved static figures. On those screens "team" means a
+Department and the figures are not stored domain attributes; client-facing surfaces do not label them
+as demo data. The Employee home's Outstanding work, status strip and next-work action are real, and the
+employee Assessment report uses its own **Learner label** and **Assessment comparison**. The level
+model, the learning/course enrolment model and the assignment programme still need a spec. Elsewhere
+use the canonical words: Department (not team), Final Score (not percentile).
 
 **Department**:
 A unit within a Function that an Employee belongs to. The demo Organization authors five: under Business **Finance**, **Operations** and **Sales** (18, 8 and 20 people); under IT **IT Service Desk** and **IT Infrastructure** (12 and 8 people). An Employee has exactly one Department, and that Department always belongs to the Employee's Function — the pair, with the authored **Job title**, is what Manage Accounts shows. Assessments are still delivered to Functions, not Departments.
@@ -56,7 +58,7 @@ _Avoid_: invitation email, signup, magic link
 ### Questions
 
 **Question**:
-An assessment item belonging to exactly one Function, identified by an immutable Question Key and presented to an examinee as a Session.
+An assessment item identified by an immutable Question Key and presented to an examinee as a Session; delivery is through Assessments (a Question is Function-free and may belong to more than one Assessment).
 _Avoid_: task, exercise, test
 
 **Pilot bank**:
@@ -68,7 +70,7 @@ The named slice of the demo catalogue a seed run creates: **pilot** (the pilot b
 _Avoid_: seed mode, environment
 
 **Demo data**:
-The committed, synthetic, engine-produced Sessions, Attempts, Validations and seeded history a run writes into an empty database with no provider key, network or token spend. The term is internal: client-facing surfaces do not label figures as demo data. The pilot profile's demo is the pilot bank and its Assessment Attempts; the full profile's demo is the whole seeded catalogue and its history. Seeded Attempts and Validations are recorded-shape fixtures and must be re-recorded against a live Provider before a live pilot.
+The committed, synthetic, engine-produced Sessions, Assessment Attempts, Session records, Validations and seeded history a run writes into an empty database with no provider key, network or token spend. The term is internal: client-facing surfaces do not label figures as demo data and no client-facing copy mentions "demo". The pilot profile's demo is the pilot bank and its Assessment Attempts; the full profile's demo is the whole seeded catalogue and its history. Seeded Attempts, Session records and Validations are recorded-shape fixtures and must be re-recorded against a live Provider before a live pilot.
 _Avoid_: sample data, fixtures (the repo reserves *fixture* for the recorded provider/judge files)
 
 **Materials**:
@@ -150,11 +152,11 @@ _Avoid_: kind, field type, scoring type
 ### Sessions and reports
 
 **Session Engine**:
-The server-side component that owns Session lifecycle: it starts, accepts Turns, expires and finishes Sessions, appends the Event log with its projections in one transaction, and queues judging. It is the only writer of Sessions/Turns/Attempts, never a route handler.
+The server-side component that owns Session lifecycle: it starts, accepts Turns, expires and finishes Sessions, appends the Event log with its projections in one transaction, and queues judging. It is the only writer of Sessions, Turns, per-Question Session records and Assessment Attempts, never a route handler.
 _Avoid_: runner, orchestrator, backend
 
 **Session**:
-One examinee's run at a Question from start to finish: the container for its Turns, Submission, Artifacts and Events. A Session is one Question's record inside an **Attempt**; it is not an Attempt itself. A Session taken as a Preview Run never becomes part of an Attempt. A Session pins the Configuration Version it started under; later configuration edits do not change what its Turns run against. A Session may be **delivered under a published Assessment**: it links the Assessment and the frozen published version, and that version's weights, time limit and Attempt policy are what the Session runs under — a direct Session (no link) uses the Question's stored settings instead (ADR-0062).
+One examinee's run at a Question from start to finish: the container for its Turns, Submission, Artifacts and Events. A Session is one Question's record inside an **Attempt**; it is not an Attempt itself. A Session taken as a Preview Run never becomes part of an Attempt. A Session pins the Configuration Version it started under; later configuration edits do not change what its Turns run against. A Session **delivered inside an Assessment Attempt** links the Assessment and the frozen published version, links its `assessment_attempt_id`, and runs under that version's weights with `time_limit_seconds` set to the remaining Attempt seconds at start; the Attempt's single clock governs the deadline (ADR-0062, ADR-0065). A legacy direct Session (no Assessment link) keeps the Question's stored historical settings and time limit.
 _Avoid_: chat, thread, conversation
 
 **Turn**:
@@ -174,7 +176,7 @@ The root-to-active-leaf chain of Turns in a Conversation Session. It is the tran
 _Avoid_: branch, thread, current conversation
 
 **Submission**:
-The deliverable confirmed at finish for a Conversation Session: the final Agent reply on the Active Path plus the Artifacts the Agent generated on that path. The examinee declares nothing — the Session Engine composes it at finish in one place shared with the judge payload and evidence — and it is fixed once the Session is terminal. It keeps the stored shape of text plus Artifact ids, so a historical Attempt keeps the Submission it stored and is never re-composed or backfilled. A Conversation Attempt exists only when the Session has at least one Turn.
+The deliverable confirmed at finish for a Conversation Session: the final Agent reply on the Active Path plus the Artifacts the Agent generated on that path. The examinee declares nothing — the Session Engine composes it at finish in one place shared with the judge payload and evidence — and it is fixed once the Session is terminal. It keeps the stored shape of text plus Artifact ids, so a historical Session record keeps the Submission it stored and is never re-composed or backfilled. A Conversation Session becomes a finished Session record only when it has at least one Turn.
 _Avoid_: declared answer, final submission, draft
 
 **Artifact**:
@@ -206,7 +208,7 @@ The per-Question admin list of terminal Sessions: **Employee Sessions** and **Pr
 _Avoid_: evidence register (the retired name), attempts list
 
 **Attempt Policy**:
-The rule that decides how many **Attempts** an employee may take of an **Assessment** and which of them determines their **Final Score**: first, latest, highest or average. The maximum is a typed non-negative whole number or **Unlimited attempts**, an explicit policy value rather than a very large number (#128); only finished Attempts count, and the policy is snapshotted on every Attempt (ADR-0017). The **Assessment** owns the policy — its published version freezes it (ADR-0059/ADR-0062) and no Question authors one. It governs the Assessment as a whole: an Attempt is a pass through the Assessment, not one Question. It counts finished Attempts per employee per Assessment across published versions — a republish does not reset them — and one in-progress Attempt may exist at a time; an in-progress Attempt never consumes an attempt.
+The rule that decides how many **Attempts** an employee may take of an **Assessment** and which of them determines their **Final Score**: first, latest, highest or average. The maximum is a typed non-negative whole number or **Unlimited attempts**, an explicit policy value rather than a very large number (#128); only finished Attempts count, and the policy is snapshotted on every Attempt (ADR-0023, ADR-0065). The **Assessment** owns the policy — its published version freezes it (ADR-0059/ADR-0062) and no Question authors one. It governs the Assessment as a whole: an Attempt is a pass through the Assessment, not one Question (ADR-0017's per-Question attempt parts are superseded by ADR-0065). It counts finished Attempts per employee per Assessment across published versions — a republish does not reset them — and one in-progress Attempt may exist at a time; an in-progress Attempt never consumes an attempt.
 _Avoid_: retry setting, scoring mode
 
 ### Execution
@@ -284,7 +286,7 @@ The per-user, sliding-window cap on state-changing API requests (starts, Turns, 
 _Avoid_: throttle, quota
 
 **Usage Record**:
-One immutable row in `usage_records` per model usage event (Agent Under Test, judge, guardrail classification or extraction), carrying the Organization, Session, Question, employee, Turn and Attempt links, token counts, duration and its Cost Snapshot. The cost/token/price fields never change (the Attempt link is filled when the Attempt is created), and the Session/Turn/Attempt projections can be rebuilt without touching it (ADR-0034).
+One immutable row in `usage_records` per model usage event (Agent Under Test, judge, guardrail classification or extraction), carrying the Organization, Session, Question, employee, Turn and per-Question Session-record links, token counts, duration and its Cost Snapshot. The cost/token/price fields never change (the Session-record link is filled when the record is created), and the Session/Turn/Session-record projections can be rebuilt without touching it (ADR-0034).
 _Avoid_: log entry, meter
 
 **Usage Activity**:
@@ -292,7 +294,7 @@ Where a usage event's tokens and cost came from: Agent Under Test, judge, guardr
 _Avoid_: category, bucket
 
 **Cost Snapshot**:
-The money cost recorded with a usage event when it happens, using the Model's price at that moment (or a provider-reported cost when the Provider returns one); later price changes never rewrite it. Totals are denormalised onto the Turn and Attempt (ADR-0034).
+The money cost recorded with a usage event when it happens, using the Model's price at that moment (or a provider-reported cost when the Provider returns one); later price changes never rewrite it. Totals are denormalised onto the Turn and per-Question Session record (ADR-0034).
 _Avoid_: spend, billing
 
 **Price Catalog**:
@@ -304,7 +306,7 @@ The examinee-facing name for the operator-configured Harness Profile, stamped in
 _Avoid_: standard config, system prompt
 
 **Judging Pipeline**:
-The developer-owned code that scores an Attempt offline: the shared generic judging engine, or a Question's custom `judge.py` when present. It does not run the Agent Under Test.
+The developer-owned code that scores a per-Question Session record offline: the shared generic judging engine, or a Question's custom `judge.py` when present. It does not run the Agent Under Test.
 _Avoid_: scorer, evaluator, pipeline
 
 ### Scoring
@@ -372,7 +374,7 @@ The proportion of repeated assessor passes that return the same verdict for a Ru
 _Avoid_: confidence score, certainty, judge agreement
 
 **Assessment**:
-The admin-owned delivery container for a group of ordered Questions: a name and description, the assessment-wide scoring weights, the **Attempt Policy**, the **time limit** for the whole Assessment, a display-only **due date**, the Functions and named Examinees it is delivered to, the report granularity, and a `draft` / `published` lifecycle. Publishing freezes an immutable version — the Questions and their order, the weights, the Attempt Policy, the time limit, the due date, the Examinee snapshot and the report granularity — and later edits never rewrite a published version; every Attempt snapshots the policy and weights it ran under (ADR-0059). Delivery consumes that freeze: a Session started under the published Assessment runs with the version's weights, time limit and policy, and the Attempt stores the link and snapshot; a **Question may belong to more than one Assessment** because the Attempt's version is the source of truth for its settings (ADR-0062). The Assessment owns the settings a Question used to author: the Deliverable / Prompting / Token Efficiency dimension weights (whole percentages totalling 100, Multiple choice weighted by its answer key), the Attempt policy and the time limit. Adding a newly-created Employee to a published Assessment is done by publishing a new version; the due date is display-only.
+The admin-owned delivery container for a group of ordered Questions: a name and description, the assessment-wide scoring weights, the **Attempt Policy**, the required **time limit** for the whole Assessment (default 1800 s, range 300–10800 s), a display-only **due date** (never enforced; overdue reads "Due 3 days ago"), the Functions and named Examinees it is delivered to, the report granularity, and a `draft` / `published` lifecycle. Publishing freezes an immutable version — the Questions and their order, the weights, the Attempt Policy, the time limit, the due date, the Examinee snapshot and the report granularity — and later edits never rewrite a published version; every Attempt snapshots the policy, weights, time limit, due date and `equal-question@1` result rule it ran under (ADR-0059, ADR-0065). Delivery consumes that freeze: a Session started inside the Attempt runs with the version's weights and the Attempt's remaining time limit, and the Attempt stores the link and snapshot; a **Question may belong to more than one Assessment** because the Attempt's version is the source of truth for its settings (ADR-0062). The Assessment owns the settings a Question used to author: the Deliverable / Prompting / Token Efficiency dimension weights (whole percentages totalling 100, Multiple choice weighted by its answer key), the Attempt policy and the time limit; Question time-limit authoring is retired and a stored historical value stays readable. One in-progress Attempt per employee; the Assessment's one clock starts at Start and never pauses. Adding a newly-created Employee to a published Assessment is done by publishing a new version; the due date is display-only.
 _Avoid_: course, exam, test, question group
 
 **Conversation Assessment**:
@@ -412,7 +414,7 @@ The catalog of Questions in the Admin View, showing each Question's status, type
 _Avoid_: question bank, question list
 
 **Admin View**:
-The admin surfaces: the **Organisation overview** dashboard, Question Log, Manage Accounts, per-Question Config View and Session register. The dashboard is the confirmed static demo screen (T-20261211-002): its 66-employee figures, Novice–Expert levels, percentiles, capability areas and assignment programme are demo data, not derived from stored Sessions. The Usage & cost report, Configuration Register and Platform Record are operator surfaces hidden from navigation at the pilot.
+The admin surfaces: the **Organisation overview** dashboard, Question Log, **Assessments** list and builder, **Assessment preview**, Manage Accounts, per-Question Config View and Session register. The Organisation overview dashboard stays the approved static screen (T-20261211-002): its 66-employee figures, Novice–Expert levels, percentiles, capability areas and assignment programme are approved static figures, not derived from stored Sessions, and client-facing surfaces do not label them as demo data. The Assessments list carries real **Started** counts (distinct employees with an Attempt or an examinee Session; Preview Runs never count) and monitoring Attempt counts; the Session register separates **Employee Sessions** from **Preview Runs** and the Question log's count column is **Sessions**. The Usage & cost report, Configuration Register and Platform Record are operator surfaces hidden from navigation at the pilot.
 _Avoid_: back office
 
 **Manage Accounts**:
@@ -420,7 +422,7 @@ The Admin View surface for Employee accounts: creating an Invite (Name, Email, *
 _Avoid_: people (retired label), employees tab, user management, HR directory
 
 **Config View**:
-The label-only Index and staged workbench for one Question: **Question, Scoring, Agent** and, on a Conversation, **Reference conversation** (a Single prompt's fourth tab reads **Reference prompt** and authors one prompt, not a case list), with the current Validation status in the fixed aside. It authors no dimension weights, Attempt policy or Function (#325): those are Assessment-owned (ADR-0059/ADR-0063), and a stored legacy value stays readable for historical records. A Question is Function-free: creation needs no Function, and the config breadcrumb is only **Question log** (T-20261214-001 removed the Function segment); the Question log still reads the Question's Function as display metadata. **Scoring** serves every Question Type: for Single prompt and Conversation it holds the rubric fields under the **Deliverable / Prompting / Token Efficiency** groups. The five locked Conversation rubrics render as labelled blocks — **Criteria** over the platform-owned wording and a separate **Question-specific guidance** block under a rule (#320); only the guidance is authored. Authored **Deliverable** fields show Title, assessment criteria, Scoring rule, Target Value and Weight (value groups separated by hairlines, labels sentence case), open their editor in place and can be reordered by dragging their visible grip. **Browse defaults** is retired from the view (ADR-0052's global 4D library is superseded by ADR-0057); the constant documented template is the default, and the Question's own stored fields are its authored revision, which the Admin edits there. **Token Efficiency** authors the **Target token usage**; the Agent tab's Limits section no longer does. Default-value helpers (guardrail thresholds, Temperature) are shown in the field's (i) tooltip, not as visible lines, and the Scoring view carries no weights/Attempt-policy note. **Archive / delete** sits directly below Export / Reports / Open examinee view in the page head; the retired Configuration plate is gone. Every reorderable row — Materials, rubric fields, Reference conversation turns, Answer options and Assessment-builder Questions — uses one grip-only pointer drag with a lifted ghost and FLIP motion on the other rows, plus a keyboard fallback (Alt / Ctrl / Cmd + Arrow, Home / End on a focused grip).
+The label-only Index and staged workbench for one Question: **Question, Scoring, Agent** and, on a Conversation, **Reference conversation** (a Single prompt's fourth tab reads **Reference prompt** and authors one prompt, not a case list), with the current Validation status in the fixed aside. It authors no dimension weights, Attempt policy, time limit or Function (#325, #341): those are Assessment-owned (ADR-0059/ADR-0063/ADR-0065), and a stored legacy value stays readable for historical records. A Question is Function-free: creation needs no Function, and the config breadcrumb is only **Question log** (T-20261214-001 removed the Function segment); the Question log still reads the Question's Function as display metadata. **Scoring** serves every Question Type: for Single prompt and Conversation it holds the rubric fields under the **Deliverable / Prompting / Token Efficiency** groups. The five locked Conversation rubrics render as labelled blocks — **Criteria** over the platform-owned wording and a separate **Question-specific guidance** block under a rule (#320); only the guidance is authored. Authored **Deliverable** fields show Title, assessment criteria, Scoring rule, Target Value and Weight (value groups separated by hairlines, labels sentence case), open their editor in place and can be reordered by dragging their visible grip. **Browse defaults** is retired from the view (ADR-0052's global 4D library is superseded by ADR-0057); the constant documented template is the default, and the Question's own stored fields are its authored revision, which the Admin edits there. **Token Efficiency** authors the **Target token usage**; the Agent tab's Limits section no longer does. Default-value helpers (guardrail thresholds, Temperature) are shown in the field's (i) tooltip, not as visible lines, and the Scoring view carries no weights/Attempt-policy note. **Archive / delete** sits directly below Export / Reports / Open examinee view in the page head; the retired Configuration plate is gone. Every reorderable row — Materials, rubric fields, Reference conversation turns, Answer options and Assessment-builder Questions — uses one grip-only pointer drag with a lifted ghost and FLIP motion on the other rows, plus a keyboard fallback (Alt / Ctrl / Cmd + Arrow, Home / End on a focused grip).
 _Avoid_: edit screen
 
 **Configuration Register**:
@@ -452,5 +454,5 @@ The employee's list of AI-fluency courses (ticket T-20261214-008): a simple list
 _Avoid_: learning library, course catalogue page
 
 **Employee View**:
-The employee experience: login; the **Employee home** dashboard (T-20261211-001) — the confirmed single-screen AI-fluency dashboard whose identity is real and whose score, percentile, standing, learning progress and outstanding work figures are the approved design until their models land; the employee's **Assessments list**; taking an Assessment as an **Attempt** through the **Examinee View** (a reload, reconnect or deployment resumes the live Session rather than duplicating it; the Session names the delivering Assessment and the Attempt context); and the employee's own **Assessment report** for each finished Attempt. There is no per-Question report designed for examinees: the employee's report is the **Assessment report** (a one-Question Assessment's report is the closest analogue), and the admin **Session report** is not an employee surface. The employee's own Job title and Function are shown beside their Organization. A live Session whose Question has dropped out of **Ready** stays resumable through the Assessment journey or its direct route. An instrumented Conversation Session appears with its score behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument reads **No score**, never with a fabricated score. A delivered Assessment's **Assessment report** (ticket T-20261214-002, the confirmed Dashboard design) carries the Assessment's real name and Question composition and the employee's real identity; the Assessment-level aggregation, peer-cohort/percentile, learner-label, coaching-rollup and course-catalogue rules are being specified in [the Assessment attempt spec](docs/specs/employee-assessment-attempt-and-result.md) and are not modelled yet. Client-facing surfaces do not label their figures as demo data.
+The employee experience: login; the **Employee home** dashboard (T-20261211-001) — the confirmed single-screen AI-fluency dashboard whose identity, navigation, status strip, **Outstanding work** rows and next-work action are real, while its four analytics cards (Your AI fluency, Learning progress, Score breakdown, Key takeaways) keep the approved static figures unlabelled; the employee's **Assessments list** with expandable **Attempts**; the **Attempt journey** through the **Examinee View** (one live Session at a time in snapshot order, the Attempt shell bar owning the one Assessment clock; a reload, reconnect or deployment resumes the live Session rather than duplicating it; the Session names the delivering Assessment and the Attempt context); the employee's own **Assessment report** for each finished Attempt; and the **Course Library** list. There is no per-Question report designed for examinees: the employee's report is the **Assessment report** (a one-Question Assessment's report is the closest analogue), and the admin **Session report** is not an employee surface — an employee visiting its route is redirected to the Assessment report for the Attempt. The employee's own Job title and Function are shown beside their Organization. A live Session whose Question has dropped out of **Ready** stays resumable through the Assessment journey or its direct route; a Question the journey has not started shows the unavailable plate while the Attempt stays resumable and the deadline runs. An instrumented Conversation Session appears with its score behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument reads **No score**, never with a fabricated score. The **Assessment report** (T-20261214-002) carries the Assessment's real name and Question composition, the employee's real identity, that Attempt's result, the **Learner label**, strengths/gaps, recommended courses, the **Assessment comparison** and the **Final Score** with its Attempt context, all derived on read from stored Attempts and Sessions ([the Assessment attempt spec](docs/specs/employee-assessment-attempt-and-result.md), ADR-0065). Client-facing copy uses **Assessment report** (never "Assessment result") and contains no "demo" wording.
 _Avoid_: candidate view

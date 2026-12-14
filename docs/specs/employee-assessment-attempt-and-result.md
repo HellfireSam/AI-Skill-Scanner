@@ -1,14 +1,13 @@
 # Employee Assessment attempt, completion and report
 
-**Status: accepted · 14 December 2026** (drafted and revised through the issuer's four grilling
-rounds; accepted when the issuer confirmed the settled decisions). Implementation slices may now be
-raised from it. The design of the employee surfaces stays in T-20261214-006 / T-007 / T-008; the
-durable decision moves to an ADR once implemented. Related UIUX
+**Status: accepted / implemented · 14 December 2026** (drafted and revised through the issuer's
+four grilling rounds; accepted when the issuer confirmed the settled decisions; implemented in
+#337–#347). The durable decision is [ADR-0065](../adr/0065-assessment-level-attempt-model.md). The
+design of the employee surfaces stays in T-20261214-006 / T-007 / T-008. Related UIUX
 tickets **T-20261214-006** (employee walkthrough), **T-20261214-007** (admin preview) and
 **T-20261214-008** (Course Library). Look and copy stay in the tickets; this page covers storage,
 lifecycle, validation and aggregation. It supersedes the per-Question attempt parts of
-[Assessment-owned scoring weights and attempt policy](assessment-owned-scoring-and-attempt-policy.md)
-once accepted.
+[Assessment-owned scoring weights and attempt policy](assessment-owned-scoring-and-attempt-policy.md).
 
 ## Decisions the issuer has settled
 
@@ -392,11 +391,11 @@ viewer (issuer item 5); Insights (removed from the nav in v1); Course Library pe
 calibrated Conversation scoring; personalised coaching; an admin Assessment report (only the
 preview report is in scope, T-007).
 
-**Documentation still to sweep with the implementation:** `DESIGN.md` (the Expected-output rule,
-per-Attempt report copy, Session-report scope), `docs/architecture-session-engine.md`,
-`docs/testing.md`, `docs/pipeline-contract.md`, the ADRs (a superseding ADR for the
-Assessment-level Attempt model is offered), code comments, and the generated seed/STATUS evidence
-when the model lands.
+**Documentation swept with the implementation (#349):** the Assessment-level Attempt model is
+recorded in [ADR-0065](../adr/0065-assessment-level-attempt-model.md); `DESIGN.md` (the
+Expected-output rule, per-Attempt report copy, Session-report scope), `docs/architecture-session-engine.md`,
+`docs/testing.md`, `docs/pipeline-contract.md`, the generated ADR index/`STATUS.md` and the seed
+evidence now describe the shipped model.
 
 ## Route, read-model and API contract (#338)
 

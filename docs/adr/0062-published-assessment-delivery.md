@@ -4,7 +4,9 @@
 [docs/specs/assessment-owned-scoring-and-attempt-policy.md](../specs/assessment-owned-scoring-and-attempt-policy.md)
 (accepted). Consumes the publish freeze from [ADR-0059](0059-assessment-container-owned-scoring.md)
 and amends the per-Question Attempt Policy / Final Score model of
-[ADR-0017](0017-attempt-policy.md) for delivered Sessions.
+[ADR-0017](0017-attempt-policy.md) for delivered Sessions. Amended by
+[ADR-0065](0065-assessment-level-attempt-model.md) (delivered work runs inside Assessment-level
+Attempts with one Assessment clock and a per-Attempt Assessment report).
 
 ## Context
 
