@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDownIcon, ArrowLeftIcon } from "@/components/icons";
 import { Menu } from "@/components/Menu";
+import { useCursorTooltip } from "@/components/useCursorTooltip";
 import { formatUtcTimestamp } from "@/lib/format";
 import { chatSubline, sessionTokenMeasure } from "@/lib/chat-view-model";
 import { statusMarkerClass } from "@/lib/vocabulary";
@@ -23,6 +24,8 @@ function formatClock(seconds: number): string {
  * used/limit and the centre is the percentage used. Hovering or keyboard-focusing
  * the ring opens a tooltip with the exact used, limit and remaining figures and
  * the one-line explanation; the ring's accessible name carries the same numbers.
+ * The tooltip follows the pointer (#140 follow-up, `useCursorTooltip`) and, for
+ * keyboard focus with no pointer, opens just under the ring.
  * Warning (≥80%) and exhausted keep the shared state colour plus a visible state
  * word with the standard square marker, and the header's polite live region
  * announces a threshold crossing. With no recorded limit the ring degrades to a
@@ -31,6 +34,7 @@ function formatClock(seconds: number): string {
 function SessionTokenRing({ usage }: { usage: SessionTokenUsage }) {
   const measure = sessionTokenMeasure(usage);
   const tooltipId = useId();
+  const { tooltipRef, triggerProps } = useCursorTooltip();
   const stateTone = measure.tone === "exhausted" ? "danger" : "pending";
   const ringClass =
     measure.tone === "ok" ? "session-token-ring" : `session-token-ring session-token-${measure.tone}`;
@@ -47,6 +51,7 @@ function SessionTokenRing({ usage }: { usage: SessionTokenUsage }) {
             tabIndex={0}
             aria-label={measure.label}
             aria-describedby={tooltipId}
+            {...triggerProps}
           >
             <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false">
               <circle className="session-token-track" cx="20" cy="20" r="16" />
@@ -62,7 +67,7 @@ function SessionTokenRing({ usage }: { usage: SessionTokenUsage }) {
             </svg>
             <span className={centerClass}>{measure.center}</span>
           </div>
-          <div className="token-tooltip" id={tooltipId} role="tooltip">
+          <div className="token-tooltip" id={tooltipId} role="tooltip" ref={tooltipRef}>
             <dl className="kv token-tooltip-kv">
               {measure.rows.map((row) => (
                 <div className="kv-row" key={row.key}>
