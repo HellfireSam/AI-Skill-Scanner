@@ -1,4 +1,4 @@
-@font-face{font-family:'__nextjs-Geist';font-style:normal;font-weight:400 600;font-display:swap;src:url(/__nextjs_font/geist-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}@font-face{font-family:'__nextjs-Geist Mono';font-style:normal;font-weight:400 600;font-display:swap;src:url(/__nextjs_font/geist-mono-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}@font-face{font-family:'__nextjs-Geist';font-style:normal;font-weight:400 600;font-display:swap;src:url(/__nextjs_font/geist-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:'__nextjs-Geist Mono';font-style:normal;font-weight:400 600;font-display:swap;src:url(/__nextjs_font/geist-mono-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
 /*!*****************************************************************************************************************************************************************************************************************************************************************!*\
   !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[10].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[10].use[3]!./src/app/globals.css ***!
   \*****************************************************************************************************************************************************************************************************************************************************************/
@@ -1784,9 +1784,6 @@ table.data td,
     -webkit-user-select: none;
        -moz-user-select: none;
             user-select: none;
-  }
-.split-pane-handle {
-    display: none;
   }
 @media (min-width: 1280px) {
     .split-pane {
@@ -3898,23 +3895,6 @@ details[open] > .disclosure::after {
     pointer-events: none;
   }
 /* The viewer is closed: the chat says where the workspace went and reopens it. */
-.viewer-closed-note {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin: 12px 20px 0;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    background: var(--grey-50);
-    font-size: 11.5px;
-    line-height: 1.5;
-    color: var(--muted);
-  }
-.viewer-closed-note strong {
-    color: var(--ink);
-  }
 .viewer-closed-note .btn {
     height: 26px;
     padding: 0 9px;
@@ -4271,10 +4251,6 @@ body.is-tab-dragging {
     font-size: 12.5px;
     font-family: var(--sans);
   }
-.dv-grid:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: -2px;
-  }
 .dv-grid th,
   .dv-grid td {
     padding: 5px 9px;
@@ -4312,8 +4288,7 @@ body.is-tab-dragging {
     font-size: 11px;
     text-align: center;
   }
-/* Only the sheet's own first row is a header: page 2 starts at row 201 (#293). */
-.dv-grid tbody tr[data-row="0"] td {
+.dv-grid tbody tr:first-child td {
     background: var(--grey-50);
     font-weight: 700;
   }
@@ -4321,104 +4296,10 @@ body.is-tab-dragging {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
-/* The selected range, and the anchor cell the drag started on (#293). */
-.dv-grid tbody tr td[aria-selected="true"],
-  .dv-grid tbody th[aria-selected="true"],
-  .dv-grid thead th[aria-selected="true"] {
-    background: var(--orange-wash);
-  }
-.dv-grid tbody tr td[data-anchor="true"] {
-    box-shadow: inset 0 0 0 2px var(--orange);
-  }
 .dv-status {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px 10px;
     padding: 6px 12px;
     border-top: 1px solid var(--line);
     background: var(--grey-50);
-    font-size: 11px;
-    color: var(--faint);
-  }
-.dv-status-text {
-    font-variant-numeric: tabular-nums;
-  }
-.dv-selection {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-.dv-selection-ref {
-    padding: 1px 5px;
-    border: 1px solid var(--orange);
-    background: var(--orange-wash);
-    color: var(--ink);
-    font-family: var(--mono);
-    font-size: 10.5px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-.dv-copy {
-    height: 22px;
-    padding: 0 8px;
-    border: 1px solid var(--line-strong);
-    background: var(--white);
-    font-family: var(--sans);
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--ink);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-.dv-copy:hover {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--white);
-  }
-.dv-copy:focus-visible,
-  .dv-page-btn:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 1px;
-  }
-.dv-hint,
-  .dv-note {
-    color: var(--muted);
-  }
-.dv-pager {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    margin-left: auto;
-  }
-.dv-page-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    border: 1px solid var(--line-strong);
-    background: var(--white);
-    font-family: var(--sans);
-    font-size: 12px;
-    line-height: 1;
-    color: var(--ink);
-    cursor: pointer;
-  }
-.dv-page-btn:hover:not([disabled]) {
-    background: var(--grey-100);
-  }
-.dv-page-btn[disabled] {
-    border-color: var(--line);
-    color: var(--faint);
-    cursor: default;
-  }
-.dv-page-no {
-    padding: 0 4px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 .xl-sheetbar {
     display: flex;
@@ -4479,84 +4360,17 @@ body.is-tab-dragging {
 .viewer-bar .vb-meta {
     color: var(--faint);
   }
-/* Image zoom (#293): flat controls on the bar, at the far end. */
-.img-zoom {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: auto;
-  }
-.img-zoom-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 1px solid var(--line-strong);
-    background: var(--white);
-    font-family: var(--sans);
-    font-size: 15px;
-    line-height: 1;
-    color: var(--ink);
-    cursor: pointer;
-  }
-.img-zoom-btn:hover:not([disabled]) {
-    background: var(--grey-100);
-  }
-.img-zoom-btn[disabled] {
-    border-color: var(--line);
-    color: var(--faint);
-    cursor: default;
-  }
-.img-zoom-readout {
-    min-width: 44px;
-    text-align: center;
-    font-size: 11.5px;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink);
-  }
-.img-fit {
-    height: 24px;
-    padding: 0 8px;
-    border: 1px solid var(--line-strong);
-    background: var(--white);
-    font-family: var(--sans);
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--ink);
-    cursor: pointer;
-  }
-.img-fit:hover {
-    background: var(--grey-100);
-  }
-.img-fit[aria-pressed="true"] {
-    border-color: var(--orange);
-    box-shadow: inset 0 -2px 0 var(--orange);
-  }
-.img-zoom-btn:focus-visible,
-  .img-fit:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 1px;
-  }
 .img-canvas {
     display: flex;
     align-items: center;
     justify-content: center;
-    /* `safe` centring keeps a zoomed image's top-left corner scrollable; the
-       plain declarations above are the fallback for browsers without it. */
-    align-items: safe center;
-    justify-content: safe center;
     min-height: min(52vh, 430px);
-    max-height: min(66vh, 600px);
     padding: 22px;
     overflow: auto;
     background: var(--grey-100);
   }
 .img-art {
     display: block;
-    flex: none;
-    margin: auto;
     max-width: 100%;
     height: auto;
     border: 1px solid var(--line);
@@ -6169,6 +5983,9 @@ body.is-tab-dragging {
 .left-0 {
   left: 0px;
 }
+.m-0 {
+  margin: 0px;
+}
 .mx-0 {
   margin-left: 0px;
   margin-right: 0px;
@@ -6294,11 +6111,11 @@ body.is-tab-dragging {
 .h-\[2px\] {
   height: 2px;
 }
-.h-\[3px\] {
-  height: 3px;
-}
 .h-\[6px\] {
   height: 6px;
+}
+.h-auto {
+  height: auto;
 }
 .h-full {
   height: 100%;
@@ -6315,14 +6132,11 @@ body.is-tab-dragging {
 .max-h-\[240px\] {
   max-height: 240px;
 }
-.max-h-\[320px\] {
-  max-height: 320px;
-}
 .max-h-\[420px\] {
   max-height: 420px;
 }
-.max-h-\[620px\] {
-  max-height: 620px;
+.min-h-0 {
+  min-height: 0px;
 }
 .min-h-\[100px\] {
   min-height: 100px;
@@ -6596,6 +6410,9 @@ body.is-tab-dragging {
 .flex-row {
   flex-direction: row;
 }
+.flex-col {
+  flex-direction: column;
+}
 .flex-wrap {
   flex-wrap: wrap;
 }
@@ -6604,9 +6421,6 @@ body.is-tab-dragging {
 }
 .items-end {
   align-items: flex-end;
-}
-.\!items-center {
-  align-items: center !important;
 }
 .items-center {
   align-items: center;
@@ -6757,9 +6571,6 @@ body.is-tab-dragging {
   --tw-divide-opacity: 1;
   border-color: rgb(223 227 230 / var(--tw-divide-opacity, 1));
 }
-.overflow-auto {
-  overflow: auto;
-}
 .overflow-hidden {
   overflow: hidden;
 }
@@ -6895,16 +6706,9 @@ body.is-tab-dragging {
   --tw-bg-opacity: 1;
   background-color: rgb(254 226 226 / var(--tw-bg-opacity, 1));
 }
-.bg-sunk {
-  --tw-bg-opacity: 1;
-  background-color: rgb(245 247 248 / var(--tw-bg-opacity, 1));
-}
 .bg-track {
   --tw-bg-opacity: 1;
   background-color: rgb(242 242 242 / var(--tw-bg-opacity, 1));
-}
-.bg-transparent {
-  background-color: transparent;
 }
 .bg-white {
   --tw-bg-opacity: 1;
@@ -6997,14 +6801,20 @@ body.is-tab-dragging {
 .pb-16 {
   padding-bottom: 4rem;
 }
-.pb-2 {
-  padding-bottom: 0.5rem;
+.pb-3 {
+  padding-bottom: 0.75rem;
 }
 .pb-3\.5 {
   padding-bottom: 0.875rem;
 }
 .pb-4 {
   padding-bottom: 1rem;
+}
+.pb-5 {
+  padding-bottom: 1.25rem;
+}
+.pb-\[18px\] {
+  padding-bottom: 18px;
 }
 .pl-3 {
   padding-left: 0.75rem;
@@ -7078,6 +6888,9 @@ body.is-tab-dragging {
 .text-\[14px\] {
   font-size: 14px;
 }
+.text-\[15px\] {
+  font-size: 15px;
+}
 .text-\[18px\] {
   font-size: 18px;
 }
@@ -7092,9 +6905,6 @@ body.is-tab-dragging {
 }
 .text-\[24px\] {
   font-size: 24px;
-}
-.text-\[28px\] {
-  font-size: 28px;
 }
 .text-\[44px\] {
   font-size: 44px;
@@ -7143,6 +6953,9 @@ body.is-tab-dragging {
 .tabular-nums {
   --tw-numeric-spacing: tabular-nums;
   font-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction);
+}
+.leading-\[1\.3\] {
+  line-height: 1.3;
 }
 .leading-none {
   line-height: 1;
@@ -7479,59 +7292,76 @@ body.is-tab-dragging {
 /* ------------------------------------------------- session report (#178) */
 
 /* --------------------------------- session report field evidence (#180) */
+
 .first\:border-t-0:first-child {
   border-top-width: 0px;
 }
+
 .first\:pt-0:first-child {
   padding-top: 0px;
 }
+
 .last\:border-b-0:last-child {
   border-bottom-width: 0px;
 }
+
 .last\:pb-0:last-child {
   padding-bottom: 0px;
 }
+
 .focus-within\:outline:focus-within {
   outline-style: solid;
 }
+
 .focus-within\:outline-2:focus-within {
   outline-width: 2px;
 }
+
 .focus-within\:outline-offset-1:focus-within {
   outline-offset: 1px;
 }
+
 .focus-within\:outline-ink:focus-within {
   outline-color: #000000;
 }
+
 .hover\:border-rule:hover {
   --tw-border-opacity: 1;
   border-color: rgb(223 227 230 / var(--tw-border-opacity, 1));
 }
+
 .hover\:border-rule-strong:hover {
   --tw-border-opacity: 1;
   border-color: rgb(203 209 214 / var(--tw-border-opacity, 1));
 }
+
 .hover\:bg-paper:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
 }
+
 .hover\:text-ink:hover {
   --tw-text-opacity: 1;
   color: rgb(0 0 0 / var(--tw-text-opacity, 1));
 }
+
 .hover\:text-signal:hover {
   --tw-text-opacity: 1;
   color: rgb(220 38 38 / var(--tw-text-opacity, 1));
 }
+
 .hover\:underline:hover {
   text-decoration-line: underline;
 }
+
 .hover\:decoration-measure:hover {
   text-decoration-color: #fd5108;
 }
+
 .hover\:underline-offset-\[3px\]:hover {
   text-underline-offset: 3px;
 }
+
 @media (min-width: 640px) {
 
   .sm\:col-span-1 {
@@ -7609,16 +7439,22 @@ body.is-tab-dragging {
     padding-bottom: 6rem;
   }
 }
+
 @media (min-width: 768px) {
 
   .md\:block {
     display: block;
   }
 
+  .md\:table-cell {
+    display: table-cell;
+  }
+
   .md\:hidden {
     display: none;
   }
 }
+
 @media (min-width: 1024px) {
 
   .lg\:table-cell {
@@ -7637,6 +7473,7 @@ body.is-tab-dragging {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
 @media (min-width: 1280px) {
 
   .xl\:col-span-4 {
