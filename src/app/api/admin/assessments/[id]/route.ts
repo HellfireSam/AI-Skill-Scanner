@@ -40,6 +40,18 @@ function parseDraftUpdate(body: Record<string, unknown>): AssessmentDraftUpdate 
     if (!isRecord(body.reportGranularity)) return { error: "The report granularity is malformed." };
     update.reportGranularity = body.reportGranularity as Partial<AssessmentReportGranularity>;
   }
+  if (body.timeLimitSeconds !== undefined) {
+    if (typeof body.timeLimitSeconds !== "number" || !Number.isFinite(body.timeLimitSeconds)) {
+      return { error: "The time limit must be a whole number of seconds." };
+    }
+    update.timeLimitSeconds = body.timeLimitSeconds;
+  }
+  if (body.dueDate !== undefined) {
+    if (body.dueDate !== null && typeof body.dueDate !== "string") {
+      return { error: "The due date must be a date in YYYY-MM-DD form, or empty." };
+    }
+    update.dueDate = body.dueDate;
+  }
   if (body.questionIds !== undefined) {
     if (!isIdArray(body.questionIds)) return { error: "The Question list is malformed." };
     update.questionIds = body.questionIds;

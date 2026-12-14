@@ -180,6 +180,7 @@ export function AssessmentBuilder({
     questions: selectedQuestions.map((question) => ({ title: question.title, ready: question.ready })),
     weights: draft.weights,
     hasWeightedQuestions: weightedQuestions.length > 0,
+    timeLimitSeconds: assessment.timeLimitSeconds,
   });
 
   // A section can disappear (Scoring with only Multiple choice Questions): move to

@@ -1320,6 +1320,53 @@ export interface FunctionSummary {
 
 export type AssessmentStatus = "draft" | "published";
 
+/**
+ * The Assessment-level time limit (settled 14 Dec 2026): one clock for the whole
+ * Attempt, required on authoring and frozen in every published version. The
+ * default is 30 minutes; the accepted range is 5 minutes–3 hours.
+ */
+export const DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS = 1800;
+export const MIN_ASSESSMENT_TIME_LIMIT_SECONDS = 300;
+export const MAX_ASSESSMENT_TIME_LIMIT_SECONDS = 10800;
+
+/**
+ * The result rule a published snapshot freezes (spec §4): every Question counts
+ * equally (1/N), MCQ takes its answer-key share and weighted Questions use their
+ * published weights with equal-weight mean dimension rows.
+ */
+export const ASSESSMENT_RESULT_RULE = "equal-question@1" as const;
+export type AssessmentResultRule = typeof ASSESSMENT_RESULT_RULE;
+
+/** The stored Assessment-level Attempt states (spec §1). */
+export type AssessmentAttemptStatus = "in_progress" | "submitted";
+
+/** Why a finished Attempt ended: explicit Submit or the Assessment deadline. */
+export type AssessmentAttemptSubmissionReason = "employee" | "time_limit";
+
+/**
+ * One stored Assessment-level Attempt (spec §1): the anchor for the Attempt
+ * Policy count, the single time limit and Submit. Its Questions are Sessions
+ * linked through `sessions.assessment_attempt_id`; the per-Question `attempts`
+ * rows stay Session records and are not Attempts.
+ */
+export interface AssessmentAttemptRecord {
+  id: number;
+  organizationId: number;
+  assessmentId: number;
+  assessmentVersionId: number;
+  employeeId: number;
+  /** One-based attempt number per employee per Assessment (counts across versions). */
+  attemptNumber: number;
+  status: AssessmentAttemptStatus;
+  startedAt: string;
+  deadlineAt: string;
+  submittedAt: string | null;
+  submissionReason: AssessmentAttemptSubmissionReason | null;
+  /** The Attempt Policy snapshot pinned when the Attempt started. */
+  attemptPolicy: AttemptPolicy;
+  createdAt: string;
+}
+
 /** Report areas the Assessment sets a granularity level for. */
 export const ASSESSMENT_REPORT_AREAS = ["score", "assessor", "tips", "courses", "peer_performance"] as const;
 export type AssessmentReportArea = (typeof ASSESSMENT_REPORT_AREAS)[number];
@@ -1357,6 +1404,10 @@ export interface AssessmentRecord {
   /** The assessment-wide scoring weights, in the `DimensionWeights` envelope. */
   weights: DimensionWeights;
   attemptPolicy: AttemptPolicy;
+  /** The required Assessment-level time limit in seconds (default 1800, 300–10800). */
+  timeLimitSeconds: number;
+  /** The display-only due date (`YYYY-MM-DD`), or null when none is set. */
+  dueDate: string | null;
   reportGranularity: AssessmentReportGranularity;
   questions: AssessmentQuestionSummary[];
   functionIds: number[];
@@ -1394,6 +1445,12 @@ export interface AssessmentVersionSnapshot {
   /** Null when the Assessment has no weighted Question (Multiple choice only). */
   weights: DimensionWeights | null;
   attemptPolicy: AttemptPolicy;
+  /** The frozen Assessment-level time limit in seconds; old snapshots resolve 1800. */
+  timeLimitSeconds: number;
+  /** The frozen display-only due date (`YYYY-MM-DD`), or null. */
+  dueDate: string | null;
+  /** The frozen result rule; old snapshots resolve `equal-question@1`. */
+  resultRule: AssessmentResultRule;
   reportGranularity: AssessmentReportGranularity;
   questions: AssessmentQuestionSummary[];
   functions: { id: number; slug: string; name: string }[];

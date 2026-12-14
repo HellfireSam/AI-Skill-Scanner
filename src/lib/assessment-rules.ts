@@ -10,12 +10,18 @@
 
 import {
   ASSESSMENT_REPORT_AREAS,
+  ASSESSMENT_RESULT_RULE,
   clampMaxAttempts,
-  isWeightedQuestionType,
+  DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS,
   DEFAULT_ATTEMPT_POLICY,
+  isWeightedQuestionType,
+  MAX_ASSESSMENT_TIME_LIMIT_SECONDS,
+  MIN_ASSESSMENT_TIME_LIMIT_SECONDS,
   normaliseAttemptAggregation,
   type AssessmentReportArea,
   type AssessmentReportGranularity,
+  type AssessmentResultRule,
+  type AssessmentVersionSnapshot,
   type AttemptPolicy,
   type DimensionWeights,
   type QuestionType,
@@ -210,6 +216,100 @@ export function normaliseReportGranularity(raw: unknown): AssessmentReportGranul
 }
 
 // ---------------------------------------------------------------------------
+// Assessment time limit, due date and the frozen snapshot defaults
+// ---------------------------------------------------------------------------
+
+/** True when the value is a whole number of seconds inside the accepted 5–180 minute range. */
+export function isValidAssessmentTimeLimit(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= MIN_ASSESSMENT_TIME_LIMIT_SECONDS &&
+    value <= MAX_ASSESSMENT_TIME_LIMIT_SECONDS
+  );
+}
+
+/**
+ * Validate the required Assessment time limit: present, a whole number of seconds
+ * between 5 minutes (300 s) and 3 hours (10800 s). There is no "No limit" option.
+ */
+export function validateAssessmentTimeLimit(value: unknown): { ok: boolean; error?: string } {
+  if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value)) {
+    return {
+      ok: false,
+      error: "The Assessment needs a time limit in whole seconds between 5 minutes and 3 hours.",
+    };
+  }
+  if (!isValidAssessmentTimeLimit(value)) {
+    return {
+      ok: false,
+      error: `The Assessment time limit must be between 5 and 180 minutes (${MIN_ASSESSMENT_TIME_LIMIT_SECONDS}–${MAX_ASSESSMENT_TIME_LIMIT_SECONDS} seconds).`,
+    };
+  }
+  return { ok: true };
+}
+
+/** Coerce an untrusted value to the accepted range, falling back to the 30-minute default. */
+export function normaliseAssessmentTimeLimit(raw: unknown): number {
+  const numeric = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(numeric)) return DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS;
+  return Math.min(MAX_ASSESSMENT_TIME_LIMIT_SECONDS, Math.max(MIN_ASSESSMENT_TIME_LIMIT_SECONDS, Math.round(numeric)));
+}
+
+function isRealCalendarDate(value: string): boolean {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+/**
+ * Coerce a stored/snapshot due date to `YYYY-MM-DD` or null. The due date is
+ * display-only; an unparseable value resolves to no due date rather than guessing.
+ */
+export function normaliseAssessmentDueDate(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const value = raw.trim();
+  if (value === "") return null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && isRealCalendarDate(value) ? value : null;
+}
+
+/** Validate an authored due date: empty/null or a real `YYYY-MM-DD` calendar date. */
+export function validateAssessmentDueDate(
+  value: unknown,
+): { ok: true; value: string | null } | { ok: false; error: string } {
+  if (value === null || value === undefined) return { ok: true, value: null };
+  if (typeof value !== "string") {
+    return { ok: false, error: "The due date must be a date in YYYY-MM-DD form, or empty." };
+  }
+  const trimmed = value.trim();
+  if (trimmed === "") return { ok: true, value: null };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed) || !isRealCalendarDate(trimmed)) {
+    return { ok: false, error: "The due date must be a real date in YYYY-MM-DD form." };
+  }
+  return { ok: true, value: trimmed };
+}
+
+/**
+ * Resolve a stored published snapshot to the current shape. Snapshots published
+ * before the Assessment-level time limit and due date carry neither field: they
+ * resolve the 30-minute default, no due date and `equal-question@1`, and nothing
+ * historical is rewritten.
+ */
+export function normaliseAssessmentVersionSnapshot(raw: unknown): AssessmentVersionSnapshot {
+  const snapshot = (raw && typeof raw === "object" ? raw : {}) as Partial<AssessmentVersionSnapshot>;
+  const timeLimitSeconds = isValidAssessmentTimeLimit(snapshot.timeLimitSeconds)
+    ? snapshot.timeLimitSeconds
+    : DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS;
+  const resultRule: AssessmentResultRule = ASSESSMENT_RESULT_RULE;
+  return {
+    ...(snapshot as AssessmentVersionSnapshot),
+    timeLimitSeconds,
+    dueDate: normaliseAssessmentDueDate(snapshot.dueDate),
+    resultRule,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Publish readiness
 // ---------------------------------------------------------------------------
 
@@ -219,6 +319,8 @@ export interface AssessmentPublishInput {
   weights: DimensionWeights;
   /** True when at least one weighted Question is present. */
   hasWeightedQuestions: boolean;
+  /** The required Assessment-level time limit in seconds (300–10800). */
+  timeLimitSeconds: number;
 }
 
 /**
@@ -237,5 +339,7 @@ export function assessmentPublishBlocker(input: AssessmentPublishInput): string 
     const validation = validateAssessmentWeights(input.weights);
     if (!validation.ok) return validation.error ?? "The scoring weights are invalid.";
   }
+  const timeLimit = validateAssessmentTimeLimit(input.timeLimitSeconds);
+  if (!timeLimit.ok) return timeLimit.error ?? "The Assessment time limit is invalid.";
   return null;
 }

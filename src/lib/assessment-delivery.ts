@@ -20,6 +20,7 @@ import {
   getAssessmentVersion,
   getLatestAssessmentVersion,
 } from "./assessment-repository";
+import { normaliseAssessmentVersionSnapshot } from "./assessment-rules";
 import { canStartAttempt, resolveFinalScore, type FinalScore } from "./attempt-policy";
 import { getDb } from "./db/client";
 import { assessments, assessmentVersions } from "./db/schema";
@@ -37,7 +38,6 @@ import type {
   AssessmentRecord,
   AssessmentReportGranularity,
   AssessmentVersionRecord,
-  AssessmentVersionSnapshot,
   AttemptAggregation,
   AttemptPolicy,
   DimensionWeights,
@@ -203,11 +203,9 @@ export async function assessmentContextsForQuestions(
   for (const row of rows) {
     if (seen.has(row.assessmentId)) continue; // only the newest published version
     seen.add(row.assessmentId);
-    const snapshot = JSON.parse(row.snapshotJson) as {
-      questions?: { questionId: number }[];
-      functions?: { name: string }[];
-      examinees?: { functionName: string }[];
-    };
+    // Old snapshots without the Assessment-level time limit/due date/result rule
+    // resolve their defaults; the stored JSON is never rewritten.
+    const snapshot = normaliseAssessmentVersionSnapshot(JSON.parse(row.snapshotJson));
     const functionNames = [
       ...new Set([
         ...(snapshot.functions ?? []).map((fn) => fn.name),
@@ -329,7 +327,7 @@ export async function listDeliveredAssessmentsForEmployee(
   const deliveredVersions = [...latest.values()]
     .map((row) => ({
       row,
-      snapshot: JSON.parse(row.snapshotJson) as AssessmentVersionSnapshot,
+      snapshot: normaliseAssessmentVersionSnapshot(JSON.parse(row.snapshotJson)),
     }))
     .filter(({ snapshot }) => (snapshot.examinees ?? []).some((examinee) => examinee.employeeId === employeeId));
   if (deliveredVersions.length === 0) return [];

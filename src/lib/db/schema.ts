@@ -24,6 +24,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   doublePrecision,
   integer,
@@ -444,11 +445,13 @@ export const questionAssets = pgTable(
  * Session Engine projections and the authoritative Event log (ADR-0008).
  *
  * A Session is one run at a Question; a Turn is one examinee input (the tree is
- * joined by `parent_turn_id`); an Attempt is the scored outcome that a finished
- * examinee Session produces. Events are append-only, per-Session monotonic and
- * hash-chained; the relational rows here are projections written in the same
- * transaction and rebuildable from the log. Preview Sessions are real Sessions
- * with `origin = 'preview'` and never become Attempts (ADR-0014).
+ * joined by `parent_turn_id`); an `attempts` row is the scored outcome a finished
+ * examinee Session produces — under the Assessment-level model (settled 14 Dec
+ * 2026) that per-Question row is a Session record, not an Attempt: the Attempt is
+ * the `assessment_attempts` row anchored to the Assessment. Events are append-only,
+ * per-Session monotonic and hash-chained; the relational rows here are projections
+ * written in the same transaction and rebuildable from the log. Preview Sessions
+ * are real Sessions with `origin = 'preview'` and never become Attempts (ADR-0014).
  */
 export const sessions = pgTable(
   "sessions",
@@ -464,6 +467,12 @@ export const sessions = pgTable(
     assessmentId: integer("assessment_id").references(() => assessments.id),
     /** The frozen published version that supplied the weights and Attempt policy. */
     assessmentVersionId: integer("assessment_version_id").references(() => assessmentVersions.id),
+    /**
+     * The Assessment-level Attempt this Session runs inside (spec §1). Null for a
+     * Preview Run, a direct-delivery Session and legacy per-Question Sessions.
+     * The Session's `time_limit_seconds` is the remaining Attempt time at start.
+     */
+    assessmentAttemptId: integer("assessment_attempt_id").references(() => assessmentAttempts.id),
     /** Null for a Preview Session: the admin is not taking an Attempt. */
     employeeId: integer("employee_id").references(() => employees.id),
     origin: text("origin").notNull(),
@@ -517,6 +526,7 @@ export const sessions = pgTable(
     index("idx_sessions_organization").on(table.organizationId),
     index("idx_sessions_question").on(table.questionId),
     index("idx_sessions_employee").on(table.employeeId),
+    index("idx_sessions_assessment_attempt").on(table.assessmentAttemptId),
   ],
 );
 
@@ -719,6 +729,18 @@ export const assessments = pgTable(
     maxAttempts: integer("max_attempts").notNull().default(1),
     unlimitedAttempts: boolean("unlimited_attempts").notNull().default(false),
     attemptAggregation: text("attempt_aggregation").notNull().default("highest"),
+    /**
+     * The required Assessment-level time limit in seconds (settled 14 Dec 2026):
+     * one clock for the whole Attempt, default 30 minutes, range 5 min–3 h. Stored
+     * Questions keep their historical `time_limit_seconds` readable; they no longer
+     * author a limit.
+     */
+    timeLimitSeconds: integer("time_limit_seconds").notNull().default(1800),
+    /**
+     * The display-only due date (`YYYY-MM-DD`): shown muted on employee surfaces
+     * and never enforced. Null when the Assessment has no due date.
+     */
+    dueDate: date("due_date", { mode: "string" }),
     /** JSON AssessmentReportGranularity: the report level per area. */
     reportGranularity: text("report_granularity").notNull().default("{}"),
     publishedAt: timestamp("published_at", { withTimezone: true, mode: "string" }),
@@ -729,6 +751,7 @@ export const assessments = pgTable(
     check("assessments_status_check", sql`${table.status} in ('draft', 'published')`),
     check("assessments_attempt_aggregation_check", sql`${table.attemptAggregation} in ('first', 'latest', 'highest', 'average')`),
     check("assessments_max_attempts_check", sql`${table.maxAttempts} >= 0`),
+    check("assessments_time_limit_check", sql`${table.timeLimitSeconds} between 300 and 10800`),
     check(
       "assessments_weights_check",
       sql`${table.outputWeight} between 0 and 100 and ${table.promptWeight} between 0 and 100 and ${table.tokenEfficiencyWeight} between 0 and 100`,
@@ -823,6 +846,87 @@ export const assessmentVersions = pgTable(
     uniqueIndex("assessment_versions_assessment_version_unique").on(table.assessmentId, table.version),
     index("idx_assessment_versions_assessment").on(table.assessmentId),
     index("idx_assessment_versions_organization").on(table.organizationId),
+  ],
+);
+
+/**
+ * Assessment-level Attempts (accepted spec `docs/specs/employee-assessment-attempt-and-result.md`,
+ * settled 14 Dec 2026).
+ *
+ * An Attempt is one employee's recorded pass through an Assessment — from Start
+ * to Submit or its single time limit ending it. It anchors the Attempt Policy
+ * count (finished Attempts per employee per Assessment across versions), the
+ * pinned published version and policy snapshot, the one clock (`deadline_at`) and
+ * Submit. Its Questions are Sessions linked through `sessions.assessment_attempt_id`;
+ * the per-Question `attempts` rows stay Session records and are not Attempts.
+ *
+ * One in-progress Attempt per employee per Assessment is enforced relationally;
+ * finished Attempts are kept as history and numbered per employee per Assessment.
+ * Preview Runs never create a row here.
+ */
+export const assessmentAttempts = pgTable(
+  "assessment_attempts",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    assessmentId: integer("assessment_id")
+      .notNull()
+      .references(() => assessments.id),
+    /** The frozen published version this Attempt is pinned to. */
+    assessmentVersionId: integer("assessment_version_id")
+      .notNull()
+      .references(() => assessmentVersions.id),
+    employeeId: integer("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    /** One-based per employee per Assessment across published versions. */
+    attemptNumber: integer("attempt_number").notNull(),
+    status: text("status").notNull().default("in_progress"),
+    startedAt: timestamp("started_at", { withTimezone: true, mode: "string" }).notNull(),
+    /** The Attempt deadline: `started_at + snapshot.timeLimitSeconds`, never paused. */
+    deadlineAt: timestamp("deadline_at", { withTimezone: true, mode: "string" }).notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true, mode: "string" }),
+    /** Why the finished Attempt ended: explicit Submit or the time limit. */
+    submissionReason: text("submission_reason"),
+    /** Attempt Policy pinned at Start (ADR-0017), so a later policy edit never rewrites history. */
+    maxAttempts: integer("max_attempts").notNull().default(1),
+    unlimitedAttempts: boolean("unlimited_attempts").notNull().default(false),
+    attemptAggregation: text("attempt_aggregation").notNull().default("highest"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    check("assessment_attempts_status_check", sql`${table.status} in ('in_progress', 'submitted')`),
+    check(
+      "assessment_attempts_submission_reason_check",
+      sql`${table.submissionReason} is null or ${table.submissionReason} in ('employee', 'time_limit')`,
+    ),
+    check(
+      "assessment_attempts_submitted_check",
+      sql`(${table.status} = 'in_progress' and ${table.submittedAt} is null and ${table.submissionReason} is null) or (${table.status} = 'submitted' and ${table.submittedAt} is not null and ${table.submissionReason} is not null)`,
+    ),
+    check("assessment_attempts_attempt_number_check", sql`${table.attemptNumber} >= 1`),
+    check("assessment_attempts_max_attempts_check", sql`${table.maxAttempts} >= 0`),
+    check(
+      "assessment_attempts_attempt_aggregation_check",
+      sql`${table.attemptAggregation} in ('first', 'latest', 'highest', 'average')`,
+    ),
+    // One Attempt number per employee per Assessment (history counts across versions).
+    uniqueIndex("assessment_attempts_employee_assessment_number_unique").on(
+      table.organizationId,
+      table.assessmentId,
+      table.employeeId,
+      table.attemptNumber,
+    ),
+    // One in-progress Attempt at a time; finished Attempts stay as history.
+    uniqueIndex("assessment_attempts_one_in_progress")
+      .on(table.organizationId, table.assessmentId, table.employeeId)
+      .where(sql`${table.status} = 'in_progress'`),
+    index("idx_assessment_attempts_organization").on(table.organizationId),
+    index("idx_assessment_attempts_assessment").on(table.assessmentId),
+    index("idx_assessment_attempts_employee").on(table.employeeId),
+    index("idx_assessment_attempts_version").on(table.assessmentVersionId),
   ],
 );
 
@@ -959,6 +1063,7 @@ export type AssessmentQuestionRow = typeof assessmentQuestions.$inferSelect;
 export type AssessmentFunctionRow = typeof assessmentFunctions.$inferSelect;
 export type AssessmentExamineeRow = typeof assessmentExaminees.$inferSelect;
 export type AssessmentVersionRow = typeof assessmentVersions.$inferSelect;
+export type AssessmentAttemptRow = typeof assessmentAttempts.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type TurnRow = typeof turns.$inferSelect;
 export type EventRow = typeof events.$inferSelect;

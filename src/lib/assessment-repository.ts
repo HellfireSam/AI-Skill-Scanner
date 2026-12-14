@@ -35,21 +35,26 @@ import {
   DEFAULT_ASSESSMENT_WEIGHTS,
   hasWeightedQuestions,
   normaliseAssessmentAttemptPolicy,
+  normaliseAssessmentVersionSnapshot,
   normaliseAssessmentWeights,
   normaliseReportGranularity,
   validateAssessmentAttemptPolicy,
+  validateAssessmentDueDate,
+  validateAssessmentTimeLimit,
   validateAssessmentWeights,
 } from "./assessment-rules";
-import type {
-  AssessmentQuestionSummary,
-  AssessmentRecord,
-  AssessmentReportGranularity,
-  AssessmentStatus,
-  AssessmentSummary,
-  AssessmentVersionRecord,
-  AssessmentVersionSnapshot,
-  AttemptPolicy,
-  DimensionWeights,
+import {
+  ASSESSMENT_RESULT_RULE,
+  DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS,
+  type AssessmentQuestionSummary,
+  type AssessmentRecord,
+  type AssessmentReportGranularity,
+  type AssessmentStatus,
+  type AssessmentSummary,
+  type AssessmentVersionRecord,
+  type AssessmentVersionSnapshot,
+  type AttemptPolicy,
+  type DimensionWeights,
 } from "./types";
 
 /** The actor an Assessment save or publish is attributed to. */
@@ -64,6 +69,10 @@ export interface AssessmentDraftUpdate {
   description?: string;
   weights?: Partial<DimensionWeights>;
   attemptPolicy?: Partial<AttemptPolicy>;
+  /** The required Assessment-level time limit in seconds (300–10800). */
+  timeLimitSeconds?: number;
+  /** The display-only due date (`YYYY-MM-DD`), or null to clear it. */
+  dueDate?: string | null;
   reportGranularity?: Partial<AssessmentReportGranularity>;
   /** Replaces the ordered Question membership when present. */
   questionIds?: number[];
@@ -73,17 +82,24 @@ export interface AssessmentDraftUpdate {
   examineeIds?: number[];
 }
 
-/** A new Assessment starts empty with the confirmed defaults (45/45/10, one attempt). */
+/**
+ * A new Assessment starts empty with the confirmed defaults: 45/45/10 weights,
+ * one attempt, a required 30-minute time limit and no due date.
+ */
 export function defaultAssessmentDraft(name = "Untitled assessment"): {
   name: string;
   weights: DimensionWeights;
   attemptPolicy: AttemptPolicy;
+  timeLimitSeconds: number;
+  dueDate: string | null;
   reportGranularity: AssessmentReportGranularity;
 } {
   return {
     name,
     weights: { ...DEFAULT_ASSESSMENT_WEIGHTS },
     attemptPolicy: { ...DEFAULT_ASSESSMENT_ATTEMPT_POLICY },
+    timeLimitSeconds: DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS,
+    dueDate: null,
     reportGranularity: { ...DEFAULT_ASSESSMENT_REPORT_GRANULARITY },
   };
 }
@@ -166,6 +182,8 @@ function assessmentRowToRecord(
       unlimitedAttempts: row.unlimitedAttempts,
       attemptAggregation: row.attemptAggregation as AttemptPolicy["attemptAggregation"],
     },
+    timeLimitSeconds: row.timeLimitSeconds,
+    dueDate: row.dueDate ?? null,
     reportGranularity: normaliseReportGranularity(JSON.parse(row.reportGranularity || "{}")),
     questions: parts.questions,
     functionIds: parts.functionIds,
@@ -375,7 +393,10 @@ function mapVersionRow(row: AssessmentVersionRow): AssessmentVersionRecord {
     assessmentId: row.assessmentId,
     version: row.version,
     actorName: row.actorName,
-    snapshot: JSON.parse(row.snapshotJson) as AssessmentVersionSnapshot,
+    // Snapshots published before the Assessment-level time limit and due date
+    // resolve their defaults here (30 minutes, no due date, equal-question@1);
+    // the stored JSON is never rewritten.
+    snapshot: normaliseAssessmentVersionSnapshot(JSON.parse(row.snapshotJson)),
     createdAt: row.createdAt,
   };
 }
@@ -387,10 +408,29 @@ function mapVersionRow(row: AssessmentVersionRow): AssessmentVersionRecord {
 /** Create an empty draft Assessment with the confirmed defaults. */
 export async function createAssessment(
   organizationId: number,
-  input: { name: string; description?: string },
+  input: {
+    name: string;
+    description?: string;
+    /** The required Assessment-level time limit in seconds (default 1800). */
+    timeLimitSeconds?: number;
+    /** The display-only due date (`YYYY-MM-DD`), or null. */
+    dueDate?: string | null;
+  },
 ): Promise<AssessmentRecord> {
   const timestamp = nowIso();
   const draft = defaultAssessmentDraft(input.name.trim() || "Untitled assessment");
+  let timeLimitSeconds = draft.timeLimitSeconds;
+  if (input.timeLimitSeconds !== undefined) {
+    const validation = validateAssessmentTimeLimit(input.timeLimitSeconds);
+    if (!validation.ok) throw new Error(validation.error ?? "The Assessment time limit is invalid.");
+    timeLimitSeconds = input.timeLimitSeconds;
+  }
+  let dueDate = draft.dueDate;
+  if (input.dueDate !== undefined) {
+    const validation = validateAssessmentDueDate(input.dueDate);
+    if (!validation.ok) throw new Error(validation.error);
+    dueDate = validation.value;
+  }
   const [row] = await getDb()
     .insert(assessments)
     .values({
@@ -404,6 +444,8 @@ export async function createAssessment(
       maxAttempts: draft.attemptPolicy.maxAttempts,
       unlimitedAttempts: draft.attemptPolicy.unlimitedAttempts === true,
       attemptAggregation: draft.attemptPolicy.attemptAggregation,
+      timeLimitSeconds,
+      dueDate,
       reportGranularity: JSON.stringify(draft.reportGranularity),
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -485,6 +527,22 @@ export async function updateAssessmentDraft(
     ? normaliseReportGranularity({ ...existing.reportGranularity, ...update.reportGranularity })
     : null;
 
+  // The time limit and due date are stored on the draft and validated on save:
+  // the time limit is required and must be 5–180 minutes; the due date is optional
+  // and display-only. "Not provided" leaves the current value alone.
+  let timeLimitSeconds: number | null = null;
+  if (update.timeLimitSeconds !== undefined) {
+    const validation = validateAssessmentTimeLimit(update.timeLimitSeconds);
+    if (!validation.ok) throw new Error(validation.error ?? "The Assessment time limit is invalid.");
+    timeLimitSeconds = update.timeLimitSeconds;
+  }
+  let dueDate: string | null | undefined;
+  if (update.dueDate !== undefined) {
+    const validation = validateAssessmentDueDate(update.dueDate);
+    if (!validation.ok) throw new Error(validation.error);
+    dueDate = validation.value;
+  }
+
   const name = update.name === undefined ? null : update.name.trim();
   if (name !== null && name === "") throw new Error("The Assessment needs a name.");
 
@@ -499,6 +557,8 @@ export async function updateAssessmentDraft(
       (policy.maxAttempts !== existing.attemptPolicy.maxAttempts ||
         (policy.unlimitedAttempts === true) !== (existing.attemptPolicy.unlimitedAttempts === true) ||
         policy.attemptAggregation !== existing.attemptPolicy.attemptAggregation)) ||
+    (timeLimitSeconds !== null && timeLimitSeconds !== existing.timeLimitSeconds) ||
+    (dueDate !== undefined && dueDate !== existing.dueDate) ||
     (granularity !== null && JSON.stringify(granularity) !== JSON.stringify(existing.reportGranularity)) ||
     (update.questionIds !== undefined &&
       update.questionIds.join(",") !== existing.questions.map((question) => question.questionId).join(",")) ||
@@ -527,6 +587,8 @@ export async function updateAssessmentDraft(
               attemptAggregation: policy.attemptAggregation,
             }
           : {}),
+        ...(timeLimitSeconds !== null ? { timeLimitSeconds } : {}),
+        ...(dueDate !== undefined ? { dueDate } : {}),
         ...(granularity ? { reportGranularity: JSON.stringify(granularity) } : {}),
         ...(draftChanged && existing.status === "published" ? { status: "draft" } : {}),
         updatedAt: nowIso(),
@@ -596,6 +658,7 @@ export async function getAssessmentPublishBlocker(
     })),
     weights: assessment.weights,
     hasWeightedQuestions: hasWeightedQuestions(assessment.questions),
+    timeLimitSeconds: assessment.timeLimitSeconds,
   });
   if (blocker) return blocker;
   if (missing >= 0) return "A Question in this Assessment no longer exists.";
@@ -655,6 +718,11 @@ export async function publishAssessment(
     // published snapshot records no weights; Multiple choice is answer-key scored.
     weights: hasWeightedQuestions(assessment.questions) ? assessment.weights : null,
     attemptPolicy: assessment.attemptPolicy,
+    // The Assessment-level time limit, display-only due date and result rule are
+    // frozen here; later draft edits never rewrite this snapshot.
+    timeLimitSeconds: assessment.timeLimitSeconds,
+    dueDate: assessment.dueDate,
+    resultRule: ASSESSMENT_RESULT_RULE,
     reportGranularity: assessment.reportGranularity,
     questions: assessment.questions,
     functions: functionRows,
