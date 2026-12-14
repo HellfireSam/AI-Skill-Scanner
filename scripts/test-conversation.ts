@@ -31,7 +31,7 @@ import { closeDb, getDb } from "../src/lib/db/client";
 import { closeQueueClient } from "../src/lib/queue/client";
 import type { JudgeDispatcher } from "../src/lib/engine/ports";
 import { loadConversationAssessmentFixtures } from "../src/lib/fixtures";
-import { functions, sessions } from "../src/lib/db/schema";
+import { departments, functions, sessions } from "../src/lib/db/schema";
 import { eq } from "drizzle-orm";
 import {
   finishSession,
@@ -198,11 +198,12 @@ async function createExaminee(
   organizationId: number,
   createdByUserId: number,
   functionId: number,
+  departmentId: number,
   name: string,
   email: string,
 ): Promise<AuthIdentity> {
   const account = await createEmployeeAccount(
-    { organizationId, createdByUserId, name, email, functionId, jobTitle: "Consultant" },
+    { organizationId, createdByUserId, name, email, functionId, departmentId, jobTitle: "Consultant" },
     BASE,
     72,
   );
@@ -287,6 +288,7 @@ async function main(): Promise<void> {
     (employee) => employee.functionSlug === "business",
   );
   const salesFunctionId = salesEmployees[0]?.functionId ?? 0;
+  const salesDepartmentId = salesEmployees[0]?.departmentId ?? 0;
 
   console.log("Developer material and Ready gate");
   const material = loadDeveloperMaterial(question.key).material;
@@ -582,6 +584,7 @@ async function main(): Promise<void> {
     organizationId,
     adminIdentity.userId,
     salesFunctionId,
+    salesDepartmentId,
     "Concurrent Turn Employee",
     "concurrent.turns@hk.pwc.com",
   );
@@ -750,6 +753,7 @@ async function main(): Promise<void> {
     organizationId,
     adminIdentity.userId,
     salesFunctionId,
+    salesDepartmentId,
     "No Turn Employee",
     "no.turn@hk.pwc.com",
   );
@@ -915,6 +919,7 @@ async function main(): Promise<void> {
     organizationId,
     adminIdentity.userId,
     salesFunctionId,
+    salesDepartmentId,
     "Overflow Employee",
     "overflow.spend@hk.pwc.com",
   );
@@ -995,6 +1000,7 @@ async function main(): Promise<void> {
     organizationId,
     adminIdentity.userId,
     salesFunctionId,
+    salesDepartmentId,
     "Stop Reply Employee",
     "stop.reply@hk.pwc.com",
   );
@@ -1147,6 +1153,7 @@ async function main(): Promise<void> {
     organizationId,
     adminIdentity.userId,
     salesFunctionId,
+    salesDepartmentId,
     "Conversation HTTP Examinee",
     "conversation-http@hk.pwc.com",
   );
@@ -1353,6 +1360,7 @@ async function main(): Promise<void> {
     organizationId,
     adminIdentity.userId,
     salesFunctionId,
+    salesDepartmentId,
     "Ready Gate Employee",
     "ready.gate@hk.pwc.com",
   );
@@ -1404,10 +1412,21 @@ async function main(): Promise<void> {
   assert((await getSessionEvents(organizationId, started.id)).length > 0, "the completed Conversation keeps its Event log");
 
   const foreignFunctionId = await createFunction(organizationId, "tenant-isolation");
+  const [foreignDepartment] = await getDb()
+    .insert(departments)
+    .values({
+      organizationId,
+      functionId: foreignFunctionId,
+      slug: "tenant-isolation-team",
+      name: "Tenant Isolation",
+      sortOrder: 1,
+    })
+    .returning({ id: departments.id });
   const foreignEmployee = await createExaminee(
     organizationId,
     adminIdentity.userId,
     foreignFunctionId,
+    foreignDepartment.id,
     "Foreign Function Examinee",
     "conversation-foreign@hk.pwc.com",
   );
