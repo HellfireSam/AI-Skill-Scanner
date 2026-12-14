@@ -1,8 +1,8 @@
 {
   "title": "Rework space",
   "description": "Confirmed changes only. Unconfirmed tickets are not reflected here.",
-  "updatedAt": "2026-12-14T08:18:28.931Z",
-  "sourceCommit": "a2bdd35",
+  "updatedAt": "2026-12-14T11:18:02.574Z",
+  "sourceCommit": "8144549",
   "capturedFrom": "http://127.0.0.1:3100",
   "defaultNode": "admin-dashboard",
   "groups": [
@@ -80,6 +80,12 @@
       ]
     },
     {
+      "label": "Employee · Results",
+      "nodes": [
+        "employee-assessment-result"
+      ]
+    },
+    {
       "label": "Employee · Sessions",
       "nodes": [
         "employee-session-mcq",
@@ -99,12 +105,6 @@
       "nodes": [
         "session-mcq",
         "session-single"
-      ]
-    },
-    {
-      "label": "Employee · Results",
-      "nodes": [
-        "employee-assessment-result"
       ]
     }
   ],
@@ -255,6 +255,13 @@
       "path": "/employee",
       "reworkTicket": "T-20261211-001"
     },
+    "employee-assessment-result": {
+      "label": "Assessment result · Examinee",
+      "group": "Employee · Results",
+      "src": "../tickets/T-20261214-002/proposal/assessment-result.html?design=dashboard",
+      "path": "/employee/assessments/176/result",
+      "reworkTicket": "T-20261214-002"
+    },
     "employee-session-mcq": {
       "label": "Session · Multiple choice",
       "group": "Employee · Sessions",
@@ -299,12 +306,6 @@
       "parent": "examinee-home",
       "src": "../tickets/T-R1-271/proposal/session.html?type=single",
       "reworkTicket": "T-R1-271"
-    },
-    "employee-assessment-result": {
-      "label": "Assessment result · Examinee",
-      "group": "Employee · Results",
-      "src": "../tickets/T-20261214-002/proposal/assessment-result.html?design=dashboard",
-      "reworkTicket": "T-20261214-002"
     }
   },
   "confirmedTickets": [

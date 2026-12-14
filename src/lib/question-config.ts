@@ -54,9 +54,35 @@ export interface ConfigSectionDefinition {
  * the Index row, the section title and the route label.
  */
 export const REFERENCE_CONVERSATION_LABEL = "Reference conversation";
-/** The Single prompt equivalent: it stores Test cases and Reference Answers (#227). */
-export const REFERENCE_PROMPT_LABEL = "Reference Prompt";
+/** The Single prompt equivalent: one Reference prompt Validation inserts and replays. */
+export const REFERENCE_PROMPT_LABEL = "Reference prompt";
+export const REFERENCE_PROMPT_DESCRIPTION =
+  "The one prompt Validation inserts and replays; the judge scores the agent response against this Question's rubric";
+export const REFERENCE_PROMPT_HINT =
+  "Inserted as the examinee's single prompt for Validation. The agent's response is judged against the configured rubric, and the Question stays Not Ready until this reference prompt validates";
 export const REFERENCE_CONVERSATION_DESCRIPTION = "Validation replays this conversation";
+
+/**
+ * The authored Reference prompt a saved configuration shows (ticket
+ * T-20261214-001): the canonical field when the document has been re-saved under
+ * the one-reference-prompt contract, otherwise the live/first legacy Test Case's
+ * Reference Answer. Structural on purpose so this stays client-safe.
+ */
+export function referencePromptFromConfiguration(
+  configuration:
+    | {
+        referencePrompt?: string;
+        testCases: { referenceAnswer: string; isLiveCase: boolean }[];
+      }
+    | null
+    | undefined,
+): string {
+  if (!configuration) return "";
+  if (typeof configuration.referencePrompt === "string") return configuration.referencePrompt;
+  const liveCase =
+    configuration.testCases.find((testCase) => testCase.isLiveCase) ?? configuration.testCases[0];
+  return liveCase?.referenceAnswer ?? "";
+}
 
 /**
  * The sections a Question Type offers, in reading order (#318).
@@ -113,9 +139,9 @@ export interface ReplayLogEditTarget {
  * Pure so the dialog does not hardcode section ids: each link closes the log,
  * switches the workbench to the section that owns the plate and scrolls it into
  * view. A Conversation stores reference turns, so its third link targets the
- * Reference conversation plate; an Open-Ended Prompt stores Test cases with
- * Reference Answers. A Multiple Choice Question has no Validation, so it never
- * opens a replay log and gets no links.
+ * Reference conversation plate; an Open-Ended Prompt stores one Reference prompt
+ * (ticket T-20261214-001). A Multiple Choice Question has no Validation, so it
+ * never opens a replay log and gets no links.
  */
 export function replayLogEditTargets(type: QuestionType): ReplayLogEditTarget[] {
   if (type === "multiple_choice") return [];
@@ -123,7 +149,7 @@ export function replayLogEditTargets(type: QuestionType): ReplayLogEditTarget[] 
     return [
       { label: "Edit scoring rubric", section: "rubric-fields", sectionId: "rubric" },
       { label: "Edit agent configuration", section: "agent-configuration", sectionId: "agent" },
-      { label: "Edit test cases", section: "reference-prompt", sectionId: "test-cases" },
+      { label: "Edit reference prompt", section: "reference-prompt", sectionId: "reference-prompt" },
     ];
   }
   return [
@@ -138,13 +164,15 @@ export function replayLogEditTargets(type: QuestionType): ReplayLogEditTarget[] 
  * help copy for the Admin, not review annotation.
  */
 export function configLedeFor(type: QuestionType): string {
+  // Revised, one-lens page ledes (ticket T-20261214-001 rounds 3 and 7): one
+  // process sentence then one scoring sentence, third-person and subject-first.
   if (type === "multiple_choice") {
-    return "A deterministic check: the examinee picks from a fixed option set and the answer key decides the score. There is no agent, no materials, no weights and no Insert control. Use it for recall and rule-based decisions.";
+    return "The examinee picks from a fixed set of options and the answer key decides the score. There is no agent and no AI assessor.";
   }
   if (type === "open_ended") {
-    return "A one-shot assessment: the examinee writes a single prompt, the guardrails check it, then the agent runs it and returns the output. The assessor scores the output, the prompt's quality and token efficiency. The same materials, guardrails and optional system prompt apply, configured for a single submission.";
+    return "The examinee writes a single prompt, the agent runs it and returns the output. The AI assessor scores the output, the prompt's quality and token efficiency.";
   }
-  return "A multi-turn assessment: the examinee works with an AI agent in chat, then submits a final deliverable. The assessor scores the deliverable, the prompting across the turns and token efficiency. Author the problem statement, the materials, the agent and the optional system prompt here.";
+  return "The examinee works with an AI agent in chat to perform a task, then submits a final deliverable. The AI assessor scores the deliverable, the prompting across the turns and token efficiency.";
 }
 
 // ---------------------------------------------------------------------------

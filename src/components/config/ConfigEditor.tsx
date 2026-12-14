@@ -25,8 +25,6 @@ import {
   type ConfigSectionGroup,
   type ConfigSectionId,
 } from "@/lib/question-config";
-import { Dialog } from "@/components/Dialog";
-import { DangerZone } from "@/components/config/DangerZone";
 import { AgentSection } from "@/components/config/AgentTab";
 import { QuestionSection } from "@/components/config/QuestionTab";
 import { ReferenceSection } from "@/components/config/ReferenceTab";
@@ -76,8 +74,6 @@ interface Props {
   workbench: ConfigurationWorkbench;
   /** Deployment allowlist; the Agent section may only choose from these models. */
   approvedModels: string[];
-  /** Recorded Attempt count, so the archive / delete dialog can warn. */
-  attempts: number;
   /** The Validation rail, rendered in the sticky third column. */
   children?: ReactNode;
 }
@@ -87,7 +83,7 @@ interface SectionRequest {
   plateId?: string;
 }
 
-export function ConfigEditor({ workbench, approvedModels, attempts, children }: Props) {
+export function ConfigEditor({ workbench, approvedModels, children }: Props) {
   const question = workbench.question;
   const sections = configSectionsFor(question.type);
   const draft = useConfigurationDraft({ workbench, approvedModels });
@@ -115,8 +111,6 @@ export function ConfigEditor({ workbench, approvedModels, attempts, children }: 
     if (existing) existing.sections.push(section);
     else groups.push({ group: section.group, sections: [section] });
   }
-  const position = sections.findIndex((section) => section.id === activeSection) + 1;
-
   const activeTabId = `config-tab-${activeSection}`;
   const activePanelId = `config-panel-${activeSection}`;
 
@@ -149,32 +143,6 @@ export function ConfigEditor({ workbench, approvedModels, attempts, children }: 
     return <ReferenceSection draft={draft} section={activeSection} />;
   })();
 
-  const configurationPlate = (
-    <section className="plate scroll-mt-20" id="configuration">
-      <div className="plate-head">
-        <div>
-          <h2 className="section-title">Configuration</h2>
-          <p className="section-sub">
-            Export this Question&apos;s saved configuration file from the page-head download icon. Importing a
-            configuration file now starts a new Question on the New question page. Archive or delete this Question
-            here.
-          </p>
-        </div>
-      </div>
-      <div className="plate-body flex flex-wrap items-center gap-2">
-        <span className="flex-1" />
-        <button
-          ref={draft.dangerTriggerRef}
-          type="button"
-          className="btn btn-quiet text-[13px] text-signal"
-          onClick={draft.openDanger}
-        >
-          Archive / delete
-        </button>
-      </div>
-    </section>
-  );
-
   const messageBlock = draft.message ? <DraftMessageBlock message={draft.message} /> : null;
 
   return (
@@ -184,12 +152,6 @@ export function ConfigEditor({ workbench, approvedModels, attempts, children }: 
       >
         <div className="config-workbench">
           <aside className="config-index" aria-label="Question configuration sections">
-            <div className="config-index-head">
-              <span className="config-index-title">On this page</span>
-              <span className="config-index-hint">
-                {position} of {sections.length}
-              </span>
-            </div>
             <nav
               className="config-index-nav"
               role="tablist"
@@ -218,7 +180,6 @@ export function ConfigEditor({ workbench, approvedModels, attempts, children }: 
                 </div>
               ))}
             </nav>
-            <p className="config-index-foot">One section at a time. Save &amp; validate lives in Validation.</p>
           </aside>
 
           <div className="config-main">
@@ -229,7 +190,6 @@ export function ConfigEditor({ workbench, approvedModels, attempts, children }: 
               className="min-w-0 space-y-6"
             >
               {sectionContent}
-              {activeSection === "question-design" ? configurationPlate : null}
             </div>
           </div>
 
@@ -238,17 +198,6 @@ export function ConfigEditor({ workbench, approvedModels, attempts, children }: 
             <div className="space-y-6">{children}</div>
           </aside>
         </div>
-
-        {draft.dangerOpen ? (
-          <Dialog labelledBy="lifecycle-title" onClose={draft.closeDanger}>
-            <DangerZone
-              questionKey={question.key}
-              archived={question.archived}
-              attempts={attempts}
-              onClose={draft.closeDanger}
-            />
-          </Dialog>
-        ) : null}
       </ConfigSaveContext.Provider>
     </ConfigNavigationContext.Provider>
   );

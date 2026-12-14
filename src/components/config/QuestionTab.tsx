@@ -14,7 +14,9 @@
  * enforced with the shared threshold hint and a required task-relevance statement.
  */
 
+import { useId } from "react";
 import { SectionHeading } from "@/components/ui";
+import { FieldInfo } from "@/components/config/FieldInfo";
 import { MaterialsEditor } from "@/components/config/MaterialsEditor";
 import { CONFIG_COPY } from "@/components/config/config-copy";
 import type { ConfigSectionId } from "@/lib/question-config";
@@ -175,6 +177,10 @@ function CapabilitiesSection({ draft }: { draft: ConfigurationDraft }) {
  * default.
  */
 function GuardrailsSection({ draft }: { draft: ConfigurationDraft }) {
+  // Ticket T-20261214-001 round 2: both threshold defaults live in the shipped
+  // info tooltip, not in a visible helper line.
+  const promptInjectionHintId = `${useId()}-prompt-injection-threshold-hint`;
+  const taskRelevanceHintId = `${useId()}-task-relevance-threshold-hint`;
   return (
     <section className="plate scroll-mt-20" id="guardrails">
       <div className="plate-head">
@@ -189,9 +195,16 @@ function GuardrailsSection({ draft }: { draft: ConfigurationDraft }) {
             </p>
           </div>
           <div>
-            <label className="label" htmlFor="prompt-injection-threshold">
-              {CONFIG_COPY.guardrails.thresholdLabel}
-            </label>
+            <span className="label-row">
+              <label className="label" htmlFor="prompt-injection-threshold">
+                {CONFIG_COPY.guardrails.thresholdLabel}
+              </label>
+              <FieldInfo
+                hintId={promptInjectionHintId}
+                label="the Prompt injection confidence threshold"
+                hint={CONFIG_COPY.guardrails.thresholdHint}
+              />
+            </span>
             <input
               id="prompt-injection-threshold"
               className="input max-w-[180px]"
@@ -200,12 +213,9 @@ function GuardrailsSection({ draft }: { draft: ConfigurationDraft }) {
               max={1}
               step={0.05}
               value={draft.promptInjectionThreshold}
-              aria-describedby="prompt-injection-threshold-hint"
+              aria-describedby={promptInjectionHintId}
               onChange={(event) => draft.setPromptInjectionThreshold(event.target.value)}
             />
-            <p id="prompt-injection-threshold-hint" className="hint mt-1.5">
-              {CONFIG_COPY.guardrails.thresholdHint}
-            </p>
           </div>
         </div>
 
@@ -215,9 +225,16 @@ function GuardrailsSection({ draft }: { draft: ConfigurationDraft }) {
             <p className="mt-1 text-[12px] leading-relaxed text-muted">{CONFIG_COPY.guardrails.relevance.note}</p>
           </div>
           <div>
-            <label className="label" htmlFor="task-relevance-threshold">
-              {CONFIG_COPY.guardrails.thresholdLabel}
-            </label>
+            <span className="label-row">
+              <label className="label" htmlFor="task-relevance-threshold">
+                {CONFIG_COPY.guardrails.thresholdLabel}
+              </label>
+              <FieldInfo
+                hintId={taskRelevanceHintId}
+                label="the Relevance check confidence threshold"
+                hint={CONFIG_COPY.guardrails.thresholdHint}
+              />
+            </span>
             <input
               id="task-relevance-threshold"
               className="input max-w-[180px]"
@@ -226,12 +243,9 @@ function GuardrailsSection({ draft }: { draft: ConfigurationDraft }) {
               max={1}
               step={0.05}
               value={draft.taskRelevanceThreshold}
-              aria-describedby="task-relevance-threshold-hint"
+              aria-describedby={taskRelevanceHintId}
               onChange={(event) => draft.setTaskRelevanceThreshold(event.target.value)}
             />
-            <p id="task-relevance-threshold-hint" className="hint mt-1.5">
-              {CONFIG_COPY.guardrails.thresholdHint}
-            </p>
           </div>
           <div>
             <label className="label" htmlFor="task-relevance-scope">

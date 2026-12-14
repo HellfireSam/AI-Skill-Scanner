@@ -74,7 +74,12 @@ import {
   conversationInstrumentFromCatalogue,
 } from "../src/lib/conversation-instrument";
 import { FIXED_CONVERSATION_KEYS, fixedConversationFields } from "../src/lib/conversation-fixed-rubrics";
-import { defaultPromptFields, defaultWeights, limitsFormState } from "../src/lib/question-config";
+import {
+  defaultPromptFields,
+  defaultWeights,
+  limitsFormState,
+  referencePromptFromConfiguration,
+} from "../src/lib/question-config";
 import { importedConfigurationValues } from "../src/components/config/imported-configuration";
 import { attachmentResponse } from "../src/lib/download-response";
 import {
@@ -2126,10 +2131,115 @@ async function testTokenGoals(organizationId: number, admin: AuthIdentity): Prom
   );
 }
 
+
+/**
+ * The one-reference-prompt contract (ticket T-20261214-001, ADR-0064): a Single
+ * prompt stores one canonical `referencePrompt`, derives one internal replay case,
+ * keeps legacy Test Case documents readable, and hashes the authored prompt.
+ */
+function testReferencePromptContract(): void {
+  console.log("one Reference prompt contract (T-20261214-001)");
+  const base = defaultQuestionConfiguration({ type: "open_ended" });
+  if (!base) throw new Error("An Open-Ended default configuration is required.");
+
+  const authored = normaliseQuestionConfiguration(
+    { ...base, referencePrompt: "  You are a meticulous financial auditor.  " },
+    { type: "open_ended" },
+  );
+  assert(authored.ok, "a Reference prompt normalises cleanly");
+  if (!authored.ok || authored.value === null) return;
+  equal(authored.value.referencePrompt, "  You are a meticulous financial auditor.  ", "the authored prompt is stored verbatim");
+  equal(authored.value.testCases.length, 1, "the contract derives exactly one internal replay case");
+  equal(
+    authored.value.testCases[0],
+    {
+      id: "reference-prompt",
+      label: "Reference prompt",
+      input: "",
+      referenceAnswer: "You are a meticulous financial auditor.",
+      isLiveCase: true,
+    },
+    "the derived case carries the trimmed prompt and no per-case input",
+  );
+  equal(
+    referencePromptFromConfiguration(authored.value),
+    "  You are a meticulous financial auditor.  ",
+    "the editor reads the canonical prompt",
+  );
+
+  const legacyCases = [
+    { id: "case-a", label: "Case A", input: "Input A", referenceAnswer: "Answer A", isLiveCase: true },
+    { id: "case-b", label: "Case B", input: "Input B", referenceAnswer: "Answer B", isLiveCase: false },
+  ];
+  const legacy = normaliseQuestionConfiguration({ ...base, testCases: legacyCases }, { type: "open_ended" });
+  assert(legacy.ok, "a legacy multi-case document still normalises");
+  if (!legacy.ok || legacy.value === null) return;
+  assert(legacy.value.referencePrompt === undefined, "a legacy document gains no Reference prompt until re-saved");
+  equal(legacy.value.testCases, legacyCases, "a legacy document keeps its authored Test Cases untouched");
+  equal(
+    referencePromptFromConfiguration(legacy.value),
+    "Answer A",
+    "the editor shows the legacy live Reference Answer",
+  );
+
+  const blank = normaliseQuestionConfiguration({ ...base, referencePrompt: "   " }, { type: "open_ended" });
+  assert(blank.ok, "a blank Reference prompt normalises as an empty draft");
+  if (blank.ok && blank.value !== null) {
+    equal(blank.value.testCases.length, 0, "a blank Reference prompt derives no replay case");
+  }
+
+  const bad = normaliseQuestionConfiguration({ ...base, referencePrompt: 42 }, { type: "open_ended" });
+  assert(
+    !bad.ok && bad.error === "Reference prompt must be text.",
+    "a non-string Reference prompt is refused with a readable reason",
+  );
+
+  const shell = {
+    type: "open_ended" as const,
+    statement: "A statement",
+    timeLimitSeconds: 600,
+    nRuns: 1,
+    dimensionWeights: { output: 45, prompt: 45, token_efficiency: 10 },
+    capabilities: { ...DEFAULT_CAPABILITIES },
+    maxAttempts: 2,
+    unlimitedAttempts: false,
+    attemptAggregation: "highest" as const,
+    fields: [],
+    options: [],
+  };
+  const legacyHash = computeConfigurationHash(shell, "open_ended", legacy.value);
+  const promptHash = computeConfigurationHash(shell, "open_ended", authored.value);
+  assert(legacyHash !== promptHash, "the authored Reference prompt participates in the configuration fingerprint");
+
+  const parsed = parseQuestionConfigFile(
+    JSON.stringify({
+      format: QUESTION_CONFIG_FILE_FORMAT,
+      questionKey: "finance-vendor-invoice-audit",
+      questionType: "open_ended",
+      version: 1,
+      createdAt: "2026-12-14T09:00:00.000Z",
+      actor: { userId: 1, name: "Admin" },
+      hashes: { configHash: legacyHash, harnessHash: "h", materialHash: "m" },
+      snapshot: { shell, configuration: authored.value },
+    }),
+    { questionKey: "finance-vendor-invoice-audit", questionType: "open_ended" },
+  );
+  assert(parsed.ok, "an exported file carrying referencePrompt re-imports cleanly");
+  if (parsed.ok && parsed.file.snapshot.configuration) {
+    equal(
+      parsed.file.snapshot.configuration.referencePrompt,
+      "  You are a meticulous financial auditor.  ",
+      "the file keeps the authored Reference prompt",
+    );
+    equal(parsed.file.snapshot.configuration.testCases.length, 1, "the file keeps the derived single case");
+  }
+}
+
 async function main(): Promise<void> {
   console.log("Database-backed question configuration test (ticket #27, Phase 3)\n");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
   testTemplateContract();
+  testReferencePromptContract();
   const { databaseName, summary } = await database("full");
   console.log(`Test database "${databaseName}"\n`);
   const organizationId = summary.organization.id;

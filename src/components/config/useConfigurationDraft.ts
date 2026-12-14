@@ -22,6 +22,7 @@ import {
   limitsResetFormState,
   limitsSavePayload,
   taskRelevanceScopeError,
+  referencePromptFromConfiguration,
 } from "@/lib/question-config";
 import { resolveTokenGoals, tokenGoalViolationOf } from "@/lib/session-limits";
 import { normaliseFieldTarget } from "@/lib/rubric-display";
@@ -71,7 +72,21 @@ interface EditableTestCase {
 }
 
 interface EditableTurn {
+  /** Client-only identity so a reordered row keeps its DOM node (T-20261214-001). */
+  id: string;
   input: string;
+}
+
+let referenceTurnSequence = 0;
+function nextReferenceTurnId(): string {
+  referenceTurnSequence += 1;
+  return `reference-turn-${referenceTurnSequence}`;
+}
+
+let reorderClientSequence = 0;
+function nextClientId(prefix: string): string {
+  reorderClientSequence += 1;
+  return `${prefix}-${reorderClientSequence}`;
 }
 
 /** A Limits number input holds a whole positive count; blank becomes the minimum. */
@@ -185,7 +200,16 @@ export interface ConfigurationDraft {
   updateOption: (index: number, patch: Partial<EditableOption>) => void;
   addOption: () => void;
   removeOption: (index: number) => void;
+  /** Reorder one answer option to another position and re-letter the list. */
+  moveOption: (from: number, to: number) => void;
 
+  /**
+   * The Single prompt's one Reference prompt (ticket T-20261214-001): what
+   * Validation inserts and replays. It replaces the per-Test-Case list in the
+   * editor; the legacy testCases state is kept only for import compatibility.
+   */
+  referencePrompt: string;
+  setReferencePrompt: (value: string) => void;
   // Validation
   testCases: EditableTestCase[];
   updateTestCase: (index: number, patch: Partial<EditableTestCase>) => void;
@@ -195,7 +219,7 @@ export interface ConfigurationDraft {
   referenceTurns: EditableTurn[];
   updateTurn: (index: number, patch: Partial<EditableTurn>) => void;
   addTurn: () => void;
-  moveTurn: (index: number, direction: -1 | 1) => void;
+  moveTurn: (from: number, to: number) => void;
   removeTurn: (index: number) => void;
 
   // Save seam
@@ -211,10 +235,6 @@ export interface ConfigurationDraft {
    * no request is made and the normal Save remains the only writer.
    */
   loadImportedConfiguration: (snapshot: QuestionConfigurationSnapshot) => void;
-  dangerOpen: boolean;
-  openDanger: () => void;
-  closeDanger: () => void;
-  dangerTriggerRef: React.RefObject<HTMLButtonElement | null>;
 }
 
 
@@ -280,7 +300,12 @@ export function useConfigurationDraft({
   );
   const [fields, setFields] = useState<EditableField[]>(() => editableFieldsFrom(question.fields));
   const [options, setOptions] = useState<EditableOption[]>(
-    question.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
+    question.options.map((option) => ({
+      clientId: option.label,
+      label: option.label,
+      text: option.text,
+      isCorrect: option.isCorrect,
+    })),
   );
   // The optional examinee-facing rationale (#326): authored on Multiple choice
   // only, shown after the examinee answers, never scored.
@@ -340,23 +365,21 @@ export function useConfigurationDraft({
     setGoalTouched(true);
     setLimits((current) => ({ ...current, goalSessionTokens: positiveWholeInput(value) }));
   };
-  // Archive / delete is a destructive flow, so it opens in the shared modal
-  // Dialog (#138) instead of expanding as a slab in the save bar. The trigger is
-  // kept so focus can return to it when the dialog closes.
-  const [dangerOpen, setDangerOpen] = useState(false);
-  const dangerTriggerRef = useRef<HTMLButtonElement>(null);
-  const openDanger = () => setDangerOpen(true);
-  const closeDanger = () => {
-    setDangerOpen(false);
-    requestAnimationFrame(() => dangerTriggerRef.current?.focus());
-  };
   const [testCases, setTestCases] = useState<EditableTestCase[]>(
     (configuration?.testCases ?? []).map((testCase) => ({ ...testCase })),
+  );
+  // Ticket T-20261214-001: one Reference prompt replaces the Test Case list in the
+  // editor. A legacy document still shows its live/first Reference Answer.
+  const [referencePrompt, setReferencePrompt] = useState(() =>
+    referencePromptFromConfiguration(configuration),
   );
   // A legacy stored per-Turn `label` is dropped on load (#198), so the next save
   // is label-free.
   const [referenceTurns, setReferenceTurns] = useState<EditableTurn[]>(
-    (configuration?.referenceConversation?.turns ?? []).map((turn) => ({ input: turn.input })),
+    (configuration?.referenceConversation?.turns ?? []).map((turn) => ({
+      id: nextReferenceTurnId(),
+      input: turn.input,
+    })),
   );
 
   // The Agent tab's template-variable chips, live preview, the Scoring tab's
@@ -402,6 +425,7 @@ export function useConfigurationDraft({
     setFields((current) => [
       ...current,
       {
+        clientId: nextClientId("field"),
         label: dimension === "prompt" ? "New prompt element" : "New output metric",
         description: "",
         kind: DEFAULT_FIELD_KIND_BY_DIMENSION[dimension],
@@ -439,12 +463,24 @@ export function useConfigurationDraft({
 
   const addOption = () => {
     setOptions((current) =>
-      relabelOptions([...current, { label: "", text: "", isCorrect: false }]),
+      relabelOptions([...current, { clientId: nextClientId("option"), label: "", text: "", isCorrect: false }]),
     );
   };
 
   const removeOption = (index: number) => {
     setOptions((current) => relabelOptions(current.filter((_, optionIndex) => optionIndex !== index)));
+  };
+
+  /** Grip drag / keyboard reorder: the correct flag travels with its option and
+   *  the list re-letters on drop (T-20261214-001 round 3). */
+  const moveOption = (from: number, to: number) => {
+    setOptions((current) => {
+      if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return current;
+      const next = [...current];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return relabelOptions(next);
+    });
   };
 
   const onMaterialAssetUploaded = (asset: QuestionAssetRecord, downloadUrl?: string) => {
@@ -486,6 +522,7 @@ export function useConfigurationDraft({
     limits,
     goalTouched,
     testCases,
+    referencePrompt,
     referenceTurns,
   });
   const savedAuthoredSignature = useRef<string | null>(null);
@@ -528,7 +565,10 @@ export function useConfigurationDraft({
       // Raw, not re-normalised: the draft must match the file the Admin imported.
       setMaterialItems(values.agent.materials);
       setTestCases(values.agent.testCases.map((testCase) => ({ ...testCase })));
-      setReferenceTurns(values.agent.referenceTurns.map((turn) => ({ ...turn })));
+      setReferencePrompt(values.agent.referencePrompt);
+      setReferenceTurns(
+        values.agent.referenceTurns.map((turn) => ({ id: nextReferenceTurnId(), input: turn.input })),
+      );
     }
     setMessage({
       kind: "info",
@@ -612,15 +652,23 @@ export function useConfigurationDraft({
       // Both weighted Types carry Materials in the document (#321); a Multiple
       // choice Question has no document and sends them beside the shell (#265).
       materials: materialItems,
+      // The one-reference-prompt contract (T-20261214-001): the authored prompt
+      // is canonical, and the internal replay case is derived from it so the
+      // existing Validation pipeline keeps one case to replay.
+      ...(type === "open_ended" ? { referencePrompt: referencePrompt.trim() } : {}),
       testCases:
         type === "open_ended"
-          ? testCases.map((testCase, index) => ({
-              id: testCase.id.trim() || `test-case-${index + 1}`,
-              label: testCase.label,
-              input: testCase.input,
-              referenceAnswer: testCase.referenceAnswer,
-              isLiveCase: testCase.isLiveCase,
-            }))
+          ? referencePrompt.trim() === ""
+            ? []
+            : [
+                {
+                  id: "reference-prompt",
+                  label: "Reference prompt",
+                  input: "",
+                  referenceAnswer: referencePrompt.trim(),
+                  isLiveCase: true,
+                },
+              ]
           : [],
       fileCreation: {
         enabled: fileCreation.enabled,
@@ -767,18 +815,19 @@ export function useConfigurationDraft({
   const setLiveTestCase = (index: number) => {
     setTestCases((current) => current.map((entry, i) => ({ ...entry, isLiveCase: i === index })));
   };
-  const updateTurn = (index: number, patch: Partial<EditableTurn>) => {
+  const updateTurn = (index: number, patch: Partial<Omit<EditableTurn, "id">>) => {
     setReferenceTurns((current) => current.map((turn, i) => (i === index ? { ...turn, ...patch } : turn)));
   };
   const addTurn = () => {
-    setReferenceTurns((current) => [...current, { input: "" }]);
+    setReferenceTurns((current) => [...current, { id: nextReferenceTurnId(), input: "" }]);
   };
-  const moveTurn = (index: number, direction: -1 | 1) => {
-    const target = index + direction;
+  /** Move one Turn to another position (grip drag / keyboard reorder). */
+  const moveTurn = (from: number, to: number) => {
     setReferenceTurns((current) => {
-      if (target < 0 || target >= current.length) return current;
+      if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return current;
       const next = [...current];
-      [next[index], next[target]] = [next[target], next[index]];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
       return next;
     });
   };
@@ -861,11 +910,14 @@ export function useConfigurationDraft({
     updateOption,
     addOption,
     removeOption,
+    moveOption,
     testCases,
     updateTestCase,
     addTestCase,
     removeTestCase,
     setLiveTestCase,
+    referencePrompt,
+    setReferencePrompt,
     referenceTurns,
     updateTurn,
     addTurn,
@@ -878,9 +930,5 @@ export function useConfigurationDraft({
     loadImportedConfiguration,
     save,
     saveAndValidate,
-    dangerOpen,
-    openDanger,
-    closeDanger,
-    dangerTriggerRef,
   };
 }

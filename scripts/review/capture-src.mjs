@@ -317,12 +317,16 @@ async function main() {
   try {
     const employeeStyles = await contextFor(browser, "employee", states);
     styleContexts.push({ context: employeeStyles, path: "/employee" });
+    // The per-Assessment result (T-20261214-002) is its own route with a
+    // route-scoped CSS Module; without its stylesheet the captured page would
+    // render unstyled, so collect it from the same employee session.
+    styleContexts.push({ context: employeeStyles, path: "/employee/assessments/176/result" });
   } catch (error) {
     console.warn(`employee styles skipped: ${String(error.message || error)}`);
   }
   const cssLength = await captureStyles(styleContexts);
   await admin.close();
-  for (const entry of styleContexts.slice(1)) await entry.context.close();
+  for (const context of new Set(styleContexts.slice(1).map((entry) => entry.context))) await context.close();
 
   const only = process.argv.slice(2).filter((argument) => !argument.startsWith("--"));
   const definitions = only.length ? PAGES.filter((page) => only.includes(page.id)) : PAGES;

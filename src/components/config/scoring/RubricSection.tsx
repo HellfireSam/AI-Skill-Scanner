@@ -22,7 +22,9 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDownIcon, ArrowUpIcon, CloseIcon, EditIcon, PlusIcon } from "@/components/icons";
+import { CloseIcon, EditIcon, PlusIcon } from "@/components/icons";
+import { ReorderGrip } from "@/components/reorder/ReorderGrip";
+import { useReorder } from "@/components/reorder/useReorder";
 import { SectionSwitcher, type SectionDefinition } from "@/components/SectionSwitcher";
 import { type FieldDimension, type QuestionType } from "@/lib/types";
 import { JUDGED_DIMENSIONS } from "@/lib/scoring-editor";
@@ -33,7 +35,7 @@ import { TokenEfficiencyPanel } from "./TokenEfficiencyPanel";
 import { fieldDimensionLabel, rubricGroupLabel } from "./labels";
 import { SCORING_COPY } from "./scoring-copy";
 import { ScoringSectionHead } from "./ScoringSectionHead";
-import type { RubricSectionProps } from "./types";
+import type { EditableField, RubricSectionProps } from "./types";
 
 /** The section id of the third group; not a judged dimension. */
 const TOKEN_EFFICIENCY_SECTION = "token_efficiency";
@@ -45,13 +47,13 @@ const TOKEN_EFFICIENCY_SECTION = "token_efficiency";
  */
 function RuleMeta({ label, value, suffix }: { label: string; value: ReactNode; suffix?: string }) {
   return (
-    <span className="micro muted min-w-0">
-      {/* The label/value pair and the target note wrap as units, never inside a
-          word, so a narrow block breaks between them instead of overflowing. */}
+    <span className="rubric-meta-item micro muted min-w-0">
+      {/* One hairline separates the groups (rule / target / weight); the values
+          are normal weight and the labels stay quiet (T-20261214-001 round 6). */}
       <span className="whitespace-nowrap">
-        <span className="faint">{label}</span> <b className="text-ink">{value}</b>
+        <span className="faint">{label}</span> <span className="rubric-meta-value">{value}</span>
       </span>
-      {suffix === undefined ? null : <span className="faint whitespace-nowrap"> · {suffix}</span>}
+      {suffix === undefined ? null : <span className="faint whitespace-nowrap"> {suffix}</span>}
     </span>
   );
 }
@@ -77,6 +79,154 @@ function ActiveSectionReporter({
   return <>{children}</>;
 }
 
+function RubricGroup({
+  dimension,
+  rows,
+  type,
+  expanded,
+  toggleExpanded,
+  remove,
+  updateField,
+  moveField,
+  criteriaTemplate,
+}: {
+  dimension: FieldDimension;
+  rows: { field: EditableField; index: number }[];
+  type: QuestionType;
+  expanded: number[];
+  toggleExpanded: (index: number) => void;
+  remove: (index: number) => void;
+  updateField: (index: number, patch: Partial<EditableField>) => void;
+  moveField: (from: number, to: number) => void;
+  criteriaTemplate?: RubricSectionProps["criteriaTemplate"];
+}) {
+  const { containerRef, liveMessage } = useReorder({
+    onMove: (from, to) => {
+      const source = rows[from]?.index;
+      const target = rows[to]?.index;
+      if (source === undefined || target === undefined) return;
+      moveField(source, target);
+    },
+    itemLabel: (index) => rows[index]?.field.label.trim() || "Untitled field",
+  });
+  return (
+    <div ref={containerRef} className="border border-rule bg-paper" data-reorder-list>
+      {rows.map(({ field, index }, rowIndex) => {
+        const isOpen = expanded.includes(index);
+        // The five Conversation rubrics are fixed: only their optional
+        // question-specific guidance is authored, never the title, description,
+        // rule, target or weight (confirmed review ticket T-20261210-002).
+        const locked = type === "conversation" && field.dimension === "prompt";
+        const rowTitle = field.label.trim() === "" ? "Untitled field" : field.label.trim();
+        const rule = SCORING_RULES[field.kind];
+        const rowLabel = field.label.trim() || "Untitled field";
+        return (
+          <div
+            key={field.clientId ?? field.key ?? `new-${index}`}
+            className={rowIndex === 0 ? undefined : "border-t border-rule"}
+            data-reorder-item={locked ? undefined : ""}
+            data-item-label={rowLabel}
+          >
+            <div className="px-3.5 pb-3.5 pt-3.5">
+              <div className="flex items-start gap-3">
+                {locked ? null : <ReorderGrip label={rowLabel} />}
+                {/* The title line (#213): Title on the left, the rule's metadata
+                    on the right. The two wrap together at narrow widths while
+                    the actions stay pinned to the block's top-right corner. */}
+                <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h3 className="row-title min-w-0 break-words">{rowTitle}</h3>
+                  {locked ? null : (
+                    <div className="rubric-meta-block">
+                      <RuleMeta
+                        label={SCORING_COPY.rubric.ruleLabel}
+                        value={SCORING_TYPE_LABELS[field.kind]}
+                      />
+                      {rule.authorsTarget ? (
+                        <RuleMeta label="Target" value={<span className="num">{field.target}</span>} />
+                      ) : null}
+                      <RuleMeta
+                        label={SCORING_COPY.rubric.weightLabel}
+                        value={<span className="num">{field.weight}</span>}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="rubric-actions-group flex-none">
+                  <button
+                    type="button"
+                    className="pen-btn"
+                    aria-label={locked ? `Edit question-specific guidance for ${rowTitle}` : `Edit ${rowTitle}`}
+                    aria-expanded={isOpen}
+                    aria-controls={`rubric-field-${index}`}
+                    onClick={() => toggleExpanded(index)}
+                  >
+                    <EditIcon className="icon-sm" />
+                  </button>
+                  {locked ? null : (
+                    <button
+                      type="button"
+                      className="remove-icon"
+                      aria-label="Remove rubric field"
+                      title="Remove rubric field"
+                      onClick={() => remove(index)}
+                    >
+                      <CloseIcon className="icon-sm" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              {locked ? (
+                <>
+                  <div className="mt-2">
+                    <span className="rubric-locked-label">Criteria</span>
+                    {field.description.trim() === "" ? null : (
+                      <p className="hint mt-1 whitespace-pre-line break-words">{field.description}</p>
+                    )}
+                  </div>
+                  <div className="mt-2 border-t border-rule pt-2">
+                    <span className="rubric-locked-label">Question-specific guidance</span>
+                    {(field.guidance ?? "").trim() !== "" ? (
+                      <p className="hint mt-1 whitespace-pre-line break-words">{field.guidance}</p>
+                    ) : (
+                      <p className="hint mt-1 faint">
+                        No question-specific guidance — the assessor sees only this description and the conversation.
+                      </p>
+                    )}
+                  </div>
+                </>
+              ) : field.description.trim() !== "" ? (
+                <p className="hint mt-1 whitespace-pre-line break-words">{field.description}</p>
+              ) : null}
+            </div>
+            {isOpen ? (
+              <div id={`rubric-field-${index}`} className="border-t border-rule bg-band px-3.5 py-3.5">
+                <div className="rubric-editor-card">
+                  <div className="rubric-editor-head">
+                    <h3 className="sub-title">{SCORING_COPY.editor.title}</h3>
+                  </div>
+                  {/* The one shared Rubric Field editor (#181), used here and by
+                      the New Question form. */}
+                  <RubricFieldEditor
+                    field={field}
+                    ariaPrefix={`Rubric field ${index + 1}`}
+                    onChange={(patch) => updateField(index, patch)}
+                    criteriaTemplate={criteriaTemplate}
+                    mode={locked ? "guidance" : "full"}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+      <span className="sr-only" role="status" aria-live="polite">
+        {liveMessage}
+      </span>
+    </div>
+  );
+};
+
+
 export function RubricSection({
   type,
   fields,
@@ -91,7 +241,6 @@ export function RubricSection({
 }: RubricSectionProps) {
   const [activeDimension, setActiveDimension] = useState<FieldDimension | null>("output");
   const [expanded, setExpanded] = useState<number[]>([]);
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
 
   const toggleExpanded = (index: number) => {
     setExpanded((current) =>
@@ -120,167 +269,7 @@ export function RubricSection({
     if (rows.length === 0) {
       return <p className="rubric-empty">{SCORING_COPY.rubric.empty(fieldDimensionLabel(type, dimension))}</p>;
     }
-    return (
-      <div className="border border-rule bg-paper">
-        {rows.map(({ field, index }, rowIndex) => {
-          const isOpen = expanded.includes(index);
-          // The five Conversation rubrics are fixed: only their optional
-          // question-specific guidance is authored, never the title, description,
-          // rule, target or weight (confirmed review ticket T-20261210-002).
-          const locked = type === "conversation" && field.dimension === "prompt";
-          const rowTitle = field.label.trim() === "" ? "Untitled field" : field.label.trim();
-          const rule = SCORING_RULES[field.kind];
-          const positionInGroup = rows.findIndex((row) => row.index === index);
-          const previousInGroup = positionInGroup > 0 ? rows[positionInGroup - 1].index : null;
-          const nextInGroup = positionInGroup >= 0 && positionInGroup < rows.length - 1 ? rows[positionInGroup + 1].index : null;
-          return (
-            <div
-              key={`${field.key ?? "new"}-${index}`}
-              className={rowIndex === 0 ? undefined : "border-t border-rule"}
-              draggable={!locked}
-              onDragStart={() => {
-                if (!locked) setDraggedIndex(index);
-              }}
-              onDragOver={(event) => {
-                if (!locked) event.preventDefault();
-              }}
-              onDrop={() => {
-                if (!locked && draggedIndex !== null && rows.some((row) => row.index === draggedIndex)) {
-                  moveField(draggedIndex, index);
-                }
-                setDraggedIndex(null);
-              }}
-            >
-              <div className="px-3.5 pb-3.5 pt-3.5">
-                <div className="flex items-start gap-3">
-                  {locked ? null : (
-                    <span
-                      className="mt-0.5 cursor-grab select-none text-faint"
-                      title="Drag to reorder"
-                      aria-hidden="true"
-                    >
-                      ⋮⋮
-                    </span>
-                  )}
-                  {/* The title line (#213): Title on the left, the rule's metadata
-                      on the right. The two wrap together at narrow widths while
-                      the actions stay pinned to the block's top-right corner. */}
-                  <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <h3 className="row-title min-w-0 break-words">{rowTitle}</h3>
-                    {locked ? null : (
-                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <RuleMeta
-                          label={SCORING_COPY.rubric.ruleLabel}
-                          value={SCORING_TYPE_LABELS[field.kind]}
-                          {...(rule.authorsTarget
-                            ? { suffix: SCORING_COPY.rubric.targetValue(field.target) }
-                            : {})}
-                        />
-                        <RuleMeta
-                          label={SCORING_COPY.rubric.weightLabel}
-                          value={<span className="num">{field.weight}</span>}
-                        />
-                      </div>
-                    )}
-                  </div>
-                  <div className="rubric-actions-group flex-none">
-                    {locked ? null : (
-                      <>
-                        <button
-                          type="button"
-                          className="pen-btn"
-                          aria-label={`Move ${rowTitle} up`}
-                          title="Move up"
-                          disabled={previousInGroup === null}
-                          onClick={() => {
-                            if (previousInGroup !== null) moveField(index, previousInGroup);
-                          }}
-                        >
-                          <ArrowUpIcon className="icon-sm" />
-                        </button>
-                        <button
-                          type="button"
-                          className="pen-btn"
-                          aria-label={`Move ${rowTitle} down`}
-                          title="Move down"
-                          disabled={nextInGroup === null}
-                          onClick={() => {
-                            if (nextInGroup !== null) moveField(index, nextInGroup);
-                          }}
-                        >
-                          <ArrowDownIcon className="icon-sm" />
-                        </button>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      className="pen-btn"
-                      aria-label={locked ? `Edit question-specific guidance for ${rowTitle}` : `Edit ${rowTitle}`}
-                      aria-expanded={isOpen}
-                      aria-controls={`rubric-field-${index}`}
-                      onClick={() => toggleExpanded(index)}
-                    >
-                      <EditIcon className="icon-sm" />
-                    </button>
-                    {locked ? null : (
-                      <button
-                        type="button"
-                        className="remove-icon"
-                        aria-label="Remove rubric field"
-                        title="Remove rubric field"
-                        onClick={() => remove(index)}
-                      >
-                        <CloseIcon className="icon-sm" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-                {locked ? (
-                  <>
-                    <div className="mt-2">
-                      <span className="rubric-locked-label">Criteria</span>
-                      {field.description.trim() === "" ? null : (
-                        <p className="hint mt-1 whitespace-pre-line break-words">{field.description}</p>
-                      )}
-                    </div>
-                    <div className="mt-2 border-t border-rule pt-2">
-                      <span className="rubric-locked-label">Question-specific guidance</span>
-                      {(field.guidance ?? "").trim() !== "" ? (
-                        <p className="hint mt-1 whitespace-pre-line break-words">{field.guidance}</p>
-                      ) : (
-                        <p className="hint mt-1 faint">
-                          No question-specific guidance — the assessor sees only this description and the conversation.
-                        </p>
-                      )}
-                    </div>
-                  </>
-                ) : field.description.trim() !== "" ? (
-                  <p className="hint mt-1 whitespace-pre-line break-words">{field.description}</p>
-                ) : null}
-              </div>
-              {isOpen ? (
-                <div id={`rubric-field-${index}`} className="border-t border-rule bg-band px-3.5 py-3.5">
-                  <div className="rubric-editor-card">
-                    <div className="rubric-editor-head">
-                      <h3 className="sub-title">{SCORING_COPY.editor.title}</h3>
-                    </div>
-                    {/* The one shared Rubric Field editor (#181), used here and by
-                        the New Question form. */}
-                    <RubricFieldEditor
-                      field={field}
-                      ariaPrefix={`Rubric field ${index + 1}`}
-                      onChange={(patch) => updateField(index, patch)}
-                      criteriaTemplate={criteriaTemplate}
-                      mode={locked ? "guidance" : "full"}
-                    />
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-    );
+    return <RubricGroup dimension={dimension} rows={rows} type={type} expanded={expanded} toggleExpanded={toggleExpanded} remove={remove} updateField={updateField} moveField={moveField} criteriaTemplate={criteriaTemplate} />;
   };
 
   // Each tab label carries its group's field count in parentheses, so the

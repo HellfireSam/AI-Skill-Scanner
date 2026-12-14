@@ -1,6 +1,6 @@
 # ADR-0063: Function-free Questions
 
-**Status:** accepted (13 December 2026; T-R1-273 implementation, issue #325). Consumes
+**Status:** accepted (13 December 2026; T-R1-273 implementation, issue #325); the config breadcrumb's Function segment is removed by T-20261214-001 (14 December 2026), leaving **Question log** as the only crumb. Consumes
 [ADR-0059](0059-assessment-container-owned-scoring.md) and
 [ADR-0062](0062-published-assessment-delivery.md). Spec:
 [docs/specs/assessment-owned-scoring-and-attempt-policy.md](../specs/assessment-owned-scoring-and-attempt-policy.md).

@@ -25,7 +25,7 @@
 
 import { useId, useRef } from "react";
 import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
-import { InfoIcon } from "@/components/icons";
+import { FieldInfo } from "@/components/config/FieldInfo";
 import { TemplateVariablePicker } from "@/components/config/TemplateVariablePicker";
 import { conversationTemplateContract, conversationTemplateError } from "@/lib/conversation-template";
 import { captureCaret, insertTemplateVariableIntoTextarea } from "@/components/config/template-caret";
@@ -72,33 +72,6 @@ interface Props {
    * normal editor. Defaults to "full".
    */
   mode?: "full" | "guidance";
-}
-
-/**
- * A small `i` beside a field label whose hint appears on hover and focus. The
- * hint stays in the accessibility tree through `aria-describedby`, so it is not
- * a pointer-only affordance.
- */
-function FieldInfo({
-  hintId,
-  label,
-  hint,
-}: {
-  hintId: string;
-  label: string;
-  /** Plain text, or composed content such as the full rule-hint list (#222). */
-  hint: React.ReactNode;
-}) {
-  return (
-    <span className="field-info">
-      <button type="button" className="field-info-btn" aria-label={`About ${label}`} aria-describedby={hintId}>
-        <InfoIcon className="icon-sm" />
-      </button>
-      <span role="tooltip" id={hintId} className="field-info-tip">
-        {hint}
-      </span>
-    </span>
-  );
 }
 
 export function RubricFieldEditor({

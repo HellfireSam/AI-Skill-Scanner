@@ -750,7 +750,7 @@ equal(
     "limits",
     "reference-prompt",
   ],
-  "a Single prompt exposes its question, scoring, agent and Reference Prompt surfaces",
+  "a Single prompt exposes its question, scoring, agent and Reference prompt surfaces",
 );
 equal(
   configSectionsFor("multiple_choice").map((section) => section.id),
@@ -772,8 +772,8 @@ equal(
 );
 equal(
   configSectionsFor("open_ended").at(-1)?.label,
-  "Reference Prompt",
-  "a Single prompt keeps the Reference Prompt label: its surface stores Test cases, not a conversation",
+  "Reference prompt",
+  "a Single prompt's fourth surface is the sentence-case Reference prompt (T-20261214-001), not a conversation",
 );
 equal(
   [...new Set(configSectionsFor("conversation").map((section) => section.group))],
@@ -807,13 +807,13 @@ const openEndedEditTargets = replayLogEditTargets("open_ended");
 equal(openEndedEditTargets.length, 3, "the Open-Ended replay log also carries exactly three edit links");
 equal(
   openEndedEditTargets.map((target) => target.label),
-  ["Edit scoring rubric", "Edit agent configuration", "Edit test cases"],
+  ["Edit scoring rubric", "Edit agent configuration", "Edit reference prompt"],
   "an Open-Ended Prompt names the sections it actually stores, never a system prompt or Turn list",
 );
 equal(
   openEndedEditTargets[2].sectionId,
-  "test-cases",
-  "an Open-Ended Prompt's third edit link targets its Test cases section",
+  "reference-prompt",
+  "an Open-Ended Prompt's third edit link targets its Reference prompt section",
 );
 equal(
   replayLogEditTargets("multiple_choice").length,

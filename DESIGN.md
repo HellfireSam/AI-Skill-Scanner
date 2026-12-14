@@ -317,7 +317,7 @@ words for stored values (#174, ADR-0051):
   assessed" are retired; the stored `unscored` token stays frozen.
 - guardrails `allow|warn|throttle|block` → Allowed / Warned / Throttled / Blocked.
 - validation `passed|failed` → Executed / Execution failed — the certificate is an execution record, not
-  a pass line. A replay Test Case reads Judged / No judgement.
+  a pass line. A replay case reads Judged / No judgement.
 - Artifact kinds and scan states read as phrases (Generated file, Scanned clean, …).
 
 **Raw database tokens never appear as interface copy.** The refused-prompt label is the report's
@@ -407,11 +407,11 @@ their configuration names, **Prompt injection** and **Relevance check**.
   course line) and no peer comparison at any level. A certificate that stored no dimension roll-up or no
   judged field evidence explains the gap instead of printing a fabricated score or field. There is no
   declared-submission entry: Validation judges the replay's own final response (#145). A Single prompt
-  replay keeps **Replay** (each Test Case's input, Reference Answer and Agent output) and **Field
-  evidence** unchanged. The failed-validation note and the "no replay log stored" state sit in the
+  replay keeps **Replay** (the reference prompt as the replay input, Reference Answer and Agent
+  output) and **Field evidence** unchanged. The failed-validation note and the "no replay log stored" state sit in the
   section they describe. The modal head (title, subtitle, status stamp, one Close) is unchanged, and the
   footer carries **exactly three edit links** — **Edit scoring rubric**, **Edit system prompt** and
-  **Edit reference turns** on a Conversation (Edit test cases on a Single prompt) — that close the
+  **Edit reference turns** on a Conversation (Edit reference prompt on a Single prompt) — that close the
   log, switch the workbench to the matching tab and scroll its section into view.
 - **Rail Result head** (Validation): the settled certificate reads **Result** with its status on the
   left edge beside the label, then Issued, **Assessor model**, Reference score and one **View replay
@@ -513,13 +513,17 @@ their configuration names, **Prompt injection** and **Relevance check**.
   picker inserts a reserved Question variable or a Material title at the caret and previews exactly the
   text it would insert (#215/#274). The hidden legacy `{{material_N}}` and `{{questionContext}}` aliases
   validate and resolve for an already-saved prompt but are never offered. A goal larger than the Session token limit is refused with both numbers beside the save
-  actions and nothing is saved. The **Reference conversation** tab holds Test Cases and Reference
-  Answers on a Single prompt or, on a Conversation, the ordered reference turns a Validation replay
-  runs, with the one-line description **Validation replays this conversation**. An icon-only **+** in the
-  section head (accessible name and title **Add turn**) appends a Turn; each Turn shows only its input
-  under a **Turn X input** heading — the optional per-Turn Label is retired (#198), a legacy stored label
-  is dropped on re-save and Validation's Turn cases read **Turn N** — while Turn removal uses the cross
-  icon and the move-up/move-down controls stay. There is no authored submission field, because
+  actions and nothing is saved. The **Reference conversation** tab holds, on a Single prompt, one
+  **Reference prompt** — the prompt Validation inserts and the judge scores the agent response
+  against, with the one-line description **The one prompt Validation inserts and replays; the judge
+  scores the agent response against this Question's rubric**; there is no case list, count, Test
+  Case id, per-case input material or live-run radio (T-20261214-001, ADR-0064) — or, on a
+  Conversation, the ordered reference turns a Validation replay runs, with the one-line description
+  **Validation replays this conversation**. An icon-only **+** in the section head (accessible name and
+  title **Add turn**) appends a Turn; each Turn shows only its input under a **Turn X input** heading —
+  the optional per-Turn Label is retired (#198), a legacy stored label is dropped on re-save and
+  Validation's Turn cases read **Turn N** — while Turn removal is a cross icon in the row's top-right
+  corner and the row reorders by its grip. There is no authored submission field, because
   Validation judges the replay's own final Agent reply and generated Artifacts (#145). The **Validation**
   rail keeps its name, shows readiness, **Run validation**, and the settled **Result** with the status on
   the left edge, Issued, **Assessor model**, Reference score and one **View replay log** button (§6).

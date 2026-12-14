@@ -2829,7 +2829,141 @@
   .scroll-thin {
     scrollbar-width: thin;
   }
+
+  /* Drag-to-reorder (ticket T-20261214-001) -------------------------
+     One grip-only pointer interaction for every reorderable surface: the grip
+     is the only drag origin, the row is not `draggable`, and `useReorder` adds
+     the lifted ghost while the other rows FLIP to their new places. */
+  .reorder-grip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 26px;
+    height: 30px;
+    margin: -4px 0 -4px -4px;
+    padding: 0;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--faint);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1;
+    letter-spacing: -0.08em;
+    cursor: grab;
+    touch-action: none;
+  }
+  .reorder-grip:hover {
+    color: var(--ink);
+    border-color: var(--line-strong);
+    background: var(--white);
+  }
+  .reorder-grip:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+    color: var(--ink);
+  }
+  .reorder-grip:active {
+    cursor: grabbing;
+  }
+  .reorder-lifted,
+  [data-reorder-lifted] {
+    opacity: 0.28;
+  }
+  .reorder-ghost {
+    position: fixed;
+    z-index: 80;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--white);
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 10px 30px rgba(20, 23, 26, 0.18);
+    opacity: 0.96;
+  }
+  body.is-reordering {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  /* Rubric metadata: one hairline between groups, normal-weight values
+     (ticket T-20261214-001 round 6). */
+  .rubric-meta-block {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+  }
+  .rubric-meta-item + .rubric-meta-item {
+    border-left: 1px solid var(--line-strong);
+    padding-left: 10px;
+  }
+  .rubric-meta-value {
+    font-weight: 400;
+    color: var(--ink);
+  }
+
+  /* Archive / delete sits directly below the page-head actions (T-20261214-001,
+     variant A chosen). */
+  .config-head-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .config-head-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* Sentence-case labels on the Question configuration workbench: the shipped
+     stylesheet uppercases these by class, the HTML is already sentence case
+     (ticket T-20261214-001 round 2). */
+  main.wrap:has(.config-workbench) .page-kicker .helper,
+  main.wrap:has(.config-workbench) .config-index-group-label,
+  main.wrap:has(.config-workbench) .rubric-locked-label {
+    text-transform: none;
+    letter-spacing: 0.01em;
+  }
 }
+
+/* ------------------------------------------------- Employee Assessment result
+   fit scale fallback (T-20261214-002). The live page sets `--rep-dh` inline on
+   <html> with the proposal's 0.6–1.02 measuring loop; these breakpoints are the
+   no-JS fallback for the static source-tree snapshot (which cannot run the
+   loop), mirroring the loop's factor at the common desktop viewports so the
+   captured page never clips and is never smaller than the ticket view. */
+:root {
+  --rep-dh: 1.02;
+}
+@media (min-width: 1101px) and (max-height: 970px) { :root { --rep-dh: 0.98; } }
+@media (min-width: 1101px) and (max-height: 950px) { :root { --rep-dh: 0.96; } }
+@media (min-width: 1101px) and (max-height: 900px) { :root { --rep-dh: 0.94; } }
+@media (min-width: 1101px) and (max-height: 880px) { :root { --rep-dh: 0.90; } }
+@media (min-width: 1101px) and (max-height: 850px) { :root { --rep-dh: 0.88; } }
+@media (min-width: 1101px) and (max-height: 820px) { :root { --rep-dh: 0.86; } }
+@media (min-width: 1101px) and (max-height: 800px) { :root { --rep-dh: 0.82; } }
+@media (min-width: 1101px) and (max-height: 780px) { :root { --rep-dh: 0.80; } }
+@media (min-width: 1101px) and (max-height: 750px) { :root { --rep-dh: 0.78; } }
+@media (min-width: 1101px) and (max-height: 740px) { :root { --rep-dh: 0.76; } }
+@media (min-width: 1101px) and (max-height: 710px) { :root { --rep-dh: 0.74; } }
+@media (min-width: 1101px) and (max-height: 690px) { :root { --rep-dh: 0.72; } }
+@media (min-width: 1101px) and (max-height: 670px) { :root { --rep-dh: 0.70; } }
+@media (min-width: 1101px) and (max-height: 650px) { :root { --rep-dh: 0.68; } }
+
+@media (min-width: 1101px) and (max-width: 1320px) and (max-height: 920px) { :root { --rep-dh: 0.92; } }
+@media (min-width: 1101px) and (max-width: 1320px) and (max-height: 850px) { :root { --rep-dh: 0.84; } }
+@media (min-width: 1101px) and (max-width: 1320px) and (max-height: 820px) { :root { --rep-dh: 0.82; } }
+@media (min-width: 1101px) and (max-width: 1320px) and (max-height: 760px) { :root { --rep-dh: 0.76; } }
+@media (min-width: 1101px) and (max-width: 1320px) and (max-height: 700px) { :root { --rep-dh: 0.72; } }
+@media (min-width: 1101px) and (max-width: 1240px) and (max-height: 860px) { :root { --rep-dh: 0.82; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 960px) { :root { --rep-dh: 0.88; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 860px) { :root { --rep-dh: 0.84; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 820px) { :root { --rep-dh: 0.82; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 800px) { :root { --rep-dh: 0.80; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 760px) { :root { --rep-dh: 0.78; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 740px) { :root { --rep-dh: 0.74; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 710px) { :root { --rep-dh: 0.72; } }
 
 /* --------------------------------------------------------------- motion */
 

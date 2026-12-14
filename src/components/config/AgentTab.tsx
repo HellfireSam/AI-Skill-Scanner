@@ -10,7 +10,9 @@
  * Goal token usage, which lives on the Scoring tab's Token Efficiency group (#182).
  */
 
+import { useId } from "react";
 import { SectionHeading, Stamp } from "@/components/ui";
+import { FieldInfo } from "@/components/config/FieldInfo";
 import { FILE_CREATION_FORMATS, FILE_CREATION_FORMAT_LABELS, type FileCreationFormat } from "@/lib/types";
 import { CONFIG_COPY } from "@/components/config/config-copy";
 import { isWeightedQuestionType } from "@/lib/types";
@@ -32,6 +34,9 @@ interface Props {
 export function AgentSection({ draft, approvedModels, section }: Props) {
   const { question } = draft;
   const type = question.type;
+  // Ticket T-20261214-001 round 5: the Temperature default lives in the shipped
+  // info tooltip, not in a visible helper line.
+  const temperatureHintId = `${useId()}-agent-temperature-hint`;
 
   return (
     <div className="space-y-6">
@@ -61,9 +66,16 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
             </select>
           </div>
           <div>
-            <label className="label" htmlFor="agent-temperature">
-              Temperature
-            </label>
+            <span className="label-row">
+              <label className="label" htmlFor="agent-temperature">
+                Temperature
+              </label>
+              <FieldInfo
+                hintId={temperatureHintId}
+                label="the temperature"
+                hint={CONFIG_COPY.agent.temperatureHint}
+              />
+            </span>
             <input
               id="agent-temperature"
               type="number"
@@ -71,13 +83,10 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
               max={2}
               step={0.1}
               className="input"
-              aria-describedby="agent-temperature-hint"
+              aria-describedby={temperatureHintId}
               value={draft.temperature}
               onChange={(event) => draft.setTemperature(event.target.value)}
             />
-            <p id="agent-temperature-hint" className="hint mt-1.5">
-              {CONFIG_COPY.agent.temperatureHint}
-            </p>
           </div>
           <div>
             <label className="label" htmlFor="agent-name">

@@ -885,7 +885,16 @@ export interface QuestionConfigurationDocument {
    * resolve to an empty list.
    */
   materials: MaterialItem[];
-  /** Open-Ended only: the scenarios Validation replays. */
+  /**
+   * Open-Ended only (ticket T-20261214-001): the one Reference prompt Validation
+   * inserts and the judge scores the agent response against. Absent on legacy
+   * documents, which keep reading their live/first Test Case's Reference Answer.
+   */
+  referencePrompt?: string;
+  /**
+   * Open-Ended only: the replay scenarios. With `referencePrompt` this is the one
+   * derived internal case; a legacy document keeps its authored case list.
+   */
   testCases: ConfigurationTestCase[];
   /** Conversation only: the ordered replay that gates Ready. */
   referenceConversation: ConfigurationReferenceConversation | null;

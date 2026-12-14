@@ -41,9 +41,6 @@ export function ScoringSection({ draft, section }: Props) {
   if (section === "rubric-fields") {
     return (
       <>
-        <p className="hint mb-2.5" id="assessment-owned-scoring-hint">
-          Deliverable / Prompting weights and the Attempt policy are set on the Assessment.
-        </p>
         <RubricSection
         type={type}
         fields={draft.fields}
@@ -68,6 +65,7 @@ export function ScoringSection({ draft, section }: Props) {
         updateOption={draft.updateOption}
         removeOption={draft.removeOption}
         addOption={draft.addOption}
+        moveOption={draft.moveOption}
         rationale={draft.rationale}
         setRationale={draft.setRationale}
       />

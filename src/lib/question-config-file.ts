@@ -257,6 +257,11 @@ function configurationShapeError(configuration: unknown, questionType: QuestionT
   for (const material of configuration.materials) {
     if (materialShapeError(material) !== null) return invalid;
   }
+  // The one-reference-prompt contract (ticket T-20261214-001): optional, but it
+  // must be text when present, and it replaces the authored Test Case list.
+  if (configuration.referencePrompt !== undefined && typeof configuration.referencePrompt !== "string") {
+    return invalid;
+  }
   if (!Array.isArray(configuration.testCases)) return invalid;
   for (const testCase of configuration.testCases) {
     if (testCaseShapeError(testCase) !== null) return invalid;

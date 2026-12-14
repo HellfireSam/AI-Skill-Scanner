@@ -15,6 +15,8 @@
  */
 
 import { CloseIcon, PlusIcon } from "@/components/icons";
+import { ReorderGrip } from "@/components/reorder/ReorderGrip";
+import { useReorder } from "@/components/reorder/useReorder";
 import { CONFIG_COPY } from "@/components/config/config-copy";
 import { RATIONALE_MAX_LENGTH } from "@/lib/types";
 import { SectionHeading, Stamp } from "@/components/ui";
@@ -30,18 +32,22 @@ export function AnswerOptionsSection({
   updateOption,
   removeOption,
   addOption,
+  moveOption,
   rationale,
   setRationale,
 }: AnswerOptionsSectionProps) {
+  const { containerRef, liveMessage } = useReorder<HTMLOListElement>({
+    onMove: moveOption,
+    itemLabel: (index) => `Option ${optionLetter(index)}`,
+  });
   return (
     <div className="space-y-6">
       <section className="plate scroll-mt-20" id="answer-options" aria-label="Answer options">
         <div className="plate-head">
           <SectionHeading
             title="Answer options"
-            subtitle="Tick every correct option. One tick = single-select; two or more = multi-select with negative marking."
             aside={
-              <>
+              <div className="flex flex-wrap items-center gap-2">
                 <Stamp tone="neutral">
                   {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
                 </Stamp>
@@ -49,21 +55,24 @@ export function AnswerOptionsSection({
                   <PlusIcon className="icon-sm" aria-hidden="true" />
                   Add option
                 </button>
-              </>
+              </div>
             }
           />
         </div>
         <div className="plate-body">
           {options.length === 0 ? null : (
-            <ol className="border border-rule bg-paper" aria-label="Answer options">
+            <ol ref={containerRef} className="border border-rule bg-paper" aria-label="Answer options" data-reorder-list>
               {options.map((option, index) => {
                 const letter = optionLetter(index);
                 const cannotRemove = options.length <= 2;
                 return (
                   <li
-                    key={`${option.label}-${index}`}
+                    key={option.clientId ?? `${option.label}-${index}`}
                     className={`flex items-start gap-3 px-3 py-2.5 ${index === 0 ? "" : "border-t border-rule"}`}
+                    data-reorder-item
+                    data-item-label={`Option ${letter}`}
                   >
+                    <ReorderGrip label={`Option ${letter}`} />
                     <button
                       type="button"
                       aria-pressed={option.isCorrect}
@@ -114,6 +123,9 @@ export function AnswerOptionsSection({
               })}
             </ol>
           )}
+          <span className="sr-only" role="status" aria-live="polite">
+            {liveMessage}
+          </span>
           {correctCount === 0 ? (
             <p className="mt-3 text-[13px] font-medium text-signal" role="status">
               Mark at least one option as correct, otherwise the question cannot become Ready.

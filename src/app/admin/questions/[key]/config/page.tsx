@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countAttempts } from "@/lib/repository";
-import { assessmentContextsForQuestions, questionDeliveryFunctionLabel } from "@/lib/assessment-delivery";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { isOperatorConsoleEnabled, approvedAgentModels } from "@/lib/operator-console";
 import { buildConfigurationWorkbench } from "@/lib/configuration-service";
@@ -10,6 +9,7 @@ import { configLedeFor } from "@/lib/question-config";
 import { ValidatePanel } from "@/components/config/ValidatePanel";
 import { PageHeader, TypeMark } from "@/components/ui";
 import { DownloadIcon } from "@/components/icons";
+import { LifecycleAction } from "@/components/config/LifecycleAction";
 import { exportConfigUnavailableReason, questionConfigFileName } from "@/lib/question-config-file";
 import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
 
@@ -34,7 +34,6 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   const workbench = await buildConfigurationWorkbench(organizationId, key);
   if (!workbench) notFound();
   const attempts = await countAttempts(organizationId, workbench.question.id);
-  const deliveryContexts = await assessmentContextsForQuestions(organizationId, [workbench.question.id]);
   const { question, readiness, validation, latestRun } = workbench;
   const structuralOk = question.type === "multiple_choice" ? false : readiness.hasMaterial;
   const structuralReason = structuralOk ? "" : readiness.reason;
@@ -48,10 +47,6 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
     <div>
       <nav className="breadcrumb" aria-label="Breadcrumb">
         <Link href="/admin/questions">Question log</Link>
-        <span>/</span>
-        <span>
-          {questionDeliveryFunctionLabel(deliveryContexts.get(question.id), question.functionName)}
-        </span>
       </nav>
 
       <PageHeader
@@ -72,7 +67,8 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
           ) : undefined
         }
         actions={
-          <>
+          <div className="config-head-actions">
+            <div className="config-head-actions-row">
             {exportReason === null && configurationVersion !== null ? (
               <a
                 className="btn btn-secondary inline-flex w-10 items-center justify-center px-0"
@@ -110,7 +106,9 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
                 Open examinee view
               </Link>
             ) : null}
-          </>
+            </div>
+            <LifecycleAction questionKey={question.key} archived={question.archived} attempts={attempts} />
+          </div>
         }
       />
 
@@ -118,7 +116,6 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
         key={workbenchRevision}
         workbench={workbench}
         approvedModels={approvedAgentModels()}
-        attempts={attempts}
       >
         <ValidatePanel
           questionKey={question.key}

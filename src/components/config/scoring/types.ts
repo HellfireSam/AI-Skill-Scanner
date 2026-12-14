@@ -5,6 +5,8 @@ import type { MaterialIdentifierContext } from "@/lib/conversation-template";
 /** The editable shape of one Rubric Field in the workbench. */
 export interface EditableField {
   key?: string;
+  /** Client-only stable identity for keyed reorder rows (T-20261214-001). */
+  clientId?: string;
   label: string;
   description: string;
   kind: FieldKind;
@@ -24,6 +26,8 @@ export interface EditableField {
 
 /** The editable shape of one Multiple Choice answer option. */
 export interface EditableOption {
+  /** Client-only stable identity for keyed reorder rows (T-20261214-001). */
+  clientId?: string;
   label: string;
   text: string;
   isCorrect: boolean;
@@ -64,6 +68,8 @@ export interface AnswerOptionsSectionProps {
   updateOption: (index: number, patch: Partial<EditableOption>) => void;
   removeOption: (index: number) => void;
   addOption: () => void;
+  /** Reorder one option to another position; the list re-letters A, B, C… */
+  moveOption: (from: number, to: number) => void;
   /** The optional examinee-facing rationale shown after answering (#326). */
   rationale: string;
   setRationale: (value: string) => void;

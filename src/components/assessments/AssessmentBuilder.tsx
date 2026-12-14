@@ -11,7 +11,7 @@
  * and can only run when every Question is Ready and the weights are valid.
  */
 
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   assessmentPublishBlocker,
@@ -37,7 +37,9 @@ import {
   type QuestionType,
 } from "@/lib/types";
 import { EmptyState, SectionHeading, Stamp, TypeMark } from "@/components/ui";
-import { ArrowDownIcon, ArrowUpIcon, CloseIcon, PlusIcon } from "@/components/icons";
+import { CloseIcon, PlusIcon } from "@/components/icons";
+import { ReorderGrip } from "@/components/reorder/ReorderGrip";
+import { useReorder } from "@/components/reorder/useReorder";
 
 export interface AssessmentQuestionOption {
   id: number;
@@ -524,7 +526,6 @@ function QuestionsSection({
     .filter((question) => !draft.questionIds.includes(question.id))
     .sort((a, b) => a.title.localeCompare(b.title));
   const [picker, setPicker] = useState<string>("");
-  const dragIndex = useRef<number | null>(null);
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= draft.questionIds.length || from === to) return;
@@ -536,12 +537,11 @@ function QuestionsSection({
     });
   };
 
-  const onDrop = (event: DragEvent<HTMLLIElement>, index: number) => {
-    event.preventDefault();
-    const from = dragIndex.current;
-    dragIndex.current = null;
-    if (from !== null) move(from, index);
-  };
+  // Ticket T-20261214-001: one shared grip-only FLIP reorder, no arrows.
+  const { containerRef, liveMessage } = useReorder<HTMLOListElement>({
+    onMove: move,
+    itemLabel: (index) => selectedQuestions[index]?.title ?? `Question ${index + 1}`,
+  });
 
   return (
     <section className="plate scroll-mt-20" id="questions" aria-label="Assessment questions">
@@ -555,23 +555,15 @@ function QuestionsSection({
         {selectedQuestions.length === 0 ? (
           <EmptyState title="No Questions yet" body="Add Ready Questions from the Question log to build this Assessment." />
         ) : (
-          <ol className="space-y-2" aria-label="Ordered Questions">
+          <ol ref={containerRef} className="space-y-2" aria-label="Ordered Questions" data-reorder-list>
             {selectedQuestions.map((question, index) => (
               <li
                 key={question.id}
                 className="flex items-start gap-3 border border-rule bg-white px-3 py-2.5"
-                draggable
-                onDragStart={() => (dragIndex.current = index)}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => onDrop(event, index)}
+                data-reorder-item
+                data-item-label={question.title}
               >
-                <span
-                  className="mt-0.5 cursor-grab select-none text-faint"
-                  title="Drag to reorder"
-                  aria-hidden="true"
-                >
-                  ⋮⋮
-                </span>
+                <ReorderGrip label={question.title} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <span className="text-[13px] font-semibold text-ink">{question.title}</span>
@@ -589,24 +581,6 @@ function QuestionsSection({
                 <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
-                    className="btn btn-quiet p-1"
-                    onClick={() => move(index, index - 1)}
-                    disabled={index === 0}
-                    aria-label={`Move ${question.title} up`}
-                  >
-                    <ArrowUpIcon aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-quiet p-1"
-                    onClick={() => move(index, index + 1)}
-                    disabled={index === selectedQuestions.length - 1}
-                    aria-label={`Move ${question.title} down`}
-                  >
-                    <ArrowDownIcon aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
                     className="btn btn-quiet p-1 text-signal"
                     onClick={() =>
                       setDraft((current) => ({
@@ -621,6 +595,9 @@ function QuestionsSection({
                 </div>
               </li>
             ))}
+            <span className="sr-only" role="status" aria-live="polite">
+              {liveMessage}
+            </span>
           </ol>
         )}
 

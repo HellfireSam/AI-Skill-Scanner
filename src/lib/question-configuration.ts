@@ -800,6 +800,28 @@ export function normaliseQuestionConfiguration(
         },
       };
     }
+    // The one-reference-prompt contract (ticket T-20261214-001): the authored
+    // prompt is canonical and the internal replay case is derived from it. A
+    // legacy document without it still reads its authored Test Cases untouched.
+    let referencePrompt: string | undefined;
+    if (raw.referencePrompt !== undefined) {
+      if (typeof raw.referencePrompt !== "string") throw new Error("Reference prompt must be text.");
+      referencePrompt = raw.referencePrompt;
+    }
+    const testCases =
+      referencePrompt === undefined
+        ? normaliseTestCases(raw.testCases)
+        : referencePrompt.trim() === ""
+          ? []
+          : [
+              {
+                id: "reference-prompt",
+                label: "Reference prompt",
+                input: "",
+                referenceAnswer: referencePrompt.trim(),
+                isLiveCase: true,
+              },
+            ];
     return {
       ok: true,
       value: {
@@ -808,7 +830,8 @@ export function normaliseQuestionConfiguration(
         guardrails,
         egress: normaliseEgressPolicy(raw.egress, context.type),
         materials,
-        testCases: normaliseTestCases(raw.testCases),
+        ...(referencePrompt === undefined ? {} : { referencePrompt }),
+        testCases,
         referenceConversation: null,
         fileCreation,
       },
@@ -900,6 +923,9 @@ export function canonicalConfigurationDocument(
     // Materials enter the hash through the shared canonical form: content, ids,
     // titles, Disclosure and authored order (#265 extraction).
     materials: canonicalMaterialItems(configuration.materials, assetHashes),
+    // The authored Reference prompt participates in the fingerprint (T-20261214-001);
+    // a legacy document without it hashes exactly as before.
+    ...(configuration.referencePrompt === undefined ? {} : { referencePrompt: configuration.referencePrompt }),
     testCases: configuration.testCases.map((testCase) => ({
       id: testCase.id,
       label: testCase.label,
@@ -1063,14 +1089,32 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
   const agentMaterials = agentMaterialText(configuration.materials, args.assets ?? []);
   const harness: HarnessProfile = { ...configuration.harness, version };
   const supportedFields = fields.filter((field) => field.dimension === "output").map((field) => field.key);
-  const testCases = (type === "open_ended" ? configuration.testCases : [])
-    .filter((testCase) => testCase.referenceAnswer.trim() !== "")
-    .map((testCase) => ({
-      id: testCase.id,
-      label: testCase.label,
-      input: testCase.input,
-      goldenAnswer: testCase.referenceAnswer,
-    }));
+  const referencePrompt = type === "open_ended" ? configuration.referencePrompt : undefined;
+  const testCases =
+    type !== "open_ended"
+      ? []
+      : referencePrompt !== undefined
+        ? referencePrompt.trim() === ""
+          ? []
+          : [
+              {
+                // The one Reference prompt is the examinee prompt Validation
+                // inserts and replays; its input material is the Question's own
+                // Materials (the retired per-case input, T-20261214-001).
+                id: "reference-prompt",
+                label: "Reference prompt",
+                input: agentMaterials,
+                goldenAnswer: referencePrompt,
+              },
+            ]
+        : configuration.testCases
+            .filter((testCase) => testCase.referenceAnswer.trim() !== "")
+            .map((testCase) => ({
+              id: testCase.id,
+              label: testCase.label,
+              input: testCase.input,
+              goldenAnswer: testCase.referenceAnswer,
+            }));
   // A Conversation's admin-authored Materials are its live case input. The
   // manifest keeps a synthetic Test Case so the Agent Under Test runner and the
   // committed provider fixtures resolve the same material they did when the

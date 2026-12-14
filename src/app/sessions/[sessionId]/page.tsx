@@ -10,6 +10,7 @@ import { getSessionAccess, getSessionReport, getSessionEvents, getPeerComparison
 import { getQuestionAtConfigurationVersion, getQuestionByKey } from "@/lib/repository";
 import { turnEventSeqsFromEvents } from "@/lib/report-transcript";
 import { currentIdentity, homePathFor } from "@/lib/auth/server";
+import { findAssessmentIdForSession } from "@/lib/employee-assessment-result";
 import { ATTEMPT_STATUS_COPY, SESSION_STATUS_COPY } from "@/lib/vocabulary";
 
 export const dynamic = "force-dynamic";
@@ -101,9 +102,13 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
     );
   }
 
-  const [report, events] = await Promise.all([
+  const [report, events, assessmentId] = await Promise.all([
     getSessionReport(identity.organizationId, sessionId),
     getSessionEvents(identity.organizationId, sessionId),
+    // Employees get one way up to the Assessment-level result this Session
+    // belongs to; a directly delivered Session has none, and the admin report
+    // is unchanged.
+    admin ? Promise.resolve(null) : findAssessmentIdForSession(identity.organizationId, sessionId),
   ]);
   // The frozen evidence keeps each Turn's ordinal but not its prompt Event
   // sequence; the Event log anchors guardrail notices to the moment they happened.
@@ -178,9 +183,19 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
             </>
           }
           actions={
-            <Link href={backHref} className="btn btn-secondary">
-              {admin ? "Back to Sessions" : "Back to your home"}
-            </Link>
+            <>
+              {assessmentId === null ? null : (
+                <Link
+                  href={`/employee/assessments/${assessmentId}/result`}
+                  className="btn btn-secondary"
+                >
+                  Assessment result
+                </Link>
+              )}
+              <Link href={backHref} className="btn btn-secondary">
+                {admin ? "Back to Sessions" : "Back to your home"}
+              </Link>
+            </>
           }
         />
 

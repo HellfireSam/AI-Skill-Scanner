@@ -1,8 +1,8 @@
 {
   "title": "Source tree",
   "description": "Captured from the shipped application. Static, dummy data, no backend.",
-  "updatedAt": "2026-12-14T08:18:28.931Z",
-  "sourceCommit": "a2bdd35",
+  "updatedAt": "2026-12-14T11:18:02.574Z",
+  "sourceCommit": "8144549",
   "capturedFrom": "http://127.0.0.1:3100",
   "defaultNode": "admin-dashboard",
   "groups": [
@@ -77,6 +77,12 @@
       "label": "Employee · Home",
       "nodes": [
         "employee-home"
+      ]
+    },
+    {
+      "label": "Employee · Results",
+      "nodes": [
+        "employee-assessment-result"
       ]
     },
     {
@@ -226,6 +232,12 @@
       "group": "Employee · Home",
       "src": "pages/employee-home.html",
       "path": "/employee"
+    },
+    "employee-assessment-result": {
+      "label": "Assessment result",
+      "group": "Employee · Results",
+      "src": "pages/employee-assessment-result.html",
+      "path": "/employee/assessments/176/result"
     },
     "employee-session-mcq": {
       "label": "Session · Multiple choice",

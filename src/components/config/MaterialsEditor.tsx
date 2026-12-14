@@ -16,7 +16,9 @@ import {
   type AuthoredTextMaterialFileType,
 } from "@/lib/material-authoring";
 import { isImageMimeType } from "@/lib/extraction/formats";
-import { ArrowDownIcon, ArrowUpIcon, CloseIcon } from "@/components/icons";
+import { CloseIcon } from "@/components/icons";
+import { ReorderGrip } from "@/components/reorder/ReorderGrip";
+import { useReorder } from "@/components/reorder/useReorder";
 import { Stamp } from "@/components/ui";
 import { CONFIG_COPY } from "@/components/config/config-copy";
 
@@ -185,8 +187,11 @@ export function MaterialsEditor({
     onChange(next);
   };
 
-  const move = (index: number, direction: -1 | 1) => reorder(index, index + direction);
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  // Ticket T-20261214-001: a drag starts only from the grip; the other cards FLIP.
+  const { containerRef: reorderRef, liveMessage } = useReorder({
+    onMove: reorder,
+    itemLabel: (index) => items[index]?.title.trim() || `Material item ${index + 1}`,
+  });
 
   const remove = (index: number) => onChange(items.filter((_item, current) => current !== index));
 
@@ -610,6 +615,8 @@ export function MaterialsEditor({
             {examineeOnly ? CONFIG_COPY.materials.examineeOnlyEmpty : CONFIG_COPY.materials.empty}
           </p>
         ) : null}
+        {items.length === 0 ? null : (
+        <div ref={reorderRef} className="space-y-3">
         {items.map((item, index) => {
           const asset = item.assetId !== undefined ? assetsById.get(item.assetId) : undefined;
           const kindLabel = item.kind === "text" ? "text" : asset && isImageMimeType(asset.mimeType) ? "image" : "file";
@@ -634,22 +641,11 @@ export function MaterialsEditor({
             <div
               key={item.id}
               className="border border-rule bg-paper"
-              draggable
-              onDragStart={() => setDraggedIndex(index)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={() => {
-                if (draggedIndex !== null) reorder(draggedIndex, index);
-                setDraggedIndex(null);
-              }}
+              data-reorder-item
+              data-item-label={item.title.trim() || `Material item ${index + 1}`}
             >
               <div className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2">
-                <span
-                  className="cursor-grab select-none text-faint"
-                  title="Drag to reorder"
-                  aria-hidden="true"
-                >
-                  ⋮⋮
-                </span>
+                <ReorderGrip label={item.title.trim() || `Material item ${index + 1}`} />
                 <span className="text-[10.5px] text-faint">
                   {String(index + 1).padStart(2, "0")} <span aria-hidden="true">·</span> {kindLabel}
                   <span aria-hidden="true"> · </span>
@@ -664,26 +660,6 @@ export function MaterialsEditor({
                   onChange={(event) => update(index, { title: event.target.value })}
                 />
                 <div className="ml-auto flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    aria-label={`Move Material item ${index + 1} up`}
-                    title={`Move Material item ${index + 1} up`}
-                    onClick={() => move(index, -1)}
-                    disabled={index === 0}
-                  >
-                    <ArrowUpIcon className="icon icon-sm" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    aria-label={`Move Material item ${index + 1} down`}
-                    title={`Move Material item ${index + 1} down`}
-                    onClick={() => move(index, 1)}
-                    disabled={index === items.length - 1}
-                  >
-                    <ArrowDownIcon className="icon icon-sm" aria-hidden="true" />
-                  </button>
                   {replaceable ? (
                     <button
                       type="button"
@@ -830,6 +806,11 @@ export function MaterialsEditor({
             </div>
           );
         })}
+        </div>
+        )}
+        <span className="sr-only" role="status" aria-live="polite">
+          {liveMessage}
+        </span>
       </div>
 
       {uploadError ? <p className="mt-2 text-[12px] text-signal">{uploadError}</p> : null}

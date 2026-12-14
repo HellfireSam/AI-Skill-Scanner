@@ -11,7 +11,7 @@
  * is deliberately absent: importing a file never rewrites it.
  */
 
-import { limitsFormState } from "@/lib/question-config";
+import { limitsFormState, referencePromptFromConfiguration } from "@/lib/question-config";
 import { DEFAULT_FILE_CREATION } from "@/lib/types";
 import { normaliseSourceRef } from "@/lib/rubric-display";
 import type {
@@ -31,6 +31,7 @@ import type { EditableField, EditableOption } from "@/components/config/scoring/
 export function editableFieldsFrom(fields: readonly RubricField[]): EditableField[] {
   return fields.map((field) => ({
     key: field.key,
+    clientId: field.key,
     label: field.label,
     description: field.description,
     kind: field.kind,
@@ -61,6 +62,8 @@ export interface ImportedAgentConfiguration {
   taskRelevanceScope: string;
   materials: MaterialItem[];
   testCases: ConfigurationTestCase[];
+  /** The one Reference prompt the editor authors (T-20261214-001). */
+  referencePrompt: string;
   referenceTurns: { input: string }[];
   /** Files in the deliverable capability (#324). */
   fileCreation: FileCreationPolicy;
@@ -104,6 +107,7 @@ export function importedConfigurationValues(
     attemptAggregation: shell.attemptAggregation,
     fields: editableFieldsFrom(shell.fields),
     options: shell.options.map((option) => ({
+      clientId: option.label,
       label: option.label,
       text: option.text,
       isCorrect: option.isCorrect,
@@ -131,6 +135,7 @@ export function importedConfigurationValues(
               configuration.guardrails.taskRelevance.taskScope?.trim() || options.taskScopeFallback,
             materials: configuration.materials,
             testCases: configuration.testCases,
+            referencePrompt: referencePromptFromConfiguration(configuration),
             referenceTurns: (configuration.referenceConversation?.turns ?? []).map((turn) => ({
               input: turn.input,
             })),
