@@ -21,12 +21,16 @@ import {
   ASSESSMENT_WEIGHT_LABELS,
   DEFAULT_ASSESSMENT_WEIGHTS,
   validateAssessmentWeights,
+  validateAssessmentDueDate,
+  isValidAssessmentTimeLimit,
   ASSESSMENT_REPORT_LEVELS,
   hasWeightedQuestions,
 } from "@/lib/assessment-rules";
 import {
   ATTEMPT_AGGREGATIONS,
   ATTEMPT_AGGREGATION_LABELS,
+  MAX_ASSESSMENT_TIME_LIMIT_SECONDS,
+  MIN_ASSESSMENT_TIME_LIMIT_SECONDS,
   QUESTION_TYPE_LABELS,
   attemptLimitText,
   type AssessmentRecord,
@@ -93,25 +97,70 @@ type Section = (typeof SECTIONS)[number];
 
 const SECTION_LEDES: Record<SectionId, string> = {
   publish:
-    "Publishing freezes the Questions and their order, the scoring weights, the Examinee snapshot, the Attempt policy and the report granularity. Review each section, then publish from here or from the bar above.",
+    "Publishing freezes the Questions and their order, the scoring weights, the time limit, the display-only due date, the Examinee snapshot, the Attempt policy and the report granularity. Review each section, then publish from here or from the bar above.",
   details:
-    "The assessment name and description. Questions, Scoring, Examinees, the Attempt policy and the report are configured in the sections after this one.",
+    "The Assessment name, description and optional due date. Questions, Scoring, Examinees, the Attempt policy and the report are configured in the sections after this one.",
   questions: "The Examinee answers these in order. Only Ready Questions can be published.",
   scoring:
     "One weighting for the whole Assessment. Every Single prompt and Conversation Question is scored with the same Deliverable, Prompting and Token Efficiency split; Multiple choice Questions are scored by their answer key.",
   examinees:
     "Functions include everyone at publish; named Examinees are added on top. The list is snapshotted when the Assessment is published.",
   "attempt-policy":
-    "One Attempt policy for every Question in the Assessment. Each Attempt snapshots the policy it ran under.",
+    "One Attempt policy for the whole Assessment, plus the Attempt's time limit. Each Attempt snapshots the policy it ran under.",
   granularity:
     "What the Examinee sees in their report. The admin view always shows every level; preview the Examinee report before publishing.",
 };
+
+// ---------------------------------------------------------------------------
+// Time limit and due date authoring (spec §3, §9)
+// ---------------------------------------------------------------------------
+
+export const ASSESSMENT_TIME_LIMIT_MIN_MINUTES = MIN_ASSESSMENT_TIME_LIMIT_SECONDS / 60;
+export const ASSESSMENT_TIME_LIMIT_MAX_MINUTES = MAX_ASSESSMENT_TIME_LIMIT_SECONDS / 60;
+
+/** The form value (whole minutes) for a stored Assessment time limit in seconds. */
+export function assessmentTimeLimitMinutesFromSeconds(seconds: number): string {
+  return String(Math.round(seconds / 60));
+}
+
+/** The PATCH value (whole seconds) for the form's minutes, or NaN when unusable. */
+export function assessmentTimeLimitSeconds(minutes: string): number {
+  const trimmed = minutes.trim();
+  if (trimmed === "") return Number.NaN;
+  const value = Number(trimmed);
+  if (!Number.isFinite(value)) return Number.NaN;
+  return Math.round(value * 60);
+}
+
+/**
+ * The required Assessment time limit: present and a whole number of minutes
+ * inside 5–180. There is no "No limit" option. The save path, the publish gate
+ * and the field's own message share this check.
+ */
+export function assessmentTimeLimitError(minutes: string): string | null {
+  const trimmed = minutes.trim();
+  const min = ASSESSMENT_TIME_LIMIT_MIN_MINUTES;
+  const max = ASSESSMENT_TIME_LIMIT_MAX_MINUTES;
+  if (trimmed === "") return `Add a time limit between ${min} and ${max} minutes.`;
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || !Number.isInteger(value)) {
+    return `The time limit must be a whole number of minutes between ${min} and ${max}.`;
+  }
+  if (value < min || value > max || !isValidAssessmentTimeLimit(Math.round(value * 60))) {
+    return `The time limit must be between ${min} and ${max} minutes.`;
+  }
+  return null;
+}
 
 interface Draft {
   name: string;
   description: string;
   weights: DimensionWeights;
   attemptPolicy: AttemptPolicy;
+  /** The required time limit in whole minutes (5–180); default 30. */
+  timeLimitMinutes: string;
+  /** The optional display-only due date (`YYYY-MM-DD`, empty when unset). */
+  dueDate: string;
   reportGranularity: AssessmentReportGranularity;
   questionIds: number[];
   functionIds: number[];
@@ -124,6 +173,8 @@ function draftFromAssessment(assessment: AssessmentRecord): Draft {
     description: assessment.description,
     weights: { ...assessment.weights },
     attemptPolicy: { ...assessment.attemptPolicy },
+    timeLimitMinutes: assessmentTimeLimitMinutesFromSeconds(assessment.timeLimitSeconds),
+    dueDate: assessment.dueDate ?? "",
     reportGranularity: { ...assessment.reportGranularity },
     questionIds: assessment.questions.map((question) => question.questionId),
     functionIds: [...assessment.functionIds],
@@ -175,12 +226,16 @@ export function AssessmentBuilder({
   const weightedQuestions = selectedQuestions.filter((question) => question.type !== "multiple_choice");
   const notReady = selectedQuestions.filter((question) => !question.ready);
   const examineeCount = examineeCountFor(draft, functionOptions, employeeOptions);
+  const timeLimitSeconds = assessmentTimeLimitSeconds(draft.timeLimitMinutes);
+  const timeLimitError = assessmentTimeLimitError(draft.timeLimitMinutes);
 
   const publishBlocker = assessmentPublishBlocker({
     questions: selectedQuestions.map((question) => ({ title: question.title, ready: question.ready })),
     weights: draft.weights,
     hasWeightedQuestions: weightedQuestions.length > 0,
-    timeLimitSeconds: assessment.timeLimitSeconds,
+    // A missing/unusable time limit is passed as 0 so the shared gate reports the
+    // 5–180 minute range; the field itself carries the focused validation copy.
+    timeLimitSeconds: Number.isNaN(timeLimitSeconds) ? 0 : timeLimitSeconds,
   });
 
   // A section can disappear (Scoring with only Multiple choice Questions): move to
@@ -234,13 +289,33 @@ export function AssessmentBuilder({
 
   async function save(): Promise<boolean> {
     if (saving) return false;
-    setSaving(true);
     setMessage(null);
+    if (timeLimitError !== null) {
+      setMessage({ kind: "error", text: timeLimitError });
+      return false;
+    }
+    const dueDate = validateAssessmentDueDate(draft.dueDate);
+    if (!dueDate.ok) {
+      setMessage({ kind: "error", text: dueDate.error });
+      return false;
+    }
+    setSaving(true);
     try {
       const response = await fetch(`/api/admin/assessments/${assessment.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draft),
+        body: JSON.stringify({
+          name: draft.name,
+          description: draft.description,
+          weights: draft.weights,
+          attemptPolicy: draft.attemptPolicy,
+          reportGranularity: draft.reportGranularity,
+          timeLimitSeconds: assessmentTimeLimitSeconds(draft.timeLimitMinutes),
+          dueDate: dueDate.value,
+          questionIds: draft.questionIds,
+          functionIds: draft.functionIds,
+          examineeIds: draft.examineeIds,
+        }),
       });
       const data = (await response.json()) as { ok: boolean; error?: string; assessment?: AssessmentRecord };
       if (!response.ok || !data.ok || !data.assessment) {
@@ -506,6 +581,23 @@ function DetailsSection({
             onChange={(event) => setField("description", event.target.value)}
             placeholder="What this Assessment covers and who it is for."
           />
+        </div>
+        <div>
+          <label className="label" htmlFor="assessment-due-date">
+            Due date
+          </label>
+          <input
+            id="assessment-due-date"
+            className="input max-w-[220px]"
+            type="date"
+            value={draft.dueDate}
+            aria-describedby="assessment-due-date-hint"
+            onChange={(event) => setField("dueDate", event.target.value)}
+          />
+          <p id="assessment-due-date-hint" className="mt-1 text-[12px] leading-snug text-muted">
+            Optional. Display only: employees see this date on their Assessments list and on the Attempt, and can
+            still start and submit after it.
+          </p>
         </div>
       </div>
     </section>
@@ -900,81 +992,117 @@ function AttemptPolicySection({
 }) {
   const policy = draft.attemptPolicy;
   const unlimited = policy.unlimitedAttempts === true;
+  const timeLimitError = assessmentTimeLimitError(draft.timeLimitMinutes);
   return (
     <section className="plate scroll-mt-20" id="attempt-policy" aria-label="Attempt policy">
       <div className="plate-head">
         <SectionHeading
           title="Attempt policy"
-          subtitle="One policy for every Question in this Assessment; each Attempt snapshots the policy it ran under."
+          subtitle="One Attempt policy for the whole Assessment; each Attempt snapshots the policy it ran under."
         />
       </div>
-      <div className="plate-body grid gap-5 sm:grid-cols-2">
-        <div>
-          <label className="label" htmlFor="max-attempts">
-            Maximum attempts
+      <div className="plate-body space-y-5">
+        <div className="border-b border-rule pb-4">
+          <label className="label" htmlFor="assessment-time-limit">
+            Time limit (minutes) <span className="text-error">*</span>
           </label>
           <input
-            id="max-attempts"
+            id="assessment-time-limit"
             className="input w-[120px]"
             type="number"
-            min={0}
+            min={ASSESSMENT_TIME_LIMIT_MIN_MINUTES}
+            max={ASSESSMENT_TIME_LIMIT_MAX_MINUTES}
             step={1}
-            value={unlimited ? "" : policy.maxAttempts}
-            disabled={unlimited}
+            required
+            value={draft.timeLimitMinutes}
+            aria-invalid={timeLimitError !== null}
+            aria-describedby={
+              timeLimitError === null
+                ? "assessment-time-limit-hint"
+                : "assessment-time-limit-hint assessment-time-limit-error"
+            }
             onChange={(event) =>
-              setDraft((current) => ({
-                ...current,
-                attemptPolicy: {
-                  ...current.attemptPolicy,
-                  maxAttempts: Math.max(0, Math.round(Number(event.target.value) || 0)),
-                },
-              }))
+              setDraft((current) => ({ ...current, timeLimitMinutes: event.target.value }))
             }
           />
-          <label className="mt-3 flex items-center gap-2 text-[13px]">
+          <p id="assessment-time-limit-hint" className="mt-1 text-[12px] leading-snug text-muted">
+            Required. One clock for the whole Attempt, from Start to Submit. Between{" "}
+            {ASSESSMENT_TIME_LIMIT_MIN_MINUTES} and {ASSESSMENT_TIME_LIMIT_MAX_MINUTES} minutes.
+          </p>
+          {timeLimitError === null ? null : (
+            <p id="assessment-time-limit-error" role="alert" className="mt-1 text-[12px] leading-snug text-signal">
+              {timeLimitError}
+            </p>
+          )}
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="max-attempts">
+              Maximum attempts
+            </label>
             <input
-              type="checkbox"
-              checked={unlimited}
+              id="max-attempts"
+              className="input w-[120px]"
+              type="number"
+              min={0}
+              step={1}
+              value={unlimited ? "" : policy.maxAttempts}
+              disabled={unlimited}
               onChange={(event) =>
                 setDraft((current) => ({
                   ...current,
-                  attemptPolicy: { ...current.attemptPolicy, unlimitedAttempts: event.target.checked },
+                  attemptPolicy: {
+                    ...current.attemptPolicy,
+                    maxAttempts: Math.max(0, Math.round(Number(event.target.value) || 0)),
+                  },
                 }))
               }
             />
-            Unlimited attempts
-          </label>
-          <p className="mt-2 text-[12px] leading-snug text-muted">
-            Only finished Attempts count. The current policy is {attemptLimitText(policy)}.
-          </p>
-        </div>
-        <div>
-          <label className="label" htmlFor="aggregation">
-            Final score
-          </label>
-          <select
-            id="aggregation"
-            className="select"
-            value={policy.attemptAggregation}
-            onChange={(event) =>
-              setDraft((current) => ({
-                ...current,
-                attemptPolicy: {
-                  ...current.attemptPolicy,
-                  attemptAggregation: event.target.value as AttemptPolicy["attemptAggregation"],
-                },
-              }))
-            }
-          >
-            {ATTEMPT_AGGREGATIONS.map((aggregation) => (
-              <option key={aggregation} value={aggregation}>
-                {ATTEMPT_AGGREGATION_LABELS[aggregation]}
-              </option>
-            ))}
-          </select>
-          <p className="mt-2 text-[12px] leading-snug text-muted">
-            The employee&apos;s Final Score on a Question is derived from their Attempts under this rule.
-          </p>
+            <label className="mt-3 flex items-center gap-2 text-[13px]">
+              <input
+                type="checkbox"
+                checked={unlimited}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    attemptPolicy: { ...current.attemptPolicy, unlimitedAttempts: event.target.checked },
+                  }))
+                }
+              />
+              Unlimited attempts
+            </label>
+            <p className="mt-2 text-[12px] leading-snug text-muted">
+              Only finished Attempts count. The current policy is {attemptLimitText(policy)}.
+            </p>
+          </div>
+          <div>
+            <label className="label" htmlFor="aggregation">
+              Final score
+            </label>
+            <select
+              id="aggregation"
+              className="select"
+              value={policy.attemptAggregation}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  attemptPolicy: {
+                    ...current.attemptPolicy,
+                    attemptAggregation: event.target.value as AttemptPolicy["attemptAggregation"],
+                  },
+                }))
+              }
+            >
+              {ATTEMPT_AGGREGATIONS.map((aggregation) => (
+                <option key={aggregation} value={aggregation}>
+                  {ATTEMPT_AGGREGATION_LABELS[aggregation]}
+                </option>
+              ))}
+            </select>
+            <p className="mt-2 text-[12px] leading-snug text-muted">
+              The employee&apos;s Final Score for the Assessment is derived from their Attempts under this rule.
+            </p>
+          </div>
         </div>
       </div>
     </section>
@@ -1054,6 +1182,8 @@ function PublishSection({
   saving: boolean;
 }) {
   const granularityAreas = Object.keys(ASSESSMENT_REPORT_LEVELS) as AssessmentReportArea[];
+  const timeLimitError = assessmentTimeLimitError(draft.timeLimitMinutes);
+  const dueDate = draft.dueDate.trim();
   return (
     <div className="space-y-6">
       <section className="plate" id="publish-summary" aria-label="Publish summary">
@@ -1078,6 +1208,12 @@ function PublishSection({
             <SummaryItem label="Attempt policy">
               {attemptLimitText(draft.attemptPolicy)} · {ATTEMPT_AGGREGATION_LABELS[draft.attemptPolicy.attemptAggregation]}
             </SummaryItem>
+            <SummaryItem label="Time limit">
+              {timeLimitError === null
+                ? `${draft.timeLimitMinutes.trim()} minutes`
+                : "Invalid — set 5–180 minutes"}
+            </SummaryItem>
+            <SummaryItem label="Due date">{dueDate === "" ? "No due date" : dueDate}</SummaryItem>
             <SummaryItem label="Examinees">{examineeCount} included</SummaryItem>
             <SummaryItem label="Report granularity">
               {granularityAreas
@@ -1141,6 +1277,13 @@ function PublishSection({
               ).
             </li>
             <li>The Attempt policy: {attemptLimitText(draft.attemptPolicy)} · {ATTEMPT_AGGREGATION_LABELS[draft.attemptPolicy.attemptAggregation]}.</li>
+            <li>
+              The time limit ({timeLimitError === null ? `${draft.timeLimitMinutes.trim()} minutes` : "not set"}): one
+              clock for the whole Attempt.
+            </li>
+            <li>
+              The due date ({dueDate === "" ? "none" : dueDate}): display only, never enforced.
+            </li>
             <li>The Examinee snapshot ({examineeCount} included).</li>
             <li>The report granularity.</li>
           </ul>

@@ -69,7 +69,6 @@ export function NewQuestionForm({
   const [type, setType] = useState<QuestionType>("open_ended");
   const [statement, setStatement] = useState("");
   const [desiredAnswer, setDesiredAnswer] = useState("");
-  const [timeMinutes, setTimeMinutes] = useState("10");
   const [weights, setWeights] = useState<DimensionWeights>({ ...defaultOpenWeights });
   const [fields, setFields] = useState<DraftField[]>(defaultPromptFields.map((field) => ({ ...field })));
   const [options, setOptions] = useState(draftOptions());
@@ -102,12 +101,10 @@ export function NewQuestionForm({
       // (#165); the form authors them in the Config View after creation.
       setWeights({ ...defaultConversationWeights });
       setFields([]);
-      setTimeMinutes("15");
       return;
     }
     setWeights(next === "open_ended" ? { ...defaultOpenWeights } : { ...defaultMcWeights });
     setFields(next === "open_ended" ? defaultPromptFields.map((field) => ({ ...field })) : []);
-    setTimeMinutes(next === "open_ended" ? "10" : "3");
   };
 
   /**
@@ -140,7 +137,6 @@ export function NewQuestionForm({
     setType(parsed.file.questionType);
     setTitle((current) => (current.trim() === "" ? titleFromKey(parsed.file.questionKey) : current));
     setStatement(values.statement);
-    setTimeMinutes(values.timeMinutes);
     setNRuns(values.nRuns);
     setWeights(values.weights);
     setCapabilities(values.capabilities);
@@ -176,7 +172,8 @@ export function NewQuestionForm({
           type,
           statement,
           desiredAnswer,
-          timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
+          // The Assessment owns the time limit (#341); a new Question takes the
+          // historical column default server-side.
           dimensionWeights: weights,
           fields:
             type === "open_ended"
@@ -274,20 +271,6 @@ export function NewQuestionForm({
                 <option value="multiple_choice">Multiple choice</option>
                 <option value="conversation">Conversation</option>
               </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="new-time">
-                Time limit (minutes)
-              </label>
-              <input
-                id="new-time"
-                type="number"
-                min={0.5}
-                step={0.5}
-                className="input"
-                value={timeMinutes}
-                onChange={(event) => setTimeMinutes(event.target.value)}
-              />
             </div>
             <div className="sm:col-span-2">
               <label className="label" htmlFor="new-statement">

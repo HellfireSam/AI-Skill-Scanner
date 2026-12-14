@@ -4,7 +4,14 @@
  * Run with: npm run test:questions
  */
 
-import { parseQuestionBody } from "../src/lib/question-input";
+import { DEFAULT_QUESTION_TIME_LIMIT_SECONDS, parseQuestionBody } from "../src/lib/question-input";
+import {
+  ASSESSMENT_TIME_LIMIT_MAX_MINUTES,
+  ASSESSMENT_TIME_LIMIT_MIN_MINUTES,
+  assessmentTimeLimitError,
+  assessmentTimeLimitMinutesFromSeconds,
+  assessmentTimeLimitSeconds,
+} from "../src/components/assessments/AssessmentBuilder";
 import type { DimensionWeights, McOption, QuestionRecord, RubricField } from "../src/lib/types";
 import { suite, assert } from "../tests/harness/index";
 
@@ -444,4 +451,73 @@ const badWeights = parseQuestionBody(
 assert(!badWeights.ok, "weights that do not sum to 100 are rejected on conversion");
 const badRuns = parseQuestionBody({ title: "Runs", functionId: 1, type: "multiple_choice", statement: "Test the runs clamp ok.", nRuns: 99, dimensionWeights: mcWeights, options: options([0]) }, mcRecord);
 assert(badRuns.ok && badRuns.value.nRuns === 5, "repeat count is clamped to 5");
+
+console.log("Question time-limit authoring is retired (#341)");
+const withoutTimeLimit = parseQuestionBody({
+  title: "No time limit",
+  functionId: 3,
+  type: "multiple_choice",
+  statement: "Choose the best option from the list below.",
+  dimensionWeights: mcWeights,
+  options: options([0]),
+});
+assert(
+  withoutTimeLimit.ok && withoutTimeLimit.value.timeLimitSeconds === DEFAULT_QUESTION_TIME_LIMIT_SECONDS,
+  "a new Question saves without authoring a time limit and takes the historical column default",
+);
+const suppliedNewTimeLimit = parseQuestionBody({
+  title: "Supplied time limit",
+  functionId: 3,
+  type: "multiple_choice",
+  statement: "Choose the best option from the list below.",
+  timeLimitSeconds: 180,
+  dimensionWeights: mcWeights,
+  options: options([0]),
+});
+assert(
+  suppliedNewTimeLimit.ok &&
+    suppliedNewTimeLimit.value.timeLimitSeconds === DEFAULT_QUESTION_TIME_LIMIT_SECONDS,
+  "a supplied time limit is ignored on a new Question rather than re-authoring one",
+);
+const preservedTimeLimit = parseQuestionBody(
+  { type: "open_ended", timeLimitSeconds: 180 },
+  conversationRecord,
+);
+assert(
+  preservedTimeLimit.ok && preservedTimeLimit.value.timeLimitSeconds === conversationRecord.timeLimitSeconds,
+  "an existing Question keeps its stored historical time limit unchanged",
+);
+
+console.log("Assessment time-limit authoring (#341)");
+assert(
+  ASSESSMENT_TIME_LIMIT_MIN_MINUTES === 5 && ASSESSMENT_TIME_LIMIT_MAX_MINUTES === 180,
+  "the Assessment time limit is authored in minutes between 5 and 180",
+);
+assert(
+  assessmentTimeLimitMinutesFromSeconds(1800) === "30" && assessmentTimeLimitMinutesFromSeconds(2400) === "40",
+  "stored Assessment seconds load as whole minutes",
+);
+assert(
+  assessmentTimeLimitSeconds("45") === 2700 &&
+    Number.isNaN(assessmentTimeLimitSeconds("")) &&
+    Number.isNaN(assessmentTimeLimitSeconds("nope")),
+  "minutes convert to the whole seconds the PATCH contract carries",
+);
+assert(
+  assessmentTimeLimitError("30") === null &&
+    assessmentTimeLimitError("5") === null &&
+    assessmentTimeLimitError("180") === null,
+  "a whole-minute time limit inside 5–180 is valid",
+);
+assert(
+  assessmentTimeLimitError("") !== null && assessmentTimeLimitError("  ") !== null,
+  "a missing time limit is refused",
+);
+assert(
+  assessmentTimeLimitError("4") !== null &&
+    assessmentTimeLimitError("181") !== null &&
+    assessmentTimeLimitError("30.5") !== null &&
+    assessmentTimeLimitError("abc") !== null,
+  "an out-of-range, fractional or non-numeric time limit is refused",
+);
 });

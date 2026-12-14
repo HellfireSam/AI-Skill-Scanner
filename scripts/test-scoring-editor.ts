@@ -915,8 +915,12 @@ equal(
 console.log("configuration copy matches the approved comp (#181)");
 equal(
   CONFIG_COPY.questionDesign.subtitle,
-  "What examinees see, what the agent receives, and how long they have",
-  "the Question design section gains its approved subtitle",
+  "What examinees see and what the agent receives",
+  "the Question design subtitle no longer promises a per-Question time limit (#341)",
+);
+assert(
+  !("timeLimitLabel" in CONFIG_COPY.questionDesign),
+  "the Question design copy authors no time-limit label (#341)",
 );
 equal(
   CONFIG_COPY.questionDesign.problemStatementLabel,

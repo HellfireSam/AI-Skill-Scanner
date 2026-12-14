@@ -294,9 +294,6 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
     await test.step("an admin configuration edit drops the Question out of Ready", async () => {
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
-      // Toggle the time limit so the config hash always changes, even on a re-run
-      // against a database that already carries the previous acceptance edit.
-      const timeLimit = admin.locator("#time");
       // #318: the workbench Index opens one section at a time and starts on
       // Question design.
       await expect(admin.getByRole("tab", { name: "Question design" })).toHaveAttribute(
@@ -314,6 +311,15 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(capabilities.getByText("Download files the agent creates", { exact: true })).toBeVisible();
       await expect(capabilities.getByText(/^branching /)).toHaveCount(0);
       await expect(admin.locator("#egress-relevance")).toHaveCount(0);
+      // Toggle Attach documents so the config hash always changes, even on a
+      // re-run against a database that already carries the previous acceptance
+      // edit. Unlike Temperature it does not change the provider request key the
+      // offline fixtures replay; the Question time limit is no longer authored
+      // here (#341).
+      const attachDocuments = capabilities.getByRole("checkbox", { name: /Attach documents/ });
+      const targetAttachDocuments = !(await attachDocuments.isChecked());
+      if (targetAttachDocuments) await attachDocuments.check();
+      else await attachDocuments.uncheck();
       await admin.getByRole("tab", { name: "Guardrails" }).click();
       // #181/#183/#214: both guardrails are always enforced — no checkbox, no
       // badge, no classifier choice and no reset. The relevance guardrail reads
@@ -328,6 +334,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(guardrails.getByLabel("Classification model")).toHaveCount(0);
       await expect(admin.locator("#screening")).toHaveCount(0);
       await admin.getByRole("tab", { name: "Question design" }).click();
+      // #341: the Assessment owns the time limit; the Question config authors none.
+      await expect(admin.getByLabel("Time limit (minutes)")).toHaveCount(0);
+      await expect(admin.locator("#time")).toHaveCount(0);
       // #138: the worked-example field is labelled for what the admin authors, and
       // the section-head stamps that repeated their own controls are gone.
       await expect(admin.getByLabel("Expected output")).toBeVisible();
@@ -370,9 +379,6 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.locator("#limit-maxSessionTokens")).toBeVisible();
       await expect(admin.getByRole("button", { name: "Reset to defaults" })).toBeVisible();
       await admin.getByRole("tab", { name: "Question design" }).click();
-      const currentMinutes = (await timeLimit.inputValue()).trim();
-      const targetMinutes = currentMinutes === "14" ? "13" : "14";
-      await timeLimit.fill(targetMinutes);
       // Saving remains the way out of the editor, and its feedback still lands.
       const saveButton = admin.getByRole("button", { name: "Save", exact: true }).first();
       await expect(saveButton).toBeVisible();
@@ -407,7 +413,12 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // Read the persisted value back on a fresh navigation (cache-busted so a
       // dev-server RSC snapshot cannot mask the stored result).
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/config?probe=${Date.now()}`);
-      await expect(admin.locator("#time")).toHaveValue(targetMinutes);
+      await admin.getByRole("tab", { name: "Capabilities" }).click();
+      const persistedAttachDocuments = admin
+        .locator("#capabilities")
+        .getByRole("checkbox", { name: /Attach documents/ });
+      if (targetAttachDocuments) await expect(persistedAttachDocuments).toBeChecked();
+      else await expect(persistedAttachDocuments).not.toBeChecked();
       await expect(admin.getByText("Not ready", { exact: true }).first()).toBeVisible();
     });
 

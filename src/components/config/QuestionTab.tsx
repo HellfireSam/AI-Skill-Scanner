@@ -5,9 +5,10 @@
  * Guardrails.
  *
  * The Type is fixed at creation, so the surface has no Question-type control and
- * no type-change warning. Function membership, the dimension weights and the
- * Attempt policy are Assessment-owned (#325): this surface authors none of them,
- * and a stored legacy value stays readable for historical records. Materials are
+ * no type-change warning. Function membership, the dimension weights, the
+ * Attempt policy and the time limit are Assessment-owned (#325, #341): this
+ * surface authors none of them, and a stored legacy value stays readable for
+ * historical records. Materials are
  * their own plate with head actions, authored on every Question Type (a Multiple
  * choice Question keeps only the examinee channel, #265). Capabilities carry
  * plain-language names and one-line descriptions, and Guardrails are always
@@ -54,20 +55,6 @@ export function QuestionSection({ draft, section }: Props) {
               className="input"
               value={draft.title}
               onChange={(event) => draft.setTitle(event.target.value)}
-            />
-          </div>
-          <div>
-            <label className="label" htmlFor="time">
-              {CONFIG_COPY.questionDesign.timeLimitLabel}
-            </label>
-            <input
-              id="time"
-              type="number"
-              min={0.5}
-              step={0.5}
-              className="input"
-              value={draft.timeMinutes}
-              onChange={(event) => draft.setTimeMinutes(event.target.value)}
             />
           </div>
           {type !== "conversation" ? (

@@ -40,6 +40,13 @@ export interface ParsedOption {
   isCorrect: boolean;
 }
 
+/**
+ * The historical Question time-limit default (the `questions.time_limit_seconds`
+ * column default). Question-level time-limit authoring is retired (spec §3): a
+ * Question no longer authors a limit, but the stored value stays readable.
+ */
+export const DEFAULT_QUESTION_TIME_LIMIT_SECONDS = 600;
+
 export interface ParsedQuestion {
   title: string;
   functionId: number | null;
@@ -208,9 +215,11 @@ export function parseQuestionBody(
 
   const desiredAnswer = asTrimmed(body.desiredAnswer) ?? existing?.desiredAnswer ?? "";
 
-  const timeLimitSeconds = Math.round(
-    Math.min(3600, Math.max(30, asNumber(body.timeLimitSeconds) ?? existing?.timeLimitSeconds ?? 600)),
-  );
+  // Question-level time-limit authoring is retired (spec §3): the save path never
+  // rewrites the stored Question limit. An existing Question keeps its historical
+  // value exactly; a new Question takes the column's historical default. A value
+  // supplied by an older client or configuration file is tolerated but ignored.
+  const timeLimitSeconds = existing?.timeLimitSeconds ?? DEFAULT_QUESTION_TIME_LIMIT_SECONDS;
   const nRuns = Math.round(Math.min(5, Math.max(1, asNumber(body.nRuns) ?? existing?.nRuns ?? 1)));
 
   const weights: DimensionWeights = { ...(existing?.dimensionWeights ?? DEFAULT_WEIGHTS[type]) };

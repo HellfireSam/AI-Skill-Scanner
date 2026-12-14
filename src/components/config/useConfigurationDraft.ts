@@ -123,8 +123,6 @@ export interface ConfigurationDraft {
   setStatement: (value: string) => void;
   desiredAnswer: string;
   setDesiredAnswer: (value: string) => void;
-  timeMinutes: string;
-  setTimeMinutes: (value: string) => void;
   nRuns: string;
   setNRuns: (value: string) => void;
 
@@ -264,7 +262,6 @@ export function useConfigurationDraft({
     question.materialAssetUrls ?? {},
   );
   const [desiredAnswer, setDesiredAnswer] = useState(question.desiredAnswer);
-  const [timeMinutes, setTimeMinutes] = useState(String(question.timeLimitSeconds / 60));
   const [nRuns, setNRuns] = useState(String(question.nRuns));
   const [weights, setWeights] = useState<DimensionWeights>({ ...question.dimensionWeights });
   // While Skills are hidden (the pilot default) the stored whitelist is inert and
@@ -498,7 +495,6 @@ export function useConfigurationDraft({
     functionId,
     statement,
     desiredAnswer,
-    timeMinutes,
     nRuns,
     materialItems,
     weights,
@@ -538,7 +534,6 @@ export function useConfigurationDraft({
   const loadImportedConfiguration = (snapshot: QuestionConfigurationSnapshot) => {
     const values = importedConfigurationValues(snapshot, { taskScopeFallback: question.taskScope });
     setStatement(values.statement);
-    setTimeMinutes(values.timeMinutes);
     setNRuns(values.nRuns);
     setWeights(values.weights);
     setCapabilitiesState(values.capabilities);
@@ -691,7 +686,8 @@ export function useConfigurationDraft({
     type,
     statement,
     desiredAnswer,
-    timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
+    // The Assessment owns the time limit (#341); the Question's stored value is
+    // preserved by the save path and is no longer authored or sent here.
     nRuns: Math.max(1, Math.min(5, Math.round(Number(nRuns) || 1))),
     dimensionWeights: Object.fromEntries(
       Object.entries(weights).map(([key, value]) => [key, Number(value) || 0]),
@@ -848,8 +844,6 @@ export function useConfigurationDraft({
     setStatement,
     desiredAnswer,
     setDesiredAnswer,
-    timeMinutes,
-    setTimeMinutes,
     nRuns,
     setNRuns,
     materialItems,

@@ -19,10 +19,9 @@ export interface ConfigCapabilityCopy {
 export const CONFIG_COPY = {
   questionDesign: {
     title: "Question design",
-    subtitle: "What examinees see, what the agent receives, and how long they have",
+    subtitle: "What examinees see and what the agent receives",
     titleLabel: "Title",
     functionLabel: "Function",
-    timeLimitLabel: "Time limit (minutes)",
     runsLabel: "Runs per evaluation (N)",
     problemStatementLabel: "Problem statement",
     problemStatementHint: "Shown at the top of the examinee's problem statement",

@@ -72,7 +72,6 @@ export interface ImportedAgentConfiguration {
 /** Every editor value one imported configuration snapshot seeds. */
 export interface ImportedConfigurationValues {
   statement: string;
-  timeMinutes: string;
   nRuns: string;
   weights: DimensionWeights;
   capabilities: QuestionCapabilities;
@@ -98,7 +97,9 @@ export function importedConfigurationValues(
   const configuration = snapshot.configuration;
   return {
     statement: shell.statement,
-    timeMinutes: String(shell.timeLimitSeconds / 60),
+    // Question-level time-limit authoring is retired (#341): the stored shell
+    // value stays readable in the snapshot, but importing never surfaces or
+    // rewrites it through the editor.
     nRuns: String(shell.nRuns),
     weights: { ...shell.dimensionWeights },
     capabilities: { ...shell.capabilities },

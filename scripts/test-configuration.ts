@@ -540,10 +540,14 @@ async function testConfigurationFileContract(organizationId: number, admin: Auth
     taskScopeFallback,
   });
   equal(mapped.statement, latest.snapshot.shell.statement, "the imported statement reaches the editor");
+  assert(
+    !Object.prototype.hasOwnProperty.call(mapped, "timeMinutes"),
+    "the retired Question time limit is not surfaced for authoring in the editor draft (#341)",
+  );
   equal(
-    mapped.timeMinutes,
-    String(latest.snapshot.shell.timeLimitSeconds / 60),
-    "the imported time limit reaches the editor",
+    latest.snapshot.shell.timeLimitSeconds,
+    question.timeLimitSeconds,
+    "the stored Question time limit stays readable in the configuration snapshot (#341)",
   );
   equal(mapped.weights, latest.snapshot.shell.dimensionWeights, "the imported weights reach the editor");
   equal(mapped.capabilities, latest.snapshot.shell.capabilities, "the imported capabilities reach the editor");
