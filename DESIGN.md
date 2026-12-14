@@ -159,13 +159,19 @@ audit facts (provider model, Target token usage, Attempt status/policy, start/fi
 The theme source is `docs/research/pwc-hk-visual-identity.md` (PwC Hong Kong's measured palette, type
 scale, geometry and component patterns, captured from served CSS and computed styles). Only the general
 theme is borrowed: palettes, flat material, restraint and typography. The site's marketing layouts, mega
-menus and hero patterns are deliberately **not** adopted.
+menus and hero patterns are deliberately **not** adopted — with one recorded exception: the two
+confirmed demo dashboards (T-20261211-001 Employee home, T-20261211-002 Organisation overview) were
+agreed with the issuer against supplied reference screens, so they use the editorial type scale, the
+faceted orange hero and their own scoped CSS Module palettes. The rest of the product does not.
 
 ## 2. Tokens
 
 All values live once in `src/app/globals.css` (`:root`) and are mirrored in `tailwind.config.ts`.
 Legacy names (`paper`, `plate`, `measure`, `signal`, `ready`, `graphite`, `rule`) remain as aliases so a
-surface being restyled cannot break mid-flight; new work uses the canonical names.
+surface being restyled cannot break mid-flight; new work uses the canonical names. The two confirmed
+demo dashboards are the recorded exception: their approved reference palettes are local `--heat*` /
+`--rf-*` / case tokens inside their scoped CSS Modules, and they graduate into `:root` when the
+level/assignment model lands and the screens become real.
 
 **Colour, and what each is allowed to do**
 
@@ -416,13 +422,18 @@ their configuration names, **Prompt injection** and **Relevance check**.
 `/admin/dashboard`, `/admin/questions`, `/admin/people`, `/admin/cost`, `/admin/configuration`,
 `/admin/platform`, and the per-Question config and Session register routes.
 
-- **Dashboard**: the **Ledger** — serif page title and actions, an orange rule, then one Function table
-  with the columns Function, Average (the Weighted Total with a proportional bar), Attempts, Assessed
-  and Questions ready, closed by an all-functions totals row. Plain lines below it appear only
-  when something needs attention — a Question not ready to take, Questions with no Attempts, Attempts
-  awaiting assessment — and are absent entirely when nothing does; the page adds no second footer
-  action to the Question log beyond its page-header action. **There is no Overview band, tab or
-  KPI-card grid**; the column count reduces on narrow screens.
+- **Dashboard**: the confirmed **Organisation overview** (T-20261211-002). A full-width page head
+  (serif title, Organization · quarter · headcount, a Function segmented control, a team select and
+  Export — the filters and Export are illustrative in this cut), then one aligned 2x2 grid: two
+  ring-stat tiles over the individual-score plot (one dot per assessed employee inside the
+  Novice–Expert bands, pattern-coded company/Business/IT benchmark lines, level pills and a
+  0–100 axis); three 270-degree target gauges with the 60% tick; a Function x Department heat map
+  with a five-step orange scale and legend; and the Employees list whose Complete / In progress /
+  Not started tabs and level badges open an assigned-work window (shared Dialog primitive;
+  Escape, backdrop and Close return focus). The page is a **static demo screen** until the
+  level/capability/assignment model is specified: every figure comes from the ticket's approved
+  demo data module, not from stored Sessions. It fits one screen with no page scroll at 1440x900,
+  1440x1080 and 1280x800, and stacks with normal scrolling below 1081px.
 - **Question log**: a flush table of Questions under the composable **Function**, **Question type** and
   **Keyword** filters, with no summary band and no attempts footnote. The columns are **Question ·
   Question type · Function · Status · Attempts · Avg score · Config · Report · Preview**; Question type
@@ -691,12 +702,18 @@ message or replays the log. Only repeated real failures produce one inline syste
 
 ## 10. Employee View
 
-The employee home lists only the Ready Questions for the employee's Function: attempt counts, remaining
-attempts and the derived Final Score as plain numbers, with a marker only for in-progress, resume-only and
-awaiting-assessment states. The take page is the same Examinee View; a Conversation takes over the whole
-viewport in focus mode, and a live Session resumes in place after a refresh, reconnect or deployment. Own
-Attempts and evidence are read-only; a Conversation with no instrument reads **No score** as plain text,
-never a fabricated score.
+The employee home is the confirmed single-screen **AI-fluency dashboard** (T-20261211-001): the shipped
+brand header over the faceted orange hero, the page head with the next-deadline strip and Course Library /
+Continue learning actions, then Your AI fluency, Learning progress, Score breakdown, Outstanding work and
+Key takeaways and next steps. Its score, percentile, standing, learning progress and due work are the
+ticket's approved **static demo data**; the employee's real identity (name, Organization, Department,
+Function) and one real action that starts or resumes the next takeable piece of work are real, so the take
+surface stays reachable. It fits one screen with no page scroll at 1440x900, 1280x800 and 1366x768. The
+Ready-Question list, delivered-Assessment list and Attempt history the previous home rendered are not on
+the new home; their take and report routes are unchanged. The take page is the same Examinee View; a
+Conversation takes over the whole viewport in focus mode, and a live Session resumes in place after a
+refresh, reconnect or deployment. Own Attempts and evidence are read-only; a Conversation with no
+instrument reads **No score** as plain text, never a fabricated score.
 
 ## 11. Accessibility and responsiveness
 

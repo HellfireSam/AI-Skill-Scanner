@@ -389,3 +389,9 @@ mode.
 Gaps unchanged from the design round: the level model, capability areas, analytics derivation
 and assignment/course programme still need an ADR/spec; until then this page reads no stored
 data.
+
+Known gaps recorded by the Lead's post-implementation review: the brief's learning-uptake,
+cohort-intervention and recommended-next-action sections are not shipped (they have no model);
+the Function/team filters and Export are illustrative and disclosed in the document's sr-only
+line. The static demo data's disclosure is weaker here than on the Employee home and should be
+raised to a visible demo label if the screen is ever shown to a wider audience.

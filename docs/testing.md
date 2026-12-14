@@ -1261,9 +1261,9 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
   its **Session report**. In fixture mode the committed judge verdicts replay through the real
   judge path, so the employee's Attempt settles **scored** (91 for the recorded transaction)
   with the recorded Turn-anchored evidence; no provider key, public network or Python is used.
-- The pilot demo is **71 Attempts (20 IT Multiple Choice + 46 Business Single prompt + 5 Business
-  Conversation)** wherever the journey asserts a count, and copied interface labels carry no
-  terminal full stop.
+- Copied interface labels carry no terminal full stop. The seeded demo Attempt counts are pinned by
+  the non-e2e suites (`test:persistence`, `test:analytics`) rather than by the browser journey, which
+  now asserts surfaces and the live transaction instead of hard-coded totals.
 
 **Provider fixtures.** The Standard harness and the Reference Conversation replay resolve recorded
 provider exchanges from `data/provider-fixtures/acceptance.json`, keyed by the

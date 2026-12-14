@@ -29,8 +29,9 @@ import {
  *     report, never becoming an Attempt
  *   → admin configuration edit drops Ready (refreshed labels, Reference
  *     conversation tab and the replay log's three edit links)
- *   → employee account created by invite (Business Function), signs in
- *   → the not-Ready Conversation is absent from the Ready list and unavailable by direct link
+ *   → employee account created by invite (Business Function), signs in to the
+ *     confirmed Employee-home dashboard (T-20261211-001)
+ *   → the not-Ready Conversation is unavailable by direct link
  *   → admin replays the Reference conversation validation and Ready returns
  *   → a seeded scored demo Attempt (#169) opens its scored Session report
  *     (Scoring default, no Overview, the Score table and the field breakdowns)
@@ -40,16 +41,14 @@ import {
  *   → the Attempt is stored from the final Active-Path reply with its record
  *   → admin opens the stored Attempt's Session report.
  *
- * The employee's own Attempt is evidence-only in this stack: fixture mode replays
- * the Agent Under Test through committed provider exchanges and the offline image
- * has no judge (no Python, no provider key), so the Attempt settles as
- * Assessment failed rather than inventing a score. The seeded scored Attempts
- * supply the scored Conversation surfaces.
+ * The employee's own Attempt settles honestly in fixture mode: the committed judge
+ * verdicts for this Question replay through the real judge path, so it is scored
+ * from recorded evidence (91 for this transaction) rather than failed or invented.
  *
  * No provider key, public network or token spend: the Standard harness replays the
  * committed `data/provider-fixtures/acceptance.json` bundle, which is derived from
  * the Question's recorded Reference conversation replay, and fixture-mode
- * Validation replays the committed protocol-v4 verdicts instead of calling a judge.
+ * Validation replays the committed judge verdicts instead of calling a judge.
  */
 
 async function signIn(page: Page, email: string, password: string): Promise<void> {
@@ -185,6 +184,22 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await admin.keyboard.press("Escape");
       await expect(assignedWork).toHaveCount(0);
       await expect(employeeRowButton).toBeFocused();
+
+      // The ticket's fit requirement: the single-screen grid never scrolls the page
+      // at desktop sizes (the page stacks and scrolls only below 1081px).
+      for (const size of [
+        { width: 1440, height: 900 },
+        { width: 1280, height: 800 },
+        { width: 1440, height: 1080 },
+      ]) {
+        await admin.setViewportSize(size);
+        await expect
+          .poll(async () =>
+            admin.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+          )
+          .toBeLessThanOrEqual(0);
+      }
+      await admin.setViewportSize({ width: 1440, height: 950 });
 
       await admin.goto(`/admin/questions/${CONVERSATION_KEY}/examinee`);
       // #194: the Preview-not-an-Attempt status marker is retired from every surface.
@@ -446,6 +461,13 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
     await test.step("admin creates an employee account and hands over the one-time invite", async () => {
       await admin.goto("/admin/people");
+      // Departments live under Functions: choosing IT narrows the Department list
+      // before the form goes back to the Business Function the journey invites into.
+      await admin.getByLabel("Function").selectOption({ label: "IT" });
+      await expect(admin.locator('select[name="departmentId"] option')).toHaveText([
+        "IT Service Desk",
+        "IT Infrastructure",
+      ]);
       await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
@@ -479,7 +501,28 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(
         employee.getByText(new RegExp(`PwC Hong Kong · ${EMPLOYEE_DEPARTMENT}, ${EMPLOYEE_FUNCTION}`)),
       ).toBeVisible();
-      await expect(employee.getByRole("heading", { name: "Your AI fluency", level: 2 })).toBeVisible();
+      for (const card of [
+        "Your AI fluency",
+        "Learning progress",
+        "Score breakdown",
+        "Outstanding work",
+        "Key takeaways and next steps",
+      ]) {
+        await expect(employee.getByRole("heading", { name: card, level: 2 })).toBeVisible();
+      }
+      for (const size of [
+        { width: 1440, height: 900 },
+        { width: 1280, height: 800 },
+        { width: 1366, height: 768 },
+      ]) {
+        await employee.setViewportSize(size);
+        await expect
+          .poll(async () =>
+            employee.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+          )
+          .toBeLessThanOrEqual(0);
+      }
+      await employee.setViewportSize({ width: 1440, height: 950 });
     });
 
     await test.step("the not-Ready Conversation is unavailable to the employee", async () => {

@@ -349,3 +349,9 @@ Acceptance: the G5 pilot journey now drives the new home and passes in fixture m
 Gaps unchanged from the design round: peer-cohort/privacy model, level-band derivation, the
 course/enrolment model and the Course Library/Insights routes still need a spec before the demo
 figures can become real.
+
+Known risks recorded by the Lead's post-implementation review: the shipped home does not
+carry the brief's Attempt history with Session-report links (the report routes exist but the
+home does not link them); and when the dashboard's one action cannot resume or start a
+delivered work item it falls back to the legacy direct-delivery route for the same Question,
+which the delivery-model spec should decide about once a delivering Assessment exists.

@@ -23,6 +23,7 @@ import {
   users,
 } from "../db/schema";
 import { sha256 } from "../hash";
+import { getDepartmentById, getFirstDepartmentForFunction } from "../repository";
 import { assertPasswordPolicy, hashPassword, verifyPassword } from "./passwords";
 
 export type Role = "admin" | "employee";
@@ -310,32 +311,15 @@ export async function createEmployeeAccount(
       .where(and(eq(functions.organizationId, input.organizationId), eq(functions.id, input.functionId)))
       .limit(1);
     if (!functionRows[0]) throw new AuthIdentityError("FUNCTION_NOT_FOUND", "Function not found.");
-    const departmentRows =
+    // The Department is required, but a programmatic caller may name only the
+    // Function (the invite form always sends both): resolve the named Department and
+    // verify it belongs to the Function, else fall back to the Function's first
+    // Department through the one repository seam that owns that rule.
+    const resolvedDepartment =
       typeof input.departmentId === "number"
-        ? await db
-            .select()
-            .from(departments)
-            .where(
-              and(
-                eq(departments.organizationId, input.organizationId),
-                eq(departments.id, input.departmentId),
-                eq(departments.functionId, input.functionId),
-              ),
-            )
-            .limit(1)
-        : await db
-            .select()
-            .from(departments)
-            .where(
-              and(
-                eq(departments.organizationId, input.organizationId),
-                eq(departments.functionId, input.functionId),
-              ),
-            )
-            .orderBy(asc(departments.sortOrder), asc(departments.id))
-            .limit(1);
-    const scopedDepartment = departmentRows[0];
-    if (!scopedDepartment) {
+        ? await getDepartmentById(input.organizationId, input.departmentId)
+        : await getFirstDepartmentForFunction(input.organizationId, input.functionId);
+    if (!resolvedDepartment || resolvedDepartment.functionId !== input.functionId) {
       throw new AuthIdentityError(
         "DEPARTMENT_NOT_FOUND",
         typeof input.departmentId === "number"
@@ -363,7 +347,7 @@ export async function createEmployeeAccount(
         name,
         email,
         functionId: input.functionId,
-        departmentId: scopedDepartment.id,
+        departmentId: resolvedDepartment.id,
         jobTitle,
       })
       .returning();

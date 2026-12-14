@@ -16,6 +16,15 @@ _Avoid_: company, customer, account
 An organizational unit within an Organization that Questions and Employees are grouped under and that Assessments are delivered to. The demo Organization has exactly two, **Business** (order 1) and **IT** (order 2); the retired Sales, Finance and Operations Functions folded into Business (#175). A **Question Key** that names a retired Function stays immutable — `finance-vendor-invoice-audit` and `operations-…` keys keep their names; only the organizational grouping changed. A Function contains one or more **Departments**, and an Employee belongs to a Department under exactly one Function.
 _Avoid_: team, category
 
+**Demo dashboard vocabulary** (display-only, not modelled yet):
+The two confirmed static demo screens — the Employee home (T-20261211-001) and the Admin Organisation
+overview (T-20261211-002) — print **Level** (Novice → Expert), **percentile**, **benchmark**, **company
+average** and **team** figures agreed with the issuer from their reference screens. On those screens
+"team" means a Department and the percentile/level/benchmark figures are demo data; they are not stored
+domain attributes. The level model, the peer-cohort/privacy rule, the learning/course model and the
+assignment programme still need a spec. Elsewhere use the canonical words: Department (not team),
+Final Score (not percentile).
+
 **Department**:
 A unit within a Function that an Employee belongs to. The demo Organization authors five: under Business **Finance**, **Operations** and **Sales** (18, 8 and 20 people); under IT **IT Service Desk** and **IT Infrastructure** (12 and 8 people). An Employee has exactly one Department, and that Department always belongs to the Employee's Function — the pair, with the authored **Job title**, is what Manage Accounts shows. Assessments are still delivered to Functions, not Departments.
 _Avoid_: team, group, business unit

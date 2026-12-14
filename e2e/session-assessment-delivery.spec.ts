@@ -148,8 +148,11 @@ test("employee Assessments: my Assessments, the take surface and Assessment-scop
     await expect(departmentRow.getByText(EMPLOYEE_DEPARTMENT, { exact: true })).toBeVisible();
 
     // Back on the dashboard: the Assessment-scoped attempt limit (1 of 1) is
-    // exhausted, so the wired next-work action falls back to the legacy
-    // direct-delivery route for the same Question — no assessmentId in the href.
+    // exhausted. The dashboard's next-work resolver then falls back to the legacy
+    // direct-delivery route for the same Question (no assessmentId) — the direct
+    // path this Function also has, with its own policy. Whether a delivered
+    // Question should keep offering the direct path while a delivering Assessment
+    // exists is a delivery-model decision, not something this test invents.
     await employee.goto("/employee");
     await expect(employee.getByRole("heading", { name: /^Welcome back, / })).toBeVisible();
     await expect(employee.getByRole("link", { name: "Continue learning" })).toHaveAttribute(

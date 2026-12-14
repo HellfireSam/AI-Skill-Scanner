@@ -4,7 +4,9 @@
  * The approved proposal ships the mock's static demo data as-is: the ticket's
  * 66-employee PwC Hong Kong Organization — Business 46 / IT 20, Departments
  * Finance 18, Operations 8, Sales 20, IT Service Desk 12, IT Infrastructure 8 —
- * with 64 people assessed. Nothing in this module is queried from the database;
+ * with 64 people assessed, so the heat map's Assessed column counts the assessed
+ * subset (Finance 18, Operations 8, Sales 19, IT Service Desk 12,
+ * IT Infrastructure 7), not the headcounts. Nothing in this module is queried from the database;
  * the analytics queries, the capability-area/level model and the assignment
  * programme are a later `docs/specs/` draft (see the ticket's "What the mock does
  * not decide"). Keeping every number here means the screen and any future test
