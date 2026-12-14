@@ -1,0 +1,236 @@
+/* ==========================================================================
+   Employee Assessments list — ticket #342 / T-20261214-006 (provisional).
+
+   One card per delivered Assessment in the shared flat surface language: no
+   local palette, radius or shadow; only canonical tokens. The two-column grid
+   collapses below the app breakpoints and the Attempts expansion keeps the
+   same hairline surface as the row. The list never scrolls horizontally.
+   ========================================================================== */
+
+.section {
+  margin-top: 40px;
+}
+
+.list {
+  margin-top: 20px;
+  display: grid;
+  gap: 16px;
+}
+
+.row {
+  border: 1px solid var(--line);
+  background: var(--white);
+  padding: 24px;
+  scroll-margin-top: 24px;
+}
+
+/* The row a report's View Attempts link targets is selected: the warm orange
+   wash is the design system's selection colour. */
+.row:target {
+  border-color: var(--orange);
+  background: var(--orange-wash);
+}
+
+.titleLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+}
+
+.titleLine h2 {
+  margin: 0;
+}
+
+.description {
+  margin-top: 8px;
+  max-width: 72ch;
+  font-size: var(--text-section-sub);
+  line-height: 1.6;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.finalScore {
+  margin-top: 12px;
+  font-size: var(--text-body);
+  line-height: 1.6;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.finalScoreLabel {
+  font-weight: 700;
+}
+
+.finalScoreValue {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.finalScoreContext {
+  color: var(--muted);
+}
+
+.metaGrid {
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+
+.metaItem {
+  min-width: 0;
+}
+
+.metaLabel {
+  font-size: var(--text-field-label);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.metaValue {
+  margin: 4px 0 0;
+  font-size: var(--text-table-row);
+  line-height: 1.6;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.dueMuted {
+  color: var(--muted);
+}
+
+.actions {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.action,
+.toggle {
+  min-width: 0;
+}
+
+.attemptsRegion {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.attemptsRegion[hidden] {
+  display: none;
+}
+
+.attemptsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.attemptsTitle {
+  margin: 0;
+  font-size: var(--text-sub-title);
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.attemptList {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.attempt {
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+
+.attemptMain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  min-width: 0;
+}
+
+.attemptLabel {
+  font-size: var(--text-row-title);
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.attemptStatus {
+  font-size: var(--text-helper);
+  line-height: 1.5;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.attemptScore {
+  font-size: var(--text-table-row);
+  line-height: 1.6;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.attemptActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.emptyActions {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+@media (max-width: 1023px) {
+  .section {
+    margin-top: 28px;
+  }
+
+  .metaGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 18px;
+  }
+}
+
+@media (max-width: 639px) {
+  .row {
+    padding: 18px 16px;
+  }
+
+  .metaGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .attempt {
+    padding: 12px;
+  }
+
+  .attemptActions {
+    width: 100%;
+  }
+}
