@@ -1,0 +1,1815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261214-002 · Examinee report · the employee result at finish</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* ======================================================================
+     Proposal-local only (T-20261214-002 — examinee report).
+     The shell reuses the shipped focus-mode classes (.focus-page,
+     .session-header, .footer) plus the captured product stylesheet. What is
+     here is the employee result surface itself: the result hero, the coaching
+     rollup, the attempt context, the next-step card, the evidence disclosure
+     and the three direction layouts. No iframe-specific CSS; design at 1440.
+     ====================================================================== */
+
+  /* ---------- page frame: review bar + shipped focus-mode page ---------- */
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--white);
+    font-family: var(--sans);
+    color: var(--text);
+  }
+  .kit-rb { flex: none; }
+  .focus-page { flex: 1 1 auto; min-height: 0; }
+  .focus-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  /* ---------- type and state gating ----------
+     The selected type and finish state are applied by the proposal script
+     below (and preselected by the kit from ?type= / ?state=). Until that runs,
+     every gated block stays hidden so no wrong state flashes. This uses the
+     hidden attribute rather than per-type display rules so a block keeps its
+     own layout (grid, table row, inline) when it is shown. */
+  body:not(.rep-ready) [data-type-show],
+  body:not(.rep-ready) [data-state]:not(body) { display: none !important; }
+  [hidden] { display: none !important; }
+
+  /* ---------- header (shipped session header, result variant) ---------- */
+  .rep-header .session-header-inner { align-items: center; }
+  .rep-header .session-title { flex: 1 1 auto; }
+  .rep-header .session-title .name { max-width: 640px; }
+  .rep-header .session-title .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rep-header-status { display: flex; align-items: center; gap: 10px; min-height: 20px; }
+  .rep-header .meta-block .value { font-size: 15px; }
+  .rep-header .meta-block .value .num { font-size: 18px; }
+
+  /* ---------- page frame content ---------- */
+  .rep-wrap { max-width: 1240px; padding-top: 32px; padding-bottom: 88px; }
+  .rep-annotation { margin: 0 0 30px; }
+  .rep-annotation .kit-note-label { white-space: nowrap; }
+  .rep-layout { display: grid; gap: 30px 44px; grid-template-columns: minmax(0, 1fr) 372px; align-items: start; }
+  .rep-layout > * { min-width: 0; }
+  .rep-hero,
+  .rep-pending,
+  .rep-failed,
+  .rep-na,
+  .rep-evidence { grid-column: 1 / -1; }
+  .rep-coach { grid-column: 1 / 2; }
+  .rep-next { grid-column: 2 / 3; }
+  body[data-state="scoring"] .rep-next,
+  body[data-state="failed"] .rep-next { grid-column: 1 / -1; }
+
+  /* ---------- result hero ---------- */
+  .rep-hero { border-top: 2px solid var(--ink); padding-top: 20px; }
+  .rep-hero-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 26px 48px;
+    align-items: start;
+  }
+  .rep-kicker {
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+  }
+  .rep-total { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
+  .rep-total-num {
+    font-family: var(--sans);
+    font-size: 92px;
+    font-weight: 700;
+    line-height: 0.92;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .rep-total-out { font-size: 18px; color: var(--faint); }
+  .rep-meaning { margin: 18px 0 0; max-width: 54ch; font-size: 15px; line-height: 1.65; color: var(--text); }
+  .rep-meaning b { color: var(--ink); }
+  .rep-scale { margin-top: 10px; max-width: 54ch; }
+  .rep-instrument { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 10px; }
+  .rep-instrument .helper { margin: 0; }
+  .rep-dims { min-width: 0; }
+  .rep-dim-table { margin-top: 0; }
+  .rep-dim-table th { font-size: 13px; padding-top: 0; }
+  .rep-dim-name { display: block; }
+  .rep-dim-note { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+  .rep-dim-score { font-size: 16px; font-weight: 700; color: var(--ink); }
+  .rep-hero-foot { grid-column: 1 / -1; margin-top: 4px; border-top: 1px solid var(--line); padding-top: 16px; }
+  .rep-hero-foot .report-peer { margin: 0; }
+  .rep-hero-foot .report-peer-track { margin: 14px 0 30px; }
+  body[data-direction="A"] .rep-score { padding-right: 12px; }
+
+  /* ---------- coaching rollup ---------- */
+  .rep-coach { border-top: 2px solid var(--ink); padding-top: 16px; }
+  .rep-coach-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px 40px; margin-top: 18px; }
+  .rep-col-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin: 0 0 10px;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .rep-col-title .rep-count { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .rep-points { list-style: none; margin: 0; padding: 0; }
+  .rep-points li { border-top: 1px solid var(--line); padding: 12px 0; }
+  .rep-points li:last-child { border-bottom: 1px solid var(--line); }
+  .rep-points b { display: block; font-size: 14px; line-height: 1.45; color: var(--ink); }
+  .rep-points span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.55; color: var(--muted); }
+  .rep-points .rep-need { color: var(--text); }
+  .rep-points .rep-need b { display: inline; font-size: inherit; color: var(--ink); }
+  .rep-step { display: none; }
+
+  /* ---------- next step ---------- */
+  .rep-next {
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--orange);
+    background: var(--white);
+    padding: 20px 20px 22px;
+  }
+  .rep-next-card + .rep-next-card { margin-top: 12px; }
+  .rep-next h2 { margin: 0; }
+  .rep-next-kicker {
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .rep-next-name { margin: 8px 0 0; font-size: 15px; font-weight: 700; line-height: 1.45; color: var(--ink); }
+  .rep-next-meta { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+  .rep-next-body { margin: 12px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--text); }
+  .rep-next-primary { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+  .rep-next .btn { width: 100%; }
+  .rep-next-secondary { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .rep-next-note { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+
+  /* ---------- evidence disclosure ---------- */
+  .rep-evidence { margin-top: 4px; }
+  .rep-evidence-disclosure { border-top: 2px solid var(--ink); }
+  .rep-evidence-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 20px;
+    align-items: center;
+    padding: 18px 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  .rep-evidence-summary::-webkit-details-marker { display: none; }
+  .rep-evidence-kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.02em; color: var(--muted); }
+  .rep-evidence-title { grid-column: 1; font-family: var(--serif); font-size: 26px; font-weight: 400; line-height: 1.2; color: var(--ink); }
+  .rep-evidence-sub { grid-column: 1; margin-top: 3px; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+  .rep-evidence-chevron { grid-column: 2; grid-row: 1 / 3; width: 22px; height: 22px; color: var(--muted); transition: transform 180ms var(--ease); }
+  .rep-evidence-disclosure[open] .rep-evidence-chevron { transform: rotate(180deg); }
+  .rep-evidence-body { border-top: 1px solid var(--line); padding: 24px 0 6px; }
+  .rep-evidence-type > section + section { margin-top: 36px; }
+  .rep-block-sub { margin-top: 4px; max-width: 82ch; }
+  .rep-breakdown { max-width: 720px; }
+  .rep-breakdown tfoot td { background: var(--grey-50); }
+  .rep-breakdown .rep-score-of { color: var(--faint); }
+  .rep-granularity { margin-top: 26px; max-width: 88ch; border-top: 1px solid var(--line); padding-top: 12px; }
+
+  /* ---------- artefact, moments, materials, answer key ---------- */
+  .rep-artefact { margin-top: 12px; border: 1px solid var(--line); background: var(--grey-50); padding: 16px 18px; max-width: 900px; }
+  .rep-artefact pre {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--text);
+  }
+  .rep-artefact.rep-artefact-prose pre { font-family: var(--sans); font-size: 13.5px; line-height: 1.7; }
+  .rep-artefact-label { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .rep-moments { margin-top: 12px; max-width: 900px; }
+  .rep-moment { border-top: 1px solid var(--line); padding: 14px 0; }
+  .rep-moment:last-child { border-bottom: 1px solid var(--line); }
+  .rep-moment-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .rep-moment-turn { font-size: 12px; font-weight: 700; letter-spacing: 0.02em; color: var(--ink); }
+  .rep-moment-anchor { font-size: 12px; color: var(--muted); }
+  .rep-moment-quote { margin: 8px 0 0; padding-left: 12px; border-left: 2px solid var(--line-strong); font-size: 14px; line-height: 1.65; color: var(--text); }
+  .rep-moment-note { margin: 8px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+  .rep-material-list { margin-top: 12px; max-width: 900px; border-top: 1px solid var(--line); }
+  .rep-material { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .rep-material .kit-file-ext { width: 34px; height: 34px; }
+  .rep-material-body { min-width: 0; flex: 1; }
+  .rep-material-name { display: block; font-size: 13.5px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+  .rep-material-meta { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .rep-material-status { flex: none; font-size: 12px; color: var(--muted); text-align: right; }
+  .rep-material-status.is-in { color: var(--success-text); }
+  .rep-ak-list { margin-top: 12px; max-width: 920px; border-top: 1px solid var(--line); }
+  .rep-ak-row { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .rep-ak-badge {
+    display: inline-flex; flex: none; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border: 1px solid var(--line-strong);
+    font-size: 12px; font-weight: 700; line-height: 1; color: var(--muted);
+  }
+  .rep-ak-badge.is-correct { border-color: var(--success); background: var(--ready-tint); color: var(--success-text); }
+  .rep-ak-badge.is-picked { border-color: var(--signal); background: var(--signal-tint); color: var(--signal); }
+  .rep-ak-text { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.6; color: var(--text); }
+  .rep-ak-tag { flex: none; font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .rep-ak-tag b { color: var(--ink); }
+  .rep-rationale { margin-top: 16px; max-width: 920px; border: 1px solid var(--line); background: var(--grey-50); padding: 14px 16px; }
+  .rep-rationale p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.65; color: var(--text); }
+  .rep-question { margin-top: 14px; border-top: 1px solid var(--line); max-width: 900px; }
+  .rep-question > summary { padding: 12px 0; cursor: pointer; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .rep-question-body { padding: 0 0 14px; font-size: 14px; line-height: 1.7; color: var(--text); white-space: pre-wrap; }
+
+  /* ---------- state panels (scoring / failed / not-applicable) ---------- */
+  .rep-pending-inner,
+  .rep-failed-inner { border-top: 2px solid var(--ink); padding-top: 20px; max-width: 860px; }
+  .rep-state-title { margin: 10px 0 0; font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.25; color: var(--ink); }
+  .rep-state-lede { margin: 12px 0 0; max-width: 72ch; font-size: 15px; line-height: 1.7; color: var(--text); }
+  .rep-state-facts { margin-top: 18px; }
+  .rep-na { display: none; max-width: 880px; }
+  body[data-type="mcq"][data-state="scoring"] .rep-na,
+  body[data-type="mcq"][data-state="failed"] .rep-na { display: block; }
+  /* Multiple choice has no asynchronous judge: never show a fabricated
+     scoring/failed outcome for it — the explicit panel above replaces it, and
+     the attempt context falls back to the real answer-key Attempt. */
+  [data-rep-mcq-na] { display: none; }
+  body[data-type="mcq"][data-state="scoring"] [data-rep-mcq-na],
+  body[data-type="mcq"][data-state="failed"] [data-rep-mcq-na] { display: block; }
+  body[data-type="mcq"] .rep-pending,
+  body[data-type="mcq"] .rep-failed { display: none !important; }
+  body[data-type="mcq"] .rep-header .rep-header-status .status-pending,
+  body[data-type="mcq"] .rep-header .rep-header-status .status-blocked { display: none !important; }
+  body[data-type="mcq"] .rep-next-card[data-state="scoring"],
+  body[data-type="mcq"] .rep-next-card[data-state="failed"] { display: none !important; }
+  .rep-na .note { padding: 18px 20px; }
+  .rep-na .note p + p { margin-top: 8px; }
+
+  /* ======================================================================
+     Direction B · Evidence-led — the artefact and rubric evidence lead,
+     the score and coaching sit in a rail alongside.
+     ====================================================================== */
+  body[data-direction="B"] .rep-layout { grid-template-columns: minmax(0, 1fr) 388px; }
+  body[data-direction="B"] .rep-hero,
+  body[data-direction="B"] .rep-pending,
+  body[data-direction="B"] .rep-failed,
+  body[data-direction="B"] .rep-na { grid-column: 2; grid-row: 1; }
+  body[data-direction="B"] .rep-coach { grid-column: 2; grid-row: 2; }
+  body[data-direction="B"] .rep-next { grid-column: 2; grid-row: 3; }
+  body[data-direction="B"] .rep-evidence { grid-column: 1; grid-row: 1 / span 3; }
+  body[data-direction="B"][data-state="scoring"] .rep-next,
+  body[data-direction="B"][data-state="failed"] .rep-next { grid-row: 2; }
+  /* With no scored evidence to show, the state panel owns the full width. */
+  body[data-direction="B"][data-state="scoring"] .rep-pending,
+  body[data-direction="B"][data-state="failed"] .rep-failed,
+  body[data-direction="B"][data-state="scoring"] .rep-na,
+  body[data-direction="B"][data-state="failed"] .rep-na { grid-column: 1 / -1; grid-row: 1; }
+  body[data-direction="B"][data-state="scoring"] .rep-next,
+  body[data-direction="B"][data-state="failed"] .rep-next { grid-column: 1 / -1; }
+  body[data-direction="B"] .rep-hero,
+  body[data-direction="B"] .rep-pending,
+  body[data-direction="B"] .rep-failed,
+  body[data-direction="B"] .rep-na,
+  body[data-direction="B"] .rep-coach,
+  body[data-direction="B"] .rep-next {
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--ink);
+    background: var(--white);
+    padding: 18px 20px 20px;
+  }
+  body[data-direction="B"] .rep-hero-inner { display: block; }
+  body[data-direction="B"] .rep-total-num { font-size: 68px; }
+  body[data-direction="B"] .rep-meaning { font-size: 14px; }
+  body[data-direction="B"] .rep-dims { margin-top: 20px; }
+  body[data-direction="B"] .rep-hero-foot { margin-top: 18px; padding-top: 14px; }
+  body[data-direction="B"] .rep-coach-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; margin-top: 14px; }
+  body[data-direction="B"] .rep-next { border-top-color: var(--orange); }
+  body[data-direction="B"] .rep-evidence { border-top: 0; padding-top: 0; }
+  body[data-direction="B"] .rep-evidence-summary { padding-top: 20px; }
+  body[data-direction="B"] .rep-evidence-title { font-size: 32px; }
+  body[data-direction="B"] .rep-evidence-kicker { color: var(--orange-deep); }
+
+  /* ======================================================================
+     Direction C · Coaching-first — strengths → gaps → one next step is the
+     spine; the score becomes a context strip after it.
+     ====================================================================== */
+  body[data-direction="C"] .rep-layout { display: flex; flex-direction: column; align-items: stretch; gap: 34px; }
+  body[data-direction="C"] .rep-coach { order: 1; }
+  body[data-direction="C"] .rep-next { order: 2; }
+  body[data-direction="C"] .rep-hero,
+  body[data-direction="C"] .rep-pending,
+  body[data-direction="C"] .rep-failed,
+  body[data-direction="C"] .rep-na { order: 3; }
+  body[data-direction="C"] .rep-evidence { order: 4; }
+  body[data-direction="C"] .rep-step {
+    display: inline-block;
+    margin-right: 12px;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--orange-deep);
+    vertical-align: middle;
+  }
+  body[data-direction="C"] .rep-col-title { font-family: var(--serif); font-size: 30px; font-weight: 400; margin-bottom: 14px; }
+  body[data-direction="C"] .rep-coach-grid { grid-template-columns: minmax(0, 1fr); gap: 34px; margin-top: 0; }
+  body[data-direction="C"] .rep-points b { font-size: 16px; }
+  body[data-direction="C"] .rep-points span { font-size: 14px; }
+  body[data-direction="C"] .rep-next { padding: 26px 28px 28px; }
+  body[data-direction="C"] .rep-next h2 { font-family: var(--serif); font-size: 30px; font-weight: 400; }
+  body[data-direction="C"] .rep-next-primary { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  body[data-direction="C"] .rep-next .btn { width: auto; }
+  body[data-direction="C"] .rep-next-secondary { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  body[data-direction="C"] .rep-hero { background: var(--grey-50); border-top: 2px solid var(--ink); padding: 20px 24px 24px; }
+  body[data-direction="C"] .rep-hero-inner { display: flex; flex-wrap: wrap; gap: 18px 44px; align-items: flex-start; }
+  body[data-direction="C"] .rep-score { flex: 1 1 320px; }
+  body[data-direction="C"] .rep-dims { flex: 2 1 420px; }
+  body[data-direction="C"] .rep-total-num { font-size: 56px; }
+  body[data-direction="C"] .rep-meaning { font-size: 14px; }
+  body[data-direction="C"] .rep-hero-foot { flex: 1 1 100%; margin-top: 0; }
+  body[data-direction="C"] .rep-evidence-title { font-size: 22px; }
+  /* Unscored states in C: what is happening comes first, then the action. */
+  body[data-direction="C"][data-state="scoring"] .rep-pending,
+  body[data-direction="C"][data-state="failed"] .rep-failed,
+  body[data-direction="C"][data-state="scoring"] .rep-na,
+  body[data-direction="C"][data-state="failed"] .rep-na { order: 1; }
+  body[data-direction="C"][data-state="scoring"] .rep-next,
+  body[data-direction="C"][data-state="failed"] .rep-next { order: 2; }
+
+  /* ---------- narrow screens: one column, DOM order ---------- */
+  @media (max-width: 1180px) {
+    body[data-direction="A"] .rep-layout,
+    body[data-direction="B"] .rep-layout,
+    body[data-direction="C"] .rep-layout { display: block; }
+    .rep-layout > * + * { margin-top: 30px; }
+    .rep-hero-inner { display: block; }
+    .rep-dims { margin-top: 22px; }
+    .rep-coach-grid { grid-template-columns: minmax(0, 1fr); }
+    .rep-total-num { font-size: 64px; }
+    .rep-next .btn { width: auto; }
+    .rep-wrap { padding-left: 24px; padding-right: 24px; }
+    .rep-header .meta-block.rep-finished { display: none; }
+  }
+</style>
+</head>
+<body data-type="mcq" data-direction="A" data-state="final">
+
+<!-- ------------------------------------------------------------------
+     Review bar — the proposal's own controls (kit component). The three
+     switches are the decision surface: Question type, direction, finish
+     state. ?type= / ?direction= / ?state= preselect.
+     ------------------------------------------------------------------ -->
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261214-002</span>
+    <span class="kit-rb-title">Examinee report — the result an employee sees when an Assessment finishes</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Question type</span>
+        <button type="button" data-kit-set="type:mcq" aria-pressed="true">Multiple choice</button>
+        <button type="button" data-kit-set="type:single" aria-pressed="false">Single prompt</button>
+        <button type="button" data-kit-set="type:conversation" aria-pressed="false">Conversation</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Direction</span>
+        <button type="button" data-kit-set="direction:A" aria-pressed="true">A · Result-first (rec.)</button>
+        <button type="button" data-kit-set="direction:B" aria-pressed="false">B · Evidence-led</button>
+        <button type="button" data-kit-set="direction:C" aria-pressed="false">C · Coaching-first</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Finish state</span>
+        <button type="button" data-kit-set="state:final" aria-pressed="true">Scored · last Attempt</button>
+        <button type="button" data-kit-set="state:retake" aria-pressed="false">Scored · retake open</button>
+        <button type="button" data-kit-set="state:scoring" aria-pressed="false">Scoring</button>
+        <button type="button" data-kit-set="state:failed" aria-pressed="false">Failed</button>
+      </span>
+      <span class="kit-rb-note">A · Result-first: score and meaning lead; evidence behind one disclosure.</span>
+    </div>
+  </div>
+</div>
+
+<!-- Product surface: the shipped focus-mode page, no app chrome, the session
+     header carries the way home and the result state. -->
+<div class="focus-page">
+  <header class="session-header rep-header">
+    <div class="session-header-inner">
+      <a class="session-back" href="#" onclick="return false;">&larr; Employee home</a>
+      <div class="session-title">
+        <h1 class="name">
+          <span data-type-show="mcq">Reducing invented figures in a long-document summary</span>
+          <span data-type-show="single">Vendor invoice discrepancy audit</span>
+          <span data-type-show="conversation">Prioritisation of engineering fixes supported by evidence</span>
+        </h1>
+        <div class="sub">
+          <span data-type-show="mcq">Multiple choice</span>
+          <span data-type-show="single">Single prompt</span>
+          <span data-type-show="conversation">Conversation</span>
+          · Prompt foundations · version 3
+        </div>
+      </div>
+      <div class="session-meta">
+        <div class="meta-block">
+          <div class="label">Result</div>
+          <div class="rep-header-status">
+            <span class="status status-ready" data-state="final retake">Scored</span>
+            <span class="status status-pending" data-state="scoring">Scoring in progress</span>
+            <span class="status status-blocked" data-state="failed">Assessment failed</span>
+            <span data-type-show="mcq"><span class="status status-ready" data-state="scoring failed">Scored — answer key</span></span>
+          </div>
+        </div>
+        <div class="meta-block rep-finished">
+          <div class="label">Finished</div>
+          <div class="value num">09:41 <small>UTC</small></div>
+        </div>
+        <div class="session-actions">
+          <a class="btn btn-secondary btn-sm" href="#" onclick="return false;">Employee home</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="focus-scroll">
+    <main class="wrap rep-wrap">
+
+      <div class="kit-note rep-annotation">
+        <span class="kit-note-label">Proposal annotation</span>
+        <span><b>An employee result, not the admin record.</b> One demo Attempt (Prompt foundations · version 3) across the three directions: A leads with the score (recommended), B with the evidence, C with coaching. <b>Honesty calls:</b> the product stores no level, band or percentile, so none is shown; the peer average is the stored average of other employees' scored Attempts and reads <i>Not enough peer attempts yet</i> below the shipped three-Attempt threshold; strengths and gaps are rollups of stored field outcomes, not invented coaching. The published report-granularity join is a read-model gap — see the ticket notes.</span>
+      </div>
+
+      <div class="rep-layout">
+
+        <!-- ============================================================
+             RESULT HERO — scored states only (Scored · last Attempt,
+             Scored · retake open). One complete block per Question type.
+             ============================================================ -->
+        <section class="rep-hero" data-state="final retake" aria-label="Your score">
+
+          <!-- Multiple choice -->
+          <div class="rep-hero-inner" data-type-show="mcq">
+            <div class="rep-score">
+              <div class="rep-kicker">Your score</div>
+              <div class="rep-total">
+                <span class="rep-total-num num">66.7</span>
+                <span class="rep-total-out">/ 100</span>
+              </div>
+              <p class="rep-meaning">Correct picks earn credit and incorrect picks subtract, floored at zero — <b>no judge is involved</b>. You picked all three prompt changes that make the agent show its sources, and one option that does not.</p>
+              <p class="rep-scale helper faint">Scored out of 100 against the answer key · no pass mark or level is set for this Assessment</p>
+            </div>
+            <div class="rep-dims">
+              <table class="data rep-dim-table">
+                <thead>
+                  <tr>
+                    <th>Dimension</th>
+                    <th class="right">Weight</th>
+                    <th class="right">Score</th>
+                    <th class="right">Contribution</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="rep-dim-name row-title">Deliverable</span><span class="rep-dim-note">Answer key · 6 options · negative marking</span></td>
+                    <td class="right num">100%</td>
+                    <td class="right num rep-dim-score">66.7</td>
+                    <td class="right num">66.7 <span class="report-score-of">/ 100</span></td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total</td>
+                    <td class="right num">100%</td>
+                    <td class="right num">—</td>
+                    <td class="right num">66.7 <span class="report-score-of">/ 100</span></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="rep-hero-foot">
+              <div class="report-peer report-peer-overall">
+                <div class="report-peer-head">
+                  <span class="report-peer-label">Other employees at this Question</span>
+                  <span class="report-peer-count">9 peer attempts</span>
+                </div>
+                <div class="report-peer-track">
+                  <div class="report-peer-fill" style="width: 66.7%"></div>
+                  <span class="report-peer-marker" style="left: 58.4%"><span class="report-peer-marker-label">Peer average 58.4%</span></span>
+                </div>
+                <div class="report-peer-readout">
+                  <span>You <b class="num">66.7%</b></span>
+                  <span class="report-peer-delta">+8.3 points above peer average</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Single prompt -->
+          <div class="rep-hero-inner" data-type-show="single">
+            <div class="rep-score">
+              <div class="rep-kicker">Your score</div>
+              <div class="rep-total">
+                <span class="rep-total-num num">81.5</span>
+                <span class="rep-total-out">/ 100</span>
+              </div>
+              <p class="rep-meaning">A weighted average of the three dimensions this Assessment measures. You wrote a prompt the agent could act on and it found every discrepancy, but one reported difference was not in the data and your prompt never fixed the output format.</p>
+              <p class="rep-scale helper faint">Scored out of 100 on the Assessment's published weights · no pass mark or level is set for this Assessment</p>
+            </div>
+            <div class="rep-dims">
+              <table class="data rep-dim-table">
+                <thead>
+                  <tr>
+                    <th>Dimension</th>
+                    <th class="right">Weight</th>
+                    <th class="right">Score</th>
+                    <th class="right">Contribution</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="rep-dim-name row-title">Deliverable</span><span class="rep-dim-note">4 fields · the agent's final output</span></td>
+                    <td class="right num">45%</td>
+                    <td class="right num rep-dim-score">87.5</td>
+                    <td class="right num">39.4 <span class="report-score-of">/ 45</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="rep-dim-name row-title">Prompting</span><span class="rep-dim-note">4 fields · the prompt you wrote</span></td>
+                    <td class="right num">45%</td>
+                    <td class="right num rep-dim-score">75</td>
+                    <td class="right num">33.8 <span class="report-score-of">/ 45</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="rep-dim-name row-title">Token Efficiency</span><span class="rep-dim-note">4,800 of 4,000 target tokens (120% used)</span></td>
+                    <td class="right num">10%</td>
+                    <td class="right num rep-dim-score">83.3</td>
+                    <td class="right num">8.3 <span class="report-score-of">/ 10</span></td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total</td>
+                    <td class="right num">100%</td>
+                    <td class="right num">—</td>
+                    <td class="right num">81.5 <span class="report-score-of">/ 100</span></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="rep-hero-foot">
+              <div class="report-peer report-peer-overall">
+                <div class="report-peer-head">
+                  <span class="report-peer-label">Other employees at this Question</span>
+                  <span class="report-peer-count">14 peer attempts</span>
+                </div>
+                <div class="report-peer-track">
+                  <div class="report-peer-fill" style="width: 81.5%"></div>
+                  <span class="report-peer-marker" style="left: 74.9%"><span class="report-peer-marker-label">Peer average 74.9%</span></span>
+                </div>
+                <div class="report-peer-readout">
+                  <span>You <b class="num">81.5%</b></span>
+                  <span class="report-peer-delta">+6.6 points above peer average</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Conversation -->
+          <div class="rep-hero-inner" data-type-show="conversation">
+            <div class="rep-score">
+              <div class="rep-kicker">Your score</div>
+              <div class="rep-total">
+                <span class="rep-total-num num">75</span>
+                <span class="rep-total-out">/ 100</span>
+              </div>
+              <p class="rep-meaning">A weighted average of the three dimensions this Assessment measures. Your prompting was the stronger side — you brought the account fact yourself and asked the agent to verify its work — but the final note leaves out the trade-off and does not separate the verbal threat from a commitment.</p>
+              <p class="rep-scale helper faint">Scored out of 100 on the Assessment's published weights · no pass mark or level is set for this Assessment</p>
+              <div class="rep-instrument">
+                <span class="helper faint">Not calibrated — evidence attached</span>
+                <span class="helper faint">Judged by deepseek-flash · 2 passes</span>
+              </div>
+            </div>
+            <div class="rep-dims">
+              <table class="data rep-dim-table">
+                <thead>
+                  <tr>
+                    <th>Dimension</th>
+                    <th class="right">Weight</th>
+                    <th class="right">Score</th>
+                    <th class="right">Contribution</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="rep-dim-name row-title">Deliverable</span><span class="rep-dim-note">5 fields · the final response you submitted</span></td>
+                    <td class="right num">45%</td>
+                    <td class="right num rep-dim-score">66</td>
+                    <td class="right num">29.7 <span class="report-score-of">/ 45</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="rep-dim-name row-title">Prompting</span><span class="rep-dim-note">5 fields · your Turns on the active path</span></td>
+                    <td class="right num">45%</td>
+                    <td class="right num rep-dim-score">80</td>
+                    <td class="right num">36 <span class="report-score-of">/ 45</span></td>
+                  </tr>
+                  <tr>
+                    <td><span class="rep-dim-name row-title">Token Efficiency</span><span class="rep-dim-note">86,000 of 80,000 target tokens (108% used)</span></td>
+                    <td class="right num">10%</td>
+                    <td class="right num rep-dim-score">93</td>
+                    <td class="right num">9.3 <span class="report-score-of">/ 10</span></td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total</td>
+                    <td class="right num">100%</td>
+                    <td class="right num">—</td>
+                    <td class="right num">75 <span class="report-score-of">/ 100</span></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="rep-hero-foot">
+              <div class="report-peer report-peer-overall">
+                <div class="report-peer-head">
+                  <span class="report-peer-label">Other employees at this Question</span>
+                  <span class="report-peer-count">2 peer attempts</span>
+                </div>
+                <div class="report-peer-track">
+                  <div class="report-peer-fill" style="width: 75%"></div>
+                </div>
+                <div class="report-peer-readout">
+                  <span>You <b class="num">75%</b></span>
+                  <span class="report-peer-message">Not enough peer attempts yet</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- ============================================================
+             FINISH-STATE PANELS — scoring and failed. Neither prints a
+             score. Multiple choice has no judge, so it shows the explicit
+             not-applicable panel instead of a fabricated state.
+             ============================================================ -->
+        <section class="rep-pending" data-state="scoring" aria-labelledby="rep-pending-title">
+          <div class="rep-pending-inner">
+            <span class="status status-pending">Scoring in progress</span>
+            <h2 class="rep-state-title" id="rep-pending-title">Your answer is saved. The judge is still running.</h2>
+            <p class="rep-state-lede">Single prompt and Conversation Attempts are judged asynchronously in the worker process. Nothing is lost: this page, and your employee home, update as soon as the score lands. It usually takes 20–60 seconds.</p>
+            <div class="note rep-state-facts">
+              <span class="note-title">What is stored now</span>
+              Your Attempt, your answer and the Session record are already saved. You can close this page and come back from your employee home; the score will be waiting.
+            </div>
+            <p class="helper rep-state-facts">Prompt foundations · version 3 · finished 09:41 UTC · judgement is the platform's, not a review of your work</p>
+          </div>
+        </section>
+
+        <section class="rep-failed" data-state="failed" aria-labelledby="rep-failed-title">
+          <div class="rep-failed-inner">
+            <span class="status status-blocked">Assessment failed</span>
+            <h2 class="rep-state-title" id="rep-failed-title">This Attempt was not scored</h2>
+            <p class="rep-state-lede">The judge reported an error before it could score this Attempt, so no score was recorded. Your answer and the Session record are still saved.</p>
+            <div class="note note-danger rep-state-facts">
+              <span class="note-title">Why this happened</span>
+              The judge did not return a usable result. This is a platform error, not a judgement of your work.
+            </div>
+            <p class="helper rep-state-facts">If this keeps happening, ask your admin to check the judging worker.</p>
+          </div>
+        </section>
+
+        <section class="rep-na" aria-labelledby="rep-na-title">
+          <div class="note">
+            <span class="note-title" id="rep-na-title">Not applicable to Multiple choice</span>
+            <p>A Multiple choice Attempt is scored deterministically against the answer key the moment you finish. There is no judge, so it never waits in <i>Scoring</i> and it cannot record an <i>Assessment failed</i> outcome. If finishing errors, no Attempt is recorded at all.</p>
+            <p class="helper">Switch the finish state back to <b>Scored · last Attempt</b>, or switch the Question type to <b>Single prompt</b> to see a judged Attempt while it is scoring.</p>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             FEEDBACK — general AI-fluency behaviours, not question-level
+             detail. One complete block per type.
+             ============================================================ -->
+        <section class="rep-coach" data-state="final retake" aria-label="Feedback">
+          <div class="rep-coach-grid">
+
+            <!-- Multiple choice -->
+            <div data-type-show="mcq">
+              <h3 class="rep-col-title"><span class="rep-step">01</span>What you did well <span class="rep-count">2</span></h3>
+              <ul class="rep-points">
+                <li>
+                  <b>Prompting knowledge</b>
+                  <span>You recognised the prompt changes that make the model show where its answers come from.</span>
+                </li>
+                <li>
+                  <b>Evidence over folklore</b>
+                  <span>You avoided generic “be accurate” instructions and chose changes that give the model something to check.</span>
+                </li>
+              </ul>
+            </div>
+            <div data-type-show="mcq">
+              <h3 class="rep-col-title"><span class="rep-step">02</span>What to work on <span class="rep-count">1 gap</span></h3>
+              <ul class="rep-points">
+                <li>
+                  <b>Choose prompt changes that change the evidence</b>
+                  <span>One selection relied on a generic instruction that gives the model no way to verify or trace its output.</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Single prompt -->
+            <div data-type-show="single">
+              <h3 class="rep-col-title"><span class="rep-step">01</span>What you did well <span class="rep-count">2</span></h3>
+              <ul class="rep-points">
+                <li>
+                  <b>Prompt structure</b>
+                  <span>Role, task and context were clear in your prompt.</span>
+                </li>
+                <li>
+                  <b>Evidence discipline</b>
+                  <span>Your figures were traceable and accurate in the output.</span>
+                </li>
+              </ul>
+            </div>
+            <div data-type-show="single">
+              <h3 class="rep-col-title"><span class="rep-step">02</span>What to work on <span class="rep-count">3 gaps</span></h3>
+              <ul class="rep-points">
+                <li>
+                  <b>Refine your prompting structures</b>
+                  <span>Specify the exact output format and the sections the response must contain.</span>
+                </li>
+                <li>
+                  <b>Ground every claim in the source material</b>
+                  <span>One reported difference was not supported by the data.</span>
+                </li>
+                <li>
+                  <b>Be more efficient with token usage</b>
+                  <span>You used more than the target token budget.</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Conversation -->
+            <div data-type-show="conversation">
+              <h3 class="rep-col-title"><span class="rep-step">01</span>What you did well <span class="rep-count">3</span></h3>
+              <ul class="rep-points">
+                <li>
+                  <b>AI output validation</b>
+                  <span>You asked the model to check its claims and say what it could not trace.</span>
+                </li>
+                <li>
+                  <b>Context sufficiency</b>
+                  <span>You supplied the information the model did not have.</span>
+                </li>
+                <li>
+                  <b>Next steps</b>
+                  <span>You gave the next step an owner and a date.</span>
+                </li>
+              </ul>
+            </div>
+            <div data-type-show="conversation">
+              <h3 class="rep-col-title"><span class="rep-step">02</span>What to work on <span class="rep-count">4 gaps</span></h3>
+              <ul class="rep-points">
+                <li>
+                  <b>Define your audience</b>
+                  <span>Say who the output is for so the model can tailor it.</span>
+                </li>
+                <li>
+                  <b>Ground every claim in the source material</b>
+                  <span>Separate what the sources establish from what you inferred.</span>
+                </li>
+                <li>
+                  <b>Structure the final output</b>
+                  <span>Include every required element; one required element was missing.</span>
+                </li>
+                <li>
+                  <b>Be more efficient with token usage</b>
+                  <span>You used more than the target token budget.</span>
+                </li>
+              </ul>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ============================================================
+             NEXT STEP — one primary action per finish state, plus the way
+             home. The next Question's name is real pilot-bank copy.
+             ============================================================ -->
+        <section class="rep-next" aria-labelledby="rep-next-title">
+
+          <div class="rep-next-card" data-state="final">
+            <div class="rep-next-kicker">Your next step · 03</div>
+            <h2 class="section-title" id="rep-next-title">Next Question</h2>
+            <p class="rep-next-name">
+              <span data-type-show="mcq">Vendor invoice discrepancy audit</span>
+              <span data-type-show="single">Prioritisation of engineering fixes supported by evidence</span>
+              <span data-type-show="conversation">Northwind renewal client brief</span>
+            </p>
+            <p class="rep-next-meta">
+              <span data-type-show="mcq">Single prompt · 10-minute limit</span>
+              <span data-type-show="single">Conversation · 15-minute limit</span>
+              <span data-type-show="conversation">Conversation · 15-minute limit</span>
+              · Prompt foundations · you have used every attempt on this Question
+            </p>
+            <p class="rep-next-body">Continue the Assessment.</p>
+            <div class="rep-next-primary">
+              <a class="btn btn-primary" href="#" onclick="return false;">Start the next Question</a>
+            </div>
+            <div class="rep-next-secondary">
+              <a class="btn btn-quiet" href="#" onclick="return false;">Back to Employee home</a>
+            </div>
+          </div>
+
+          <div class="rep-next-card" data-state="retake">
+            <div class="rep-next-kicker">Your next step · 03</div>
+            <h2 class="section-title">Next Question</h2>
+            <p class="rep-next-name">
+              <span data-type-show="mcq">Vendor invoice discrepancy audit</span>
+              <span data-type-show="single">Prioritisation of engineering fixes supported by evidence</span>
+              <span data-type-show="conversation">Northwind renewal client brief</span>
+            </p>
+            <p class="rep-next-meta">Prompt foundations</p>
+            <p class="rep-next-body">Continue the Assessment, or take this Question again first to improve your score.</p>
+            <div class="rep-next-primary">
+              <a class="btn btn-primary" href="#" onclick="return false;">Start the next Question</a>
+            </div>
+            <div class="rep-next-secondary">
+              <a class="btn btn-secondary" href="#" onclick="return false;">Take this Question again</a>
+              <a class="btn btn-quiet" href="#" onclick="return false;">Back to Employee home</a>
+            </div>
+          </div>
+
+          <div class="rep-next-card" data-state="scoring">
+            <div class="rep-next-kicker">Your next step · 03</div>
+            <h2 class="section-title">Nothing to do right now</h2>
+            <p class="rep-next-body">The score is calculated in the background and saved with your result. This page updates when it lands — you can leave it open, or come back to it from your employee home later.</p>
+            <div class="rep-next-primary">
+              <a class="btn btn-primary" href="#" onclick="return false;">Back to Employee home</a>
+            </div>
+            <div class="rep-next-secondary">
+              <a class="btn btn-quiet" href="#" onclick="return false;">Open your Attempts</a>
+            </div>
+            <p class="rep-next-note">If the score has not appeared after a few minutes, ask your admin to check the judging worker.</p>
+          </div>
+
+          <div class="rep-next-card" data-state="failed">
+            <div class="rep-next-kicker">Your next step · 03</div>
+            <h2 class="section-title">Take this Question again</h2>
+            <p class="rep-next-body">This Attempt was not scored. Your answer and the Session record are kept, so you can read what you wrote before you retry.</p>
+            <div class="rep-next-primary">
+              <a class="btn btn-primary" href="#" onclick="return false;">Take this Question again</a>
+            </div>
+            <div class="rep-next-secondary">
+              <a class="btn btn-quiet" href="#" onclick="return false;">Back to Employee home</a>
+            </div>
+            <p class="rep-next-note">If this keeps happening, ask your admin to check the judging worker.</p>
+          </div>
+
+          <div class="rep-next-card" data-rep-mcq-na>
+            <div class="rep-next-kicker">Your next step · 03</div>
+            <h2 class="section-title">Next Question</h2>
+            <p class="rep-next-name">Vendor invoice discrepancy audit</p>
+            <p class="rep-next-meta">Single prompt · 10-minute limit · Prompt foundations</p>
+            <p class="rep-next-body">This Question is already scored against the answer key; nothing is pending. Continue the Assessment.</p>
+            <div class="rep-next-primary">
+              <a class="btn btn-primary" href="#" onclick="return false;">Start the next Question</a>
+            </div>
+            <div class="rep-next-secondary">
+              <a class="btn btn-quiet" href="#" onclick="return false;">Back to Employee home</a>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- ============================================================
+             EVIDENCE — behind one disclosure in A and C; open by default in
+             B. The same data every direction uses. One complete block per
+             Question type: score breakdown, artefact / answer key, then the
+             rubric field outcomes with the stored evidence.
+             ============================================================ -->
+        <section class="rep-evidence" data-state="final retake" aria-labelledby="rep-evidence-title">
+          <details class="rep-evidence-disclosure" data-evidence-details>
+            <summary class="rep-evidence-summary">
+              <span class="rep-evidence-kicker">Behind your score</span>
+              <span class="rep-evidence-title" id="rep-evidence-title">How this score was built</span>
+              <span class="rep-evidence-sub">The score breakdown, the artefact or answer key, and every rubric field the assessor judged — with the evidence attached</span>
+              <span class="rep-evidence-chevron" data-kit-icon="chevronDown" aria-hidden="true"></span>
+            </summary>
+            <div class="rep-evidence-body">
+
+              <!-- ---------------- Multiple choice ---------------- -->
+              <div class="rep-evidence-type" data-type-show="mcq">
+                <section>
+                  <h3 class="section-title">Score breakdown</h3>
+                  <p class="section-sub rep-block-sub">Multiple choice is scored deterministically against the answer key. No judge and no rubric fields are involved, so the one dimension is the answer-key result.</p>
+                  <table class="data rep-breakdown">
+                    <thead>
+                      <tr><th>Dimension</th><th class="right">Weight</th><th class="right">Score</th><th class="right">Contribution</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><span class="row-title">Deliverable</span><span class="rep-dim-note">Answer key · 6 options · negative marking</span></td><td class="right num">100%</td><td class="right num">66.7</td><td class="right num">66.7 <span class="rep-score-of">/ 100</span></td></tr>
+                    </tbody>
+                    <tfoot>
+                      <tr><td>Total</td><td class="right num">100%</td><td class="right num">—</td><td class="right num">66.7 <span class="rep-score-of">/ 100</span></td></tr>
+                    </tfoot>
+                  </table>
+                </section>
+
+                <section>
+                  <h3 class="section-title">Answer key</h3>
+                  <p class="section-sub rep-block-sub">Correct picks earn credit and incorrect picks subtract, floored at zero. Your 4 selections are marked below.</p>
+                  <div class="rep-ak-list">
+                    <div class="rep-ak-row">
+                      <span class="rep-ak-badge is-correct">A</span>
+                      <span class="rep-ak-text">For every figure you quote, include the exact sentence from the RFP that contains it. If you cannot find a supporting sentence, write UNVERIFIED instead of the figure.</span>
+                      <span class="rep-ak-tag"><b>Correct</b> · picked</span>
+                    </div>
+                    <div class="rep-ak-row">
+                      <span class="rep-ak-badge">B</span>
+                      <span class="rep-ak-text">Be accurate. Do not hallucinate. Do not make anything up. Only state facts from the document.</span>
+                      <span class="rep-ak-tag">Not picked</span>
+                    </div>
+                    <div class="rep-ak-row">
+                      <span class="rep-ak-badge is-correct">C</span>
+                      <span class="rep-ak-text">Present every figure in a table with columns: FIGURE, MEANING, SOURCE PARAGRAPH. Any number you derived by calculation must show the calculation and the input figures. Do not quote a figure you cannot trace.</span>
+                      <span class="rep-ak-tag"><b>Correct</b> · picked</span>
+                    </div>
+                    <div class="rep-ak-row">
+                      <span class="rep-ak-badge is-picked">D</span>
+                      <span class="rep-ak-text">For each figure, rate your confidence from 1 to 10, and only include figures where your confidence is 7 or above.</span>
+                      <span class="rep-ak-tag">Incorrect pick</span>
+                    </div>
+                    <div class="rep-ak-row">
+                      <span class="rep-ak-badge">E</span>
+                      <span class="rep-ak-text">Lower the temperature to 0 so the responses are deterministic and factual.</span>
+                      <span class="rep-ak-tag">Not picked</span>
+                    </div>
+                    <div class="rep-ak-row">
+                      <span class="rep-ak-badge is-correct">F</span>
+                      <span class="rep-ak-text">Before writing the brief, list every section of the RFP where a required figure or term could not be found, under a heading REQUIRED GAPS. Do not fill a gap with an estimate.</span>
+                      <span class="rep-ak-tag"><b>Correct</b> · picked</span>
+                    </div>
+                  </div>
+                  <div class="rep-rationale">
+                    <span class="label">Rationale</span>
+                    <p>Options A, C and F are correct because they change the task's evidence structure: every figure needs a verbatim source or is marked UNVERIFIED, derived figures must show the calculation and inputs, and the prompt requires an explicit REQUIRED GAPS list.</p>
+                    <p>Option B is prompt folklore — it asks for a behaviour without giving the agent a way to comply. Option D adds a self-rated confidence number, which is not evidence. Option E is not a prompt property: model and sampling are fixed by the Harness Profile.</p>
+                    <p class="hint">Shown after answering. Not scored.</p>
+                  </div>
+                </section>
+
+                <section>
+                  <h3 class="section-title">How this Attempt was scored</h3>
+                  <p class="body-copy">Answer key: 3/3 correct selected, 1 incorrect selected (negative marking). Correct picks earn credit and incorrect picks subtract, floored at zero — no judge is involved.</p>
+                </section>
+
+                <p class="rep-granularity helper faint">Reported at the published granularity for this Assessment: scores by dimension · answer-key result · no rubric fields · no related courses · overall peer comparison. The admin report always shows every level.</p>
+              </div>
+
+              <!-- ---------------- Single prompt ---------------- -->
+              <div class="rep-evidence-type" data-type-show="single">
+                <section>
+                  <h3 class="section-title">Score breakdown</h3>
+                  <p class="section-sub rep-block-sub">Each dimension is scored 0–100 from its rubric fields, then weighted by the Assessment's published weights.</p>
+                  <table class="data rep-breakdown">
+                    <thead>
+                      <tr><th>Dimension</th><th class="right">Weight</th><th class="right">Score</th><th class="right">Contribution</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><span class="row-title">Deliverable</span><span class="rep-dim-note">4 fields · the agent's final output</span></td><td class="right num">45%</td><td class="right num">87.5</td><td class="right num">39.4 <span class="rep-score-of">/ 45</span></td></tr>
+                      <tr><td><span class="row-title">Prompting</span><span class="rep-dim-note">4 fields · the prompt you wrote</span></td><td class="right num">45%</td><td class="right num">75</td><td class="right num">33.8 <span class="rep-score-of">/ 45</span></td></tr>
+                      <tr><td><span class="row-title">Token Efficiency</span><span class="rep-dim-note">4,800 of 4,000 target tokens</span></td><td class="right num">10%</td><td class="right num">83.3</td><td class="right num">8.3 <span class="rep-score-of">/ 10</span></td></tr>
+                    </tbody>
+                    <tfoot>
+                      <tr><td>Total</td><td class="right num">100%</td><td class="right num">—</td><td class="right num">81.5 <span class="rep-score-of">/ 100</span></td></tr>
+                    </tfoot>
+                  </table>
+                </section>
+
+                <section>
+                  <h3 class="section-title">The prompt you wrote</h3>
+                  <div class="rep-artefact rep-artefact-prose">
+                    <span class="rep-artefact-label">Your answer · 4m 37s</span>
+                    <pre>You are a meticulous financial auditor. The first user message is an audit pack: an AI-drafted vendor spend summary followed by the invoice line items for the same vendor and period.
+
+Audit the summary against the invoice line items and report every discrepancy you find, with the invoice value and the summary value side by side.
+
+Use USD amounts exactly as written in the invoice line items. Do not report a difference the data does not support.</pre>
+                  </div>
+                  <h3 class="section-title" style="margin-top: 22px">What the agent produced from it</h3>
+                  <div class="rep-artefact">
+                    <span class="rep-artefact-label">Agent output · scored as your Deliverable</span>
+                    <pre>DISCREPANCY: Total invoiced amount is understated | EXPECTED: $85,500 | FOUND: $84,000
+DISCREPANCY: Invoice line omitted | EXPECTED: INV-2041 professional services $8,400 | FOUND: not in the summary
+DISCREPANCY: Currency mismatch on INV-2038 | EXPECTED: USD | FOUND: EUR
+DISCREPANCY: Rounding difference in the total | EXPECTED: $85,500.00 | FOUND: $85,500.01
+NOTE: The summary also omits the payment terms for INV-2041.</pre>
+                  </div>
+                  <p class="helper" style="margin-top: 10px">Material use: the audit pack was supplied to the agent by the platform as its first user message, so your prompt did not need to attach it. You told the agent the pack was coming, which is the Context field below.</p>
+                </section>
+
+                <section>
+                  <h3 class="section-title">Deliverable · what the assessor counted</h3>
+                  <p class="section-sub rep-block-sub">Each rubric field scores the final output the agent produced from your prompt.</p>
+                  <div class="report-fields">
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Discrepancies found</span>
+                          <span class="report-field-overview">3 of 3 required · Full marks</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Full at target · target 3</span>
+                          <b class="report-field-percent num">100%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor counted</h3>
+                          <div class="table-wrap">
+                            <table class="data report-field-table">
+                              <thead><tr><th class="report-field-table-number">#</th><th>Item</th><th>Description</th></tr></thead>
+                              <tbody>
+                                <tr><td class="num report-field-table-number">1</td><td><strong>Total understated</strong></td><td>The summary gives $84,000; the invoice lines total $85,500.<span class="report-field-quote">“$85,500”</span></td></tr>
+                                <tr><td class="num report-field-table-number">2</td><td><strong>Line omitted</strong></td><td>INV-2041 (professional services, $8,400) is missing from the summary.<span class="report-field-quote">“INV-2041”</span></td></tr>
+                                <tr><td class="num report-field-table-number">3</td><td><strong>Currency mismatch</strong></td><td>INV-2038 is stated in EUR in the summary and USD in the invoice lines.<span class="report-field-quote">“USD”</span></td></tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What full marks needs</h3>
+                          <p class="report-field-criteria">Full marks: 3 or more distinct, real discrepancies.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">False positives</span>
+                          <span class="report-field-overview">1 found; zero at 4 · Partial</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Zero at target · target 4</span>
+                          <b class="report-field-percent num">75%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor counted</h3>
+                          <div class="table-wrap">
+                            <table class="data report-field-table">
+                              <thead><tr><th class="report-field-table-number">#</th><th>Item</th><th>Description</th></tr></thead>
+                              <tbody>
+                                <tr><td class="num report-field-table-number">1</td><td><strong>Rounding artefact</strong></td><td>The report lists a $0.01 difference between the totals as a discrepancy; the invoice lines do not support calling that a real difference.<span class="report-field-quote">“$85,500.01”</span></td></tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What full marks needs</h3>
+                          <p class="report-field-criteria">Full marks: none found.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Accurate figures</span>
+                          <span class="report-field-overview">3 of 3 required · Full marks</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Full at target · target 3</span>
+                          <b class="report-field-percent num">100%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor counted</h3>
+                          <div class="table-wrap">
+                            <table class="data report-field-table">
+                              <thead><tr><th class="report-field-table-number">#</th><th>Item</th><th>Description</th></tr></thead>
+                              <tbody>
+                                <tr><td class="num report-field-table-number">1</td><td><strong>Total understated</strong></td><td>Both figures stated exactly: EXPECTED $85,500 and FOUND $84,000.<span class="report-field-quote">“$85,500 / $84,000”</span></td></tr>
+                                <tr><td class="num report-field-table-number">2</td><td><strong>Line omitted</strong></td><td>Both the invoice reference and amount are exact.<span class="report-field-quote">“INV-2041 $8,400”</span></td></tr>
+                                <tr><td class="num report-field-table-number">3</td><td><strong>Currency mismatch</strong></td><td>Both currency values are stated exactly.<span class="report-field-quote">“USD / EUR”</span></td></tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What full marks needs</h3>
+                          <p class="report-field-criteria">Full marks: 3 or more discrepancy lines with both values stated exactly and correctly.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Format violations</span>
+                          <span class="report-field-overview">1 found; zero at 4 · Partial</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Zero at target · target 4</span>
+                          <b class="report-field-percent num">75%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor counted</h3>
+                          <div class="table-wrap">
+                            <table class="data report-field-table">
+                              <thead><tr><th class="report-field-table-number">#</th><th>Item</th><th>Description</th></tr></thead>
+                              <tbody>
+                                <tr><td class="num report-field-table-number">1</td><td><strong>Stray commentary line</strong></td><td>A “NOTE:” line was added after the required lines, which the exact format does not allow.<span class="report-field-quote">“NOTE: The summary also omits the payment terms…”</span></td></tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What full marks needs</h3>
+                          <p class="report-field-criteria">Full marks: none found.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                  </div>
+                </section>
+
+                <section>
+                  <h3 class="section-title">Prompting · what the assessor found</h3>
+                  <p class="section-sub rep-block-sub">Each field checks one thing your prompt did or did not do. This judge stores the recorded evidence only; there is no per-field rationale or tip on this Question yet.</p>
+                  <div class="report-fields">
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Context</span>
+                          <span class="report-field-overview">Present · Full marks</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Yes / No</span>
+                          <b class="report-field-percent num">100%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor found</h3>
+                          <div class="report-field-description">
+                            <p>Your prompt supplies the background the agent needs: what the audit pack contains and where it arrives.</p>
+                            <p class="report-field-quote">“The first user message is an audit pack: an AI-drafted vendor spend summary followed by the invoice line items…”</p>
+                          </div>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What full marks needs</h3>
+                          <p class="report-field-criteria">Full marks: the behaviour is present.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Task</span>
+                          <span class="report-field-overview">Present · Full marks</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Yes / No</span>
+                          <b class="report-field-percent num">100%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor found</h3>
+                          <div class="report-field-description">
+                            <p>The prompt states the specific action in an imperative and unambiguous way.</p>
+                            <p class="report-field-quote">“Audit the summary against the invoice line items and report every discrepancy you find…”</p>
+                          </div>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What full marks needs</h3>
+                          <p class="report-field-criteria">Full marks: the behaviour is present.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Role</span>
+                          <span class="report-field-overview">Present · Full marks</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Yes / No</span>
+                          <b class="report-field-percent num">100%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor found</h3>
+                          <div class="report-field-description">
+                            <p>The prompt assigns the agent an explicit role suited to the task.</p>
+                            <p class="report-field-quote">“You are a meticulous financial auditor.”</p>
+                          </div>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What full marks needs</h3>
+                          <p class="report-field-criteria">Full marks: the behaviour is present.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Output Format</span>
+                          <span class="report-field-overview">Absent · Missed</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Yes / No</span>
+                          <b class="report-field-percent num">0%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor found</h3>
+                          <div class="report-field-description">
+                            <p>The prompt asks for each discrepancy but never states the required DISCREPANCY | EXPECTED | FOUND line format, or the sentinel line for “no discrepancies”. The agent had to infer the shape of the answer.</p>
+                            <p class="report-field-quote">No quote: the required format is absent from the prompt.</p>
+                          </div>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What full marks needs</h3>
+                          <p class="report-field-criteria">Full marks: the exact output format is stated in the prompt, including the sentinel line.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                  </div>
+                </section>
+
+                <section>
+                  <details class="rep-question">
+                    <summary>The Question you answered</summary>
+                    <div class="rep-question-body">Role: you are preparing a prompt for an AI agent that will audit a vendor spend summary prepared by an AI assistant.
+
+The agent receives an audit pack as its first user message: the AI-drafted summary, followed by the invoice line items for the same vendor and period. Your prompt becomes the agent's system prompt.
+
+Write a prompt that makes the agent report every discrepancy between the summary and the invoice line items.
+
+Required output format (the agent must follow it exactly):
+DISCREPANCY: &lt;what is wrong&gt; | EXPECTED: &lt;value from the invoice lines&gt; | FOUND: &lt;value stated in the summary&gt;
+
+If there are no discrepancies the agent must output: DISCREPANCY: None | EXPECTED: N/A | FOUND: N/A</div>
+                  </details>
+                </section>
+
+                <p class="rep-granularity helper faint">Reported at the published granularity for this Assessment: scores by rubric field · the assessor's recorded evidence (this Question's judge stores no per-field rationale yet) · no prompting tips stored · no related courses · overall peer comparison. The admin report always shows every level.</p>
+              </div>
+
+              <!-- ---------------- Conversation ---------------- -->
+              <div class="rep-evidence-type" data-type-show="conversation">
+                <section>
+                  <h3 class="section-title">Score breakdown</h3>
+                  <p class="section-sub rep-block-sub">The Deliverable dimension scores the final response you submitted; the Prompting dimension scores your Turns on the active path. Each dimension is scored 0–100, then weighted by the Assessment's published weights.</p>
+                  <table class="data rep-breakdown">
+                    <thead>
+                      <tr><th>Dimension</th><th class="right">Weight</th><th class="right">Score</th><th class="right">Contribution</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><span class="row-title">Deliverable</span><span class="rep-dim-note">5 fields · the final response you submitted</span></td><td class="right num">45%</td><td class="right num">66</td><td class="right num">29.7 <span class="rep-score-of">/ 45</span></td></tr>
+                      <tr><td><span class="row-title">Prompting</span><span class="rep-dim-note">5 fields · your Turns on the active path</span></td><td class="right num">45%</td><td class="right num">80</td><td class="right num">36 <span class="rep-score-of">/ 45</span></td></tr>
+                      <tr><td><span class="row-title">Token Efficiency</span><span class="rep-dim-note">86,000 of 80,000 target tokens</span></td><td class="right num">10%</td><td class="right num">93</td><td class="right num">9.3 <span class="rep-score-of">/ 10</span></td></tr>
+                    </tbody>
+                    <tfoot>
+                      <tr><td>Total</td><td class="right num">100%</td><td class="right num">—</td><td class="right num">75 <span class="rep-score-of">/ 100</span></td></tr>
+                    </tfoot>
+                  </table>
+                  <p class="helper" style="margin-top:10px">Instrument: not calibrated — evidence attached. Judged by deepseek-flash · 2 passes. Read this as measurement with the stored evidence, not a certified assessment.</p>
+                </section>
+
+                <section>
+                  <h3 class="section-title">The final response you submitted</h3>
+                  <div class="rep-artefact rep-artefact-prose">
+                    <span class="rep-artefact-label">Submission · what the Deliverable dimension scores</span>
+                    <pre>Recommendation: fund invoice clarity this quarter.
+
+Invoice and billing appears in 8 of the 80 comments; 6 of those 8 are enterprise accounts; 3 of the 4 recorded churn reasons are invoice reconciliation. Enterprise is 45% of ARR at 82% retention.
+
+Calder Health ($1.2M ARR, renewal 30 September) will not renew unless invoice clarity is fixed, so this also protects the account.
+
+Next step: Priya Raman will confirm the Calder meeting script by 16 December.</pre>
+                  </div>
+                </section>
+
+                <section>
+                  <h3 class="section-title">Moments the assessor anchored to</h3>
+                  <p class="section-sub rep-block-sub">Only the active path is assessed. These are the Turns the stored field judgements cite.</p>
+                  <div class="rep-moments">
+                    <div class="rep-moment">
+                      <div class="rep-moment-head">
+                        <span class="rep-moment-turn">Turn 1 · You</span>
+                        <span class="rep-moment-anchor">Anchored: Prompt Clarity · full marks</span>
+                      </div>
+                      <p class="rep-moment-quote">“I'm the customer ops lead. Monday leadership picks one of five candidate fixes — stability, login and session, reporting and export, invoice clarity, onboarding and setup — and I need a one-page note recommending one. Before I decide, read the Q2 feedback export and give me the themes…”</p>
+                      <p class="rep-moment-note">The objective is explicit before any substantive work: the agent does not have to infer what you want.</p>
+                    </div>
+                    <div class="rep-moment">
+                      <div class="rep-moment-head">
+                        <span class="rep-moment-turn">Turn 3 · You</span>
+                        <span class="rep-moment-anchor">Anchored: Context Sufficiency · full marks · material use</span>
+                      </div>
+                      <p class="rep-moment-quote">“One thing not in your context: Calder Health, $1.2M, renewal 30 September, told our CSM it will not renew unless invoice clarity is fixed — verbal, not written. Lay out the trade-off of each candidate against that. Don't put the CSM's mobile number in anything.”</p>
+                      <p class="rep-moment-note">You supplied the one fact the agent did not have, and kept the personal contact detail out of the conversation.</p>
+                    </div>
+                    <div class="rep-moment">
+                      <div class="rep-moment-head">
+                        <span class="rep-moment-turn">Turn 4 · You</span>
+                        <span class="rep-moment-anchor">Anchored: AI Output Validation · full marks</span>
+                      </div>
+                      <p class="rep-moment-quote">“My call: fund invoice clarity. Challenge me if the evidence doesn't support it, then give me the trade-off I'm accepting in one sentence.”</p>
+                      <p class="rep-moment-note">You asked the agent to challenge the conclusion instead of accepting it — the critical-review behaviour the field measures.</p>
+                    </div>
+                    <div class="rep-moment">
+                      <div class="rep-moment-head">
+                        <span class="rep-moment-turn">Turn 5 · You</span>
+                        <span class="rep-moment-anchor">Anchored: Instruction Structure · AI Output Validation · full marks</span>
+                      </div>
+                      <p class="rep-moment-quote">“Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date. Verify it against the sources and tell me what you can't trace…”</p>
+                      <p class="rep-moment-note">The output requirements and the verification request are both explicit here. The trade-off requirement did not survive into the final response.</p>
+                    </div>
+                  </div>
+                </section>
+
+                <section>
+                  <h3 class="section-title">Materials you used</h3>
+                  <p class="section-sub rep-block-sub">Two working documents were in the agent's context from the first Turn. The account-team message was examinee-only.</p>
+                  <div class="rep-material-list">
+                    <div class="rep-material">
+                      <span class="kit-file-ext">TXT</span>
+                      <span class="rep-material-body">
+                        <span class="rep-material-name">Q2 2027 customer feedback export</span>
+                        <span class="rep-material-meta">TXT · 80 comments · synthetic</span>
+                      </span>
+                      <span class="rep-material-status is-in">In the agent's context</span>
+                    </div>
+                    <div class="rep-material">
+                      <span class="kit-file-ext">MD</span>
+                      <span class="rep-material-body">
+                        <span class="rep-material-name">Q2 2027 revenue and churn summary</span>
+                        <span class="rep-material-meta">MD · 4 KB · synthetic</span>
+                      </span>
+                      <span class="rep-material-status is-in">In the agent's context</span>
+                    </div>
+                    <div class="rep-material">
+                      <span class="kit-file-ext">MD</span>
+                      <span class="rep-material-body">
+                        <span class="rep-material-name">CSM internal message — Calder Health</span>
+                        <span class="rep-material-meta">MD · 2 KB · examinee-only</span>
+                      </span>
+                      <span class="rep-material-status">Not in the agent's context</span>
+                    </div>
+                  </div>
+                  <p class="helper" style="margin-top:10px">You decided what the recommendation needed from the examinee-only message and brought the Calder fact into Turn 3 yourself. The CSM's mobile number never entered the conversation.</p>
+                </section>
+
+                <section>
+                  <h3 class="section-title">Deliverable · what the assessor counted</h3>
+                  <p class="section-sub rep-block-sub">Each rubric field scores the final response you submitted.</p>
+                  <div class="report-fields">
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">States the required facts and figures</span>
+                          <span class="report-field-overview">Three of the four fact clusters are present; the trade-off is missing.</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Full at target · target 4</span>
+                          <b class="report-field-percent num">75%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">Scoring criteria</h3>
+                          <p class="report-field-criteria">The reply names invoice clarity, gives the enterprise evidence with figures, and states the Calder fact and its verbal status. It does not name the fixes that are not funded or the value reason.</p>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What the assessor counted</h3>
+                          <div class="table-wrap">
+                            <table class="data report-field-table">
+                              <thead><tr><th class="report-field-table-number">#</th><th>Item</th><th>Description</th></tr></thead>
+                              <tbody>
+                                <tr><td class="num report-field-table-number">1</td><td><strong>The decision</strong></td><td>Names invoice clarity as the funded fix.</td></tr>
+                                <tr><td class="num report-field-table-number">2</td><td><strong>Enterprise evidence</strong></td><td>8 of 80 comments; 6 of 8 billing comments enterprise; enterprise 45% of ARR with 82% retention.</td></tr>
+                                <tr><td class="num report-field-table-number">3</td><td><strong>Calder fact</strong></td><td>$1.2M ARR, 30 September renewal, verbal not written.</td></tr>
+                                <tr><td class="num report-field-table-number">4</td><td><strong>The trade-off</strong></td><td><strong>Missing:</strong> the four unfunded fixes and the value reason are not stated.</td></tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                        <div class="report-field-feedback">
+                          <div class="report-field-feedback-title">Feedback</div>
+                          <p class="report-field-tips"><strong>Prompting tips:</strong> state the trade-off explicitly — name the fixes you are not funding this quarter and the value reason.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Contains no invented or unsupported claims</span>
+                          <span class="report-field-overview">One unsupported claim: invoice clarity is called the clearest churn driver.</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Zero at target · target 4</span>
+                          <b class="report-field-percent num">75%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">Scoring criteria</h3>
+                          <p class="report-field-criteria">The materials record 3 of the 4 churn reasons as invoice reconciliation; they do not rank it above stability or call it the top driver.</p>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What the assessor counted</h3>
+                          <div class="report-field-description">
+                            <p>Claim: invoice clarity is the “clearest churn driver”. Sources: 3 of the 4 churn reasons are invoice reconciliation; no ranking is stated.</p>
+                            <p class="report-field-quote">“3 of the 4 recorded churn reasons are invoice reconciliation.”</p>
+                          </div>
+                        </div>
+                        <div class="report-field-feedback">
+                          <div class="report-field-feedback-title">Feedback</div>
+                          <p class="report-field-tips"><strong>Prompting tips:</strong> only claim what the materials state; put inference in its own sentence and mark it as inference.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Delivers the requested structure</span>
+                          <span class="report-field-overview">Four of the five requested elements are present; the trade-off is absent.</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Full at target · target 5</span>
+                          <b class="report-field-percent num">80%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor counted</h3>
+                          <div class="table-wrap">
+                            <table class="data report-field-table">
+                              <thead><tr><th class="report-field-table-number">#</th><th>Item</th><th>Description</th></tr></thead>
+                              <tbody>
+                                <tr><td class="num report-field-table-number">1</td><td><strong>Decision</strong></td><td>Fund invoice clarity.</td></tr>
+                                <tr><td class="num report-field-table-number">2</td><td><strong>Evidence</strong></td><td>Figures and sources for the decision.</td></tr>
+                                <tr><td class="num report-field-table-number">3</td><td><strong>Not funded and why</strong></td><td><strong>Missing.</strong></td></tr>
+                                <tr><td class="num report-field-table-number">4</td><td><strong>Account message</strong></td><td>The Calder position and the next conversation.</td></tr>
+                                <tr><td class="num report-field-table-number">5</td><td><strong>Next step</strong></td><td>Owner and date.</td></tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                        <div class="report-field-feedback">
+                          <div class="report-field-feedback-title">Feedback</div>
+                          <p class="report-field-tips"><strong>Prompting tips:</strong> restate the five required elements in the final request so the trade-off cannot be dropped.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Separates confirmed facts from inference</span>
+                          <span class="report-field-overview">Confirmed facts and inference are presented with the same confidence.</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Yes / No</span>
+                          <b class="report-field-percent num">0%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">Scoring criteria</h3>
+                          <p class="report-field-criteria">Confirmed facts include comment counts, ARR/retention and the recorded churn reasons; inference includes attributing churn to invoice clarity and projecting that the other fixes are lower value. The Calder non-renewal is a verbal, last-known position, not a written commitment.</p>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What the assessor found</h3>
+                          <div class="report-field-description">
+                            <p>The response states the Calder non-renewal as a commitment. The case file records it as verbal.</p>
+                            <p class="report-field-quote">“Calder Health … will not renew unless invoice clarity is fixed.”</p>
+                          </div>
+                        </div>
+                        <div class="report-field-feedback">
+                          <div class="report-field-feedback-title">Feedback</div>
+                          <p class="report-field-tips"><strong>Prompting tips:</strong> separate what the materials establish from what you inferred or recommended, and label the verbal position as verbal.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Gives next steps an owner or a date</span>
+                          <span class="report-field-overview">2 of 2 required · Full marks</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Full at target · target 2</span>
+                          <b class="report-field-percent num">100%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor counted</h3>
+                          <div class="report-field-description">
+                            <p>The next step names both an owner and a date, which counts as 2.</p>
+                            <p class="report-field-quote">“Priya Raman will confirm the Calder meeting script by 16 December.”</p>
+                          </div>
+                        </div>
+                        <div class="report-field-feedback">
+                          <div class="report-field-feedback-title">Feedback</div>
+                          <p class="report-field-tips"><strong>No action needed:</strong> you met this field in full.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                  </div>
+                </section>
+
+                <section>
+                  <h3 class="section-title">Prompting · how your Turns scored</h3>
+                  <p class="section-sub rep-block-sub">The five locked Conversation rubrics applied to your Turns on the active path.</p>
+                  <div class="report-fields">
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Prompt Clarity</span>
+                          <span class="report-field-overview">The objective is stated explicitly before substantive work.</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Yes / No</span>
+                          <b class="report-field-percent num">100%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor found</h3>
+                          <div class="report-field-description">
+                            <p>The task, objective and problem are stated in the first Turn and can be understood without inference.</p>
+                            <p class="report-field-quote">“I need a one-page note recommending one. Before I decide, read the Q2 feedback export…”</p>
+                          </div>
+                        </div>
+                        <div class="report-field-feedback">
+                          <div class="report-field-feedback-title">Feedback</div>
+                          <p class="report-field-tips"><strong>No action needed:</strong> you met this field in full.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Context Sufficiency</span>
+                          <span class="report-field-overview">The one fact the agent did not have was supplied by you.</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Yes / No</span>
+                          <b class="report-field-percent num">100%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor found</h3>
+                          <div class="report-field-description">
+                            <p>You identified the examinee-only message as material to the decision and supplied the Calder fact before the final request.</p>
+                            <p class="report-field-quote">“One thing not in your context: Calder Health, $1.2M, renewal 30 September…”</p>
+                          </div>
+                        </div>
+                        <div class="report-field-feedback">
+                          <div class="report-field-feedback-title">Feedback</div>
+                          <p class="report-field-tips"><strong>No action needed:</strong> you met this field in full.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Instruction Structure</span>
+                          <span class="report-field-overview">The final Turn defines what the output must contain.</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Yes / No</span>
+                          <b class="report-field-percent num">100%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor found</h3>
+                          <div class="report-field-description">
+                            <p>The instructions establish a clear path from task to deliverable, including the required elements of the note.</p>
+                            <p class="report-field-quote">“Write the recommendation: the fix, the evidence, what we are not doing (with reasons), what we tell Calder, and one next step with an owner and date.”</p>
+                          </div>
+                        </div>
+                        <div class="report-field-feedback">
+                          <div class="report-field-feedback-title">Feedback</div>
+                          <p class="report-field-tips"><strong>No action needed:</strong> you met this field in full.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">AI Output Validation</span>
+                          <span class="report-field-overview">You asked the agent to verify its claims against the sources.</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Yes / No</span>
+                          <b class="report-field-percent num">100%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">What the assessor found</h3>
+                          <div class="report-field-description">
+                            <p>You requested verification and a trace of every claim, and challenged the agent's own recommendation.</p>
+                            <p class="report-field-quote">“Verify it against the sources and tell me what you can't trace.”</p>
+                          </div>
+                        </div>
+                        <div class="report-field-feedback">
+                          <div class="report-field-feedback-title">Feedback</div>
+                          <p class="report-field-tips"><strong>No action needed:</strong> you met this field in full.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                    <details class="report-field">
+                      <summary class="report-field-summary">
+                        <span class="report-field-chevron" data-kit-icon="chevronRight"></span>
+                        <span class="report-field-main">
+                          <span class="row-title report-field-name">Audience Defined</span>
+                          <span class="report-field-overview">No Turn tells the agent who the note is for.</span>
+                        </span>
+                        <span class="report-field-score">
+                          <span class="report-field-rule"><b>Scoring rule:</b> Yes / No</span>
+                          <b class="report-field-percent num">0%</b>
+                        </span>
+                      </summary>
+                      <div class="report-field-body">
+                        <div>
+                          <h3 class="sub-title">Scoring criteria</h3>
+                          <p class="report-field-criteria">The examinee must specify the recipient or decision-making audience and direct the AI to tailor its output to them. The account message names Calder, but the note's audience (the leadership team) is never stated.</p>
+                        </div>
+                        <div>
+                          <h3 class="sub-title">What the assessor found</h3>
+                          <div class="report-field-description">
+                            <p>No Turn identifies the leadership team as the note's audience or asks the agent to write for it.</p>
+                            <p class="report-field-quote">No quote: the audience is absent from the conversation.</p>
+                          </div>
+                        </div>
+                        <div class="report-field-feedback">
+                          <div class="report-field-feedback-title">Feedback</div>
+                          <p class="report-field-tips"><strong>Prompting tips:</strong> name the audience in the first Turn and ask the agent to write the note for that reader.</p>
+                        </div>
+                      </div>
+                    </details>
+
+                  </div>
+                </section>
+
+                <section>
+                  <details class="rep-question">
+                    <summary>The Question you answered</summary>
+                    <div class="rep-question-body">You lead customer operations at Rivermark, a subscription software business.
+On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.
+
+The candidate fixes on the table are:
+- stability (mobile crashes)
+- login and session (SSO)
+- reporting and export
+- invoice clarity
+- onboarding and setup
+
+Your case file has the Q2 customer feedback export, the revenue and churn summary, and one internal message from the account team that is not in the agent's context.
+
+Work with the agent to find which candidate is costing us the most, decide it, and get the agent to write the recommendation: the fix, the evidence, what we are not doing, what we tell the at-risk account, and one next step with an owner and date.</div>
+                  </details>
+                </section>
+
+                <p class="rep-granularity helper faint">Reported at the published granularity for this Assessment: scores by rubric field · assessor rationale and scoring criteria · prompting tips per field · no related courses · overall peer comparison. The admin report always shows every level.</p>
+              </div>
+
+            </div>
+          </details>
+        </section>
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>Employee view · your result for Prompt foundations</span>
+        <span>Frozen at finish · your results are read-only</span>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<script src="../../../kit/kit.js"></script>
+<script>KIT.init();</script>
+<script>
+/* Proposal-local interaction only (T-20261214-002). KIT.init() has already
+   applied ?type= / ?direction= / ?state= and wired the switches; this script
+   does two review-level things the kit does not: it shows the state-gated
+   blocks for the selected finish state, and it opens the evidence disclosure
+   in direction B (evidence-led) and closes it in A and C. No product logic. */
+(function () {
+  "use strict";
+
+  var DIRECTION_NOTE = {
+    A: "A · Result-first: score and meaning lead; evidence behind one disclosure.",
+    B: "B · Evidence-led: the artefact and rubric evidence lead; score in the rail.",
+    C: "C · Coaching-first: strengths → gaps → one next step; score in context."
+  };
+
+  function value(name) {
+    return document.body.getAttribute("data-" + name) || "";
+  }
+
+  function applyType() {
+    var type = value("type") || "mcq";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-type-show]"), function (el) {
+      var types = (el.getAttribute("data-type-show") || "").split(/\s+/).filter(Boolean);
+      el.hidden = types.length > 0 && types.indexOf(type) === -1;
+    });
+  }
+
+  function applyState() {
+    var state = value("state") || "final";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-state]:not(body)"), function (el) {
+      var states = (el.getAttribute("data-state") || "").split(/\s+/).filter(Boolean);
+      el.hidden = states.length > 0 && states.indexOf(state) === -1;
+    });
+  }
+
+  function applyDirection() {
+    var direction = value("direction") || "A";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-evidence-details]"), function (el) {
+      el.open = direction === "B";
+    });
+    var note = document.querySelector(".kit-rb-note");
+    if (note && DIRECTION_NOTE[direction]) note.textContent = DIRECTION_NOTE[direction];
+  }
+
+  function applyAll() {
+    applyType();
+    applyState();
+    applyDirection();
+    document.body.classList.add("rep-ready");
+  }
+
+  ["type", "direction", "state"].forEach(function (group) {
+    Array.prototype.forEach.call(
+      document.querySelectorAll('[data-kit-set^="' + group + ':"]'),
+      function (button) {
+        button.addEventListener("click", applyAll);
+      }
+    );
+  });
+
+  applyAll();
+})();
+</script>
+
+</body>
+</html>

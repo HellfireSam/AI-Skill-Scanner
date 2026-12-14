@@ -1,7 +1,7 @@
 {
   "id": "T-R1-271",
   "title": "Single-turn session views — MCQ and Single prompt",
-  "status": "consideration",
+  "status": "implemented",
   "target": "both",
   "issuedBy": "Review round 1",
   "nodes": [
@@ -11,9 +11,9 @@
   "brief": "Keep the single-turn session views aligned with the conversation session shell; the earlier round-1 focus split is retained for reference and needs rework.",
   "summary": "Single-turn Session moved onto the Conversation three-column shell; the chat column becomes the answer surface (MCQ options / prompt editor) and the counter and auto-submit lines are gone.",
   "createdAt": "2026-12-10T09:30:05.000Z",
-  "updatedAt": "2026-12-12T09:30:00.000Z",
-  "confirmedAt": null,
-  "implementedAt": null,
+  "updatedAt": "2026-12-14T05:27:00.119Z",
+  "confirmedAt": "2026-12-14T04:57:49.007Z",
+  "implementedAt": "2026-12-14T05:27:00.122Z",
   "proposal": {
     "screens": {
       "session-mcq": "proposal/session.html?type=mcq",

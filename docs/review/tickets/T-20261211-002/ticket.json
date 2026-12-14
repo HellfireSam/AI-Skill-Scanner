@@ -1,18 +1,18 @@
 {
   "id": "T-20261211-002",
   "title": "Admin dashboard — company AI-literacy overview for L&D",
-  "status": "consideration",
+  "status": "implemented",
   "target": "uiux",
   "issuedBy": "HellfireSam",
   "nodes": [
     "admin-dashboard"
   ],
   "brief": "Replace the placeholder admin Dashboard (one per-Function averages table) with the HR/L&D overview of the Organization's AI literacy. The dashboard must let an L&D lead answer, on one page: how literate is the company and is it improving; who is participating and who is not; how scores are distributed and where the gaps are by Function and skill dimension; how each assessment programme is progressing across multiple assessment types; whether learning (courses) is being taken up and whether it moves the score; which cohorts need intervention now; and what the recommended next actions are. Use stored Attempt/Session data where it exists and clearly-dummy data for courses, assignments and future assessment types. Propose three directions — A The Ledger (recommended), B The Radar, C The Programme — over the same data model, for the issuer to choose. UIUX proposal only: analytics queries and course/recommendation schema need a separate spec.",
-  "summary": "Admin dashboard as a full-width, single-screen Organisation overview: four cards in one aligned 2×2 grid — two ring-stat capability tiles over a score distribution bar chart with pattern-coded company/Business/IT benchmarks, a row of large area-progress rings, a function/team heat map, and an Employees list whose names open assigned-work progress. Static demo data; no page scroll at desktop sizes.",
+  "summary": "Admin dashboard as the issuer's agreed reference screen: one full-width, single-screen Organisation overview whose layouts and elements follow the supplied reference image. Four cards share one aligned 2x2 grid — two ring-stat tiles over an individual-score plot (one dot per assessed employee on 0-100 inside the Novice-to-Expert level bands, pattern-coded company/Business/IT benchmark lines, level pills and a 0/20/40/60/80/100 axis), three 270-degree target gauges with the 60% tick, a function/team heat map with a five-step orange scale, and the Employees list whose level badges open assigned-work progress. Static demo data (the ticket's 66-employee organisation); chart, gauges and heat map are static HTML/SVG/CSS; no page scroll at desktop sizes.",
   "createdAt": "2026-12-11T03:51:07.450Z",
-  "updatedAt": "2026-12-11T08:08:18.000Z",
-  "confirmedAt": null,
-  "implementedAt": null,
+  "updatedAt": "2026-12-14T08:18:53.527Z",
+  "confirmedAt": "2026-12-14T06:19:05.958Z",
+  "implementedAt": "2026-12-14T08:18:53.527Z",
   "proposal": {
     "screens": {
       "admin-dashboard": "proposal/admin-dashboard.html"
@@ -20,5 +20,5 @@
     "nodes": {},
     "groups": null
   },
-  "notes": "Round 6 (2026-12-11): the four cards now share one 2x2 grid so the middle separator aligns across both columns (heat table and area rings scale to the shared rows). Round 5: bar chart restored. Round 4: ring-stat tiles and area-progress rings from the issuer reference. Round 3: dashboard-scale type, pattern-coded benchmarks, Employees rename and assigned-work pop-up. Capture evidence in proposal/captures. Level bands and card language are a DESIGN.md exception needing an ADR if confirmed; analytics/programme/course models need a spec. See notes.md."
+  "notes": "Round 9 (2026-12-14): centred dot accumulation and aligned gauges. The individual-score plot is now a centred dot plot — one dot per assessed employee, grouped into five-point score intervals, stacked symmetrically up and down from the plot centre so columns grow both ways as people are added (no jitter); the three area-progress gauges are top-aligned in the grid so they share one top edge. Round 8: card headings pinned to the repo's Arimo UI family (the page title stays on the repo serif) and dots enlarged. Round 7: reference-parity pass — individual-score plot, ring-stat tiles, 270-degree target gauges, five-step heat legend, Employees level badges and reference proportions. Demo data, level thresholds and the Employees rename stay from earlier rounds. Nav follows the reference for this screen (flagged). No page scroll at 1440x900, 1280x800, 1366x768 and the 1390x720 viewer frame with the review bar on and off; tabs and assigned-work window verified. Captures in proposal/captures. Level bands and card/radius language remain a DESIGN.md exception needing an ADR if confirmed; analytics/programme/course models need a spec. See notes.md."
 }

@@ -13,7 +13,7 @@
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PAGES } from "./src-pages.mjs";
 
@@ -223,22 +223,54 @@ async function capturePage(context, definition) {
   }
 }
 
-async function captureStyles(context) {
-  const page = await context.newPage();
-  await page.goto(`${APP}/admin/dashboard`, { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForTimeout(500);
-  const data = await page.evaluate(() => ({
-    links: [...document.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.href),
-    inline: [...document.querySelectorAll("style")].map((style) => style.textContent || "").join("\n"),
-  }));
-  let css = data.inline;
-  for (const href of data.links) {
-    const response = await context.request.get(href);
+async function captureStyles(contexts) {
+  // The admin dashboard and the employee home load different CSS chunks (each page's
+  // CSS Module is route-scoped), so collect the stylesheets from one page of each
+  // authenticated surface. Without the employee chunk the captured employee pages
+  // would render without their dashboard styles.
+  const hrefs = new Set();
+  const inline = [];
+  for (const { context, path } of contexts) {
+    const page = await context.newPage();
+    await page.goto(`${APP}${path}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.waitForTimeout(500);
+    const data = await page.evaluate(() => ({
+      links: [...document.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.href),
+      inline: [...document.querySelectorAll("style")].map((style) => style.textContent || "").join("\n"),
+    }));
+    inline.push(data.inline);
+    for (const href of data.links) hrefs.add(href);
+    await page.close();
+  }
+  let css = inline.join("\n");
+  for (const href of hrefs) {
+    const response = await contexts[0].context.request.get(href);
     if (response.ok()) css += "\n" + (await response.text());
   }
-  await page.close();
+  // The captured pages load one shared stylesheet from the assets directory, so the
+  // public font URLs become relative to it. Production CSS emits the unquoted form.
   css = css.replaceAll('url("/fonts/', 'url("fonts/');
   css = css.replaceAll("url('/fonts/", 'url("fonts/');
+  css = css.replaceAll("url(/fonts/", "url(fonts/");
+  // Next copies imported images into .next/static/media under a hashed name. Copy
+  // those bytes next to the captured stylesheet and make the URLs relative so the
+  // static source tree renders the same art as the shipped page.
+  const media = new Map();
+  for (const match of css.matchAll(/url\(\/?_next\/static\/media\/([^)]+)\)/g)) {
+    const file = match[1].replace(/["']/g, "");
+    if (!media.has(file)) media.set(file, true);
+  }
+  if (media.size > 0) {
+    const mediaOut = resolve(ASSETS, "media");
+    await mkdir(mediaOut, { recursive: true });
+    for (const file of media.keys()) {
+      const source = resolve(ROOT, ".next/static/media", file);
+      if (existsSync(source)) await copyFile(source, resolve(mediaOut, file));
+    }
+    css = css.replaceAll(/url\(\/?_next\/static\/media\/([^)]+)\)/g, (_match, file) => {
+      return `url(media/${String(file).replace(/["']/g, "")})`;
+    });
+  }
   await mkdir(ASSETS, { recursive: true });
   await writeFile(resolve(ASSETS, "captured.css"), css);
   const fonts = resolve(ROOT, "public/fonts");
@@ -281,8 +313,16 @@ async function main() {
   const browser = await chromium.launch();
   const states = {};
   const admin = await contextFor(browser, "admin", states);
-  const cssLength = await captureStyles(admin);
+  const styleContexts = [{ context: admin, path: "/admin/dashboard" }];
+  try {
+    const employeeStyles = await contextFor(browser, "employee", states);
+    styleContexts.push({ context: employeeStyles, path: "/employee" });
+  } catch (error) {
+    console.warn(`employee styles skipped: ${String(error.message || error)}`);
+  }
+  const cssLength = await captureStyles(styleContexts);
   await admin.close();
+  for (const entry of styleContexts.slice(1)) await entry.context.close();
 
   const only = process.argv.slice(2).filter((argument) => !argument.startsWith("--"));
   const definitions = only.length ? PAGES.filter((page) => only.includes(page.id)) : PAGES;

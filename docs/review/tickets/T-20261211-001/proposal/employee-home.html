@@ -3,209 +3,953 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>T-20261211-001 — Employee home · AI-fluency portal</title>
+<title>T-20261211-001 — Employee home · AI-fluency dashboard</title>
 <link rel="stylesheet" href="../../../src/assets/captured.css" />
 <link rel="stylesheet" href="../../../kit/kit.css" />
 <style>
   /* ==========================================================================
-     T-20261211-001 — Employee home proposal.
-     The shipped shell comes from captured.css. This file only styles the two
-     pages' modules and the three direction arrangements. No iframe CSS.
-     Header: the confirmed direction A of T-20261210-001 (full-bleed bar).
+     T-20261211-001 — Employee home proposal, round 7 (2026-12).
+     The shipped chrome comes from captured.css; the kit supplies the review
+     bar. This file styles a single-screen employee dashboard — no page scroll
+     at desktop sizes — with three switchable layout directions over the same
+     data and the same five cards:
+
+       A · The Console     three-zone instrument dashboard (recommended)
+       B · The Instrument  full-width dark instrument band over a work row
+       C · The Split       full-height profile rail, workboard to its right
+
+     Card language follows the confirmed admin-dashboard proposal
+     (T-20261211-002): white cards, 1px hairlines, 10px radius, dashboard-scale
+     type, flat fills, tabular numerals. Orange keeps its product jobs and is
+     not decoration. No iframe-specific CSS.
      ========================================================================== */
-  html, body { margin: 0; min-height: 100%; background: var(--white); }
-  body { font-family: var(--sans); color: var(--text); }
-  .site-header-inner { max-width: none; margin: 0; } /* T-20261210-001 direction A */
-  .shell { min-height: 100vh; }
-  .eh-meta { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 12px; }
-  .eh-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  :root {
+    --rb-h: 44px;
+    --eh-radius: 10px;
+    --eh-ground: var(--grey-50);
+    --eh-ink-panel: #14181b;
+    --wheel: 360px;
+  }
+  body.kit-chrome-off { --rb-h: 0px; }
+
+  html, body { height: 100%; margin: 0; }
+  body {
+    overflow: hidden;
+    background: var(--eh-ground);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .eh-link {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
   .eh-link:hover { color: var(--orange-deep); }
 
-  /* ----------------------------------------------------------- page layout */
-  .eh-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 56px 40px; align-items: start; }
-  .eh-grid > .mod { min-width: 0; }
-  .eh-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 24px; padding-bottom: 16px; }
-  .eh-head .section-sub { margin: 6px 0 0; max-width: 78ch; }
-  .eh-foot { margin: 14px 0 0; }
-  .eh-sub { display: block; margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--faint); }
+  /* The review bar must not wrap on 1280–1440 screens: a wrapped bar would lie
+     about the viewport height the proposal is designed to fit. */
+  @media (max-width: 1500px) { .kit-rb-note { display: none; } }
+  @media (max-width: 1160px) { .kit-rb-title { display: none; } }
 
-  /* --------------------------------------------------------------- hero */
-  .eh-hero { border-top: 2px solid var(--ink); padding-top: 18px; display: grid; align-items: end; gap: 24px 40px; }
-  .eh-kicker { margin: 0; font-size: 12px; font-weight: 700; color: var(--faint); }
-  .eh-score { margin: 6px 0 0; font-family: var(--serif); font-weight: 400; line-height: .95; color: var(--ink); }
-  .eh-score .num { font-variant-numeric: tabular-nums; }
-  .eh-score-den { margin-left: 6px; font-family: var(--sans); font-size: 15px; font-weight: 400; color: var(--muted); }
-  .eh-hero-line { margin: 8px 0 0; font-size: 16px; line-height: 1.55; color: var(--text); }
-  .eh-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
-  .eh-fact { padding: 2px 0 2px 20px; border-left: 1px solid var(--line); }
-  .eh-fact:first-child { padding-left: 20px; }
-  .eh-fact-value { display: block; font-family: var(--serif); font-size: 26px; line-height: 1.1; color: var(--ink); }
-  .eh-fact-label { display: block; margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--muted); }
-  .eh-fact-delta { color: var(--ink); }
-
-  /* A · summary band */
-  body[data-direction="A"] .eh-hero {
-    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-top-width: 1px;
-    background: var(--grey-50); padding: 22px 28px;
-    grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)); gap: 16px 24px; align-items: center;
+  /* --------------------------------------------------------------- page shell */
+  .eh-view {
+    display: none;
+    height: calc(100vh - var(--rb-h));
+    height: calc(100dvh - var(--rb-h));
   }
-  body[data-direction="A"] .eh-facts { grid-column: span 4; }
-  body[data-direction="A"] .eh-score { font-size: 44px; }
-  body[data-direction="A"] .eh-hero-line { font-size: 14px; color: var(--muted); }
-  /* B · portrait hero */
-  body[data-direction="B"] .eh-hero { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); padding-top: 24px; }
-  body[data-direction="B"] .eh-score { font-size: 108px; }
-  body[data-direction="B"] .eh-hero-line { font-size: 20px; line-height: 1.45; color: var(--ink); max-width: 36ch; }
-  body[data-direction="B"] .eh-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 0; }
-  body[data-direction="B"] .eh-fact:nth-child(3) { border-left: 0; padding-left: 0; }
-  /* C · compact snapshot */
-  body[data-direction="C"] .eh-hero { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  body[data-direction="C"] .eh-score { font-size: 56px; }
-  body[data-direction="C"] .eh-hero-line { font-size: 14px; }
-  body[data-direction="C"] .eh-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; border-top: 1px solid var(--line); padding-top: 14px; }
-  body[data-direction="C"] .eh-fact:nth-child(3) { border-left: 0; padding-left: 0; }
+  .eh-view > .eh-page { height: 100%; }
+  body[data-direction="A"] .eh-view.is-abc,
+  body[data-direction="B"] .eh-view.is-abc,
+  body[data-direction="C"] .eh-view.is-abc { display: block; }
+  body[data-direction="D"] .eh-view.is-rec,
+  body[data-direction="E"] .eh-view.is-cmp,
+  body[data-direction="F"] .eh-view.is-dck { display: block; }
 
-  /* ------------------------------------------------------- distribution */
-  .eh-scope { display: block; }
-  body[data-scope="company"] .eh-scope-business { display: none; }
-  body[data-scope="business"] .eh-scope-company { display: none; }
-  .eh-hist { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 26px 0 26px; border-bottom: 1px solid var(--line-strong); }
-  .eh-col { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 160px; }
-  .eh-bar { display: block; height: 6%; background: var(--series-4); }
-  .eh-col.is-you .eh-bar { background: var(--series-2); }
-  .eh-count { position: absolute; left: 0; right: 0; top: -20px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .eh-bucket { position: absolute; left: 0; right: 0; bottom: -22px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .eh-you { position: absolute; left: 50%; top: -46px; transform: translateX(-50%); z-index: 1; padding: 2px 6px; border: 1px solid var(--orange); background: var(--orange-wash); color: var(--ink); font-size: 11px; font-weight: 700; white-space: nowrap; }
-  .eh-hist-foot { display: flex; flex-wrap: wrap; gap: 6px 28px; padding-top: 14px; }
-  .eh-dist-note { margin-top: 14px; max-width: 78ch; }
-  body[data-direction="B"] .eh-col { height: 220px; }
-  body[data-direction="B"] .eh-bar { max-width: 132px; margin: 0 auto; width: 100%; }
-  body[data-direction="B"] .eh-hist { gap: 20px; }
-  body[data-direction="C"] .eh-col { height: 96px; }
-
-  /* --------------------------------------------------------- dimensions */
-  .eh-dims { display: grid; gap: 16px; }
-  .eh-dim-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-  .eh-dim-top .num { font-size: 15px; font-weight: 700; color: var(--ink); }
-  .eh-track { height: 6px; margin-top: 6px; background: var(--grey-50); border: 1px solid var(--line); }
-  .eh-track > span { display: block; height: 100%; background: var(--series-1); }
-  .eh-dim.is-low .eh-track > span { background: var(--series-2); }
-  .eh-dim-note { margin: 5px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
-
-  /* ----------------------------------------------------------- tables */
-  .eh-table td, .eh-table th { vertical-align: top; }
-  .eh-table td:last-child { white-space: nowrap; }
-  .eh-table .row-title { display: block; }
-  .eh-mini-track { display: inline-block; width: 76px; height: 6px; margin-right: 8px; vertical-align: middle; background: var(--grey-50); border: 1px solid var(--line); }
-  .eh-mini-track > span { display: block; height: 100%; background: var(--series-1); }
-  .eh-score-cell { font-weight: 700; color: var(--ink); }
-
-  /* ----------------------------------------------------------- lists */
-  .eh-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-  .eh-list > li { padding: 16px 0; border-bottom: 1px solid var(--line); }
-  .eh-list > li:last-child { border-bottom: 0; }
-  .eh-list-title { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink); }
-  .eh-list p { margin: 5px 0 0; font-size: 14px; line-height: 1.65; color: var(--text); }
-  .eh-list .eh-evidence { display: block; margin-top: 6px; font-size: 12.5px; color: var(--faint); }
-  .eh-list .eh-link { display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 700; }
-
-  /* ------------------------------------------------------ next steps */
-  .eh-steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-  .eh-step { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 16px 0; border-bottom: 1px solid var(--line); }
-  .eh-step:last-child { border-bottom: 0; }
-  .eh-step-num { padding-top: 1px; font-size: 12px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
-  .eh-step-when { display: block; font-size: 11.5px; font-weight: 700; color: var(--pending); }
-  .eh-step-title { display: block; margin-top: 2px; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink); }
-  .eh-step p { margin: 5px 0 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
-  .eh-step .btn { margin-top: 2px; }
-  body[data-direction="C"] .eh-step { grid-template-columns: 118px minmax(0, 1fr) auto; }
-  body[data-direction="C"] .eh-step-when { color: var(--ink); font-size: 12px; }
-
-  /* --------------------------------------------------------- learning */
-  .eh-learning-top { padding: 4px 0 18px; }
-  .eh-track-lg { height: 10px; margin-top: 0; }
-  .eh-course { display: grid; grid-template-columns: minmax(0, 1fr) 110px 44px; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
-  .eh-course:first-child { border-top: 0; }
-  .eh-course .num { text-align: right; color: var(--muted); font-size: 13px; }
-  .eh-course-meta { display: block; font-size: 12px; line-height: 1.45; color: var(--faint); margin-top: 2px; }
-
-  /* ------------------------------------------------- direction arrangement */
-  /* A · The Brief — report-first, every module at reading density */
-  body[data-direction="A"] .mod-hero { order: 1; grid-column: span 12; }
-  body[data-direction="A"] .mod-dist { order: 2; grid-column: span 7; }
-  body[data-direction="A"] .mod-dims { order: 3; grid-column: span 5; }
-  body[data-direction="A"] .mod-outstanding { order: 4; grid-column: span 12; }
-  body[data-direction="A"] .mod-history { order: 5; grid-column: span 7; }
-  body[data-direction="A"] .mod-learning { order: 6; grid-column: span 5; }
-  body[data-direction="A"] .mod-strengths { order: 7; grid-column: span 6; }
-  body[data-direction="A"] .mod-gaps { order: 8; grid-column: span 6; }
-  body[data-direction="A"] .mod-next { order: 9; grid-column: span 12; }
-
-  /* B · The Profile — the self-review is the hero; work due follows it */
-  body[data-direction="B"] .mod-hero { order: 1; grid-column: span 12; }
-  body[data-direction="B"] .mod-dist { order: 2; grid-column: span 7; }
-  body[data-direction="B"] .mod-dims { order: 3; grid-column: span 5; }
-  body[data-direction="B"] .mod-strengths { order: 4; grid-column: span 6; }
-  body[data-direction="B"] .mod-gaps { order: 5; grid-column: span 6; }
-  body[data-direction="B"] .mod-next { order: 6; grid-column: span 7; }
-  body[data-direction="B"] .mod-learning { order: 7; grid-column: span 5; }
-  body[data-direction="B"] .mod-outstanding { order: 8; grid-column: span 12; }
-  body[data-direction="B"] .mod-history { order: 9; grid-column: span 12; }
-
-  /* C · The Plan — the dated plan opens the page; the profile is the rail */
-  body[data-direction="C"] .mod-next { order: 1; grid-column: span 7; }
-  body[data-direction="C"] .mod-hero { order: 2; grid-column: span 5; }
-  body[data-direction="C"] .mod-outstanding { order: 3; grid-column: span 7; }
-  body[data-direction="C"] .mod-learning { order: 4; grid-column: span 5; }
-  body[data-direction="C"] .mod-dist { order: 5; grid-column: span 5; }
-  body[data-direction="C"] .mod-dims { order: 6; grid-column: span 7; }
-  body[data-direction="C"] .mod-strengths { order: 7; grid-column: span 6; }
-  body[data-direction="C"] .mod-gaps { order: 8; grid-column: span 6; }
-  body[data-direction="C"] .mod-history { order: 9; grid-column: span 12; }
-
-  @media (max-width: 1023px) {
-    .eh-grid { gap: 40px 24px; }
-    [class*="mod-"] { grid-column: span 12 !important; }
-    body[data-direction="A"] .eh-hero { grid-template-columns: minmax(0, 1fr); }
-    body[data-direction="A"] .eh-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
-    body[data-direction="A"] .eh-fact:nth-child(3) { border-left: 0; padding-left: 0; }
-    body[data-direction="B"] .eh-hero { grid-template-columns: minmax(0, 1fr); }
-    body[data-direction="B"] .eh-score { font-size: 72px; }
-    .eh-course { grid-template-columns: minmax(0, 1fr) 88px; }
-    .eh-course .num { display: none; }
+  .eh-page {
+    height: calc(100vh - var(--rb-h));
+    height: calc(100dvh - var(--rb-h));
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
-  @media (max-width: 639px) {
-    .eh-step { grid-template-columns: 26px minmax(0, 1fr); }
-    .eh-step .btn { grid-column: 2; justify-self: start; }
-    body[data-direction="C"] .eh-step { grid-template-columns: 26px minmax(0, 1fr); }
-    .eh-hist { gap: 6px; }
+  .eh-page > .site-header { flex: none; background: var(--white); }
+  .site-header-inner { max-width: none; margin: 0; }
+
+  .eh-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 11px 26px 15px; }
+
+  /* ----------------------------------------------------------------- page head */
+  .eh-head { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+  .eh-title { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 30px; line-height: 1.04; color: var(--ink); }
+  .eh-sub { margin: 4px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+  .eh-head-side { display: flex; align-items: center; gap: 16px; flex: none; }
+  .eh-head-due { margin: 0; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .eh-head-due b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .eh-head-due span + b::before { content: "·"; margin: 0 5px; color: var(--faint); }
+  .eh-head-due b + span::before { content: "·"; margin: 0 5px; color: var(--faint); }
+  .eh-card a:focus-visible, .eh-card button:focus-visible, .eh-head a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .eh-cta { height: 38px; padding: 0 18px; font-size: 13px; }
+
+  /* -------------------------------------------------------------------- grid */
+  .eh-grid { flex: 1 1 auto; min-height: 0; display: grid; gap: 10px; }
+  .eh-band { display: contents; }
+
+  /* ------------------------------------------------------------------- cards */
+  .eh-card {
+    --eh-bg: var(--white);
+    --eh-fg: var(--ink);
+    --eh-text: var(--text);
+    --eh-muted: var(--muted);
+    --eh-faint: var(--faint);
+    --eh-hair: var(--line);
+    --eh-hair-strong: var(--line-strong);
+    --eh-soft: var(--grey-50);
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 10px 15px 12px;
+    background: var(--eh-bg);
+    border: 1px solid var(--eh-hair);
+    border-radius: var(--eh-radius);
+    color: var(--eh-text);
+  }
+  .eh-card-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .eh-card-title { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.25; color: var(--eh-fg); }
+  .eh-card-note { flex: none; font-size: 11.5px; line-height: 1.3; color: var(--eh-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .eh-card-sub { flex: none; margin: 3px 0 0; font-size: 11.5px; line-height: 1.4; color: var(--eh-muted); }
+  .eh-card-foot { flex: none; margin: auto 0 0; padding-top: 7px; border-top: 1px solid var(--eh-hair); font-size: 10.5px; line-height: 1.4; color: var(--eh-faint); }
+
+  /* ============================================================ 1 · FLUENCY */
+  .eh-fluency { grid-area: fluency; }
+  .eh-wheel-wrap { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px 0 2px; }
+  .eh-wheel { position: relative; flex: none; width: var(--wheel); height: var(--wheel); container-type: size; }
+  .eh-wheel svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .eh-pct-track { fill: none; stroke: var(--eh-hair); stroke-width: 2; }
+  .eh-pct-val { fill: none; stroke: var(--eh-fg); stroke-width: 2; stroke-linecap: butt; }
+  .eh-band-fill { fill: none; stroke-width: 26; }
+  .eh-band-fill.is-done { stroke: #2d2d2d; }
+  .eh-band-fill.is-current { stroke: var(--orange); }
+  .eh-band-fill.is-ahead { stroke: #e3e6e8; }
+  .eh-band-ticks line { stroke: var(--eh-hair-strong); stroke-width: 2; }
+  .eh-needle line { stroke: var(--eh-fg); stroke-width: 2; }
+  .eh-needle rect { fill: var(--eh-fg); }
+  .eh-wheel-center {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; text-align: center; pointer-events: none;
+  }
+  .eh-wheel-score { display: flex; align-items: baseline; gap: 2px; color: var(--eh-fg); }
+  .eh-wheel-score .num { font-family: var(--serif); font-weight: 400; font-size: 19cqw; line-height: .92; }
+  .eh-wheel-den { font-size: 4cqw; font-weight: 700; color: var(--eh-muted); }
+  .eh-wheel-level { display: inline-flex; align-items: center; gap: 4px; font-size: 3.7cqw; font-weight: 700; line-height: 1.2; color: var(--eh-fg); white-space: nowrap; }
+  .eh-wheel-level i { width: 6px; height: 6px; background: var(--orange); flex: none; }
+  .eh-wheel-pct { font-size: 3.2cqw; font-weight: 700; color: var(--eh-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .eh-levels { flex: none; display: flex; justify-content: space-between; gap: 4px; margin: 2px 0 0; padding: 6px 0 0; border-top: 1px solid var(--eh-hair); list-style: none; }
+  .eh-levels li { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; line-height: 1.3; color: var(--eh-faint); white-space: nowrap; }
+  .eh-levels li i { width: 7px; height: 7px; flex: none; background: var(--eh-hair-strong); }
+  .eh-levels .is-done i { background: #2d2d2d; }
+  .eh-levels .is-current { color: var(--eh-fg); font-weight: 700; }
+  .eh-levels .is-current i { background: var(--orange); }
+  .eh-levels .is-ahead i { background: #e3e6e8; border: 1px solid var(--eh-hair-strong); }
+  .eh-wheel-note { flex: none; margin: 5px 0 0; font-size: 10px; line-height: 1.4; color: var(--eh-faint); text-align: center; }
+
+  .eh-nextlevel { flex: none; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--eh-hair); }
+  .eh-nextlevel-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 10.5px; line-height: 1.3; color: var(--eh-faint); }
+  .eh-nextlevel-top b { color: var(--eh-fg); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .eh-nextlevel-track { position: relative; height: 5px; margin-top: 6px; background: var(--eh-hair); }
+  .eh-nextlevel-track > span { display: block; height: 100%; background: var(--eh-fg); }
+
+  .eh-ranks { flex: none; display: grid; gap: 2px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--eh-hair); }
+  .eh-ranks-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 2px; font-size: 10px; font-weight: 700; color: var(--eh-faint); }
+  .eh-rank { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 4px 7px; border-radius: 4px; }
+  .eh-rank.is-primary { background: var(--orange-wash); }
+  .eh-rank-scope { font-size: 11px; line-height: 1.3; color: var(--eh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .eh-rank-scope b { color: var(--eh-fg); font-weight: 700; }
+  .eh-rank-value { flex: none; font-size: 13px; font-weight: 700; line-height: 1.1; color: var(--eh-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .eh-rank-value small { font-size: 10px; font-weight: 400; color: var(--eh-faint); margin-left: 2px; }
+  .eh-rank.is-primary .eh-rank-value { color: var(--orange-deep); }
+
+  body[data-direction="B"] .eh-band .eh-card {
+    --eh-bg: transparent; --eh-fg: #ffffff; --eh-text: #f2f3f4; --eh-muted: #c3c9ce; --eh-faint: #9aa1a8;
+    --eh-hair: rgba(255, 255, 255, .16); --eh-hair-strong: rgba(255, 255, 255, .3); --eh-soft: rgba(255, 255, 255, .06);
+    border: 0; border-radius: 0; padding: 0; background: transparent;
+  }
+  body[data-direction="B"] .eh-band .eh-band-fill.is-done { stroke: #eef0f1; }
+  body[data-direction="B"] .eh-band .eh-band-fill.is-ahead { stroke: rgba(255, 255, 255, .18); }
+  body[data-direction="B"] .eh-band .eh-pct-track { stroke: rgba(255, 255, 255, .2); }
+  body[data-direction="B"] .eh-band .eh-pct-val { stroke: #ffffff; }
+  body[data-direction="B"] .eh-band .eh-nextlevel-track { background: rgba(255, 255, 255, .18); }
+  body[data-direction="B"] .eh-band .eh-nextlevel-track > span { background: #ffffff; }
+  body[data-direction="B"] .eh-band .eh-rank.is-primary { background: rgba(253, 81, 8, .2); }
+  body[data-direction="B"] .eh-band .eh-rank.is-primary .eh-rank-value { color: #ffb08d; }
+  body[data-direction="B"] .eh-band .eh-levels .is-done i { background: #eef0f1; }
+  body[data-direction="B"] .eh-band .eh-levels .is-ahead i { background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .3); }
+
+  /* ========================================================== 2 · PROGRESS */
+  .eh-progress { grid-area: progress; }
+  .eh-stats { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 11px 0 10px; }
+  .eh-stat { min-width: 0; }
+  .eh-stat-value { display: block; font-size: clamp(23px, 3.3vh, 32px); font-weight: 700; line-height: 1; color: var(--eh-fg); font-variant-numeric: tabular-nums; }
+  .eh-stat-label { display: block; margin-top: 5px; font-size: 11.5px; font-weight: 700; line-height: 1.25; color: var(--eh-text); }
+  .eh-stat-meta { display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.3; color: var(--eh-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .eh-courses { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; padding-top: 2px; border-top: 1px solid var(--eh-hair); }
+  .eh-course { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 7px 0; border-bottom: 1px solid var(--eh-hair); }
+  .eh-course:last-child { border-bottom: 0; }
+  .eh-course-name { font-size: 11.5px; font-weight: 700; line-height: 1.3; color: var(--eh-fg); }
+  .eh-course-count { font-size: 10.5px; line-height: 1.3; color: var(--eh-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .eh-course-track { grid-column: 1 / -1; height: 4px; margin-top: 5px; background: var(--eh-hair); }
+  .eh-course-track > span { display: block; height: 100%; background: var(--eh-fg); }
+  .eh-course.is-open .eh-course-track > span { background: var(--orange); }
+  .eh-progress-foot { flex: none; margin: 7px 0 0; padding-top: 7px; border-top: 1px solid var(--eh-hair); font-size: 10px; line-height: 1.4; color: var(--eh-faint); }
+
+  /* ============================================================== 3 · DUE */
+  .eh-due { grid-area: due; }
+  .eh-due-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 6px 0 0; padding: 0; list-style: none; }
+  .eh-due-row {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    align-items: center;
+    padding: clamp(8px, 1.35vh, 13px) 0;
+    border-top: 1px solid var(--eh-hair);
+  }
+  .eh-due-row:first-child { border-top: 0; }
+  .eh-due-row:hover { background: var(--eh-soft); }
+  .eh-due-date { display: flex; flex-direction: column; gap: 1px; align-self: start; padding-top: 1px; }
+  .eh-due-day { font-size: 12.5px; font-weight: 700; line-height: 1.2; color: var(--eh-fg); font-variant-numeric: tabular-nums; }
+  .eh-due-days { font-size: 9.5px; line-height: 1.2; color: var(--eh-faint); white-space: nowrap; }
+  .eh-due-row.is-later .eh-due-day { color: var(--eh-muted); }
+  .eh-due-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .eh-due-title { font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--eh-fg); }
+  .eh-due-row.is-later .eh-due-title { color: var(--eh-muted); }
+  .eh-due-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 10.5px; line-height: 1.35; color: var(--eh-faint); }
+  .eh-due-type { display: inline-block; flex: none; padding: 1px 5px; border: 1px solid var(--eh-hair-strong); border-radius: 3px; font-size: 9.5px; font-weight: 700; line-height: 1.5; color: var(--eh-muted); }
+  .eh-due-action { flex: none; height: 30px; padding: 0 12px; font-size: 12px; }
+  .eh-due-note { flex: none; font-size: 10.5px; font-weight: 700; color: var(--eh-faint); white-space: nowrap; }
+  .eh-due-foot { flex: none; margin: auto 0 0; padding-top: 7px; border-top: 1px solid var(--eh-hair); font-size: 10px; line-height: 1.4; color: var(--eh-faint); }
+
+  /* ======================================================== 4 · BREAKDOWN */
+  .eh-breakdown { grid-area: breakdown; }
+  .eh-bd-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; gap: 2px; margin: 3px 0 0; padding: 0; list-style: none; }
+  .eh-bd-row { min-width: 0; padding: 4px 0; }
+  .eh-bd-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .eh-bd-name { font-size: 12.5px; font-weight: 700; line-height: 1.3; color: var(--eh-fg); }
+  .eh-bd-value { display: inline-flex; align-items: baseline; gap: 6px; font-size: 19px; font-weight: 700; line-height: 1; color: var(--eh-fg); font-variant-numeric: tabular-nums; }
+  .eh-bd-delta { font-size: 10px; font-weight: 700; color: var(--eh-faint); }
+  .eh-bd-track { position: relative; height: 6px; margin-top: 6px; background: var(--eh-soft); border: 1px solid var(--eh-hair); }
+  .eh-bd-track > span { display: block; height: 100%; background: var(--eh-fg); }
+  .eh-bd-row.is-weak .eh-bd-track > span { background: var(--orange); }
+  .eh-bd-track .eh-bd-target { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--eh-faint); }
+  .eh-bd-meta { display: block; margin-top: 5px; font-size: 10.5px; line-height: 1.3; color: var(--eh-faint); }
+  .eh-bd-row.is-weak .eh-bd-value { color: var(--orange-deep); }
+
+  /* ============================================================ 5 · COACH */
+  .eh-coach { grid-area: coach; }
+  .eh-coach-cols { flex: 1 1 auto; min-height: 0; display: grid; gap: 0; margin-top: 3px; }
+  .eh-coach-col { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px 12px; align-items: start; padding: clamp(7px, 1.2vh, 12px) 0; border-top: 1px solid var(--eh-hair); }
+  .eh-coach-col:first-child { border-top: 0; }
+  .eh-coach-title { margin: 0; padding-top: 1px; font-size: 11px; font-weight: 700; line-height: 1.3; color: var(--eh-muted); }
+  .eh-coach-col ul, .eh-coach-col ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+  .eh-coach-col li { position: relative; padding-left: 12px; font-size: 11.5px; line-height: 1.42; color: var(--eh-text); }
+  .eh-coach-col li::before { content: ""; position: absolute; left: 0; top: 5px; width: 4px; height: 4px; background: var(--eh-faint); }
+  .eh-coach-col li b { color: var(--eh-fg); font-weight: 700; }
+  .eh-coach-col.is-do li::before { background: var(--success); }
+  .eh-coach-col.is-improve li::before { background: var(--orange); }
+  .eh-coach-col.is-next li { padding-left: 0; }
+  .eh-coach-col.is-next li::before { display: none; }
+  .eh-coach-col.is-next .eh-when { display: inline-block; min-width: 42px; margin-right: 5px; font-size: 10.5px; font-weight: 700; color: var(--eh-faint); font-variant-numeric: tabular-nums; }
+  .eh-coach-tag { color: var(--eh-faint); white-space: nowrap; }
+
+  .eh-dims { flex: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; padding-top: 7px; border-top: 1px solid var(--eh-hair); font-size: 10.5px; line-height: 1.35; color: var(--eh-faint); }
+  .eh-dims-label { font-weight: 700; color: var(--eh-muted); }
+  .eh-dims span b { color: var(--eh-fg); font-weight: 700; margin-left: 3px; font-variant-numeric: tabular-nums; }
+  .eh-dims .is-low b { color: var(--orange-deep); }
+
+  /* ===================================================== A · THE CONSOLE */
+  body[data-direction="A"] { --wheel: clamp(300px, 41vh, 404px); }
+  body[data-direction="A"] .eh-grid {
+    grid-template-columns: minmax(0, 4.15fr) minmax(0, 3.925fr) minmax(0, 3.925fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "fluency progress breakdown"
+      "fluency due coach";
+  }
+
+  /* =================================================== B · THE INSTRUMENT */
+  body[data-direction="B"] { --wheel: clamp(186px, 25vh, 230px); }
+  body[data-direction="B"] .eh-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    grid-template-areas:
+      "band band band band band band band band band band band band"
+      "due due due due due brk brk brk coach coach coach coach";
+  }
+  body[data-direction="B"] .eh-band {
+    grid-area: band;
+    display: flex;
+    gap: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 12px 20px;
+    background: var(--eh-ink-panel);
+    border: 1px solid var(--eh-ink-panel);
+    border-radius: var(--eh-radius);
+  }
+  body[data-direction="B"] .eh-band .eh-fluency {
+    flex: 1.5 1 0;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "fhead fhead"
+      "fwheel flegend"
+      "fwheel fnote"
+      "fwheel fnext"
+      "fwheel franks";
+    column-gap: 30px;
+    padding-right: 24px;
+    border-right: 1px solid rgba(255, 255, 255, .14);
+  }
+  body[data-direction="B"] .eh-band .eh-fluency > .eh-card-head { grid-area: fhead; }
+  body[data-direction="B"] .eh-band .eh-wheel-wrap { grid-area: fwheel; padding: 2px 0 0; align-self: center; }
+  body[data-direction="B"] .eh-band .eh-levels { grid-area: flegend; align-self: end; margin: 0; padding: 0 0 7px; border-top: 0; border-bottom: 1px solid var(--eh-hair); flex-wrap: wrap; justify-content: flex-start; gap: 2px 12px; }
+  body[data-direction="B"] .eh-band .eh-wheel-note { grid-area: fnote; margin: 6px 0 0; text-align: left; }
+  body[data-direction="B"] .eh-band .eh-nextlevel { grid-area: fnext; margin-top: 7px; padding-top: 0; border-top: 0; }
+  body[data-direction="B"] .eh-band .eh-ranks { grid-area: franks; align-self: start; margin-top: 7px; padding-top: 6px; }
+  body[data-direction="B"] .eh-band .eh-progress { flex: 1 1 0; min-width: 0; padding-left: 24px; }
+  body[data-direction="B"] .eh-band .eh-stats { padding: 8px 0 8px; }
+  body[data-direction="B"] .eh-band .eh-courses { padding-top: 0; }
+  body[data-direction="B"] .eh-band .eh-progress-foot { display: none; }
+  body[data-direction="B"] .eh-due { grid-area: due; }
+  body[data-direction="B"] .eh-breakdown { grid-area: brk; }
+  body[data-direction="B"] .eh-coach { grid-area: coach; }
+
+  /* ======================================================== C · THE SPLIT */
+  body[data-direction="C"] { --wheel: clamp(300px, 41vh, 404px); }
+  body[data-direction="C"] .eh-grid {
+    grid-template-columns: minmax(0, 4.3fr) minmax(0, 3.6fr) minmax(0, 4.1fr);
+    grid-template-rows: auto minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-areas:
+      "fluency progress progress"
+      "fluency due      due"
+      "fluency breakdown coach";
+  }
+  body[data-direction="C"] .eh-progress { padding-bottom: 9px; }
+  body[data-direction="C"] .eh-progress .eh-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 7px 0 7px; }
+  body[data-direction="C"] .eh-progress .eh-stat { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+  body[data-direction="C"] .eh-progress .eh-stat-value { font-size: clamp(20px, 2.5vh, 25px); }
+  body[data-direction="C"] .eh-progress .eh-stat-label { margin-top: 0; font-size: 11px; }
+  body[data-direction="C"] .eh-progress .eh-stat-meta { margin-top: 0; flex-basis: 100%; }
+  body[data-direction="C"] .eh-progress .eh-courses { flex: none; padding-top: 2px; }
+  body[data-direction="C"] .eh-progress .eh-course { padding: 5px 0; }
+  body[data-direction="C"] .eh-progress .eh-course:nth-child(n+2) { display: none; }
+  body[data-direction="C"] .eh-progress .eh-progress-foot { display: none; }
+
+  body[data-direction="C"] .eh-due-list { margin-top: 4px; padding-left: 2px; }
+  body[data-direction="C"] .eh-due-row { position: relative; grid-template-columns: 52px minmax(0, 1fr) auto; padding: 8px 0 8px 16px; }
+  body[data-direction="C"] .eh-due-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--eh-hair); }
+  body[data-direction="C"] .eh-due-row:first-child::before { top: 14px; }
+  body[data-direction="C"] .eh-due-row:last-child::before { bottom: auto; height: 14px; }
+  body[data-direction="C"] .eh-due-row::after { content: ""; position: absolute; left: -2px; top: 17px; width: 5px; height: 5px; background: var(--white); border: 1px solid var(--eh-hair-strong); }
+  body[data-direction="C"] .eh-due-row:first-child::after { border-color: var(--orange); background: var(--orange); }
+  body[data-direction="C"] .eh-due-row:last-child::after { visibility: hidden; }
+
+  body[data-direction="C"] .eh-breakdown .eh-card-sub { display: none; }
+  body[data-direction="C"] .eh-bd-list { padding: 2px 0 0; }
+  body[data-direction="C"] .eh-bd-row { padding: 3px 0; }
+  body[data-direction="C"] .eh-breakdown .eh-card-foot { display: none; }
+
+  body[data-direction="C"] .eh-coach-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+  body[data-direction="C"] .eh-coach-col { display: block; padding: 2px 13px 0; border-top: 0; border-left: 1px solid var(--eh-hair); }
+  body[data-direction="C"] .eh-coach-col:first-child { padding-left: 0; border-left: 0; }
+  body[data-direction="C"] .eh-coach-col:last-child { padding-right: 0; }
+  body[data-direction="C"] .eh-coach-title { margin-bottom: 6px; font-size: 10.5px; }
+  body[data-direction="C"] .eh-coach-col li { font-size: 10px; line-height: 1.4; }
+  body[data-direction="C"] .eh-coach-col.is-next .eh-when { display: block; margin-right: 0; }
+  body[data-direction="C"] .eh-coach-col.is-next li { margin-bottom: 4px; }
+
+  /* ================================================== short desktop heights */
+  @media (max-height: 830px) {
+    .eh-main { padding: 8px 20px 12px; gap: 8px; }
+    .eh-title { font-size: 26px; }
+    .eh-head-due { display: none; }
+    .eh-cta { height: 34px; font-size: 12.5px; }
+    .eh-card { padding: 8px 13px 10px; }
+    .eh-card-title { font-size: 14.5px; }
+    body[data-direction="A"], body[data-direction="C"] { --wheel: clamp(276px, 40vh, 344px); }
+    body[data-direction="B"] { --wheel: clamp(170px, 23vh, 210px); }
+    .eh-stats { padding: 8px 0 7px; }
+    .eh-stat-value { font-size: 22px; }
+    .eh-stat-label { margin-top: 4px; font-size: 11px; }
+    .eh-stat-meta { font-size: 10px; }
+    .eh-course { padding: 6px 0; }
+    .eh-course-track { margin-top: 4px; }
+    .eh-due-row { padding: 8px 0; }
+    .eh-due-action { height: 27px; padding: 0 10px; font-size: 11px; }
+    .eh-bd-value { font-size: 17px; }
+    .eh-bd-track { margin-top: 4px; height: 5px; }
+    body[data-direction="C"] .eh-due-row { padding: 6px 0 6px 16px; }
+    body[data-direction="C"] .eh-due-row::after { top: 15px; }
+    .eh-coach-col { padding: 5px 0; }
+    .eh-coach-col li { font-size: 10px; line-height: 1.38; }
+    .eh-coach-col ul, .eh-coach-col ol { gap: 3px; }
+    .eh-dims { margin-top: 4px; padding-top: 5px; font-size: 10px; }
+    .eh-coach-title { font-size: 10.5px; }
+    .eh-rank { padding: 3px 6px; }
+    .eh-rank-scope { font-size: 10.5px; }
+    .eh-rank-value { font-size: 12px; }
+    body[data-direction="C"] .eh-dims { display: none; }
+    body[data-direction="C"] .eh-coach-title { margin-bottom: 4px; }
+  }
+  @media (max-height: 760px) {
+    .eh-main { padding: 6px 16px 10px; gap: 7px; }
+    .eh-title { font-size: 23px; }
+    .eh-head-side { gap: 12px; }
+    .eh-card { padding: 7px 12px 9px; }
+    body[data-direction="A"], body[data-direction="C"] { --wheel: clamp(250px, 36vh, 300px); }
+    body[data-direction="B"] { --wheel: clamp(146px, 20vh, 170px); }
+    .eh-wheel-note { display: none; }
+    .eh-ranks-head { display: none; }
+    .eh-levels li { font-size: 9.5px; }
+    .eh-nextlevel { margin-top: 6px; padding-top: 6px; }
+    .eh-stat-value { font-size: 19px; }
+    .eh-stat-label { font-size: 10px; }
+    .eh-stat-meta { display: none; }
+    .eh-course { padding: 5px 0; }
+    .eh-due-meta { font-size: 9.5px; }
+    .eh-due-days { display: none; }
+    .eh-bd-meta { display: none; }
+    .eh-coach-col li { font-size: 9.5px; }
+    .eh-coach-col.is-next .eh-when { min-width: 34px; font-size: 9.5px; }
+    .eh-dims { display: none; }
+    .eh-card-foot, .eh-progress-foot, .eh-due-foot { display: none; }
+  }
+
+  /* C is the tightest two-tier layout: below 800px tall its coach card drops
+     the evidence tags and stacks the dates inline so the card still fits. */
+  @media (max-height: 800px) {
+    body[data-direction="C"] .eh-coach-tag { display: none; }
+    body[data-direction="C"] .eh-coach-col.is-next .eh-when { display: inline; margin-right: 4px; }
+    body[data-direction="C"] .eh-coach-col li { font-size: 9.5px; }
+    body[data-direction="C"] .eh-due-foot { display: none; }
+    body[data-direction="C"] .eh-due-row { padding: 3px 0 3px 16px; }
+    body[data-direction="C"] .eh-due-row::after { top: 10px; }
+    body[data-direction="C"] .eh-due-days { display: none; }
+  }
+
+  /* ================================================== narrow / stacked layout */
+  @media (max-width: 1080px) {
+    body { overflow: auto; }
+    .eh-view { height: auto; }
+    .eh-page { height: auto; min-height: calc(100vh - var(--rb-h)); }
+    .eh-main { padding: 16px; gap: 14px; }
+    .eh-head { flex-wrap: wrap; align-items: flex-start; }
+    .eh-title { font-size: 30px; }
+    .eh-head-due { display: block; }
+    .eh-grid {
+      flex: none;
+      grid-template-columns: minmax(0, 1fr) !important;
+      grid-template-rows: none !important;
+      grid-template-areas: none !important;
+      gap: 12px;
+    }
+    .eh-band { display: contents !important; }
+    .eh-card { grid-area: auto !important; min-height: 320px; }
+    body[data-direction="B"] .eh-band { display: grid !important; grid-area: auto !important; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; }
+    body[data-direction="B"] .eh-band .eh-card { min-height: 0; }
+    body[data-direction="B"] .eh-band .eh-fluency { display: flex; flex-direction: column; padding-right: 0; border-right: 0; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,.14); }
+    body[data-direction="B"] .eh-band .eh-progress { padding-left: 0; }
+    body[data-direction="B"] { --wheel: min(320px, 78vw); }
+    body[data-direction="A"], body[data-direction="C"] { --wheel: min(340px, 80vw); }
+    body[data-direction="B"] .eh-band .eh-wheel-wrap { overflow: hidden; }
+    .eh-fluency { min-height: 540px; }
+    body[data-direction="C"] .eh-progress .eh-course:nth-child(n+2) { display: flex; }
+  }
+  @media (max-width: 620px) {
+    .eh-main { padding: 12px; }
+    .eh-title { font-size: 25px; }
+    .eh-head-side { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; }
+    .eh-head-due { flex-basis: 100%; }
+    .eh-cta { height: 36px; }
+    .eh-card { min-height: 0; padding: 12px 14px 14px; }
+    body[data-direction="B"] .eh-band { padding: 12px; }
+    body[data-direction="A"], body[data-direction="C"] { --wheel: min(280px, 80vw); }
+    body[data-direction="B"] { --wheel: min(240px, 66vw); }
+    .cmp-center { --dial: min(300px, 82vw); }
+    .dck-dial { --dial: min(240px, 70vw); }
+    .eh-stats { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .eh-due-row { grid-template-columns: 48px minmax(0, 1fr); }
+    .eh-due-action, .eh-due-note { grid-column: 2; justify-self: start; }
+    .eh-coach-col { grid-template-columns: minmax(0, 1fr); }
+    .eh-dims { gap: 4px 10px; }
+    .eh-due-row::before, .eh-due-row::after { display: none; }
+    body[data-direction="C"] .eh-due-list { padding-left: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+  /* ==========================================================================
+     NEW DIRECTIONS D / E / F — a shared dial component, then three separate
+     visual worlds: a printed record, a radial compass, a dark command deck.
+     ========================================================================== */
+  .ndial { position: relative; flex: none; width: var(--dial); height: var(--dial); container-type: size; }
+  .ndial svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .nd-track { fill: none; stroke: var(--nd-track, var(--line)); stroke-width: 2; }
+  .nd-value { fill: none; stroke: var(--nd-value, var(--ink)); stroke-width: 2; stroke-linecap: butt; }
+  .nd-band { fill: none; stroke-width: var(--nd-band, 26); }
+  .nd-band.is-done { stroke: var(--nd-done, #2d2d2d); }
+  .nd-band.is-current { stroke: var(--nd-now, var(--orange)); }
+  .nd-band.is-ahead { stroke: var(--nd-ahead, #e3e6e8); }
+  .nd-needle line { stroke: var(--nd-value, var(--ink)); stroke-width: 2; }
+  .nd-needle rect { fill: var(--nd-value, var(--ink)); }
+  .nd-ticks line { stroke: var(--nd-tick, var(--line-strong)); stroke-width: 1.5; }
+  .nd-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; pointer-events: none; }
+  .nd-level { display: inline-flex; align-items: center; gap: 4px; font-size: 3.9cqw; font-weight: 700; line-height: 1.2; color: var(--nd-text, var(--ink)); white-space: nowrap; }
+  .nd-level i { width: 6px; height: 6px; background: var(--orange); flex: none; }
+  .nd-pct { font-size: 3.3cqw; font-weight: 700; color: var(--nd-muted, var(--muted)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ============================================== D · THE RECORD (editorial) */
+  body[data-direction="D"] .rec-page { background: var(--white); color: var(--text); }
+  body[data-direction="D"] .rec-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 8px 26px 0; }
+
+  .rec-mast { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+  .rec-name { margin: 0; font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 3.8vh, 36px); line-height: 1; color: var(--ink); }
+  .rec-meta { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); }
+  .rec-mast-right { text-align: right; }
+  .rec-mast-line { margin: 0; font-size: 11.5px; font-weight: 700; color: var(--ink); }
+  .rec-mast-sub { margin: 3px 0 0; font-size: 10.5px; color: var(--faint); }
+  .rec-cta { display: inline-block; margin-top: 5px; padding-bottom: 1px; border-bottom: 2px solid var(--orange); font-size: 11px; font-weight: 700; color: var(--ink); text-decoration: none; }
+  .rec-cta:hover { color: var(--orange-deep); }
+
+  .rec-hero { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 0 30px; align-items: center; padding: 8px 0 10px; }
+  .rec-score-row { display: flex; align-items: flex-end; gap: 10px; }
+  .rec-score { margin: 0; font-family: var(--serif); font-weight: 400; line-height: .78; color: var(--ink); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .rec-score .num { font-size: clamp(104px, 21.5vh, 196px); }
+  .rec-score-den { padding-bottom: 9px; font-size: 14px; font-weight: 700; color: var(--muted); }
+  .rec-score-label { padding-bottom: 12px; padding-left: 4px; font-size: 11px; font-weight: 700; color: var(--faint); }
+  .rec-level { margin: 6px 0 0; font-family: var(--serif); font-size: clamp(22px, 2.9vh, 30px); line-height: 1.1; color: var(--ink); }
+  .rec-level span { font-family: var(--sans); font-size: 11px; color: var(--muted); }
+  .rec-pcts { display: flex; margin: 9px 0 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .rec-pct { flex: 1 1 0; min-width: 0; padding: 7px 12px 7px 0; border-right: 1px solid var(--line); }
+  .rec-pct:last-child { border-right: 0; padding-right: 0; }
+  .rec-pct b { display: block; font-family: var(--serif); font-weight: 400; font-size: clamp(18px, 2.4vh, 24px); line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rec-pct span { display: block; margin-top: 3px; font-size: 9.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rec-note { margin: 8px 0 0; font-size: 10.5px; line-height: 1.45; color: var(--faint); max-width: 62ch; }
+  .rec-figure { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
+  .rec-dial { --dial: clamp(180px, 27vh, 282px); --nd-band: 17; }
+  .rec-legend { display: flex; justify-content: space-between; gap: 4px; width: var(--dial); margin: 0; padding: 0; list-style: none; }
+  .rec-legend li { display: inline-flex; align-items: center; gap: 3px; font-size: 9px; color: var(--faint); white-space: nowrap; }
+  .rec-legend li i { width: 5px; height: 5px; background: var(--line-strong); flex: none; }
+  .rec-legend .is-done i { background: #2d2d2d; }
+  .rec-legend .is-current { color: var(--ink); font-weight: 700; }
+  .rec-legend .is-current i { background: var(--orange); }
+  .rec-caption { margin: 0; max-width: 38ch; font-size: 9.5px; line-height: 1.45; color: var(--faint); text-align: center; }
+
+  .rec-body { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 2px solid var(--orange); padding: 8px 0 10px; border-bottom: 1px solid var(--line-strong); }
+  .rec-col { min-width: 0; padding: 0 20px; border-left: 1px solid var(--line); }
+  .rec-col:first-child { padding-left: 0; border-left: 0; }
+  .rec-col:last-child { padding-right: 0; }
+  .rec-head { margin: 0 0 5px; font-family: var(--serif); font-weight: 400; font-size: clamp(16px, 2vh, 20px); line-height: 1.1; color: var(--ink); }
+
+  .rec-due { margin: 0; padding: 0; list-style: none; }
+  .rec-due li { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; gap: 1px 10px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--line); }
+  .rec-due li:first-child { border-top: 0; }
+  .rec-due .rec-date { font-size: 10px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rec-due .rec-title { font-size: 11.5px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+  .rec-due .rec-sub { margin: 1px 0 0; font-size: 9px; line-height: 1.3; color: var(--faint); }
+  .rec-action { font-size: 9.5px; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+  .rec-action:hover { color: var(--orange-deep); }
+  .rec-foot { margin: 5px 0 0; font-size: 9px; line-height: 1.4; color: var(--faint); }
+
+  .rec-ledger { margin: 0; padding: 0; }
+  .rec-ledger > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 3px 0; border-top: 1px solid var(--line); }
+  .rec-ledger > div:first-child { border-top: 0; }
+  .rec-ledger dt { font-size: 10px; color: var(--muted); }
+  .rec-ledger dd { margin: 0; font-family: var(--serif); font-size: clamp(19px, 2.6vh, 25px); line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rec-modules { margin: 4px 0 0; }
+  .rec-mod { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; padding: 3.5px 0; border-top: 1px solid var(--line); }
+  .rec-mod-name { font-size: 9.5px; color: var(--text); }
+  .rec-mod-val { font-size: 9px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .rec-mod-track { grid-column: 1 / -1; height: 3px; margin-top: 2px; background: var(--grey-50); border-bottom: 1px solid var(--line); }
+  .rec-mod-track > span { display: block; height: 100%; background: var(--ink); }
+  .rec-mod.is-open .rec-mod-track > span { background: var(--orange); }
+
+  .rec-bars { display: grid; }
+  .rec-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; padding: 5px 0; border-top: 1px solid var(--line); }
+  .rec-bar:first-child { border-top: 0; }
+  .rec-bar-name { font-size: 10px; color: var(--text); }
+  .rec-bar-val { font-family: var(--serif); font-size: clamp(15px, 2.1vh, 20px); line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rec-bar-track { grid-column: 1 / -1; height: 4px; margin-top: 2px; background: var(--grey-50); }
+  .rec-bar-track > span { display: block; height: 100%; background: var(--ink); }
+  .rec-bar.is-weak .rec-bar-track > span { background: var(--orange); }
+  .rec-bar.is-weak .rec-bar-val { color: var(--orange-deep); }
+  .rec-bar-meta { grid-column: 1 / -1; font-size: 8.5px; color: var(--faint); }
+
+  .rec-coach { flex: none; display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 2fr); gap: 10px 30px; align-items: start; margin: 0 -26px; padding: 10px 26px 14px; background: var(--grey-50); border-top: 1px solid var(--line); }
+  .rec-coach-lead { margin: 0; font-family: var(--serif); font-size: clamp(14px, 1.9vh, 19px); line-height: 1.28; color: var(--ink); }
+  .rec-coach-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rec-coach-col { min-width: 0; padding: 0 16px; border-left: 1px solid var(--line-strong); }
+  .rec-coach-col:first-child { padding-left: 0; border-left: 0; }
+  .rec-coach-col:last-child { padding-right: 0; }
+  .rec-coach-title { margin: 0 0 4px; font-size: 9px; font-weight: 700; color: var(--muted); }
+  .rec-coach-col ul, .rec-coach-col ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+  .rec-coach-col li { position: relative; padding-left: 9px; font-size: 9.5px; line-height: 1.38; color: var(--text); }
+  .rec-coach-col li::before { content: ""; position: absolute; left: 0; top: 4px; width: 3px; height: 3px; background: var(--faint); }
+  .rec-coach-col li b { color: var(--ink); font-weight: 700; }
+  .rec-coach-col.is-do li::before { background: var(--success); }
+  .rec-coach-col.is-improve li::before { background: var(--orange); }
+  .rec-coach-col.is-next li { padding-left: 0; }
+  .rec-coach-col.is-next li::before { display: none; }
+  .rec-coach-col.is-next .when { display: inline-block; min-width: 38px; font-size: 9px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+  @media (max-height: 830px) {
+    .rec-main { padding: 6px 20px 0; }
+    .rec-name { font-size: 28px; }
+    .rec-score .num { font-size: clamp(96px, 21vh, 160px); }
+    .rec-dial { --dial: clamp(170px, 25vh, 236px); }
+    .rec-level { font-size: 22px; }
+    .rec-hero { padding: 6px 0 8px; }
+    .rec-body { padding: 7px 0 8px; }
+    .rec-coach { margin: 0 -20px; padding: 8px 20px 11px; }
+    .rec-coach-col li { font-size: 9px; }
+  }
+  @media (max-height: 760px) {
+    .rec-main { padding: 5px 16px 0; }
+    .rec-name { font-size: 24px; }
+    .rec-score .num { font-size: 128px; }
+    .rec-dial { --dial: 176px; }
+    .rec-pct span { font-size: 9px; }
+    .rec-note { display: none; }
+    .rec-body { padding: 6px 0 7px; }
+    .rec-col { padding: 0 14px; }
+    .rec-coach { margin: 0 -16px; padding: 7px 16px 9px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr); }
+    .rec-coach-lead { font-size: 13px; }
+    .rec-coach-col li { font-size: 8.5px; }
+    .rec-caption, .rec-foot { display: none; }
+  }
+  @media (max-width: 1080px) {
+    .rec-main { padding: 12px 16px 0; }
+    .rec-hero { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 10px 0 14px; }
+    .rec-figure { flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 8px; }
+    .rec-score .num { font-size: 120px; }
+    .rec-body { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .rec-col { padding: 12px 0; border-left: 0; border-top: 1px solid var(--line); }
+    .rec-col:first-child { border-top: 0; }
+    .rec-coach { grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0 -16px; }
+    .rec-coach-cols { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .rec-coach-col { padding: 0; border-left: 0; }
+  }
+
+  /* ================================================= E · THE COMPASS (radial) */
+  body[data-direction="E"] .cmp-page { background: var(--white); color: var(--text); }
+  body[data-direction="E"] .cmp-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 6px 26px 12px; }
+  .cmp-mast { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 18px; padding-bottom: 8px; border-bottom: 1px solid var(--line-strong); }
+  .cmp-mast-left { font-size: 10px; line-height: 1.4; color: var(--faint); }
+  .cmp-mast-center { text-align: center; }
+  .cmp-name { margin: 0; font-family: var(--serif); font-weight: 400; font-size: clamp(22px, 3.1vh, 31px); line-height: 1; color: var(--ink); }
+  .cmp-meta { margin: 3px 0 0; font-size: 10px; color: var(--muted); }
+  .cmp-mast-right { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+  .cmp-library { font-size: 10.5px; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+  .cmp-library:hover { color: var(--orange-deep); }
+  .cmp-cta { height: 31px; padding: 0 13px; font-size: 11.5px; }
+
+  .cmp-body { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 14px 34px; align-items: stretch; }
+  .cmp-body::before, .cmp-body::after { content: ""; position: absolute; z-index: 0; background: var(--line); }
+  .cmp-body::before { left: 0; right: 0; top: 50%; height: 1px; }
+  .cmp-body::after { top: 0; bottom: 0; left: 50%; width: 1px; }
+  .cmp-col { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: space-between; gap: clamp(14px, 3.6vh, 34px); min-width: 0; }
+  .cmp-mod { min-width: 0; padding-top: 8px; border-top: 1px solid var(--line-strong); }
+  .cmp-mod:first-child { padding-top: 0; border-top: 0; }
+  .cmp-mod-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .cmp-mod-title { margin: 0; font-size: 10px; font-weight: 700; color: var(--muted); }
+  .cmp-mod-note { font-size: 9px; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .cmp-stats { display: flex; gap: 20px; }
+  .cmp-stat-v { display: block; font-family: var(--serif); font-size: clamp(24px, 3.4vh, 34px); line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .cmp-stat-l { display: block; margin-top: 3px; font-size: 9px; line-height: 1.3; color: var(--faint); }
+  .cmp-courses { display: grid; gap: 4px; margin-top: 9px; }
+  .cmp-course { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; }
+  .cmp-course-name { font-size: 9.5px; color: var(--text); }
+  .cmp-course-val { font-size: 9px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cmp-course-track { grid-column: 1 / -1; height: 3px; margin-top: 2px; background: var(--line); }
+  .cmp-course-track > span { display: block; height: 100%; background: var(--ink); }
+  .cmp-course.is-open .cmp-course-track > span { background: var(--orange); }
+
+  .cmp-due { margin: 0; padding: 0; list-style: none; }
+  .cmp-due li { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 1px 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
+  .cmp-due li:first-child { border-top: 0; }
+  .cmp-date { font-size: 10px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .cmp-due-title { font-size: 11px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+  .cmp-due-meta { grid-column: 2 / 4; font-size: 9px; line-height: 1.3; color: var(--faint); }
+  .cmp-action { font-size: 9px; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+  .cmp-action:hover { color: var(--orange-deep); }
+  .cmp-foot { margin: 5px 0 0; font-size: 9px; line-height: 1.4; color: var(--faint); }
+
+  .cmp-bds { display: grid; gap: 5px; }
+  .cmp-bd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; }
+  .cmp-bd-name { font-size: 9.5px; color: var(--text); }
+  .cmp-bd-val { font-family: var(--serif); font-size: 17px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .cmp-bd-track { grid-column: 1 / -1; height: 4px; margin-top: 1px; background: var(--grey-50); }
+  .cmp-bd-track > span { display: block; height: 100%; background: var(--ink); }
+  .cmp-bd.is-weak .cmp-bd-track > span { background: var(--orange); }
+  .cmp-bd.is-weak .cmp-bd-val { color: var(--orange-deep); }
+
+  .cmp-coach { display: grid; gap: 6px; }
+  .cmp-coach-row { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 2px 8px; }
+  .cmp-coach-title { margin: 0; padding-top: 1px; font-size: 9px; font-weight: 700; line-height: 1.3; color: var(--muted); }
+  .cmp-coach ul, .cmp-coach ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+  .cmp-coach li { position: relative; padding-left: 9px; font-size: 9.5px; line-height: 1.38; color: var(--text); }
+  .cmp-coach li::before { content: ""; position: absolute; left: 0; top: 4px; width: 3px; height: 3px; background: var(--faint); }
+  .cmp-coach li b { color: var(--ink); font-weight: 700; }
+  .cmp-coach-row.is-do li::before { background: var(--success); }
+  .cmp-coach-row.is-improve li::before { background: var(--orange); }
+  .cmp-coach-row.is-next li { padding-left: 0; }
+  .cmp-coach-row.is-next li::before { display: none; }
+  .cmp-coach-row.is-next .when { display: inline-block; min-width: 34px; font-size: 8.5px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+  /* the compass itself */
+  .cmp-center { --dial: clamp(300px, 47vh, 432px); position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; align-self: center; justify-self: center; }
+  .cmp-center::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--dial) * 1.06); height: calc(var(--dial) * 1.06); transform: translate(-50%, -50%); background: var(--white); border-radius: 50%; z-index: 0; }
+  .cmp-dial { position: relative; z-index: 1; --nd-band: 24; overflow: visible; }
+  .cmp-role { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 700; line-height: 1; color: var(--faint); white-space: nowrap; pointer-events: none; }
+  .cmp-role i { width: 6px; height: 6px; flex: none; background: var(--line-strong); }
+  .cmp-role.is-done { color: var(--muted); }
+  .cmp-role.is-done i { background: #2d2d2d; }
+  .cmp-role.is-current { color: var(--ink); }
+  .cmp-role.is-current i { background: var(--orange); }
+  .cmp-role.is-ahead i { background: #fff; border: 1px solid var(--line-strong); }
+  .cmp-role.is-left { transform: translate(calc(-50% - 12px), -50%); }
+  .cmp-role.is-right { transform: translate(calc(-50% + 5px), -50%); }
+  .cmp-hub-score { display: flex; align-items: baseline; gap: 2px; color: var(--ink); }
+  .cmp-hub-score .num { font-family: var(--serif); font-weight: 400; font-size: 19cqw; line-height: .92; }
+  .cmp-hub-den { font-size: 4cqw; font-weight: 700; color: var(--muted); }
+  .cmp-hub-next { font-size: 10px; font-weight: 700; color: var(--faint); }
+  .cmp-hub-pcts { margin-top: 3px; font-size: 9px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  @media (max-height: 830px) {
+    .cmp-main { padding: 5px 20px 9px; }
+    .cmp-center { --dial: clamp(270px, 44vh, 356px); }
+    .cmp-col { gap: clamp(10px, 2.6vh, 22px); }
+    .cmp-body { gap: 10px 26px; }
+    .cmp-stats { gap: 16px; }
+  }
+  @media (max-height: 760px) {
+    .cmp-main { padding: 4px 16px 8px; }
+    .cmp-name { font-size: 21px; }
+    .cmp-center { --dial: clamp(250px, 42vh, 310px); }
+    .cmp-body { gap: 8px 20px; }
+    .cmp-courses { gap: 3px; margin-top: 6px; }
+    .cmp-due li { padding: 4px 0; }
+    .cmp-mod-head { margin-bottom: 4px; }
+    .cmp-foot { display: none; }
+    .cmp-hub-pcts { display: none; }
+    .cmp-hub-next { font-size: 9px; }
+    .cmp-coach-row { grid-template-columns: 52px minmax(0, 1fr); }
+    .cmp-role { font-size: 8.5px; }
+  }
+  @media (max-width: 1080px) {
+    .cmp-main { padding: 10px 16px 0; }
+    .cmp-body { grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+    .cmp-center { order: -1; padding: 10px 0 6px; --dial: min(340px, 78vw); }
+    .cmp-body::before, .cmp-body::after, .cmp-center::before { display: none; }
+    .cmp-col { gap: 16px; justify-content: flex-start; }
+    .cmp-mast { grid-template-columns: minmax(0, 1fr); text-align: left; gap: 6px; }
+    .cmp-mast-center, .cmp-mast-left, .cmp-mast-right { text-align: left; justify-content: flex-start; }
+  }
+
+  /* ============================================== F · THE COMMAND DECK (dark) */
+  body[data-direction="F"] .dck-page { background: var(--white); }
+  body[data-direction="F"] .dck-main {
+    flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+    padding: clamp(8px, 1.5vh, 13px) 26px clamp(9px, 1.7vh, 15px);
+    background: var(--eh-ink-panel); color: #e9ebed;
+    --dck-fg: #ffffff; --dck-text: #e9ebed; --dck-muted: #a9b0b6; --dck-faint: #8b939a;
+    --dck-hair: rgba(255, 255, 255, .14); --dck-hair2: rgba(255, 255, 255, .28);
+  }
+  .dck-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 7px; border-bottom: 1px solid var(--dck-hair); }
+  .dck-bar-left { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+  .dck-name { margin: 0; font-family: var(--serif); font-weight: 400; font-size: clamp(18px, 2.5vh, 24px); line-height: 1; color: var(--dck-fg); }
+  .dck-bar-meta { font-size: 9.5px; color: var(--dck-muted); white-space: nowrap; }
+  .dck-bar-right { display: flex; align-items: center; gap: 12px; flex: none; }
+  .dck-link { font-size: 10.5px; font-weight: 700; color: var(--dck-fg); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+  .dck-link:hover { color: #ffb08d; }
+  .dck-cta { height: 30px; padding: 0 13px; font-size: 11.5px; }
+
+  .dck-top { flex: 1.15 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.02fr) auto minmax(0, 1.18fr); }
+  .dck-cell { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 8px 22px; border-left: 1px solid var(--dck-hair); }
+  .dck-cell:first-child { padding-left: 0; border-left: 0; }
+  .dck-cell:last-child { padding-right: 0; }
+  .dck-cell-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
+  .dck-label { font-size: 10px; font-weight: 700; color: var(--dck-muted); }
+  .dck-note { font-size: 9px; color: var(--dck-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dck-readout { flex: none; display: flex; align-items: flex-end; gap: 8px; }
+  .dck-value { font-family: var(--sans); font-weight: 700; font-size: clamp(76px, 15.5vh, 140px); line-height: .82; letter-spacing: -.02em; color: var(--dck-fg); font-variant-numeric: tabular-nums; }
+  .dck-den { padding-bottom: 9px; font-size: clamp(13px, 1.7vh, 17px); font-weight: 700; color: var(--dck-faint); }
+  .dck-level-row { display: flex; align-items: center; gap: 9px; margin-top: 7px; flex-wrap: wrap; }
+  .dck-level { display: inline-flex; align-items: center; gap: 5px; font-size: clamp(12px, 1.6vh, 15px); font-weight: 700; color: var(--dck-fg); }
+  .dck-level i { width: 7px; height: 7px; background: var(--orange); flex: none; }
+  .dck-nextlevel { font-size: 9.5px; color: var(--dck-muted); }
+  .dck-pcts { display: flex; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--dck-hair); }
+  .dck-pct { flex: 1 1 0; min-width: 0; padding-right: 12px; border-right: 1px solid var(--dck-hair); }
+  .dck-pct:last-child { border-right: 0; padding-right: 0; }
+  .dck-pct span { display: block; font-size: 9px; color: var(--dck-faint); }
+  .dck-pct b { display: block; margin-top: 2px; font-size: clamp(15px, 2.1vh, 20px); font-weight: 700; line-height: 1; color: var(--dck-fg); font-variant-numeric: tabular-nums; }
+  .dck-trend { flex: none; margin-top: 7px; font-size: 9px; color: var(--dck-muted); }
+
+  .dck-dialcell { align-items: center; justify-content: center; padding-left: 16px; padding-right: 16px; }
+  .dck-dial { --dial: clamp(198px, 28vh, 284px); --nd-band: 24; --nd-done: #eef0f1; --nd-now: var(--orange); --nd-ahead: rgba(255, 255, 255, .16); --nd-track: rgba(255, 255, 255, .22); --nd-value: #ffffff; --nd-tick: rgba(255, 255, 255, .14); --nd-text: #ffffff; --nd-muted: #a9b0b6; }
+  .dck-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 11px; margin: 7px 0 0; padding: 0; list-style: none; }
+  .dck-legend li { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; color: var(--dck-faint); white-space: nowrap; }
+  .dck-legend li i { width: 5px; height: 5px; flex: none; background: rgba(255, 255, 255, .3); }
+  .dck-legend .is-done i { background: #eef0f1; }
+  .dck-legend .is-current { color: var(--dck-fg); font-weight: 700; }
+  .dck-legend .is-current i { background: var(--orange); }
+
+  .dck-stats { display: flex; margin-top: 2px; }
+  .dck-stat { flex: 1 1 0; min-width: 0; padding-right: 16px; border-right: 1px solid var(--dck-hair); }
+  .dck-stat:last-child { border-right: 0; padding-right: 0; }
+  .dck-stat b { display: block; font-size: clamp(28px, 4.2vh, 42px); font-weight: 700; line-height: 1; color: var(--dck-fg); font-variant-numeric: tabular-nums; }
+  .dck-stat span { display: block; margin-top: 4px; font-size: 9.5px; line-height: 1.25; color: var(--dck-muted); }
+  .dck-stat small { display: block; margin-top: 2px; font-size: 8.5px; color: var(--dck-faint); }
+  .dck-courses { margin-top: auto; display: grid; gap: 5px; padding-top: 9px; border-top: 1px solid var(--dck-hair); }
+  .dck-course { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; }
+  .dck-course-name { font-size: 9.5px; color: var(--dck-text); }
+  .dck-course-val { font-size: 9px; color: var(--dck-faint); font-variant-numeric: tabular-nums; }
+  .dck-course-track { grid-column: 1 / -1; height: 3px; margin-top: 2px; background: rgba(255, 255, 255, .12); }
+  .dck-course-track > span { display: block; height: 100%; background: #ffffff; }
+  .dck-course.is-open .dck-course-track > span { background: var(--orange); }
+  .dck-cell-foot { flex: none; margin: 7px 0 0; font-size: 8.5px; line-height: 1.4; color: var(--dck-faint); }
+
+  .dck-mid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.62fr); border-top: 1px solid var(--dck-hair); }
+  .dck-mid .dck-cell { padding-top: 8px; }
+
+  .dck-bd-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: 2px; }
+  .dck-bd-bars { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: flex-end; gap: 26px; padding-top: 16px; }
+  .dck-bd-target { position: absolute; left: 0; right: 0; bottom: 80%; border-top: 1px dashed rgba(255, 255, 255, .42); }
+  .dck-bd-target span { position: absolute; right: 0; top: -13px; font-size: 8.5px; color: var(--dck-faint); }
+  .dck-bd-col { flex: 1 1 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+  .dck-bd-bar { width: 100%; max-width: 74px; height: calc(var(--v) * 1%); background: #ffffff; }
+  .dck-bd-col.is-weak .dck-bd-bar { background: var(--orange); }
+  .dck-bd-val { margin-bottom: 4px; font-size: clamp(15px, 2.2vh, 20px); font-weight: 700; line-height: 1; color: var(--dck-fg); font-variant-numeric: tabular-nums; }
+  .dck-bd-col.is-weak .dck-bd-val { color: #ffb08d; }
+  .dck-bd-labels { display: flex; gap: 26px; padding-top: 5px; }
+  .dck-bd-labels span { flex: 1 1 0; text-align: center; font-size: 9px; line-height: 1.3; color: var(--dck-muted); }
+
+  .dck-coach { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 2px; }
+  .dck-coach-col { min-width: 0; display: flex; flex-direction: column; padding: 0 15px; border-left: 1px solid var(--dck-hair); }
+  .dck-coach-col:first-child { padding-left: 0; border-left: 0; }
+  .dck-coach-col:last-child { padding-right: 0; }
+  .dck-coach-title { margin: 0 0 6px; font-size: 9.5px; font-weight: 700; color: var(--dck-muted); }
+  .dck-coach-col ul, .dck-coach-col ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+  .dck-coach-col li { position: relative; padding-left: 10px; font-size: 10px; line-height: 1.4; color: var(--dck-text); }
+  .dck-coach-col li::before { content: ""; position: absolute; left: 0; top: 4px; width: 3px; height: 3px; background: var(--dck-faint); }
+  .dck-coach-col li b { color: var(--dck-fg); font-weight: 700; }
+  .dck-coach-col.is-do li::before { background: #34d399; }
+  .dck-coach-col.is-improve li::before { background: var(--orange); }
+  .dck-coach-col.is-next li { padding-left: 0; }
+  .dck-coach-col.is-next li::before { display: none; }
+  .dck-coach-col.is-next .when { display: inline-block; min-width: 36px; font-size: 8.5px; font-weight: 700; color: var(--dck-faint); font-variant-numeric: tabular-nums; }
+  .dck-coach-dims { margin: auto 0 0; padding-top: 7px; border-top: 1px solid var(--dck-hair); font-size: 8.5px; line-height: 1.4; color: var(--dck-faint); display: flex; flex-wrap: wrap; gap: 3px 12px; }
+  .dck-coach-dims b { color: var(--dck-fg); font-weight: 700; }
+  .dck-coach-dims .is-low b { color: #ffb08d; }
+
+  .dck-runway { flex: none; height: clamp(112px, 17vh, 150px); display: flex; flex-direction: column; padding-top: 7px; border-top: 1px solid var(--dck-hair); }
+  .dck-runway-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+  .dck-runway-head h2 { margin: 0; font-size: 12px; font-weight: 700; color: var(--dck-fg); }
+  .dck-runway-head span { font-size: 9px; color: var(--dck-faint); font-variant-numeric: tabular-nums; }
+  .dck-runway-head span::before { content: ""; display: inline-block; width: 5px; height: 5px; margin-right: 5px; background: var(--orange); vertical-align: 1px; }
+  .dck-track { flex: 1 1 auto; min-height: 0; margin-top: 4px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--dck-hair2); }
+  .dck-station { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 7px 14px 0; border-left: 1px solid var(--dck-hair); }
+  .dck-station:first-child { border-left: 0; padding-left: 0; }
+  .dck-station-date { font-size: 11px; font-weight: 700; color: var(--dck-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dck-station-date small { margin-left: 5px; font-size: 8.5px; font-weight: 400; color: var(--dck-faint); }
+  .dck-station-title { font-size: 11px; font-weight: 700; line-height: 1.25; color: var(--dck-text); }
+  .dck-station-action { margin-top: 2px; font-size: 8.5px; font-weight: 700; color: var(--dck-faint); text-decoration: underline; text-underline-offset: 2px; }
+  .dck-station-action:hover { color: #ffb08d; }
+
+  @media (max-height: 830px) {
+    .dck-main { padding: 7px 20px 10px; }
+    .dck-top { flex: 1.1 1 0; }
+    .dck-cell { padding: 7px 18px; }
+    .dck-dial { --dial: clamp(186px, 27vh, 244px); }
+    .dck-value { font-size: clamp(72px, 15vh, 118px); }
+    .dck-runway { height: clamp(104px, 16.5vh, 138px); }
+    .dck-station.is-high { bottom: 56px; }
+    .dck-bd-bars { gap: 20px; }
+    .dck-coach-col { padding: 0 12px; }
+    .dck-coach-col li { font-size: 9.5px; }
+  }
+  @media (max-height: 760px) {
+    .dck-main { padding: 6px 16px 8px; }
+    .dck-name { font-size: 18px; }
+    .dck-cell { padding: 6px 14px; }
+    .dck-value { font-size: 96px; }
+    .dck-dial { --dial: 176px; }
+    .dck-runway { height: 112px; }
+    .dck-station { padding: 6px 11px 0; }
+    .dck-station:first-child { padding-left: 0; }
+    .dck-station-date { font-size: 10px; }
+    .dck-station-title { font-size: 10px; }
+    .dck-legend { display: none; }
+    .dck-trend, .dck-cell-foot { display: none; }
+    .dck-coach-dims { display: none; }
+    .dck-stats .dck-stat small { display: none; }
+    .dck-bd-val { font-size: 14px; }
+  }
+  @media (max-width: 1080px) {
+    .dck-main { padding: 12px 16px 16px; }
+    .dck-top { grid-template-columns: minmax(0, 1fr); }
+    .dck-cell { padding: 14px 0; border-left: 0; border-top: 1px solid var(--dck-hair); }
+    .dck-cell:first-child { border-top: 0; padding-top: 0; }
+    .dck-dialcell { padding: 16px 0; }
+    .dck-pcts { padding-top: 10px; }
+    .dck-mid { grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--dck-hair); }
+    .dck-bd-bars { min-height: 160px; }
+    .dck-coach { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .dck-coach-col { padding: 0; border-left: 0; }
+    .dck-runway { height: auto; }
+    .dck-track { grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--dck-hair2); }
+    .dck-station { border-left: 0; border-top: 1px solid var(--dck-hair); padding: 8px 0; }
+    .dck-station:first-child { border-top: 0; }
   }
 </style>
 </head>
-<body data-direction="A" data-scope="company">
+<body data-direction="A">
+
+<!-- ============================================================ review bar -->
 <div class="kit-rb" role="note" aria-label="Proposal review controls">
   <div class="kit-rb-inner">
     <span class="kit-rb-id">T-20261211-001</span>
-    <span class="kit-rb-title">Employee home — AI-fluency portal</span>
+    <span class="kit-rb-title">Employee home — AI-fluency dashboard · single screen</span>
     <div class="kit-rb-controls">
       <span class="kit-seg">
-        <span class="kit-seg-label">Direction</span>
-        <button type="button" data-kit-set="direction:A" aria-pressed="true">A · The Brief</button>
-        <button type="button" data-kit-set="direction:B" aria-pressed="false">B · The Profile</button>
-        <button type="button" data-kit-set="direction:C" aria-pressed="false">C · The Plan</button>
+        <span class="kit-seg-label">Current</span>
+        <button type="button" data-kit-set="direction:A" aria-pressed="true">A · Console</button>
+        <button type="button" data-kit-set="direction:B" aria-pressed="false">B · Instrument</button>
+        <button type="button" data-kit-set="direction:C" aria-pressed="false">C · Split</button>
       </span>
       <span class="kit-seg">
-        <span class="kit-seg-label">Distribution</span>
-        <button type="button" data-kit-set="scope:company" aria-pressed="true">Company</button>
-        <button type="button" data-kit-set="scope:business" aria-pressed="false">Business</button>
+        <span class="kit-seg-label">New</span>
+        <button type="button" data-kit-set="direction:D" aria-pressed="false">D · Record</button>
+        <button type="button" data-kit-set="direction:E" aria-pressed="false">E · Compass</button>
+        <button type="button" data-kit-set="direction:F" aria-pressed="false">F · Deck</button>
       </span>
-      <span class="kit-rb-note">A recommended · same data and modules in every direction</span>
+      <span class="kit-rb-note">A recommended · same data in all six · no page scroll at 1440 × 900</span>
       <a href="?chrome=0" onclick="event.preventDefault(); document.body.classList.toggle('kit-chrome-off');">Hide chrome</a>
     </div>
   </div>
 </div>
 
-<div class="shell">
+<div class="eh-view is-abc">
+<div class="eh-page">
   <header class="site-header">
     <div class="site-header-inner">
       <a class="brand" href="/employee">
@@ -219,371 +963,817 @@
     </div>
   </header>
 
-  <main class="wrap">
-    <div class="page-head">
-      <div class="min-w-0">
-        <h1 class="page-title">Welcome, Amara Okafor</h1>
-        <p class="page-lede">Your AI fluency at a glance, the assessments you still need to finish, and what to do next. The summary is built from your finished Attempts; assignments, courses and the wider catalogue are demo data for this proposal</p>
-        <div class="eh-meta helper"><span>PwC Hong Kong</span><span>Business</span><span>Employee</span><span>Updated 28 Nov 2026</span></div>
+  <main class="eh-main">
+    <!-- ------------------------------------------------------------ page head -->
+    <div class="eh-head">
+      <div>
+        <h1 class="eh-title">Welcome back, Amara</h1>
+        <p class="eh-sub">PwC Hong Kong · Finance, Business · Q4 2026 assessment cycle · demo data</p>
       </div>
-      <div class="page-actions">
-        <a class="btn btn-secondary" href="#">Learning library</a>
-        <a class="btn btn-primary" href="#">Resume assessment</a>
+      <div class="eh-head-side">
+        <p class="eh-head-due"><span>Next deadline</span><b>22 Dec 2026</b><span>11 days</span></p>
+        <a class="eh-link eh-quiet" href="#">Learning library</a>
+        <a class="btn btn-primary eh-cta" href="#">Continue learning</a>
       </div>
     </div>
-    <hr class="rule-orange" />
 
-    <div class="eh-grid" style="margin-top: 40px;">
+    <!-- --------------------------------------------------------------- grid -->
+    <div class="eh-grid">
 
-      <!-- ============================================================ HERO -->
-      <section class="mod mod-hero" aria-labelledby="eh-hero-title">
-        <h2 id="eh-hero-title" class="sr-only">Your AI fluency</h2>
-        <div class="eh-hero">
-          <div class="eh-hero-main">
-            <p class="eh-kicker">AI fluency · Q4 2026</p>
-            <p class="eh-score"><span class="num">78</span><span class="eh-score-den">/100</span></p>
-            <p class="eh-hero-line">14th of 46 in Business · above the Business median of 72.4</p>
-            <p class="helper" style="margin:10px 0 0;">From 3 finished Attempts across Multiple choice, Single prompt and Conversation</p>
+      <div class="eh-band">
+        <!-- ================================================== 1 · AI fluency -->
+        <section class="eh-card eh-fluency" aria-labelledby="eh-fluency-title">
+          <div class="eh-card-head">
+            <h2 id="eh-fluency-title" class="eh-card-title">Your AI fluency</h2>
+            <span class="eh-card-note">Updated 28 Nov 2026</span>
           </div>
-          <div class="eh-facts">
-            <div class="eh-fact"><span class="eh-fact-value num eh-fact-delta">+6</span><span class="eh-fact-label">points since August</span></div>
-            <div class="eh-fact"><span class="eh-fact-value num">72.4</span><span class="eh-fact-label">Business median</span></div>
-            <div class="eh-fact"><span class="eh-fact-value num">68</span><span class="eh-fact-label">Company median</span></div>
-            <div class="eh-fact"><span class="eh-fact-value num">84</span><span class="eh-fact-label">Business top quartile</span></div>
+
+          <div class="eh-wheel-wrap">
+            <div class="eh-wheel">
+              <svg viewBox="0 0 360 360" role="img" aria-label="AI fluency wheel. Score 78 out of 100, Practitioner level, 76th percentile in Finance. Bands: Novice 0 to 39, Explorer 40 to 59, Practitioner 60 to 79, Advanced 80 to 89, Expert 90 to 100. The outer ring shows the 76th percentile.">
+                <circle class="eh-pct-track" cx="180" cy="180" r="158" pathLength="100"></circle>
+                <circle class="eh-pct-val" cx="180" cy="180" r="158" pathLength="100" stroke-dasharray="76 100" transform="rotate(-90 180 180)"></circle>
+                <g class="eh-band-ticks" aria-hidden="true">
+                  <line x1="180" y1="30" x2="180" y2="38" transform="rotate(144 180 180)"></line>
+                  <line x1="180" y1="30" x2="180" y2="38" transform="rotate(216 180 180)"></line>
+                  <line x1="180" y1="30" x2="180" y2="38" transform="rotate(288 180 180)"></line>
+                  <line x1="180" y1="30" x2="180" y2="38" transform="rotate(324 180 180)"></line>
+                </g>
+                <g class="eh-bands" transform="rotate(-90 180 180)">
+                  <circle class="eh-band-fill is-done" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="38.6 61.4" stroke-dashoffset="-0.7"></circle>
+                  <circle class="eh-band-fill is-done" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="18.6 81.4" stroke-dashoffset="-40.7"></circle>
+                  <circle class="eh-band-fill is-current" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="18.6 81.4" stroke-dashoffset="-60.7"></circle>
+                  <circle class="eh-band-fill is-ahead" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="8.6 91.4" stroke-dashoffset="-80.7"></circle>
+                  <circle class="eh-band-fill is-ahead" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="8.6 91.4" stroke-dashoffset="-90.7"></circle>
+                </g>
+                <g class="eh-needle" aria-hidden="true" transform="rotate(280.8 180 180)">
+                  <line x1="180" y1="92" x2="180" y2="34"></line>
+                  <rect x="177" y="28" width="6" height="6"></rect>
+                </g>
+              </svg>
+              <div class="eh-wheel-center">
+                <span class="eh-wheel-score"><span class="num">78</span><span class="eh-wheel-den">/100</span></span>
+                <span class="eh-wheel-level"><i aria-hidden="true"></i>Practitioner</span>
+                <span class="eh-wheel-pct">76th percentile</span>
+              </div>
+            </div>
           </div>
+
+          <ul class="eh-levels" aria-label="Role levels">
+            <li class="is-done" title="Novice · 0–39"><i aria-hidden="true"></i>Novice</li>
+            <li class="is-done" title="Explorer · 40–59"><i aria-hidden="true"></i>Explorer</li>
+            <li class="is-current" title="Practitioner · 60–79"><i aria-hidden="true"></i>Practitioner</li>
+            <li class="is-ahead" title="Advanced · 80–89"><i aria-hidden="true"></i>Advanced</li>
+            <li class="is-ahead" title="Expert · 90–100"><i aria-hidden="true"></i>Expert</li>
+          </ul>
+          <p class="eh-wheel-note">Outer ring: percentile in Finance · up 6 points since August</p>
+
+          <div class="eh-nextlevel">
+            <div class="eh-nextlevel-top"><span>Role progress</span><span><b>2</b> points to Advanced</span></div>
+            <div class="eh-nextlevel-track" role="img" aria-label="Practitioner band progress: 18 of 20 points to Advanced"><span style="width:90%"></span></div>
+          </div>
+
+          <div class="eh-ranks">
+            <p class="eh-ranks-head"><span>Where you stand</span><span>Percentile</span></p>
+            <div class="eh-rank is-primary">
+              <span class="eh-rank-scope">Department · <b>Finance</b></span>
+              <span class="eh-rank-value">76th<small>percentile</small></span>
+            </div>
+            <div class="eh-rank">
+              <span class="eh-rank-scope">Function · <b>Business</b></span>
+              <span class="eh-rank-value">78th</span>
+            </div>
+            <div class="eh-rank">
+              <span class="eh-rank-scope">Company · <b>PwC Hong Kong</b></span>
+              <span class="eh-rank-value">84th</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================= 2 · Learning progress -->
+        <section class="eh-card eh-progress" aria-labelledby="eh-progress-title">
+          <div class="eh-card-head">
+            <h2 id="eh-progress-title" class="eh-card-title">Learning progress</h2>
+            <span class="eh-card-note">Q4 2026 cycle</span>
+          </div>
+          <div class="eh-stats">
+            <div class="eh-stat">
+              <span class="eh-stat-value num">3</span>
+              <span class="eh-stat-label">Outstanding</span>
+              <span class="eh-stat-meta">2 courses · 1 assessment</span>
+            </div>
+            <div class="eh-stat">
+              <span class="eh-stat-value num">5</span>
+              <span class="eh-stat-label">Assessments completed</span>
+              <span class="eh-stat-meta">of 6 assigned</span>
+            </div>
+            <div class="eh-stat">
+              <span class="eh-stat-value num">2</span>
+              <span class="eh-stat-label">Courses completed</span>
+              <span class="eh-stat-meta">of 4 enrolled</span>
+            </div>
+          </div>
+          <div class="eh-courses">
+            <div class="eh-course is-open">
+              <span class="eh-course-name">Prompting Foundations</span>
+              <span class="eh-course-count">7 of 10</span>
+              <span class="eh-course-track" role="img" aria-label="Prompting Foundations: 7 of 10 modules complete"><span style="width:70%"></span></span>
+            </div>
+            <div class="eh-course">
+              <span class="eh-course-name">Structuring context for AI</span>
+              <span class="eh-course-count">1 of 6</span>
+              <span class="eh-course-track" role="img" aria-label="Structuring context for AI: 1 of 6 modules complete"><span style="width:17%"></span></span>
+            </div>
+            <div class="eh-course">
+              <span class="eh-course-name">Judgement and verification</span>
+              <span class="eh-course-count">0 of 4</span>
+              <span class="eh-course-track" role="img" aria-label="Judgement and verification: not started"><span style="width:0%"></span></span>
+            </div>
+          </div>
+          <p class="eh-progress-foot">Next module: Specifying output format · 18 min · Agentic Workflows opens 12 Jan 2027</p>
+        </section>
+      </div>
+
+      <!-- ==================================================== 3 · Due next -->
+      <section class="eh-card eh-due" aria-labelledby="eh-due-title">
+        <div class="eh-card-head">
+          <h2 id="eh-due-title" class="eh-card-title">Outstanding work</h2>
+          <span class="eh-card-note">3 due · next 22 Dec</span>
         </div>
+        <ul class="eh-due-list">
+          <li class="eh-due-row">
+            <span class="eh-due-date"><span class="eh-due-day num">22 Dec</span><span class="eh-due-days">11 days</span></span>
+            <span class="eh-due-main">
+              <span class="eh-due-title">Verifying AI output</span>
+              <span class="eh-due-meta"><span class="eh-due-type">Course</span>30 min · Discernment gap</span>
+            </span>
+            <a class="btn btn-secondary eh-due-action" href="#">Start</a>
+          </li>
+          <li class="eh-due-row">
+            <span class="eh-due-date"><span class="eh-due-day num">5 Jan</span><span class="eh-due-days">25 days</span></span>
+            <span class="eh-due-main">
+              <span class="eh-due-title">Writing precise instructions</span>
+              <span class="eh-due-meta"><span class="eh-due-type">Course</span>45 min · Description gap</span>
+            </span>
+            <a class="btn btn-secondary eh-due-action" href="#">Start</a>
+          </li>
+          <li class="eh-due-row">
+            <span class="eh-due-date"><span class="eh-due-day num">9 Jan</span><span class="eh-due-days">29 days</span></span>
+            <span class="eh-due-main">
+              <span class="eh-due-title">Responsible AI &amp; Data Handling</span>
+              <span class="eh-due-meta"><span class="eh-due-type">Assessment</span>2 questions · 1 attempt left</span>
+            </span>
+            <a class="btn btn-secondary eh-due-action" href="#">Start</a>
+          </li>
+          <li class="eh-due-row is-later">
+            <span class="eh-due-date"><span class="eh-due-day num">12 Jan</span><span class="eh-due-days">opens</span></span>
+            <span class="eh-due-main">
+              <span class="eh-due-title">Agentic Workflows</span>
+              <span class="eh-due-meta"><span class="eh-due-type">Assessment</span>2 questions · window not open</span>
+            </span>
+            <span class="eh-due-note">Not open</span>
+          </li>
+        </ul>
+        <p class="eh-due-foot">Only a finished Assessment counts against an attempt limit</p>
       </section>
 
-      <!-- ==================================================== DISTRIBUTION -->
-      <section class="mod mod-dist" aria-labelledby="eh-dist-title">
-        <div class="eh-head">
-          <div>
-            <h2 id="eh-dist-title" class="section-title">Where you sit</h2>
-            <p class="section-sub">AI fluency score of assessed employees, in ordered buckets · your score is marked · not a leaderboard</p>
-          </div>
+      <!-- ================================================= 4 · Score breakdown -->
+      <section class="eh-card eh-breakdown" aria-labelledby="eh-breakdown-title">
+        <div class="eh-card-head">
+          <h2 id="eh-breakdown-title" class="eh-card-title">Score breakdown</h2>
+          <span class="eh-card-note">Weighted 78</span>
         </div>
-
-        <div class="eh-scope eh-scope-company">
-          <div class="eh-hist" role="img" aria-label="Company score distribution, n = 64 of 66 assessed: 0 to 19 scores 2 people, 20 to 39 scores 7, 40 to 59 scores 17, 60 to 79 scores 24, 80 to 100 scores 14. Your score of 78 is in the 60 to 79 bucket.">
-            <div class="eh-col"><span class="eh-count num">2</span><span class="eh-bar" style="height:6%"></span><span class="eh-bucket num">0–19</span></div>
-            <div class="eh-col"><span class="eh-count num">7</span><span class="eh-bar" style="height:21%"></span><span class="eh-bucket num">20–39</span></div>
-            <div class="eh-col"><span class="eh-count num">17</span><span class="eh-bar" style="height:51%"></span><span class="eh-bucket num">40–59</span></div>
-            <div class="eh-col is-you"><span class="eh-you">You · 78</span><span class="eh-count num">24</span><span class="eh-bar" style="height:100%"></span><span class="eh-bucket num">60–79</span></div>
-            <div class="eh-col"><span class="eh-count num">14</span><span class="eh-bar" style="height:58%"></span><span class="eh-bucket num">80–100</span></div>
-          </div>
-          <div class="eh-hist-foot">
-            <span class="helper">n = 64 of 66 assessed</span>
-            <span class="helper">Median 68</span>
-            <span class="helper">Bottom quartile 48</span>
-            <span class="helper">Top quartile 84</span>
-            <span class="helper">2 not yet assessed</span>
-          </div>
-        </div>
-
-        <div class="eh-scope eh-scope-business">
-          <div class="eh-hist" role="img" aria-label="Business Function score distribution, n = 45 of 46 assessed: 0 to 19 scores 0 people, 20 to 39 scores 2, 40 to 59 scores 9, 60 to 79 scores 18, 80 to 100 scores 16. Your score of 78 is in the 60 to 79 bucket.">
-            <div class="eh-col"><span class="eh-count num">0</span><span class="eh-bar" style="height:2%"></span><span class="eh-bucket num">0–19</span></div>
-            <div class="eh-col"><span class="eh-count num">2</span><span class="eh-bar" style="height:11%"></span><span class="eh-bucket num">20–39</span></div>
-            <div class="eh-col"><span class="eh-count num">9</span><span class="eh-bar" style="height:50%"></span><span class="eh-bucket num">40–59</span></div>
-            <div class="eh-col is-you"><span class="eh-you">You · 78</span><span class="eh-count num">18</span><span class="eh-bar" style="height:100%"></span><span class="eh-bucket num">60–79</span></div>
-            <div class="eh-col"><span class="eh-count num">16</span><span class="eh-bar" style="height:89%"></span><span class="eh-bucket num">80–100</span></div>
-          </div>
-          <div class="eh-hist-foot">
-            <span class="helper">n = 45 of 46 assessed</span>
-            <span class="helper">Median 72.4</span>
-            <span class="helper">Bottom quartile 54</span>
-            <span class="helper">Top quartile 86</span>
-            <span class="helper">1 not yet assessed</span>
-          </div>
-        </div>
-
-        <p class="helper eh-dist-note">Built from stored Final Scores, not from a survey or a self-rating. Two colleagues have not taken an assessment yet, so they are left out of the distribution until they do</p>
+        <p class="eh-card-sub">Mean of completed assessments by type · 0–100</p>
+        <ul class="eh-bd-list">
+          <li class="eh-bd-row">
+            <div class="eh-bd-top"><span class="eh-bd-name">AI essentials</span><span class="eh-bd-value num">84<span class="eh-bd-delta">+3</span></span></div>
+            <div class="eh-bd-track" role="img" aria-label="AI essentials: 84 out of 100, target 80"><span style="width:84%"></span><i class="eh-bd-target" style="left:80%"></i></div>
+            <span class="eh-bd-meta">2 assessments · 4 above target</span>
+          </li>
+          <li class="eh-bd-row is-weak">
+            <div class="eh-bd-top"><span class="eh-bd-name">Role-based simulation</span><span class="eh-bd-value num">71<span class="eh-bd-delta">−2</span></span></div>
+            <div class="eh-bd-track" role="img" aria-label="Role-based simulation: 71 out of 100, target 80"><span style="width:71%"></span><i class="eh-bd-target" style="left:80%"></i></div>
+            <span class="eh-bd-meta">1 assessment · 9 below target · focus</span>
+          </li>
+          <li class="eh-bd-row">
+            <div class="eh-bd-top"><span class="eh-bd-name">Prompting</span><span class="eh-bd-value num">79<span class="eh-bd-delta">+6</span></span></div>
+            <div class="eh-bd-track" role="img" aria-label="Prompting: 79 out of 100, target 80"><span style="width:79%"></span><i class="eh-bd-target" style="left:80%"></i></div>
+            <span class="eh-bd-meta">2 assessments · 1 below target</span>
+          </li>
+        </ul>
+        <p class="eh-card-foot">Target 80 · tick marks the target · delta against Q3</p>
       </section>
 
-      <!-- ====================================================== DIMENSIONS -->
-      <section class="mod mod-dims" aria-labelledby="eh-dims-title">
-        <div class="eh-head">
-          <div>
-            <h2 id="eh-dims-title" class="section-title">Your skills, by dimension</h2>
-            <p class="section-sub">Average across your finished Attempts · 0–100</p>
+      <!-- ============================================== 5 · Keep, improve, next -->
+      <section class="eh-card eh-coach" aria-labelledby="eh-coach-title">
+        <div class="eh-card-head">
+          <h2 id="eh-coach-title" class="eh-card-title">Keep, improve, do next</h2>
+          <span class="eh-card-note">From 5 completed assessments</span>
+        </div>
+        <div class="eh-coach-cols">
+          <div class="eh-coach-col is-do">
+            <h3 class="eh-coach-title">What you do well</h3>
+            <ul>
+              <li><b>Verification.</b> You check AI output against its source before using it <span class="eh-coach-tag">Diligence 88</span></li>
+              <li><b>Task framing.</b> You hand the agent one step at a time <span class="eh-coach-tag">Delegation 82</span></li>
+            </ul>
+          </div>
+          <div class="eh-coach-col is-improve">
+            <h3 class="eh-coach-title">What to improve</h3>
+            <ul>
+              <li><b>Output format.</b> Name the format, units and audience so the agent stops guessing <span class="eh-coach-tag">Description 61</span></li>
+              <li><b>Second answers.</b> Ask for the reasoning before accepting a plausible first response <span class="eh-coach-tag">Discernment 74</span></li>
+            </ul>
+          </div>
+          <div class="eh-coach-col is-next">
+            <h3 class="eh-coach-title">Your next steps</h3>
+            <ol>
+              <li><span class="eh-when">22 Dec</span><b>Take Verifying AI output</b> · 30 min</li>
+              <li><span class="eh-when">5 Jan</span><b>Take Writing precise instructions</b> · 45 min</li>
+              <li><span class="eh-when">9 Jan</span><b>Finish Responsible AI &amp; Data Handling</b> · 2 questions</li>
+            </ol>
           </div>
         </div>
         <div class="eh-dims">
-          <div class="eh-dim">
-            <div class="eh-dim-top"><span class="row-title">Diligence</span><span class="num">88</span></div>
-            <div class="eh-track"><span style="width:88%"></span></div>
-            <p class="eh-dim-note">Checking the output against the source before accepting it</p>
-          </div>
-          <div class="eh-dim">
-            <div class="eh-dim-top"><span class="row-title">Delegation</span><span class="num">82</span></div>
-            <div class="eh-track"><span style="width:82%"></span></div>
-            <p class="eh-dim-note">Choosing the right task for the agent and setting it up to succeed</p>
-          </div>
-          <div class="eh-dim">
-            <div class="eh-dim-top"><span class="row-title">Discernment</span><span class="num">74</span></div>
-            <div class="eh-track"><span style="width:74%"></span></div>
-            <p class="eh-dim-note">Judging which answer is good and when to ask again</p>
-          </div>
-          <div class="eh-dim is-low">
-            <div class="eh-dim-top"><span class="row-title">Description</span><span class="num">61</span></div>
-            <div class="eh-track"><span style="width:61%"></span></div>
-            <p class="eh-dim-note">Saying exactly what you want: task, format, audience and constraints <span class="faint">· weakest</span></p>
-          </div>
+          <span class="eh-dims-label">Dimensions</span>
+          <span>Diligence<b>88</b></span>
+          <span>Delegation<b>82</b></span>
+          <span>Discernment<b>74</b></span>
+          <span class="is-low">Description<b>61</b></span>
         </div>
-        <p class="helper eh-foot">Dimension scores come from the rubric fields the assessor recorded on each Attempt</p>
-      </section>
-
-      <!-- ================================================= OUTSTANDING WORK -->
-      <section class="mod mod-outstanding" aria-labelledby="eh-outstanding-title">
-        <div class="eh-head">
-          <div>
-            <h2 id="eh-outstanding-title" class="section-title">Outstanding assessments</h2>
-            <p class="section-sub">Assigned to you · finish each Question before the assessment deadline · 4 of 7 Questions takeable now, 2 more open in January</p>
-          </div>
-          <span class="helper">Next deadline 19 Dec 2026</span>
-        </div>
-        <div class="table-wrap">
-          <table class="data eh-table">
-            <thead>
-              <tr>
-                <th scope="col">Assessment</th>
-                <th scope="col">Questions</th>
-                <th scope="col" class="right">Due</th>
-                <th scope="col">Progress</th>
-                <th scope="col" class="right">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>
-                  <span class="row-title">AI Prompting Fundamentals</span>
-                  <span class="eh-sub">Multiple choice · Single prompt · Conversation</span>
-                </td>
-                <td><span class="num">1 of 3</span><span class="eh-sub">2 remaining</span></td>
-                <td class="right"><span class="num">19 Dec 2026</span><span class="eh-sub">8 days left</span></td>
-                <td><span class="eh-mini-track"><span style="width:33%"></span></span><span class="helper">33%</span></td>
-                <td class="right"><a class="btn btn-primary btn-sm" href="#">Continue</a></td>
-              </tr>
-              <tr>
-                <td>
-                  <span class="row-title">Responsible AI &amp; Data Handling</span>
-                  <span class="eh-sub">Data privacy · Hallucination detection</span>
-                </td>
-                <td><span class="num">0 of 2</span><span class="eh-sub">2 remaining</span></td>
-                <td class="right"><span class="num">9 Jan 2027</span><span class="eh-sub">29 days left</span></td>
-                <td><span class="eh-mini-track"><span style="width:0%"></span></span><span class="helper">0%</span></td>
-                <td class="right"><a class="btn btn-primary btn-sm" href="#">Start</a></td>
-              </tr>
-              <tr>
-                <td>
-                  <span class="row-title">Agentic Workflows</span>
-                  <span class="eh-sub">Agent design · Tool use</span>
-                </td>
-                <td><span class="num">0 of 2</span><span class="eh-sub">2 remaining</span></td>
-                <td class="right"><span class="num">Opens 12 Jan 2027</span><span class="eh-sub">Window not open</span></td>
-                <td><span class="eh-mini-track"><span style="width:0%"></span></span><span class="helper">—</span></td>
-                <td class="right"><span class="helper">Not yet available</span></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="helper eh-foot">Only a finished Attempt counts against an assessment's Attempt Policy; a Session abandoned before its first Turn does not</p>
-      </section>
-
-      <!-- ========================================================= HISTORY -->
-      <section class="mod mod-history" aria-labelledby="eh-history-title">
-        <div class="eh-head">
-          <div>
-            <h2 id="eh-history-title" class="section-title">Attempt history</h2>
-            <p class="section-sub">Finished Attempts are read-only evidence · open the Session report to see the rubric behind each score</p>
-          </div>
-          <a class="helper eh-link" href="#">All Attempts</a>
-        </div>
-        <div class="table-wrap">
-          <table class="data eh-table">
-            <thead>
-              <tr>
-                <th scope="col">Question</th>
-                <th scope="col">Type</th>
-                <th scope="col" class="right">Score</th>
-                <th scope="col" class="right">Finished</th>
-                <th scope="col" class="right">Report</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><span class="row-title">Prioritisation of engineering fixes supported by evidence</span></td>
-                <td><span class="helper">Conversation</span></td>
-                <td class="right num eh-score-cell">74</td>
-                <td class="right num">28 Nov 2026</td>
-                <td class="right"><a class="eh-link" href="#">Open report</a></td>
-              </tr>
-              <tr>
-                <td><span class="row-title">Vendor invoice discrepancy audit</span></td>
-                <td><span class="helper">Single prompt</span></td>
-                <td class="right num eh-score-cell">81</td>
-                <td class="right num">12 Nov 2026</td>
-                <td class="right"><a class="eh-link" href="#">Open report</a></td>
-              </tr>
-              <tr>
-                <td><span class="row-title">JSON incident extraction prompt</span></td>
-                <td><span class="helper">Multiple choice</span></td>
-                <td class="right num eh-score-cell">92</td>
-                <td class="right num">30 Oct 2026</td>
-                <td class="right"><a class="eh-link" href="#">Open report</a></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="helper eh-foot">A scored Conversation carries the “Not calibrated” label until its instrument is calibrated; the evidence is attached to the score in both cases</p>
-      </section>
-
-      <!-- ======================================================== STRENGTHS -->
-      <section class="mod mod-strengths" aria-labelledby="eh-strengths-title">
-        <div class="eh-head">
-          <div>
-            <h2 id="eh-strengths-title" class="section-title">What you do well</h2>
-            <p class="section-sub">Demonstrated across your finished Attempts</p>
-          </div>
-        </div>
-        <ul class="eh-list">
-          <li>
-            <span class="eh-list-title">Diligence · 88</span>
-            <p>You verify the agent's numbers against the source before using them, and you say what you checked. Both the invoice audit and the fix-prioritisation session recorded a verification step</p>
-            <span class="eh-evidence">Evidence: 3 of 4 recent Attempts carried explicit verification</span>
-          </li>
-          <li>
-            <span class="eh-list-title">Delegation · 82</span>
-            <p>You break a task into steps the agent can take one at a time, and you hand over the part that suits an agent rather than the whole job</p>
-            <span class="eh-evidence">Evidence: the Conversation scored full marks on task scoping</span>
-          </li>
-          <li>
-            <span class="eh-list-title">Judgement under ambiguity · Discernment 74</span>
-            <p>When the evidence was thin you asked the agent to name its assumption instead of accepting a confident answer</p>
-            <span class="eh-evidence">Evidence: 2 of 2 flagged assumptions were accepted by the assessor</span>
-          </li>
-        </ul>
-      </section>
-
-      <!-- ============================================================= GAPS -->
-      <section class="mod mod-gaps" aria-labelledby="eh-gaps-title">
-        <div class="eh-head">
-          <div>
-            <h2 id="eh-gaps-title" class="section-title">Where to improve</h2>
-            <p class="section-sub">Ranked by the lift available, not by how easy the fix is</p>
-          </div>
-        </div>
-        <ul class="eh-list">
-          <li>
-            <span class="eh-list-title">Description · 61 · largest gap</span>
-            <p>Your prompts name the task but leave the output format implicit, so the agent chooses it. Stating the format, audience and units is the single biggest lift available to you</p>
-            <span class="eh-evidence">Evidence: 2 of 3 Single prompt Attempts lost marks on Output format</span>
-            <a class="eh-link" href="#">Course · Writing precise instructions · 45 min</a>
-          </li>
-          <li>
-            <span class="eh-list-title">Discernment · 74 · the pattern to watch</span>
-            <p>You verify well once a claim is in front of you, but you accept a plausible first answer more often than you push for a second one. Asking for the reasoning before the answer would close most of the gap</p>
-            <span class="eh-evidence">Evidence: 1 Conversation Turn was accepted after a warning the assessor had recorded</span>
-            <a class="eh-link" href="#">Course · Verifying AI output · 30 min</a>
-          </li>
-          <li>
-            <span class="eh-list-title">Multiple choice · 92 · no gap</span>
-            <p>Your strongest area. Keep it current with the short refresher before the next assessment window rather than spending learning time here</p>
-            <a class="eh-link" href="#">Practice set · Multiple choice refresher</a>
-          </li>
-        </ul>
-      </section>
-
-      <!-- ======================================================== NEXT STEPS -->
-      <section class="mod mod-next" aria-labelledby="eh-next-title">
-        <div class="eh-head">
-          <div>
-            <h2 id="eh-next-title" class="section-title">Your next steps</h2>
-            <p class="section-sub">Drawn from the deadlines and the gaps above · 90 days</p>
-          </div>
-          <a class="helper eh-link" href="#">See the full plan</a>
-        </div>
-        <ol class="eh-steps">
-          <li class="eh-step">
-            <span class="eh-step-num num">01</span>
-            <div>
-              <span class="eh-step-when">Due 19 Dec 2026 · 8 days</span>
-              <a class="eh-step-title eh-link" href="#">Finish AI Prompting Fundamentals</a>
-              <p>One Question left: the Conversation on prioritising engineering fixes. Leave 45 minutes and use the evidence notes from the last Attempt</p>
-            </div>
-            <a class="btn btn-primary btn-sm" href="#">Continue</a>
-          </li>
-          <li class="eh-step">
-            <span class="eh-step-num num">02</span>
-            <div>
-              <span class="eh-step-when">This week · 45 min</span>
-              <a class="eh-step-title eh-link" href="#">Take the course Writing precise instructions</a>
-              <p>Targets your Description gap. The next module is “Specifying output format”, which is the field you lost the most marks on</p>
-            </div>
-            <a class="btn btn-secondary btn-sm" href="#">Start course</a>
-          </li>
-          <li class="eh-step">
-            <span class="eh-step-num num">03</span>
-            <div>
-              <span class="eh-step-when">By 20 Dec · 1 Attempt left</span>
-              <a class="eh-step-title eh-link" href="#">Re-take the Vendor invoice discrepancy audit</a>
-              <p>Apply the format rule from the course to a Single prompt you have already taken. A higher Final Score replaces the 81 under the highest-Attempt policy</p>
-            </div>
-            <a class="btn btn-secondary btn-sm" href="#">Re-take</a>
-          </li>
-          <li class="eh-step">
-            <span class="eh-step-num num">04</span>
-            <div>
-              <span class="eh-step-when">By 9 Jan 2027 · 2 Questions</span>
-              <a class="eh-step-title eh-link" href="#">Start Responsible AI &amp; Data Handling</a>
-              <p>New assessment window. Take it after the Description course so the privacy rules and the format habit land together</p>
-            </div>
-            <a class="btn btn-secondary btn-sm" href="#">Start</a>
-          </li>
-        </ol>
-      </section>
-
-      <!-- ======================================================= LEARNING -->
-      <section class="mod mod-learning" aria-labelledby="eh-learning-title">
-        <div class="eh-head">
-          <div>
-            <h2 id="eh-learning-title" class="section-title">Learning progress</h2>
-            <p class="section-sub">Prompting path · 8 of 20 modules complete</p>
-          </div>
-        </div>
-        <div class="eh-learning-top">
-          <div class="eh-track eh-track-lg"><span style="width:40%"></span></div>
-          <p class="helper" style="margin:10px 0 0;">40% complete · next module “Specifying output format” · 18 min</p>
-        </div>
-        <div class="eh-courses">
-          <div class="eh-course">
-            <div><span class="eh-list-title">Prompting Foundations</span><span class="eh-course-meta">7 of 10 modules · in progress</span></div>
-            <span class="eh-mini-track"><span style="width:70%"></span></span>
-            <span class="num">70%</span>
-          </div>
-          <div class="eh-course">
-            <div><span class="eh-list-title">Structuring context for AI</span><span class="eh-course-meta">1 of 6 modules · in progress</span></div>
-            <span class="eh-mini-track"><span style="width:17%"></span></span>
-            <span class="num">17%</span>
-          </div>
-          <div class="eh-course">
-            <div><span class="eh-list-title">Judgement and verification</span><span class="eh-course-meta">Not started · 4 modules · 1 hr 10</span></div>
-            <span class="eh-mini-track"><span style="width:0%"></span></span>
-            <span class="num">0%</span>
-          </div>
-        </div>
-        <p class="eh-foot"><a class="eh-link" href="#">Open the learning library</a> <span class="helper">· 12 modules and 3 practice sets for your Function</span></p>
       </section>
 
     </div>
   </main>
+</div>
+</div>
 
-  <footer class="footer">
-    <div class="footer-inner">
-      <span>PwC Hong Kong · AI Skill Scanner · Employee home</span>
-      <span>Scores derive from stored Attempts; assignments, courses and the wider catalogue are demo data for this proposal</span>
+<!-- ================================================ D · THE RECORD (editorial) -->
+<div class="eh-view is-rec">
+<div class="eh-page rec-page">
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/employee">
+        <svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="brand-logo"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-word">AI Skill Scanner</span>
+      </a>
+      <div class="header-utils">
+        <button type="button" class="avatar" aria-label="Account menu" aria-expanded="false"><span aria-hidden="true">AO</span></button>
+      </div>
     </div>
-  </footer>
+  </header>
+
+  <main class="rec-main">
+    <div class="rec-mast">
+      <div>
+        <h1 class="rec-name">Amara Okafor</h1>
+        <p class="rec-meta">Finance, Business · PwC Hong Kong</p>
+      </div>
+      <div class="rec-mast-right">
+        <p class="rec-mast-line">Assessment record · Q4 2026</p>
+        <p class="rec-mast-sub">Updated 28 Nov 2026 · demo data</p>
+        <a class="rec-cta" href="#">Continue learning</a> · <a class="rec-action" href="#">Learning library</a>
+      </div>
+    </div>
+
+    <section class="rec-hero" aria-label="AI fluency score">
+      <div>
+        <div class="rec-score-row">
+          <p class="rec-score"><span class="num">78</span></p>
+          <span class="rec-score-den">/100</span>
+          <span class="rec-score-label">AI fluency</span>
+        </div>
+        <p class="rec-level">Practitioner <span>· 2 points to Advanced</span></p>
+        <div class="rec-pcts">
+          <div class="rec-pct"><b>76th</b><span>percentile · Finance</span></div>
+          <div class="rec-pct"><b>78th</b><span>percentile · Business</span></div>
+          <div class="rec-pct"><b>84th</b><span>percentile · company</span></div>
+        </div>
+        <p class="rec-note">From 5 completed assessments across AI essentials, Role-based simulation and Prompting · up 6 points since August</p>
+      </div>
+
+      <figure class="rec-figure">
+        <div class="ndial rec-dial" role="img" aria-label="AI fluency role wheel: 78 out of 100, Practitioner, 76th percentile in Finance. Outer ring is the percentile.">
+          <svg viewBox="0 0 360 360" aria-hidden="true">
+            <g class="nd-ticks">
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(0 180 180)"></line>
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(30 180 180)"></line>
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(60 180 180)"></line>
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(90 180 180)"></line>
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(120 180 180)"></line>
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(150 180 180)"></line>
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(180 180 180)"></line>
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(210 180 180)"></line>
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(240 180 180)"></line>
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(270 180 180)"></line>
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(300 180 180)"></line>
+              <line x1="180" y1="16" x2="180" y2="24" transform="rotate(330 180 180)"></line>
+            </g>
+            <circle class="nd-track" cx="180" cy="180" r="158" pathLength="100"></circle>
+            <circle class="nd-value" cx="180" cy="180" r="158" pathLength="100" stroke-dasharray="76 100" transform="rotate(-90 180 180)"></circle>
+            <g transform="rotate(-90 180 180)">
+              <circle class="nd-band is-done" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="38.6 61.4" stroke-dashoffset="-0.7"></circle>
+              <circle class="nd-band is-done" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="18.6 81.4" stroke-dashoffset="-40.7"></circle>
+              <circle class="nd-band is-current" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="18.6 81.4" stroke-dashoffset="-60.7"></circle>
+              <circle class="nd-band is-ahead" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="8.6 91.4" stroke-dashoffset="-80.7"></circle>
+              <circle class="nd-band is-ahead" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="8.6 91.4" stroke-dashoffset="-90.7"></circle>
+            </g>
+            <g class="nd-needle" transform="rotate(280.8 180 180)">
+              <line x1="180" y1="92" x2="180" y2="34"></line>
+              <rect x="177" y="28" width="6" height="6"></rect>
+            </g>
+          </svg>
+          <div class="nd-center">
+            <span class="nd-level"><i aria-hidden="true"></i>Practitioner</span>
+            <span class="nd-pct">76th percentile</span>
+          </div>
+        </div>
+        <ul class="rec-legend" aria-label="Role levels">
+          <li class="is-done"><i aria-hidden="true"></i>Novice</li>
+          <li class="is-done"><i aria-hidden="true"></i>Explorer</li>
+          <li class="is-current"><i aria-hidden="true"></i>Practitioner</li>
+          <li class="is-ahead"><i aria-hidden="true"></i>Advanced</li>
+          <li class="is-ahead"><i aria-hidden="true"></i>Expert</li>
+        </ul>
+        <figcaption class="rec-caption">Role band by AI-fluency score. The outer ring marks the 76th percentile in Finance.</figcaption>
+      </figure>
+    </section>
+
+    <section class="rec-body" aria-label="Due work, learning progress and score breakdown">
+      <div class="rec-col">
+        <h2 class="rec-head">Due next</h2>
+        <ul class="rec-due">
+          <li>
+            <span class="rec-date num">22 Dec</span>
+            <div><p class="rec-title">Verifying AI output</p><p class="rec-sub">Course · 30 min · Discernment gap</p></div>
+            <a class="rec-action" href="#">Start</a>
+          </li>
+          <li>
+            <span class="rec-date num">5 Jan</span>
+            <div><p class="rec-title">Writing precise instructions</p><p class="rec-sub">Course · 45 min · Description gap</p></div>
+            <a class="rec-action" href="#">Start</a>
+          </li>
+          <li>
+            <span class="rec-date num">9 Jan</span>
+            <div><p class="rec-title">Responsible AI &amp; Data Handling</p><p class="rec-sub">Assessment · 2 questions · 1 attempt</p></div>
+            <a class="rec-action" href="#">Start</a>
+          </li>
+        </ul>
+        <p class="rec-foot">Agentic Workflows opens 12 Jan 2027 · 2 questions</p>
+      </div>
+
+      <div class="rec-col">
+        <h2 class="rec-head">Learning progress</h2>
+        <dl class="rec-ledger">
+          <div><dt>Outstanding</dt><dd class="num">3</dd></div>
+          <div><dt>Assessments completed</dt><dd class="num">5</dd></div>
+          <div><dt>Courses completed</dt><dd class="num">2</dd></div>
+        </dl>
+        <div class="rec-modules">
+          <div class="rec-mod is-open">
+            <span class="rec-mod-name">Prompting Foundations</span><span class="rec-mod-val">7 of 10</span>
+            <span class="rec-mod-track"><span style="width:70%"></span></span>
+          </div>
+          <div class="rec-mod">
+            <span class="rec-mod-name">Structuring context for AI</span><span class="rec-mod-val">1 of 6</span>
+            <span class="rec-mod-track"><span style="width:17%"></span></span>
+          </div>
+          <div class="rec-mod">
+            <span class="rec-mod-name">Judgement and verification</span><span class="rec-mod-val">0 of 4</span>
+            <span class="rec-mod-track"><span style="width:0%"></span></span>
+          </div>
+        </div>
+        <p class="rec-foot">Next module: Specifying output format · 18 min</p>
+      </div>
+
+      <div class="rec-col">
+        <h2 class="rec-head">Score breakdown</h2>
+        <div class="rec-bars">
+          <div class="rec-bar">
+            <span class="rec-bar-name">AI essentials</span><span class="rec-bar-val num">84</span>
+            <span class="rec-bar-track"><span style="width:84%"></span></span>
+            <span class="rec-bar-meta">2 assessments · 4 above target · +3 vs Q3</span>
+          </div>
+          <div class="rec-bar is-weak">
+            <span class="rec-bar-name">Role-based simulation</span><span class="rec-bar-val num">71</span>
+            <span class="rec-bar-track"><span style="width:71%"></span></span>
+            <span class="rec-bar-meta">1 assessment · 9 below target · focus</span>
+          </div>
+          <div class="rec-bar">
+            <span class="rec-bar-name">Prompting</span><span class="rec-bar-val num">79</span>
+            <span class="rec-bar-track"><span style="width:79%"></span></span>
+            <span class="rec-bar-meta">2 assessments · 1 below target · +6 vs Q3</span>
+          </div>
+        </div>
+        <p class="rec-foot">Weighted overall 78 · target 80 · bars show completed assessments</p>
+      </div>
+    </section>
+
+    <section class="rec-coach" aria-label="What to keep, improve and do next">
+      <p class="rec-coach-lead">Keep the verification habit. Make the output format explicit — the single biggest lift available to you this quarter.</p>
+      <div class="rec-coach-cols">
+        <div class="rec-coach-col is-do">
+          <h3 class="rec-coach-title">What you do well</h3>
+          <ul>
+            <li><b>Verification.</b> You check AI output against its source before using it <span>· Diligence 88</span></li>
+            <li><b>Task framing.</b> You hand the agent one step at a time <span>· Delegation 82</span></li>
+          </ul>
+        </div>
+        <div class="rec-coach-col is-improve">
+          <h3 class="rec-coach-title">What to improve</h3>
+          <ul>
+            <li><b>Output format.</b> Name the format, units and audience so the agent stops guessing <span>· Description 61</span></li>
+            <li><b>Second answers.</b> Ask for the reasoning before accepting a plausible first response <span>· Discernment 74</span></li>
+          </ul>
+        </div>
+        <div class="rec-coach-col is-next">
+          <h3 class="rec-coach-title">Your next steps</h3>
+          <ol>
+            <li><span class="when">22 Dec</span><b>Take Verifying AI output</b> · 30 min</li>
+            <li><span class="when">5 Jan</span><b>Take Writing precise instructions</b> · 45 min</li>
+            <li><span class="when">9 Jan</span><b>Finish Responsible AI &amp; Data Handling</b> · 2 questions</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</div>
+
+<!-- ================================================ E · THE COMPASS (radial) -->
+<div class="eh-view is-cmp">
+<div class="eh-page cmp-page">
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/employee">
+        <svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="brand-logo"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-word">AI Skill Scanner</span>
+      </a>
+      <div class="header-utils">
+        <button type="button" class="avatar" aria-label="Account menu" aria-expanded="false"><span aria-hidden="true">AO</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="cmp-main">
+    <div class="cmp-mast">
+      <p class="cmp-mast-left">Q4 2026 assessment cycle<br>Updated 28 Nov 2026 · demo data</p>
+      <div class="cmp-mast-center">
+        <h1 class="cmp-name">Amara Okafor</h1>
+        <p class="cmp-meta">Finance, Business · PwC Hong Kong</p>
+      </div>
+      <div class="cmp-mast-right">
+        <a class="cmp-library" href="#">Learning library</a>
+        <a class="btn btn-primary cmp-cta" href="#">Continue learning</a>
+      </div>
+    </div>
+
+    <div class="cmp-body">
+      <div class="cmp-col">
+        <section class="cmp-mod" aria-label="Learning progress">
+          <div class="cmp-mod-head"><h2 class="cmp-mod-title">Learning progress</h2><span class="cmp-mod-note">Q4 2026</span></div>
+          <div class="cmp-stats">
+            <div><span class="cmp-stat-v num">3</span><span class="cmp-stat-l">Outstanding</span></div>
+            <div><span class="cmp-stat-v num">5</span><span class="cmp-stat-l">Assessments completed</span></div>
+            <div><span class="cmp-stat-v num">2</span><span class="cmp-stat-l">Courses completed</span></div>
+          </div>
+          <div class="cmp-courses">
+            <div class="cmp-course is-open">
+              <span class="cmp-course-name">Prompting Foundations</span><span class="cmp-course-val">7 of 10</span>
+              <span class="cmp-course-track"><span style="width:70%"></span></span>
+            </div>
+            <div class="cmp-course">
+              <span class="cmp-course-name">Structuring context for AI</span><span class="cmp-course-val">1 of 6</span>
+              <span class="cmp-course-track"><span style="width:17%"></span></span>
+            </div>
+            <div class="cmp-course">
+              <span class="cmp-course-name">Judgement and verification</span><span class="cmp-course-val">0 of 4</span>
+              <span class="cmp-course-track"><span style="width:0%"></span></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="cmp-mod" aria-label="Score breakdown">
+          <div class="cmp-mod-head"><h2 class="cmp-mod-title">Score breakdown</h2><span class="cmp-mod-note">Weighted 78</span></div>
+          <div class="cmp-bds">
+            <div class="cmp-bd">
+              <span class="cmp-bd-name">AI essentials</span><span class="cmp-bd-val num">84</span>
+              <span class="cmp-bd-track"><span style="width:84%"></span></span>
+            </div>
+            <div class="cmp-bd is-weak">
+              <span class="cmp-bd-name">Role-based simulation</span><span class="cmp-bd-val num">71</span>
+              <span class="cmp-bd-track"><span style="width:71%"></span></span>
+            </div>
+            <div class="cmp-bd">
+              <span class="cmp-bd-name">Prompting</span><span class="cmp-bd-val num">79</span>
+              <span class="cmp-bd-track"><span style="width:79%"></span></span>
+            </div>
+          </div>
+          <p class="cmp-foot">Target 80 · mean of completed assessments</p>
+        </section>
+      </div>
+
+      <div class="cmp-center">
+        <div class="ndial cmp-dial" role="img" aria-label="AI fluency compass: 78 out of 100, Practitioner, 76th percentile in Finance, 78th in Business, 84th company-wide. Role bands: Novice, Explorer, Practitioner, Advanced, Expert.">
+          <svg viewBox="0 0 360 360" aria-hidden="true">
+            <g class="nd-ticks">
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(0 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(15 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(30 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(45 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(60 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(75 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(90 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(105 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(120 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(135 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(150 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(165 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(180 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(195 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(210 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(225 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(240 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(255 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(270 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(285 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(300 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(315 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(330 180 180)"></line>
+              <line x1="180" y1="7" x2="180" y2="15" transform="rotate(345 180 180)"></line>
+            </g>
+            <circle class="nd-track" cx="180" cy="180" r="158" pathLength="100"></circle>
+            <circle class="nd-value" cx="180" cy="180" r="158" pathLength="100" stroke-dasharray="76 100" transform="rotate(-90 180 180)"></circle>
+            <g transform="rotate(-90 180 180)">
+              <circle class="nd-band is-done" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="38.6 61.4" stroke-dashoffset="-0.7"></circle>
+              <circle class="nd-band is-done" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="18.6 81.4" stroke-dashoffset="-40.7"></circle>
+              <circle class="nd-band is-current" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="18.6 81.4" stroke-dashoffset="-60.7"></circle>
+              <circle class="nd-band is-ahead" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="8.6 91.4" stroke-dashoffset="-80.7"></circle>
+              <circle class="nd-band is-ahead" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="8.6 91.4" stroke-dashoffset="-90.7"></circle>
+            </g>
+            <g class="nd-needle" transform="rotate(280.8 180 180)">
+              <line x1="180" y1="92" x2="180" y2="34"></line>
+              <rect x="177" y="28" width="6" height="6"></rect>
+            </g>
+          </svg>
+          <span class="cmp-role is-done is-right" style="left:97.55%;top:34.55%"><i aria-hidden="true"></i>Novice</span>
+          <span class="cmp-role is-done" style="left:50%;top:100%"><i aria-hidden="true"></i>Explorer</span>
+          <span class="cmp-role is-current is-left" style="left:2.45%;top:65.45%"><i aria-hidden="true"></i>Practitioner</span>
+          <span class="cmp-role is-ahead is-left" style="left:9.55%;top:20.61%"><i aria-hidden="true"></i>Advanced</span>
+          <span class="cmp-role is-ahead" style="left:34.55%;top:2.45%"><i aria-hidden="true"></i>Expert</span>
+          <div class="nd-center">
+            <span class="cmp-hub-score"><span class="num">78</span><span class="cmp-hub-den">/100</span></span>
+            <span class="nd-level"><i aria-hidden="true"></i>Practitioner</span>
+            <span class="cmp-hub-next">2 points to Advanced</span>
+            <span class="cmp-hub-pcts">Finance 76th · Business 78th · Company 84th</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cmp-col">
+        <section class="cmp-mod" aria-label="Outstanding work">
+          <div class="cmp-mod-head"><h2 class="cmp-mod-title">Outstanding work</h2><span class="cmp-mod-note">3 due · next 22 Dec</span></div>
+          <ul class="cmp-due">
+            <li>
+              <span class="cmp-date num">22 Dec</span>
+              <span class="cmp-due-title">Verifying AI output</span>
+              <a class="cmp-action" href="#">Start</a>
+              <span class="cmp-due-meta">Course · 30 min · Discernment gap</span>
+            </li>
+            <li>
+              <span class="cmp-date num">5 Jan</span>
+              <span class="cmp-due-title">Writing precise instructions</span>
+              <a class="cmp-action" href="#">Start</a>
+              <span class="cmp-due-meta">Course · 45 min · Description gap</span>
+            </li>
+            <li>
+              <span class="cmp-date num">9 Jan</span>
+              <span class="cmp-due-title">Responsible AI &amp; Data Handling</span>
+              <a class="cmp-action" href="#">Start</a>
+              <span class="cmp-due-meta">Assessment · 2 questions · 1 attempt</span>
+            </li>
+          </ul>
+          <p class="cmp-foot">Agentic Workflows opens 12 Jan 2027 · 2 questions</p>
+        </section>
+
+        <section class="cmp-mod" aria-label="What to keep, improve and do next">
+          <div class="cmp-mod-head"><h2 class="cmp-mod-title">Keep, improve, do next</h2><span class="cmp-mod-note">From 5 assessments</span></div>
+          <div class="cmp-coach">
+            <div class="cmp-coach-row is-do">
+              <h3 class="cmp-coach-title">What you do well</h3>
+              <ul>
+                <li><b>Verification.</b> You check AI output against its source <span>· Diligence 88</span></li>
+                <li><b>Task framing.</b> You hand the agent one step at a time <span>· Delegation 82</span></li>
+              </ul>
+            </div>
+            <div class="cmp-coach-row is-improve">
+              <h3 class="cmp-coach-title">What to improve</h3>
+              <ul>
+                <li><b>Output format.</b> Name format, units and audience <span>· Description 61</span></li>
+                <li><b>Second answers.</b> Ask for the reasoning first <span>· Discernment 74</span></li>
+              </ul>
+            </div>
+            <div class="cmp-coach-row is-next">
+              <h3 class="cmp-coach-title">Your next steps</h3>
+              <ol>
+                <li><span class="when">22 Dec</span><b>Take Verifying AI output</b> · 30 min</li>
+                <li><span class="when">5 Jan</span><b>Take Writing precise instructions</b> · 45 min</li>
+                <li><span class="when">9 Jan</span><b>Finish Responsible AI &amp; Data Handling</b> · 2 questions</li>
+              </ol>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</div>
+
+<!-- ============================================ F · THE COMMAND DECK (dark) -->
+<div class="eh-view is-dck">
+<div class="eh-page dck-page">
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/employee">
+        <svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="brand-logo"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-word">AI Skill Scanner</span>
+      </a>
+      <div class="header-utils">
+        <button type="button" class="avatar" aria-label="Account menu" aria-expanded="false"><span aria-hidden="true">AO</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="dck-main">
+    <div class="dck-bar">
+      <div class="dck-bar-left">
+        <h1 class="dck-name">Amara Okafor</h1>
+        <span class="dck-bar-meta">Finance, Business · PwC Hong Kong · Q4 2026</span>
+      </div>
+      <div class="dck-bar-right">
+        <a class="dck-link" href="#">Learning library</a>
+        <a class="btn btn-primary dck-cta" href="#">Continue learning</a>
+      </div>
+    </div>
+
+    <div class="dck-top">
+      <div class="dck-cell">
+        <div class="dck-cell-head"><span class="dck-label">AI fluency · Q4 2026</span><span class="dck-note">updated 28 Nov 2026</span></div>
+        <div class="dck-readout"><span class="dck-value num">78</span><span class="dck-den">/100</span></div>
+        <div class="dck-level-row"><span class="dck-level"><i aria-hidden="true"></i>Practitioner</span><span class="dck-nextlevel">2 points to Advanced</span></div>
+        <div class="dck-pcts">
+          <div class="dck-pct"><span>percentile · Finance</span><b>76th</b></div>
+          <div class="dck-pct"><span>percentile · Business</span><b>78th</b></div>
+          <div class="dck-pct"><span>percentile · company</span><b>84th</b></div>
+        </div>
+        <p class="dck-trend">Up 6 points since August · 5 completed assessments</p>
+      </div>
+
+      <div class="dck-cell dck-dialcell">
+        <div class="ndial dck-dial" role="img" aria-label="AI fluency dial: 78 out of 100, Practitioner, 76th percentile in Finance. Role bands: Novice, Explorer, Practitioner, Advanced, Expert.">
+          <svg viewBox="0 0 360 360" aria-hidden="true">
+            <g class="nd-ticks">
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(0 180 180)"></line>
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(30 180 180)"></line>
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(60 180 180)"></line>
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(90 180 180)"></line>
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(120 180 180)"></line>
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(150 180 180)"></line>
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(180 180 180)"></line>
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(210 180 180)"></line>
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(240 180 180)"></line>
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(270 180 180)"></line>
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(300 180 180)"></line>
+              <line x1="180" y1="12" x2="180" y2="20" transform="rotate(330 180 180)"></line>
+            </g>
+            <circle class="nd-track" cx="180" cy="180" r="158" pathLength="100"></circle>
+            <circle class="nd-value" cx="180" cy="180" r="158" pathLength="100" stroke-dasharray="76 100" transform="rotate(-90 180 180)"></circle>
+            <g transform="rotate(-90 180 180)">
+              <circle class="nd-band is-done" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="38.6 61.4" stroke-dashoffset="-0.7"></circle>
+              <circle class="nd-band is-done" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="18.6 81.4" stroke-dashoffset="-40.7"></circle>
+              <circle class="nd-band is-current" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="18.6 81.4" stroke-dashoffset="-60.7"></circle>
+              <circle class="nd-band is-ahead" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="8.6 91.4" stroke-dashoffset="-80.7"></circle>
+              <circle class="nd-band is-ahead" cx="180" cy="180" r="126" pathLength="100" stroke-dasharray="8.6 91.4" stroke-dashoffset="-90.7"></circle>
+            </g>
+            <g class="nd-needle" transform="rotate(280.8 180 180)">
+              <line x1="180" y1="92" x2="180" y2="34"></line>
+              <rect x="177" y="28" width="6" height="6"></rect>
+            </g>
+          </svg>
+          <div class="nd-center">
+            <span class="cmp-hub-score"><span class="num">78</span><span class="cmp-hub-den">/100</span></span>
+            <span class="nd-level"><i aria-hidden="true"></i>Practitioner</span>
+            <span class="nd-pct">76th percentile</span>
+          </div>
+        </div>
+        <ul class="dck-legend" aria-label="Role levels">
+          <li class="is-done"><i aria-hidden="true"></i>Novice</li>
+          <li class="is-done"><i aria-hidden="true"></i>Explorer</li>
+          <li class="is-current"><i aria-hidden="true"></i>Practitioner</li>
+          <li class="is-ahead"><i aria-hidden="true"></i>Advanced</li>
+          <li class="is-ahead"><i aria-hidden="true"></i>Expert</li>
+        </ul>
+      </div>
+
+      <div class="dck-cell">
+        <div class="dck-cell-head"><span class="dck-label">Learning progress</span><span class="dck-note">Q4 2026 cycle</span></div>
+        <div class="dck-stats">
+          <div class="dck-stat"><b class="num">3</b><span>Outstanding</span><small>2 courses · 1 assessment</small></div>
+          <div class="dck-stat"><b class="num">5</b><span>Assessments completed</span><small>of 6 assigned</small></div>
+          <div class="dck-stat"><b class="num">2</b><span>Courses completed</span><small>of 4 enrolled</small></div>
+        </div>
+        <div class="dck-courses">
+          <div class="dck-course is-open">
+            <span class="dck-course-name">Prompting Foundations</span><span class="dck-course-val">7 of 10</span>
+            <span class="dck-course-track"><span style="width:70%"></span></span>
+          </div>
+          <div class="dck-course">
+            <span class="dck-course-name">Structuring context for AI</span><span class="dck-course-val">1 of 6</span>
+            <span class="dck-course-track"><span style="width:17%"></span></span>
+          </div>
+          <div class="dck-course">
+            <span class="dck-course-name">Judgement and verification</span><span class="dck-course-val">0 of 4</span>
+            <span class="dck-course-track"><span style="width:0%"></span></span>
+          </div>
+        </div>
+        <p class="dck-cell-foot">Next module: Specifying output format · 18 min · Agentic Workflows opens 12 Jan 2027</p>
+      </div>
+    </div>
+
+    <div class="dck-mid">
+      <div class="dck-cell">
+        <div class="dck-cell-head"><span class="dck-label">Score breakdown</span><span class="dck-note">weighted 78</span></div>
+        <div class="dck-bd-wrap">
+          <div class="dck-bd-bars">
+            <div class="dck-bd-col" style="--v:84"><span class="dck-bd-val num">84</span><span class="dck-bd-bar"></span></div>
+            <div class="dck-bd-col is-weak" style="--v:71"><span class="dck-bd-val num">71</span><span class="dck-bd-bar"></span></div>
+            <div class="dck-bd-col" style="--v:79"><span class="dck-bd-val num">79</span><span class="dck-bd-bar"></span></div>
+            <div class="dck-bd-target"><span>target 80</span></div>
+          </div>
+          <div class="dck-bd-labels"><span>AI essentials</span><span>Role-based simulation</span><span>Prompting</span></div>
+        </div>
+      </div>
+
+      <div class="dck-cell">
+        <div class="dck-cell-head"><span class="dck-label">Keep, improve, do next</span><span class="dck-note">from 5 completed assessments</span></div>
+        <div class="dck-coach">
+          <div class="dck-coach-col is-do">
+            <h3 class="dck-coach-title">What you do well</h3>
+            <ul>
+              <li><b>Verification.</b> You check AI output against its source <span>· Diligence 88</span></li>
+              <li><b>Task framing.</b> You hand the agent one step at a time <span>· Delegation 82</span></li>
+            </ul>
+          </div>
+          <div class="dck-coach-col is-improve">
+            <h3 class="dck-coach-title">What to improve</h3>
+            <ul>
+              <li><b>Output format.</b> Name format, units and audience <span>· Description 61</span></li>
+              <li><b>Second answers.</b> Ask for the reasoning first <span>· Discernment 74</span></li>
+            </ul>
+          </div>
+          <div class="dck-coach-col is-next">
+            <h3 class="dck-coach-title">Your next steps</h3>
+            <ol>
+              <li><span class="when">22 Dec</span><b>Take Verifying AI output</b> · 30 min</li>
+              <li><span class="when">5 Jan</span><b>Take Writing precise instructions</b> · 45 min</li>
+              <li><span class="when">9 Jan</span><b>Finish Responsible AI &amp; Data Handling</b> · 2 questions</li>
+            </ol>
+          </div>
+        </div>
+        <p class="dck-coach-dims"><span>Diligence <b>88</b></span><span>Delegation <b>82</b></span><span>Discernment <b>74</b></span><span class="is-low">Description <b>61</b></span></p>
+      </div>
+    </div>
+
+    <div class="dck-runway">
+      <div class="dck-runway-head"><h2>Due next</h2><span>Next 30 days · today 11 Dec 2026</span></div>
+      <div class="dck-track">
+        <div class="dck-station">
+          <span class="dck-station-date">22 Dec <small>11 days</small></span>
+          <span class="dck-station-title">Verifying AI output</span>
+          <a class="dck-station-action" href="#">Start · Course, 30 min</a>
+        </div>
+        <div class="dck-station">
+          <span class="dck-station-date">5 Jan <small>25 days</small></span>
+          <span class="dck-station-title">Writing precise instructions</span>
+          <a class="dck-station-action" href="#">Start · Course, 45 min</a>
+        </div>
+        <div class="dck-station">
+          <span class="dck-station-date">9 Jan <small>29 days</small></span>
+          <span class="dck-station-title">Responsible AI &amp; Data Handling</span>
+          <a class="dck-station-action" href="#">Start · Assessment, 2 questions</a>
+        </div>
+        <div class="dck-station">
+          <span class="dck-station-date">12 Jan <small>opens</small></span>
+          <span class="dck-station-title">Agentic Workflows</span>
+          <a class="dck-station-action" href="#">Opens · Assessment, 2 questions</a>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
 </div>
 
 <script src="../../../kit/kit.js"></script>

@@ -1,0 +1,34 @@
+{
+  "id": "T-20261214-002",
+  "title": "Examinee report \u2014 the result an employee sees when an Assessment finishes",
+  "status": "consideration",
+  "target": "uiux",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "admin-session-report-mcq",
+    "admin-session-report-single",
+    "admin-session-report-conversation"
+  ],
+  "brief": "Design the report an Examinee sees when they finish an Assessment. Today the employee lands on the same Session report an admin reads: app chrome, page head, the Overview / Transcript / Scoring tabs and the full evidence tables \u2014 a compliance record, not a result the employee can act on. Design the employee-facing result surface for the three Question types (Multiple choice, Single prompt, Conversation) under a published Assessment, covering: the score and what it means (scale, level or band, comparison to own history or Function only where honest); the dimension breakdown the Question measures; the specific evidence behind the score (rubric field outcomes, transcript moments, material use); clearly worded strengths and gaps; the Attempt context (attempt N of M, aggregation rule, the other attempts); one clear next step (retry, next Question, or learning); and the way back to the employee home. Handle the finish states: scored, scoring, failed, and one attempt within a multi-attempt Assessment. Propose 2\u20133 coherent directions over the same data (for example A \u00b7 Result-first, B \u00b7 Evidence-led, C \u00b7 Coaching-first) for the issuer to choose. Keep product copy truthful \u2014 never invent a score; UIUX only, and any analytics / percentile / coaching data model needed goes to a one-page docs/specs draft linked from notes. Source truth: docs/review/src/pages/admin-session-report-*.html and src/components/report/*. Out of scope: changing scoring, storage, or the admin report.",
+  "summary": "Per-Assessment examinee report: overall weighted result, dimension breakdown by Assessment make-up (MCQ only shows the answer-key score; any mix with a Single prompt or Conversation Question shows Multiple choice / Deliverable / Prompting / Token Efficiency), peer averages, percentile line, learner label (Novice\u2013Expert), general AI-fluency strengths/gaps and recommended courses. Actions are Back to home / Return to Assessments only; no question-level detail, no integrity footer. States: completed, one Question still scoring, not finished, and one unscorable Question counted as 0.",
+  "createdAt": "2026-12-14T03:06:09.724Z",
+  "updatedAt": "2026-12-14T06:55:00.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "employee-assessment-result": "proposal/assessment-result.html",
+      "admin-session-report-mcq": "proposal/report.html?type=mcq",
+      "admin-session-report-single": "proposal/report.html?type=single",
+      "admin-session-report-conversation": "proposal/report.html?type=conversation"
+    },
+    "nodes": {
+      "employee-assessment-result": {
+        "label": "Assessment result \u00b7 Examinee",
+        "group": "Employee \u00b7 Results"
+      }
+    },
+    "groups": null
+  },
+  "notes": ""
+}

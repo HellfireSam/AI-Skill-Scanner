@@ -1,0 +1,106 @@
+/* ============================================================================
+   T-20261214-001 — proposal-local reorder affordance and motion.
+   Shared by proposal/config-workbench.html and proposal/assessment-builder.html.
+
+   The grip is the only drag origin. Motion variants switch on
+   body[data-motion="A"|"B"|"C"]:
+     A · Lift + FLIP placeholder
+     B · Ghost follows pointer + FLIP  (chosen 2026-12-14)
+     C · Minimal FLIP only
+   prefers-reduced-motion removes every transition and leaves the drag usable.
+   ========================================================================== */
+
+/* ------------------------------------------------------------- the grip --- */
+.reorder-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 26px;
+  margin-top: 1px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--faint);
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: color 120ms var(--ease), background-color 120ms var(--ease),
+    border-color 120ms var(--ease);
+}
+.reorder-grip:hover {
+  color: var(--ink);
+  background: var(--grey-50);
+  border-color: var(--line-strong);
+}
+.reorder-grip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  color: var(--ink);
+  background: var(--white);
+  border-color: var(--ink);
+}
+.reorder-grip[aria-keyshortcuts]::after { content: none; }
+body.is-reordering,
+body.is-reordering * { cursor: grabbing; user-select: none; }
+body.is-reordering .reorder-grip { color: var(--ink); background: var(--grey-50); }
+
+/* a row/card that can be dragged */
+[data-reorder-item] { position: relative; }
+[data-reorder-item]:focus { outline: none; }
+
+/* ------------------------------------------------------------ the states -- */
+/* the item left behind while dragging: dashed landing slot in A, dimmed in B/C */
+body[data-motion="A"] .reorder-lifted {
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -3px;
+  background: var(--grey-50);
+}
+body[data-motion="A"] .reorder-lifted > * { opacity: 0.22; }
+body[data-motion="B"] .reorder-lifted,
+body[data-motion="C"] .reorder-lifted { opacity: 0.32; }
+
+/* a dashed drop slot drawn inside the lifted placeholder */
+body[data-motion="A"] .reorder-lifted::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px dashed var(--line-strong);
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------- the ghost -- */
+.reorder-ghost {
+  position: fixed;
+  z-index: 130;
+  margin: 0;
+  pointer-events: none;
+  background: var(--white);
+  border: 1px solid var(--line-strong);
+  box-sizing: border-box;
+  will-change: transform, top;
+}
+body[data-motion="A"] .reorder-ghost {
+  border-left: 3px solid var(--ink);
+  box-shadow: 0 14px 30px rgba(16, 18, 20, 0.18);
+}
+body[data-motion="B"] .reorder-ghost {
+  opacity: 0.92;
+  border-left: 3px solid var(--orange);
+  box-shadow: 0 8px 20px rgba(16, 18, 20, 0.1);
+}
+body[data-motion="C"] .reorder-ghost { display: none; }
+
+/* keyboard reorder gets the same lift cue without a pointer ghost */
+.reorder-key-lift { background: var(--grey-50); }
+
+/* --------------------------------------------------- reduced motion ------ */
+@media (prefers-reduced-motion: reduce) {
+  .reorder-grip { transition: none; }
+}

@@ -131,3 +131,53 @@ and the right column.
    behavioural answer (no Attempt, report reads no score), not a visual one.
 7. **Viewer-closed affordance.** Is the rail the enough way back, or should the shipped Conversation
    note ("Materials viewer closed · Open …") appear in the answer column?
+
+## Implementation (2026-12-14)
+
+The issuer approved the design and asked for it to be implemented directly and the previous single-turn
+design retired. The `src/` change now sits in the working tree, uncommitted:
+
+- `src/components/examinee/ExamineeRunner.tsx` — render replaced by the focus-mode Conversation
+  workspace (header → Assessment context banner → `.chat-shell` rail · viewer · answer column);
+  the state machine, Session start/resume, Turn POSTs, finish and judge poll are unchanged.
+- `src/components/examinee/SingleTurnAnswerPanel.tsx` (new) — the answer column: pane head (+ the one
+  constraint meta), scrolling body, optional footer.
+- `src/components/examinee/ChatSessionHeader.tsx` — additive `variant?: "conversation" | "single-turn"`
+  and `subline?`; conversation output unchanged. The single-turn variant drops the Session-token ring,
+  Session details and Exit, and keeps the ≤1100px Brief/Materials sheet toggles.
+- `src/lib/chat-view-model.ts` — `singleTurnSubline()` ("Multiple choice · single-select" / "·
+  select all that apply" / "Single prompt"), pinned in `scripts/test-chat-view-model.ts`.
+- `src/app/employee/questions/[key]/page.tsx` and the focus-route admin Examinee preview page —
+  single-turn take/preview render the runner full-screen; the Assessment context and Attempt/limit
+  facts ride above the columns in the banner. The Conversation branches and the not-ready/Unavailable
+  gates are untouched.
+- The retired two-pane layout's `MaterialList` component is deleted — the old layout was its only
+  caller.
+
+How the open questions above were settled in the implementation: MCQ keeps the "Single-select" meta
+(1); Single prompt carries no guidance sentence (2); options top-align (3); the reason copy is
+"Select an option to submit" / "Write a prompt to submit" (4); the admin Preview is the same focus
+surface with a Preview banner (5); the 0:00 behaviour is untouched — only the hint copy is gone (6);
+there is no viewer-closed note, and the shipped Conversation note was removed in the same session (7).
+
+## Promotion (2026-12-14, on the issuer's behalf)
+
+The issuer approved the design and asked for the standard promotion process to be run for them. Done:
+
+- **Confirmed** on the board (`confirmedAt` 2026-12-14T04:57:49Z) and then **implemented**
+  (`implementedAt` 2026-12-14T05:27:00Z).
+- The `src/` change merged to `main` from the product branch `ui/single-turn-session` as
+  `e5c4a03` (single-turn sessions on the Conversation focus shell) plus `5ae9a41` (retire the
+  "Materials viewer closed" note in the Conversation chat).
+- Source tree refreshed with `npm run review:capture-src` for `employee-session-mcq`,
+  `employee-session-single`, `admin-demo-mcq` and `admin-demo-single`; `captured.css` was re-derived
+  from the shipped stylesheet at HEAD. Committed as `e9cfe6f`; `manifest.json` records `5ae9a41`.
+- `main` was pushed to `origin` (`739e0a6..e9cfe6f`), so the implementation is in production source.
+- Gates: `npx tsc --noEmit`, `npm run lint` (incl. the docs/status/ticket/index checks), `npm run test`
+  (25/25 fast suites), `npm run build`, `npm run review:test-src` all pass.
+
+The local board indexes (`tickets/index.json`, `rework/manifest.json`) carry this ticket's implemented
+state and are regenerated; they stay uncommitted while the in-progress T-20261211-001/002 dashboard
+edits are still being written by their owner, because those generated files are built from every
+ticket directory and would freeze their half-finished state.
+

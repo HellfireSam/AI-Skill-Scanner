@@ -26,7 +26,7 @@
     {
       "id": "T-R1-271",
       "title": "Single-turn session views — MCQ and Single prompt",
-      "status": "consideration",
+      "status": "implemented",
       "target": "both",
       "issuedBy": "Review round 1",
       "nodes": [
@@ -36,9 +36,9 @@
       "summary": "Single-turn Session moved onto the Conversation three-column shell; the chat column becomes the answer surface (MCQ options / prompt editor) and the counter and auto-submit lines are gone.",
       "brief": "Keep the single-turn session views aligned with the conversation session shell; the earlier round-1 focus split is retained for reference and needs rework.",
       "createdAt": "2026-12-10T09:30:05.000Z",
-      "updatedAt": "2026-12-12T09:30:00.000Z",
-      "confirmedAt": null,
-      "implementedAt": null,
+      "updatedAt": "2026-12-14T05:27:00.119Z",
+      "confirmedAt": "2026-12-14T04:57:49.007Z",
+      "implementedAt": "2026-12-14T05:27:00.122Z",
       "proposalScreens": {
         "session-mcq": "proposal/session.html?type=mcq",
         "session-single": "proposal/session.html?type=single"
@@ -74,20 +74,20 @@
     {
       "id": "T-20261211-001",
       "title": "Employee home — AI-fluency portal, assessment workspace and learning plan",
-      "status": "consideration",
+      "status": "implemented",
       "target": "uiux",
       "issuedBy": "HellfireSam",
       "nodes": [
         "employee-home"
       ],
-      "summary": "Employee home as an AI-fluency portal: score and position in the company/Function distribution, outstanding assignments and Attempt history, learning progress, strengths and gaps, and a dated next-steps plan. Three switchable directions — A The Brief (recommended), B The Profile, C The Plan — over the same data and modules.",
+      "summary": "Employee home as the issuer's agreed reference dashboard: the shipped brand header (PwC lockup + AI Skill Scanner) with Dashboard / Assessments / Course Library / Insights over a faceted orange hero; page head with the next-deadline strip and Learning library / Continue learning actions; then a single-screen grid in the reference's editorial type — Your AI fluency (score dial plus percentile ring, level and movement, five-level standing ladder, Department/Function/Company percentile columns), Learning progress (counters, learning journey, next-module hint), Score breakdown (you vs peers plus a grouped bar chart against peer averages and the 80 target), Outstanding work (dated rows with Start / Not open), and Key takeaways and next steps spanning the bottom. Type scale raised at the issuer's request; the “Your key dimensions” card was removed. Hero options (six transparent PNGs + SVG sources + tools research) are in proposal/hero-options/ and preview in place with ?hero=1…6. Built strictly from the issuer's reference in proposal/employee-home-reference.html; the A–F exploration remains switchable in proposal/employee-home.html. No page scroll at 1440×900, 1280×800, 1366×768 or the ticket viewer's 1390×720 frame.",
       "brief": "Replace the placeholder Employee home (a Ready-Questions list with an empty attempt table) with the employee's AI-fluency portal. The home must: (1) act as an assessment portal — outstanding assigned assessments with status, due date, attempts left and start/resume, plus past Attempt history with Session-report links; (2) open with an executive summary of the employee's own AI fluency derived from stored records — their score, where they sit in the company and Function score distribution, and progress against a learning path; (3) state demonstrated strengths and main gaps from dimension/field evidence; (4) recommend concrete next steps (courses, practice, the next assessment). The AI Skill Scanner is not limited to the current AI-prompting assessments: the design must accommodate other assessment types and a learning library. Propose three directions — A The Brief (recommended), B The Profile, C The Plan — over the same data model, for the issuer to choose. UIUX proposal only: assignments, courses and recommendation rules are dummy data; their schema/rules need a separate spec.",
       "createdAt": "2026-12-11T03:51:07.269Z",
-      "updatedAt": "2026-12-11T04:33:11.000Z",
-      "confirmedAt": null,
-      "implementedAt": null,
+      "updatedAt": "2026-12-14T08:18:53.527Z",
+      "confirmedAt": "2026-12-14T06:19:05.958Z",
+      "implementedAt": "2026-12-14T08:18:53.527Z",
       "proposalScreens": {
-        "employee-home": "proposal/employee-home.html?direction=A"
+        "employee-home": "proposal/employee-home-reference.html"
       },
       "url": "ticket.html?id=T-20261211-001",
       "directory": "tickets/T-20261211-001"
@@ -95,23 +95,76 @@
     {
       "id": "T-20261211-002",
       "title": "Admin dashboard — company AI-literacy overview for L&D",
-      "status": "consideration",
+      "status": "implemented",
       "target": "uiux",
       "issuedBy": "HellfireSam",
       "nodes": [
         "admin-dashboard"
       ],
-      "summary": "Admin dashboard as a full-width, single-screen Organisation overview: four cards in one aligned 2×2 grid — two ring-stat capability tiles over a score distribution bar chart with pattern-coded company/Business/IT benchmarks, a row of large area-progress rings, a function/team heat map, and an Employees list whose names open assigned-work progress. Static demo data; no page scroll at desktop sizes.",
+      "summary": "Admin dashboard as the issuer's agreed reference screen: one full-width, single-screen Organisation overview whose layouts and elements follow the supplied reference image. Four cards share one aligned 2x2 grid — two ring-stat tiles over an individual-score plot (one dot per assessed employee on 0-100 inside the Novice-to-Expert level bands, pattern-coded company/Business/IT benchmark lines, level pills and a 0/20/40/60/80/100 axis), three 270-degree target gauges with the 60% tick, a function/team heat map with a five-step orange scale, and the Employees list whose level badges open assigned-work progress. Static demo data (the ticket's 66-employee organisation); chart, gauges and heat map are static HTML/SVG/CSS; no page scroll at desktop sizes.",
       "brief": "Replace the placeholder admin Dashboard (one per-Function averages table) with the HR/L&D overview of the Organization's AI literacy. The dashboard must let an L&D lead answer, on one page: how literate is the company and is it improving; who is participating and who is not; how scores are distributed and where the gaps are by Function and skill dimension; how each assessment programme is progressing across multiple assessment types; whether learning (courses) is being taken up and whether it moves the score; which cohorts need intervention now; and what the recommended next actions are. Use stored Attempt/Session data where it exists and clearly-dummy data for courses, assignments and future assessment types. Propose three directions — A The Ledger (recommended), B The Radar, C The Programme — over the same data model, for the issuer to choose. UIUX proposal only: analytics queries and course/recommendation schema need a separate spec.",
       "createdAt": "2026-12-11T03:51:07.450Z",
-      "updatedAt": "2026-12-11T08:08:18.000Z",
-      "confirmedAt": null,
-      "implementedAt": null,
+      "updatedAt": "2026-12-14T08:18:53.527Z",
+      "confirmedAt": "2026-12-14T06:19:05.958Z",
+      "implementedAt": "2026-12-14T08:18:53.527Z",
       "proposalScreens": {
         "admin-dashboard": "proposal/admin-dashboard.html"
       },
       "url": "ticket.html?id=T-20261211-002",
       "directory": "tickets/T-20261211-002"
+    },
+    {
+      "id": "T-20261214-001",
+      "title": "Question configuration — page cleanup and the app-wide drag-to-reorder interaction",
+      "status": "consideration",
+      "target": "uiux",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "admin-config-mcq",
+        "admin-config-single",
+        "admin-config-conversation",
+        "assessment-builder"
+      ],
+      "summary": "Question configuration cleanup on the shipped three-column workbench (Questions are Function-free: the config breadcrumb carries only the Question log parent and Assessment-builder Question rows print no Function): Index head/footer removed, Configuration plate removed with Archive / delete directly below Open examinee view (A chosen) or in the Validation rail (B), the Conversation lede reworded and the Scoring weights line removed, revised page ledes for all three views, the shipped Token Efficiency group restored, no full-caps labels, and the shipped default-value helper lines (guardrail thresholds and Temperature) moved into FieldInfo tooltips, rubric metadata on hairline separators with normal-weight values, and Single prompt's captured multi Test-Case reference section replaced by one Reference prompt that Validation inserts and the judge scores. Reorder is one shared grip-only FLIP interaction (motion B chosen) on five surfaces — config Materials, rubric fields, Reference conversation turns (delete icon in each row's top-right corner), MCQ Answer options (auto-reletter on drop) and Assessment-builder Questions — with a keyboard fallback and reduced-motion degradation. MCQ carries the examinee-only Materials plate (src #265, newer than the capture), its Answer options head overlap is fixed and the multi-select explainer line is removed. The Assessment-builder screen supersedes the T-R1-242 capture for that node once confirmed.",
+      "brief": "Rework the three Question configuration views (Multiple choice, Single prompt, Conversation) and the app-wide drag-to-reorder interaction. Copy and actions: (1) remove the Conversation lede sentence 'Author the problem statement, the materials, the agent and the optional system prompt here.'; (2) remove the left Index header 'On this page' and its 'N of M' counter; (3) remove 'Deliverable / Prompting weights and the Attempt policy are set on the Assessment.' from the Scoring view; (4) remove the Configuration plate ('Configuration' plus 'Export this Question's saved configuration file from the page-head download icon. Importing a configuration file now starts a new Question on the New question page. Archive or delete this Question here.') and move Archive / delete to the page-head actions beside Export / Reports / Open examinee view, or into the right-hand Validation rail — show both placements as switchable variants for the issuer to choose; (5) remove the Index footer 'One section at a time. Save & validate lives in Validation.' Reordering: (6) remove the up/down arrow buttons from every row that can be dragged (Materials items, rubric fields, Reference conversation turns, Assessment-builder Questions); (7) make a drag start only from a visible grab handle, never from a click anywhere in the row or card; (8) animate the reorder so the other rows move to their new places (FLIP), with a lifted drag ghost and/or placeholder slot — a smooth, professional 1440 desktop interaction. Apply the same interaction to every drag-to-reorder surface in the app; the Conversation session material tab strip already implements pointer drag with FLIP and is the reference pattern, and the Reference conversation (arrows only today) gains the same drag interaction. Keep: the three-column workbench, the Index as the left navigator, the Validation rail, export/download, archive/delete behaviour and its confirmation, the authored Materials / rubric / agent / reference content, and every existing save and validation semantic. Out of scope: backend changes; the review kit and the source tree are read-only.",
+      "createdAt": "2026-12-14T03:06:08.744Z",
+      "updatedAt": "2026-12-14T06:48:27.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "admin-config-mcq": "proposal/config-workbench.html?config=mcq",
+        "admin-config-single": "proposal/config-workbench.html?config=single",
+        "admin-config-conversation": "proposal/config-workbench.html?config=conversation",
+        "assessment-builder": "proposal/assessment-builder.html"
+      },
+      "url": "ticket.html?id=T-20261214-001",
+      "directory": "tickets/T-20261214-001"
+    },
+    {
+      "id": "T-20261214-002",
+      "title": "Examinee report — the result an employee sees when an Assessment finishes",
+      "status": "consideration",
+      "target": "uiux",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "admin-session-report-mcq",
+        "admin-session-report-single",
+        "admin-session-report-conversation"
+      ],
+      "summary": "Per-Assessment examinee report: overall weighted result, dimension breakdown by Assessment make-up (MCQ only shows the answer-key score; any mix with a Single prompt or Conversation Question shows Multiple choice / Deliverable / Prompting / Token Efficiency), peer averages, percentile line, learner label (Novice–Expert), general AI-fluency strengths/gaps and recommended courses. Actions are Back to home / Return to Assessments only; no question-level detail, no integrity footer. States: completed, one Question still scoring, not finished, and one unscorable Question counted as 0.",
+      "brief": "Design the report an Examinee sees when they finish an Assessment. Today the employee lands on the same Session report an admin reads: app chrome, page head, the Overview / Transcript / Scoring tabs and the full evidence tables — a compliance record, not a result the employee can act on. Design the employee-facing result surface for the three Question types (Multiple choice, Single prompt, Conversation) under a published Assessment, covering: the score and what it means (scale, level or band, comparison to own history or Function only where honest); the dimension breakdown the Question measures; the specific evidence behind the score (rubric field outcomes, transcript moments, material use); clearly worded strengths and gaps; the Attempt context (attempt N of M, aggregation rule, the other attempts); one clear next step (retry, next Question, or learning); and the way back to the employee home. Handle the finish states: scored, scoring, failed, and one attempt within a multi-attempt Assessment. Propose 2–3 coherent directions over the same data (for example A · Result-first, B · Evidence-led, C · Coaching-first) for the issuer to choose. Keep product copy truthful — never invent a score; UIUX only, and any analytics / percentile / coaching data model needed goes to a one-page docs/specs draft linked from notes. Source truth: docs/review/src/pages/admin-session-report-*.html and src/components/report/*. Out of scope: changing scoring, storage, or the admin report.",
+      "createdAt": "2026-12-14T03:06:09.724Z",
+      "updatedAt": "2026-12-14T06:55:00.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "employee-assessment-result": "proposal/assessment-result.html",
+        "admin-session-report-mcq": "proposal/report.html?type=mcq",
+        "admin-session-report-single": "proposal/report.html?type=single",
+        "admin-session-report-conversation": "proposal/report.html?type=conversation"
+      },
+      "url": "ticket.html?id=T-20261214-002",
+      "directory": "tickets/T-20261214-002"
     }
   ]
 }

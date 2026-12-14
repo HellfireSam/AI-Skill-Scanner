@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 210" preserveAspectRatio="xMaxYMin meet">
+    <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD095"/><stop offset="1" stop-color="#FF7A2E"/></linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFBE6B"/><stop offset="1" stop-color="#FF9850"/></linearGradient>
+    <linearGradient id="g3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF9850"/><stop offset="1" stop-color="#FF7A2E"/></linearGradient>
+    <linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E85A18"/><stop offset="1" stop-color="#D94310"/></linearGradient>
+    <linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A2E"/><stop offset="1" stop-color="#E85A18"/></linearGradient>
+    <linearGradient id="g6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE6CE"/><stop offset="1" stop-color="#FFD095"/></linearGradient>
+    <linearGradient id="g7" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#FFE6CE"/></linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".12" stop-color="#fff" stop-opacity=".35"/>
+      <stop offset=".30" stop-color="#fff" stop-opacity=".8"/><stop offset="0.46" stop-color="#fff" stop-opacity="1"/>
+    </linearGradient>
+    <mask id="leftFade"><rect width="900" height="210" fill="url(#fade)"/></mask>
+    <linearGradient id="headWash" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFE6CE" stop-opacity="0"/><stop offset=".35" stop-color="#FFD095" stop-opacity=".55"/><stop offset="1" stop-color="#FF7A2E" stop-opacity=".8"/>
+    </linearGradient>
+  </defs>
+    <g mask="url(#leftFade)"><rect x="380" y="0" width="520" height="68" fill="url(#headWash)" opacity=".5"/><rect x="290" y="64" width="650" height="76" fill="url(#g5)" fill-opacity=".92"/><polygon points="213.75377997119358,140 323.7537799711936,140 345.7537799711936,98 235.75377997119358,98" fill="url(#g2)" fill-opacity=".85"/><polygon points="300.0,141.0 427.0,141.0 460.7,65.8 333.7,65.8" fill="url(#g2)" fill-opacity="0.96"/><polygon points="412.5,139.0 688.6,139.0 723.6,65.0 447.5,65.0" fill="url(#g4)" fill-opacity="0.90"/><polygon points="658.7,140.6 948.2,140.6 979.7,63.0 690.2,63.0" fill="url(#g2)" fill-opacity="0.97"/><polygon points="913.9,138.7 1166.5,138.7 1188.8,64.6 936.3,64.6" fill="url(#g5)" fill-opacity="0.99"/><rect x="70" y="130" width="870" height="72" fill="url(#g6)" fill-opacity=".92"/><polygon points="-51.205501884287514,202 78.79449811571249,202 56.794498115712486,156 -73.20550188428751,156" fill="url(#g3)" fill-opacity=".85"/><polygon points="80.0,203.1 235.6,203.1 208.8,128.7 53.2,128.7" fill="url(#g6)" fill-opacity="0.91"/><polygon points="214.9,203.7 449.0,203.7 430.1,131.1 196.0,131.1" fill="url(#g2)" fill-opacity="0.93"/><polygon points="417.8,201.1 560.3,201.1 531.7,131.7 389.2,131.7" fill="url(#g3)" fill-opacity="0.98"/><polygon points="531.2,201.6 786.7,201.6 755.3,129.1 499.9,129.1" fill="url(#g5)" fill-opacity="0.97"/><polygon points="763.9,203.3 1051.3,203.3 1030.7,129.6 743.3,129.6" fill="url(#g5)" fill-opacity="0.94"/><polygon points="560,198 700,198 762,58 646,58" fill="url(#g7)" fill-opacity=".16"/><polygon points="420,198 494,198 556,82 486,82" fill="url(#g7)" fill-opacity=".12"/><rect x="380" y="68" width="520" height="1.4" fill="#ffffff" opacity=".5"/></g>
+  </svg>

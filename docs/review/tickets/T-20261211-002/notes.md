@@ -13,6 +13,12 @@ centre panel changed from a scatter plot to a **score distribution bar chart**. 
 show the whole overview without the page scrolling. The earlier A/B/C directions are retired for this
 ticket; the template is now the agreed reading.
 
+**Round 7 update (2026-12-14).** The issuer supplied the reference image again and asked for the
+layouts and elements to be followed **strictly** — the graph was different (a histogram instead of the
+reference's individual-score plot) and the details were off. This pass rebuilds the screen on the
+reference's own terms: individual-score plot, 270° target gauges, ring-stat tiles, five-step heat
+legend and the reference's page/card proportions. See “Round 7 — reference-parity pass” below.
+
 ## Why the current page is replaced (evidence)
 
 - Captured source: `docs/review/src/pages/admin-dashboard.html` — one Function table (avg, attempts,
@@ -213,6 +219,109 @@ straight across both columns. To make the taller shared rows read intentionally:
 Verified: the seam delta is 0 at 1440×900, 1440×1080, 1280×800, 1366×768 and the 720px viewer frame;
 no card clips; the chart header stays on one line at 1280; interactions are unchanged.
 
+## Round 7 — reference-parity pass (2026-12-14)
+
+Issuer direction: *“you should strictly follow the reference image for the layouts and the elements.
+Currently, the graph is different, and the details are slightly off compared to the reference.”*
+The direction is settled; this round is a fidelity pass over the same content and demo data. The
+screen is rebuilt on the reference's own composition rather than “reference-like”:
+
+- **Page frame.** One white ground (no grey page fill); header 56px with the reference's primary nav
+  (Dashboard · Assessments · Question log · Employees) and the round “HL” account avatar; the page
+  title is the reference's **serif display type** with the page subtitle removed; the filter row
+  (Function segmented All/Business/IT · All teams · Export) uses the reference's compact 33px controls
+  and right alignment. Cards start at the same y as the reference with its 31px page gutter, 14px grid
+  gap and 900:463 column ratio; the four cards share one 2×2 grid (420:290 rows) so the middle seam is
+  one line.
+- **Capability overview.** Two bordered ring-stat tiles (value · label/meta · ring on the right) over
+  the **individual-score plot**, which replaces the histogram: one dot per assessed employee on a
+  0–100 scale inside the Novice→Expert level bands, the three pattern-coded benchmark lines (solid
+  company 66.8, dashed Business 72.4, dotted IT 55.8), level pills centred over their bands and the
+  reference's 0/20/40/60/80/100 axis. The chart is still static HTML/CSS (no JS) and keeps its
+  `aria-label`; the 64 dots are generated from the documented bucket counts (1/1/3/4/8/9/13/11/11/3),
+  so the sample is honest — the reference template's far denser swarm is a function of its 10,906
+  assessed people, not of this organisation's 64.
+- **Area progress at a glance.** The rings are now the reference's **270° gauges** (open at the
+  bottom, 7:30 → 4:30 sweep) with a dark **target tick at 60%**, rounded arc ends, the percentage
+  inside, the status chip in a tinted rectangle (no outline, no dot) and the area name beneath; the
+  card closes with a rule and “Target: 60%”.
+- **Heat map.** Five-step orange scale with a contiguous five-swatch legend (“Under 35%” … “65% and
+  over”), compact ~25px rows that fill the card, white gutters between cells, a two-line
+  “Role-based Simulations” header, and an unfilled, rule-topped “All employees” row as in the
+  reference.
+- **Employees.** Rows end in a bordered level badge (as in the reference) instead of the level +
+  “n of 3 finished” + chevron stack; the row is still the button that opens the assigned-work window,
+  the “View all” link and hint line are gone, and the tabs keep the reference's bold-underline
+  treatment.
+
+**Decisions taken in this pass**
+
+1. **Demo data is unchanged.** The reference is a generic template at 10,906 people; this ticket's
+   organisation is 66 employees and its demo data was settled in earlier rounds. The layout and
+   elements follow the reference; the numbers, names and levels stay the ticket's.
+2. **Level bands keep the agreed thresholds** (40/20/20/10/10 for Novice→Expert). The reference's
+   hand-drawn bands are ~40/17/13/15/15 and its pills sit accordingly; copying that would misstate
+   the level model, so the pills are centred on the honest bands instead.
+3. **“Employees” stays** even though the reference card is titled “Participants” — the rename was an
+   explicit Round-3 issuer decision, and the assigned-work drill-down lives in this card. The default
+   tab stays “Complete” (the reference shows “In progress”, but this organisation has one in-progress
+   employee).
+4. **Header/nav follows the reference image** for this screen (Assessments added, Manage Accounts
+   shown as Employees, Settings omitted). That is outside the dashboard brief; flagged as an open
+   question below.
+5. **The capability-card note** (“n = 64 assessed of 66 · company +4.2 on Q3 · target 75…”) is
+   removed to match the reference page head; coverage still reads on the first tile and the company
+   average in the chart legend.
+
+Verified: no page scroll and no clipped card content at 1440×900, 1280×800, 1366×768 and the ticket
+viewer's 1390×720 frame with the review bar **on and off**; tabs switch, rows open the assigned-work
+window by mouse, the window traps focus, Escape/backdrop/close return focus to the row; no console
+errors; no iframe-specific CSS. Captures refreshed below.
+
+## Round 8 — repo typography and dot legibility (2026-12-14)
+
+Issuer: *“use the repo's font family and the graph currently looks weird, please enlarge the size of
+each dot.”*
+
+- **Fonts pinned to the repo's families.** The four card headings are `<h2>` elements, so they were
+  inheriting `captured.css`'s base `h1, h2 { font-family: var(--serif) }` rule and rendering in
+  Charis SIL. Card titles are UI copy (DESIGN.md: serif display is for page titles and the chat
+  session title only), so they are now pinned to `var(--sans)` — Arimo — which is also the reference
+  image's card-title face. The page title stays on `var(--serif)`, the repo's `.page-title` family and
+  the reference's display face; its negative tracking was removed for the repo's “no letter-spacing”
+  rule. A computed-font audit of every text node on the screen now reports only the two repo families:
+  Arimo for nav, card titles, tile values, chart labels, gauges, tables and list copy; Charis SIL only
+  for the page title, the AI Skill Scanner wordmark and the review-bar title.
+- **Dots enlarged.** The plot dots went from 5.5px to `clamp(8px, 1.12vh, 10.5px)` (~10px at 1440), so
+  64 individual scores read as a distribution instead of dust. Dot centres keep their score/jitter
+  positions, and the benchmark lines still draw above them.
+- Verified: no page scroll or clipped card content at 1440×900, 1280×800, 1366×768 and the 1390×720
+  viewer frame with the review bar on and off; no console errors; chart/rings/heat map still render
+  without JS; captures refreshed below.
+
+## Round 9 — centred dot accumulation and aligned gauges (2026-12-14)
+
+Issuer: *“the dots in the graph should accumulate from the vertical center, and grows up and down
+when a new dot is added on that horizontal interval … the 3 wheels on the right are not aligned
+horizontally, make sure they meet at the same vertical top.”*
+
+- **Dot plot, not a scatter.** The individual-score plot is now a centred dot plot. One dot per
+  assessed employee (64), grouped into **five-point score intervals**; inside each interval the dots
+  stack symmetrically around the plot's vertical centre line — the first dot sits on the centre, the
+  next goes up, the next down, and so on (`bottom: calc(50% ± n × step)`), so a column grows in both
+  directions as people are added. The step follows the dot size (`--step: calc(var(--dot) + 2.2px)`),
+  so the columns keep their gaps at every viewport, and dot colours still step by level band. The
+  documented 10-point bucket counts (1/1/3/4/8/9/13/11/11/3) are unchanged; the aria-label now
+  describes the centred accumulation. No jittered dots remain.
+- **Gauges share one top edge.** The area-progress ring grid used `align-items: center`, which
+  centred each column on its own height — the two-line “Role-based Simulations” name was taller, so
+  the middle gauge sat higher than its neighbours. The grid now top-aligns (`align-items: start`), so
+  all three gauges start on the same vertical line (verified: all three gauge boxes at y = 252.1 at
+  1440×900) and the status chips and names start on common lines too.
+- Verified: no page scroll or clipped card content at 1440×900, 1280×800, 1366×768 and the 1390×720
+  viewer frame with the review bar on and off; no console errors; the plot, gauges and heat map still
+  render without JS; captures refreshed below.
+
 ## What the mock does not decide (specs needed before build)
 
 - The level model and bands, the capability areas and how they map to Question types — ADR needed.
@@ -237,16 +346,25 @@ no card clips; the chart header stays on one line at 1280; interactions are unch
 5. What is the **headline company score** definition, and is the 60% “Practitioner or above” target
    the right one for every area?
 6. Is the **template visual language** (cards, radius, gauges) approved as a design-record exception?
+7. **Header/nav.** Round 7 followed the reference's nav (Dashboard · Assessments · Question log ·
+   Employees) and dropped Settings to match the image. Is that the intended shipped nav, or should this
+   screen keep the product's current nav (Dashboard · Question log · Assessments · Manage Accounts +
+   Settings)?
+8. **Level-band proportions and density.** The reference's shaded level bands are hand-drawn
+   (~40/17/13/15/15) and its plot is packed with its 10,906 people. The screen keeps the agreed
+   thresholds and one dot per assessed employee (64), so it reads lighter than the reference. Confirm
+   the bands stay threshold-true rather than drawn to the template.
 
 ## Proposal
 
-`proposal/admin-dashboard.html` — one full-width, single-screen Organisation overview.
-`?chrome=0` hides the review bar for a clean capture. Static demo data. Layout: four cards in one
-shared 2×2 grid (Capability overview and Area progress on the top row, Heat map and Employees on the
-bottom), with two ring-stat tiles over the score-distribution bar chart in Capability overview and
-three large rings in Area progress. Interactions in this cut: the Employees status tabs and the
-assigned-work window (select any employee name); the chart and rings are static HTML/SVG/CSS and need
-no JS. The pop-up is ticket-local (review-only), not a kit component.
+`proposal/admin-dashboard.html` — one full-width, single-screen Organisation overview, built to
+the issuer's reference image (round 7). `?chrome=0` hides the review bar for a clean capture. Static
+demo data. Layout: four cards in one shared 2×2 grid (Capability overview and Area progress on the top
+row, Heat map and Employees on the bottom), with two ring-stat tiles over the individual-score plot in
+Capability overview and three 270° target gauges in Area progress. Interactions in this cut: the
+Employees status tabs and the assigned-work window (select any employee; the level badge is the
+affordance); the plot, gauges and heat map are static HTML/SVG/CSS and need no JS. The pop-up is
+ticket-local (review-only), not a kit component.
 
 ## Captures (clean chrome)
 
@@ -254,4 +372,20 @@ no JS. The pop-up is ticket-local (review-only), not a kit component.
 - 1280×800 — `proposal/captures/admin-dashboard-1280x800.png`
 - 1440×900, assigned-work window on Daniel Wong — `proposal/captures/admin-dashboard-employee-work-1440x900.png`
 
-Captures are clean chrome (`?chrome=0`), refreshed for round 6.
+Captures are clean chrome (`?chrome=0`), refreshed for round 9.
+
+## Implementation (from the confirmed ticket, 2026-12-14)
+
+Shipped as agreed into `src/`: `src/app/admin/dashboard/page.tsx` renders the full-width
+single-screen Organisation overview (`src/components/admin-dashboard/**`). The issuer approved
+shipping the agreed mock **as-is**, so the tiles, dot plot, gauges, heat map and Employees
+programme are static demo data in `src/components/admin-dashboard/demo-data.ts`; the CSS is the
+repo's first scoped CSS Module and the assigned-work window builds on the shipped shared
+`Dialog` primitive. The old Ledger table and its real analytics queries are no longer on the
+page (the Question log and Assessments remain reachable from the nav).
+Acceptance: the G5 pilot journey asserts the new dashboard and its Employees window in fixture
+mode.
+
+Gaps unchanged from the design round: the level model, capability areas, analytics derivation
+and assignment/course programme still need an ADR/spec; until then this page reads no stored
+data.
