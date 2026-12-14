@@ -43,6 +43,7 @@ import {
   AuthIdentityError,
   createEmployeeAccount,
   exchangeInvite,
+  listEmployeeAccountStatuses,
 } from "../src/lib/auth/identity";
 import { getSessionEvents, getSessionReport, verifyEventChain } from "../src/lib/engine";
 import { seedDemoData } from "../src/lib/seed";
@@ -610,6 +611,65 @@ async function main(): Promise<void> {
     jobTitleRequired = error instanceof AuthIdentityError && error.code === "INVALID_INPUT";
   }
   assert(jobTitleRequired, "creating an Employee account without a job title is refused");
+
+  console.log("inviting an existing Employee and reissuing a pending link (#339)");
+  const accountStatusesBefore = await listEmployeeAccountStatuses(summary.organization.id);
+  const unonboarded = (await listEmployees(summary.organization.id)).find(
+    (employee) => !accountStatusesBefore.has(employee.id),
+  );
+  if (!unonboarded) throw new Error("the seed needs an Employee without a login account to invite.");
+  const existingInvite = await createEmployeeAccount(
+    {
+      organizationId: summary.organization.id,
+      createdByUserId: adminUser.id,
+      employeeId: unonboarded.id,
+    },
+    "http://127.0.0.1:3100",
+    72,
+  );
+  assert(
+    existingInvite.employeeId === unonboarded.id && existingInvite.reissued === false,
+    "an existing seeded Employee with no login gets a first invite",
+  );
+  assert(
+    (await listEmployeeAccountStatuses(summary.organization.id)).get(unonboarded.id)?.invited === true,
+    "the existing Employee's pending account status is listed",
+  );
+  const reissuedInvite = await createEmployeeAccount(
+    {
+      organizationId: summary.organization.id,
+      createdByUserId: adminUser.id,
+      employeeId: unonboarded.id,
+    },
+    "http://127.0.0.1:3100",
+    72,
+  );
+  assert(
+    reissuedInvite.reissued === true && reissuedInvite.inviteToken !== existingInvite.inviteToken,
+    "reissuing a pending invite issues a fresh token",
+  );
+  const staleRedeem = await exchangeInvite(existingInvite.inviteToken, "employee-password-1");
+  assert(!staleRedeem.ok && staleRedeem.code === "USED_INVITE", "the previous pending link no longer redeems");
+  const freshRedeem = await exchangeInvite(reissuedInvite.inviteToken, "employee-password-1");
+  assert(
+    freshRedeem.ok && freshRedeem.identity.employeeId === unonboarded.id,
+    "the reissued link redeems for the Employee",
+  );
+  assert(
+    (await listEmployeeAccountStatuses(summary.organization.id)).get(unonboarded.id)?.invited === false,
+    "the account status becomes active after the invite is redeemed",
+  );
+  let activeInviteRefused = false;
+  try {
+    await createEmployeeAccount(
+      { organizationId: summary.organization.id, createdByUserId: adminUser.id, employeeId: unonboarded.id },
+      "http://127.0.0.1:3100",
+      72,
+    );
+  } catch (error) {
+    activeInviteRefused = error instanceof AuthIdentityError && error.code === "ACCOUNT_EXISTS";
+  }
+  assert(activeInviteRefused, "an active Employee cannot be invited again");
 
   console.log("Organization scoping");
   const [otherOrganization] = await getDb()

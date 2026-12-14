@@ -21,9 +21,18 @@ interface CreateEmployeeBody {
 }
 
 /**
- * Admin-only: create an Employee account (or invite a seeded Employee) and hand
- * back the one-time invite link. No email is sent — the admin passes the link to
- * the employee out of band (ADR-0010).
+ * Admin-only: create an Employee account, invite an existing unactivated
+ * Employee, or reissue a pending Employee's one-time invite link, and hand back
+ * the link. An existing Employee is named with `employeeId`:
+ *
+ * - no login yet: creates the login and returns its first invite;
+ * - pending (no password set): retires the old link and returns a fresh one;
+ * - already active: refused with 409 ACCOUNT_EXISTS — an active account has no
+ *   invite action.
+ *
+ * No email is sent — the admin passes the link to the employee out of band
+ * (ADR-0010). The Organization always comes from the admin session, and a
+ * cross-Organization `employeeId` is a 404 indistinguishable from a missing one.
  */
 export async function POST(request: Request): Promise<NextResponse> {
   const guarded = await requireAdmin(request);
@@ -37,13 +46,28 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ ok: false, code: "INVALID_INPUT", error: "Send a JSON body." }, { status: 422 });
   }
 
+  let employeeId: number | undefined;
+  if (body.employeeId !== undefined) {
+    if (
+      typeof body.employeeId !== "number" ||
+      !Number.isInteger(body.employeeId) ||
+      body.employeeId <= 0
+    ) {
+      return NextResponse.json(
+        { ok: false, code: "INVALID_INPUT", error: "employeeId must be a positive whole number." },
+        { status: 422 },
+      );
+    }
+    employeeId = body.employeeId;
+  }
+
   const runtime = loadAuthRuntimeConfig();
   try {
     const invite = await createEmployeeAccount(
       {
         organizationId: identity.organizationId,
         createdByUserId: identity.userId,
-        employeeId: typeof body.employeeId === "number" ? body.employeeId : undefined,
+        employeeId,
         name: typeof body.name === "string" ? body.name : undefined,
         email: typeof body.email === "string" ? body.email : undefined,
         functionId: typeof body.functionId === "number" ? body.functionId : undefined,
@@ -61,6 +85,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         name: invite.name,
         url: invite.inviteUrl,
         expiresAt: invite.expiresAt,
+        reissued: invite.reissued,
       },
     });
   } catch (error) {

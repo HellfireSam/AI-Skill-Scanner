@@ -259,12 +259,24 @@ export interface CreatedEmployeeAccount {
   inviteToken: string;
   inviteUrl: string;
   expiresAt: string;
+  /** True when a pending account's previous invite was retired and a fresh link issued. */
+  reissued: boolean;
 }
 
 /**
  * Creates an Employee account with no usable password yet and a one-time invite
- * credential. `appBaseUrl` is passed in so the caller (route or seed) decides
- * how the link is built and tests can assert on it.
+ * credential. When `input.employeeId` names an existing Employee:
+ *
+ * - no login account yet: creates the login and membership, then issues the
+ *   first invite;
+ * - a login exists but has never activated (`password_hash` is null): retires
+ *   every still-open invite for that login and issues a fresh one, so only the
+ *   newly returned link can be redeemed;
+ * - the login is already active: refuses with `ACCOUNT_EXISTS`, because an
+ *   active account needs no invite.
+ *
+ * `appBaseUrl` is passed in so the caller (route or seed) decides how the link
+ * is built and tests can assert on it.
  */
 export async function createEmployeeAccount(
   input: CreateEmployeeAccountInput,
@@ -274,6 +286,7 @@ export async function createEmployeeAccount(
   const db = getDb();
   const now = new Date().toISOString();
   const expiresAt = new Date(Date.now() + inviteTtlHours * 60 * 60 * 1000).toISOString();
+  const inviteUrlFor = (token: string): string => `${appBaseUrl.replace(/\/+$/, "")}/invite/${token}`;
 
   let employeeRow: typeof employees.$inferSelect | undefined;
   if (typeof input.employeeId === "number") {
@@ -284,12 +297,67 @@ export async function createEmployeeAccount(
       .limit(1);
     employeeRow = rows[0];
     if (!employeeRow) throw new AuthIdentityError("EMPLOYEE_NOT_FOUND", "Employee not found.");
-    const claimed = await db
-      .select()
-      .from(memberships)
-      .where(eq(memberships.employeeId, employeeRow.id))
-      .limit(1);
-    if (claimed[0]) throw new AuthIdentityError("ACCOUNT_EXISTS", "That Employee already has a login account.");
+    const existingMembership = (
+      await db
+        .select()
+        .from(memberships)
+        .where(
+          and(
+            eq(memberships.organizationId, input.organizationId),
+            eq(memberships.employeeId, employeeRow.id),
+          ),
+        )
+        .limit(1)
+    )[0];
+    if (existingMembership) {
+      const loginUser = (
+        await db.select().from(users).where(eq(users.id, existingMembership.userId)).limit(1)
+      )[0];
+      if (!loginUser) throw new Error("The Employee's login identity could not be resolved.");
+      if (loginUser.passwordHash !== null) {
+        throw new AuthIdentityError(
+          "ACCOUNT_EXISTS",
+          "That Employee's account is already active; no invite is needed.",
+        );
+      }
+      // Reissue: retire every still-open invite for this login in the Organization
+      // in the same transaction as the replacement, so the previously handed-out
+      // link stops redeeming the moment the fresh one exists. Stamping `used_at`
+      // makes the retired credential report USED_INVITE, the same refusal as a
+      // link the employee already consumed.
+      const token = generateInviteToken();
+      await db.transaction(async (tx) => {
+        await tx
+          .update(invites)
+          .set({ usedAt: now })
+          .where(
+            and(
+              eq(invites.organizationId, input.organizationId),
+              eq(invites.userId, loginUser.id),
+              isNull(invites.usedAt),
+            ),
+          );
+        await tx.insert(invites).values({
+          organizationId: input.organizationId,
+          userId: loginUser.id,
+          createdByUserId: input.createdByUserId,
+          tokenHash: hashInviteToken(token),
+          expiresAt,
+          usedAt: null,
+          createdAt: now,
+        });
+      });
+      return {
+        userId: loginUser.id,
+        employeeId: employeeRow.id,
+        email: loginUser.email,
+        name: loginUser.name,
+        inviteToken: token,
+        inviteUrl: inviteUrlFor(token),
+        expiresAt,
+        reissued: true,
+      };
+    }
   } else {
     const name = typeof input.name === "string" ? input.name.trim() : "";
     const email = typeof input.email === "string" ? normaliseEmail(input.email) : "";
@@ -388,8 +456,9 @@ export async function createEmployeeAccount(
     email,
     name: employeeRow.name,
     inviteToken: token,
-    inviteUrl: `${appBaseUrl.replace(/\/+$/, "")}/invite/${token}`,
+    inviteUrl: inviteUrlFor(token),
     expiresAt,
+    reissued: false,
   };
 }
 
@@ -436,10 +505,19 @@ export async function exchangeInvite(token: string, password: string): Promise<E
 export interface EmployeeAccountStatus {
   employeeId: number;
   email: string;
+  /**
+   * True while the account has an open invite: it exists with no password yet.
+   * False once the Employee has exchanged an invite and activated the login.
+   */
   invited: boolean;
 }
 
-/** Login status for every Employee in an Organization, for the admin invite list. */
+/**
+ * Login status for every Employee who has an account in an Organization, for the
+ * Manage Accounts directory. Employees absent from the map have no login account
+ * yet and are the ones an admin can invite; `invited` distinguishes a pending
+ * account (offer a fresh link) from an already active one (no invite action).
+ */
 export async function listEmployeeAccountStatuses(
   organizationId: number,
 ): Promise<Map<number, EmployeeAccountStatus>> {
