@@ -1,0 +1,39 @@
+{
+  "id": "T-20261214-006",
+  "title": "Employee assessment walkthrough \u2014 Assessments, attempt journey and updated home",
+  "status": "consideration",
+  "target": "both",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "employee-assessments",
+    "employee-assessment-attempt",
+    "employee-home",
+    "employee-assessment-result"
+  ],
+  "brief": "The highest-priority end-to-end employee walkthrough must work: log in \u2192 employee home \u2192 see the outstanding Assessment \u2192 enter it from the outstanding card or the Assessments tab \u2192 work through all its Questions \u2192 submit the Assessment \u2192 see the **Assessment report** \u2192 return home and see the updated dashboard.\n\nRevision 14 Dec 2026 (issuer round-1 answers). The backend model is in docs/specs/employee-assessment-attempt-and-result.md (draft, revised):\n- **Attempts are Assessment-level.** An Attempt is one journey through the Assessment; the Attempt Policy (max Attempts, aggregation) and the time limit belong to the Assessment; a Question's run inside the Attempt is a Session and never an Attempt of its own. Attempt copy on the screens must read Assessment-level (Attempt 1 of N of the Assessment; retry = a new Attempt) \u2014 the existing screens still show the pre-revision per-Question copy and are revised once round 2 settles one-Attempt anatomy, Submit and the clock.\n- **The employee's report is the Assessment report** (T-20261214-002, renamed). There is no per-Question report designed for examinees; a one-Question Assessment's report is the closest analogue. The admin Session report is not an employee surface.\n- **No 'demo' wording anywhere client-facing.** The four analytics cards on the home stay the approved static figures but carry no Demo tag and no copy mentions demo; Outstanding work is the real, live section.\n- **The due date is display-only** (issuer answer B): show it on outstanding rows/list; no countdown and no window; overdue treatment is settled in round 2.\n- **Course Library is a separate ticket** (T-20261214-008) in the same first cut; the home's course actions and the report's recommended courses lead there.\n\nDeliverables (one proposal file per node; register a screen per node):\n1. `employee-assessments` (NEW \u2014 label \"Assessments \u00b7 Employee\", group \"Employee \u00b7 Assessments\"): every Assessment delivered to this employee. Show name/description, Question count, status (Not started / In progress / Scoring / Completed), progress (Questions done of N), Attempts used of max, display-only due date, and one clear action per row (Start / Resume / Retake / View report). Include a completed and an in-progress Assessment and the empty state. Propose 2\u20133 variants for the list layout/grouping (A flat table, B cards, C grouped Outstanding\u2013Scoring\u2013Completed \u2014 C recommended).\n2. `employee-assessment-attempt` (NEW \u2014 label \"Assessment attempt \u00b7 Employee\", group \"Employee \u00b7 Assessments\"): the journey that walks the employee through every Question and finishes the Attempt, wrapping the existing Examinee View runners unchanged. Switchable decisions: overview-first vs straight into Question 1; the Assessment bar (name, Question X of N, Attempt N of M, one Assessment-level time limit, Exit) in two layouts; Next vs auto-advance; exit confirmation and resume at the right Question; last Question \u2192 Submit assessment confirmation; scoring-pending handoff to the report. A Question's Session report is not shown to the examinee.\n3. `employee-home` (EXISTING \u2014 rework): real Outstanding work from delivered Assessments (Attempts, Progress, display-only due date), the real next-work action, and the report entry. States: outstanding present (e.g. two), in progress, just completed with View report, none outstanding. Keep the approved dashboard layout and T-20261214-005 sizing; the four analytics cards stay the approved static figures with **no demo label or copy**; mark the real section as live if a tag is used. Align nav to Course Library; Assessments links to the new list; the report link uses Assessment report.\n4. `employee-assessment-result` (EXISTING \u2014 the Assessment report, implemented from T-20261214-002): keep the approved report layout. Show only the flow changes it needs: \"Return to Assessments\" links to the new list; the incomplete state offers \"Continue assessment\" back into the journey; the completed state is where the journey lands; the scoring state refreshes. Rename visible copy to **Assessment report**.\n\nConstraints: 1440 desktop, full-width ticket viewer; compose from the review kit + captured.css; real product copy; no iframe-specific CSS/JS; each file opens directly in a tab; variants switch via data-kit-set; states switchable via query string. Out of scope: backend, Course Library (T-20261214-008), Insights, admin preview (T-20261214-007), per-Question runner redesign, the admin Session report.",
+  "summary": "Employee walkthrough, revised for Assessment-level Attempts and the Assessment report: Assessments list (A flat / B cards / C grouped \u2014 C recommended), Assessment attempt journey (overview-first vs straight-to-Q1; bar vs compact; Next vs auto-advance; Submit; resume; scoring handoff; Attempts/time limit at Assessment level \u2014 copy on the screens pending round 2), updated home (two outstanding / in progress / just completed / none; real Outstanding work and report entry; static cards carry no demo label) and the Assessment report with flow-only actions (Return to Assessments, Continue assessment, Refresh).",
+  "createdAt": "2026-12-14T12:55:20.000Z",
+  "updatedAt": "2026-12-14T13:35:00.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "employee-assessments": "proposal/employee-assessments.html?list=C",
+      "employee-assessment-attempt": "proposal/assessment-attempt.html",
+      "employee-home": "proposal/employee-home.html",
+      "employee-assessment-result": "proposal/assessment-report-actions.html"
+    },
+    "nodes": {
+      "employee-assessments": {
+        "label": "Assessments \u00b7 Employee",
+        "group": "Employee \u00b7 Assessments"
+      },
+      "employee-assessment-attempt": {
+        "label": "Assessment attempt \u00b7 Employee",
+        "group": "Employee \u00b7 Assessments"
+      }
+    },
+    "groups": null
+  },
+  "notes": ""
+}

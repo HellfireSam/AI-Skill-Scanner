@@ -142,7 +142,7 @@
     },
     {
       "id": "T-20261214-002",
-      "title": "Examinee report — the result an employee sees when an Assessment finishes",
+      "title": "Assessment report — the report an employee sees for a finished Attempt",
       "status": "implemented",
       "target": "uiux",
       "issuedBy": "HellfireSam",
@@ -151,10 +151,10 @@
         "admin-session-report-single",
         "admin-session-report-conversation"
       ],
-      "summary": "Per-Assessment examinee report in four switchable design options: Current (retained), A · Warm panels, B · Editorial, and a full-screen Dashboard that mirrors the supplied reference and fits the viewport without scrolling (uses the issuer-supplied hero PNG from the employee home view). Content: overall score donut with peer average and percentile, learner label with the Novice–Expert scale, dimension breakdown with peer markers/weights by Assessment make-up (MCQ-only excludes Deliverable/Prompting/Token Efficiency; mixed shows all four), general AI-fluency strengths/gaps, recommended courses, Back to home / Return to Assessments only. States: completed, scoring in progress and not finished (polished pending cards with question progress ring), one unscorable Question counted as 0.",
+      "summary": "Per-Attempt employee Assessment report (renamed from 'examinee report'/'Assessment result' on 14 Dec 2026; per Attempt following the round-2 answer). The issuer chose the full-screen Dashboard design and it shipped. Content: overall score, learner label, dimension breakdown by Assessment make-up, Assessment comparison (peer average/percentile), general AI-fluency strengths/gaps, recommended courses, Back to home / Return to Assessments; states completed, scoring, incomplete, one unscorable counted as 0. Each finished Attempt has its own report; the Final Score is the Assessment-level aggregate. It is the only report designed for examinees; no per-Question report for examinees.",
       "brief": "Design the report an Examinee sees when they finish an Assessment. Today the employee lands on the same Session report an admin reads: app chrome, page head, the Overview / Transcript / Scoring tabs and the full evidence tables — a compliance record, not a result the employee can act on. Design the employee-facing result surface for the three Question types (Multiple choice, Single prompt, Conversation) under a published Assessment, covering: the score and what it means (scale, level or band, comparison to own history or Function only where honest); the dimension breakdown the Question measures; the specific evidence behind the score (rubric field outcomes, transcript moments, material use); clearly worded strengths and gaps; the Attempt context (attempt N of M, aggregation rule, the other attempts); one clear next step (retry, next Question, or learning); and the way back to the employee home. Handle the finish states: scored, scoring, failed, and one attempt within a multi-attempt Assessment. Propose 2–3 coherent directions over the same data (for example A · Result-first, B · Evidence-led, C · Coaching-first) for the issuer to choose. Keep product copy truthful — never invent a score; UIUX only, and any analytics / percentile / coaching data model needed goes to a one-page docs/specs draft linked from notes. Source truth: docs/review/src/pages/admin-session-report-*.html and src/components/report/*. Out of scope: changing scoring, storage, or the admin report.",
       "createdAt": "2026-12-14T03:06:09.724Z",
-      "updatedAt": "2026-12-14T11:18:43.416Z",
+      "updatedAt": "2026-12-14T13:55:00.000Z",
       "confirmedAt": "2026-12-14T09:47:19.510Z",
       "implementedAt": "2026-12-14T11:18:43.416Z",
       "proposalScreens": {
@@ -234,6 +234,73 @@
       },
       "url": "ticket.html?id=T-20261214-005",
       "directory": "tickets/T-20261214-005"
+    },
+    {
+      "id": "T-20261214-006",
+      "title": "Employee assessment walkthrough — Assessments, attempt journey and updated home",
+      "status": "consideration",
+      "target": "both",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "employee-assessments",
+        "employee-assessment-attempt",
+        "employee-home",
+        "employee-assessment-result"
+      ],
+      "summary": "Employee walkthrough, revised for Assessment-level Attempts and the Assessment report: Assessments list (A flat / B cards / C grouped — C recommended), Assessment attempt journey (overview-first vs straight-to-Q1; bar vs compact; Next vs auto-advance; Submit; resume; scoring handoff; Attempts/time limit at Assessment level — copy on the screens pending round 2), updated home (two outstanding / in progress / just completed / none; real Outstanding work and report entry; static cards carry no demo label) and the Assessment report with flow-only actions (Return to Assessments, Continue assessment, Refresh).",
+      "brief": "The highest-priority end-to-end employee walkthrough must work: log in → employee home → see the outstanding Assessment → enter it from the outstanding card or the Assessments tab → work through all its Questions → submit the Assessment → see the **Assessment report** → return home and see the updated dashboard.\n\nRevision 14 Dec 2026 (issuer round-1 answers). The backend model is in docs/specs/employee-assessment-attempt-and-result.md (draft, revised):\n- **Attempts are Assessment-level.** An Attempt is one journey through the Assessment; the Attempt Policy (max Attempts, aggregation) and the time limit belong to the Assessment; a Question's run inside the Attempt is a Session and never an Attempt of its own. Attempt copy on the screens must read Assessment-level (Attempt 1 of N of the Assessment; retry = a new Attempt) — the existing screens still show the pre-revision per-Question copy and are revised once round 2 settles one-Attempt anatomy, Submit and the clock.\n- **The employee's report is the Assessment report** (T-20261214-002, renamed). There is no per-Question report designed for examinees; a one-Question Assessment's report is the closest analogue. The admin Session report is not an employee surface.\n- **No 'demo' wording anywhere client-facing.** The four analytics cards on the home stay the approved static figures but carry no Demo tag and no copy mentions demo; Outstanding work is the real, live section.\n- **The due date is display-only** (issuer answer B): show it on outstanding rows/list; no countdown and no window; overdue treatment is settled in round 2.\n- **Course Library is a separate ticket** (T-20261214-008) in the same first cut; the home's course actions and the report's recommended courses lead there.\n\nDeliverables (one proposal file per node; register a screen per node):\n1. `employee-assessments` (NEW — label \"Assessments · Employee\", group \"Employee · Assessments\"): every Assessment delivered to this employee. Show name/description, Question count, status (Not started / In progress / Scoring / Completed), progress (Questions done of N), Attempts used of max, display-only due date, and one clear action per row (Start / Resume / Retake / View report). Include a completed and an in-progress Assessment and the empty state. Propose 2–3 variants for the list layout/grouping (A flat table, B cards, C grouped Outstanding–Scoring–Completed — C recommended).\n2. `employee-assessment-attempt` (NEW — label \"Assessment attempt · Employee\", group \"Employee · Assessments\"): the journey that walks the employee through every Question and finishes the Attempt, wrapping the existing Examinee View runners unchanged. Switchable decisions: overview-first vs straight into Question 1; the Assessment bar (name, Question X of N, Attempt N of M, one Assessment-level time limit, Exit) in two layouts; Next vs auto-advance; exit confirmation and resume at the right Question; last Question → Submit assessment confirmation; scoring-pending handoff to the report. A Question's Session report is not shown to the examinee.\n3. `employee-home` (EXISTING — rework): real Outstanding work from delivered Assessments (Attempts, Progress, display-only due date), the real next-work action, and the report entry. States: outstanding present (e.g. two), in progress, just completed with View report, none outstanding. Keep the approved dashboard layout and T-20261214-005 sizing; the four analytics cards stay the approved static figures with **no demo label or copy**; mark the real section as live if a tag is used. Align nav to Course Library; Assessments links to the new list; the report link uses Assessment report.\n4. `employee-assessment-result` (EXISTING — the Assessment report, implemented from T-20261214-002): keep the approved report layout. Show only the flow changes it needs: \"Return to Assessments\" links to the new list; the incomplete state offers \"Continue assessment\" back into the journey; the completed state is where the journey lands; the scoring state refreshes. Rename visible copy to **Assessment report**.\n\nConstraints: 1440 desktop, full-width ticket viewer; compose from the review kit + captured.css; real product copy; no iframe-specific CSS/JS; each file opens directly in a tab; variants switch via data-kit-set; states switchable via query string. Out of scope: backend, Course Library (T-20261214-008), Insights, admin preview (T-20261214-007), per-Question runner redesign, the admin Session report.",
+      "createdAt": "2026-12-14T12:55:20.000Z",
+      "updatedAt": "2026-12-14T13:35:00.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "employee-assessments": "proposal/employee-assessments.html?list=C",
+        "employee-assessment-attempt": "proposal/assessment-attempt.html",
+        "employee-home": "proposal/employee-home.html",
+        "employee-assessment-result": "proposal/assessment-report-actions.html"
+      },
+      "url": "ticket.html?id=T-20261214-006",
+      "directory": "tickets/T-20261214-006"
+    },
+    {
+      "id": "T-20261214-007",
+      "title": "Admin preview — walk through an Assessment and reach its report",
+      "status": "consideration",
+      "target": "both",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "admin-assessment-preview"
+      ],
+      "summary": "Admin Assessment preview: entry variants A list row Preview + builder action (recommended) / B overview page / C publish area; shared journey shell with the compact attempt bar and the Preview Session — no Attempt recorded line; finish on the Assessment report in preview mode with return paths; preview gate = material-valid (Ready gates employees only) surfaced across list, register, preview page and builder; disclosure variants A shell line (recommended, word-only) / B runner sub-line / C none.",
+      "brief": "Admin preview of an Assessment: the admin starts a preview, walks through every Question in delivery order, and reaches the Assessment report view — the same journey shape as the employee attempt (T-20261214-006), marked as a Preview Session (never an Attempt). Today an admin can preview only one Question at a time (`admin-demo-*` via /admin/questions/<key>/examinee); there is no Assessment-level preview.\n\nDesign one new node `admin-assessment-preview` (label \"Assessment preview · Admin\", group \"Admin · Assessments\"):\n1. Entry — from the Assessments list and/or builder; propose 2–3 variants (e.g. Preview action on the list row/builder, an overview page with Start preview) and recommend one.\n2. The preview shell around the existing Examinee View runners (shared with the employee attempt): Assessment name, Question X of N, Preview context (Preview Session — no Attempt recorded), exit back to admin, Next/Submit preview.\n3. Finish → the Assessment report view for the preview, and return paths to Assessments / Session register / builder.\n4. The not-ready / partial states where the employee journey is gated by Ready, and the cross-type inconsistency the review found (Question log disables Preview unless Ready, Session register is always live, a not-ready Conversation is previewable) — make the preview gate agree.\n\nReuse the existing preview runners (`admin-demo-mcq/single/conversation`) and do not redesign them. Backend semantics are in docs/specs/employee-assessment-attempt-and-result.md (draft). Keep the journey chrome consistent with T-20261214-006 so employee attempt and admin preview share one shell, distinguished only by Preview context. Constraints: 1440 desktop, kit + captured.css, no iframe-specific CSS/JS, variants switch via data-kit-set. Out of scope: redesigning the admin Session report (separate ticket), backend, the employee Assessments list (T-20261214-006).",
+      "createdAt": "2026-12-14T12:55:20.000Z",
+      "updatedAt": "2026-12-14T13:18:00.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {
+        "admin-assessment-preview": "proposal/admin-assessment-preview.html"
+      },
+      "url": "ticket.html?id=T-20261214-007",
+      "directory": "tickets/T-20261214-007"
+    },
+    {
+      "id": "T-20261214-008",
+      "title": "Course Library — the employee course list",
+      "status": "consideration",
+      "target": "both",
+      "issuedBy": "HellfireSam",
+      "nodes": [
+        "employee-course-library"
+      ],
+      "summary": "",
+      "brief": "Add the **Course Library** UI for the employee (issuer round-1 answer: include the UI of the course library; no need to expand into what each course contains). A simple list of the course catalogue — the ten-course mock AI-fluency catalogue supplied in T-20261214-002's notes — with no per-course detail page.\n\nReached from the employee nav **Course Library**, the home's course actions (Course Library / Continue learning) and the **Assessment report**'s recommended courses (a recommended course should lead to the library, or be inert until the catalogue has URLs — settled in round 2).\n\nDecisions to show as switchable variants: list layout (2–3 variants, e.g. A table/list, B cards, C grouped by behaviour or level) and what each row shows (name plus level/length/behaviour tags — proposed; no description detail). States: the full list and an empty/limited state if the catalogue is not available. Keep the employee chrome and the PwC visual world; use real product copy and **no demo wording**. Backend: none for v1 (static catalogue content); no per-course page. Insights stays out of scope. 1440 desktop; kit + captured.css; no iframe-specific CSS/JS.",
+      "createdAt": "2026-12-14T13:35:00.000Z",
+      "updatedAt": "2026-12-14T13:35:00.000Z",
+      "confirmedAt": null,
+      "implementedAt": null,
+      "proposalScreens": {},
+      "url": "ticket.html?id=T-20261214-008",
+      "directory": "tickets/T-20261214-008"
     }
   ]
 }

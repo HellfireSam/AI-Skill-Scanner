@@ -34,7 +34,7 @@ export const PAGES = [
   { id: "admin-platform-record", group: "Admin · Operator console", label: "Platform record", path: "/admin/platform", auth: "admin" },
   { id: "auth-login", group: "Admin · Access", label: "Sign in", path: "/login", auth: "public" },
   { id: "employee-home", group: "Employee · Home", label: "Employee home", path: "/employee", auth: "employee" },
-  { id: "employee-assessment-result", group: "Employee · Results", label: "Assessment result", path: "/employee/assessments/176/result", auth: "employee" },
+  { id: "employee-assessment-result", group: "Employee · Results", label: "Assessment report", path: "/employee/assessments/176/result", auth: "employee" },
   { id: "employee-session-mcq", group: "Employee · Sessions", label: "Session · Multiple choice", path: "/employee/questions/it-json-incident-extraction", auth: "employee-it", waitFor: "text=Your selection" },
   { id: "employee-session-single", group: "Employee · Sessions", label: "Session · Single prompt", path: "/employee/questions/finance-vendor-invoice-audit", auth: "employee", waitFor: "text=Your prompt" },
   { id: "employee-session-conversation", group: "Employee · Sessions", label: "Session · Conversation", path: "/employee/questions/operations-fix-prioritisation-evidence", auth: "employee", waitFor: ".composer-input" },

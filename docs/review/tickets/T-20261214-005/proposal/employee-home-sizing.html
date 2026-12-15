@@ -17,13 +17,13 @@
 
        row 1  Your AI fluency          Learning progress
        row 2  Score breakdown          Outstanding work
-       row 3  Key takeaways and next steps   Your key dimensions
+       row 3  Key takeaways (What you do well / What to improve)   Your key dimensions
 
      Sizing is proportional to the reference: every size is expressed as a
      multiple of a type scale (--u) and a vertical scale (--v), so the same
      composition compresses at 1280/1366/1390 without hiding content. The
      A–F exploration file is employee-home.html; this file is the agreed
-     direction. Static demo data; no iframe-specific CSS/JS.
+     direction, now carrying the revised T-20261214-006 walkthrough content. T-20261214-005 wide-screen layer; no iframe-specific CSS/JS.
      ========================================================================== */
   :root {
     --rb-h: 44px;
@@ -34,9 +34,9 @@
     --rf-r: 16px;
     --rf-r-sm: 10px;
     --rf-ink: #14171a;
-    --rf-body: #2b3034;
-    --rf-mut: #575e64;
-    --rf-faint: #7b8289;
+    --rf-body: #4b5157;
+    --rf-mut: #4b5157;
+    --rf-faint: #4b5157;
     --rf-line: #e9edf0;
     --rf-line-2: #dde2e6;
     --rf-wash: #fff4ec;
@@ -72,7 +72,7 @@
   :focus-visible { outline: 2px solid var(--rf-orange); outline-offset: 2px; border-radius: 4px; }
 
   /* The review bar must not wrap at 1280–1440. */
-  @media (max-width: 1500px) { .kit-rb-note { display: none; } }
+  @media (max-width: 1500px) { .kit-rb-note:not(.t005-rb-note) { display: none; } }
   @media (max-width: 1160px) { .kit-rb-title { display: none; } }
 
   /* ------------------------------------------------------------------ shell */
@@ -108,6 +108,7 @@
     height: calc(var(--vs) * var(--vw) * var(--cv) * 64px);
     display: flex;
     align-items: center;
+    background: #fff;
   }
   .rf-head-inner {
     flex: 1;
@@ -134,7 +135,7 @@
   .rf-nav a {
     position: relative;
     padding: calc(var(--vs) * var(--vw) * var(--cv) * 6px) 1px;
-    color: #33383c;
+    color: var(--rf-mut);
     font-size: calc(var(--ts) * var(--tw) * var(--ct) * 14px);
     text-decoration: none;
     white-space: nowrap;
@@ -166,7 +167,7 @@
     height: calc(var(--vs) * var(--vw) * var(--cv) * 36px);
     border-radius: 50%;
     background: #eef1f3;
-    color: #2d2d2d;
+    color: var(--rf-ink);
     font-style: normal;
     font-size: calc(var(--ts) * var(--tw) * var(--ct) * 12px);
     font-weight: 700;
@@ -219,6 +220,7 @@
   .rf-deadline svg { width: calc(var(--ts) * var(--tw) * var(--ct) * 17px); height: calc(var(--ts) * var(--tw) * var(--ct) * 17px); color: var(--rf-orange-deep); }
   .rf-deadline b { font-weight: 700; }
   .rf-head-actions { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--vs) * var(--vw) * var(--cv) * 8px); padding-top: 0; margin-top: calc(var(--vs) * var(--vw) * var(--cv) * -2px); }
+  .rf-head-course { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(var(--ts) * var(--tw) * var(--ct) * 8px); }
   .rf-btn {
     display: inline-flex;
     align-items: center;
@@ -234,8 +236,9 @@
     cursor: pointer;
   }
   .rf-btn .rf-chev { width: calc(var(--ts) * var(--tw) * var(--ct) * 16px); height: calc(var(--ts) * var(--tw) * var(--ct) * 16px); }
-  .rf-btn.is-dark { background: #1a1d21; color: #ffffff; }
-  .rf-btn.is-orange { background: #ffb020; color: #101214; }
+  .rf-btn.is-dark { background: var(--rf-ink); color: #ffffff; }
+  .rf-btn.is-orange { background: #ffb020; color: var(--rf-ink); }
+  .rf-btn.is-outline { background: #fff; color: var(--rf-ink); border: 1px solid #d9dde1; }
   .rf-btn:hover { filter: brightness(1.05); }
 
   /* -------------------------------------------------------------------- grid */
@@ -271,14 +274,14 @@
     color: var(--rf-ink);
     white-space: nowrap;
   }
-  .rf-info { width: calc(var(--ts) * var(--tw) * var(--ct) * 17px); height: calc(var(--ts) * var(--tw) * var(--ct) * 17px); color: #99a1a8; }
+  .rf-info { width: calc(var(--ts) * var(--tw) * var(--ct) * 17px); height: calc(var(--ts) * var(--tw) * var(--ct) * 17px); color: var(--rf-mut); }
   .rf-h-right { margin-left: auto; display: inline-flex; align-items: center; gap: calc(var(--ts) * var(--tw) * var(--ct) * 7px); flex: none; }
   .rf-note { font-size: calc(var(--ts) * var(--tw) * var(--ct) * 12px); color: var(--rf-mut); white-space: nowrap; }
   .rf-iconbtn {
     display: grid; place-items: center;
     width: calc(var(--ts) * var(--tw) * var(--ct) * 24px); height: calc(var(--ts) * var(--tw) * var(--ct) * 24px);
     padding: 0; border: 0; border-radius: 50%; background: transparent;
-    color: #8f979e; cursor: pointer;
+    color: var(--rf-mut); cursor: pointer;
   }
   .rf-iconbtn svg { width: calc(var(--ts) * var(--tw) * var(--ct) * 18px); height: calc(var(--ts) * var(--tw) * var(--ct) * 18px); }
   .rf-iconbtn:hover { color: var(--rf-body); }
@@ -350,7 +353,8 @@
   .rf-rank-p { font-size: calc(var(--ts) * var(--tw) * var(--ct) * 11.5px); color: var(--rf-faint); }
 
   /* ================================================ card 2 · Learning progress */
-  .rf-learn-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--vs) * var(--vw) * var(--cv) * 4px); margin-top: calc(var(--vs) * var(--vw) * var(--cv) * 2px); }
+  .rf-learn-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: calc(var(--vs) * var(--vw) * var(--cv) * 10px); margin-top: calc(var(--vs) * var(--vw) * var(--cv) * 2px); }
+  .rf-learn-journey { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--vs) * var(--vw) * var(--cv) * 8px); }
   .rf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: none; }
   .rf-stat { display: flex; gap: calc(var(--ts) * var(--tw) * var(--ct) * 9px); min-width: 0; padding: 0 clamp(7px, 0.9vw, 12px); border-left: 1px solid var(--rf-line); }
   .rf-stat:first-child { border-left: 0; padding-left: 0; }
@@ -362,7 +366,7 @@
   .rf-stat-l { font-size: calc(var(--ts) * var(--tw) * var(--ct) * 12.5px); font-weight: 700; line-height: 1.15; color: var(--rf-ink); }
   .rf-stat-m { margin-top: calc(var(--vs) * var(--vw) * var(--cv) * 2px); font-size: calc(var(--ts) * var(--tw) * var(--ct) * 10px); color: var(--rf-faint); white-space: nowrap; }
   .rf-journey-h { flex: none; margin: 0; font-family: var(--rf-serif); font-size: calc(var(--ts) * var(--tw) * var(--ct) * 13px); font-weight: 700; color: var(--rf-ink); }
-  .rf-journey { flex: none; display: flex; flex-direction: column; gap: calc(var(--vs) * var(--vw) * var(--cv) * 3px); }
+  .rf-journey { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; gap: calc(var(--vs) * var(--vw) * var(--cv) * 4px); }
   .rf-mod {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(clamp(38px, 5.4vw, 120px), 1.25fr) auto auto;
@@ -375,7 +379,7 @@
   .rf-bar { height: calc(var(--vs) * var(--vw) * var(--cv) * 5px); border-radius: 99px; background: #eef1f3; overflow: hidden; }
   .rf-bar i { display: block; height: 100%; border-radius: 99px; background: var(--rf-orange); }
   .rf-mod b { font-weight: 700; white-space: nowrap; }
-  .rf-mod svg { width: calc(var(--ts) * var(--tw) * var(--ct) * 12px); height: calc(var(--ts) * var(--tw) * var(--ct) * 12px); color: #9aa1a8; }
+  .rf-mod svg { width: calc(var(--ts) * var(--tw) * var(--ct) * 12px); height: calc(var(--ts) * var(--tw) * var(--ct) * 12px); color: var(--rf-mut); }
   .rf-hint {
     flex: none;
     display: flex;
@@ -469,7 +473,7 @@
     flex: 1 1 0;
     min-height: 0;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: calc(var(--ts) * var(--tw) * var(--ct) * 11px);
     padding: calc(var(--vs) * var(--vw) * var(--cv) * 4px) 0;
@@ -513,18 +517,18 @@
   .rf-take { grid-column: 1 / -1; }
   .rf-take-h { display: flex; align-items: center; gap: calc(var(--ts) * var(--tw) * var(--ct) * 11px); flex: none; }
   .rf-take-h .rf-ico { width: calc(var(--ts) * var(--tw) * var(--ct) * 20px); height: calc(var(--ts) * var(--tw) * var(--ct) * 20px); color: var(--rf-orange); }
-  .rf-take-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: calc(var(--vs) * var(--vw) * var(--cv) * 4px); }
+  .rf-take-body { flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; align-items: start; }
   .rf-take-col { min-width: 0; padding: 0 clamp(9px, 1.1vw, 18px); border-left: 1px solid var(--rf-line); display: flex; flex-direction: column; }
   .rf-take-col:first-child { border-left: 0; padding-left: 0; }
   .rf-take-col:last-child { padding-right: 0; }
-  .rf-take-ch { display: flex; align-items: center; gap: calc(var(--ts) * var(--tw) * var(--ct) * 7px); margin-bottom: calc(var(--vs) * var(--vw) * var(--cv) * 4px); font-size: calc(var(--ts) * var(--tw) * var(--ct) * 13.5px); font-weight: 700; color: var(--rf-ink); }
+  .rf-take-ch { display: flex; align-items: center; gap: calc(var(--ts) * var(--tw) * var(--ct) * 7px); margin-bottom: calc(var(--vs) * var(--vw) * var(--cv) * 9px); font-size: calc(var(--ts) * var(--tw) * var(--ct) * 15px); font-weight: 700; color: var(--rf-ink); }
   .rf-take-ch svg { flex: none; width: calc(var(--ts) * var(--tw) * var(--ct) * 19px); height: calc(var(--ts) * var(--tw) * var(--ct) * 19px); }
   .rf-take-ch.is-good svg { color: var(--rf-green); }
   .rf-take-ch.is-warn svg { color: var(--rf-orange); }
   .rf-take-ch.is-next svg { color: var(--rf-orange-deep); }
-  .rf-take ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--vs) * var(--vw) * var(--cv) * 4px); }
-  .rf-take li { position: relative; padding-left: calc(var(--ts) * var(--tw) * var(--ct) * 13px); font-size: calc(var(--ts) * var(--tw) * var(--ct) * 11.5px); line-height: 1.3; color: var(--rf-body); }
-  .rf-take li::before { content: ""; position: absolute; left: 0; top: 0.52em; width: 4px; height: 4px; border-radius: 50%; background: var(--rf-orange); }
+  .rf-take ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--vs) * var(--vw) * var(--cv) * 9px); }
+  .rf-take li { position: relative; padding-left: calc(var(--ts) * var(--tw) * var(--ct) * 16px); font-size: calc(var(--ts) * var(--tw) * var(--ct) * 14px); line-height: 1.45; color: var(--rf-body); }
+  .rf-take li::before { content: ""; position: absolute; left: 0; top: 0.58em; width: 5px; height: 5px; border-radius: 50%; background: var(--rf-orange); }
   .rf-take li b { font-weight: 700; color: var(--rf-ink); }
   .rf-next { display: flex; flex-direction: column; gap: calc(var(--vs) * var(--vw) * var(--cv) * 4px); }
   .rf-next-row { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: calc(var(--ts) * var(--tw) * var(--ct) * 10px); font-size: calc(var(--ts) * var(--tw) * var(--ct) * 11.5px); line-height: 1.3; }
@@ -567,7 +571,7 @@
 }
 .t005-annot[hidden] { display: none; }
 .t005-code, .t005-annot code { font-family: var(--mono); font-size: 0.94em; }
-@media (max-width: 1560px) { .t005-rb-note { display: none; } }
+@media (max-width: 1320px) { .t005-rb-note { display: none; } }
 /* the product body font scales in variant B; keep the review bar at its own
    fixed chrome type so its 44 px height never changes */
 .kit-rb, .kit-rb-controls, .kit-rb a, .kit-rb button { font-size: 10.5px; line-height: 1.45; }
@@ -624,8 +628,107 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
   body[data-size="B"] { --ts: calc(0.92 * var(--ui)); --vs: calc(0.76 * var(--uv)); }
 }
 </style>
+
+<style id="t006-home">
+/* ==========================================================================
+   T-20261214-006 · Employee home rework — walkthrough states + real-data tags.
+   Page-scoped; the approved T-202611-001 composition and T-202611-005 sizing
+   (body[data-size="B"]) are kept. No iframe rules.
+   ========================================================================== */
+.rf-only { display: none !important; }
+body[data-home="outstanding"] .rf-only-outstanding,
+body[data-home="inprogress"] .rf-only-inprogress,
+body[data-home="completed"] .rf-only-completed,
+body[data-home="none"] .rf-only-none { display: inline-flex !important; align-items: center; gap: calc(var(--ts) * var(--tw) * var(--ct) * 7px); }
+
+/* what is live vs the approved static figures */
+.rf-state-tag {
+  display: inline-flex; align-items: center; flex: none;
+  height: calc(var(--ts) * var(--tw) * var(--ct) * 19px);
+  padding: 0 calc(var(--ts) * var(--tw) * var(--ct) * 7px);
+  border: 1px solid var(--rf-line-2);
+  border-radius: 6px;
+  background: #f7f8f9;
+  font-family: var(--sans);
+  font-size: calc(var(--ts) * var(--tw) * var(--ct) * 9.5px);
+  font-weight: 700; letter-spacing: 0.01em;
+  color: var(--rf-mut);
+  white-space: nowrap;
+}
+.rf-state-tag.is-live { border-color: #ffcdb0; background: var(--rf-wash); color: var(--rf-orange-deep); }
+.rf-card-h > .rf-state-tag { margin-left: calc(var(--ts) * var(--tw) * var(--ct) * 2px); }
+
+/* page-head status chip (due date is display-only and muted) */
+.rf-deadline .rf-dot {
+  flex: none; width: calc(var(--ts) * var(--tw) * var(--ct) * 10px); height: calc(var(--ts) * var(--tw) * var(--ct) * 10px);
+  background: var(--rf-orange);
+}
+body[data-home="completed"] .rf-deadline .rf-dot { background: var(--rf-green); }
+body[data-home="none"] .rf-deadline .rf-dot { background: var(--rf-line-2); }
+.rf-deadline .rf-only { color: var(--rf-ink); }
+
+/* All Assessments link — the result / Attempts entry */
+.rf-due-h .rf-h-right { color: inherit; font-weight: 400; }
+.rf-all-link {
+  display: inline-flex; align-items: center; gap: calc(var(--ts) * var(--tw) * var(--ct) * 5px);
+  font-size: calc(var(--ts) * var(--tw) * var(--ct) * 12px); font-weight: 700;
+  color: var(--rf-orange-deep); text-decoration: none; white-space: nowrap;
+}
+.rf-all-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* Outstanding work rows on real delivered Assessments */
+.rf-due-block { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; }
+body[data-home="outstanding"] .rf-due-block.rf-home-outstanding,
+body[data-home="inprogress"] .rf-due-block.rf-home-inprogress,
+body[data-home="completed"] .rf-due-block.rf-home-completed,
+body[data-home="none"] .rf-due-block.rf-home-none { display: flex; }
+
+.rf-prog-tile {
+  flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: relative; z-index: 2;
+  width: calc(var(--ts) * var(--tw) * var(--ct) * 44px);
+  height: calc(var(--ts) * var(--tw) * var(--ct) * 40px);
+  border-radius: 10px;
+  background: var(--rf-wash-2);
+  line-height: 1;
+}
+.rf-prog-tile b { font-family: var(--rf-serif); font-size: calc(var(--ts) * var(--tw) * var(--ct) * 17px); font-weight: 700; color: var(--rf-ink); }
+.rf-prog-tile span { margin-top: calc(var(--vs) * var(--vw) * var(--cv) * 1px); font-size: calc(var(--ts) * var(--tw) * var(--ct) * 9px); color: var(--rf-ink); }
+.rf-prog-tile.is-done { background: #e9f6f1; }
+.rf-prog-tile.is-done b { color: #056f50; }
+
+.rf-due-t { display: flex; align-items: center; gap: calc(var(--ts) * var(--tw) * var(--ct) * 8px); }
+.rf-due-status {
+  display: inline-flex; align-items: center; gap: calc(var(--ts) * var(--tw) * var(--ct) * 6px);
+  flex: none; font-size: calc(var(--ts) * var(--tw) * var(--ct) * 9.5px);
+  font-weight: 700; letter-spacing: 0.01em; color: var(--rf-mut); white-space: nowrap;
+}
+.rf-due-status::before { content: ""; flex: none; width: calc(var(--ts) * var(--tw) * var(--ct) * 9px); height: calc(var(--ts) * var(--tw) * var(--ct) * 9px); background: var(--rf-line-2); }
+.rf-due-status.is-progress::before { background: var(--rf-orange); }
+.rf-due-status.is-start::before { background: #b9c1c8; }
+.rf-due-status.is-done::before { background: var(--rf-green); }
+.rf-due-date { color: var(--rf-faint); }
+.rf-due-date.is-overdue { color: var(--rf-mut); }
+
+a.rf-start { text-decoration: none; }
+.rf-due-m { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+.rf-start.is-result { border-color: var(--rf-orange); color: var(--rf-ink); background: #fff; }
+.rf-start.is-result:hover { border-color: var(--rf-ink); }
+
+.rf-due-empty {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  gap: calc(var(--vs) * var(--vw) * var(--cv) * 7px);
+}
+.rf-due-empty b { font-family: var(--rf-serif); font-size: calc(var(--ts) * var(--tw) * var(--ct) * 17px); font-weight: 700; color: var(--rf-ink); }
+.rf-due-empty > span { display: block; max-width: 46ch; font-size: calc(var(--ts) * var(--tw) * var(--ct) * 11.5px); line-height: 1.45; color: var(--rf-mut); }
+.rf-due-empty a { font-size: calc(var(--ts) * var(--tw) * var(--ct) * 12px); font-weight: 700; color: var(--rf-orange-deep); text-decoration: none; }
+.rf-due-empty a:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* keep the review bar to its own type scale (as T-005 does) */
+.kit-rb, .kit-rb-controls, .kit-rb a, .kit-rb button { font-size: 10.5px; line-height: 1.45; }
+</style>
 </head>
-<body>
+<body data-size="B" data-home="outstanding">
 
 <!-- icon sprite: product drawing style — 24px grid, 1.75 stroke, round joins -->
 <svg class="rf-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -648,7 +751,6 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
 </svg>
 
 <!-- ============================================================ review bar -->
-<!-- ============================================================ review bar -->
 <div class="kit-rb" role="note" aria-label="Proposal review controls">
   <div class="kit-rb-inner">
     <span class="kit-rb-id">T-20261214-005</span>
@@ -656,39 +758,38 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
     <div class="kit-rb-controls">
       <span class="kit-seg">
         <span class="kit-seg-label">Wide-screen rule</span>
-        <button type="button" data-kit-set="size:A" aria-pressed="true">A · Max-width cap</button>
-        <button type="button" data-kit-set="size:B" aria-pressed="false">B · Proportional scale</button>
+        <button type="button" data-kit-set="size:A" aria-pressed="false">A · Max-width cap</button>
+        <button type="button" data-kit-set="size:B" aria-pressed="true">B · Proportional scale</button>
         <button type="button" data-kit-set="size:C" aria-pressed="false">C · Hybrid</button>
       </span>
-      <span class="kit-rb-note t005-rb-note">B recommended · judge at the real window size, in a tab</span>
+      <span class="kit-rb-note t005-rb-note">B recommended · judge in a tab</span>
       <button type="button" class="t005-notes-btn" data-t005-notes aria-expanded="false">Implementation values</button>
       <a href="?chrome=0" onclick="event.preventDefault(); document.body.classList.toggle('kit-chrome-off');">Hide chrome</a>
     </div>
   </div>
-</div>
+</div></div>
 
 <div class="rf-app">
 
   <!-- ----------------------------------------------------- faceted hero art -->
   <div class="rf-hero" aria-hidden="true">
-    
+
     <img class="rf-hero-img" src="hero-issuer-supplied.png" alt="" />
   </div>
 
   <!-- ---------------------------------------------------------------- header -->
   <header class="rf-head">
     <div class="rf-head-inner">
-      <a class="rf-brand" href="#" onclick="return false;">
+      <a class="rf-brand" href="../../T-20261214-006/proposal/employee-home.html">
         <svg class="rf-logo" viewBox="0 0 70 53" aria-hidden="true" focusable="false"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg>
         <span class="rf-brand-div" aria-hidden="true"></span>
         <span class="rf-brand-word">AI Skill Scanner</span>
       </a>
       <span class="rf-div" aria-hidden="true"></span>
       <nav class="rf-nav" aria-label="Primary">
-        <a class="is-current" href="#" onclick="return false;" aria-current="page">Dashboard</a>
-        <a href="#" onclick="return false;">Assessments</a>
-        <a href="#" onclick="return false;">Course Library</a>
-        <a href="#" onclick="return false;">Insights</a>
+        <a class="is-current" href="../../T-20261214-006/proposal/employee-home.html" aria-current="page">Dashboard</a>
+        <a href="../../T-20261214-006/proposal/employee-assessments.html">Assessments</a>
+        <a href="../../T-20261214-008/proposal/employee-course-library.html">Course Library</a>
       </nav>
       <button class="rf-avatar" type="button" aria-label="Account menu — Amara Okafor">
         <i aria-hidden="true">AO</i>
@@ -702,20 +803,35 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
     <div class="rf-pagehead">
       <div class="rf-pagehead-main">
         <h1 class="rf-title">Welcome back, Amara</h1>
-        <p class="rf-sub">PwC Hong Kong · Finance, Business · Q4 2026 assessment cycle · demo data</p>
+        <p class="rf-sub">PwC Hong Kong · Finance, Business</p>
         <div class="rf-deadline">
-          <svg class="rf-ico" aria-hidden="true"><use href="#rf-i-cal"/></svg>
-          <span>Next deadline: <b>22 Dec 2026</b> (11 days)</span>
+          <span class="rf-dot" aria-hidden="true"></span>
+          <span class="rf-only rf-only-outstanding">2 Assessments outstanding</span>
+          <span class="rf-only rf-only-completed">Prompt foundations <b>completed 14 Dec 2026</b></span>
+          <span class="rf-only rf-only-none">No Assessments outstanding</span>
         </div>
       </div>
       <div class="rf-head-actions">
-        <a class="rf-btn is-dark" href="#" onclick="return false;">
-          <svg class="rf-ico" aria-hidden="true"><use href="#rf-i-book"/></svg>
-          Course Library
+        <div class="rf-head-course">
+          <a class="rf-btn is-dark" href="../../T-20261214-008/proposal/employee-course-library.html">
+            <svg class="rf-ico" aria-hidden="true"><use href="#rf-i-book"/></svg>
+            Course Library
+          </a>
+          <a class="rf-btn is-outline" href="../../T-20261214-008/proposal/employee-course-library.html">
+            Continue learning
+            <svg class="rf-ico rf-chev" aria-hidden="true"><use href="#rf-i-chev"/></svg>
+          </a>
+        </div>
+        <a class="rf-btn is-orange rf-only rf-only-outstanding" href="../../T-20261214-006/proposal/assessment-attempt.html?step=single">
+          Start assessment
           <svg class="rf-ico rf-chev" aria-hidden="true"><use href="#rf-i-chev"/></svg>
         </a>
-        <a class="rf-btn is-orange" href="#" onclick="return false;">
-          Continue learning
+        <a class="rf-btn is-orange rf-only rf-only-completed" href="../../T-20261214-006/proposal/assessment-report-actions.html?state=completed">
+          View report
+          <svg class="rf-ico rf-chev" aria-hidden="true"><use href="#rf-i-chev"/></svg>
+        </a>
+        <a class="rf-btn is-orange rf-only rf-only-none" href="../../T-20261214-006/proposal/employee-assessments.html?tab=outstanding">
+          View Assessments
           <svg class="rf-ico rf-chev" aria-hidden="true"><use href="#rf-i-chev"/></svg>
         </a>
       </div>
@@ -728,18 +844,11 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
       <section class="rf-card rf-fluency" aria-labelledby="rf-fluency-h">
         <div class="rf-card-h rf-fluency-h">
           <h2 class="rf-card-t" id="rf-fluency-h">Your AI fluency</h2>
-          <svg class="rf-ico rf-info" aria-hidden="true"><use href="#rf-i-info"/></svg>
-          <span class="rf-note">Updated 28 Nov 2026</span>
-          <button class="rf-iconbtn" type="button" aria-label="Refresh AI fluency">
-            <svg class="rf-ico" aria-hidden="true"><use href="#rf-i-refresh"/></svg>
-          </button>
         </div>
 
         <div class="rf-fluency-body">
           <div class="rf-dial">
-            <svg viewBox="0 0 200 200" role="img" aria-label="AI fluency 78 out of 100, Practitioner level. The outer ring marks the 76th percentile in Finance.">
-              <circle cx="100" cy="100" r="92" fill="none" stroke="#eef1f3" stroke-width="5"/>
-              <circle class="rf-num" cx="100" cy="100" r="92" fill="none" stroke="#ffc79e" stroke-width="5" stroke-linecap="butt" pathLength="100" stroke-dasharray="76 24" transform="rotate(-90 100 100)"/>
+            <svg viewBox="0 0 200 200" role="img" aria-label="AI fluency 78 out of 100, Practitioner level.">
               <circle cx="100" cy="100" r="78" fill="none" stroke="#f0f2f4" stroke-width="16"/>
               <circle class="rf-num" cx="100" cy="100" r="78" fill="none" stroke="#fd5108" stroke-width="16" stroke-linecap="butt" pathLength="100" stroke-dasharray="78 22" transform="rotate(-90 100 100)"/>
             </svg>
@@ -754,9 +863,8 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
             <div class="rf-level-pct">76th percentile</div>
             <div class="rf-delta">
               <svg aria-hidden="true"><use href="#rf-i-up"/></svg>
-              <span><b>+6</b> since August</span>
+              <span><b>6</b> points since August</span>
             </div>
-            <div class="rf-level-note">Outer ring: percentile in Finance</div>
           </div>
 
           <div class="rf-standing">
@@ -807,12 +915,6 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
       <section class="rf-card rf-learning" aria-labelledby="rf-learn-h">
         <div class="rf-card-h">
           <h2 class="rf-card-t" id="rf-learn-h">Learning progress</h2>
-          <span class="rf-h-right">
-            <button class="rf-note" type="button" style="display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;font-family:var(--sans);cursor:pointer;color:var(--rf-mut)">
-              Q4 2026 cycle
-              <svg class="rf-ico rf-ico-sm" aria-hidden="true" style="width:12px;height:12px"><use href="#rf-i-chev-d"/></svg>
-            </button>
-          </span>
         </div>
 
         <div class="rf-learn-body">
@@ -840,6 +942,7 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
             </div>
           </div>
 
+          <div class="rf-learn-journey">
           <h3 class="rf-journey-h">Your learning journey</h3>
           <div class="rf-journey">
             <div class="rf-mod">
@@ -861,10 +964,6 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
               <svg aria-hidden="true"><use href="#rf-i-chev"/></svg>
             </div>
           </div>
-
-          <div class="rf-hint">
-            <svg aria-hidden="true"><use href="#rf-i-info"/></svg>
-            <span><b>Next module:</b> Specifying output format · 18 min &nbsp; Agentic Workflows opens 12 Jan 2027</span>
           </div>
         </div>
       </section>
@@ -873,8 +972,6 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
       <section class="rf-card rf-breakdown" aria-labelledby="rf-bd-h">
         <div class="rf-card-h rf-bd-h">
           <h2 class="rf-card-t" id="rf-bd-h">Score breakdown</h2>
-          <svg class="rf-ico rf-info" aria-hidden="true"><use href="#rf-i-info"/></svg>
-          <span class="rf-h-right"><span class="rf-bd-ws">Weighted score</span><span class="rf-bd-wsv rf-num">78</span></span>
         </div>
 
         <div class="rf-bd-body">
@@ -890,15 +987,11 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
                 <div class="rf-peer-v rf-num">74<small>/100</small></div>
               </div>
             </div>
-            <div class="rf-peer-d">
-              <svg aria-hidden="true"><use href="#rf-i-up"/></svg>
-              <span>+4 vs peers</span>
-            </div>
           </div>
 
           <div class="rf-chart">
             <div class="rf-chart-top">
-              <span class="rf-chart-t">Mean of completed assessments by type · 0–100</span>
+              <span class="rf-chart-t">Mean of completed assessments</span>
               <span class="rf-legend" aria-hidden="true">
                 <span><i></i>You</span>
                 <span><i></i>Peer average</span>
@@ -919,19 +1012,19 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
                 <div class="rf-groups">
                   <div class="rf-group">
                     <div class="rf-bars">
-                      <div class="rf-bar-v is-you" style="--val:84"><span class="rf-vv rf-num">84 <em>(+3)</em></span></div>
+                      <div class="rf-bar-v is-you" style="--val:84"><span class="rf-vv rf-num">84</span></div>
                       <div class="rf-bar-v is-peer" style="--val:80"><span class="rf-vv rf-num">80</span></div>
                     </div>
                   </div>
                   <div class="rf-group">
                     <div class="rf-bars">
-                      <div class="rf-bar-v is-you" style="--val:71"><span class="rf-vv rf-num">71 <em>(−2)</em></span></div>
+                      <div class="rf-bar-v is-you" style="--val:71"><span class="rf-vv rf-num">71</span></div>
                       <div class="rf-bar-v is-peer" style="--val:80"><span class="rf-vv rf-num">80</span></div>
                     </div>
                   </div>
                   <div class="rf-group">
                     <div class="rf-bars">
-                      <div class="rf-bar-v is-you" style="--val:79"><span class="rf-vv rf-num">79 <em>(+6)</em></span></div>
+                      <div class="rf-bar-v is-you" style="--val:79"><span class="rf-vv rf-num">79</span></div>
                       <div class="rf-bar-v is-peer" style="--val:76"><span class="rf-vv rf-num">76</span></div>
                     </div>
                   </div>
@@ -939,7 +1032,7 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
               </div>
               <div class="rf-xrow">
                 <div class="rf-xcell"><b>AI essentials</b><span>2 assessments · 4 above target</span></div>
-                <div class="rf-xcell"><b>Role-based simulation</b><span>1 assessment · 9 below target · <span class="rf-focus">focus</span></span></div>
+                <div class="rf-xcell"><b>Role-based simulation</b><span>1 assessment · 9 below target</span></div>
                 <div class="rf-xcell"><b>Prompting</b><span>2 assessments · 1 below target</span></div>
               </div>
             </div>
@@ -951,67 +1044,74 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
       <section class="rf-card rf-due-card" aria-labelledby="rf-due-h">
         <div class="rf-card-h rf-due-h">
           <h2 class="rf-card-t" id="rf-due-h">Outstanding work</h2>
+          <span class="rf-state-tag is-live">Live</span>
           <span class="rf-h-right">
-            <svg aria-hidden="true"><use href="#rf-i-clock"/></svg>
-            3 due · next 22 Dec
+            <a class="rf-all-link rf-only rf-only-outstanding" href="../../T-20261214-006/proposal/employee-assessments.html?tab=outstanding">All Assessments →</a>
+            <a class="rf-all-link rf-only rf-only-completed" href="../../T-20261214-006/proposal/employee-assessments.html?tab=completed">All Assessments →</a>
+            <a class="rf-all-link rf-only rf-only-none" href="../../T-20261214-006/proposal/employee-assessments.html?tab=outstanding">All Assessments →</a>
           </span>
         </div>
 
         <div class="rf-due">
-          <div class="rf-due-row">
-            <div class="rf-date"><b class="rf-num">22</b><span>Dec</span><em>(11 days)</em></div>
-            <div class="rf-due-b">
-              <div class="rf-due-t">Verifying AI output</div>
-              <div class="rf-due-m">Course · 30 min · Discernment gap</div>
+          <!-- two outstanding — Amara's delivered Assessments 176 and 177 -->
+          <div class="rf-due-block rf-home-outstanding">
+            <div class="rf-due-row">
+              <div class="rf-due-b">
+                <div class="rf-due-t"><span class="rf-due-status is-start">Not started</span> Vendor spend audit</div>
+                <div class="rf-due-m">Assessment · <span class="rf-due-date is-overdue">Due 3 days ago</span></div>
+              </div>
+              <a class="rf-start" href="../../T-20261214-006/proposal/assessment-attempt.html?step=single">
+                <svg aria-hidden="true"><use href="#rf-i-play"/></svg>
+                Start
+              </a>
             </div>
-            <button class="rf-start" type="button">
-              <svg aria-hidden="true"><use href="#rf-i-play"/></svg>
-              Start
-            </button>
+            <div class="rf-due-row">
+              <div class="rf-due-b">
+                <div class="rf-due-t"><span class="rf-due-status is-start">Not started</span> Data handling essentials</div>
+                <div class="rf-due-m">Assessment · <span class="rf-due-date">Due 28 Dec 2026</span></div>
+              </div>
+              <a class="rf-start" href="../../T-20261214-006/proposal/assessment-attempt.html?step=single">
+                <svg aria-hidden="true"><use href="#rf-i-play"/></svg>
+                Start
+              </a>
+            </div>
           </div>
-          <div class="rf-due-row">
-            <div class="rf-date"><b class="rf-num">5</b><span>Jan</span><em>(25 days)</em></div>
-            <div class="rf-due-b">
-              <div class="rf-due-t">Writing precise instructions</div>
-              <div class="rf-due-m">Course · 45 min · Description gap</div>
+
+          <!-- just completed with a link to the Assessment report; 177 is still outstanding -->
+          <div class="rf-due-block rf-home-completed">
+            <div class="rf-due-row">
+              <div class="rf-due-b">
+                <div class="rf-due-t"><span class="rf-due-status is-done">Completed</span> Prompt foundations</div>
+                <div class="rf-due-m">Assessment · Completed 14 Dec 2026 · Final Score 78.2 · from Attempt 2</div>
+              </div>
+              <a class="rf-start is-result" href="../../T-20261214-006/proposal/assessment-report-actions.html?state=completed">View report</a>
             </div>
-            <button class="rf-start" type="button">
-              <svg aria-hidden="true"><use href="#rf-i-play"/></svg>
-              Start
-            </button>
+            <div class="rf-due-row">
+              <div class="rf-due-b">
+                <div class="rf-due-t"><span class="rf-due-status is-start">Not started</span> Vendor spend audit</div>
+                <div class="rf-due-m">Assessment · <span class="rf-due-date is-overdue">Due 3 days ago</span></div>
+              </div>
+              <a class="rf-start" href="../../T-20261214-006/proposal/assessment-attempt.html?step=single">
+                <svg aria-hidden="true"><use href="#rf-i-play"/></svg>
+                Start
+              </a>
+            </div>
           </div>
-          <div class="rf-due-row">
-            <div class="rf-date"><b class="rf-num">9</b><span>Jan</span><em>(29 days)</em></div>
-            <div class="rf-due-b">
-              <div class="rf-due-t">Responsible AI &amp; Data Handling</div>
-              <div class="rf-due-m">Assessment · 2 questions · 1 attempt left</div>
+
+          <!-- none outstanding -->
+          <div class="rf-due-block rf-home-none">
+            <div class="rf-due-empty">
+              <span class="rf-due-status is-done">All clear</span>
+              <b>No Assessments outstanding</b>
+              <span>Nothing is waiting for you. Anything delivered to your Function or to you by name appears here — open Assessments for your results and Attempts.</span>
+              <a href="../../T-20261214-006/proposal/employee-assessments.html?tab=outstanding">View Assessments →</a>
             </div>
-            <button class="rf-start" type="button">
-              <svg aria-hidden="true"><use href="#rf-i-play"/></svg>
-              Start
-            </button>
-          </div>
-          <div class="rf-due-row">
-            <div class="rf-date"><b class="rf-num">12</b><span>Jan</span><em>(32 days)</em></div>
-            <div class="rf-due-b">
-              <div class="rf-due-t">Agentic Workflows</div>
-              <div class="rf-due-m">Assessment · 2 questions · window not open</div>
-            </div>
-            <span class="rf-locked" aria-disabled="true">
-              <svg aria-hidden="true"><use href="#rf-i-lock"/></svg>
-              Not open
-            </span>
           </div>
         </div>
       </section>
 
-      <!-- ==================================== 5 · Key takeaways and next steps -->
-      <section class="rf-card rf-take" aria-labelledby="rf-take-h">
-        <div class="rf-take-h">
-          <svg class="rf-ico" aria-hidden="true"><use href="#rf-i-bulb"/></svg>
-          <h2 class="rf-card-t" id="rf-take-h">Key takeaways and next steps</h2>
-        </div>
-
+      <!-- ==================================== 5 · Key takeaways -->
+      <section class="rf-card rf-take" aria-label="Key takeaways">
         <div class="rf-take-body">
           <div class="rf-take-col">
             <div class="rf-take-ch is-good">
@@ -1019,8 +1119,8 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
               What you do well
             </div>
             <ul>
-              <li><b>Verification</b> (check AI output against its source; Diligence 88)</li>
-              <li><b>Task framing</b> (hand the agent one step at a time; Delegation 82)</li>
+              <li><b>Check AI output against its source</b> before relying on it.</li>
+              <li><b>Frame one clear task at a time</b> for the agent.</li>
             </ul>
           </div>
           <div class="rf-take-col">
@@ -1029,20 +1129,9 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
               What to improve
             </div>
             <ul>
-              <li><b>Output format</b> (name format, units and audience; Description 61)</li>
-              <li><b>Second answers</b> (ask for the reasoning before accepting a plausible first response; Discernment 74)</li>
+              <li><b>Name the format, units and audience up front</b> so the response is usable without rework.</li>
+              <li><b>Ask for the reasoning behind a plausible first answer</b> before accepting it.</li>
             </ul>
-          </div>
-          <div class="rf-take-col">
-            <div class="rf-take-ch is-next">
-              <svg aria-hidden="true"><use href="#rf-i-next"/></svg>
-              Your next steps
-            </div>
-            <div class="rf-next">
-              <div class="rf-next-row"><span class="rf-next-date rf-num">22 Dec</span><span class="rf-next-txt"><b>Take Verifying AI output</b> · 30 min</span></div>
-              <div class="rf-next-row"><span class="rf-next-date rf-num">5 Jan</span><span class="rf-next-txt"><b>Take Writing precise instructions</b> · 45 min</span></div>
-              <div class="rf-next-row"><span class="rf-next-date rf-num">9 Jan</span><span class="rf-next-txt"><b>Finish Responsible AI &amp; Data Handling</b> · 2 questions</span></div>
-            </div>
           </div>
         </div>
       </section>
@@ -1057,14 +1146,18 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
 <!-- ============================ implementation values + measured numbers -->
 <aside class="t005-annot" id="t005-annot" hidden aria-label="Implementation values and measurements">
   <div class="kit-note">
+    <span class="kit-note-label">Scope</span>
+    <span>This employee-home sizing proposal applies the T-20261214-005 wide-screen layer to the revised <b>T-20261214-006 home</b>: real Outstanding work from delivered Assessments, Assessment-level Attempts, the display-only due date, the Course Library / Continue learning actions and the removed Insights nav, with no client-facing provenance tag. The four analytics cards stay the approved static figures. The admin dashboard stands alone in <code>proposal/admin-dashboard-sizing.html</code>.</span>
+  </div>
+  <div class="kit-note">
     <span class="kit-note-label">src change</span>
     <span><b>Employee home · reuse <code>--ts</code> / <code>--vs</code>.</b> Add <code>--ui-scale: clamp(1, innerWidth / 1440, 1.5)</code> (width) and <code>--ui-v = min(--ui-scale, 1 + (((innerHeight − 44px review bar) / 856) − 1) × 0.48)</code> (damped height fit so the single screen never clips), set by a small script on the page (the proposal file names them <code>--ui</code> / <code>--uv</code>). All type is already <code>calc(--ts × --tw × --ct × Npx)</code>: on wide screens set <code>--ts: calc(1.14 × --ui-scale)</code> (and the existing <code>max-height: 820 / 780 / 730px</code> values × the scale as combined <code>min-width: 1441px</code> queries), and vertical rhythm <code>--vs: --ui-v</code>. Scale the page's horizontal padding by <code>--ui-scale</code>; <code>@media (max-width: 1100px)</code> single-column guard unchanged. Everything page-scoped; no shared token, no zoom, inert below 1441px so ≤1440 is the agreed mock unchanged.</span>
   </div>
   <div class="kit-note">
     <span class="kit-note-label">measured</span>
-    <span>Chromium direct tab, review bar on. <b>Shipped app, before:</b> 1440×900 title 43.32px · first card 872.0×259.6 · heading/card-width 4.97%; 1920×1080 title 43.32px (+0%) · card 1172.3×351.4 (+34.4% wide) · 3.70% (−26%). <b>Variant B, after:</b> 1440×900 title 41.15px · card 872.98×252.19 · 4.71% (identical to the agreed mock); 1920×1080 title 54.87px (+33.3%) · card 1164.9×304.2 (+33.4% wide) · 4.71% — the 1440 ratio exactly. The agreed mock at 1920 reads 41.15px over 1173.3 = 3.51%; B is the wide-screen rule on top of it.</b></span>
+    <span>Chromium direct tab, review bar on. <b>Shipped app, before:</b> 1440×900 title 43.32px · first card 872.0×259.6 · heading/card-width 4.97%; 1920×1080 title 43.32px (+0%) · card 1172.3×351.4 (+34.4% wide) · 3.70% (−26%). <b>Variant B, after:</b> 1440×900 title 41.15px · card 872.98×266.39 · 4.71% (type scale and ratio unchanged; content is the revised T-006 home); 1920×1080 title 54.87px (+33.3%) · card 1164.86×324.81 (+33.4% wide) · 4.71% — the 1440 ratio exactly. The agreed mock at 1920 reads 41.15px over 1173.3 = 3.51%; B is the wide-screen rule on top of it.</span>
   </div>
-  <p class="kit-hint">Review rule: the ticket viewer's iframe is a capped, shorter viewport and compresses vh-based sizing — sizing must be judged by opening this proposal <b>full-tab at the real window size</b> beside the running app. Checked in a direct Chromium tab at 1440×900 / 1680×1050 / 1920×1080: no console errors, no horizontal overflow, single screen, no clipped content; all three variants identical to the agreed mock at 1440.</p>
+  <p class="kit-hint">Review rule: the ticket viewer's iframe is a capped, shorter viewport and compresses vh-based sizing — sizing must be judged by opening this proposal <b>full-tab at the real window size</b> beside the running app. Checked in a direct Chromium tab at 1440×900 / 1680×1050 / 1920×1080: no console errors, no horizontal overflow, single screen, no clipped content; all three variants render identically at 1440 (the sizing layer is inert at and below 1440; the content is the revised T-006 home).</p>
 </aside>
 
 <script>
@@ -1091,6 +1184,14 @@ body[data-size="C"] .rf-main { max-width: 1450px; margin-left: auto; margin-righ
   }
   update();
   window.addEventListener("resize", update);
+
+  /* B is the recommendation, so it opens by default; ?size=A|B|C still wins. */
+  (function () {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get("size")) return;
+    var b = document.querySelector('[data-kit-set="size:B"]');
+    if (b) b.click();
+  })();
 
   /* review-only annotation drawer */
   var button = document.querySelector("[data-t005-notes]");

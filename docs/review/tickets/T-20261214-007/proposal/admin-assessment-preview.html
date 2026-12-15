@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261214-007 — Admin Assessment preview: entry, shared journey shell and Preview Run report</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* ====================================================================
+     T-20261214-007 — admin Assessment preview (node admin-assessment-preview).
+
+     One proposal file:
+       ?state=entry        Entry variants A · list row / B · overview / C · publish area
+       ?state=journey      Shared journey shell around the Single prompt runner
+       ?state=conversation Shared journey shell around the Conversation runner
+       ?state=report       Finish → Assessment report view in preview mode
+       ?state=gate         The one preview gate, with not-ready / material-invalid states
+       ?entry=A|B|C        Entry variant (?entry=B)
+       ?disclosure=A|B|C   Preview disclosure: A shell strip · B runner sub-line · C none
+
+     Chrome comes from captured.css + kit.css. The shared journey shell, the
+     entry surfaces, the gate examples and the preview report layout are
+     proposal-local. No iframe-specific CSS; design at 1440.
+     ==================================================================== */
+  :root { --pv-top: 44px; }
+  html, body { margin: 0; }
+  body { background: var(--white); }
+  [hidden] { display: none !important; }
+  [data-kit-set] { cursor: pointer; }
+
+  /* -------------------------------------------------- state + variant */
+  body[data-state="entry"] .pv-state:not([data-pv-state="entry"]),
+  body[data-state="journey"] .pv-state:not([data-pv-state="journey"]),
+  body[data-state="conversation"] .pv-state:not([data-pv-state="conversation"]),
+  body[data-state="report"] .pv-state:not([data-pv-state="report"]),
+  body[data-state="gate"] .pv-state:not([data-pv-state="gate"]) { display: none !important; }
+
+  body[data-entry="A"] [data-entry-view]:not([data-entry-view="A"]),
+  body[data-entry="B"] [data-entry-view]:not([data-entry-view="B"]),
+  body[data-entry="C"] [data-entry-view]:not([data-entry-view="C"]) { display: none !important; }
+
+  /* disclosure: A · shell context strip (recommended) · B · runner sub-line · C · none */
+  .pv-context { display: none; }
+  body[data-disclosure="A"] .pv-context { display: inline-flex; }
+  .pv-sub-preview { display: none; }
+  body[data-disclosure="B"] .pv-sub-preview { display: inline; }
+
+  /* -------------------------------------------------- generic helpers */
+  .pv-wrap { padding-top: 34px; padding-bottom: 76px; }
+  .pv-lede { margin: 6px 0 0; max-width: 84ch; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .pv-card { border: 1px solid var(--line); background: var(--white); padding: 18px 20px 20px; }
+  .pv-card + .pv-card { margin-top: 14px; }
+  .pv-cols { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 22px; align-items: start; margin-top: 20px; }
+  .pv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+  .pv-section-title { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+  .pv-small { margin: 4px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+  .pv-table { margin-top: 4px; }
+  .pv-table td { vertical-align: top; }
+  .pv-table .row-action { white-space: nowrap; }
+  .pv-disabled { color: var(--faint); font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .pv-count { margin: 18px 0 0; font-size: 12.5px; color: var(--muted); }
+  .pv-empty-hint { margin: 5px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--faint); }
+
+  /* -------------------------------------------------- builder bar inset */
+  .pv-inset { margin-top: 26px; border: 1px solid var(--line); background: var(--white); }
+  .pv-bbar { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 9px 16px; border-bottom: 1px solid var(--line); }
+  .pv-bbar-back { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 12.5px; color: var(--muted); }
+  .pv-bbar-title { margin: 0; font-family: var(--serif); font-size: 21px; font-weight: 400; line-height: 1.15; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-bbar-status { display: inline-flex; align-items: center; gap: 7px; flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .pv-bbar-status .dot { width: 8px; height: 8px; background: var(--orange); flex: none; }
+  .pv-bbar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+  .pv-inset-cap { padding: 10px 16px; background: var(--grey-50); border-top: 1px solid var(--line); font-size: 12px; line-height: 1.55; color: var(--muted); }
+
+  /* -------------------------------------------------- entry B overview */
+  .pv-overview-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start; margin-top: 20px; }
+  .pv-qlist { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .pv-qrow { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .pv-qrow:last-child { border-bottom: 0; }
+  .pv-qnum { padding-top: 2px; font-size: 11px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .pv-qtitle { font-size: 13.5px; font-weight: 700; line-height: 1.45; color: var(--ink); }
+  .pv-qtype { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+  .pv-qreason { display: block; margin-top: 4px; font-size: 11.5px; line-height: 1.5; color: var(--muted); max-width: 62ch; }
+  .pv-qstate { text-align: right; white-space: nowrap; }
+  .pv-overview-side { border: 1px solid var(--line); padding: 16px 18px 18px; }
+  .pv-facts { margin: 8px 0 0; }
+  .pv-facts > div { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .pv-facts dt { font-size: 11.5px; color: var(--muted); }
+  .pv-facts dd { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink); }
+
+  /* -------------------------------------------------- entry C publish */
+  .pv-pubgate { margin-top: 20px; border: 1px solid var(--line); border-top: 2px solid var(--ink); background: var(--white); padding: 20px 22px 22px; }
+  .pv-pubgate-main { max-width: 78ch; }
+  .pv-pubgate-list { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .pv-pubgate-list li { display: grid; grid-template-columns: minmax(150px, auto) minmax(0, 1fr); gap: 4px 16px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .pv-pubgate-list b { color: var(--ink); }
+  .pv-pubgate-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+
+  /* -------------------------------------------------- shared journey shell */
+  .pv-focus { height: calc(100vh - var(--pv-top, 44px)); min-height: 620px; }
+  body.kit-chrome-off .pv-focus { height: 100vh; }
+  .pv-shell { flex: none; background: var(--white); border-bottom: 1px solid var(--line); }
+  .pv-shell-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-height: 46px; padding: 7px 24px; }
+  .pv-shell-exit { display: inline-flex; align-items: center; gap: 7px; flex: none; font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+  .pv-shell-exit:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .pv-shell-exit .icon { width: 16px; height: 16px; }
+  .pv-shell-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+  .pv-shell-name { font-family: var(--serif); font-size: 19px; font-weight: 400; line-height: 1.2; color: var(--ink); white-space: nowrap; }
+  .pv-shell-div { flex: none; width: 1px; height: 18px; background: var(--line); }
+  .pv-shell-progress { font-size: 12.5px; line-height: 1.4; color: var(--muted); white-space: nowrap; }
+  .pv-shell-progress b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pv-steps { display: inline-flex; align-items: center; gap: 4px; }
+  .pv-steps span { width: 9px; height: 9px; border: 1px solid var(--line-strong); background: var(--white); }
+  .pv-steps .is-done { background: var(--ink); border-color: var(--ink); }
+  .pv-steps .is-current { background: var(--orange); border-color: var(--orange); }
+  .pv-shell-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; flex: none; }
+  .pv-context { align-items: center; gap: 8px; padding-right: 12px; border-right: 1px solid var(--line); font-size: 12px; line-height: 1.4; color: var(--muted); white-space: nowrap; }
+  .pv-context b { color: var(--ink); font-weight: 700; }
+  .pv-shell-right .btn { white-space: nowrap; }
+  .pv-shell-limit { font-size: 12px; line-height: 1.4; color: var(--muted); white-space: nowrap; }
+  .pv-shell-limit b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* not-ready warning, one consistent strip inside the shell */
+  .pv-warning { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 7px 24px; border-bottom: 1px solid var(--line); background: var(--orange-wash, #fdf0e8); font-size: 12.5px; line-height: 1.5; color: var(--text); }
+  .pv-warning .label { font-weight: 700; color: var(--ink); }
+  .pv-warning .row-action { font-size: 12.5px; white-space: nowrap; }
+
+  .pv-runner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+  /* the single prompt answer column; classes the runner renders */
+  .answer-panel { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+  .answer-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 20px 10px; border-bottom: 1px solid var(--line); }
+  .answer-head h2 { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+  .answer-head .micro { flex: none; }
+  .answer-body { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow-y: auto; padding: 14px 20px 18px; }
+  .answer-body .textarea { flex: 1; min-height: 320px; resize: vertical; }
+  .answer-foot { flex: none; padding: 0 20px 16px; }
+
+  /* -------------------------------------------------- report (T-002 layout) */
+  .rep-wrap { max-width: 1180px; padding-top: 34px; padding-bottom: 76px; }
+  .rep-meta { display: flex; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .rep-meta span { font-size: 13px; line-height: 1.5; color: var(--muted); }
+  .rep-meta span + span::before { content: ""; display: inline-block; width: 1px; height: 11px; margin: 0 12px; background: var(--line-strong); vertical-align: -1px; }
+  .rep-context { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .rep-context b { color: var(--ink); font-weight: 700; }
+  .rep-grid { display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); grid-auto-rows: auto; gap: 22px; margin-top: 28px; align-items: stretch; }
+  .rep-card { min-width: 0; border: 1px solid #e9e2d8; border-radius: 10px; background: var(--white); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 28px rgba(16, 24, 40, 0.05); padding: 22px 24px 24px; }
+  .rep-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .rep-card-head::before { content: ""; flex: none; width: 4px; height: 20px; border-radius: 2px; background: var(--orange); }
+  .rep-card-title { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+  .rep-overall-card { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; }
+  .rep-label-card { grid-column: 2; grid-row: 1; }
+  .rep-well-card { grid-column: 1; grid-row: 2; }
+  .rep-breakdown-card { grid-column: 2; grid-row: 2; }
+  .rep-work-card { grid-column: 1; grid-row: 3; }
+  .rep-courses-card { grid-column: 2; grid-row: 3; }
+  .rep-overall { display: flex; flex: 1 1 auto; gap: 26px; align-items: center; }
+  .rep-gauge { flex: none; width: 150px; text-align: center; }
+  .rep-gauge-wrap { position: relative; width: 150px; height: 150px; }
+  .rep-gauge svg { display: block; width: 150px; height: 150px; }
+  .rep-gauge-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+  .rep-gauge-num { font-family: var(--sans); font-size: 38px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rep-gauge-out { margin-top: 5px; font-size: 12px; color: var(--muted); }
+  .rep-gauge-label { margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .rep-overall-side { flex: 1 1 auto; min-width: 0; }
+  .rep-overline { font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .rep-peer-num { margin-top: 4px; font-family: var(--sans); font-size: 30px; font-weight: 700; line-height: 1.05; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rep-peer-num span { font-size: 15px; font-weight: 400; color: var(--muted); }
+  .rep-peer-from { margin-top: 4px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .rep-overall-divider { margin: 16px 0 14px; border: 0; border-top: 1px solid var(--line); }
+  .rep-percentile { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--orange-tint); border-radius: 8px; background: var(--orange-wash, #fdf0e8); }
+  .rep-percentile .kit-icon { flex: none; width: 15px; height: 15px; color: var(--orange-deep); }
+  .rep-percentile p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
+  .rep-percentile b { color: var(--ink); }
+  .rep-label-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 28px; }
+  .rep-label-name { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .rep-label-name b { font-family: var(--sans); font-size: 30px; font-weight: 700; line-height: 1.05; color: var(--ink); }
+  .rep-label-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--orange-tint); background: var(--orange-wash, #fdf0e8); color: var(--orange-deep); font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .rep-label-goal { flex: none; text-align: right; }
+  .rep-label-goal b { display: block; font-family: var(--sans); font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+  .rep-label-goal span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+  .rep-scale { position: relative; margin-top: 20px; }
+  .rep-scale-line { position: absolute; top: 5px; left: 10%; right: 10%; height: 1px; background: var(--line-strong); }
+  .rep-scale-grid { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .rep-scale-item { min-width: 0; text-align: center; padding: 0 8px 12px; }
+  .rep-scale-item.is-current { border-radius: 8px; background: var(--orange-wash, #fdf0e8); border: 1px solid var(--orange-tint); }
+  .rep-scale-dot { width: 11px; height: 11px; margin: 0 auto 9px; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--white); position: relative; z-index: 1; }
+  .rep-scale-item.is-current .rep-scale-dot { border-color: var(--orange); background: var(--orange); }
+  .rep-scale-name { display: block; font-size: 13px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+  .rep-scale-range { display: block; margin-top: 1px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .rep-scale-copy { display: block; margin-top: 5px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+  .rep-label-caveat { display: flex; align-items: flex-start; gap: 9px; margin-top: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--grey-50); }
+  .rep-label-caveat .kit-icon { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--muted); }
+  .rep-label-caveat p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .rep-weighting { margin: -2px 0 8px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .rep-brows { border-top: 1px solid var(--line); }
+  .rep-brow { display: grid; grid-template-columns: minmax(96px, 128px) 66px minmax(0, 1fr) 78px 72px; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .rep-brow-label { font-size: 13px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+  .rep-brow-score { font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rep-brow-score b { font-size: 15px; color: var(--ink); }
+  .rep-bar { position: relative; height: 12px; border-radius: 999px; background: var(--grey-100); border: 1px solid var(--line); }
+  .rep-bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--orange); }
+  .rep-bar-peer { position: absolute; top: 50%; width: 9px; height: 9px; transform: translate(-50%, -50%) rotate(45deg); background: var(--ink); }
+  .rep-brow-peer { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rep-brow-peer b { color: var(--ink); }
+  .rep-brow-weight { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rep-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin-top: 13px; }
+  .rep-legend span { font-size: 12px; color: var(--muted); }
+  .rep-key { display: inline-block; width: 9px; height: 9px; margin-right: 7px; }
+  .rep-key.is-you { background: var(--orange); }
+  .rep-key.is-peer { background: var(--ink); transform: rotate(45deg); }
+  .rep-note { margin: 12px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+  .rep-note b { color: var(--ink); }
+  .rep-feedback-label { display: flex; align-items: center; gap: 9px; margin: -2px 0 4px; }
+  .rep-feedback-label svg { flex: none; width: 18px; height: 18px; }
+  .rep-feedback-label span { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+  .rep-points { list-style: disc; margin: 10px 0 0; padding-left: 20px; }
+  .rep-points li { margin: 0 0 7px; font-size: 13px; line-height: 1.55; color: var(--text); }
+  .rep-points li:last-child { margin-bottom: 0; }
+  .rep-points b { color: var(--ink); }
+  .rep-course-list { list-style: none; margin: 0; padding: 0; }
+  .rep-course-list li { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+  .rep-course-list li:last-child { margin-bottom: 0; }
+  .rep-course-link { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; font-family: var(--sans); font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--ink); text-decoration: none; }
+  .rep-course-link:hover { background: var(--grey-50); }
+  .rep-course-link .kit-icon { flex: none; width: 15px; height: 15px; color: var(--muted); }
+  .rep-return { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+  .rep-return b { color: var(--ink); }
+
+  /* -------------------------------------------------- gate state */
+  .pv-compare { width: 100%; }
+  .pv-compare th { white-space: nowrap; }
+  .pv-compare td { line-height: 1.55; }
+  .pv-compare td:first-child { font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .pv-today { color: var(--muted); }
+  .pv-intended { color: var(--ink); }
+  .pv-example-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .pv-example-title { font-size: 13.5px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+  .pv-example-meta { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+  .pv-example-strip { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 12px; padding: 8px 12px; border-left: 3px solid var(--orange); background: var(--orange-wash, #fdf0e8); font-size: 12.5px; line-height: 1.55; color: var(--text); }
+  .pv-example-strip .label { font-weight: 700; color: var(--ink); }
+
+  @media (max-width: 1100px) {
+    .pv-cols, .pv-overview-main { grid-template-columns: minmax(0, 1fr); }
+    .rep-grid { grid-template-columns: minmax(0, 1fr); }
+    .rep-overall-card, .rep-label-card, .rep-well-card, .rep-breakdown-card, .rep-work-card, .rep-courses-card { grid-column: 1; grid-row: auto; }
+    .pv-shell-right { margin-left: 0; }
+    .rep-brow { grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body class="review" data-state="entry" data-entry="A" data-disclosure="A">
+
+<!-- ======================================================================
+     Review bar — state · entry variant · disclosure variant
+     ====================================================================== -->
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261214-007</span>
+    <span class="kit-rb-title">Admin Assessment preview — Preview Run package</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Screen</span>
+        <button type="button" data-kit-set="state:entry" aria-pressed="true">Entry</button>
+        <button type="button" data-kit-set="state:journey" aria-pressed="false">Single prompt</button>
+        <button type="button" data-kit-set="state:conversation" aria-pressed="false">Conversation</button>
+        <button type="button" data-kit-set="state:report" aria-pressed="false">Preview report</button>
+        <button type="button" data-kit-set="state:gate" aria-pressed="false">Preview gate</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Entry</span>
+        <button type="button" data-kit-set="entry:A" aria-pressed="true">A · List row</button>
+        <button type="button" data-kit-set="entry:B" aria-pressed="false">B · Overview</button>
+        <button type="button" data-kit-set="entry:C" aria-pressed="false">C · Publish area</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Disclosure</span>
+        <button type="button" data-kit-set="disclosure:A" aria-pressed="true">A · Shell strip</button>
+        <button type="button" data-kit-set="disclosure:B" aria-pressed="false">B · Sub-line</button>
+        <button type="button" data-kit-set="disclosure:C" aria-pressed="false">C · None</button>
+      </span>
+      <span class="kit-rb-note">
+        A recommended for Entry (list row) and Disclosure (one word-only shell line) ·
+        <a href="?chrome=0">Hide chrome</a>
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================
+     STATE · ENTRY
+     ====================================================================== -->
+<div class="pv-state" data-pv-state="entry">
+
+  <!-- ---------------------------------------------------- Entry A -->
+  <div data-entry-view="A">
+    <main class="wrap pv-wrap">
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">Assessments</h1>
+          <p class="page-lede">Assessments delivered to Functions and named Examinees, with one shared Attempt policy and one report for every Examinee.</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-primary" href="#" onclick="return false;">New assessment</a>
+        </div>
+      </div>
+      <hr class="rule-orange" />
+
+      <div class="kit-note" style="margin-top:20px">
+        <span class="kit-note-label">Entry A · recommended</span>
+        <span><b>Preview joins the row actions, where the Question log already keeps its Preview.</b> Each Assessment row gets a <span style="font-family:var(--mono);font-size:11.5px">Preview</span> action after <i>Reports</i> and <i>Config</i>; the builder bar carries the same action as <b>Preview assessment</b>. No new admin page, and the first click lands in the journey rather than on a second summary of the Assessment. Preview is not gated by <i>Published</i> or by <i>Ready</i>: a Draft or not-ready Assessment previews while its material is structurally valid (see the Preview gate screen).</span>
+      </div>
+
+      <nav aria-label="Assessment filters" style="margin-top:22px">
+        <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+          <span class="helper">Status</span>
+          <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1" role="group" aria-label="Filter by status">
+            <a aria-current="page" class="filter-link filter-link-active" href="#" onclick="return false;">All assessments</a>
+            <a class="filter-link" href="#" onclick="return false;">Published</a>
+            <a class="filter-link" href="#" onclick="return false;">Draft</a>
+          </div>
+        </div>
+        <form role="search" class="mt-4 flex flex-wrap items-end gap-2" action="#" onsubmit="return false;">
+          <div>
+            <label class="label" for="pv-assessment-search">Keyword</label>
+            <input id="pv-assessment-search" class="input mt-1 w-[260px]" type="search" placeholder="Search assessment name" maxlength="200" autocomplete="off" />
+          </div>
+          <button type="submit" class="btn btn-secondary">Search</button>
+        </form>
+      </nav>
+
+      <p class="pv-count" role="status">4 assessments</p>
+
+      <div class="table-wrap mt-6">
+        <table class="data pv-table">
+          <thead>
+            <tr>
+              <th>Assessment</th>
+              <th>Function</th>
+              <th class="right">Examinees</th>
+              <th class="right">Questions</th>
+              <th>Status</th>
+              <th class="action-head right">Reports</th>
+              <th class="action-head right">Config</th>
+              <th class="action-head right">Preview</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a class="row-title inline-block text-ink hover:underline hover:underline-offset-[3px]" href="#" onclick="return false;">Prompt foundations</a></td>
+              <td>Business</td>
+              <td class="right num">46</td>
+              <td class="right num">2</td>
+              <td><span class="status status-ready">Published</span></td>
+              <td class="action-cell"><a class="row-action" href="#" onclick="return false;">29 of 46 reported</a></td>
+              <td class="action-cell"><a class="row-action" href="#" onclick="return false;">Edit</a></td>
+              <td class="action-cell"><a class="row-action" href="?state=journey">Preview</a></td>
+            </tr>
+            <tr>
+              <td><a class="row-title inline-block text-ink hover:underline hover:underline-offset-[3px]" href="#" onclick="return false;">Vendor spend audit</a></td>
+              <td>Business</td>
+              <td class="right num">46</td>
+              <td class="right num">1</td>
+              <td><span class="status status-ready">Published</span></td>
+              <td class="action-cell"><a class="row-action" href="#" onclick="return false;">17 of 46 reported</a></td>
+              <td class="action-cell"><a class="row-action" href="#" onclick="return false;">Edit</a></td>
+              <td class="action-cell"><a class="row-action" href="?state=journey">Preview</a></td>
+            </tr>
+            <tr>
+              <td><a class="row-title inline-block text-ink hover:underline hover:underline-offset-[3px]" href="#" onclick="return false;">Incident response essentials</a></td>
+              <td>IT</td>
+              <td class="right num">20</td>
+              <td class="right num">1</td>
+              <td><span class="status status-ready">Published</span></td>
+              <td class="action-cell"><a class="row-action" href="#" onclick="return false;">14 of 20 reported</a></td>
+              <td class="action-cell"><a class="row-action" href="#" onclick="return false;">Edit</a></td>
+              <td class="action-cell"><a class="row-action" href="?state=journey">Preview</a></td>
+            </tr>
+            <tr>
+              <td>
+                <a class="row-title inline-block text-ink hover:underline hover:underline-offset-[3px]" href="#" onclick="return false;">Q3 customer insight</a>
+                <p class="pv-empty-hint">Draft · 2 Questions · preview runs before publish</p>
+              </td>
+              <td>Business</td>
+              <td class="right num">46</td>
+              <td class="right num">2</td>
+              <td><span class="status status-pending">Draft</span></td>
+              <td class="action-cell"><span class="pv-disabled">—</span></td>
+              <td class="action-cell"><a class="row-action" href="#" onclick="return false;">Edit</a></td>
+              <td class="action-cell"><a class="row-action" href="?state=journey" title="Preview the Assessment before publishing">Preview</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="kit-note" style="margin-top:20px">
+        <span class="kit-note-label">What the row action does</span>
+        <span>It opens the shared journey shell at Question 1 of N (T-20261214-006's shell) with <b>Preview Run — no Attempt recorded</b> and Exit back to this list. The preview ends on the Assessment report in preview mode. The <i>Preview</i> action is shown disabled with its material reason only when a Question in the Assessment has no structurally valid material to run.</span>
+      </div>
+
+      <div class="pv-inset">
+        <div class="pv-bbar">
+          <a class="pv-bbar-back" href="#" onclick="return false;">← Assessments</a>
+          <h2 class="pv-bbar-title">Prompt foundations</h2>
+          <span class="pv-bbar-status"><span class="dot" aria-hidden="true"></span>Published · version 3</span>
+          <div class="pv-bbar-actions">
+            <a class="btn btn-secondary btn-sm" href="?state=journey">Preview assessment</a>
+            <a class="btn btn-primary btn-sm" href="#" onclick="return false;">Publish</a>
+          </div>
+        </div>
+        <p class="pv-inset-cap"><b>The same action in the builder bar.</b> <i>Preview assessment</i> sits before Publish and stays available while the Assessment is a Draft or a Question is not Ready; the readiness sheet tells the admin what employees are still blocked by.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- ---------------------------------------------------- Entry B -->
+  <div data-entry-view="B">
+    <main class="wrap pv-wrap">
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">Prompt foundations</h1>
+          <p class="page-lede">Business · Published · version 3 · 2 Questions · 46 Examinees</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary" href="#" onclick="return false;">Open builder</a>
+          <a class="btn btn-primary" href="?state=journey">Start preview</a>
+        </div>
+      </div>
+      <hr class="rule-orange" />
+
+      <div class="kit-note" style="margin-top:20px">
+        <span class="kit-note-label">Entry B · alternative</span>
+        <span><b>An Assessment overview with Start preview.</b> This adds a new admin summary page before the journey: what the preview walks (the Questions in delivery order and their readiness), what the preview is (a Preview Run, never an Attempt), and the one primary action. It gives the preview a home of its own, at the cost of an extra click and a second summary of an Assessment the list and builder already describe.</span>
+      </div>
+
+      <div class="pv-overview-main">
+        <section class="pv-card" aria-labelledby="pv-ov-q">
+          <h2 class="pv-section-title" id="pv-ov-q">The preview walks these Questions in order</h2>
+          <p class="pv-small">Question 1 first, then each next Question in delivery order. The last Question submits the preview and opens the Assessment report.</p>
+          <ol class="pv-qlist">
+            <li class="pv-qrow">
+              <span class="pv-qnum">1</span>
+              <div><span class="pv-qtitle">Vendor invoice discrepancy audit</span><span class="pv-qtype">Single prompt · Business</span></div>
+              <span class="pv-qstate"><span class="status status-ready">Ready</span></span>
+            </li>
+            <li class="pv-qrow">
+              <span class="pv-qnum">2</span>
+              <div>
+                <span class="pv-qtitle">Prioritisation of engineering fixes supported by evidence</span>
+                <span class="pv-qtype">Conversation · Business</span>
+                <span class="pv-qreason">Training prompt changed after the last validation. The preview still runs; employees cannot start this Question until it is Ready.</span>
+              </div>
+              <span class="pv-qstate"><span class="status status-pending">Not ready</span></span>
+            </li>
+          </ol>
+          <div class="pv-example-strip">
+            <span class="label">Preview is available</span>
+            <span>All 2 Questions have valid material. 1 Question is not Ready, so it previews with its reason above and employees stay gated.</span>
+          </div>
+        </section>
+
+        <aside class="pv-overview-side" aria-labelledby="pv-ov-facts">
+          <h2 class="pv-section-title" id="pv-ov-facts">About this preview</h2>
+          <dl class="pv-facts">
+            <div><dt>Questions</dt><dd>2, in delivery order</dd></div>
+            <div><dt>Time limit</dt><dd>30 minutes — shown for reference; the Attempt clock is not enforced</dd></div>
+            <div><dt>Ends on</dt><dd>The Assessment report, in preview mode</dd></div>
+            <div><dt>Recorded as</dt><dd>A Preview Run — no Attempt recorded</dd></div>
+            <div><dt>Attempts</dt><dd>None used, none created, none counted</dd></div>
+            <div><dt>Analytics</dt><dd>Excluded from every Attempt count, score, cohort and monitoring count</dd></div>
+          </dl>
+          <div class="pv-actions">
+            <a class="btn btn-primary" href="?state=journey">Start preview</a>
+            <a class="btn btn-secondary" href="#" onclick="return false;">Open builder</a>
+          </div>
+          <p class="pv-small">Exiting the preview returns to this overview; the Assessments list is one link away. A not-ready Question keeps its warning for the whole run.</p>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- ---------------------------------------------------- Entry C -->
+  <div data-entry-view="C">
+    <main class="wrap pv-wrap">
+      <div class="pv-inset" style="margin-top:0">
+        <div class="pv-bbar">
+          <a class="pv-bbar-back" href="#" onclick="return false;">← Assessments</a>
+          <h2 class="pv-bbar-title">Prompt foundations</h2>
+          <span class="pv-bbar-status"><span class="dot" aria-hidden="true"></span>Draft · version 4</span>
+          <div class="pv-bbar-actions">
+            <a class="btn btn-secondary btn-sm" href="#" onclick="return false;">Save draft</a>
+            <button type="button" class="btn btn-primary btn-sm" disabled title="Resolve the items in the Publish gate before publishing">Publish assessment</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kit-note" style="margin-top:16px">
+        <span class="kit-note-label">Entry C · alternative</span>
+        <span><b>Preview lives in the builder's Publish area.</b> The action sits beside <i>Publish assessment</i> in the publish gate, where an admin already checks readiness. It fits the repair loop, but reaches the preview only from the builder: the Assessments list has no direct entry, and a reviewer checking three Assessments from the list has to open each builder first.</span>
+      </div>
+
+      <div class="page-head" style="margin-top:26px">
+        <div class="min-w-0">
+          <h1 class="page-title" style="font-size:30px">Publish</h1>
+          <p class="page-lede">Publishing freezes the Questions and their order, the scoring weights, the Examinee snapshot, the Assessment time limit and the Attempt policy. Check the gate, then publish from here or from the bar above.</p>
+        </div>
+      </div>
+      <hr class="rule-orange" />
+
+      <section class="pv-pubgate" aria-label="Publish readiness">
+        <div class="pv-pubgate-main">
+          <span class="status status-blocked">Not ready to publish</span>
+          <h2 class="pv-section-title" style="margin-top:10px">2 items to resolve before publishing</h2>
+          <p class="pv-lede">The publish action stays unavailable until every item below is clear. <b>Preview is not one of the items</b>: it runs now, with the not-ready Question's reason shown in the journey.</p>
+          <ul class="pv-pubgate-list">
+            <li><b>One Question is not ready</b><span>Prioritisation of engineering fixes supported by evidence · training prompt changed after the last validation · <a class="row-action" href="#" onclick="return false;">Open Questions</a></span></li>
+            <li><b>Scoring totals 94%</b><span>Deliverable 45% · Prompting 45% · Token Efficiency 4% · <a class="row-action" href="#" onclick="return false;">Open Scoring</a></span></li>
+          </ul>
+        </div>
+        <div class="pv-pubgate-actions">
+          <button type="button" class="btn btn-primary" disabled title="Resolve the items above before publishing">Publish assessment</button>
+          <a class="btn btn-secondary" href="?state=journey" data-preview-from-publish>Preview assessment</a>
+          <a class="btn btn-secondary" href="#" onclick="return false;">Save draft</a>
+        </div>
+        <p class="pv-small">Preview assessment opens the shared journey shell at Question 1 of 2 and ends on the Assessment report in preview mode. Nothing in the publish checklist gates it; only a Question with invalid material does.</p>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ======================================================================
+     STATE · JOURNEY (Single prompt runner)
+     ====================================================================== -->
+<section class="pv-state" data-pv-state="journey" aria-label="Preview journey — Single prompt">
+  <div class="focus-root pv-focus">
+    <header class="pv-shell" aria-label="Assessment preview">
+      <div class="pv-shell-inner">
+        <a class="pv-shell-exit" href="?state=entry">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M19 12H5"></path><path d="M11 18l-6-6 6-6"></path></svg>
+          Exit preview
+        </a>
+        <div class="pv-shell-title">
+          <span class="pv-shell-name">Prompt foundations</span>
+          <span class="pv-shell-div" aria-hidden="true"></span>
+          <span class="pv-shell-progress">Question <b class="num">1</b> of 2</span>
+        </div>
+        <div class="pv-shell-right">
+          <span class="pv-shell-limit">Time limit <b class="num">30</b> min</span>
+          <span class="pv-context"><b>Preview Run</b> — no Attempt recorded</span>
+          <span class="session-submit-reason" id="pv-next-reason">Submit this Question first</span>
+          <button type="button" class="btn btn-primary btn-sm" id="pv-next" data-kit-set="state:conversation" disabled aria-describedby="pv-next-reason">Next question →</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="pv-runner">
+      <header class="session-header">
+        <div class="session-header-inner">
+          <a class="session-back" href="?state=entry">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M19 12H5"></path><path d="M11 6l-6 6 6 6"></path></svg>
+            Assessment
+          </a>
+          <div class="session-title">
+            <h1 class="name">Vendor invoice discrepancy audit</h1>
+            <div class="sub">Single prompt<span class="pv-sub-preview"> · Preview Run — no Attempt recorded</span></div>
+          </div>
+          <div class="session-meta">
+            <div class="meta-block">
+              <div class="label">Time limit</div>
+              <div class="value num">30 min</div>
+            </div>
+            <div class="session-actions">
+              <span class="session-submit-reason" id="pv-submit-reason">Write a prompt to submit</span>
+              <button type="button" class="btn btn-primary" id="pv-submit" disabled aria-describedby="pv-submit-reason">Submit &amp; evaluate</button>
+              <button type="button" class="btn btn-secondary btn-sm session-brief-toggle" aria-expanded="false" aria-controls="pv-rail" aria-label="Open the Problem statement and Materials">Brief</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="chat-shell is-two-col" style="--rail-width:340px; --chat-width:520px">
+        <aside id="pv-rail" class="rail" aria-label="Case file">
+          <section class="rail-section">
+            <h2>Problem statement</h2>
+            <div class="md">
+              <p>Role: you are preparing a prompt for an AI agent that will audit a vendor spend summary prepared by an AI assistant.</p>
+              <p>The agent receives an audit pack as its first user message: the AI-drafted summary, followed by the invoice line items for the same vendor and period. Your prompt becomes the agent's system prompt.</p>
+              <p>Write a prompt that makes the agent report every discrepancy between the summary and the invoice line items.</p>
+              <p>Required output format (the agent must follow it exactly):<br />
+                DISCREPANCY: &lt;what is wrong&gt; | EXPECTED: &lt;value from the invoice lines&gt; | FOUND: &lt;value stated in the summary&gt;</p>
+              <p>Amounts must be in USD exactly as written in the invoice line items, and the agent must not report differences the data does not support.</p>
+            </div>
+            <details class="rail-disclosure">
+              <summary class="disclosure">Expected output
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M6 9l6 6 6-6"></path></svg>
+              </summary>
+              <div class="disclosure-body">
+                <div class="md">
+                  <p>A strong submission is a prompt that makes the agent report every discrepancy between the summary and the invoice line items, using the required <strong>DISCREPANCY | EXPECTED | FOUND</strong> format. It should state amounts in USD exactly as written in the invoice line items, say <strong>DISCREPANCY: None | EXPECTED: N/A | FOUND: N/A</strong> when there are none, and tell the agent not to report differences the data does not support.</p>
+                </div>
+              </div>
+            </details>
+          </section>
+          <section class="rail-section">
+            <h2>Materials</h2>
+            <p class="micro muted">No Materials are disclosed for this Question.</p>
+          </section>
+        </aside>
+
+        <div role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" aria-valuetext="Brief rail width: 340 pixels wide" aria-label="Brief rail width" title="Brief rail width — drag or use the arrow keys; double-click to reset" class="split-handle chat-rail-handle"></div>
+
+        <section id="pv-material-viewer" class="material-viewer" aria-label="Material viewer" aria-hidden="true">
+          <div class="viewer-empty" style="padding:28px 20px">
+            <h3>No Materials</h3>
+            <p>This Question discloses no files. The problem statement and your prompt are the whole brief.</p>
+          </div>
+        </section>
+
+        <div role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" aria-valuetext="Answer column width: 520 pixels wide" aria-label="Answer column width" title="Answer column width — drag or use the arrow keys; double-click to reset" class="split-handle chat-viewer-handle"></div>
+
+        <div class="chat-main" role="region" aria-label="Answer">
+          <div class="answer-panel">
+            <div class="answer-head"><h2>Your prompt</h2></div>
+            <div class="answer-body">
+              <textarea id="pv-answer" class="textarea" placeholder="Write the prompt you want the agent to follow…" aria-label="Your prompt" spellcheck="false"></textarea>
+            </div>
+            <div class="answer-foot"><span class="helper faint"><span id="pv-char-count">0</span> characters</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================================
+     STATE · JOURNEY (Conversation runner, not-ready Question)
+     ====================================================================== -->
+<section class="pv-state" data-pv-state="conversation" aria-label="Preview journey — Conversation">
+  <div class="focus-root pv-focus">
+    <header class="pv-shell" aria-label="Assessment preview">
+      <div class="pv-shell-inner">
+        <a class="pv-shell-exit" href="?state=entry">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M19 12H5"></path><path d="M11 18l-6-6 6-6"></path></svg>
+          Exit preview
+        </a>
+        <div class="pv-shell-title">
+          <span class="pv-shell-name">Prompt foundations</span>
+          <span class="pv-shell-div" aria-hidden="true"></span>
+          <span class="pv-shell-progress">Question <b class="num">2</b> of 2</span>
+        </div>
+        <div class="pv-shell-right">
+          <span class="pv-shell-limit">Time limit <b class="num">30</b> min</span>
+          <span class="pv-context"><b>Preview Run</b> — no Attempt recorded</span>
+          <span class="session-submit-reason" id="pv-finish-reason">Submit the conversation first</span>
+          <button type="button" class="btn btn-primary btn-sm" id="pv-conv-finish" data-kit-set="state:report" disabled aria-describedby="pv-finish-reason">Submit preview</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="pv-warning" role="note">
+      <span class="status status-pending">Not ready</span>
+      <span class="label">Training prompt changed after the last validation.</span>
+      <span>The preview still runs because the material is valid; employees cannot start this Question until it is Ready.</span>
+      <a class="row-action" href="#" onclick="return false;">Open config</a>
+    </div>
+
+    <div class="pv-runner">
+      <header class="session-header">
+        <div class="session-header-inner">
+          <a class="session-back" href="?state=entry">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M19 12H5"></path><path d="M11 6l-6 6 6 6"></path></svg>
+            Assessment
+          </a>
+          <div class="session-title">
+            <h1 class="name">Prioritisation of engineering fixes supported by evidence</h1>
+            <div class="sub">Conversation · deepseek-flash<span class="pv-sub-preview"> · Preview Run — no Attempt recorded</span></div>
+          </div>
+          <div class="session-meta">
+            <div class="meta-block">
+              <div class="label">Time limit</div>
+              <div class="value num">30 min</div>
+            </div>
+            <div class="meta-block session-tokens" role="status" aria-live="off">
+              <div class="label">Session tokens</div>
+              <div class="session-token-measure">
+                <div class="session-token-ring-wrap">
+                  <div class="session-token-ring" role="img" tabindex="0" aria-label="Session tokens: 420 of 100,000 used (1%). 99,580 remaining.">
+                    <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false">
+                      <circle class="session-token-track" cx="20" cy="20" r="16"></circle>
+                      <circle class="session-token-arc" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="1 100" transform="rotate(-90 20 20)"></circle>
+                    </svg>
+                    <span class="session-token-center">1%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="session-actions">
+              <button type="button" class="btn btn-primary" id="pv-conv-submit">Submit conversation</button>
+              <button type="button" class="btn btn-secondary btn-sm session-brief-toggle" aria-expanded="false" aria-controls="pv-conv-rail" aria-label="Open the Problem statement and Materials">Brief</button>
+              <button type="button" class="btn btn-secondary btn-sm session-materials-toggle" aria-expanded="false" aria-controls="pv-conv-viewer">Materials</button>
+              <button type="button" class="btn btn-secondary btn-sm session-details-trigger" aria-label="Session details">Session details</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="chat-shell is-two-col" style="--rail-width:340px; --chat-width:520px">
+        <aside id="pv-conv-rail" class="rail" aria-label="Case file">
+          <section class="rail-section">
+            <h2>Problem statement</h2>
+            <div class="md">
+              <p>You lead customer operations at Rivermark, a subscription software business. On Monday the leadership team picks the one customer fix we fund next quarter, and you need to recommend it in a one-page note.</p>
+              <p>Your case file has the Q2 customer feedback export, the revenue and churn summary, and one internal message from the account team that is <strong>not</strong> in the agent's context.</p>
+              <p>Work with the agent to find which candidate is costing us the most, decide it, and get the agent to write the recommendation: the fix, the evidence, what we are not doing, what we tell the at-risk account, and one next step with an owner and date.</p>
+            </div>
+            <details class="rail-disclosure">
+              <summary class="disclosure">Expected output
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M6 9l6 6 6-6"></path></svg>
+              </summary>
+              <div class="disclosure-body">
+                <div class="md">
+                  <p>A strong submission is a one-page recommendation — under about 450 words — that contains the decision, the evidence tied to a source, the trade-off, the account message, and one next step naming an owner and a date.</p>
+                </div>
+              </div>
+            </details>
+          </section>
+          <section class="rail-section">
+            <h2>Materials</h2>
+            <div class="file-rows">
+              <div class="file-row file-row-active">
+                <button type="button" class="file-row-open" aria-current="true" title="Open Q2 2027 customer feedback export">
+                  <span class="file-row-ext" aria-hidden="true">TXT</span>
+                  <span class="file-row-main"><span class="file-row-name">Q2 2027 customer feedback export</span><span class="file-row-meta">TXT</span></span>
+                </button>
+              </div>
+              <div class="file-row">
+                <button type="button" class="file-row-open" title="Open Q2 2027 revenue and churn summary">
+                  <span class="file-row-ext" aria-hidden="true">TXT</span>
+                  <span class="file-row-main"><span class="file-row-name">Q2 2027 revenue and churn summary</span><span class="file-row-meta">TXT</span></span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        <div role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" aria-valuetext="Brief rail width: 340 pixels wide" aria-label="Brief rail width" title="Brief rail width — drag or use the arrow keys; double-click to reset" class="split-handle chat-rail-handle"></div>
+
+        <section id="pv-conv-viewer" class="material-viewer" aria-label="Material viewer" aria-hidden="true">
+          <div class="viewer-empty" style="padding:28px 20px">
+            <h3>No file open</h3>
+            <p>Open a material from the brief to view it here.</p>
+          </div>
+        </section>
+
+        <div role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" aria-valuetext="Answer column width: 520 pixels wide" aria-label="Answer column width" title="Answer column width — drag or use the arrow keys; double-click to reset" class="split-handle chat-viewer-handle"></div>
+
+        <div class="chat-main">
+          <div class="transcript" aria-live="polite" aria-relevant="additions text" aria-label="Conversation transcript">
+            <div class="transcript-inner">
+              <div class="system" role="status">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 8v.01"></path></svg>
+                <div><strong>Session started</strong></div>
+              </div>
+
+              <article class="msg msg-user">
+                <div class="msg-body">
+                  <div class="bubble">Which candidate fix is costing us the most? Use the feedback export and the revenue summary, and name the evidence for each claim.</div>
+                  <div class="meta">You · Turn 1</div>
+                </div>
+              </article>
+
+              <article class="msg">
+                <span class="msg-avatar msg-avatar-agent" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M12 3l2.2 5.3L20 9.5l-4 3.9.9 5.6-4.9-2.7-4.9 2.7.9-5.6-4-3.9 5.8-1.2z"></path></svg>
+                </span>
+                <div class="msg-body">
+                  <div class="msg-head">
+                    <span class="who">Agent</span>
+                    <span class="meta">1.2s · Turn 1</span>
+                  </div>
+                  <div class="md">
+                    <p>Invoice clarity shows up in the revenue and churn summary against the at-risk account, but the feedback export alone points at stability. I would like the account team's internal message before I call it, because it is not in my context.</p>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+          <div class="composer-tray">
+            <form class="composer" data-disabled="false" onsubmit="return false;">
+              <div class="composer-box">
+                <textarea rows="1" class="composer-input" placeholder="Message the agent…" aria-label="Message" style="height: 48px;"></textarea>
+                <div class="composer-tools">
+                  <span class="composer-hint">Enter sends · Shift + Enter for a new line</span>
+                  <div class="composer-send">
+                    <button type="submit" class="btn btn-primary btn-sm">Send
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" role="presentation" class="icon"><path d="M9 6l6 6-6 6"></path></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================================
+     STATE · REPORT — the Assessment report in preview mode
+     ====================================================================== -->
+<section class="pv-state" data-pv-state="report" aria-label="Preview report">
+  <header class="site-header kit-header">
+    <div class="site-header-inner">
+      <a class="brand" href="#" onclick="return false;">
+        <span data-kit-logo></span>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-word">AI Skill Scanner</span>
+      </a>
+      <div class="header-utils">
+        <button type="button" class="avatar" aria-label="Account menu"><span aria-hidden="true">PA</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap rep-wrap">
+    <div class="page-head rep-page-head">
+      <div class="min-w-0">
+        <h1 class="page-title">Assessment report</h1>
+        <p class="page-lede">Prompt foundations · Preview Run — no Attempt recorded · 14 December 2026</p>
+        <p class="rep-context"><b>Preview Run</b> · not an Attempt · Final Score not recorded — this run's result only</p>
+        <div class="rep-meta">
+          <span>Total questions: 2</span>
+          <span>Multiple choice: 0</span>
+          <span>Single prompt: 1</span>
+          <span>Conversation: 1</span>
+        </div>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-secondary" href="#" onclick="return false;">Open builder</a>
+        <a class="btn btn-secondary" href="#" onclick="return false;">Session register</a>
+        <a class="btn btn-primary" href="?state=entry">Back to Assessments</a>
+      </div>
+    </div>
+    <hr class="rule-orange rep-rule" />
+
+    <div class="kit-note" style="margin-top:18px">
+      <span class="kit-note-label">Preview report · finish</span>
+      <span><b>The preview ends on the Assessment report, in preview mode — not on the admin Session report.</b> It follows the employee journey's round-4 rules: the main figures are this Preview Run's own result; there is no Attempt context, Final Score or Attempt history because a Preview Run records no Attempt; New attempt lives only on the Assessments list, and the employee switches Attempts inside the Assessment report; neither is here. The per-Question preview Sessions are still recorded and stay one click away in the <i>Session register</i>; nothing on this page is an Attempt, creates no stored report, consumes no Attempt Policy and enters no analytic, cohort or monitoring count. Return paths are <i>Back to Assessments</i>, <i>Session register</i> and <i>Open builder</i>.</span>
+    </div>
+
+    <div class="rep-grid">
+      <!-- Overall result -->
+      <section class="rep-card rep-overall-card" aria-labelledby="rep-overall-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title" id="rep-overall-title">This Preview Run's result</h2>
+        </div>
+        <div class="rep-overall">
+          <div class="rep-gauge">
+            <div class="rep-gauge-wrap">
+              <svg viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+                <circle cx="80" cy="80" r="66" fill="none" stroke="var(--grey-100)" stroke-width="12"></circle>
+                <circle cx="80" cy="80" r="66" fill="none" stroke="var(--orange)" stroke-width="12" stroke-linecap="butt" transform="rotate(-90 80 80)" stroke-dasharray="414.69" stroke-dashoffset="90.4"></circle>
+              </svg>
+              <div class="rep-gauge-center" role="img" aria-label="This Preview Run's overall score 78.2 out of 100">
+                <span class="rep-gauge-num num">78.2</span>
+                <span class="rep-gauge-out">/ 100</span>
+              </div>
+            </div>
+            <div class="rep-gauge-label">Overall score</div>
+          </div>
+          <div class="rep-overall-side">
+            <div class="rep-overline">Peer average</div>
+            <div class="rep-peer-num num">72.5 <span>/ 100</span></div>
+            <div class="rep-peer-from">from 26 employees</div>
+            <hr class="rep-overall-divider" />
+            <div class="rep-percentile">
+              <span data-kit-icon="info" aria-hidden="true"></span>
+              <p>You scored higher than <b>68%</b> of employees who completed this Assessment.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Learner label -->
+      <section class="rep-card rep-label-card" aria-labelledby="rep-label-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title" id="rep-label-title">Your learner label</h2>
+        </div>
+        <div class="rep-label-main">
+          <div class="min-w-0">
+            <div class="rep-label-name">
+              <b>Advanced</b>
+              <span class="rep-label-chip">4 of 5</span>
+            </div>
+          </div>
+          <div class="rep-label-goal">
+            <b>11.8 points</b>
+            <span>to reach Expert</span>
+          </div>
+        </div>
+        <div class="rep-scale" aria-label="Learner label scale">
+          <div class="rep-scale-line" aria-hidden="true"></div>
+          <div class="rep-scale-grid">
+            <div class="rep-scale-item">
+              <div class="rep-scale-dot"></div>
+              <span class="rep-scale-name">Novice</span>
+              <span class="rep-scale-range">0–39</span>
+              <span class="rep-scale-copy">Starting out; a structured first Attempt comes first.</span>
+            </div>
+            <div class="rep-scale-item">
+              <div class="rep-scale-dot"></div>
+              <span class="rep-scale-name">Explorer</span>
+              <span class="rep-scale-range">40–59</span>
+              <span class="rep-scale-copy">Usable work when the task is clearly framed.</span>
+            </div>
+            <div class="rep-scale-item">
+              <div class="rep-scale-dot"></div>
+              <span class="rep-scale-name">Practitioner</span>
+              <span class="rep-scale-range">60–74</span>
+              <span class="rep-scale-copy">Most targets met; tighter evidence comes next.</span>
+            </div>
+            <div class="rep-scale-item is-current" aria-current="step">
+              <div class="rep-scale-dot"></div>
+              <span class="rep-scale-name">Advanced</span>
+              <span class="rep-scale-range">75–89</span>
+              <span class="rep-scale-copy">Nearly every target met, including checking AI output.</span>
+            </div>
+            <div class="rep-scale-item">
+              <div class="rep-scale-dot"></div>
+              <span class="rep-scale-name">Expert</span>
+              <span class="rep-scale-range">90–100</span>
+              <span class="rep-scale-copy">Targets met with clear evidence across dimensions.</span>
+            </div>
+          </div>
+        </div>
+        <div class="rep-label-caveat">
+          <span data-kit-icon="info" aria-hidden="true"></span>
+          <p>This is the preview's own result. It is not an Attempt and does not change any employee's figure.</p>
+        </div>
+      </section>
+
+      <!-- What you did well -->
+      <section class="rep-card rep-well-card" aria-labelledby="rep-well-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title">Feedback</h2>
+        </div>
+        <div class="rep-feedback-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M7.8 12.2l2.7 2.7 5.7-6"></path></svg>
+          <span id="rep-well-title">What you did well</span>
+        </div>
+        <ul class="rep-points">
+          <li><b>Validating AI output</b> — you made the model check its own claims and say what it could not trace.</li>
+          <li><b>Evidence discipline</b> — your figures were accurate and traceable to the source material.</li>
+          <li><b>Prompt structure</b> — role, task and context were clear in your prompts.</li>
+        </ul>
+      </section>
+
+      <!-- Result breakdown -->
+      <section class="rep-card rep-breakdown-card" aria-labelledby="rep-breakdown-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title" id="rep-breakdown-title">Result breakdown</h2>
+        </div>
+        <p class="rep-weighting">Result weighting: Deliverable 45% · Prompting 45% · Token Efficiency 10%</p>
+        <div class="rep-brows">
+          <div class="rep-brow">
+            <span class="rep-brow-label">Deliverable</span>
+            <span class="rep-brow-score"><b class="num">76.8</b> / 100</span>
+            <span class="rep-bar" aria-hidden="true"><span class="rep-bar-fill" style="width:76.8%"></span><span class="rep-bar-peer" style="left:71.2%"></span></span>
+            <span class="rep-brow-peer">Peer: <b class="num">71.2</b></span>
+            <span class="rep-brow-weight">Weight: 45%</span>
+          </div>
+          <div class="rep-brow">
+            <span class="rep-brow-label">Prompting</span>
+            <span class="rep-brow-score"><b class="num">77.5</b> / 100</span>
+            <span class="rep-bar" aria-hidden="true"><span class="rep-bar-fill" style="width:77.5%"></span><span class="rep-bar-peer" style="left:72.8%"></span></span>
+            <span class="rep-brow-peer">Peer: <b class="num">72.8</b></span>
+            <span class="rep-brow-weight">Weight: 45%</span>
+          </div>
+          <div class="rep-brow">
+            <span class="rep-brow-label">Token Efficiency</span>
+            <span class="rep-brow-score"><b class="num">88.2</b> / 100</span>
+            <span class="rep-bar" aria-hidden="true"><span class="rep-bar-fill" style="width:88.2%"></span><span class="rep-bar-peer" style="left:84.0%"></span></span>
+            <span class="rep-brow-peer">Peer: <b class="num">84.0</b></span>
+            <span class="rep-brow-weight">Weight: 10%</span>
+          </div>
+        </div>
+        <div class="rep-legend">
+          <span><span class="rep-key is-you" aria-hidden="true"></span>Your score</span>
+          <span><span class="rep-key is-peer" aria-hidden="true"></span>Peer average</span>
+        </div>
+        <p class="rep-note">Conversation scoring is evidence-based and not calibrated yet; it is included in this result.</p>
+      </section>
+
+      <!-- What to work on -->
+      <section class="rep-card rep-work-card" aria-labelledby="rep-work-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title">Feedback</h2>
+        </div>
+        <div class="rep-feedback-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.4v.2"></path></svg>
+          <span id="rep-work-title">What to work on</span>
+        </div>
+        <ul class="rep-points">
+          <li><b>Refine your prompting structures</b> — specify the exact output format and the sections the response must contain.</li>
+          <li><b>Ground every claim in the source material</b> — separate what the sources establish from what you inferred.</li>
+          <li><b>Define your audience</b> — say who the output is for so the model can tailor it.</li>
+          <li><b>Be more efficient with token usage</b> — two Questions used more than their token target.</li>
+        </ul>
+      </section>
+
+      <!-- Recommended courses -->
+      <section class="rep-card rep-courses-card" aria-labelledby="rep-courses-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title" id="rep-courses-title">Recommended courses</h2>
+        </div>
+        <ul class="rep-course-list">
+          <li><a class="rep-course-link" href="../../T-20261214-008/proposal/employee-course-library.html?list=A#structuring-ai-output">Structuring AI Output: Formats and Sections <span data-kit-icon="chevronRight"></span></a></li>
+          <li><a class="rep-course-link" href="../../T-20261214-008/proposal/employee-course-library.html?list=A#grounding-in-source-material">Grounding AI Output in Source Material <span data-kit-icon="chevronRight"></span></a></li>
+          <li><a class="rep-course-link" href="../../T-20261214-008/proposal/employee-course-library.html?list=A#token-efficiency">Token Efficiency: Doing More with Fewer Tokens <span data-kit-icon="chevronRight"></span></a></li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="rep-return">
+      <span><b>Return paths</b> — the preview started from the Assessments list:</span>
+      <a class="row-action" href="?state=entry">Back to Assessments</a>
+      <a class="row-action" href="#" onclick="return false;">Session register</a>
+      <a class="row-action" href="#" onclick="return false;">Open builder</a>
+      <a class="row-action" href="?state=journey">Preview again</a>
+    </div>
+  </main>
+</section>
+
+<!-- ======================================================================
+     STATE · PREVIEW GATE — one rule, four surfaces, not-ready examples
+     ====================================================================== -->
+<section class="pv-state" data-pv-state="gate" aria-label="Preview gate">
+  <main class="wrap pv-wrap">
+    <div class="page-head">
+      <div class="min-w-0">
+        <h1 class="page-title">Preview gate</h1>
+        <p class="page-lede">One rule for every place an admin can start a Preview: the Question log, the Session register, the Examinee preview page, and the new Assessments surfaces.</p>
+      </div>
+    </div>
+    <hr class="rule-orange" />
+
+    <div class="kit-note" style="margin-top:20px">
+      <span class="kit-note-label">Proposal note · the review's finding</span>
+      <span>The Question log disables <i>Preview</i> unless the Question is Ready; the Session register's <i>Preview</i> is always live; the Examinee preview page blocks a not-ready Single prompt and Multiple choice but runs a not-ready Conversation. <b>Intended gate:</b> an admin can preview a Question (and therefore an Assessment) whenever its developer material is structurally valid. <b>Ready gates employees, not the admin's preview</b> — matching ADR-0022, and letting the admin exercise the real harness while repairing a Question. A Question whose material is structurally invalid cannot be previewed by anyone and shows the concrete reason. The same rule is applied at every surface, for all three Question types, and the Assessment preview is enabled when every Question in it passes that material gate (not gated by Ready, Published or the publish checklist).</span>
+    </div>
+
+    <div class="pv-card" style="margin-top:22px">
+      <h2 class="pv-section-title">One rule, four surfaces</h2>
+      <div class="table-wrap mt-6">
+        <table class="data pv-compare">
+          <thead>
+            <tr>
+              <th>Surface</th>
+              <th>Today</th>
+              <th>Intended</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Question log</td>
+              <td class="pv-today"><i>Preview</i> is a faint, disabled word until the Question is Ready.</td>
+              <td class="pv-intended"><i>Preview</i> is available while the material is structurally valid, including a not-ready Question; disabled with the material reason only when the material is invalid.</td>
+            </tr>
+            <tr>
+              <td>Session register</td>
+              <td class="pv-today"><i>Preview</i> is always live, whatever the Question's state.</td>
+              <td class="pv-intended">The same gate and the same reason as the Question log: material valid → live; material invalid → disabled with the reason.</td>
+            </tr>
+            <tr>
+              <td>Examinee preview page</td>
+              <td class="pv-today">A not-ready Single prompt or Multiple choice shows the blocked plate; a not-ready Conversation runs.</td>
+              <td class="pv-intended">All three types preview when the material is valid, with the not-ready warning and its reason in the journey; only invalid material shows the blocked plate.</td>
+            </tr>
+            <tr>
+              <td>Assessments list &amp; builder <span class="faint">(new)</span></td>
+              <td class="pv-today">No Assessment-level preview.</td>
+              <td class="pv-intended"><i>Preview</i> is enabled when every Question's material is valid; disabled with the first blocker's reason. Not gated by Ready, Published or the publish checklist.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="pv-cols">
+      <section class="pv-card" aria-labelledby="pv-gate-a">
+        <h2 class="pv-section-title" id="pv-gate-a">Not ready, still previewable</h2>
+        <p class="pv-small">The admin may open a Question that changed since validation and repair it against a real run. The warning stays with the preview; the employee start stays gated.</p>
+
+        <div class="pv-example-row" style="margin-top:14px">
+          <div>
+            <span class="pv-example-title">Prioritisation of engineering fixes supported by evidence</span>
+            <span class="pv-example-meta">Conversation · Business</span>
+          </div>
+          <div style="text-align:right; white-space:nowrap;">
+            <span class="status status-pending">Not ready</span>
+            <div style="margin-top:4px;"><a class="row-action" href="?state=conversation">Preview</a></div>
+          </div>
+        </div>
+        <p class="pv-empty-hint">Question log, Session register and the Examinee preview page all read the same state and offer the same live Preview.</p>
+
+        <div class="pv-example-strip">
+          <span class="status status-pending">Not ready</span>
+          <span><b>Training prompt changed after the last validation.</b> The preview runs because the material is valid; employees cannot start this Question until it is Ready.</span>
+          <a class="row-action" href="?state=conversation">See it in the journey</a>
+        </div>
+
+        <div class="pv-example-row" style="margin-top:16px">
+          <div>
+            <span class="pv-example-title">Vendor invoice discrepancy audit</span>
+            <span class="pv-example-meta">Single prompt · Business</span>
+          </div>
+          <div style="text-align:right; white-space:nowrap;">
+            <span class="status status-ready">Ready</span>
+            <div style="margin-top:4px;"><a class="row-action" href="?state=journey">Preview</a></div>
+          </div>
+        </div>
+        <p class="pv-empty-hint">Ready Questions keep the shipped Preview behaviour; no change for the happy path.</p>
+      </section>
+
+      <section class="pv-card" aria-labelledby="pv-gate-b">
+        <h2 class="pv-section-title" id="pv-gate-b">Material invalid, preview blocked</h2>
+        <p class="pv-small">One shared blocked plate replaces the current split between types. It names the concrete material problem and sends the admin to the Config View.</p>
+
+        <div class="plate" style="margin-top:14px">
+          <div class="plate-head">
+            <div><h2 class="section-title">This Question cannot be previewed yet</h2></div>
+            <span class="status status-blocked">Not ready</span>
+          </div>
+          <div class="plate-body">
+            <p class="body-copy" style="margin-top:0;">The Problem statement and at least one Material are needed before a Preview can start. Add the missing material in the Config View, then preview again.</p>
+            <div class="pv-actions">
+              <a class="btn btn-primary" href="#" onclick="return false;">Open config view</a>
+              <a class="btn btn-secondary" href="#" onclick="return false;">Back to question log</a>
+            </div>
+          </div>
+        </div>
+
+        <p class="pv-empty-hint" style="margin-top:14px">This is the one state where the Question log, Session register and Examinee preview page all agree on a disabled Preview — and they show the same reason word for word.</p>
+      </section>
+    </div>
+
+    <div class="pv-card" style="margin-top:22px">
+      <h2 class="pv-section-title">At the Assessment level</h2>
+      <p class="pv-small">An Assessment preview walks its Questions in delivery order, so it can start only when every included Question can run. In the Assessments list and builder the action carries the first blocker's reason; a merely not-ready Question does not block a preview and its warning rides in the journey. Preview never creates an Attempt or stored report, never moves the Attempt Policy and never enters a cohort or monitoring count — a Preview Run is structurally distinct without the retired stamp.</p>
+      <div class="pv-actions">
+        <a class="btn btn-secondary" href="?state=entry&amp;entry=A">Back to the list entry</a>
+        <a class="btn btn-secondary" href="?state=entry&amp;entry=B">See the overview gate</a>
+        <a class="btn btn-primary" href="?state=conversation">Open the not-ready journey</a>
+      </div>
+    </div>
+  </main>
+</section>
+
+<script src="../../../kit/kit.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var reviewBar = document.querySelector(".kit-rb");
+
+  function measureTop() {
+    var height = reviewBar && !document.body.classList.contains("kit-chrome-off") ? reviewBar.getBoundingClientRect().height : 0;
+    document.documentElement.style.setProperty("--pv-top", height + "px");
+  }
+
+  if (window.KIT) KIT.init();
+  measureTop();
+  window.addEventListener("load", measureTop);
+  window.addEventListener("resize", measureTop);
+
+  /* ---------------------------------------------------- Single prompt */
+  var answer = document.getElementById("pv-answer");
+  var submit = document.getElementById("pv-submit");
+  var submitReason = document.getElementById("pv-submit-reason");
+  var charCount = document.getElementById("pv-char-count");
+  var next = document.getElementById("pv-next");
+  var nextReason = document.getElementById("pv-next-reason");
+
+  function updateAnswer() {
+    if (!answer || !submit) return;
+    var length = answer.value.length;
+    if (charCount) charCount.textContent = String(length);
+    var allowed = answer.value.trim().length >= 10;
+    submit.disabled = !allowed;
+    if (submitReason) submitReason.hidden = allowed;
+    if (allowed) submit.removeAttribute("aria-describedby");
+    else submit.setAttribute("aria-describedby", "pv-submit-reason");
+  }
+  if (answer) {
+    answer.addEventListener("input", updateAnswer);
+    updateAnswer();
+  }
+  if (submit) {
+    submit.addEventListener("click", function () {
+      if (submit.disabled) return;
+      submit.disabled = true;
+      submit.textContent = "Submitted";
+      if (submitReason) submitReason.hidden = true;
+      if (next) {
+        next.disabled = false;
+        next.removeAttribute("aria-describedby");
+      }
+      if (nextReason) nextReason.hidden = true;
+    });
+  }
+
+  /* ---------------------------------------------------- Conversation */
+  var convSubmit = document.getElementById("pv-conv-submit");
+  var convFinish = document.getElementById("pv-conv-finish");
+  var finishReason = document.getElementById("pv-finish-reason");
+
+  if (convSubmit && convFinish) {
+    convSubmit.addEventListener("click", function () {
+      if (convSubmit.disabled) return;
+      convSubmit.disabled = true;
+      convSubmit.textContent = "Submitted";
+      convFinish.disabled = false;
+      convFinish.removeAttribute("aria-describedby");
+      if (finishReason) finishReason.hidden = true;
+    });
+  }
+
+  /* The journey's own advances reset when the review bar re-enters the screen. */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-kit-set="state:journey"]'), function (button) {
+    button.addEventListener("click", function () {
+      if (!submit || !answer) return;
+      submit.textContent = "Submit & evaluate";
+      var allowed = answer.value.trim().length >= 10;
+      submit.disabled = !allowed;
+      if (submitReason) submitReason.hidden = allowed;
+      if (next) next.disabled = true;
+      if (nextReason) nextReason.hidden = false;
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-kit-set="state:conversation"]'), function (button) {
+    button.addEventListener("click", function () {
+      if (convSubmit) {
+        convSubmit.disabled = false;
+        convSubmit.textContent = "Submit conversation";
+      }
+      if (convFinish) {
+        convFinish.disabled = true;
+        convFinish.setAttribute("aria-describedby", "pv-finish-reason");
+      }
+      if (finishReason) finishReason.hidden = false;
+    });
+  });
+})();
+</script>
+</body>
+</html>

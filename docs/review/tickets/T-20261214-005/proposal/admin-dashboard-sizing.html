@@ -18,7 +18,7 @@
      lines, level pills and 0/20/…/100 axis), three 270° target gauges, the
      function/team heat map with a five-step scale, and a Participants list
      whose level badges open the assigned-work window.
-     Static demo data (the ticket's 66-employee organisation). Chart, rings
+     Static approved data (the ticket's 66-employee organisation); the ticket keeps this data and copy unchanged. Chart, rings
      and heat map are static HTML/SVG/CSS — they render without JS.
      ========================================================================== */
   :root {
@@ -409,7 +409,7 @@
 }
 .t005-annot[hidden] { display: none; }
 .t005-code, .t005-annot code { font-family: var(--mono); font-size: 0.94em; }
-@media (max-width: 1560px) { .t005-rb-note { display: none; } }
+@media (max-width: 1320px) { .t005-rb-note { display: none; } }
 /* the product body font scales in variant B; keep the review bar at its own
    fixed chrome type so its 44 px height never changes */
 .kit-rb, .kit-rb-controls, .kit-rb a, .kit-rb button { font-size: 10.5px; line-height: 1.45; }
@@ -557,7 +557,7 @@ body[data-size="C"] .adl-main { max-width: 1450px; margin-left: auto; margin-rig
 }
 </style>
 </head>
-<body>
+<body data-size="B">
 <!-- ============================================================ review bar -->
 <div class="kit-rb" role="note" aria-label="Proposal review controls">
   <div class="kit-rb-inner">
@@ -566,11 +566,11 @@ body[data-size="C"] .adl-main { max-width: 1450px; margin-left: auto; margin-rig
     <div class="kit-rb-controls">
       <span class="kit-seg">
         <span class="kit-seg-label">Wide-screen rule</span>
-        <button type="button" data-kit-set="size:A" aria-pressed="true">A · Max-width cap</button>
-        <button type="button" data-kit-set="size:B" aria-pressed="false">B · Proportional scale</button>
+        <button type="button" data-kit-set="size:A" aria-pressed="false">A · Max-width cap</button>
+        <button type="button" data-kit-set="size:B" aria-pressed="true">B · Proportional scale</button>
         <button type="button" data-kit-set="size:C" aria-pressed="false">C · Hybrid</button>
       </span>
-      <span class="kit-rb-note t005-rb-note">B recommended · judge at the real window size, in a tab</span>
+      <span class="kit-rb-note t005-rb-note">B recommended · judge in a tab</span>
       <button type="button" class="t005-notes-btn" data-t005-notes aria-expanded="false">Implementation values</button>
       <a href="?chrome=0" onclick="event.preventDefault(); document.body.classList.toggle('kit-chrome-off');">Hide chrome</a>
     </div>
@@ -990,7 +990,7 @@ body[data-size="C"] .adl-main { max-width: 1450px; margin-left: auto; margin-rig
 (function () {
   "use strict";
 
-  /* Static demo data for the assigned-work window. Same programme shape as the
+  /* Static approved data for the assigned-work window. Same programme shape as the
      ticket notes: AI Prompting Fundamentals (66 assigned / 58 finished),
      Responsible AI & Data Handling (32 assigned / 4 finished) and Agentic
      Workflows (20 assigned, opens January). */
@@ -1187,6 +1187,10 @@ body[data-size="C"] .adl-main { max-width: 1450px; margin-left: auto; margin-rig
 <!-- ============================ implementation values + measured numbers -->
 <aside class="t005-annot" id="t005-annot" hidden aria-label="Implementation values and measurements">
   <div class="kit-note">
+    <span class="kit-note-label">Scope</span>
+    <span>The <b>admin Organisation overview</b> stands alone: this proposal keeps its approved static data and copy unchanged, and applies only the T-20261214-005 wide-screen layer. The employee-home sizing proposal (<code>proposal/employee-home-sizing.html</code>) now applies the same layer to the revised T-20261214-006 home; the two dashboards share the rule, not a page.</span>
+  </div>
+  <div class="kit-note">
     <span class="kit-note-label">src change</span>
     <span><b>Admin dashboard · one page-scoped sizing block.</b> Add <code>--ui-scale: clamp(1, innerWidth / 1440, 1.5)</code> (width) and <code>--ui-v = min(--ui-scale, 1 + (((innerHeight − 44px review bar) / 856) − 1) × 0.48)</code> (damped height fit so the single screen never clips), set by a small script on the dashboard page (the proposal file names them <code>--ui</code> / <code>--uv</code>). Then multiply the page's existing clamps by it — type/sizes on <code>--ui-scale</code>, vertical rhythm on <code>--ui-v</code>: <code>--page-pad</code>; <code>.adl-title</code> <code>clamp(23px, 2.95vh, 27px)</code>; <code>.adl-card-title</code> <code>clamp(14.5px, 1.72vh, 15.5px)</code>; <code>.adl-tile</code> height/value/label; <code>.adl-area</code> <code>--gauge</code> + gauge value; <code>.adl-card</code> padding and <code>.adl-grid</code> gap; <code>table.adl-heat</code> 12.5px + cell padding. Header/logo is inert below 1441px, so ≤1440 is the agreed mock unchanged. No shared token, no other page, no zoom.</span>
   </div>
@@ -1221,6 +1225,14 @@ body[data-size="C"] .adl-main { max-width: 1450px; margin-left: auto; margin-rig
   }
   update();
   window.addEventListener("resize", update);
+
+  /* B is the recommendation, so it opens by default; ?size=A|B|C still wins. */
+  (function () {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get("size")) return;
+    var b = document.querySelector('[data-kit-set="size:B"]');
+    if (b) b.click();
+  })();
 
   /* review-only annotation drawer */
   var button = document.querySelector("[data-t005-notes]");
