@@ -15,12 +15,18 @@ import type { Executor } from "./db";
 import { lockSessionRow } from "./repository";
 import type { EventActor, EventKind, SessionEvent } from "./types";
 
+/** One Event a writer prepares; the store assigns its sequence and hash chain. */
+export interface AppendableEvent {
+  kind: EventKind;
+  payload: Record<string, unknown>;
+}
+
 interface AppendInput {
   organizationId: number;
   sessionId: number;
   actor: EventActor;
   createdAt: string;
-  events: { kind: EventKind; payload: Record<string, unknown> }[];
+  events: AppendableEvent[];
 }
 
 interface HashInput {

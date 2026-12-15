@@ -21,8 +21,8 @@ Every non-e2e suite is a scenario under one harness (`tests/harness`: assertions
 | Command | Lane | What it runs |
 |---|---|---|
 | `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (30 suites; about 8 s with four workers on the development host) |
-| `npm run test:integration` | integration | every database/service suite against cloned template databases (32 suites; about 2 min with four workers; the build-dependent `boot` suite needs `npm run build` first, which CI's quality job provides) |
-| `npm run test:all` | both | every non-e2e suite (62 suites; several minutes serially) |
+| `npm run test:integration` | integration | every database/service suite against cloned template databases (33 suites; about 2 min with four workers; the build-dependent `boot` suite needs `npm run build` first, which CI's quality job provides) |
+| `npm run test:all` | both | every non-e2e suite (63 suites; several minutes serially) |
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
 
@@ -40,7 +40,7 @@ The seeded Postgres suites that exercise the demo dataset prepare their database
 - The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
 - `TEST_DB_TEMPLATE=0` forces the old per-suite path; `TEST_DB_OBJECT_STORAGE=0` leaves a suite's own object-store setup in place. `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand; it takes the same advisory lock as a suite, so a manual rebuild waits for a running clone instead of dropping the template underneath it.
 - Suites that deliberately test the seed itself (the persistence suite keeps one real reseed for idempotency) and the storage suite, which owns its object-store setup, keep explicit seeding where they need it. The remaining seeded Postgres suites clone the template.
-- Measured after adoption: the registry holds **62 suites (30 fast + 32 integration)**; the fast lane runs **30/30 in about 8 s** and the integration lane runs **32/32 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
+- Measured after adoption: the registry holds **63 suites (30 fast + 33 integration)**; the fast lane runs **30/30 in about 8 s** and the integration lane runs **33/33 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
 
 ## G1 — unit baseline
 
@@ -491,6 +491,41 @@ Assessment Attempt journey, the admin Question preview and the admin Assessment 
 The existing take-surface browser journeys (`employee-attempt-journey`,
 `employee-assessment-report`, `admin-assessment-preview`, `session-assessment-delivery` and the
 walkthrough spec) cover the rendered surfaces on all four mount points.
+
+## Turn/finish seam suite (#354)
+
+```bash
+npm run test:turn-finish             # DB: Turn intake, Agent run, Turn commit, Session finish and the commit kernel
+```
+
+A real-Postgres suite (no provider transport, Python, browser or HTTP) that drives the
+internal Session Engine modules directly with a scripted clock, fake Agent runners and a
+fake judge dispatcher:
+
+- **Turn intake** (`src/lib/engine/turn-intake.ts`): idempotent replay, active-path branching
+  validation (editing a displaced Turn is refused) and pre-call refusal (the exhausted
+  Session token limit records one `turn_refused` Event with its verdict sequences and
+  replays without a duplicate on retry).
+- **Agent run** (`src/lib/engine/agent-run.ts`): completed, blocked (the Tool-step limit
+  through a strategy `GUARDRAIL_BLOCKED`) and interrupted (a Stop during the model call,
+  and a Stop that lands after the reply and aborts the commit) outcomes.
+- **Turn commit** (`src/lib/engine/turn-commit.ts`): Turn/usage/Event writes, the
+  `branch_created` and `user_prompt` Events, the Event hash chain, and the one shared
+  refusal/interruption recorder.
+- **Session finish** (`src/lib/engine/session-finish.ts`): Submission, Session-record
+  creation (the per-Question `attempts` row), usage attachment and judge dispatch;
+  Multiple Choice scores synchronously against the legacy oracle; a multi-Turn
+  Conversation creates no Session record or judge job until explicit finish or
+  time-limit expiry, and each creates exactly one; zero-Turn expiry abandons without a
+  Session record; finish attaches the Session's usage rows to the new Session record,
+  and the Open-Ended deferred path enqueues its judge job against the Turn and Session
+  record.
+- **Session commit kernel** (`src/lib/engine/session-commit.ts`): the locked active-Session
+  re-check (skip versus throw), single-writer row writes and projection-rebuild parity for
+  finished, expired, abandoned, scored and facade-finished terminal Sessions.
+
+The engine, conversation, files, screening and egress suites stay unchanged; the projection
+rebuild part of the engine suite remains the G3 gate.
 
 ## Artifact uploads, storage and signed links
 
