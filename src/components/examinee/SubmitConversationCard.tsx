@@ -19,6 +19,14 @@ interface Props {
   onFinished: (session: SessionState) => void;
   /** A failed finish is an inline system message as well as a dialog error. */
   onFinishError?: (message: string | null) => void;
+  /**
+   * Inside an Assessment Attempt the journey's own confirmation is the single
+   * submit window (Continue working / Submit assessment), so the
+   * "Submit conversation" action finishes the Session directly instead of
+   * opening the standalone review dialog first. Preview and direct Sessions
+   * keep that review dialog.
+   */
+  skipConfirmation?: boolean;
 }
 
 /**
@@ -42,6 +50,7 @@ export function SubmitConversationCard({
   artifacts,
   onFinished,
   onFinishError,
+  skipConfirmation = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -117,15 +126,21 @@ export function SubmitConversationCard({
         ref={triggerRef}
         type="button"
         className="btn btn-primary"
-        onClick={begin}
-        disabled={blocker !== null}
-        aria-haspopup="dialog"
+        onClick={() => {
+          if (skipConfirmation) {
+            void submit();
+          } else {
+            begin();
+          }
+        }}
+        disabled={blocker !== null || (skipConfirmation && finishing)}
+        aria-haspopup={skipConfirmation ? undefined : "dialog"}
         aria-describedby={blocker !== null ? reasonId : undefined}
       >
-        Submit conversation
+        {skipConfirmation && finishing ? "Submitting…" : "Submit conversation"}
       </button>
 
-      {open ? (
+      {!skipConfirmation && open ? (
         <Dialog labelledBy="submit-conversation-title" onClose={cancel}>
           <div className="border-b border-rule px-6 py-4">
             <h2 id="submit-conversation-title" className="font-serif text-[24px] leading-tight text-ink">

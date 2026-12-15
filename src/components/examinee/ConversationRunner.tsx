@@ -728,6 +728,7 @@ export function ConversationRunner({
               artifacts={state.artifacts}
               onFinished={(session) => dispatch({ type: "session_loaded", session })}
               onFinishError={setFinishError}
+              skipConfirmation={attempt !== null}
             />
           ) : undefined
         }
