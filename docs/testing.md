@@ -449,21 +449,26 @@ suite (described under the persistence foundation above).
   Retake only while `canRetake`), the Attempts expansion with per-Attempt report hrefs, the muted
   display-only due date, `?expanded=<assessmentId>` parsing, and the absence of "demo" or "Assessment
   result" from the view text.
-- **`test:employee-assessment-report`** (`src/lib/employee-assessment-report.ts`, #344): the T-002
-  worked examples (mixed 74.4, zero 49.4, MCQ-only 66.7, weighted-only 78.2, weighted zero 40.7); the
+- **`test:employee-assessment-report`** (`src/lib/employee-assessment-report.ts`, #344; canonical
+  result #357): the canonical `assessment-attempt-result.ts` computation — composition, weights,
+  per-question contribution, 0-rule/zero flags, dimensions and cohort parity — then the T-002
+  worked examples (mixed 74.4, zero 49.4, MCQ-only 66.7, weighted-only 78.2, weighted zero 40.7),
+  including a proof that the report renders the canonical result rather than re-deriving it; the
   `scoring`, `incomplete` and completed states; the Assessment comparison thresholds (peer average ≥3,
   percentile ≥20, honest fallback, self excluded, strict-lower percentile); the Learner label only with
   a weighted Question; the six-behaviour rollup and up to three Course Library course links; the 0-rule
   wording; the context line with Final Score and source Attempt; and the report actions (no Retake).
-- **`test:assessment-preview`** (`src/lib/assessment-preview.ts`, #346): the material-valid preview gate
-  (Ready never gates an admin preview, empty Assessments block, the first blocker's reason word for
-  word); the in-memory preview report input from Preview Sessions through the same equal-question@1
-  aggregation and report computation; no cohort/peers/percentiles, no Final Score and no Attempt
-  context; no fabricated figures while scoring or incomplete; a mixed preview's score, dimensions,
-  learner label, strengths/gaps and course anchors; and the never-published Draft snapshot.
-- **`test:assessment-attempts`** (`scripts/test-assessment-attempts.ts`, #338): see the persistence
-  section for the full scenario list (lifecycle, deadline, policy across versions, Submit/auto-submit,
-  equal-question@1, Final Score, read models and Ready gate).
+- **`test:assessment-preview`** (`src/lib/assessment-preview.ts`, #346; canonical result #357): the
+  material-valid preview gate (Ready never gates an admin preview, empty Assessments block, the first
+  blocker's reason word for word); the in-memory preview report input from Preview Sessions through the
+  same `computeAttemptResult` and report computation, carrying the canonical `result`; no
+  cohort/peers/percentiles, no Final Score and no Attempt context; no fabricated figures while scoring
+  or incomplete; a mixed preview's score, dimensions, learner label, strengths/gaps and course
+  anchors; and the never-published Draft snapshot.
+- **`test:assessment-attempts`** (`scripts/test-assessment-attempts.ts`, #338; canonical result #357):
+  see the persistence section for the full scenario list (lifecycle, deadline, policy across versions,
+  Submit/auto-submit, equal-question@1, Final Score, read models and Ready gate), plus the viewed and
+  cohort dimension-score parity from the one result module.
 
 The **Course Library** page (#340) has no separate unit suite; its ten-course catalogue source is
 covered by the employee e2e spec and the report suite's course anchors.

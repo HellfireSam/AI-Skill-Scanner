@@ -9,10 +9,13 @@
  * Questions are Sessions linked through `sessions.assessment_attempt_id`; the
  * per-Question `attempts` rows stay Session records and are never Attempts.
  *
- * This module owns the server-authoritative lifecycle, the equal-question@1
- * attempt score, the Final Score aggregation and the pure read-model assembly. It
- * never imports the Session Engine (the Engine imports this module); the one
- * Attempt clock (`assessment-attempt-clock.ts`) owns the deadline predicate and
+ * This module owns the server-authoritative lifecycle and the pure read-model
+ * assembly. The one Attempt result computation (`assessment-attempt-result.ts`)
+ * owns the equal-question@1 score, per-question contribution, zero flags,
+ * dimensions/weights and Final Score aggregation; this module calls it and
+ * stores the canonical result in `AssessmentAttemptResultInput.result`. It never
+ * imports the Session Engine (the Engine imports this module); the one Attempt
+ * clock (`assessment-attempt-clock.ts`) owns the deadline predicate and
  * reconciliation, and production binds its Session-finaliser through
  * `assessment-attempt-runtime.ts`. Read surfaces reconcile once before calling
  * the pure loaders here; the loaders themselves never expire anything.
@@ -27,8 +30,15 @@ import {
   type SessionFinaliser,
 } from "./assessment-attempt-clock";
 import { getAssessment, getAssessmentVersion, getLatestAssessmentVersion } from "./assessment-repository";
+import {
+  aggregateFinalScore,
+  computeAttemptResult,
+  isAttemptSessionDone as isDoneFact,
+  selectAttemptSession as selectSession,
+  type AttemptOutcomeForAggregate,
+} from "./assessment-attempt-result";
 import { normaliseAssessmentVersionSnapshot } from "./assessment-rules";
-import { canStartAttempt, resolveFinalScore } from "./attempt-policy";
+import { canStartAttempt } from "./attempt-policy";
 import { getDb } from "./db/client";
 import {
   assessmentAttempts,
@@ -44,14 +54,12 @@ import { checkReadiness } from "./readiness";
 import { getLatestValidations, listQuestions } from "./repository";
 import type {
   AssessmentAttemptEntry,
-  AssessmentAttemptQuestionResult,
   AssessmentAttemptQuestionState,
   AssessmentAttemptRecord,
   AssessmentAttemptResultInput,
-  AssessmentAttemptResultState,
+  AssessmentAttemptResultModel,
   AssessmentAttemptSessionFact,
   AssessmentAttemptState,
-  AssessmentCohortDimensionScores,
   AssessmentCohortScore,
   AssessmentDueDateStatus,
   AssessmentFinalScoreContext,
@@ -60,7 +68,6 @@ import type {
   AssessmentVersionRecord,
   AssessmentVersionSnapshot,
   AttemptAggregation,
-  AttemptScoreFact,
   EmployeeAssessmentAttemptSummary,
   EmployeeAssessmentRow,
   EmployeeAssessmentState,
@@ -109,15 +116,13 @@ function uniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: string }).code === "23505";
 }
 
-function selectSession<Row extends { questionId: number; status: string }>(
-  sessionsForAttempt: readonly Row[],
-  questionId: number,
-): Row | null {
-  const matching = sessionsForAttempt.filter((session) => session.questionId === questionId);
-  const active = matching.filter((session) => session.status === "active");
-  if (active.length > 0) return active[active.length - 1];
-  const done = matching.filter((session) => session.status === "finished" || session.status === "expired");
-  return done.length > 0 ? done[done.length - 1] : null;
+/** A submitted Attempt can only have a scoring or completed result. */
+function completedOrScoring(
+  state: AssessmentAttemptResultModel["resultState"] | null | undefined,
+): "scoring" | "completed" | null {
+  if (state === "completed") return "completed";
+  if (state === "scoring") return "scoring";
+  return null;
 }
 
 function mapAttemptRow(row: AssessmentAttemptRow): AssessmentAttemptRecord {
@@ -694,181 +699,6 @@ export async function listAttemptSessionFacts(
   return result;
 }
 
-function isDoneFact(fact: AssessmentAttemptSessionFact): boolean {
-  return fact.status === "finished" || fact.status === "expired";
-}
-
-function isPendingJudge(fact: AssessmentAttemptSessionFact): boolean {
-  return fact.outcome?.status === "scoring" || (fact.outcome === null && fact.judgeStatus === "pending");
-}
-
-/** The Attempt result derived from its Sessions and pinned snapshot (`equal-question@1`). */
-export interface AttemptResultComputation {
-  resultState: AssessmentAttemptResultState;
-  /** This Attempt's own result (0–100, one decimal); null while any judge is pending. */
-  score: number | null;
-  zeroFlag: boolean;
-  countedAsZeroQuestionIds: number[];
-  unansweredQuestionIds: number[];
-  questionsDone: number;
-  /** The contribution of each Question (0–100), or null when still pending. */
-  values: Map<number, number | null>;
-}
-
-/**
- * Derives one Attempt's result: every Question in the pinned snapshot counts
- * equally (1/N); a Question with no scored Session (unanswered, unscored,
- * failed judge) counts 0; a judged Question still `scoring` keeps the Attempt in
- * `scoring` with no fabricated figure.
- */
-export function computeAttemptResult(
-  questions: readonly AssessmentQuestionSummary[],
-  facts: readonly AssessmentAttemptSessionFact[],
-): AttemptResultComputation {
-  let pending = false;
-  let sum = 0;
-  let done = 0;
-  const values = new Map<number, number | null>();
-  const countedAsZeroQuestionIds: number[] = [];
-  const unansweredQuestionIds: number[] = [];
-  for (const question of questions) {
-    const fact = selectSession(facts, question.questionId);
-    if (!fact || !isDoneFact(fact)) {
-      unansweredQuestionIds.push(question.questionId);
-      values.set(question.questionId, 0);
-      countedAsZeroQuestionIds.push(question.questionId);
-      continue;
-    }
-    done += 1;
-    if (isPendingJudge(fact)) {
-      pending = true;
-      values.set(question.questionId, null);
-      continue;
-    }
-    const outcome = fact.outcome;
-    if (outcome && outcome.status === "scored" && outcome.weightedTotal !== null) {
-      values.set(question.questionId, outcome.weightedTotal);
-      sum += outcome.weightedTotal;
-      if (outcome.weightedTotal === 0) countedAsZeroQuestionIds.push(question.questionId);
-    } else {
-      // No scored Session — `unscored`, `failed`, or no outcome row at all — counts 0.
-      values.set(question.questionId, 0);
-      countedAsZeroQuestionIds.push(question.questionId);
-    }
-  }
-  const resultState: AssessmentAttemptResultState = pending ? "scoring" : "completed";
-  const score =
-    resultState === "completed"
-      ? questions.length === 0
-        ? 0
-        : Math.round((sum / questions.length) * 10) / 10
-      : null;
-  return {
-    resultState,
-    score,
-    zeroFlag: countedAsZeroQuestionIds.length > 0,
-    countedAsZeroQuestionIds,
-    unansweredQuestionIds,
-    questionsDone: done,
-    values,
-  };
-}
-
-function roundOneDecimal(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
-/**
- * Per-dimension scores for one completed Attempt under the report's makeup rules:
- * Multiple choice is the mean across MCQ Questions (answer-key share); each
- * weighted dimension is the equal-weight mean across weighted Questions (an
- * unscored/failed/unanswered Question counts 0). Returns null for a dimension
- * the version does not contain. Used for the Assessment comparison cohort so
- * the report can show per-dimension peer averages without re-deriving them from
- * peer Sessions.
- */
-export function computeAttemptDimensionScores(
-  questions: readonly AssessmentQuestionSummary[],
-  facts: readonly AssessmentAttemptSessionFact[],
-): AssessmentCohortDimensionScores {
-  const mcqQuestions = questions.filter((question) => question.type === "multiple_choice");
-  const weightedQuestions = questions.filter((question) => question.type !== "multiple_choice");
-  const mcqValues = mcqQuestions.map((question) => {
-    const fact = selectSession(facts, question.questionId);
-    if (!fact || !isDoneFact(fact) || isPendingJudge(fact)) return 0;
-    const outcome = fact.outcome;
-    return outcome && outcome.status === "scored" && outcome.weightedTotal !== null ? outcome.weightedTotal : 0;
-  });
-  const weightedMean = (key: "output" | "prompt" | "token_efficiency"): number | null => {
-    if (weightedQuestions.length === 0) return null;
-    const values = weightedQuestions.map((question) => {
-      const fact = selectSession(facts, question.questionId);
-      if (!fact || !isDoneFact(fact) || isPendingJudge(fact)) return 0;
-      const outcome = fact.outcome;
-      if (!outcome || outcome.status !== "scored") return 0;
-      const score =
-        key === "output" ? outcome.outputScore : key === "prompt" ? outcome.promptScore : outcome.tokenScore;
-      return typeof score === "number" && Number.isFinite(score) ? score : 0;
-    });
-    return roundOneDecimal(values.reduce((sum, value) => sum + value, 0) / values.length);
-  };
-  return {
-    multipleChoice:
-      mcqValues.length === 0
-        ? null
-        : roundOneDecimal(mcqValues.reduce((sum, value) => sum + value, 0) / mcqValues.length),
-    output: weightedMean("output"),
-    prompt: weightedMean("prompt"),
-    token_efficiency: weightedMean("token_efficiency"),
-  };
-}
-
-/** One submitted Attempt's outcome for the Final Score aggregation. */
-export interface AttemptOutcomeForAggregate {
-  attempt: AssessmentAttemptRecord;
-  resultState: AssessmentAttemptResultState;
-  score: number | null;
-}
-
-/**
- * Final Score across the employee's finished Attempts under the policy. The
- * aggregation is read from the latest finished Attempt's pinned policy (falling
- * back to the current published policy before any Attempt finishes); an Attempt
- * still `scoring` is counted but never enters the score computation.
- */
-export function aggregateFinalScore(
-  outcomes: readonly AttemptOutcomeForAggregate[],
-  fallbackAggregation: AttemptAggregation,
-): { finalScore: number | null; context: AssessmentFinalScoreContext } {
-  const submitted = outcomes
-    .filter((entry) => entry.attempt.status === "submitted")
-    .sort((left, right) => left.attempt.attemptNumber - right.attempt.attemptNumber);
-  const aggregation =
-    submitted[submitted.length - 1]?.attempt.attemptPolicy.attemptAggregation ?? fallbackAggregation;
-  const facts: AttemptScoreFact[] = submitted.map((entry) => ({
-    id: entry.attempt.id,
-    status: entry.resultState === "scoring" ? "scoring" : "scored",
-    weightedTotal: entry.resultState === "completed" ? entry.score : null,
-    attemptAggregation: entry.attempt.attemptPolicy.attemptAggregation,
-    createdAt: entry.attempt.createdAt,
-  }));
-  const resolved = resolveFinalScore(facts, aggregation);
-  const source =
-    resolved.basedOnAttemptId === null
-      ? null
-      : submitted.find((entry) => entry.attempt.id === resolved.basedOnAttemptId)?.attempt ?? null;
-  return {
-    finalScore: resolved.finalScore,
-    context: {
-      aggregation,
-      attemptsUsed: submitted.length,
-      scoredAttempts: resolved.scoredAttemptCount,
-      sourceAttemptId: resolved.basedOnAttemptId,
-      sourceAttemptNumber: source?.attemptNumber ?? null,
-    },
-  };
-}
-
 // ---------------------------------------------------------------------------
 // Due-date presentation (display-only; never enforced)
 // ---------------------------------------------------------------------------
@@ -1013,14 +843,16 @@ export async function loadEmployeeAssessments(
     const attempts = attemptRows
       .filter((row) => row.assessmentId === entry.assessmentId)
       .map(mapAttemptRow);
-    const computations = new Map<number, AttemptResultComputation>();
+    const computations = new Map<number, AssessmentAttemptResultModel>();
     const snapshotFor = (attempt: AssessmentAttemptRecord): AssessmentVersionSnapshot =>
       pinnedSnapshots.get(attempt.assessmentVersionId)?.snapshot ?? entry.snapshot;
     const outcomes: AttemptOutcomeForAggregate[] = [];
     for (const attempt of attempts) {
       const snapshot = snapshotFor(attempt);
       const facts = factsByAttempt.get(attempt.id) ?? [];
-      const computation = computeAttemptResult(snapshot.questions, facts);
+      const computation = computeAttemptResult(snapshot.questions, facts, snapshot.weights ?? null, {
+        inProgress: attempt.status === "in_progress",
+      });
       computations.set(attempt.id, computation);
       outcomes.push({
         attempt,
@@ -1074,7 +906,7 @@ export async function loadEmployeeAssessments(
         attemptId: attempt.id,
         attemptNumber: attempt.attemptNumber,
         status: attempt.status,
-        resultState: attempt.status === "submitted" ? computation?.resultState ?? null : null,
+        resultState: attempt.status === "submitted" ? completedOrScoring(computation?.resultState) : null,
         score:
           attempt.status === "submitted" && computation?.resultState === "completed"
             ? computation.score
@@ -1215,7 +1047,9 @@ export async function loadAssessmentAttemptState(args: {
   ]);
   const facts = factsMap.get(attempt.id) ?? [];
   const liveById = new Map(liveQuestions.map((question) => [question.id, question]));
-  const computation = computeAttemptResult(snapshot.questions, facts);
+  const computation = computeAttemptResult(snapshot.questions, facts, snapshot.weights ?? null, {
+    inProgress: attempt.status === "in_progress",
+  });
 
   const inProgress = attempt.status === "in_progress";
   const deadlinePassed = hasAttemptDeadlinePassed(attempt.deadlineAt, now);
@@ -1294,7 +1128,7 @@ export async function loadAssessmentAttemptState(args: {
     currentQuestionKey: currentQuestion?.questionKey ?? null,
     liveSessionId: activeFact?.sessionId ?? null,
     submitEligible: inProgress && !deadlinePassed && total > 0 && questionsDone === total,
-    resultState: attempt.status === "submitted" ? computation.resultState : null,
+    resultState: attempt.status === "submitted" ? completedOrScoring(computation.resultState) : null,
     score:
       attempt.status === "submitted" && computation.resultState === "completed" ? computation.score : null,
     reportHref: buildAttemptReportHref(args.assessmentId, attempt.attemptNumber),
@@ -1383,7 +1217,9 @@ export async function loadAssessmentAttemptResultInput(args: {
   if (!version) return null;
   const snapshot = version.snapshot;
   const facts = (await listAttemptSessionFacts(args.organizationId, [attempt.id])).get(attempt.id) ?? [];
-  const computation = computeAttemptResult(snapshot.questions, facts);
+  const computation = computeAttemptResult(snapshot.questions, facts, snapshot.weights ?? null, {
+    inProgress: attempt.status === "in_progress",
+  });
 
   const allAttempts = await listAssessmentAttemptsForEmployee(
     args.organizationId,
@@ -1404,7 +1240,7 @@ export async function loadAssessmentAttemptResultInput(args: {
   for (const entry of submitted) {
     const entrySnapshot = pinnedSnapshots.get(entry.assessmentVersionId)?.snapshot ?? snapshot;
     const entryFacts = entry.id === attempt.id ? facts : factsByAttempt.get(entry.id) ?? [];
-    const entryComputation = computeAttemptResult(entrySnapshot.questions, entryFacts);
+    const entryComputation = computeAttemptResult(entrySnapshot.questions, entryFacts, entrySnapshot.weights ?? null);
     outcomes.push({
       attempt: entry,
       resultState: entryComputation.resultState,
@@ -1414,7 +1250,7 @@ export async function loadAssessmentAttemptResultInput(args: {
       attemptNumber: entry.attemptNumber,
       attemptId: entry.id,
       score: entryComputation.resultState === "completed" ? entryComputation.score : null,
-      resultState: entryComputation.resultState,
+      resultState: entryComputation.resultState === "scoring" ? "scoring" : "completed",
       submittedAt: entry.submittedAt,
       reportHref: buildAttemptReportHref(args.assessmentId, entry.attemptNumber),
     });
@@ -1453,35 +1289,16 @@ export async function loadAssessmentAttemptResultInput(args: {
   for (const row of cohortRows) {
     if (row.employeeId === args.employeeId) continue;
     const peerFactsForAttempt = peerFacts.get(row.id) ?? [];
-    const peerComputation = computeAttemptResult(snapshot.questions, peerFactsForAttempt);
+    const peerComputation = computeAttemptResult(snapshot.questions, peerFactsForAttempt, snapshot.weights ?? null);
     if (peerComputation.resultState !== "completed" || peerComputation.score === null) continue;
     cohort.push({
       attemptId: row.id,
       employeeId: row.employeeId,
       attemptNumber: row.attemptNumber,
       score: peerComputation.score,
-      dimensionScores: computeAttemptDimensionScores(snapshot.questions, peerFactsForAttempt),
+      dimensionScores: peerComputation.dimensionScores,
     });
   }
-
-  const questions: AssessmentAttemptQuestionResult[] = snapshot.questions.map((question) => ({
-    questionId: question.questionId,
-    questionKey: question.key,
-    title: question.title,
-    type: question.type,
-    sortOrder: question.sortOrder,
-    session: selectSession(facts, question.questionId),
-    countedAsZero: computation.countedAsZeroQuestionIds.includes(question.questionId),
-    value: computation.values.get(question.questionId) ?? null,
-  }));
-  const composition = {
-    total: snapshot.questions.length,
-    multipleChoice: snapshot.questions.filter((question) => question.type === "multiple_choice").length,
-    singlePrompt: snapshot.questions.filter((question) => question.type === "open_ended").length,
-    conversation: snapshot.questions.filter((question) => question.type === "conversation").length,
-  };
-  const resultState: AssessmentAttemptResultInput["resultState"] =
-    attempt.status === "in_progress" ? "in_progress" : computation.resultState;
 
   return {
     assessmentId: attempt.assessmentId,
@@ -1489,13 +1306,8 @@ export async function loadAssessmentAttemptResultInput(args: {
     description: snapshot.description,
     attempt,
     version: { id: version.id, version: version.version, snapshot },
-    questions,
+    result: computation,
     sessions: facts,
-    composition,
-    resultState,
-    score: attempt.status === "submitted" && computation.resultState === "completed" ? computation.score : null,
-    zeroFlag: computation.zeroFlag,
-    countedAsZeroQuestionIds: computation.countedAsZeroQuestionIds,
     completedAt: attempt.submittedAt,
     finalScore: final.finalScore,
     finalScoreContext: final.context,

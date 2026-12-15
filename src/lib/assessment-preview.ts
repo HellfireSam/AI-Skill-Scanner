@@ -12,7 +12,7 @@
  * `computeEmployeeAssessmentReport` consumes; it is never written anywhere.
  */
 
-import { computeAttemptResult } from "./assessment-attempts";
+import { computeAttemptResult } from "./assessment-attempt-result";
 export {
   PREVIEW_MISSING_QUESTION_REASON,
   PREVIEW_NO_QUESTIONS_REASON,
@@ -23,7 +23,6 @@ export {
 } from "./assessment-preview-gate";
 import {
   ASSESSMENT_RESULT_RULE,
-  type AssessmentAttemptQuestionResult,
   type AssessmentAttemptRecord,
   type AssessmentAttemptResultInput,
   type AssessmentAttemptSessionFact,
@@ -260,24 +259,13 @@ export function buildPreviewReportInput(args: {
     const fact = factsByQuestion.get(question.questionId);
     return fact ? [fact] : [];
   });
-  const computation = computeAttemptResult(questions, facts);
   const incomplete = questions.some((question) => {
     const session = latest.get(question.questionId);
     return !session || !isTerminalPreviewSession(session);
   });
-  const resultState: AssessmentAttemptResultInput["resultState"] = incomplete
-    ? "in_progress"
-    : computation.resultState;
-  const resultQuestions: AssessmentAttemptQuestionResult[] = questions.map((question) => ({
-    questionId: question.questionId,
-    questionKey: question.key,
-    title: question.title,
-    type: question.type,
-    sortOrder: question.sortOrder,
-    session: factsByQuestion.get(question.questionId) ?? null,
-    countedAsZero: computation.countedAsZeroQuestionIds.includes(question.questionId),
-    value: computation.values.get(question.questionId) ?? null,
-  }));
+  const computation = computeAttemptResult(questions, facts, args.snapshot.weights ?? null, {
+    inProgress: incomplete,
+  });
 
   const startedTimes = [...latest.values()]
     .map((session) => Date.parse(session.startedAt))
@@ -316,13 +304,6 @@ export function buildPreviewReportInput(args: {
     createdAt: startedAt,
   };
 
-  const composition = {
-    total: questions.length,
-    multipleChoice: questions.filter((question) => question.type === "multiple_choice").length,
-    singlePrompt: questions.filter((question) => question.type === "open_ended").length,
-    conversation: questions.filter((question) => question.type === "conversation").length,
-  };
-
   const input: AssessmentAttemptResultInput = {
     assessmentId: args.assessmentId,
     assessmentName: args.snapshot.name,
@@ -333,14 +314,9 @@ export function buildPreviewReportInput(args: {
       version: args.version?.version ?? 0,
       snapshot: args.snapshot,
     },
-    questions: resultQuestions,
+    result: computation,
     sessions: facts,
-    composition,
-    resultState,
-    score: resultState === "completed" ? computation.score : null,
-    zeroFlag: computation.zeroFlag,
-    countedAsZeroQuestionIds: computation.countedAsZeroQuestionIds,
-    completedAt: resultState === "in_progress" ? null : submittedAt,
+    completedAt: incomplete ? null : submittedAt,
     finalScore: null,
     finalScoreContext: {
       aggregation: args.snapshot.attemptPolicy.attemptAggregation,

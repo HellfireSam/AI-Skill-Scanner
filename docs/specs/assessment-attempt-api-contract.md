@@ -6,6 +6,7 @@ preview, report and verification ticket codes against. It implements the accepte
 spec; later changes are negotiated with the implementation stream, never assumed.
 
 The shared foundation (`src/lib/assessment-attempt-clock.ts`,
+`src/lib/assessment-attempt-result.ts`,
 `src/lib/assessment-attempts.ts`, `src/lib/assessment-attempt-reads.ts`,
 `src/lib/assessment-attempt-runtime.ts`, `src/lib/assessment-monitoring.ts`,
 `src/lib/assessment-delivery.ts`, `src/lib/assessment-delivery-reads.ts`,
@@ -105,6 +106,22 @@ reconcile helper. No other module checks the Attempt deadline or runs an expiry
 loop; the Session Engine's public `expireIfDue`/`finishSession` settle the
 Attempt through the clock after a Session is finalised.
 
+### `src/lib/assessment-attempt-result.ts` (the one Attempt result computation, #357)
+
+`computeAttemptResult(questions, facts, weights?)` →
+`AssessmentAttemptResultModel`: the equal-question@1 `score`, per-question
+`questions` contribution model, `zeroFlag` / `zeroQuestionCount` /
+`unscoredZeroQuestionCount` and `countedAsZeroQuestionIds` (0-rule), `makeup`
+(`mcq` / `weighted` / `mixed`), `composition`, display `dimensions` with their
+whole-percent `weights`, and the cohort `dimensionScores`. The viewed Attempt's
+dimensions and every peer's comparison dimensions come from this one function, so
+the 0-rule and weighting cannot diverge. `aggregateFinalScore` computes the Final
+Score and its `AttemptContext`; `selectAttemptSession` / `isAttemptSessionDone`
+are the shared per-Question Session-fact rules. The Attempt core, the employee
+Assessment report, the preview report builder and the Assessment comparison cohort
+all consume this module; the report renders the canonical result and does not
+re-derive its score, zero counts or dimension arithmetic.
+
 ### `src/lib/assessment-attempts.ts` (Engine-free domain core)
 
 Lifecycle: `startOrResumeAssessmentAttempt`, `resolveAssessmentAttemptForSession`,
@@ -115,9 +132,9 @@ Lifecycle: `startOrResumeAssessmentAttempt`, `resolveAssessmentAttemptForSession
 through `reconcileDueAttempts`; production and tests supply the port through
 `assessment-attempt-runtime.ts` or a fake finaliser respectively.
 
-Derivation: `computeAttemptResult` (equal-question@1 Attempt score, 0-rule,
-`scoring` while a judge is pending), `aggregateFinalScore` (Final Score and its
-Attempt context), `describeAssessmentDueDate` (`Due 3 days ago` overdue wording).
+Derivation: `describeAssessmentDueDate` (`Due 3 days ago` overdue wording); the
+Attempt result and Final Score derivation live in
+`assessment-attempt-result.ts`.
 
 Assembly: `loadEmployeeAssessments`, `loadAssessmentAttemptState`,
 `loadAssessmentAttemptEntry`, `loadAssessmentAttemptResultInput`,
@@ -137,10 +154,10 @@ Assembly: `loadEmployeeAssessments`, `loadAssessmentAttemptState`,
   Submit eligibility, result state/score, report href).
 - `buildAssessmentAttemptResultInput({ organizationId, assessmentId, employeeId, attemptNumber?, now?, engineOptions? })`
   → `AssessmentAttemptResultInput | null` (everything #344's report computes from:
-  pinned snapshot, Questions with their Session facts and counted-as-zero flags,
-  this Attempt's score/state/zero flag/completion date, Final Score context,
-  same-version peer cohort scores, all Attempt scores, action hrefs). The report
-  computation is **derived on read**: nothing is written at Submit.
+  pinned snapshot, the canonical `result` (`AssessmentAttemptResultModel`),
+  per-Question Session facts, this Attempt's state/completion date, Final Score
+  context, same-version peer cohort scores, all Attempt scores, action hrefs). The
+  report computation is **derived on read**: nothing is written at Submit.
 - `buildEmployeeHomeData({ organizationId, employeeId, now?, engineOptions? })`
   → `EmployeeHomeData` (`outstanding`, `completed`, the one `nextWork` action,
   `courseLibraryHref`). No Retake from the home.
@@ -168,6 +185,8 @@ started work and are reported separately.
 `EmployeeAssessmentAttemptSummary`, `AssessmentFinalScoreContext`,
 `AssessmentAttemptState`, `AssessmentAttemptQuestionState`,
 `AssessmentAttemptEntry`, `AssessmentAttemptResultInput`,
+`AssessmentAttemptResultModel`, `AssessmentAttemptResultDimension`,
+`AssessmentAttemptResultComposition`, `AssessmentAttemptMakeup`,
 `AssessmentAttemptQuestionResult`, `AssessmentAttemptSessionFact`,
 `AssessmentCohortScore`, `EmployeeHomeData`, `AssessmentMonitoringCounts`,
 `EmployeeAssessmentState`, `AssessmentAttemptResultState`,
@@ -199,7 +218,10 @@ started work and are reported separately.
   counts equally (1/N). MCQ uses its answer-key score; weighted Questions use their
   published weights; a Question with no scored Session (unanswered, unscored,
   failed judge) counts 0 and sets the zero flag; a pending judge keeps the Attempt
-  in `scoring` with `score: null`. Nothing per-Question is explained in the report.
+  in `scoring` with `score: null`. `assessment-attempt-result.ts` computes the
+  score, per-question contributions, zero counts, display dimensions/weights and
+  cohort dimension scores once; the report, preview and cohort consume that result.
+  Nothing per-Question is explained in the report.
 - **Final Score.** Always labelled **Final Score** with its Attempt context:
   `finalScore`, `finalScoreContext` (`aggregation`, `attemptsUsed`,
   `scoredAttempts`, `sourceAttemptId`, `sourceAttemptNumber`). Aggregation comes

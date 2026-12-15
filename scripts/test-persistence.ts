@@ -305,15 +305,15 @@ async function assertSeededAssessmentAttempts(args: {
     now: nowIso,
   });
   if (!weightedInput) throw new Error(`${profile}: Amara's finished Attempt input is missing.`);
-  equal(weightedInput.resultState, "completed", `${profile}: the seeded Attempt result derives as completed`);
-  assert(typeof weightedInput.score === "number" && weightedInput.score >= 0 && weightedInput.score <= 100, `${profile}: the Attempt derives a real score`);
-  equal(weightedInput.finalScore, weightedInput.score, `${profile}: the single finished Attempt is the Final Score`);
+  equal(weightedInput.result.resultState, "completed", `${profile}: the seeded Attempt result derives as completed`);
+  assert(typeof weightedInput.result.score === "number" && weightedInput.result.score >= 0 && weightedInput.result.score <= 100, `${profile}: the Attempt derives a real score`);
+  equal(weightedInput.finalScore, weightedInput.result.score, `${profile}: the single finished Attempt is the Final Score`);
   equal(weightedInput.finalScoreContext.attemptsUsed, 1, `${profile}: the Final Score counts one finished Attempt`);
-  equal(weightedInput.questions.length, weightedRow.questionsTotal, `${profile}: the result input covers every pinned Question`);
+  equal(weightedInput.result.questions.length, weightedRow.questionsTotal, `${profile}: the result input covers every pinned Question`);
   assert(weightedInput.cohort.length > 0, `${profile}: the same-version peer cohort is populated from the other seeded Attempts`);
   const weightedReport = computeEmployeeAssessmentReport(weightedInput);
   equal(weightedReport.state, "completed", `${profile}: the report renders a completed Attempt`);
-  equal(weightedReport.attemptScore, weightedInput.score, `${profile}: the report's main result is this Attempt's own result`);
+  equal(weightedReport.attemptScore, weightedInput.result.score, `${profile}: the report's main result is this Attempt's own result`);
   assert(weightedReport.learnerLabel !== null && weightedReport.labelAvailable, `${profile}: the weighted Attempt carries a learner label`);
   equal(weightedReport.dimensions.length, 3, `${profile}: the weighted Attempt carries its three dimension rows`);
   assert(
@@ -358,9 +358,9 @@ async function assertSeededAssessmentAttempts(args: {
     now: nowIso,
   });
   if (!brunoInput) throw new Error(`${profile}: Bruno Mbeki's result input is missing.`);
-  equal(brunoInput.score, 0, `${profile}: a wrong Multiple choice Attempt derives a 0`);
-  equal(brunoInput.zeroFlag, true, `${profile}: the 0-rule flags the counted-as-zero Question`);
-  equal(brunoInput.countedAsZeroQuestionIds.length, 1, `${profile}: the wrong Question is counted as zero`);
+  equal(brunoInput.result.score, 0, `${profile}: a wrong Multiple choice Attempt derives a 0`);
+  equal(brunoInput.result.zeroFlag, true, `${profile}: the 0-rule flags the counted-as-zero Question`);
+  equal(brunoInput.result.countedAsZeroQuestionIds.length, 1, `${profile}: the wrong Question is counted as zero`);
   const brunoReport = computeEmployeeAssessmentReport(brunoInput);
   equal(brunoReport.zeroQuestionCount, 1, `${profile}: the report counts the zero Question without per-Question explanation`);
   equal(brunoReport.learnerLabel, null, `${profile}: an MCQ-only Attempt has no learner label`);

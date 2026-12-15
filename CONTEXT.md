@@ -215,6 +215,10 @@ _Avoid_: retry setting, scoring mode
 The server-side owner of whether an **Attempt** is due and what must happen when it is. It holds the due predicate and the one-clock remainder arithmetic, and its reconciliation hands every live Session in scope to an injected Session-only finaliser before auto-submitting each due Attempt as `time_limit` (#356). The injection seam exists because the Attempt core is Engine-free; the production adapter is the **Session Engine**, whose finaliser abandons a zero-Turn Session and turns a Session with Turns into a judged Session record without re-entering reconciliation. Every employee Attempt read surface reconciles once before assembling its pure read model, so no caller or read wrapper expires an Attempt itself. The client countdown shell only displays the clock and never decides the deadline.
 _Avoid_: expiry timer, deadline checker
 
+**Attempt result**:
+The canonical computed result of one **Attempt**, owned by `assessment-attempt-result.ts` (#357): the equal-question@1 **Attempt score**, each Question's contribution and 0-rule flags, the display dimension scores with their whole-percent weights, the comparison cohort's dimension scores, the per-question result model and the **Final Score** context. The employee **Assessment report**, the Assessment report in preview mode and the **Assessment comparison** cohort all consume this one result; the report renders it and never re-derives its score, zero counts or dimension arithmetic.
+_Avoid_: report arithmetic, per-view score
+
 ### Execution
 
 **Agent Under Test**:

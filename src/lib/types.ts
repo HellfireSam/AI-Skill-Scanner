@@ -1694,10 +1694,62 @@ export interface AssessmentCohortScore {
   dimensionScores?: AssessmentCohortDimensionScores;
 }
 
+/** The Attempt's Question composition; also decides its display makeup. */
+export type AssessmentAttemptMakeup = "mcq" | "weighted" | "mixed";
+
+export interface AssessmentAttemptResultComposition {
+  total: number;
+  multipleChoice: number;
+  singlePrompt: number;
+  conversation: number;
+}
+
+/** One display dimension of an Attempt result with its whole-percent share. */
+export interface AssessmentAttemptResultDimension {
+  key: "multiple_choice" | "output" | "prompt" | "token_efficiency";
+  label: string;
+  /** Equal-weight mean of the Questions in this dimension, one decimal (0–100). */
+  score: number;
+  /** Share of the whole result as a whole percent. */
+  weight: number;
+}
+
+/**
+ * The canonical Attempt result computed once by `assessment-attempt-result.ts`
+ * (#357): the equal-question@1 score, per-question contribution and 0-rule, the
+ * zero flags, the display dimensions/weights and the cohort dimension scores.
+ * The employee report, the preview report and the comparison cohort consume
+ * this model rather than re-deriving any of it.
+ */
+export interface AssessmentAttemptResultModel {
+  resultState: AssessmentAttemptResultState | "in_progress";
+  /** This Attempt's own result (0–100, one decimal); null while in progress or scoring. */
+  score: number | null;
+  zeroFlag: boolean;
+  /** Questions that contributed 0 under the 0-rule (including genuinely scored zeros). */
+  zeroQuestionCount: number;
+  /** Counted-as-zero Questions with no scored Session (unanswered, unscored or failed). */
+  unscoredZeroQuestionCount: number;
+  countedAsZeroQuestionIds: number[];
+  unansweredQuestionIds: number[];
+  /** Questions with a finished or expired Session. */
+  questionsDone: number;
+  /** Questions with a stored scored outcome. */
+  questionsScored: number;
+  makeup: AssessmentAttemptMakeup;
+  composition: AssessmentAttemptResultComposition;
+  /** The per-question result model, in pinned snapshot order. */
+  questions: AssessmentAttemptQuestionResult[];
+  /** Display dimensions; empty unless the result is completed and has weighted Questions. */
+  dimensions: AssessmentAttemptResultDimension[];
+  /** Raw dimension scores for the comparison cohort (null when absent or not completed). */
+  dimensionScores: AssessmentCohortDimensionScores;
+}
+
 /**
  * Everything the Assessment report computation (#344) reads for one Attempt:
- * the Attempt, its pinned snapshot, every Question/Session outcome and the
- * cohort input. Preview Runs never appear here.
+ * the Attempt, its pinned snapshot, the canonical `result` (#357), the Session
+ * facts and the cohort input. Preview Runs never appear here.
  */
 export interface AssessmentAttemptResultInput {
   assessmentId: number;
@@ -1705,14 +1757,9 @@ export interface AssessmentAttemptResultInput {
   description: string;
   attempt: AssessmentAttemptRecord;
   version: { id: number; version: number; snapshot: AssessmentVersionSnapshot };
-  questions: AssessmentAttemptQuestionResult[];
+  /** The canonical result computed by `assessment-attempt-result.ts` (#357). */
+  result: AssessmentAttemptResultModel;
   sessions: AssessmentAttemptSessionFact[];
-  composition: { total: number; multipleChoice: number; singlePrompt: number; conversation: number };
-  resultState: "scoring" | "completed" | "in_progress";
-  /** This Attempt's own result (0–100, one decimal); null while in progress or scoring. */
-  score: number | null;
-  zeroFlag: boolean;
-  countedAsZeroQuestionIds: number[];
   completedAt: string | null;
   finalScore: number | null;
   finalScoreContext: AssessmentFinalScoreContext;

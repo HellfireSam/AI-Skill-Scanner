@@ -33,6 +33,8 @@ import {
 import {
   aggregateFinalScore,
   computeAttemptResult,
+} from "../src/lib/assessment-attempt-result";
+import {
   describeAssessmentDueDate,
   getAssessmentAttemptByNumber,
   listAssessmentAttemptsForEmployee,
@@ -423,6 +425,19 @@ suite("assessment-attempts", async () => {
     equal(initialState!.questions[0]?.canOpen, true, "the current Question can be opened");
     equal(initialState!.questions[1]?.canOpen, false, "a later Question cannot be opened yet");
 
+    const initialResult = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      now: at(0),
+    });
+    assert(initialResult !== null, "the in-progress Attempt result input is readable");
+    equal(initialResult!.result.resultState, "in_progress", "an in-progress Attempt result is in progress");
+    equal(initialResult!.result.score, null, "an in-progress result fabricates no score");
+    equal(initialResult!.result.zeroFlag, false, "an unattempted Question is not yet a zero");
+    equal(initialResult!.result.dimensions.length, 0, "an in-progress result fabricates no dimensions");
+    equal(initialResult!.result.questionsDone, 0, "no Question is done before a Session starts");
+
     await expectEngineError(
       () =>
         startSession(
@@ -550,9 +565,9 @@ suite("assessment-attempts", async () => {
       now: at(60),
     });
     assert(attemptOneResult !== null, "the report input is readable");
-    equal(attemptOneResult!.resultState, "completed", "the Attempt result is derived on read");
-    equal(attemptOneResult!.score, 50, "(100 + 0) / 2 = 50 with one wrong MCQ counted as 0");
-    assert(attemptOneResult!.zeroFlag, "the wrong Question sets the zero flag");
+    equal(attemptOneResult!.result.resultState, "completed", "the Attempt result is derived on read");
+    equal(attemptOneResult!.result.score, 50, "(100 + 0) / 2 = 50 with one wrong MCQ counted as 0");
+    assert(attemptOneResult!.result.zeroFlag, "the wrong Question sets the zero flag");
     equal(attemptOneResult!.finalScore, 50, "the Final Score equals the only finished Attempt");
     equal(attemptOneResult!.finalScoreContext.attemptsUsed, 1, "one finished Attempt is counted");
     equal(attemptOneResult!.finalScoreContext.sourceAttemptNumber, 1, "the source Attempt is Attempt 1");
@@ -691,7 +706,7 @@ suite("assessment-attempts", async () => {
       now: at(302),
     });
     assert(deadlineResult !== null, "the auto-submitted Attempt's report input is readable");
-    equal(deadlineResult!.score, 50, "the unanswered Question counts 0 after auto-submit");
+    equal(deadlineResult!.result.score, 50, "the unanswered Question counts 0 after auto-submit");
     equal(deadlineResult!.sessions.filter((session) => session.status === "abandoned").length, 1, "the abandoned Session is retained, not counted");
 
     // Attempt 2: a live Session with a Turn at the deadline becomes a judged Session
@@ -750,7 +765,7 @@ suite("assessment-attempts", async () => {
       attemptNumber: 2,
       now: at(701),
     });
-    equal(turnResult?.score, 100, "the Turn work counts in the expired Attempt's result");
+    equal(turnResult?.result.score, 100, "the Turn work counts in the expired Attempt's result");
 
     // Attempt 3: starting a Session past the deadline is refused server-side.
     const thirdAttempt = await startAttempt({
@@ -1167,6 +1182,14 @@ suite("assessment-attempts", async () => {
     equal(peerInput?.cohort.length, 1, "the peer's same-version Attempt enters the cohort");
     equal(peerInput?.cohort[0]?.employeeId, peerEmployee, "the cohort excludes the viewed employee");
     equal(peerInput?.cohort[0]?.score, 0, "the cohort uses the same 0-rule");
+    equal(peerInput?.result.score, 100, "the viewed canonical result carries its equal-question@1 score");
+    equal(peerInput?.result.questions[0]?.value, 100, "the canonical result carries the per-question contribution");
+    equal(peerInput?.result.dimensionScores.multipleChoice, 100, "the viewed dimension score comes from the result module");
+    equal(
+      peerInput?.cohort[0]?.dimensionScores?.multipleChoice,
+      0,
+      "the peer cohort dimension score uses the same result module",
+    );
     equal(peerInput?.finalScore, 100, "the viewed employee's Final Score uses only their own Attempts");
 
     // The bare report route opens the latest Attempt; the entry offers View report after completion.

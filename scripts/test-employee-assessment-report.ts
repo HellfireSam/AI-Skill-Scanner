@@ -34,9 +34,9 @@ import {
   percentileRank,
   type AssessmentReportModel,
 } from "../src/lib/employee-assessment-report";
+import { computeAttemptResult } from "../src/lib/assessment-attempt-result";
 import { COURSE_CATALOGUE, courseLibraryHref } from "../src/lib/course-catalogue";
 import type {
-  AssessmentAttemptQuestionResult,
   AssessmentAttemptResultInput,
   AssessmentAttemptSessionFact,
   AssessmentCohortScore,
@@ -71,8 +71,6 @@ interface QuestionSeed {
   promptScore?: number | null;
   tokenScore?: number | null;
   resultJson?: string | null;
-  countedAsZero?: boolean;
-  value?: number | null;
   sessionStatus?: AssessmentAttemptSessionFact["status"];
   judgeStatus?: AssessmentAttemptSessionFact["judgeStatus"];
 }
@@ -158,8 +156,6 @@ function mcqSeed(overrides: Partial<QuestionSeed> = {}): QuestionSeed {
     outcomeStatus: "scored",
     weightedTotal: 66.7,
     outputScore: 66.7,
-    countedAsZero: false,
-    value: 66.7,
     ...overrides,
   };
 }
@@ -176,8 +172,6 @@ function singlePromptSeed(overrides: Partial<QuestionSeed> = {}): QuestionSeed {
     promptScore: 74.9,
     tokenScore: 83.3,
     resultJson: SP_RESULT_JSON,
-    countedAsZero: false,
-    value: 81.4,
     ...overrides,
   };
 }
@@ -194,8 +188,6 @@ function conversationSeed(overrides: Partial<QuestionSeed> = {}): QuestionSeed {
     promptScore: 80.0,
     tokenScore: 93.0,
     resultJson: CONV_RESULT_JSON,
-    countedAsZero: false,
-    value: 75.0,
     ...overrides,
   };
 }
@@ -212,8 +204,6 @@ function failedConversationSeed(overrides: Partial<QuestionSeed> = {}): Question
     promptScore: null,
     tokenScore: null,
     resultJson: null,
-    countedAsZero: true,
-    value: 0,
     judgeStatus: "failed",
     ...overrides,
   };
@@ -221,8 +211,7 @@ function failedConversationSeed(overrides: Partial<QuestionSeed> = {}): Question
 
 interface BuildInputOptions {
   seeds: QuestionSeed[];
-  resultState: AssessmentAttemptResultInput["resultState"];
-  score: number | null;
+  resultState: "completed" | "scoring" | "in_progress";
   finalScore?: number | null;
   finalScoreContext?: Partial<AssessmentFinalScoreContext>;
   attemptNumber?: number;
@@ -232,7 +221,6 @@ interface BuildInputOptions {
   cohort?: AssessmentCohortScore[];
   weights?: DimensionWeights | null;
   completedAt?: string | null;
-  zeroFlag?: boolean;
   employeeId?: number;
   attemptPolicy?: AttemptPolicy;
   attemptScores?: AssessmentAttemptResultInput["attemptScores"];
@@ -251,28 +239,8 @@ function buildInput(options: BuildInputOptions): AssessmentAttemptResultInput {
     };
   const submitted = options.resultState !== "in_progress";
   const summaries = options.seeds.map(summaryOf);
-  const facts: AssessmentAttemptSessionFact[] = [];
-  const questions: AssessmentAttemptQuestionResult[] = options.seeds.map((seed, index) => {
-    const session = factOf(seed, index);
-    if (session) facts.push(session);
-    return {
-      questionId: seed.id,
-      questionKey: seed.key,
-      title: seed.title,
-      type: seed.type,
-      sortOrder: index,
-      session,
-      countedAsZero: seed.countedAsZero ?? false,
-      value: options.resultState === "completed" ? (seed.value ?? null) : null,
-    };
-  });
-  const composition = {
-    total: options.seeds.length,
-    multipleChoice: options.seeds.filter((seed) => seed.type === "multiple_choice").length,
-    singlePrompt: options.seeds.filter((seed) => seed.type === "open_ended").length,
-    conversation: options.seeds.filter((seed) => seed.type === "conversation").length,
-  };
-  const hasWeighted = composition.singlePrompt + composition.conversation > 0;
+  const facts = factsForSeeds(options.seeds);
+  const hasWeighted = options.seeds.some((seed) => seed.type !== "multiple_choice");
   const weights = options.weights !== undefined ? options.weights : hasWeighted ? WEIGHTS_45_45_10 : null;
   const snapshot: AssessmentVersionSnapshot = {
     name: "Prompt foundations",
@@ -294,9 +262,14 @@ function buildInput(options: BuildInputOptions): AssessmentAttemptResultInput {
     examinees: [],
     publishedAt: BASE,
   };
+  const result = computeAttemptResult(summaries, facts, weights, { inProgress: !submitted });
   const aggregation = options.aggregation ?? "highest";
   const finalScore =
-    options.finalScore !== undefined ? options.finalScore : options.resultState === "completed" ? options.score : null;
+    options.finalScore !== undefined
+      ? options.finalScore
+      : result.resultState === "completed"
+        ? result.score
+        : null;
   const context: AssessmentFinalScoreContext = {
     aggregation,
     attemptsUsed: submitted ? 1 : 0,
@@ -325,13 +298,8 @@ function buildInput(options: BuildInputOptions): AssessmentAttemptResultInput {
       createdAt: BASE,
     },
     version: { id: 1, version: 1, snapshot },
-    questions,
+    result,
     sessions: facts,
-    composition,
-    resultState: options.resultState,
-    score: options.resultState === "completed" ? options.score : null,
-    zeroFlag: options.zeroFlag ?? options.seeds.some((seed) => seed.countedAsZero === true),
-    countedAsZeroQuestionIds: options.seeds.filter((seed) => seed.countedAsZero).map((seed) => seed.id),
     completedAt: submitted ? (options.completedAt ?? BASE) : null,
     finalScore,
     finalScoreContext: context,
@@ -342,8 +310,8 @@ function buildInput(options: BuildInputOptions): AssessmentAttemptResultInput {
           {
             attemptNumber,
             attemptId: 100,
-            score: options.resultState === "completed" ? options.score : null,
-            resultState: options.resultState === "scoring" ? "scoring" : "completed",
+            score: result.resultState === "completed" ? result.score : null,
+            resultState: result.resultState === "scoring" ? "scoring" : "completed",
           },
         ]
       : []),
@@ -362,7 +330,169 @@ function dimensionWeight(model: AssessmentReportModel, key: string): number | un
   return model.dimensions.find((dimension) => dimension.key === key)?.weight;
 }
 
+function factsForSeeds(seeds: QuestionSeed[]): AssessmentAttemptSessionFact[] {
+  return seeds
+    .map((seed, index) => factOf(seed, index))
+    .filter((fact): fact is AssessmentAttemptSessionFact => fact !== null);
+}
+
 suite("employee-assessment-report", async () => {
+  console.log("canonical Attempt result module: composition, weights, 0-rule and cohort parity");
+  {
+    const mixedSeeds = [mcqSeed(), singlePromptSeed(), conversationSeed()];
+    const mixed = computeAttemptResult(
+      mixedSeeds.map(summaryOf),
+      factsForSeeds(mixedSeeds),
+      WEIGHTS_45_45_10,
+    );
+    equal(mixed.resultState, "completed", "the mixed Attempt is completed");
+    equal(mixed.score, 74.4, "the module computes the equal-question@1 score once (74.4)");
+    equal(mixed.makeup, "mixed", "the module owns the Multiple choice/weighted split");
+    equal(mixed.composition.multipleChoice, 1, "composition counts the Multiple choice Question");
+    equal(mixed.composition.singlePrompt, 1, "composition counts the Single prompt Question");
+    equal(mixed.composition.conversation, 1, "composition counts the Conversation Question");
+    equal(
+      mixed.questions.map((question) => question.value).join(","),
+      "66.7,81.4,75",
+      "each Question's contribution comes from the result model",
+    );
+    equal(mixed.questions.every((question) => question.countedAsZero === false), true, "no Question is counted as zero");
+    equal(mixed.zeroFlag, false, "no counted-as-zero Question leaves the zero flag clear");
+    equal(mixed.zeroQuestionCount, 0, "no Question counted as zero");
+    equal(
+      mixed.dimensions.map((dimension) => `${dimension.key}:${dimension.score}:${dimension.weight}`).join("|"),
+      "multiple_choice:66.7:33|output:76.8:30|prompt:77.5:30|token_efficiency:88.2:7",
+      "the module owns every dimension score and weight",
+    );
+    equal(mixed.dimensionScores.multipleChoice, 66.7, "the cohort Multiple choice score uses the same computation");
+    equal(mixed.dimensionScores.output, 76.8, "the cohort Deliverable score uses the same computation");
+    equal(mixed.dimensionScores.prompt, 77.5, "the cohort Prompting score uses the same computation");
+    equal(mixed.dimensionScores.token_efficiency, 88.2, "the cohort Token Efficiency score uses the same computation");
+
+    const weighted = computeAttemptResult(
+      [summaryOf(singlePromptSeed(), 0), summaryOf(conversationSeed(), 1)],
+      factsForSeeds([singlePromptSeed(), conversationSeed()]),
+      WEIGHTS_45_45_10,
+    );
+    equal(weighted.makeup, "weighted", "weighted-only make-up");
+    equal(weighted.score, 78.2, "the module derives the weighted-only score from the equal-weight Question values");
+    equal(weighted.dimensionScores.multipleChoice, null, "weighted-only has no Multiple choice dimension score");
+    equal(
+      weighted.dimensions.map((dimension) => `${dimension.key}:${dimension.score}:${dimension.weight}`).join("|"),
+      "output:76.8:45|prompt:77.5:45|token_efficiency:88.2:10",
+      "weighted-only dimensions carry the published weights",
+    );
+
+    const mcq = computeAttemptResult(
+      [summaryOf(mcqSeed(), 0)],
+      factsForSeeds([mcqSeed()]),
+      null,
+    );
+    equal(mcq.makeup, "mcq", "Multiple choice-only make-up");
+    equal(mcq.dimensions.length, 0, "an MCQ-only Attempt has no display dimension rows");
+    equal(mcq.dimensionScores.multipleChoice, 66.7, "MCQ-only still exposes the cohort Multiple choice score");
+    equal(mcq.dimensionScores.output, null, "MCQ-only has no Deliverable cohort score");
+
+    const zeroSeeds = [mcqSeed(), singlePromptSeed(), failedConversationSeed()];
+    const zero = computeAttemptResult(
+      zeroSeeds.map(summaryOf),
+      factsForSeeds(zeroSeeds),
+      WEIGHTS_45_45_10,
+    );
+    equal(zero.score, 49.4, "the failed Question counts 0 in the score (49.4)");
+    equal(zero.zeroFlag, true, "the 0-rule sets the zero flag");
+    equal(zero.zeroQuestionCount, 1, "one Question counted as zero");
+    equal(zero.unscoredZeroQuestionCount, 1, "the failed Question is the unscored zero");
+    equal(zero.countedAsZeroQuestionIds.join(","), "3", "the failed Question is named as counted zero");
+    equal(zero.questions[2]?.countedAsZero, true, "the per-question model marks the failed Question counted-as-zero");
+    equal(zero.questions[2]?.value, 0, "the failed Question contributes 0");
+    equal(zero.dimensionScores.output, 43.8, "the 0-rule flows into the Deliverable cohort score");
+    equal(zero.dimensionScores.prompt, 37.5, "the 0-rule flows into the Prompting cohort score");
+    equal(zero.dimensionScores.token_efficiency, 41.7, "the 0-rule flows into the Token Efficiency cohort score");
+    equal(
+      zero.dimensions.map((dimension) => `${dimension.key}:${dimension.score}`).join("|"),
+      "multiple_choice:66.7|output:43.8|prompt:37.5|token_efficiency:41.7",
+      "the viewed Attempt's dimensions use the same 0-rule",
+    );
+
+    const scoredZeroSeeds = [mcqSeed({ weightedTotal: 0, outputScore: 0 })];
+    const scoredZero = computeAttemptResult(
+      scoredZeroSeeds.map(summaryOf),
+      factsForSeeds(scoredZeroSeeds),
+      null,
+    );
+    equal(scoredZero.zeroFlag, true, "a genuinely scored zero still sets the zero flag");
+    equal(scoredZero.zeroQuestionCount, 1, "the scored zero is counted as zero");
+    equal(scoredZero.unscoredZeroQuestionCount, 0, "a scored zero is not an unscored zero");
+
+    // Cohort parity: the viewed Attempt's dimensions and each peer's cohort
+    // dimensions come from this same module, so their 0-rule and weights cannot
+    // diverge.
+    const peerSeeds = [
+      mcqSeed({ weightedTotal: 50 }),
+      singlePromptSeed({ weightedTotal: 60, outputScore: 60, promptScore: 60, tokenScore: 60 }),
+      conversationSeed({ weightedTotal: 80, outputScore: 80, promptScore: 80, tokenScore: 80 }),
+    ];
+    const peerResult = computeAttemptResult(
+      peerSeeds.map(summaryOf),
+      factsForSeeds(peerSeeds),
+      WEIGHTS_45_45_10,
+    );
+    equal(peerResult.score, 63.3, "the peer Attempt score comes from the same module");
+    const cohort: AssessmentCohortScore[] = [peerResult, peerResult, peerResult].map((result, index) => ({
+      attemptId: 900 + index,
+      employeeId: 90 + index,
+      attemptNumber: 1,
+      score: result.score as number,
+      dimensionScores: result.dimensionScores,
+    }));
+    const parity = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: mixedSeeds,
+        resultState: "completed",
+        maxAttempts: 3,
+        cohort,
+      }),
+    );
+    equal(dimensionScore(parity, "multiple_choice"), mixed.dimensionScores.multipleChoice ?? undefined, "viewed Multiple choice matches its canonical result");
+    equal(dimensionScore(parity, "output"), mixed.dimensionScores.output ?? undefined, "viewed Deliverable matches its canonical result");
+    equal(dimensionScore(parity, "prompt"), mixed.dimensionScores.prompt ?? undefined, "viewed Prompting matches its canonical result");
+    equal(dimensionScore(parity, "token_efficiency"), mixed.dimensionScores.token_efficiency ?? undefined, "viewed Token Efficiency matches its canonical result");
+    equal(
+      parity.dimensions.map((dimension) => dimension.peerAverage).join(","),
+      "50,70,70,70",
+      "every cohort peer average comes from the peers' canonical dimension scores",
+    );
+
+    // The report renders the canonical result; it never re-derives the score,
+    // zero counts or dimension arithmetic from the raw Question outcomes.
+    const canonicalInput = buildInput({
+      seeds: mixedSeeds,
+      resultState: "completed",
+      maxAttempts: 3,
+    });
+    const tamperedResult = {
+      ...canonicalInput.result,
+      score: 61.1,
+      zeroFlag: true,
+      zeroQuestionCount: 2,
+      unscoredZeroQuestionCount: 2,
+      dimensions: canonicalInput.result.dimensions.map((dimension) =>
+        dimension.key === "output" ? { ...dimension, score: 11.1, weight: 99 } : dimension,
+      ),
+    };
+    const tampered = computeEmployeeAssessmentReport({ ...canonicalInput, result: tamperedResult });
+    equal(tampered.attemptScore, 61.1, "the report renders the canonical score without re-deriving it");
+    equal(dimensionScore(tampered, "output"), 11.1, "the report renders the canonical dimension score");
+    equal(dimensionWeight(tampered, "output"), 99, "the report renders the canonical dimension weight");
+    equal(tampered.zeroQuestionCount, 2, "the report renders the canonical zero-question count");
+    equal(tampered.zeroFlag, true, "the report renders the canonical zero flag");
+    assert(
+      tampered.notes.zero !== null && tampered.notes.zero.includes("2 Questions that counted as 0"),
+      "the zero note uses the canonical unscored-zero count",
+    );
+  }
+
   console.log("T-002 worked examples: arithmetic");
   {
     // Mixed: MCQ 66.7 + Single prompt 81.4 + Conversation 75.0 → 74.4.
@@ -370,7 +500,6 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [mcqSeed(), singlePromptSeed(), conversationSeed()],
         resultState: "completed",
-        score: 74.4,
         maxAttempts: 2,
       }),
     );
@@ -398,7 +527,6 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [singlePromptSeed(), conversationSeed()],
         resultState: "completed",
-        score: 78.2,
         maxAttempts: 3,
       }),
     );
@@ -415,16 +543,6 @@ suite("employee-assessment-report", async () => {
     equal(weighted.learnerLabel?.level, "4 of 5", "Advanced is level 4 of 5");
     close(weighted.learnerLabel?.pointsToNext, 11.8, "11.8 points to reach Expert", 0.05);
     equal(weighted.makeup, "weighted", "weighted-only make-up");
-
-    // Defensive derivation: with no precomputed score, the per-Question values derive 78.2.
-    const derived = computeEmployeeAssessmentReport(
-      buildInput({
-        seeds: [singlePromptSeed(), conversationSeed()],
-        resultState: "completed",
-        score: null,
-      }),
-    );
-    equal(derived.attemptScore, 78.2, "overall derives from the equal-weight Question values when score is absent");
   }
 
   console.log("T-002 worked examples: the 0-rule");
@@ -434,7 +552,6 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [mcqSeed(), singlePromptSeed(), failedConversationSeed()],
         resultState: "completed",
-        score: 49.4,
       }),
     );
     equal(zero.attemptScore, 49.4, "mixed zero reproduces 49.4");
@@ -458,7 +575,6 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [singlePromptSeed(), failedConversationSeed()],
         resultState: "completed",
-        score: 40.7,
       }),
     );
     equal(weightedZero.attemptScore, 40.7, "weighted-only zero reproduces 40.7");
@@ -468,9 +584,8 @@ suite("employee-assessment-report", async () => {
     // A genuinely scored 0 (all answer-key options wrong) is not described as unscorable.
     const scoredZero = computeEmployeeAssessmentReport(
       buildInput({
-        seeds: [mcqSeed({ weightedTotal: 0, outputScore: 0, value: 0, countedAsZero: true })],
+        seeds: [mcqSeed({ weightedTotal: 0, outputScore: 0 })],
         resultState: "completed",
-        score: 0,
       }),
     );
     equal(scoredZero.zeroFlag, true, "a scored zero sets the zero flag");
@@ -483,7 +598,6 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [mcqSeed()],
         resultState: "completed",
-        score: 66.7,
         weights: null,
       }),
     );
@@ -520,7 +634,7 @@ suite("employee-assessment-report", async () => {
     equal(learnerLabelForScore(100).name, "Expert", "100 is Expert");
 
     const weighted = computeEmployeeAssessmentReport(
-      buildInput({ seeds: [singlePromptSeed(), conversationSeed()], resultState: "completed", score: 78.2 }),
+      buildInput({ seeds: [singlePromptSeed(), conversationSeed()], resultState: "completed" }),
     );
     equal(weighted.labelAvailable, true, "a weighted version has a learner label");
     equal(weighted.learnerLabel?.name, "Advanced", "weighted label is computed from this Attempt");
@@ -528,7 +642,7 @@ suite("employee-assessment-report", async () => {
     equal(weighted.learnerLabel?.pointsToNext, 11.8, "points to next band");
 
     const expert = computeEmployeeAssessmentReport(
-      buildInput({ seeds: [singlePromptSeed({ weightedTotal: 95, value: 95 })], resultState: "completed", score: 95 }),
+      buildInput({ seeds: [singlePromptSeed({ weightedTotal: 95 })], resultState: "completed" }),
     );
     equal(expert.learnerLabel?.name, "Expert", "95 is Expert");
     equal(expert.learnerLabel?.pointsToNext, null, "Expert has no next band");
@@ -548,12 +662,10 @@ suite("employee-assessment-report", async () => {
             promptScore: null,
             tokenScore: null,
             resultJson: null,
-            value: null,
             judgeStatus: "pending",
           }),
         ],
         resultState: "scoring",
-        score: null,
       }),
     );
     equal(scoring.state, "scoring", "a pending judge yields scoring");
@@ -570,10 +682,9 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [
           singlePromptSeed(),
-          conversationSeed({ outcomeStatus: null, value: null }),
+          conversationSeed({ outcomeStatus: null }),
         ],
         resultState: "in_progress",
-        score: null,
         finalScore: null,
       }),
     );
@@ -591,9 +702,8 @@ suite("employee-assessment-report", async () => {
     // finished Attempt, labelled with its source Attempt.
     const resuming = computeEmployeeAssessmentReport(
       buildInput({
-        seeds: [singlePromptSeed(), conversationSeed({ outcomeStatus: null, value: null })],
+        seeds: [singlePromptSeed(), conversationSeed({ outcomeStatus: null })],
         resultState: "in_progress",
-        score: null,
         attemptNumber: 2,
         maxAttempts: 3,
         finalScore: 78.2,
@@ -608,7 +718,6 @@ suite("employee-assessment-report", async () => {
     const base = buildInput({
       seeds: [singlePromptSeed(), conversationSeed()],
       resultState: "completed",
-      score: 78.2,
       maxAttempts: 3,
     });
     const peer = (index: number, score: number): AssessmentCohortScore => ({
@@ -681,7 +790,6 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [singlePromptSeed(), conversationSeed()],
         resultState: "completed",
-        score: 58.2,
         attemptNumber: 1,
         maxAttempts: 3,
         finalScore: 78,
@@ -753,7 +861,6 @@ suite("employee-assessment-report", async () => {
     const mixedBase = buildInput({
       seeds: [mcqSeed(), singlePromptSeed(), conversationSeed()],
       resultState: "completed",
-      score: 74.4,
       maxAttempts: 3,
     });
     const peer = (
@@ -839,13 +946,10 @@ suite("employee-assessment-report", async () => {
             promptScore: 0,
             tokenScore: 0,
             weightedTotal: 0,
-            value: 0,
-            countedAsZero: true,
             resultJson: allGaps,
           }),
         ],
         resultState: "completed",
-        score: 0,
       }),
     );
     equal(gaps.strengths.length, 0, "all behaviour means at 0 are gaps");
@@ -874,7 +978,6 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [singlePromptSeed({ resultJson: atThreshold })],
         resultState: "completed",
-        score: 81.4,
       }),
     );
     assert(strong.strengths.some((point) => point.behaviour === "Prompt structure" && point.score === 75), "a mean at 75 is a strength");
@@ -884,9 +987,8 @@ suite("employee-assessment-report", async () => {
     // MCQ-only with a perfect score recommends no course and invents nothing.
     const perfectMcq = computeEmployeeAssessmentReport(
       buildInput({
-        seeds: [mcqSeed({ weightedTotal: 100, outputScore: 100, value: 100 })],
+        seeds: [mcqSeed({ weightedTotal: 100, outputScore: 100 })],
         resultState: "completed",
-        score: 100,
         weights: null,
       }),
     );
@@ -900,7 +1002,6 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [singlePromptSeed(), conversationSeed()],
         resultState: "completed",
-        score: 58.2,
         attemptNumber: 1,
         maxAttempts: 2,
         finalScore: 78,
@@ -929,7 +1030,6 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [singlePromptSeed(), conversationSeed()],
         resultState: "completed",
-        score: 78,
         attemptNumber: 2,
         maxAttempts: 2,
         finalScore: 78,
@@ -946,7 +1046,6 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [singlePromptSeed(), conversationSeed()],
         resultState: "completed",
-        score: 78.2,
         attemptNumber: 2,
         maxAttempts: 3,
         finalScore: 70,
@@ -960,7 +1059,6 @@ suite("employee-assessment-report", async () => {
       buildInput({
         seeds: [mcqSeed()],
         resultState: "completed",
-        score: 66.7,
         weights: null,
         attemptNumber: 2,
         unlimitedAttempts: true,
@@ -983,7 +1081,7 @@ suite("employee-assessment-report", async () => {
 
     // Empty composition is honest: no figures, no label, no invented feedback.
     const empty = computeEmployeeAssessmentReport(
-      buildInput({ seeds: [], resultState: "completed", score: 0, weights: null }),
+      buildInput({ seeds: [], resultState: "completed", weights: null }),
     );
     equal(empty.attemptScore, 0, "an empty Assessment's result is 0");
     equal(empty.dimensions.length, 0, "an empty Assessment has no dimensions");

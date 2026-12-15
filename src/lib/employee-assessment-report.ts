@@ -4,29 +4,27 @@
  *
  * Pure: it takes the canonical `AssessmentAttemptResultInput` assembled by
  * `buildAssessmentAttemptResultInput` (or, for the admin preview report in #346,
- * an in-memory equivalent with no stored Attempt) and derives every figure the
- * report renders. Nothing is read from Postgres and nothing is written.
+ * an in-memory equivalent with no stored Attempt) and derives the report model
+ * the surfaces render. Nothing is read from Postgres and nothing is written.
  *
- * The settled rules live here, once:
+ * The Attempt's arithmetic is not re-derived here: `assessment-attempt-result.ts`
+ * owns the equal-question@1 score, per-question contribution and 0-rule flags,
+ * the macro/mixed composition and the dimension scores/weights, and both stored
+ * and preview inputs carry that one `result` model. This module renders it and
+ * adds report presentation only:
  *
- * - **Main result = this Attempt's own result.** Every Question in the pinned
- *   version counts equally (1/N); a Multiple choice Question contributes its
- *   answer-key share with no weighted dimension rows; a weighted Question
- *   contributes its stored Weighted Total (published weights applied by the
- *   engine). The overall figure is the backend's own `score` (equal-question@1),
- *   with a defensive derivation from the per-Question `value`s when a caller
- *   supplies only the composition.
- * - **Dimensions.** Multiple choice is one equal-weight mean across its
- *   Questions (`multiple_choice`), present only in a mixed Assessment. Each
- *   weighted dimension is the equal-weight mean across the weighted Questions
- *   (an unscored / failed / unanswered Question contributes 0, per the 0-rule),
- *   shown with its whole-percent share of the whole result. An MCQ-only
- *   Assessment has **no** dimension rows.
- * - **0-rule.** The result already counts an unscored, failed or unanswered
- *   Question as 0; the report adds no per-Question explanation. The zero flag
- *   and the aggregate note are derived from the input; a genuinely scored zero
- *   (e.g. every answer-key option wrong) still flags `zeroFlag` but is not
- *   described as "could not be scored".
+ * - **Main result = this Attempt's own result.** The report renders
+ *   `input.result.score` and the canonical `input.result.questions`; it performs
+ *   no scoring or 0-rule arithmetic of its own.
+ * - **Dimensions.** The report renders `input.result.dimensions` (labels,
+ *   scores and whole-percent weights as computed once); it adds only the
+ *   per-dimension peer average taken over the cohort's canonical dimension
+ *   scores.
+ * - **0-rule.** The canonical result supplies `zeroFlag`, the zero-question
+ *   counts and the counted-as-zero ids; the report turns them into the aggregate
+ *   note and never names a Question. A genuinely scored zero (e.g. every
+ *   answer-key option wrong) still flags `zeroFlag` but is not described as
+ *   "could not be scored".
  * - **Learner label.** The five T-002 bands from this Attempt's score, shown
  *   only when the version has at least one weighted Question. No rolling
  *   profile; a label can move down.
@@ -58,10 +56,6 @@
  */
 
 import {
-  ASSESSMENT_WEIGHT_LABELS,
-  DEFAULT_ASSESSMENT_WEIGHTS,
-} from "./assessment-rules";
-import {
   COURSE_CATALOGUE,
   courseLibraryHref,
   type CourseCatalogueEntry,
@@ -69,12 +63,14 @@ import {
 } from "./course-catalogue";
 import { formatScore } from "./format";
 import type {
+  AssessmentAttemptMakeup,
   AssessmentAttemptQuestionResult,
+  AssessmentAttemptResultComposition,
+  AssessmentAttemptResultDimension,
   AssessmentAttemptResultInput,
   AssessmentAttemptSessionFact,
   AssessmentFinalScoreContext,
   AttemptAggregation,
-  DimensionWeights,
   EvaluationResult,
   FieldResult,
 } from "./types";
@@ -157,14 +153,8 @@ function learnerLabelFor(score: number): AssessmentReportLearnerLabel {
 // ---------------------------------------------------------------------------
 
 export type AssessmentReportState = "completed" | "scoring" | "incomplete";
-export type AssessmentReportMakeup = "mcq" | "weighted" | "mixed";
-
-export interface AssessmentReportComposition {
-  total: number;
-  multipleChoice: number;
-  singlePrompt: number;
-  conversation: number;
-}
+export type AssessmentReportMakeup = AssessmentAttemptMakeup;
+export type AssessmentReportComposition = AssessmentAttemptResultComposition;
 
 export interface AssessmentReportDimension {
   key: "multiple_choice" | "output" | "prompt" | "token_efficiency";
@@ -565,11 +555,6 @@ export function parseAttemptParameter(
   return { valid: true, attemptNumber };
 }
 
-function isQuestionFactsDone(question: AssessmentAttemptQuestionResult): boolean {
-  const status = question.session?.status;
-  return status === "finished" || status === "expired";
-}
-
 function scoredOutcome(
   question: AssessmentAttemptQuestionResult,
 ): NonNullable<AssessmentAttemptSessionFact["outcome"]> | null {
@@ -788,12 +773,6 @@ export interface ComputeEmployeeAssessmentReportOptions {
   courses?: readonly CourseCatalogueEntry[];
 }
 
-function makeupFor(composition: AssessmentReportComposition): AssessmentReportMakeup {
-  const weighted = composition.singlePrompt + composition.conversation;
-  if (composition.multipleChoice > 0 && weighted > 0) return "mixed";
-  return composition.multipleChoice > 0 ? "mcq" : "weighted";
-}
-
 function attemptTotalFor(input: AssessmentAttemptResultInput): number {
   const policy = input.attempt.attemptPolicy;
   const attemptNumber = input.attempt.attemptNumber;
@@ -801,17 +780,10 @@ function attemptTotalFor(input: AssessmentAttemptResultInput): number {
   return Math.max(policy.maxAttempts, attemptNumber);
 }
 
-function resolveAttemptScore(input: AssessmentAttemptResultInput): number | null {
-  if (input.resultState !== "completed") return null;
-  if (typeof input.score === "number" && Number.isFinite(input.score)) return roundOneDecimal(input.score);
-  const total = input.questions.length;
-  if (total === 0) return 0;
-  return roundOneDecimal(mean(input.questions.map((question) => question.value ?? 0)));
-}
-
 function resolveAttemptState(input: AssessmentAttemptResultInput): AssessmentReportState {
-  if (input.resultState === "in_progress") return "incomplete";
-  return input.resultState === "scoring" ? "scoring" : "completed";
+  const state = input.result.resultState;
+  if (state === "in_progress") return "incomplete";
+  return state === "scoring" ? "scoring" : "completed";
 }
 
 function resolveFinalScoreText(args: {
@@ -835,25 +807,20 @@ function resolveFinalScoreText(args: {
   return text;
 }
 
-function buildDimensions(args: {
+/**
+ * Adds the per-dimension peer average to the canonical Attempt dimensions. The
+ * dimension scores and weights come from `input.result.dimensions`; this only
+ * averages the cohort's own canonical dimension scores for display.
+ */
+function buildReportDimensions(args: {
   input: AssessmentAttemptResultInput;
-  makeup: AssessmentReportMakeup;
-  weights: DimensionWeights;
   comparison: AssessmentReportComparison | null;
 }): AssessmentReportDimension[] {
-  const { input } = args;
-  if (args.makeup === "mcq") return [];
-  const questions = input.questions;
-  const total = questions.length;
-  if (total === 0) return [];
-  const mcqQuestions = questions.filter((question) => question.type === "multiple_choice");
-  const weightedQuestions = questions.filter((question) => question.type !== "multiple_choice");
-  // Peer averages exist only when the cohort has enough peer Attempts; each
-  // peer dimension is read from the same-version peer Attempts' dimension scores.
+  const { input, comparison } = args;
   const peerAverage = (
-    key: "multiple_choice" | "output" | "prompt" | "token_efficiency",
+    key: AssessmentAttemptResultDimension["key"],
   ): number | null => {
-    if (!args.comparison?.averageAvailable) return null;
+    if (!comparison?.averageAvailable) return null;
     const values = input.cohort
       .filter((entry) => entry.employeeId !== input.attempt.employeeId && entry.attemptId !== input.attempt.id)
       .map((entry) => {
@@ -872,38 +839,10 @@ function buildDimensions(args: {
       .filter((value): value is number => value !== null);
     return values.length >= COMPARISON_AVERAGE_MIN_ATTEMPTS ? roundOneDecimal(mean(values)) : null;
   };
-  const dimensions: AssessmentReportDimension[] = [];
-  if (mcqQuestions.length > 0) {
-    const mcqScore = mean(mcqQuestions.map((question) => question.value ?? 0));
-    dimensions.push({
-      key: "multiple_choice",
-      label: "Multiple choice",
-      score: roundOneDecimal(mcqScore),
-      weight: Math.round((mcqQuestions.length / total) * 100),
-      peerAverage: peerAverage("multiple_choice"),
-    });
-  }
-  const weightedShare = weightedQuestions.length / total;
-  const keys: (keyof DimensionWeights)[] = ["output", "prompt", "token_efficiency"];
-  for (const key of keys) {
-    // Every weighted Question counts equally in the displayed dimension mean;
-    // an unscored / failed / unanswered Question contributes 0 (same 0-rule).
-    const perQuestion = weightedQuestions.map((question) => {
-      const outcome = scoredOutcome(question);
-      if (!outcome) return 0;
-      const score =
-        key === "output" ? outcome.outputScore : key === "prompt" ? outcome.promptScore : outcome.tokenScore;
-      return typeof score === "number" && Number.isFinite(score) ? score : 0;
-    });
-    dimensions.push({
-      key,
-      label: ASSESSMENT_WEIGHT_LABELS[key],
-      score: roundOneDecimal(mean(perQuestion)),
-      weight: Math.round(weightedShare * (args.weights[key] ?? 0)),
-      peerAverage: peerAverage(key),
-    });
-  }
-  return dimensions;
+  return input.result.dimensions.map((dimension) => ({
+    ...dimension,
+    peerAverage: peerAverage(dimension.key),
+  }));
 }
 
 /**
@@ -916,29 +855,16 @@ export function computeEmployeeAssessmentReport(
   input: AssessmentAttemptResultInput,
   options: ComputeEmployeeAssessmentReportOptions = {},
 ): AssessmentReportModel {
-  const composition: AssessmentReportComposition = {
-    total: input.questions.length > 0 ? input.questions.length : input.composition.total,
-    multipleChoice:
-      input.questions.length > 0
-        ? input.questions.filter((question) => question.type === "multiple_choice").length
-        : input.composition.multipleChoice,
-    singlePrompt:
-      input.questions.length > 0
-        ? input.questions.filter((question) => question.type === "open_ended").length
-        : input.composition.singlePrompt,
-    conversation:
-      input.questions.length > 0
-        ? input.questions.filter((question) => question.type === "conversation").length
-        : input.composition.conversation,
-  };
-  const makeup = makeupFor(composition);
+  const result = input.result;
+  const composition: AssessmentReportComposition = result.composition;
+  const makeup = result.makeup;
   const state = resolveAttemptState(input);
   const attemptNumber = input.attempt.attemptNumber;
   const attemptTotal = attemptTotalFor(input);
   const attemptLabel = `Attempt ${attemptNumber} of ${attemptTotal}`;
   const aggregation = input.finalScoreContext.aggregation ?? input.attempt.attemptPolicy.attemptAggregation;
   const aggregationLabel = AGGREGATION_CONTEXT_LABELS[aggregation];
-  const attemptScore = state === "completed" ? resolveAttemptScore(input) : null;
+  const attemptScore = state === "completed" ? result.score : null;
   const completedAt = input.completedAt ?? input.attempt.submittedAt ?? null;
   const completionLabel =
     state === "incomplete"
@@ -962,18 +888,11 @@ export function computeEmployeeAssessmentReport(
   contextParts.push(aggregationLabel, finalScoreText);
   const contextLine = contextParts.join(" · ");
 
-  const questionsFinished = input.questions.filter(isQuestionFactsDone).length;
-  const questionsScored = input.questions.filter(isQuestionScored).length;
-  const zeroIds = new Set<number>([
-    ...input.countedAsZeroQuestionIds,
-    ...input.questions.filter((question) => question.countedAsZero).map((question) => question.questionId),
-  ]);
-  const zeroFlag = state === "completed" && (input.zeroFlag || zeroIds.size > 0);
-  const zeroQuestionCount = state === "completed" ? zeroIds.size : 0;
-  const unscoredZeroCount =
-    state === "completed"
-      ? input.questions.filter((question) => zeroIds.has(question.questionId) && !isQuestionScored(question)).length
-      : 0;
+  const questionsFinished = result.questionsDone;
+  const questionsScored = result.questionsScored;
+  const zeroFlag = state === "completed" ? result.zeroFlag : false;
+  const zeroQuestionCount = state === "completed" ? result.zeroQuestionCount : 0;
+  const unscoredZeroCount = state === "completed" ? result.unscoredZeroQuestionCount : 0;
 
   // Learner label only when the pinned version has ≥1 weighted Question.
   const hasWeightedQuestions = composition.singlePrompt + composition.conversation > 0;
@@ -986,8 +905,7 @@ export function computeEmployeeAssessmentReport(
     : null;
 
   const comparison = state === "completed" ? buildComparison(attemptScore, input) : null;
-  const weights = input.version.snapshot.weights ?? DEFAULT_ASSESSMENT_WEIGHTS;
-  const dimensions = state === "completed" ? buildDimensions({ input, makeup, weights, comparison }) : [];
+  const dimensions = state === "completed" ? buildReportDimensions({ input, comparison }) : [];
   const weightingLine = dimensions.length > 0
     ? dimensions.map((dimension) => `${dimension.label} ${dimension.weight}%`).join(" · ")
     : null;
@@ -995,7 +913,8 @@ export function computeEmployeeAssessmentReport(
     ? "The score is the answer-key share across all Questions. There are no weighted dimension rows for this Assessment, so no dimension breakdown is shown."
     : null;
 
-  const behaviourScores = state === "completed" ? rollupBehaviours(input.questions) : [];
+  const questions = result.questions;
+  const behaviourScores = state === "completed" ? rollupBehaviours(questions) : [];
   const strengthScores = behaviourScores
     .filter((entry) => entry.score >= BEHAVIOUR_STRENGTH_THRESHOLD)
     .sort((left, right) => right.score - left.score || ASSESSMENT_BEHAVIOURS.indexOf(left.behaviour) - ASSESSMENT_BEHAVIOURS.indexOf(right.behaviour));
@@ -1015,14 +934,14 @@ export function computeEmployeeAssessmentReport(
 
   const catalogue = options.courses ?? COURSE_CATALOGUE;
   const courses = state === "completed"
-    ? recommendCourses({ gaps, questions: input.questions, composition, catalogue })
+    ? recommendCourses({ gaps, questions, composition, catalogue })
     : [];
 
   const zeroNote =
     state === "completed" && unscoredZeroCount > 0
       ? `Includes ${unscoredZeroCount} ${plural(unscoredZeroCount, "Question")} that counted as 0 in this Attempt's result. The Session keeps its own state (No score / Assessment failed / Scoring in progress); the result simply includes the 0.`
       : null;
-  const scoredConversation = input.questions.some(
+  const scoredConversation = questions.some(
     (question) => question.type === "conversation" && isQuestionScored(question),
   );
   const conversationNote =

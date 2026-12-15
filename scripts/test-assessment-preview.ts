@@ -273,7 +273,7 @@ suite("assessment-preview", async () => {
       now: "2026-12-14T10:10:00.000Z",
     });
     equal(built.incomplete, false, "all Questions have a terminal Preview Session");
-    equal(built.input.resultState, "completed", "the Preview Runs are complete");
+    equal(built.input.result.resultState, "completed", "the Preview Runs are complete");
     equal(built.input.attempt.status, "submitted", "the synthetic Attempt is only in memory");
     equal(built.input.attempt.id < 0, true, "the synthetic Attempt id cannot collide with a stored row");
     equal(built.input.attempt.employeeId, -1, "the synthetic employee is not a real employee");
@@ -282,9 +282,20 @@ suite("assessment-preview", async () => {
     equal(built.input.attemptScores.length, 0, "preview history has no Attempt list");
     equal(built.input.reportHref, "/admin/assessments/7/preview?view=report", "the preview report href");
 
+    equal(built.input.result.score, 89.1, "the preview input carries the canonical result score");
+    equal(
+      built.input.result.dimensions.find((dimension) => dimension.key === "output")?.score,
+      40,
+      "the preview input carries the canonical dimensions",
+    );
     const report = computeEmployeeAssessmentReport(built.input);
     equal(report.state, "completed", "the preview report is completed");
     equal(report.attemptScore, 89.1, "equal-question@1 across the two Questions");
+    equal(
+      report.dimensions.find((dimension) => dimension.key === "output")?.score,
+      built.input.result.dimensions.find((dimension) => dimension.key === "output")?.score,
+      "the preview report renders the canonical dimension score",
+    );
     equal(report.makeup, "mixed", "MCQ + weighted is mixed");
     equal(report.composition.multipleChoice, 1, "one Multiple choice Question");
     equal(report.composition.singlePrompt, 1, "one Single prompt Question");
@@ -323,7 +334,9 @@ suite("assessment-preview", async () => {
       ],
     });
     equal(scoring.incomplete, false, "a pending judge is not an unfinished preview");
-    equal(scoring.input.resultState, "scoring", "a pending judge keeps the preview in scoring");
+    equal(scoring.input.result.resultState, "scoring", "a pending judge keeps the preview in scoring");
+    equal(scoring.input.result.score, null, "the canonical scoring result fabricates no score");
+    equal(scoring.input.result.dimensions.length, 0, "the canonical scoring result fabricates no dimensions");
     const scoringReport = computeEmployeeAssessmentReport(scoring.input);
     equal(scoringReport.state, "scoring", "the report renders scoring");
     equal(scoringReport.attemptScore, null, "no figure while scoring");
@@ -336,7 +349,10 @@ suite("assessment-preview", async () => {
       sessions: [session(10, 1, { resultJson: mcqResult(100) })],
     });
     equal(incomplete.incomplete, true, "a missing Preview Run leaves the preview unfinished");
-    equal(incomplete.input.resultState, "in_progress", "an unfinished preview is in progress");
+    equal(incomplete.input.result.resultState, "in_progress", "an unfinished preview is in progress");
+    equal(incomplete.input.result.score, null, "the canonical incomplete result fabricates no score");
+    equal(incomplete.input.result.zeroFlag, false, "an unfinished preview does not apply the 0-rule");
+    equal(incomplete.input.result.dimensions.length, 0, "an unfinished preview fabricates no dimensions");
     equal(incomplete.nextQuestionKey, "open-one", "continue goes to the first unfinished Question");
     const incompleteReport = computeEmployeeAssessmentReport(incomplete.input);
     equal(incompleteReport.state, "incomplete", "the report renders incomplete");
@@ -353,9 +369,9 @@ suite("assessment-preview", async () => {
       ],
     });
     equal(failed.incomplete, false, "a failed judge is a terminal Preview Run");
-    equal(failed.input.resultState, "completed", "the 0-rule still completes the result");
-    equal(failed.input.score, 50, "the failed Question counts 0 in equal-question@1");
-    assert(failed.input.countedAsZeroQuestionIds.includes(2), "the failed Question is counted as zero");
+    equal(failed.input.result.resultState, "completed", "the 0-rule still completes the result");
+    equal(failed.input.result.score, 50, "the failed Question counts 0 in equal-question@1");
+    assert(failed.input.result.countedAsZeroQuestionIds.includes(2), "the failed Question is counted as zero");
 
     const active = buildPreviewReportInput({
       organizationId: 1,

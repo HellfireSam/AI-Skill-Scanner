@@ -209,7 +209,10 @@ feedback, course names only, course catalogue in its notes).
   answer-key score and takes its share with no weighted dimensions; weighted Questions use the
   published weights for their Question score, and each displayed dimension is the equal-weight mean
   across the weighted Questions. MCQ-only has no dimension rows. Rule frozen in the snapshot as
-  `equal-question@1`.
+  `equal-question@1`. One computation (`assessment-attempt-result.ts`, #357) owns the score,
+  per-question contribution, 0-rule flags, dimension scores/weights, cohort dimension scores and
+  Final Score context; the employee report, the preview report and the comparison cohort consume
+  that one result, and the report only renders it.
 - **Derived, not stored.** The Attempt result and Final Score are computed on read from the
   Attempts/Sessions + pinned snapshot; nothing is written at Submit. Per-Session records stay the
   immutable truth.

@@ -397,10 +397,10 @@ suite("attempt-clock", async () => {
       now: at(301),
     });
     assert(readResult !== null, "the report input is readable without expiring first");
-    equal(readResult!.resultState, "completed", "the report input sees the Attempt completed");
-    equal(readResult!.score, 0, "the report input scores the unanswered Question as 0");
-    assert(readResult!.zeroFlag, "the report input sets the zero flag");
-    equal(readResult!.countedAsZeroQuestionIds.join(","), String(question.id), "the unanswered Question is counted as zero");
+    equal(readResult!.result.resultState, "completed", "the report input sees the Attempt completed");
+    equal(readResult!.result.score, 0, "the report input scores the unanswered Question as 0");
+    assert(readResult!.result.zeroFlag, "the report input sets the zero flag");
+    equal(readResult!.result.countedAsZeroQuestionIds.join(","), String(question.id), "the unanswered Question is counted as zero");
     equal(
       readResult!.sessions.filter((session) => session.status === "abandoned").length,
       1,
