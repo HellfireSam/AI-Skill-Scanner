@@ -1083,6 +1083,13 @@ export interface QuestionWriteOptions {
    * instrument is authored as the next version after those Attempts exist.
    */
   skipConversationInstrument?: boolean;
+  /**
+   * Clone the file Material Assets an imported configuration references from
+   * this same-Organization source Question (#319). The new Question gets its own
+   * Asset rows (same content-addressed bytes), so a cloned Question is
+   * self-contained and the source Question can be edited independently.
+   */
+  cloneMaterialAssetsFromQuestionId?: number;
 }
 
 /**
@@ -1186,8 +1193,25 @@ export async function createQuestion(
   const configuredMaterialIds = configuration
     ? materialAssetIdsFrom(configuration.materials)
     : materialAssetIdsFrom(answerKeyMaterials);
+  let importedSourceAssets: QuestionAssetRecord[] = [];
   if (configuredMaterialIds.length > 0) {
-    throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
+    const sourceQuestionId = options.cloneMaterialAssetsFromQuestionId;
+    if (sourceQuestionId === undefined) {
+      throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
+    }
+    importedSourceAssets = await getQuestionAssetsByIds(organizationId, sourceQuestionId, configuredMaterialIds);
+    const byId = new Map(importedSourceAssets.map((asset) => [asset.id, asset]));
+    const missing = configuredMaterialIds.filter((id) => !byId.has(id));
+    if (missing.length > 0) {
+      throw new MaterialAssetError(
+        "The imported configuration references file Materials that are not on the source Question in this Organization.",
+      );
+    }
+    for (const asset of importedSourceAssets) {
+      if (asset.scanStatus !== "clean") {
+        throw new MaterialAssetError(`The imported file Material "${asset.filename}" did not pass the malware scan.`);
+      }
+    }
   }
   // A new Conversation Question starts from the constant documented template
   // (#165): the 13 `template` fields, editable in the Scoring tab. The default
@@ -1219,14 +1243,6 @@ export async function createQuestion(
     options: input.options ?? [],
     rationale: input.rationale,
   });
-  const hashes = configuration
-    ? configurationHashes(key, shell, configuration)
-    : {
-        configHash: computeConfigurationHash(shell, input.type, null, {}, answerKeyMaterials),
-        harnessHash: "",
-        materialHash: "",
-        modelId: "",
-      };
   const actor = options.actor ?? SEED_CONFIGURATION_ACTOR;
   const now = new Date().toISOString();
   const db = getDb();
@@ -1250,12 +1266,59 @@ export async function createQuestion(
         attemptAggregation,
         screeningPolicy: configuration ? encodeGuardrailPolicy(configuration.guardrails) : null,
         egressPolicy: configuration ? encodeEgressPolicy(configuration.egress) : null,
-        configHash: hashes.configHash,
+        configHash: "",
         archived: false,
         createdAt: now,
         updatedAt: now,
       })
       .returning({ id: questions.id });
+    let finalConfiguration = configuration;
+    let finalAnswerKeyMaterials = answerKeyMaterials;
+    const assetHashes: Record<number, string> = {};
+    if (importedSourceAssets.length > 0) {
+      const remap = new Map<number, number>();
+      for (const source of importedSourceAssets) {
+        const [cloned] = await tx
+          .insert(questionAssets)
+          .values({
+            organizationId,
+            questionId: row.id,
+            storageKey: source.storageKey,
+            filename: source.filename,
+            mimeType: source.mimeType,
+            sizeBytes: source.sizeBytes,
+            contentHash: source.contentHash,
+            scanStatus: source.scanStatus,
+            extractedText: source.extractedText,
+            extractionJson: source.extraction === null ? null : JSON.stringify(source.extraction),
+            createdByUserId: actor.userId,
+            createdByName: actor.name,
+            createdAt: now,
+          })
+          .returning({ id: questionAssets.id });
+        remap.set(source.id, cloned.id);
+        assetHashes[cloned.id] = source.contentHash;
+      }
+      const remapMaterials = (items: MaterialItem[]): MaterialItem[] =>
+        items.map((item) => {
+          if (item.kind !== "file" || item.assetId === undefined) return item;
+          const mapped = remap.get(item.assetId);
+          return mapped === undefined ? item : { ...item, assetId: mapped };
+        });
+      if (finalConfiguration) {
+        finalConfiguration = { ...finalConfiguration, materials: remapMaterials(finalConfiguration.materials) };
+      }
+      finalAnswerKeyMaterials = remapMaterials(finalAnswerKeyMaterials);
+    }
+    const hashes = finalConfiguration
+      ? configurationHashes(key, shell, finalConfiguration, assetHashes)
+      : {
+          configHash: computeConfigurationHash(shell, input.type, null, assetHashes, finalAnswerKeyMaterials),
+          harnessHash: "",
+          materialHash: "",
+          modelId: "",
+        };
+    await tx.update(questions).set({ configHash: hashes.configHash }).where(eq(questions.id, row.id));
     await insertFields(tx, row.id, fields);
     await insertOptions(tx, row.id, input.options ?? []);
     await insertConfigurationVersion(tx, {
@@ -1263,7 +1326,7 @@ export async function createQuestion(
       questionId: row.id,
       version: 1,
       actor,
-      snapshot: configurationSnapshot(shell, configuration, answerKeyMaterials),
+      snapshot: configurationSnapshot(shell, finalConfiguration, finalAnswerKeyMaterials),
       ...hashes,
     });
   });

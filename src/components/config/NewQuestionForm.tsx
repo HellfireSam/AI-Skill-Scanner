@@ -22,7 +22,7 @@ import { DEFAULT_FIELD_KIND_BY_DIMENSION, defaultFieldTarget } from "@/lib/scori
 import { RubricFieldEditor } from "@/components/config/RubricFieldEditor";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { CONFIG_COPY } from "@/components/config/config-copy";
-import { parseQuestionConfigFile } from "@/lib/question-config-file";
+import { parseQuestionConfigFile, type QuestionConfigFile } from "@/lib/question-config-file";
 import { importedConfigurationValues } from "@/components/config/imported-configuration";
 
 /** A readable default title from an imported file's source Question key. */
@@ -46,12 +46,16 @@ interface Props {
 }
 
 interface DraftField {
+  /** Preserved from an imported configuration so the cloned instrument keeps its keys. */
+  key?: string;
   label: string;
   description: string;
   kind: FieldKind;
   target: number;
   weight: number;
   dimension: FieldDimension;
+  sourceRef?: string;
+  guidance?: string;
 }
 
 function draftOptions() {
@@ -84,6 +88,10 @@ export function NewQuestionForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  // The parsed imported file rides along to Create so the whole configuration
+  // (agent document, Reference, Materials, rubric guidance) is cloned, not just
+  // the shell the form shows (#319).
+  const [importedFile, setImportedFile] = useState<QuestionConfigFile | null>(null);
 
   const applicable = applicableDimensions(type);
   const defaultWeightsFor = (questionType: QuestionType): DimensionWeights =>
@@ -96,6 +104,8 @@ export function NewQuestionForm({
 
   const changeType = (next: QuestionType) => {
     setType(next);
+    // A manual type change no longer matches the imported file's fixed type.
+    setImportedFile(null);
     if (next === "conversation") {
       // The constant documented template's 13 fields are attached server-side
       // (#165); the form authors them in the Config View after creation.
@@ -109,9 +119,10 @@ export function NewQuestionForm({
 
   /**
    * Start the new Question from a saved configuration file (#319). The file is
-   * parsed by the one shared contract; its authored shell prefills this form so
-   * Create is still the only writer. Material files stay with the source
-   * Question's assets, so a clone authors its own Materials after creation.
+   * parsed by the one shared contract; its authored shell prefills this form and
+   * the parsed file rides along so Create clones the full configuration. File
+   * Materials are copied from the source Question's immutable Assets server-side;
+   * Create remains the only writer.
    */
   const importConfigurationFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -119,6 +130,7 @@ export function NewQuestionForm({
     event.target.value = "";
     if (!file) return;
     setImportError(null);
+    setImportedFile(null);
     let text: string;
     try {
       text = await file.text();
@@ -135,6 +147,7 @@ export function NewQuestionForm({
       taskScopeFallback: parsed.file.snapshot.shell.statement,
     });
     setType(parsed.file.questionType);
+    setImportedFile(parsed.file);
     setTitle((current) => (current.trim() === "" ? titleFromKey(parsed.file.questionKey) : current));
     setStatement(values.statement);
     setNRuns(values.nRuns);
@@ -143,14 +156,18 @@ export function NewQuestionForm({
     setMaxAttempts(values.maxAttempts);
     setUnlimitedAttempts(values.unlimitedAttempts);
     setAttemptAggregation(values.attemptAggregation);
+    setRationale(values.rationale);
     setFields(
       values.fields.map((field) => ({
+        key: field.key,
         label: field.label,
         description: field.description,
         kind: field.kind,
         target: field.target,
         weight: field.weight,
         dimension: field.dimension,
+        sourceRef: field.sourceRef,
+        guidance: field.guidance,
       })),
     );
     if (values.options.length > 0) {
@@ -175,13 +192,10 @@ export function NewQuestionForm({
           // The Assessment owns the time limit (#341); a new Question takes the
           // historical column default server-side.
           dimensionWeights: weights,
-          fields:
-            type === "open_ended"
-              ? fields.map((field) => ({
-                  ...field,
-                  target: normaliseFieldTarget(field.kind, field.target),
-                }))
-              : [],
+          fields: fields.map((field) => ({
+            ...field,
+            target: normaliseFieldTarget(field.kind, field.target),
+          })),
           options: type === "multiple_choice" ? options : undefined,
           rationale: type === "multiple_choice" ? rationale.trim() : "",
           // Branching is always available (#181). An imported configuration may
@@ -192,6 +206,7 @@ export function NewQuestionForm({
           maxAttempts: clampMaxAttempts(Number(maxAttempts)),
           unlimitedAttempts,
           attemptAggregation,
+          ...(importedFile ? { importedFile } : {}),
         }),
       });
       const data = (await response.json()) as { ok: boolean; key?: string; error?: string };
@@ -214,7 +229,7 @@ export function NewQuestionForm({
           <div className="plate-head">
             <SectionHeading
               title="Start from a configuration file"
-              subtitle="Import a saved configuration to prefill this Question. It starts a new Question with its own key; Material files are authored after creation."
+              subtitle="Import a saved configuration to prefill this Question. It creates a new Question with its own key and copies the saved configuration, including its Materials and Reference."
             />
           </div>
           <div className="plate-body">

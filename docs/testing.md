@@ -1246,7 +1246,9 @@ scope. It also pins the exported configuration file contract (#208/#209): the
 `pfe-question-config/1` shape with its provenance and fingerprints, deterministic bytes for
 the same saved version, the filename and attachment headers (including a hostile Question
 key), the same-Question/same-type/format/shape/size refusals, the round trip of an exported
-file back through the unchanged save path (appending no version when nothing changed), and
+file back through the unchanged save path (appending no version when nothing changed), the
+New-question Import clone keeping the full configuration (Reference, agent document, rubric
+fields/guidance, Materials with new Asset rows cloned from the source Question), and
 the export route's flag-before-role, Admin and Organization-scope behaviour, the disabled
 Export action's stated reason, and the hostile-key header hardening.
 

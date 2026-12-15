@@ -80,6 +80,8 @@ export interface ImportedConfigurationValues {
   attemptAggregation: AttemptAggregation;
   fields: EditableField[];
   options: EditableOption[];
+  /** Multiple choice only: the optional examinee-facing rationale (#326). */
+  rationale: string;
   /** Null for an answer-key (Multiple Choice) Question. */
   agent: ImportedAgentConfiguration | null;
 }
@@ -113,6 +115,7 @@ export function importedConfigurationValues(
       text: option.text,
       isCorrect: option.isCorrect,
     })),
+    rationale: shell.rationale ?? "",
     agent:
       configuration === null
         ? null

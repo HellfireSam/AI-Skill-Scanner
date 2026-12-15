@@ -28,6 +28,7 @@
 import { closeDb } from "../src/lib/db/client";
 import { GET as workbenchGetRoute, PUT as workbenchPutRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
 import { GET as exportConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/export/route";
+import { POST as createQuestionRoute } from "../src/app/api/questions/route";
 import { POST as rollbackRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
 import {
   authenticateUser,
@@ -819,6 +820,96 @@ async function testConfigurationFileExportRoute(organizationId: number, admin: A
   assert(
     answerKeyFile.ok && answerKeyFile.file.snapshot.configuration === null,
     "an answer-key Question exports its versioned shell with a null configuration document",
+  );
+}
+
+async function testConfigurationFileClone(organizationId: number, admin: AuthIdentity): Promise<void> {
+  console.log("config import clones the full Question configuration (#319)");
+  const cookie = (await createSessionCookie(admin)).header;
+  const source = await reload(organizationId, "finance-gross-margin-bridge-workbook");
+  const [latest] = await configurationHistory(organizationId, source.id);
+  if (!latest) throw new Error("The source Conversation needs a saved configuration version.");
+  const file = buildQuestionConfigFile({
+    questionKey: source.key,
+    questionType: source.type,
+    version: latest.version,
+    createdAt: latest.createdAt,
+    actor: { userId: latest.actorUserId, name: latest.actorName },
+    hashes: {
+      configHash: latest.configHash,
+      harnessHash: latest.harnessHash,
+      materialHash: latest.materialHash,
+    },
+    snapshot: latest.snapshot,
+  });
+  const parsed = parseQuestionConfigFile(serialiseQuestionConfigFile(file), { questionType: source.type });
+  assert(parsed.ok, "the source exports as a valid configuration file");
+  if (!parsed.ok) return;
+  const snapshot = parsed.file.snapshot;
+  const sourceConfiguration = snapshot.configuration;
+  if (!sourceConfiguration) throw new Error("The source Conversation needs a configuration document.");
+  const sourceFileAssetIds = sourceConfiguration.materials
+    .filter((item) => item.kind === "file")
+    .map((item) => item.assetId as number);
+  assert(sourceFileAssetIds.length > 0, "the source Conversation carries file Materials to clone");
+
+  const response = await createQuestionRoute(
+    request("POST", "/api/questions", cookie, {
+      title: "Imported margin bridge clone",
+      functionId: null,
+      type: source.type,
+      statement: snapshot.shell.statement,
+      desiredAnswer: "",
+      dimensionWeights: snapshot.shell.dimensionWeights,
+      capabilities: snapshot.shell.capabilities,
+      nRuns: snapshot.shell.nRuns,
+      maxAttempts: snapshot.shell.maxAttempts,
+      unlimitedAttempts: snapshot.shell.unlimitedAttempts === true,
+      attemptAggregation: snapshot.shell.attemptAggregation,
+      fields: snapshot.shell.fields,
+      options: snapshot.shell.options,
+      importedFile: parsed.file,
+    }),
+  );
+  const body = (await response.json()) as { ok?: boolean; key?: string; error?: string };
+  assert(
+    response.status === 200 && body.ok === true && typeof body.key === "string",
+    `the imported file creates a new Question (${body.error ?? response.status})`,
+  );
+  if (!body.key) return;
+  const created = await reload(organizationId, body.key);
+  equal(created.configurationVersion, 1, "the imported Question starts at configuration version 1");
+  assert(created.configuration?.referenceConversation !== null, "the imported Reference Conversation is preserved");
+  equal(
+    created.configuration?.referenceConversation?.turns.length,
+    sourceConfiguration.referenceConversation?.turns.length,
+    "the imported Reference Conversation turns match",
+  );
+  equal(
+    created.configuration?.harness.systemPrompt,
+    sourceConfiguration.harness.systemPrompt,
+    "the imported agent system prompt is preserved",
+  );
+  equal(created.configuration?.harness.model.id, sourceConfiguration.harness.model.id, "the imported model is preserved");
+  equal(created.configuration?.fileCreation, sourceConfiguration.fileCreation, "the imported file-creation policy is preserved");
+  equal(created.fields.length, snapshot.shell.fields.length, "the imported rubric fields are preserved");
+  equal(
+    created.fields.map((field) => field.key),
+    snapshot.shell.fields.map((field) => field.key),
+    "the imported rubric field keys are preserved",
+  );
+  equal(created.fields.map((field) => field.guidance ?? null), snapshot.shell.fields.map((field) => field.guidance ?? null), "the imported rubric guidance is preserved");
+  equal(created.configuration?.materials.length, sourceConfiguration.materials.length, "all imported Materials are kept");
+  const clonedAssetIds = (created.configuration?.materials ?? [])
+    .filter((item) => item.kind === "file")
+    .map((item) => item.assetId as number);
+  assert(
+    clonedAssetIds.length === sourceFileAssetIds.length && clonedAssetIds.every((id) => !sourceFileAssetIds.includes(id)),
+    "the cloned file Materials get new Asset rows, not dangling source ids",
+  );
+  assert(
+    clonedAssetIds.every((id) => created.materialAssets.some((asset) => asset.id === id)),
+    "the cloned file Assets belong to the new Question",
   );
 }
 
@@ -2252,6 +2343,7 @@ async function main(): Promise<void> {
   await testHttpBoundary(organizationId, admin);
   await testConfigurationFileContract(organizationId, admin);
   await testConfigurationFileExportRoute(organizationId, admin);
+  await testConfigurationFileClone(organizationId, admin);
   await testSaveSemantics(organizationId, admin);
   await testTokenGoals(organizationId, admin);
   await testTypeChangeAndNewQuestion(organizationId, admin);
