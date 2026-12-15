@@ -18,15 +18,22 @@ Gate membership, the suites that serve each gate and the CI jobs they run in are
 
 Every non-e2e suite is a scenario under one harness (`tests/harness`: assertions, lifecycle, environment/clock/wait helpers, the seeded-database lease and the route-handler adapters) and one registry (`tests/registry.ts`: lane, seriality and how the suite runs). The runner (`scripts/test-run.ts`) selects suites by lane, text filter, exclusion, shard and worker count.
 
+The lane table below is generated from the suite registry by `npm run status:generate`; adding a suite is one `tests/registry.ts` entry, then regenerating derives its package script, this table and its membership in [STATUS.md](../STATUS.md). Every `test:*` script outside `META_SCRIPTS` is generated from the registry; `npm run status:check` fails when any generated artifact is stale.
+
+<!-- suite-lanes:start -->
 | Command | Lane | What it runs |
 |---|---|---|
-| `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (32 suites; about 10 s with four workers on the development host) |
-| `npm run test:integration` | integration | every database/service suite against cloned template databases (34 suites; about 2 min with four workers; the build-dependent `boot` suite needs `npm run build` first, which CI's quality job provides) |
-| `npm run test:all` | both | every non-e2e suite (66 suites; several minutes serially) |
+| `npm test` | fast | every fast-lane suite — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (32 suites; the parity oracle runs as a standalone script) |
+| `npm run test:integration` | integration | every integration-lane suite (35 suites; seeded suites clone template databases, while schema/storage/materials-files/template and build-dependent `boot` keep their own setup — `boot` needs `npm run build` first, which CI's quality job provides) |
+| `npm run test:all` | both | every non-e2e suite (67 suites) |
+<!-- suite-lanes:end -->
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
 
 - A suite marked `serial` (queue, judge and the template-database contract) never runs alongside another suite.
+- A converted suite declares its scenarios with `case(name, fn)` (imported as `case as testCase`, since `case` is a reserved word) inside a synchronous `suite()` callback; each case is a nested `node:test` subtest with its own name, timeout, failure result and `--test-name-pattern` selection, so a failing case does not hide later cases. Legacy async `suite()` bodies still run as one test; the three largest suites (`conversation-assessment`, `configuration`, `egress`) and the largest fast suite (`scoring-editor`) are case-registered, along with `split-pane` and the registry self-test. `configuration`'s longest scenario functions still keep sub-section logs inside their case; the remaining legacy suites migrate incrementally.
+- Select a case by name with `node --import tsx --test --test-name-pattern="<substring of the case name>" <file from its registry entry>` (for example `node --import tsx --test --test-name-pattern="Call budgets" scripts/test-egress.ts`). Node treats the pattern as a regular expression, so escape metacharacters such as `(` or `#`, or pass a plain substring.
+- Case teardown is covered against a real connection by `test:harness-teardown`: it runs case suites without `--test-force-exit` and proves the database pool closes after both a passing and a failing case.
 - `npm test` and `npm run test:integration` default to four workers; `--workers n` overrides it, and `npm run test:all` runs serially. With workers, the integration lane gives every worker its own working database (`<test>_w<slot>_test`), all cloned from one shared template named by `TEST_DB_TEMPLATE_ROOT`, and its own copy of the template's seeded object store; two workers never share a schema, queue or object store. `DATABASE_POOL_MAX=10` against Postgres `max_connections=100` makes about eight workers the practical ceiling.
 - CI runs the **quality** job (typecheck, lint, production build, boot smoke test — the only build-dependent suite — and the fast lane), a four-shard **integration** matrix (`--shard i/4 --exclude boot --workers 2`) and the **acceptance** ship-gate job. A push gets fast feedback in about a minute and the whole database lane in under five.
 - The parity oracle (`test:parity`) deliberately stays a standalone, dependency-free command rather than a `node:test` scenario: it blocks the network and empties `PATH` before importing the scorer. It is the only fast-lane registry entry not run through `node:test`.
@@ -40,7 +47,7 @@ The seeded Postgres suites that exercise the demo dataset prepare their database
 - The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
 - `TEST_DB_TEMPLATE=0` forces the old per-suite path; `TEST_DB_OBJECT_STORAGE=0` leaves a suite's own object-store setup in place. `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand; it takes the same advisory lock as a suite, so a manual rebuild waits for a running clone instead of dropping the template underneath it.
 - Suites that deliberately test the seed itself (the persistence suite keeps one real reseed for idempotency) and the storage suite, which owns its object-store setup, keep explicit seeding where they need it. The remaining seeded Postgres suites clone the template.
-- Measured after adoption: the registry holds **66 suites (32 fast + 34 integration)**; the fast lane runs **32/32 in about 10 s** and the integration lane runs **34/34 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
+- Measured after adoption: the lane membership and counts are generated in [STATUS.md](../STATUS.md); the fast lane runs in about 15 s and the integration lane runs in about 2 min across four workers once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
 
 ## G1 — unit baseline
 
@@ -447,7 +454,7 @@ npm run test:assessment-report-body    # pure render: shared Report body in empl
 npm run test:assessment-attempts       # DB: Assessment-level Attempt domain and read models
 ```
 
-The five fast suites need no database, browser or network; `test:assessment-attempts` is a real-Postgres
+The fast suites need no database, browser or network; `test:assessment-attempts` is a real-Postgres
 suite (described under the persistence foundation above).
 
 - **`test:employee-home`** (`src/components/employee-home/presentation.ts`, #345): the settled employee
@@ -1557,7 +1564,7 @@ build-dependent boot smoke test and the fast lane:
 npm ci → typecheck → lint → build → db:migrate → test:boot → npm test
 ```
 
-The G6 guard runs once per push through `prebuild`; `prelint` no longer repeats it, and instead runs the documentation checks: generated `STATUS.md`/ADR-index freshness (`status:check`), instrument-catalogue freshness (`catalogue:check`) and the docs-truth gate (`docs:check`: links, code references, ADR Status lines, retired tokens and the demo seed counts — Attempts, Questions, Validations, Employees and Functions — verified against `src/lib/seed-counts.ts`). The gate has no live exceptions; ADR bodies, research notes and `docs/history/` are exempt from the current-claim rules by documented reason, because they record what was true when written.
+The G6 guard runs once per push through `prebuild`; `prelint` no longer repeats it, and instead runs the documentation checks: generated `STATUS.md`/ADR-index/package-suite-scripts/testing-lane-table freshness (`status:check`), instrument-catalogue freshness (`catalogue:check`) and the docs-truth gate (`docs:check`: links, code references, ADR Status lines, retired tokens and the demo seed counts — Attempts, Questions, Validations, Employees and Functions — verified against `src/lib/seed-counts.ts`). The gate has no live exceptions; ADR bodies, research notes and `docs/history/` are exempt from the current-claim rules by documented reason, because they record what was true when written.
 
 **Integration** — a four-shard matrix, each shard against its own Postgres 16 service container:
 

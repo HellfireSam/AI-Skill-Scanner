@@ -3,8 +3,10 @@
  *
  * This is the single source of truth for "what is the suite" and "what does the
  * fast lane contain". The runner, the aggregate command and the CI sharding all
- * derive from it, so a new suite is added in one place — and the harness self-test
- * fails if package.json and this registry drift apart.
+ * derive from it, and `npm run status:generate` derives each suite's package
+ * script and the testing-doc lane table from it, so a new suite is added in one
+ * place — and the harness self-test fails if package.json and this registry
+ * drift apart.
  *
  * During the harness migration an entry runs in one of two modes:
  *
@@ -85,8 +87,14 @@ export interface SuiteEntry {
   tsconfig?: string;
 }
 
+/** The package.json command for a suite, derived from its file and test-only tsconfig. */
+export function suiteScriptCommand(entry: SuiteEntry): string {
+  const tsconfig = entry.tsconfig === undefined ? "" : ` --tsconfig ${entry.tsconfig}`;
+  return `tsx${tsconfig} ${entry.file}`;
+}
+
 export const SUITES: SuiteEntry[] = [
-  // Fast lane — pure, no database/network/Python/subprocess.
+  // Fast lane — no database, no public network, no Python and no build (the registry's harness self-test spawns only local node:test fixtures).
   { id: "scoring", script: "test:scoring", file: "scripts/test-scoring.ts", lane: "fast", mode: "harness", description: "Scoring engine, score explanation and canonical rule set", gates: ["G1"] },
   { id: "questions", script: "test:questions", file: "scripts/test-question-input.ts", lane: "fast", mode: "harness", description: "Question input and validation rules", gates: ["G1"] },
   { id: "scoring-editor", script: "test:scoring-editor", file: "scripts/test-scoring-editor.ts", lane: "fast", mode: "harness", description: "Scoring-tab ruler, library and edit forms", gates: ["G1"] },
@@ -155,9 +163,14 @@ export const SUITES: SuiteEntry[] = [
   { id: "session-runner", script: "test:session-runner", file: "scripts/test-session-runner.ts", lane: "fast", mode: "harness", description: "Session runner delivery-mode seam, headless start/resume/Turn/finish/handoff and finish routing (#353)" },
   { id: "authoring-draft", script: "test:authoring-draft", file: "scripts/test-authoring-draft.ts", lane: "fast", mode: "harness", description: "Pure Question and Assessment authoring drafts: load → edit → validate → payload, imported configuration, draft preview gate and client-safety import graph (#355)" },
   { id: "turn-finish", script: "test:turn-finish", file: "scripts/test-turn-finish.ts", lane: "integration", mode: "harness", description: "Session engine Turn/finish seam: intake, Agent run, Turn commit, Session finish and the commit kernel (#354)" },
+  { id: "harness-teardown", script: "test:harness-teardown", file: "scripts/test-harness-teardown.ts", lane: "integration", mode: "harness", description: "Case-suite teardown closes an open database connection after passing and failing cases (#361)" },
 ];
 
-/** Scripts that are runner/aggregate entry points rather than suites. */
+/**
+ * Scripts that are runner/aggregate entry points rather than suites. Every
+ * other `test:*` script is generated from {@link SUITES}; add a non-suite test
+ * script here so `status:generate` preserves it instead of failing.
+ */
 export const META_SCRIPTS: ReadonlySet<string> = new Set([
   "test:all",
   "test:run",

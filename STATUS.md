@@ -41,7 +41,7 @@ Every non-e2e suite runs under the one harness. Both lane commands default to fo
 | Lane | Default command | Suites | Membership |
 |---|---|---:|---|
 | `fast` | `npm test` | 32 | `scoring`, `questions`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate`, `employee-home`, `employee-assessments-list`, `employee-assessment-report`, `assessment-preview`, `assessment-report-body`, `session-runner`, `authoring-draft` |
-| `integration` | `npm run test:integration` | 34 | `db`, `template-db`, `persistence`, `assessments`, `assessment-delivery`, `assessment-attempts`, `attempt-clock`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`, `turn-finish`<br>serial: `template-db`, `queue`, `boot`, `judge` |
+| `integration` | `npm run test:integration` | 35 | `db`, `template-db`, `persistence`, `assessments`, `assessment-delivery`, `assessment-attempts`, `attempt-clock`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`, `turn-finish`, `harness-teardown`<br>serial: `template-db`, `queue`, `boot`, `judge` |
 
 The parity oracle (`npm run test:parity`) is the one dependency-free script entry; it blocks the network and empties `PATH` before importing the scorer.
 
@@ -129,6 +129,6 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 ## Refresh
 
 ```bash
-npm run status:generate   # rewrite this page and the ADR index
-npm run status:check      # fail when either is stale (runs in prelint and CI)
+npm run status:generate   # rewrite this page, the ADR index, package suite scripts and the testing lane table
+npm run status:check      # fail when any generated artifact is stale (runs in prelint and CI)
 ```

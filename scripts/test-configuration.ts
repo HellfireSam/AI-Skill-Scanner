@@ -25,7 +25,6 @@
  *
  * Run with: npm run test:configuration
  */
-import { closeDb } from "../src/lib/db/client";
 import { GET as workbenchGetRoute, PUT as workbenchPutRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
 import { GET as exportConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/export/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
@@ -114,9 +113,9 @@ import type {
 } from "../src/lib/types";
 import { DEFAULT_CAPABILITIES, type RubricField } from "../src/lib/types";
 import { desc, eq } from "drizzle-orm";
-import { suite, assert, equal, database } from "../tests/harness/index";
+import { case as testCase, suite, assert, equal, database } from "../tests/harness/index";
 
-suite("configuration", async () => {
+suite("configuration", () => {
 
 
 const BASE = "http://127.0.0.1:3100";
@@ -175,7 +174,6 @@ async function reload(organizationId: number, key: string): Promise<QuestionReco
 }
 
 async function testSeedMigration(organizationId: number): Promise<void> {
-  console.log("seeded developer material migrates into version 1");
   const question = await reload(organizationId, "sales-northwind-risk-register");
   assert(question.configurationVersion === 1, "the seeded Open-Ended Question resolves configuration version 1");
   assert(question.material !== null, "the runtime resolves configuration material from the database");
@@ -376,7 +374,6 @@ async function testSeedMigration(organizationId: number): Promise<void> {
 }
 
 async function testHttpBoundary(organizationId: number, admin: AuthIdentity): Promise<void> {
-  console.log("config workbench HTTP boundary");
   const question = await reload(organizationId, "sales-northwind-risk-register");
   const cookie = (await createSessionCookie(admin)).header;
   const read = await workbenchGetRoute(request("GET", `/api/admin/questions/${question.key}/configuration`, cookie), {
@@ -400,7 +397,6 @@ async function testHttpBoundary(organizationId: number, admin: AuthIdentity): Pr
 }
 
 async function testConfigurationFileContract(organizationId: number, admin: AuthIdentity): Promise<void> {
-  console.log("exported configuration file contract and round trip (#208/#209)");
   const actor = { userId: admin.userId, name: admin.name };
   const question = await reload(organizationId, "sales-northwind-client-brief");
   const [latest] = await configurationHistory(organizationId, question.id);
@@ -737,7 +733,6 @@ async function testConfigurationFileContract(organizationId: number, admin: Auth
 }
 
 async function testConfigurationFileExportRoute(organizationId: number, admin: AuthIdentity): Promise<void> {
-  console.log("config export route (#208)");
   const question = await reload(organizationId, "sales-northwind-client-brief");
   const cookie = (await createSessionCookie(admin)).header;
   const invoke = async (sessionCookie: string | null, key: string): Promise<Response> =>
@@ -824,7 +819,6 @@ async function testConfigurationFileExportRoute(organizationId: number, admin: A
 }
 
 async function testConfigurationFileClone(organizationId: number, admin: AuthIdentity): Promise<void> {
-  console.log("config import clones the full Question configuration (#319)");
   const cookie = (await createSessionCookie(admin)).header;
   const source = await reload(organizationId, "finance-gross-margin-bridge-workbook");
   const [latest] = await configurationHistory(organizationId, source.id);
@@ -914,7 +908,6 @@ async function testConfigurationFileClone(organizationId: number, admin: AuthIde
 }
 
 async function testSaveSemantics(organizationId: number, admin: AuthIdentity): Promise<void> {
-  console.log("save appends an immutable version and drops Ready");
   const actor = { userId: admin.userId, name: admin.name };
   const question = await reload(organizationId, "sales-northwind-risk-register");
   const unchanged = await saveQuestionConfiguration(organizationId, question.key, actor, {
@@ -925,6 +918,15 @@ async function testSaveSemantics(organizationId: number, admin: AuthIdentity): P
     unchanged.configurationVersion === question.configurationVersion && unchanged.configHash === question.configHash,
     "saving the migrated configuration unchanged appends no version",
   );
+  // The first save of the seeded Conversation also converts its legacy inline
+  // Materials, so normalise once before asserting that an unchanged save is a
+  // no-op. In the full suite an earlier case has already done this; standalone
+  // case selection has not.
+  const pendingNormalisation = await reload(organizationId, "sales-northwind-client-brief");
+  await saveQuestionConfiguration(organizationId, pendingNormalisation.key, actor, {
+    shell: shellOf(pendingNormalisation),
+    configuration: configurationOf(pendingNormalisation),
+  });
   const conversationToCheck = await reload(organizationId, "sales-northwind-client-brief");
   const conversationUnchanged = await saveQuestionConfiguration(organizationId, conversationToCheck.key, actor, {
     shell: shellOf(conversationToCheck),
@@ -1208,7 +1210,6 @@ async function testSaveSemantics(organizationId: number, admin: AuthIdentity): P
 
 async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthIdentity): Promise<void> {
   const actor = { userId: admin.userId, name: admin.name };
-  console.log("a type change clears incompatible configuration");
   const question = await reload(organizationId, "sales-northwind-risk-register");
   const asConversation = await saveQuestionConfiguration(organizationId, question.key, actor, {
     shell: {
@@ -1555,7 +1556,6 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
  * rollback.
  */
 async function testConversationInstrument(organizationId: number, admin: AuthIdentity): Promise<void> {
-  console.log("conversation instrument authoring (ADR-0036, #59)");
   const catalogue = loadDefaultConversationRubricCatalogue();
   equal(catalogue.fields.length, 5, "the default catalogue ships exactly the five fixed Conversation rubrics");
   equal(catalogue.instrumentVersion, "conversation-default@0.4", "the catalogue carries its instrument version");
@@ -1813,7 +1813,6 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
  * uses (POST /api/questions), and prove it receives the constant template.
  */
 async function testConstantConversationDefault(): Promise<void> {
-  console.log("constant Conversation default for a colliding Question key (#165)");
   const authoredKey = "finance-meridian-renewal-negotiation";
   const authored = loadQuestionRubricCatalogue(authoredKey);
   if (!authored) throw new Error(`The ${authoredKey} seed revision is required for the collision test.`);
@@ -1874,7 +1873,6 @@ async function testConstantConversationDefault(): Promise<void> {
  * adding a variable is one edit rather than three that can drift.
  */
 function testTemplateContract(): void {
-  console.log("Conversation template-variable contract (#40)");
   equal(
     conversationTemplateVariables(),
     ["problemStatement", "materials"],
@@ -1950,10 +1948,11 @@ function testTemplateContract(): void {
     !conversationTemplateVariables(titleContext).includes("questionContext"),
     "the legacy alias is accepted but never offered (#322)",
   );
+}
 
+function testTemplateVariableInsertion(): void {
   // Chip insertion at the caret (#109): no browser involved — the workbench calls
   // this pure seam with the textarea's last known selection.
-  console.log("Template-variable insertion (#109)");
   equal(templateVariableSnippet("material_2"), "{{material_2}}", "a chip inserts the exact {{name}} snippet");
   equal(
     insertTemplateVariable("Lead with {{materials}}.", "material_1", { start: 10, end: 10 }),
@@ -2003,8 +2002,8 @@ function testTemplateContract(): void {
   );
 }
 
+
 async function testReferenceConversationAuthoring(organizationId: number, admin: AuthIdentity): Promise<void> {
-  console.log("Reference Conversation authoring: Turn order is a real edit (#130)");
   const actor = { userId: admin.userId, name: admin.name };
   const before = await reload(organizationId, "sales-northwind-client-brief");
   const configuration = configurationOf(before);
@@ -2088,9 +2087,7 @@ async function testReferenceConversationAuthoring(organizationId: number, admin:
  * Question that records none behaviourally identical to before.
  */
 async function testTokenGoals(organizationId: number, admin: AuthIdentity): Promise<void> {
-  console.log("the Goal token usage is an authored instrument input (ADR-0044)");
   const actor = { userId: admin.userId, name: admin.name };
-  const cookie = (await createSessionCookie(admin)).header;
   const question = await reload(organizationId, "operations-forecast-handover-audit");
   const limits = question.configuration?.harness.limits;
   if (!limits) throw new Error("The seeded Open-Ended Question has no harness limits.");
@@ -2132,8 +2129,11 @@ async function testTokenGoals(organizationId: number, admin: AuthIdentity): Prom
     repeat.configurationVersion === settled.configurationVersion && repeat.configHash === settled.configHash,
     "saving the same goal again appends no version",
   );
+}
 
-  console.log("an explicit goal equal to the Session token limit is still an instrument input (#144)");
+async function testExplicitGoalAtLimit(organizationId: number, admin: AuthIdentity): Promise<void> {
+  const actor = { userId: admin.userId, name: admin.name };
+  const question = await reload(organizationId, "operations-forecast-handover-audit");
   const beforeAtLimit = await reload(organizationId, question.key);
   const atLimitConfiguration = configurationOf(beforeAtLimit);
   atLimitConfiguration.harness.limits.goalSessionTokens = atLimitConfiguration.harness.limits.maxSessionTokens;
@@ -2156,8 +2156,14 @@ async function testTokenGoals(organizationId: number, admin: AuthIdentity): Prom
   );
   const atLimitReady = checkReadiness(atLimitSaved, await getLatestValidation(organizationId, atLimitSaved.id));
   equal(atLimitReady.status, "not_ready", "an explicit goal equal to the cap drops the Question out of Ready");
+}
 
-  console.log("an unreachable goal is refused on save and the Ready gate");
+async function testUnreachableGoal(organizationId: number, admin: AuthIdentity): Promise<void> {
+  const actor = { userId: admin.userId, name: admin.name };
+  const cookie = (await createSessionCookie(admin)).header;
+  const question = await reload(organizationId, "operations-forecast-handover-audit");
+  const limit = question.configuration?.harness.limits.maxSessionTokens;
+  if (limit === undefined) throw new Error("The seeded Open-Ended Question has no harness limits.");
   const unreachable = configurationOf(await reload(organizationId, question.key));
   unreachable.harness.limits.goalSessionTokens = limit + 1;
   const serviceError = await saveQuestionConfiguration(organizationId, question.key, actor, {
@@ -2200,8 +2206,13 @@ async function testTokenGoals(organizationId: number, admin: AuthIdentity): Prom
     current.configuration?.harness.limits.goalSessionTokens,
     "a refused save leaves the stored goal untouched",
   );
+}
 
-  console.log("the Ready check refuses a stored unreachable goal even if a direct write bypassed the save");
+async function testReadyRefusesStoredUnreachableGoal(organizationId: number, admin: AuthIdentity): Promise<void> {
+  const actor = { userId: admin.userId, name: admin.name };
+  const afterRefusal = await reload(organizationId, "operations-forecast-handover-audit");
+  const limit = afterRefusal.configuration?.harness.limits.maxSessionTokens;
+  if (limit === undefined) throw new Error("The seeded Open-Ended Question has no harness limits.");
   const storedLimits = afterRefusal.configuration?.harness.limits;
   if (!storedLimits) throw new Error("The stored harness limits are missing.");
   const bypassed = await updateQuestion(
@@ -2226,14 +2237,12 @@ async function testTokenGoals(organizationId: number, admin: AuthIdentity): Prom
   );
 }
 
-
 /**
  * The one-reference-prompt contract (ticket T-20261214-001, ADR-0064): a Single
  * prompt stores one canonical `referencePrompt`, derives one internal replay case,
  * keeps legacy Test Case documents readable, and hashes the authored prompt.
  */
 function testReferencePromptContract(): void {
-  console.log("one Reference prompt contract (T-20261214-001)");
   const base = defaultQuestionConfiguration({ type: "open_ended" });
   if (!base) throw new Error("An Open-Ended default configuration is required.");
 
@@ -2330,28 +2339,85 @@ function testReferencePromptContract(): void {
   }
 }
 
-async function main(): Promise<void> {
-  console.log("Database-backed question configuration test (ticket #27, Phase 3)\n");
-  process.env.OPERATOR_CONSOLE_ENABLED = "true";
-  testTemplateContract();
-  testReferencePromptContract();
-  const { databaseName, summary } = await database("full");
-  console.log(`Test database "${databaseName}"\n`);
-  const organizationId = summary.organization.id;
-  const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
-  await testSeedMigration(organizationId);
-  await testHttpBoundary(organizationId, admin);
-  await testConfigurationFileContract(organizationId, admin);
-  await testConfigurationFileExportRoute(organizationId, admin);
-  await testConfigurationFileClone(organizationId, admin);
-  await testSaveSemantics(organizationId, admin);
-  await testTokenGoals(organizationId, admin);
-  await testTypeChangeAndNewQuestion(organizationId, admin);
-  await testConversationInstrument(organizationId, admin);
-  await testConstantConversationDefault();
-  await testReferenceConversationAuthoring(organizationId, admin);
-  await closeDb();
+let shared: { organizationId: number; admin: AuthIdentity } | null = null;
+
+async function setup(): Promise<{ organizationId: number; admin: AuthIdentity }> {
+  if (shared === null) {
+    const { databaseName, summary } = await database("full");
+    console.log(`Test database "${databaseName}"\n`);
+    const admin = (await authenticateUser(DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD)) as AuthIdentity;
+    shared = { organizationId: summary.organization.id, admin };
+  }
+  return shared;
 }
 
-await main();
+function withShared(
+  run: (shared: { organizationId: number; admin: AuthIdentity }) => Promise<void>,
+): () => Promise<void> {
+  return async () => {
+    await run(await setup());
+  };
+}
+
+process.env.OPERATOR_CONSOLE_ENABLED = "true";
+
+testCase("Conversation template-variable contract (#40)", testTemplateContract);
+testCase("Template-variable insertion (#109)", testTemplateVariableInsertion);
+testCase("one Reference prompt contract (T-20261214-001)", testReferencePromptContract);
+testCase(
+  "seeded developer material migrates into version 1",
+  withShared(({ organizationId }) => testSeedMigration(organizationId)),
+);
+testCase(
+  "config workbench HTTP boundary",
+  withShared(({ organizationId, admin }) => testHttpBoundary(organizationId, admin)),
+);
+testCase(
+  "exported configuration file contract and round trip (#208/#209)",
+  withShared(({ organizationId, admin }) => testConfigurationFileContract(organizationId, admin)),
+);
+testCase(
+  "config export route (#208)",
+  withShared(({ organizationId, admin }) => testConfigurationFileExportRoute(organizationId, admin)),
+);
+testCase(
+  "config import clones the full Question configuration (#319)",
+  withShared(({ organizationId, admin }) => testConfigurationFileClone(organizationId, admin)),
+);
+testCase(
+  "save appends an immutable version and drops Ready",
+  withShared(({ organizationId, admin }) => testSaveSemantics(organizationId, admin)),
+);
+testCase(
+  "the Goal token usage is an authored instrument input (ADR-0044)",
+  withShared(({ organizationId, admin }) => testTokenGoals(organizationId, admin)),
+);
+testCase(
+  "an explicit goal equal to the Session token limit is still an instrument input (#144)",
+  withShared(({ organizationId, admin }) => testExplicitGoalAtLimit(organizationId, admin)),
+);
+testCase(
+  "an unreachable goal is refused on save and the Ready gate",
+  withShared(({ organizationId, admin }) => testUnreachableGoal(organizationId, admin)),
+);
+testCase(
+  "the Ready check refuses a stored unreachable goal even if a direct write bypassed the save",
+  withShared(({ organizationId, admin }) => testReadyRefusesStoredUnreachableGoal(organizationId, admin)),
+);
+testCase(
+  "a type change clears incompatible configuration",
+  withShared(({ organizationId, admin }) => testTypeChangeAndNewQuestion(organizationId, admin)),
+);
+testCase(
+  "conversation instrument authoring (ADR-0036, #59)",
+  withShared(({ organizationId, admin }) => testConversationInstrument(organizationId, admin)),
+);
+testCase(
+  "constant Conversation default for a colliding Question key (#165)",
+  withShared(() => testConstantConversationDefault()),
+);
+testCase(
+  "Reference Conversation authoring: Turn order is a real edit (#130)",
+  withShared(({ organizationId, admin }) => testReferenceConversationAuthoring(organizationId, admin)),
+);
 });

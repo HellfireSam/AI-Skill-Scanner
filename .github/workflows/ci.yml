@@ -89,8 +89,9 @@ jobs:
         run: npm run test:boot
         timeout-minutes: 5
 
-      # The fast lane: every pure suite under node:test (no database, network,
-      # Python or subprocess). This is the inner loop a developer runs as `npm test`.
+      # The fast lane: every pure suite (no database, public network, Python or
+      # production build; the registry self-test spawns only local node:test
+      # fixtures). This is the inner loop a developer runs as `npm test`.
       - name: Fast lane tests
         run: npm test
         timeout-minutes: 5
