@@ -4,9 +4,13 @@
    reference visual language that is a deliberate exception to DESIGN.md (cards,
    radius, ring/270° gauges, five-step heat scale — recorded as a design-record
    exception on the ticket). This module carries that language unchanged except
-   for two integration points: the real app top bar stays (72px + 1px rule, not
-   the reference's 56px), and the page breaks out of the 1280px `.wrap`
-   container so the dashboard is full-bleed.
+   for two integration points: the shared app top bar stays (56px + 1px rule,
+   fixed chrome shared by every admin page), and the page breaks out of the
+   1280px `.wrap` container so the dashboard is full-bleed.
+
+   T-20261214-005 (variant A, max-width cap above 1440) is the page-scoped
+   block at the end of this file. The header is deliberately excluded: the
+   shared chrome stays coherent at its fixed 56px across admin pages.
 
    No global stylesheet is edited: everything here is scoped to the component.
    ========================================================================== */
@@ -32,13 +36,13 @@
   --pagePad: clamp(22px, 2.15vw, 31px);
 
   /* Full-bleed inside `main.wrap`: cancel its 48px/72px block padding and its
-     1280px measure, then take the whole viewport under the 72px app header. */
+     1280px measure, then take the whole viewport under the shared 56px header. */
   display: flex;
   flex-direction: column;
   gap: clamp(9px, 1.55vh, 14px);
   width: auto;
   margin: -48px calc(50% - 50vw) -72px;
-  padding: clamp(14px, 1.9vh, 20px) var(--pagePad) clamp(22px, 3.6vh, 38px);
+  padding: clamp(13px, 2.4vh, 22px) var(--pagePad) clamp(28px, 5.6vh, 50px);
   background: var(--white);
   color: var(--text);
   font-family: var(--sans);
@@ -56,7 +60,7 @@
 /* ---------------------------------------------------------------- page head */
 .head {
   flex: none;
-  min-height: clamp(27px, 3.7vh, 33px);
+  height: clamp(27px, 3.7vh, 33px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -76,7 +80,7 @@
   font-family: var(--serif);
   font-size: clamp(23px, 2.95vh, 27px);
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.2;
   letter-spacing: 0;
   color: var(--ink);
   white-space: nowrap;
@@ -1182,8 +1186,8 @@
 /* ------------------------------------------------------- short viewports */
 @media (max-height: 820px) {
   .dashboard {
-    padding-top: 12px;
-    padding-bottom: 24px;
+    padding-top: 11px;
+    padding-bottom: 26px;
   }
 
   .title {
@@ -1217,13 +1221,10 @@
 
   .pName {
     font-size: 13px;
-    line-height: 1.2;
   }
 
   .pMeta {
-    margin-top: 0;
     font-size: 11.5px;
-    line-height: 1.25;
   }
 
   .levelBadge {
@@ -1235,14 +1236,14 @@
   /* Short desktop frames are the tightest layout in this cut: the five rows
      must all stay visible inside the card. */
   .avatar {
-    width: 26px;
-    height: 26px;
+    width: 29px;
+    height: 29px;
   }
 
   .employee {
     max-height: 48px;
     gap: 9px;
-    padding: 2px 0;
+    padding: 3px 0;
   }
 
   .heatSwatch {
@@ -1271,7 +1272,7 @@
   }
 
   .head {
-    min-height: 25px;
+    height: 25px;
   }
 
   .title {
@@ -1448,5 +1449,22 @@
 
   .levels {
     display: none;
+  }
+}
+
+/* ==========================================================================
+   T-20261214-005 — wide-screen sizing, variant A (max-width cap).
+   Above 1440 the dashboard content caps at the 1450px design frame and
+   centres; type, cards and spacing stay at the 1440 design size (no
+   proportional up/down scaling). The shared 56px admin header stays
+   full-width/fixed (coherent across admin pages) and is not part of the cap.
+   At <=1440 this rule is inert.
+   ========================================================================== */
+@media (min-width: 1441px) {
+  .dashboard {
+    width: 100%;
+    max-width: 1450px;
+    margin-left: auto;
+    margin-right: auto;
   }
 }

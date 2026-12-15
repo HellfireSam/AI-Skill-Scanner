@@ -1,12 +1,12 @@
-import { LEARNING, PROPOSAL } from "./static-figures";
+import { LEARNING } from "./static-figures";
 import { Icon, type IconName } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /**
- * Card 2 — "Learning progress": the outstanding/completed counters, the three
- * learning-journey modules with their bars, and the next-module hint. The
- * figures are the approved static figures; the Q4 cycle selector is a static
- * affordance (no period switcher ships yet).
+ * Card 2 — "Learning progress": the outstanding/completed counters and the three
+ * learning-journey modules with their bars. The figures are the approved static
+ * figures; the revised T-006 home removes the Q4 cycle selector and the
+ * next-module hint.
  */
 export function LearningProgressCard() {
   return (
@@ -15,12 +15,6 @@ export function LearningProgressCard() {
         <h2 className={styles.cardTitle} id="employee-learning-title">
           Learning progress
         </h2>
-        <span className={styles.hRight}>
-          <button type="button" className={styles.cycleBtn} aria-disabled="true">
-            {PROPOSAL.cycleShort}
-            <Icon name="chevronDown" />
-          </button>
-        </span>
       </div>
 
       <div className={styles.learnBody}>
@@ -42,34 +36,28 @@ export function LearningProgressCard() {
           ))}
         </div>
 
-        <h3 className={styles.journeyH}>Your learning journey</h3>
-        <div className={styles.journey}>
-          {LEARNING.journey.map((module) => (
-            <div key={module.title} className={styles.module}>
-              <span className={styles.moduleTitle} title={module.title}>
-                {module.title}
-              </span>
-              <span
-                className={styles.bar}
-                role="img"
-                aria-label={`${module.title}: ${module.done} of ${module.total}`}
-              >
-                <i style={{ width: `${module.percent}%` }} />
-              </span>
-              <b className={`${styles.moduleCount} ${styles.num}`}>
-                {module.done} of {module.total}
-              </b>
-              <Icon name="chevronRight" className={styles.moduleChev} />
-            </div>
-          ))}
-        </div>
-
-        <div className={styles.hint}>
-          <Icon name="info" />
-          <span>
-            <b>Next module:</b> {LEARNING.hint.nextModule}
-          </span>
-          <span className={styles.hintNote}>{LEARNING.hint.note}</span>
+        <div className={styles.learnJourney}>
+          <h3 className={styles.journeyH}>Your learning journey</h3>
+          <div className={styles.journey}>
+            {LEARNING.journey.map((module) => (
+              <div key={module.title} className={styles.module}>
+                <span className={styles.moduleTitle} title={module.title}>
+                  {module.title}
+                </span>
+                <span
+                  className={styles.bar}
+                  role="img"
+                  aria-label={`${module.title}: ${module.done} of ${module.total}`}
+                >
+                  <i style={{ width: `${module.percent}%` }} />
+                </span>
+                <b className={`${styles.moduleCount} ${styles.num}`}>
+                  {module.done} of {module.total}
+                </b>
+                <Icon name="chevronRight" className={styles.moduleChev} />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>

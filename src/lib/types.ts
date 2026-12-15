@@ -1671,12 +1671,27 @@ export interface AssessmentAttemptQuestionResult {
   value: number | null;
 }
 
+/**
+ * One peer Attempt's dimension scores for the Assessment comparison cohort.
+ * Each key is null when the pinned version has no Question of that makeup
+ * (Multiple choice-only versions have no weighted dimensions; weighted-only
+ * versions have no Multiple choice row).
+ */
+export interface AssessmentCohortDimensionScores {
+  multipleChoice: number | null;
+  output: number | null;
+  prompt: number | null;
+  token_efficiency: number | null;
+}
+
 /** One peer Attempt's computed score for the Assessment comparison cohort. */
 export interface AssessmentCohortScore {
   attemptId: number;
   employeeId: number;
   attemptNumber: number;
   score: number;
+  /** Per-dimension score under the same 0-rule; optional for older callers. */
+  dimensionScores?: AssessmentCohortDimensionScores;
 }
 
 /**
@@ -1704,7 +1719,16 @@ export interface AssessmentAttemptResultInput {
   finalScoreReportHref: string | null;
   /** Other employees' completed submitted Attempts at the same Assessment + pinned version. */
   cohort: AssessmentCohortScore[];
-  attemptScores: { attemptNumber: number; attemptId: number; score: number | null; resultState: AssessmentAttemptResultState }[];
+  attemptScores: {
+    attemptNumber: number;
+    attemptId: number;
+    score: number | null;
+    resultState: AssessmentAttemptResultState;
+    /** When the Attempt finished; used by the report's Attempts selector. */
+    submittedAt?: string | null;
+    /** The per-Attempt Assessment report link for the Attempts selector. */
+    reportHref?: string;
+  }[];
   reportHref: string;
   viewAttemptsHref: string;
   courseLibraryHref: string;

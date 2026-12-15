@@ -1,6 +1,7 @@
 /**
  * Approved static figures for the Employee home dashboard — ticket
- * T-20261211-001 (confirmed), kept by the settled T-20261214-006 home model.
+ * T-20261211-001 (confirmed), kept by the settled T-20261214-006 home model
+ * (revised T-006 proposal, 14 Dec 2026).
  *
  * The issuer approved shipping the dashboard's four analytics cards with these
  * figures; they are **approved static figures** rather than a derivation from
@@ -10,7 +11,7 @@
  * - the AI-fluency score, role level and movement;
  * - the Department / Function / Company percentiles;
  * - the peer averages (74 overall, 80 / 80 / 76 by assessment type);
- * - the learning progress, course/module names and due dates;
+ * - the learning progress and course/module names;
  * - the coaching copy.
  *
  * The live half of the home — the Outstanding work rows, the page-head status
@@ -31,18 +32,11 @@ export const LEVELS = ["Novice", "Explorer", "Practitioner", "Advanced", "Expert
 /** Which level the approved figures put the employee on (third of five). */
 export const CURRENT_LEVEL_INDEX = 2;
 
-export const PROPOSAL = {
-  /** Assessment cycle label used by the page head and the cycle selector. */
-  cycleLine: "Q4 2026 assessment cycle",
-  cycleShort: "Q4 2026 cycle",
-} as const;
-
 // ---------------------------------------------------------------- AI fluency
 
 export const FLUENCY = {
   score: 78,
   scoreOutOf: 100,
-  updated: "Updated 28 Nov 2026",
   level: "Practitioner",
   percentile: 76,
   movement: { points: 6, since: "August" },
@@ -94,10 +88,6 @@ export const LEARNING = {
     { title: "Structuring context for AI", done: 1, total: 6, percent: 16.7 },
     { title: "Judgement and verification", done: 0, total: 4, percent: 0 },
   ],
-  hint: {
-    nextModule: "Specifying output format · 18 min",
-    note: "Agentic Workflows opens 12 Jan 2027",
-  },
 } as const;
 
 // ----------------------------------------------------------- Score breakdown
@@ -106,61 +96,51 @@ export const LEARNING = {
 export const SCORE_TARGET = 80;
 
 export const BREAKDOWN = {
-  weightedScore: 78,
-  peers: { yourScore: 78, average: 74, delta: 4 },
+  peers: { yourScore: 78, average: 74 },
   /** You vs peer average vs the 80 target, by assessment type. */
   types: [
     {
       name: "AI essentials",
       you: 84,
       peer: 80,
-      movement: "+3",
       note: "2 assessments · 4 above target",
     },
     {
       name: "Role-based simulation",
       you: 71,
       peer: 80,
-      movement: "−2",
       note: "1 assessment · 9 below target",
-      focus: true,
     },
     {
       name: "Prompting",
       you: 79,
       peer: 76,
-      movement: "+6",
       note: "2 assessments · 1 below target",
     },
   ],
 } as const;
 
-// ------------------------------------------------- Key takeaways and next steps
+// ----------------------------------------------------------- Key takeaways
 
 export const TAKEAWAYS = {
   strengths: {
     heading: "What you do well",
     items: [
-      { lead: "Verification", text: "(check AI output against its source; Diligence 88)" },
-      { lead: "Task framing", text: "(hand the agent one step at a time; Delegation 82)" },
+      { lead: "Check AI output against its source", text: "before relying on it." },
+      { lead: "Frame one clear task at a time", text: "for the agent." },
     ],
   },
   improvements: {
     heading: "What to improve",
     items: [
-      { lead: "Output format", text: "(name format, units and audience; Description 61)" },
       {
-        lead: "Second answers",
-        text: "(ask for the reasoning before accepting a plausible first response; Discernment 74)",
+        lead: "Name the format, units and audience up front",
+        text: "so the response is usable without rework.",
       },
-    ],
-  },
-  nextSteps: {
-    heading: "Your next steps",
-    items: [
-      { date: "22 Dec", action: "Take Verifying AI output", meta: "30 min" },
-      { date: "5 Jan", action: "Take Writing precise instructions", meta: "45 min" },
-      { date: "9 Jan", action: "Finish Responsible AI & Data Handling", meta: "2 questions" },
+      {
+        lead: "Ask for the reasoning behind a plausible first answer",
+        text: "before accepting it.",
+      },
     ],
   },
 } as const;

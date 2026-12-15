@@ -13,15 +13,17 @@ import {
  * Against the seeded pilot stack:
  * 1. an admin invites a fresh employee, who redeems the one-time link and signs
  *    in (the same provisioning path every employee journey uses);
- * 2. `/employee/course-library` renders the approved ten-course catalogue —
- *    name, level, length and behaviour tag — as inert rows with stable fragment
- *    anchors and no per-course detail link;
+ * 2. `/employee/course-library` renders the approved ten-course catalogue as
+ *    the T-008 variant-A table — the shared 52px white employee header, the
+ *    white hero band over the issuer-supplied art, the "All courses" head and
+ *    one row per course (name, level, length, behaviour tag) — with inert rows
+ *    and stable fragment anchors and no per-course detail link;
  * 3. `/employee/course-library#<slug>` (the report-ready anchor shape) lands on
- *    the matching row;
+ *    the matching row, which is scrolled into view and receives focus;
  * 4. navigation and back paths return to the employee home, and Insights is
  *    absent from the employee nav;
- * 5. the layout stays usable at 1440 and at the app's mobile breakpoint
- *    (639px and below), with no horizontal overflow;
+ * 5. the design holds its base sizes at 1440 and 1920 and stays usable at the
+ *    app's mobile breakpoint (639px and below), with no horizontal overflow;
  * 6. the page carries no client-facing "demo" wording, and signed-out/admin
  *    visitors are sent to their own surfaces by the employee auth guard.
  *
@@ -54,7 +56,18 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow, "the page must not scroll horizontally").toBeLessThanOrEqual(1);
 }
 
-test("Course Library: all ten courses, report-ready anchors, navigation and responsive layout", async ({
+/** The shared employee header: a fixed 52px white bar at every viewport. */
+async function expectEmployeeTopbar(page: Page): Promise<void> {
+  const banner = page.getByRole("banner");
+  await expect(banner).toBeVisible();
+  await expect(banner).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  const innerHeight = await banner.locator(":scope > div").first().evaluate((element) => {
+    return element.getBoundingClientRect().height;
+  });
+  expect(innerHeight, "the employee header row stays 52px").toBe(52);
+}
+
+test("Course Library: the ten-course table, report-ready anchors, navigation and responsive layout", async ({
   browser,
 }) => {
   test.setTimeout(300_000);
@@ -100,10 +113,23 @@ test("Course Library: all ten courses, report-ready anchors, navigation and resp
       await expect(employee).toHaveURL(/\/employee$/);
     });
 
-    await test.step("the Course Library lists all ten courses with name, level, length and behaviour tag", async () => {
+    await test.step("the Course Library shows the T-008 variant-A table of all ten courses", async () => {
       await employee.goto(COURSE_LIBRARY_PATH);
+      await expectEmployeeTopbar(employee);
       await expect(
         employee.getByRole("heading", { name: "Course Library", level: 1 }),
+      ).toBeVisible();
+      await expect(employee.getByText("The ten-course AI-fluency catalogue.", { exact: true })).toBeVisible();
+      await expect(employee.getByRole("link", { name: "Back to home" })).toHaveAttribute(
+        "href",
+        "/employee",
+      );
+
+      await expect(
+        employee.getByRole("heading", { name: "All courses", level: 2 }),
+      ).toBeVisible();
+      await expect(
+        employee.getByText(/Each course shows its level, length and the behaviour it builds/),
       ).toBeVisible();
       await expect(employee.getByText("10 courses", { exact: true })).toBeVisible();
 
@@ -115,25 +141,43 @@ test("Course Library: all ten courses, report-ready anchors, navigation and resp
         ).toBeVisible();
       }
 
-      for (const course of COURSE_CATALOGUE) {
+      for (const [index, course] of COURSE_CATALOGUE.entries()) {
         const row = employee.locator(`#${course.slug}`);
         await expect(row).toHaveCount(1);
         await expect(row.getByText(course.name, { exact: true })).toBeVisible();
-        await expect(row.locator("[data-course-level]")).toContainText(course.level);
-        await expect(row.locator("[data-course-length]")).toContainText(`${course.lengthMinutes} min`);
-        await expect(row.locator("[data-course-behaviour]")).toContainText(course.behaviour);
+        // Each row is also an accessible anchor whose name includes the course.
+        await expect(row).toHaveAccessibleName(course.name);
+        await expect(row.locator("[data-course-level]")).toHaveText(course.level);
+        await expect(row.locator("[data-course-length]")).toHaveText(
+          `${course.lengthMinutes} min`,
+        );
+        await expect(row.locator("[data-course-behaviour]")).toHaveText(course.behaviour);
+
+        // Proposal tag styling: outlined level tag, grey behaviour pill.
+        const levelTag = row.locator("[data-course-level] span");
+        await expect(levelTag).toHaveCSS("border-color", "rgb(0, 0, 0)");
+        const behaviourTag = row.locator("[data-course-behaviour] span");
+        await expect(behaviourTag).toHaveCSS("background-color", "rgb(245, 247, 248)");
+        await expect(behaviourTag).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+
+        // The row number is the catalogue's two-digit position (01…10).
+        await expect(row).toContainText(String(index + 1).padStart(2, "0"));
       }
 
       // Rows are inert: no per-course detail route or link ships with the list.
       await expect(employee.locator(`a[href^="${COURSE_LIBRARY_PATH}/"]`)).toHaveCount(0);
       await expect(employee.locator("[data-course-slug] a")).toHaveCount(0);
 
+      // The old breadcrumb/kicker chrome and the review-only note are gone.
+      await expect(employee.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
+
       const pageText = await employee.locator("body").innerText();
       expect(pageText).not.toMatch(/\bdemo\b/i);
       expect(pageText).not.toContain("Assessment result");
+      expect(pageText).not.toContain("Recommendation");
     });
 
-    await test.step("every report-ready anchor resolves to its row and is scrolled into view", async () => {
+    await test.step("every report-ready anchor resolves to its row, scrolled into view and focused", async () => {
       for (const course of COURSE_CATALOGUE) {
         await expect(employee.locator(`#${course.slug}`)).toHaveCount(1);
       }
@@ -150,6 +194,12 @@ test("Course Library: all ten courses, report-ready anchors, navigation and resp
           return rect.top >= 0 && rect.top < window.innerHeight;
         });
         expect(inViewport, `#${course.slug} should be scrolled into view`).toBe(true);
+        await expect(target).toBeFocused();
+        // The :target wash marks the row a report link opened.
+        await expect(target.locator("td").first()).toHaveCSS(
+          "background-color",
+          "rgb(255, 245, 237)",
+        );
       }
     });
 
@@ -160,18 +210,18 @@ test("Course Library: all ten courses, report-ready anchors, navigation and resp
         "href",
         "/employee",
       );
+      await expect(primary.getByRole("link", { name: "Assessments", exact: true })).toHaveAttribute(
+        "href",
+        "/employee/assessments",
+      );
+      await expect(
+        primary.getByRole("link", { name: "Course Library", exact: true }),
+      ).toHaveAttribute("href", COURSE_LIBRARY_PATH);
       await expect(
         primary.getByRole("link", { name: "Course Library", exact: true }),
       ).toHaveAttribute("aria-current", "page");
       await expect(primary.getByText("Insights", { exact: true })).toHaveCount(0);
 
-      await employee
-        .getByRole("navigation", { name: "Breadcrumb" })
-        .getByRole("link", { name: "Employee home" })
-        .click();
-      await expect(employee).toHaveURL(/\/employee$/);
-
-      await employee.goto(COURSE_LIBRARY_PATH);
       await employee.getByRole("link", { name: "Back to home" }).click();
       await expect(employee).toHaveURL(/\/employee$/);
 
@@ -180,17 +230,36 @@ test("Course Library: all ten courses, report-ready anchors, navigation and resp
       await expect(employee).toHaveURL(/\/employee$/);
     });
 
-    await test.step("the layout is usable at 1440 and at the mobile breakpoint without overflow", async () => {
+    await test.step("the design holds its base sizes at 1440 and 1920 and works at the mobile breakpoint", async () => {
       await employee.goto(COURSE_LIBRARY_PATH);
+      await expectNoHorizontalOverflow(employee);
+      await expect(
+        employee.getByRole("heading", { name: "Course Library", level: 1 }),
+      ).toHaveCSS("font-size", "40px");
+      await expect(
+        employee.getByRole("heading", { name: "All courses", level: 2 }),
+      ).toHaveCSS("font-size", "26px");
+
+      await employee.setViewportSize({ width: 1920, height: 1080 });
+      await employee.goto(COURSE_LIBRARY_PATH);
+      await expectEmployeeTopbar(employee);
+      await expect(
+        employee.getByRole("heading", { name: "Course Library", level: 1 }),
+      ).toHaveCSS("font-size", "40px");
+      await expect(
+        employee.getByRole("heading", { name: "All courses", level: 2 }),
+      ).toHaveCSS("font-size", "26px");
       await expectNoHorizontalOverflow(employee);
 
       await employee.setViewportSize({ width: 390, height: 844 });
       await employee.goto(COURSE_LIBRARY_PATH);
+      await expectEmployeeTopbar(employee);
       await expect(
         employee.getByRole("heading", { name: "Course Library", level: 1 }),
       ).toBeVisible();
       await expect(employee.locator("[data-course-slug]")).toHaveCount(COURSE_CATALOGUE.length);
       await expect(employee.locator("[data-course-slug]").last()).toBeVisible();
+      await expect(employee.locator("table").locator("..")).toHaveCSS("overflow-x", "auto");
       await expectNoHorizontalOverflow(employee);
 
       await employee.setViewportSize({ width: 1440, height: 950 });

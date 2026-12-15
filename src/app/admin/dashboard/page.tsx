@@ -21,6 +21,10 @@ export const metadata = { title: "Organisation overview" };
  * model, the assignment programme and the courses are a later spec (see the
  * ticket's "What the mock does not decide").
  *
+ * T-20261214-005 adds the page-scoped wide-screen sizing layer (variant A,
+ * max-width cap above 1440): content frames at 1450px and centres, type and
+ * cards keep their design size; the shared 56px header stays full-width/fixed.
+ *
  * The admin guard ran at the layout boundary; re-asserting it here keeps the
  * page safe on its own and gives the page head the real Organization name.
  */
@@ -28,7 +32,7 @@ export default async function DashboardPage() {
   const identity = await requireAdminIdentity();
 
   return (
-    <div className={styles.dashboard}>
+    <div className={styles.dashboard} id="admin-dashboard-root">
       <p className="sr-only">
         The Function and team filters and Export are illustrative.
       </p>

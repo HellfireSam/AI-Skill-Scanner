@@ -8,7 +8,7 @@ import { AttemptRequestError, attemptRequest, reportHrefFromError } from "./atte
  * The explicit **Submit assessment** action (ticket #343).
  *
  * It is offered on the last Question once every Question has a finished Session,
- * and on the overview's resume-to-last path. The server is authoritative and
+ * including a reload of the last Question's Submit confirmation. The server is authoritative and
  * idempotent: a repeat Submit is a no-op and returns the same report route; an
  * incomplete Attempt before the deadline is refused with `ATTEMPT_INCOMPLETE`,
  * which is surfaced here instead of silently proceeding.

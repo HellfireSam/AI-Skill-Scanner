@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AppTopbar } from "@/components/AppTopbar";
+import { EmployeeTopbar } from "@/components/EmployeeTopbar";
 import type { AuthIdentity } from "@/lib/auth/identity";
 import type { EmployeeHomeModel } from "@/lib/employee-home";
 import { FluencyCard } from "./FluencyCard";
@@ -7,27 +7,23 @@ import { LearningProgressCard } from "./LearningProgressCard";
 import { OutstandingWorkCard } from "./OutstandingWorkCard";
 import { ScoreBreakdownCard } from "./ScoreBreakdownCard";
 import { TakeawaysCard } from "./TakeawaysCard";
-import {
-  EMPLOYEE_HOME_NAV,
-  homeNextWorkAction,
-  homeStatus,
-} from "./presentation";
-import { PROPOSAL } from "./static-figures";
+import { homeNextWorkAction, homeStatus } from "./presentation";
 import { Icon, IconSprite } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /**
- * The Employee home (ticket T-20261211-001, confirmed; #345 live Outstanding
- * work): the agreed single-screen AI-fluency dashboard — the shipped brand
- * header row over the faceted orange hero, the page head with the live
- * Assessment status strip and the head actions, and a three-row grid whose last
- * row spans the full width.
+ * The Employee home (T-20261211-001 approved dashboard, revised T-006 walkthrough
+ * home, T-20261214-005 variant A max-width cap): the shared fixed 52px employee
+ * nav, the faceted orange hero behind the page head, the live Assessment status
+ * strip and head actions, and the three-row grid whose last row spans the full
+ * width.
  *
  * The real identity, the delivered Assessments, the live status strip and the
  * next-work action arrive from `buildEmployeeHome`; the four analytics cards keep
- * the approved static figures in `static-figures.ts` (unlabelled). The shipped
- * AppTopbar is kept (turned transparent over the hero) and its account menu is
- * the working chrome.
+ * the approved static figures in `static-figures.ts` (unlabelled). Above 1440
+ * the page content caps at the 1450px design frame and centres; type and card
+ * sizes stay at the 1440 design size (no proportional scaling), and the shared
+ * EmployeeTopbar stays fixed/full-width across every employee surface.
  */
 export function EmployeeHome({
   identity,
@@ -37,21 +33,19 @@ export function EmployeeHome({
   model: EmployeeHomeModel;
 }) {
   const place = [model.departmentName, model.functionName].filter(Boolean).join(", ");
-  const subtitle = [model.organizationName, place, PROPOSAL.cycleLine]
-    .filter(Boolean)
-    .join(" · ");
+  const subtitle = [model.organizationName, place].filter(Boolean).join(" · ");
   const status = homeStatus({ outstanding: model.outstanding, completed: model.completed });
-  const nextWork = homeNextWorkAction(model.nextWork);
+  const nextWork = homeNextWorkAction(model.nextWork, model.completed);
 
   return (
-    <div className={styles.app}>
+    <div className={styles.app} id="employee-home-root">
       <IconSprite />
 
       <div className={styles.hero} aria-hidden="true">
         <div className={styles.heroImage} />
       </div>
 
-      <AppTopbar identity={identity} homeHref="/employee" nav={<EmployeeHomeNav />} />
+      <EmployeeTopbar identity={identity} active="dashboard" />
 
       <main className={styles.main}>
         <div className={styles.pagehead}>
@@ -69,7 +63,15 @@ export function EmployeeHome({
                 }`}
                 aria-hidden="true"
               />
-              <span>{status.text}</span>
+              <span>
+                {status.emphasis === null ? (
+                  status.text
+                ) : (
+                  <>
+                    {status.emphasis.lead} <b>{status.emphasis.strong}</b>
+                  </>
+                )}
+              </span>
             </div>
           </div>
 
@@ -114,27 +116,5 @@ export function EmployeeHome({
         </div>
       </main>
     </div>
-  );
-}
-
-/**
- * The settled employee primary navigation: Dashboard, Assessments and Course
- * Library. Insights is removed in v1 (decision 18), and every destination is a
- * live route — no dead or disabled labels.
- */
-function EmployeeHomeNav() {
-  return (
-    <nav className="nav" aria-label="Primary">
-      {EMPLOYEE_HOME_NAV.map((link) => (
-        <Link
-          key={link.href}
-          href={link.href}
-          aria-current={link.href === "/employee" ? "page" : undefined}
-          className="nav-link"
-        >
-          {link.label}
-        </Link>
-      ))}
-    </nav>
   );
 }

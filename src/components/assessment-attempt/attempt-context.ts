@@ -1,14 +1,22 @@
 /**
- * Client-safe Attempt journey types and presentation helpers (#343).
+ * Client-safe Attempt journey types and presentation helpers (#343; newest
+ * T-20261214-006 UI).
  *
  * The server read model (`src/lib/employee-assessment-attempt.ts`) builds the
- * serialisable `AttemptRunnerContext`; the Attempt shell bar and the Examinee
- * View runners consume it. Nothing here touches the database or the engine, so a
- * client component can import it without pulling server modules into the
- * browser bundle.
+ * serialisable `AttemptRunnerContext`; the Attempt band, the finish handoff and
+ * the Examinee View runners consume it. Nothing here touches the database or the
+ * engine, so a client component can import it without pulling server modules into
+ * the browser bundle.
  */
 
-import type { AttemptPolicy } from "@/lib/types";
+import type { AttemptPolicy, QuestionType } from "@/lib/types";
+
+/** The Question metadata the finish handoff names as "Next". */
+export interface AttemptNextQuestion {
+  number: number;
+  title: string;
+  type: QuestionType;
+}
 
 /**
  * The Attempt context carried by a delivered Question's take surface.
@@ -26,6 +34,11 @@ export interface AttemptRunnerContext {
   /** One-based position of the Question in the pinned published order. */
   questionNumber: number;
   questionTotal: number;
+  /** The current Question's title and type, for the Attempt band and plate. */
+  questionTitle: string;
+  questionType: QuestionType;
+  /** The next Question in the pinned order, or null on the last Question. */
+  nextQuestion: AttemptNextQuestion | null;
   /** ISO instant the Attempt auto-submits (server-authoritative). */
   deadlineAt: string;
   /** The server's "now" when the page rendered, for clock calibration. */
@@ -36,13 +49,11 @@ export interface AttemptRunnerContext {
   nextQuestionHref: string | null;
   /** The per-Attempt Assessment report route. */
   reportHref: string;
-  /** Where Exit leaves the journey. */
+  /** Where Exit leaves the journey (and keeps the Attempt resumable). */
   exitHref: string;
-  /** The Attempt overview route. */
-  overviewHref: string;
 }
 
-/** The Assessment Attempt overview route. */
+/** The Assessment Attempt entry route (resolves straight into the journey). */
 export function attemptEntryHref(assessmentId: number): string {
   return `/employee/assessments/${assessmentId}`;
 }

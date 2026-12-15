@@ -1,35 +1,30 @@
 /**
  * Pure presentation mapping for the Employee home (ticket #345; settled
- * decisions 9 and 16–18).
+ * T-20261214-006, revised home treatment).
  *
  * Everything here turns the real `EmployeeHomeData` read model into the copy and
- * targets the home renders: primary-nav targets, the next-work action, each
- * delivery row's state, progress, Attempts, Final Score context, muted due date
- * and Start / Resume / View report link. It never recomputes a score or state —
- * those come straight from `buildEmployeeHomeData` — and it imports no database,
- * JSX or CSS so the mapping stays unit-testable.
+ * targets the home renders: the page-head status strip, the next-work action,
+ * each delivered row's state, simplified metadata (Assessment · Due date for
+ * outstanding; Completed · Final Score · from Attempt N for completed), muted
+ * due date and Start / Resume / View report link. It never recomputes a score or
+ * state — those come straight from `buildEmployeeHomeData` — and it imports no
+ * database, JSX or CSS so the mapping stays unit-testable.
  */
 
-import { COURSE_LIBRARY_PATH } from "../../lib/course-catalogue";
 import { formatScore } from "../../lib/format";
-import {
-  ATTEMPT_AGGREGATION_LABELS,
-  type EmployeeAssessmentRow,
-  type EmployeeAssessmentState,
-  type EmployeeHomeData,
+import type {
+  EmployeeAssessmentRow,
+  EmployeeAssessmentState,
+  EmployeeHomeData,
 } from "../../lib/types";
 
 /** The Assessments list route (the settled nav and "All Assessments" target). */
 export const EMPLOYEE_ASSESSMENTS_HREF = "/employee/assessments";
 
-/** The settled employee primary navigation: Insights is removed in v1. */
-export const EMPLOYEE_HOME_NAV = [
-  { href: "/employee", label: "Dashboard" },
-  { href: EMPLOYEE_ASSESSMENTS_HREF, label: "Assessments" },
-  { href: COURSE_LIBRARY_PATH, label: "Course Library" },
-] as const;
-
 export type HomeNextWork = EmployeeHomeData["nextWork"];
+
+/** Which home state the delivered Assessments put the page in. */
+export type HomeStateKind = "outstanding" | "completed" | "empty";
 
 export interface HomeRowMeta {
   /** The main metadata parts, joined with " · " by the component. */
@@ -51,11 +46,17 @@ export type HomeRowAction = { label: "Start" | "Resume"; href: string } | null;
 
 export interface HomeStatus {
   /** Which page-head dot tone the live status uses. */
-  kind: "outstanding" | "completed" | "empty";
+  kind: HomeStateKind;
   text: string;
+  /**
+   * The bold trailing emphasis the proposal gives the status ("<name>
+   * **completed 14 Dec 2026**" / "<name> **scoring in progress**"), with the
+   * plain name before it. `null` for the plain outstanding/empty wordings.
+   */
+  emphasis: { lead: string; strong: string } | null;
 }
 
-/** One row's state word and marker tone (the settled four-state vocabulary). */
+/** One row's state word and marker tone (completed / scoring in progress). */
 export function statePresentation(state: EmployeeAssessmentState): HomeRowState {
   switch (state) {
     case "not_started":
@@ -63,7 +64,7 @@ export function statePresentation(state: EmployeeAssessmentState): HomeRowState 
     case "in_progress":
       return { label: "In progress", tone: "progress" };
     case "scoring":
-      return { label: "Scoring", tone: "scoring" };
+      return { label: "Scoring in progress", tone: "scoring" };
     case "completed":
       return { label: "Completed", tone: "done" };
   }
@@ -93,49 +94,31 @@ export function completedDate(row: EmployeeAssessmentRow): string | null {
 }
 
 /**
- * "Attempts 0 of 2 used" — finished Attempts count; an in-progress Attempt never
- * consumes one. The Unlimited policy prints its own words rather than a fake max.
+ * The Final Score's Attempt context from the read model: the source Attempt
+ * ("from Attempt 2") when the aggregation names one, otherwise the number of
+ * Attempts the score spans ("across 2 Attempts"). Never fabricated.
  */
-export function attemptsUsedText(row: EmployeeAssessmentRow): string {
-  if (row.unlimitedAttempts) return `Attempts ${row.attemptsUsed} used · Unlimited attempts`;
-  return `Attempts ${row.attemptsUsed} of ${row.maxAttempts} used`;
-}
-
-/** The Final Score context beside the figure: source Attempt and aggregation. */
-export function finalScoreContextText(row: EmployeeAssessmentRow): string {
-  const aggregation = ATTEMPT_AGGREGATION_LABELS[row.finalScoreContext.aggregation];
+export function finalScoreAttemptContext(row: EmployeeAssessmentRow): string | null {
   const source = row.finalScoreContext.sourceAttemptNumber;
-  if (source !== null) return `Final Score from Attempt ${source} · ${aggregation}`;
+  if (source !== null) return `from Attempt ${source}`;
   if (row.finalScoreContext.attemptsUsed > 0) {
-    return `Final Score across ${plural(row.finalScoreContext.attemptsUsed, "Attempt")} · ${aggregation}`;
+    return `across ${plural(row.finalScoreContext.attemptsUsed, "Attempt")}`;
   }
-  return aggregation;
-}
-
-/** The Question number the in-progress Attempt resumes at, when resolvable. */
-function resumeQuestionNumber(row: EmployeeAssessmentRow): number | null {
-  if (row.state !== "in_progress" || row.currentQuestionKey === null) return null;
-  const ordered = [...row.questions].sort((left, right) => left.sortOrder - right.sortOrder);
-  const index = ordered.findIndex((question) => question.key === row.currentQuestionKey);
-  return index >= 0 ? index + 1 : null;
+  return null;
 }
 
 /**
- * The row's metadata line, from the read model only: state, Questions done of N,
- * Attempts used of max, the Final Score with its Attempt context and the
- * display-only due date.
+ * The row's metadata line, from the read model only:
+ *
+ * - outstanding rows: `Assessment` plus the muted display-only due date;
+ * - scoring rows: `Assessment · Submitted <date> · Attempt N` (status tag says
+ *   "Scoring in progress");
+ * - completed rows: `Assessment · Completed <date> · Final Score 78.2 · from
+ *   Attempt 2` — each part only when the read model provides it.
  */
 export function homeRowMeta(row: EmployeeAssessmentRow): HomeRowMeta {
   const parts: string[] = ["Assessment"];
   if (row.state === "not_started" || row.state === "in_progress") {
-    parts.push(plural(row.questionsTotal, "Question"));
-    parts.push(`${row.questionsDone} of ${row.questionsTotal} done`);
-    const resumeAt = resumeQuestionNumber(row);
-    if (resumeAt !== null) parts.push(`Resume at Question ${resumeAt}`);
-    parts.push(attemptsUsedText(row));
-    if (row.state === "in_progress" && row.currentAttemptNumber !== null) {
-      parts.push(`Attempt ${row.currentAttemptNumber} in progress`);
-    }
     return {
       parts,
       dueDate:
@@ -147,38 +130,110 @@ export function homeRowMeta(row: EmployeeAssessmentRow): HomeRowMeta {
 
   const completed = completedDate(row);
   if (row.state === "scoring") {
-    parts.push(completed !== null ? `Submitted ${completed}` : "Scoring in progress");
-    if (completed !== null) parts.push("Scoring in progress");
-    parts.push(attemptsUsedText(row));
+    if (completed !== null) parts.push(`Submitted ${completed}`);
+    if (row.currentAttemptNumber !== null) parts.push(`Attempt ${row.currentAttemptNumber}`);
     return { parts, dueDate: null };
   }
 
   if (completed !== null) parts.push(`Completed ${completed}`);
   if (row.finalScore !== null) {
     parts.push(`Final Score ${formatScore(row.finalScore)}`);
-    parts.push(attemptsUsedText(row));
-    parts.push(finalScoreContextText(row));
-  } else {
-    parts.push("Scoring in progress");
-    parts.push(attemptsUsedText(row));
+    const context = finalScoreAttemptContext(row);
+    if (context !== null) parts.push(context);
   }
   return { parts, dueDate: null };
+}
+
+/** The most recently submitted completed/scoring row, if any. */
+export function latestCompletedRow(rows: EmployeeAssessmentRow[]): EmployeeAssessmentRow | null {
+  let latest: EmployeeAssessmentRow | null = null;
+  let latestMs = Number.NEGATIVE_INFINITY;
+  for (const row of rows) {
+    let rowMs = Number.NEGATIVE_INFINITY;
+    for (const attempt of row.attempts) {
+      if (attempt.status !== "submitted" || attempt.submittedAt === null) continue;
+      const ms = Date.parse(attempt.submittedAt);
+      if (!Number.isNaN(ms) && ms > rowMs) rowMs = ms;
+    }
+    if (latest === null || rowMs > latestMs) {
+      latest = row;
+      latestMs = rowMs;
+    }
+  }
+  return latest;
+}
+
+/** The home state derived from the delivered rows (outstanding wins). */
+export function homeStateKind(
+  home: Pick<EmployeeHomeData, "outstanding" | "completed">,
+): HomeStateKind {
+  if (home.outstanding.length > 0) return "outstanding";
+  if (home.completed.length > 0) return "completed";
+  return "empty";
+}
+
+/**
+ * The page-head status strip derived from the delivered rows: the outstanding
+ * count, the latest completion, or the empty wording (never a static deadline).
+ */
+export function homeStatus(
+  home: Pick<EmployeeHomeData, "outstanding" | "completed">,
+): HomeStatus {
+  const kind = homeStateKind(home);
+  if (kind === "outstanding") {
+    return {
+      kind,
+      text: `${plural(home.outstanding.length, "Assessment")} outstanding`,
+      emphasis: null,
+    };
+  }
+  if (kind === "completed") {
+    const row = latestCompletedRow(home.completed);
+    if (row !== null) {
+      if (row.state === "scoring") {
+        const strong = "scoring in progress";
+        return { kind, text: `${row.name} ${strong}`, emphasis: { lead: row.name, strong } };
+      }
+      const date = completedDate(row);
+      const strong = date === null ? "completed" : `completed ${date}`;
+      return { kind, text: `${row.name} ${strong}`, emphasis: { lead: row.name, strong } };
+    }
+  }
+  return { kind: "empty", text: "No Assessments outstanding", emphasis: null };
+}
+
+/**
+ * The "All Assessments →" target for the home state, as in the proposal:
+ * outstanding → the outstanding tab, completed → the completed tab, and the
+ * empty state → the outstanding tab.
+ */
+export function allAssessmentsHref(kind: HomeStateKind): string {
+  return `${EMPLOYEE_ASSESSMENTS_HREF}?tab=${kind === "completed" ? "completed" : "outstanding"}`;
 }
 
 /**
  * The next-work action for the page head: the read model's one action (a live
  * Session resume, an in-progress Attempt resume or the next not-started
- * Assessment). There is no Retake from the home; with nothing outstanding it
- * offers the Assessments list.
+ * Assessment). With nothing outstanding it offers the latest completed report,
+ * or the Assessments list when nothing has been delivered; there is no Retake
+ * from the home.
  */
-export function homeNextWorkAction(nextWork: HomeNextWork): { label: string; href: string } {
-  if (nextWork === null) {
-    return { label: "View Assessments", href: EMPLOYEE_ASSESSMENTS_HREF };
+export function homeNextWorkAction(
+  nextWork: HomeNextWork,
+  completed: EmployeeAssessmentRow[] = [],
+): { label: "Start assessment" | "Resume assessment" | "View report" | "View Assessments"; href: string } {
+  if (nextWork !== null) {
+    return {
+      label: nextWork.kind === "start_attempt" ? "Start assessment" : "Resume assessment",
+      href: nextWork.href,
+    };
   }
-  return {
-    label: nextWork.kind === "start_attempt" ? "Start assessment" : "Resume assessment",
-    href: nextWork.href,
-  };
+  const reportRow = latestCompletedRow(completed);
+  if (reportRow !== null) {
+    const href = completedReportHref(reportRow);
+    if (href !== null) return { label: "View report", href };
+  }
+  return { label: "View Assessments", href: allAssessmentsHref("empty") };
 }
 
 /**
@@ -207,33 +262,4 @@ export function outstandingRowAction(
 /** A completed row's View report target: the Final Score source, else the latest. */
 export function completedReportHref(row: EmployeeAssessmentRow): string | null {
   return row.finalReportHref ?? row.reportHref;
-}
-
-/** The live page-head status strip derived from the delivered rows. */
-export function homeStatus(
-  home: Pick<EmployeeHomeData, "outstanding" | "completed">,
-): HomeStatus {
-  if (home.outstanding.length > 0) {
-    const inProgress = home.outstanding.filter((row) => row.state === "in_progress").length;
-    const due = home.outstanding
-      .filter((row) => row.dueDate !== null && row.dueDateLabel !== null)
-      .sort((left, right) => (left.dueDate! < right.dueDate! ? -1 : left.dueDate! > right.dueDate! ? 1 : 0));
-    const nextDue = due[0]?.dueDateLabel ?? null;
-    const parts = [`${plural(home.outstanding.length, "Assessment")} outstanding`];
-    if (inProgress > 0) parts.push(`${inProgress} in progress`);
-    if (nextDue !== null) parts.push(nextDue);
-    return { kind: "outstanding", text: parts.join(" · ") };
-  }
-  if (home.completed.length > 0) {
-    const row = home.completed[0]!;
-    const date = completedDate(row);
-    if (row.finalScore !== null) {
-      return {
-        kind: "completed",
-        text: `${row.name} completed${date !== null ? ` ${date}` : ""} · Final Score ${formatScore(row.finalScore)}`,
-      };
-    }
-    return { kind: "completed", text: `${row.name} scoring in progress` };
-  }
-  return { kind: "empty", text: "No Assessments outstanding" };
 }

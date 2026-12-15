@@ -179,7 +179,12 @@ export function ChatSessionHeader({
           {showTime ? (
             <div className="meta-block">
               <div className="label">Time remaining</div>
-              <div className={urgent ? "value num timer-urgent" : "value num"}>{formatClock(remainingSeconds)}</div>
+              <div
+                className={urgent ? "value num timer-urgent" : "value num"}
+                data-attempt-clock={showTime ? "true" : undefined}
+              >
+                {formatClock(remainingSeconds)}
+              </div>
             </div>
           ) : null}
           {conversation && tokenUsage ? <SessionTokenRing usage={tokenUsage} /> : null}

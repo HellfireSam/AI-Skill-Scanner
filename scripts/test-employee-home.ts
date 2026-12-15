@@ -1,13 +1,12 @@
 /**
- * Employee home mapping (#345; settled T-20261214-006, decisions 9 and 16–18).
+ * Employee home mapping (#345; revised T-20261214-006 home + T-005 sizing).
  *
  * Pure checks over the presentation mapping the Employee home renders: the
- * settled employee primary navigation (Insights removed), the next-work action,
- * each delivered row's state / Questions done of N / Attempts used / Final
- * Score with its Attempt context / muted display-only due date, the Start,
- * Resume and View report hrefs (no Retake, no per-Question report link), the
- * page-head status strip and the empty state. The approved static figures carry
- * no client-facing provenance label. No database, browser or network.
+ * simplified outstanding/completed row metadata, the Start / Resume / View
+ * report hrefs (no Retake, no per-Question report link), the page-head status
+ * strip, the All Assessments tab targets and the next-work action. The approved
+ * static figures carry no client-facing provenance label and the retired
+ * "next steps" column is gone. No database, browser or network.
  *
  * Run with: npm run test:employee-home
  */
@@ -21,11 +20,14 @@ import type {
 } from "../src/lib/types";
 import {
   EMPLOYEE_ASSESSMENTS_HREF,
-  EMPLOYEE_HOME_NAV,
-  attemptsUsedText,
+  allAssessmentsHref,
+  completedDate,
   completedReportHref,
+  finalScoreAttemptContext,
+  formatHomeDate,
   homeNextWorkAction,
   homeRowMeta,
+  homeStateKind,
   homeStatus,
   outstandingRowAction,
   statePresentation,
@@ -35,7 +37,6 @@ import {
   BREAKDOWN,
   FLUENCY,
   LEARNING,
-  PROPOSAL,
   TAKEAWAYS,
 } from "../src/components/employee-home/static-figures";
 import { assert, equal, suite } from "../tests/harness/index";
@@ -130,35 +131,25 @@ function home(overrides: Partial<EmployeeHomeData> = {}): EmployeeHomeData {
   };
 }
 
-function testNavigation(): void {
-  console.log("primary navigation mirrors the settled employee nav");
-  equal(
-    EMPLOYEE_HOME_NAV.map((link) => ({ href: link.href, label: link.label })),
-    [
-      { href: "/employee", label: "Dashboard" },
-      { href: "/employee/assessments", label: "Assessments" },
-      { href: "/employee/course-library", label: "Course Library" },
-    ],
-    "Dashboard, Assessments and Course Library are the live destinations",
-  );
+function testRoutesAndNavigation(): void {
+  console.log("the home uses the shared nav routes and the list tab targets");
   equal(EMPLOYEE_ASSESSMENTS_HREF, "/employee/assessments", "Assessments targets the list route");
-  assert(
-    !(EMPLOYEE_HOME_NAV.map((link) => link.label) as readonly string[]).includes("Insights"),
-    "Insights is removed from the employee nav in v1",
-  );
-  equal(EMPLOYEE_HOME_NAV[2]!.href, COURSE_LIBRARY_PATH, "Course Library targets the library page");
+  equal(COURSE_LIBRARY_PATH, "/employee/course-library", "Course Library targets the library page");
+  equal(allAssessmentsHref("outstanding"), "/employee/assessments?tab=outstanding", "outstanding tab");
+  equal(allAssessmentsHref("completed"), "/employee/assessments?tab=completed", "completed tab");
+  equal(allAssessmentsHref("empty"), "/employee/assessments?tab=outstanding", "empty links to outstanding");
 }
 
 function testRowStates(): void {
-  console.log("row states use the settled vocabulary and marker tones");
+  console.log("row states use the revised vocabulary and marker tones");
   equal(statePresentation("not_started"), { label: "Not started", tone: "start" }, "not started");
   equal(statePresentation("in_progress"), { label: "In progress", tone: "progress" }, "in progress");
-  equal(statePresentation("scoring"), { label: "Scoring", tone: "scoring" }, "scoring");
+  equal(statePresentation("scoring"), { label: "Scoring in progress", tone: "scoring" }, "scoring");
   equal(statePresentation("completed"), { label: "Completed", tone: "done" }, "completed");
 }
 
 function testRowMetadata(): void {
-  console.log("outstanding rows show real progress, Attempts and the muted due date");
+  console.log("outstanding rows show Assessment + the muted display-only due date only");
   const inProgress = row({
     state: "in_progress",
     questionsTotal: 2,
@@ -172,16 +163,7 @@ function testRowMetadata(): void {
     dueDateLabel: "Due 21 Dec 2026",
   });
   const inProgressMeta = homeRowMeta(inProgress);
-  for (const part of [
-    "Assessment",
-    "2 Questions",
-    "1 of 2 done",
-    "Resume at Question 2",
-    "Attempts 0 of 3 used",
-    "Attempt 1 in progress",
-  ]) {
-    assert(inProgressMeta.parts.includes(part), `the in-progress row carries "${part}"`);
-  }
+  equal(inProgressMeta.parts, ["Assessment"], "no question/Attempt counts remain on the home row");
   equal(
     inProgressMeta.dueDate,
     { label: "Due 21 Dec 2026", overdue: false },
@@ -202,14 +184,7 @@ function testRowMetadata(): void {
     dueDateLabel: "Due 3 days ago",
   });
   const overdueMeta = homeRowMeta(overdue);
-  for (const part of [
-    "Assessment",
-    "1 Question",
-    "0 of 1 done",
-    "Attempts 0 of 1 used",
-  ]) {
-    assert(overdueMeta.parts.includes(part), `the not-started row carries "${part}"`);
-  }
+  equal(overdueMeta.parts, ["Assessment"], "a not-started row carries Assessment only");
   equal(
     overdueMeta.dueDate,
     { label: "Due 3 days ago", overdue: true },
@@ -240,21 +215,20 @@ function testRowMetadata(): void {
     resuming: false,
   });
   const completedMeta = homeRowMeta(completed);
-  for (const part of [
-    "Assessment",
-    "Completed 14 Dec 2026",
-    "Final Score 78.2",
-    "Attempts 2 of 3 used",
-    "Final Score from Attempt 2 · Highest score",
-  ]) {
-    assert(completedMeta.parts.includes(part), `the completed row carries "${part}"`);
-  }
+  equal(
+    completedMeta.parts,
+    ["Assessment", "Completed 14 Dec 2026", "Final Score 78.2", "from Attempt 2"],
+    "the completed row carries date, Final Score and source Attempt — no counts",
+  );
   equal(completedMeta.dueDate, null, "completed rows carry no due date");
+  equal(completedDate(completed), "14 Dec 2026", "the latest submission date is printed");
+  equal(finalScoreAttemptContext(completed), "from Attempt 2", "the source Attempt is named");
 
   const scoring = row({
     state: "scoring",
     questionsDone: 1,
     attemptsUsed: 1,
+    currentAttemptNumber: 1,
     attempts: [submittedAttempt(1, "2026-12-14T10:00:00.000Z")],
     finalScore: null,
     finalScoreContext: {
@@ -266,17 +240,29 @@ function testRowMetadata(): void {
     },
     reportHref: "/employee/assessments/176/result?attempt=1",
   });
-  const scoringMeta = homeRowMeta(scoring);
-  assert(scoringMeta.parts.includes("Submitted 14 Dec 2026"), "the scoring row names its submission date");
-  assert(scoringMeta.parts.includes("Scoring in progress"), "the scoring row reads Scoring in progress");
-  assert(scoringMeta.parts.includes("Attempts 1 of 3 used"), "the scoring row carries Attempts used");
-
-  console.log("unlimited Attempts keep their explicit wording");
   equal(
-    attemptsUsedText(row({ unlimitedAttempts: true, attemptsUsed: 3 })),
-    "Attempts 3 used · Unlimited attempts",
-    "an unlimited policy prints no fake maximum",
+    homeRowMeta(scoring).parts,
+    ["Assessment", "Submitted 14 Dec 2026", "Attempt 1"],
+    "a scoring row names submission date and Attempt number",
   );
+
+  console.log("average aggregation names the Attempts the score spans");
+  equal(
+    finalScoreAttemptContext(
+      row({
+        finalScoreContext: {
+          aggregation: "average",
+          attemptsUsed: 2,
+          scoredAttempts: 2,
+          sourceAttemptId: null,
+          sourceAttemptNumber: null,
+        },
+      }),
+    ),
+    "across 2 Attempts",
+    "an average Final Score names how many Attempts it spans",
+  );
+  equal(formatHomeDate(null), null, "no date prints nothing");
 }
 
 function testActions(): void {
@@ -377,9 +363,10 @@ function testStatusAndNextWork(): void {
   });
   equal(
     homeStatus(twoOutstanding),
-    { kind: "outstanding", text: "2 Assessments outstanding · 1 in progress · Due 3 days ago" },
-    "outstanding rows summarise the count, in-progress count and earliest due date",
+    { kind: "outstanding", text: "2 Assessments outstanding", emphasis: null },
+    "outstanding rows summarise only the count",
   );
+  equal(homeStateKind(twoOutstanding), "outstanding", "outstanding wins the page state");
   const completedOnly = home({
     completed: [
       row({
@@ -394,16 +381,29 @@ function testStatusAndNextWork(): void {
   });
   equal(
     homeStatus(completedOnly),
-    { kind: "completed", text: "Prompt foundations completed 14 Dec 2026 · Final Score 78.2" },
-    "a finished Assessment summarises its completion and Final Score",
+    {
+      kind: "completed",
+      text: "Prompt foundations completed 14 Dec 2026",
+      emphasis: { lead: "Prompt foundations", strong: "completed 14 Dec 2026" },
+    },
+    "a finished Assessment summarises its name, with the completion date emphasised",
+  );
+  equal(
+    homeStatus(home({ completed: [row({ state: "scoring", name: "Prompt foundations" })] })),
+    {
+      kind: "completed",
+      text: "Prompt foundations scoring in progress",
+      emphasis: { lead: "Prompt foundations", strong: "scoring in progress" },
+    },
+    "a scoring Assessment names its state",
   );
   equal(
     homeStatus(home()),
-    { kind: "empty", text: "No Assessments outstanding" },
+    { kind: "empty", text: "No Assessments outstanding", emphasis: null },
     "nothing delivered reads No Assessments outstanding",
   );
 
-  console.log("the head next-work action follows the settled rule");
+  console.log("the head next-work action follows the revised rule");
   equal(
     homeNextWorkAction({
       kind: "resume_session",
@@ -442,30 +442,34 @@ function testStatusAndNextWork(): void {
   );
   equal(
     homeNextWorkAction(null),
-    { label: "View Assessments", href: EMPLOYEE_ASSESSMENTS_HREF },
-    "with nothing outstanding the action opens the Assessments list",
+    { label: "View Assessments", href: "/employee/assessments?tab=outstanding" },
+    "with nothing delivered the action opens the Outstanding Assessments tab",
+  );
+  equal(
+    homeNextWorkAction(
+      null,
+      [row({ state: "completed", finalReportHref: "/employee/assessments/176/result?attempt=2" })],
+    ),
+    { label: "View report", href: "/employee/assessments/176/result?attempt=2" },
+    "with everything finished the action opens the latest report — never a Retake",
   );
 }
 
 function testStaticFigures(): void {
-  console.log("the approved static figures carry no client-facing provenance label");
-  assert(!("demoLabel" in PROPOSAL), "the client-facing provenance label is removed");
-  assert(!("nextDeadline" in PROPOSAL), "the static next-deadline strip is replaced by the live status");
-  equal(
-    Object.keys(PROPOSAL).sort(),
-    ["cycleLine", "cycleShort"],
-    "PROPOSAL keeps only the cycle labels",
-  );
-  const rendered = JSON.stringify({ FLUENCY, LEARNING, BREAKDOWN, TAKEAWAYS, PROPOSAL });
+  console.log("the approved static figures carry no provenance label and no retired sections");
+  const rendered = JSON.stringify({ FLUENCY, LEARNING, BREAKDOWN, TAKEAWAYS });
   assert(!/\bdemo\b/i.test(rendered), "no approved static figure or copy says demo");
   equal(FLUENCY.score, 78, "the approved AI-fluency score stays 78");
   equal(FLUENCY.level, "Practitioner", "the approved role level stays Practitioner");
   equal(LEARNING.stats.length, 3, "the three learning-progress counters stay");
-  equal(BREAKDOWN.weightedScore, 78, "the approved weighted score stays 78");
-  equal(TAKEAWAYS.nextSteps.items.length, 3, "the three next steps stay");
+  equal(BREAKDOWN.peers.yourScore, 78, "the approved score-breakdown peers stay 78 / 74");
+  equal(BREAKDOWN.types.length, 3, "the three assessment types stay");
+  equal(Object.keys(TAKEAWAYS).sort(), ["improvements", "strengths"], "only the two takeaway columns remain");
+  assert(!("nextSteps" in TAKEAWAYS), "the retired Your next steps column is gone");
+  equal(TAKEAWAYS.improvements.items.length, 2, "two improvement points");
 }
 
-testNavigation();
+testRoutesAndNavigation();
 testRowStates();
 testRowMetadata();
 testActions();

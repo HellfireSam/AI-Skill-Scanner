@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 /**
  * Browser coverage for the employee **Attempt journey** (#343, T-20261214-006;
- * settled decisions 1–6, 8–10 and 23–24).
+ * settled decisions 1–6, 8–10 and 23–24; newest UI port).
  *
  * The seeded pilot stack is shared by every spec, so this journey builds its own
  * Assessment and its own employee and never depends on a seeded Assessment's
@@ -13,23 +13,30 @@ import type { Page } from "@playwright/test";
  *     Assessment with a display-only past due date and a 2-Attempt policy
  *   → employee signs in to the employee home and enters the outstanding
  *     Assessment from the Outstanding work card
- *   → the Attempt overview shows the past due date, policy and Start; Start
- *     creates exactly one in-progress Attempt and opens Question 1 of 1
- *   → the Attempt shell shows the Assessment, Question/Attempt position, one
- *     countdown and Exit; leaving and resuming keeps the countdown running
- *   → Single-turn Expected output is visible in the rail throughout
+ *   → there is no overview page: the entry route starts Attempt 1 and opens
+ *     Question 1 of 1 directly
+ *   → the session header owns the one Time remaining countdown; the Attempt band
+ *     below shows Assessment, Question/Attempt position and Exit assessment (no
+ *     clock, no previous Question, no Exit link)
+ *   → Exit assessment opens a truthful confirmation dialog (Keep working primary
+ *     / Exit assessment secondary; the Attempt stays resumable and the timer
+ *     keeps running); leaving and resuming continues the same countdown
+ *   → Single-turn Expected output is visible in the rail throughout; the
+ *     Materials viewer starts closed
  *   → Submit before every Question is finished is refused (ATTEMPT_INCOMPLETE)
- *   → answer the Question, land on the last-Question completion, Submit
- *     assessment and open the per-Attempt Assessment report (no per-Question
- *     report link, no Retake on the report)
- *   → return home, open the Assessments list, Retake to Attempt 2, complete it
- *   → Attempts exhausted: no Retake and the start API refuses with
+ *   → answer the Question: the last-Question confirmation ("All Questions
+ *     finished", facts, Submit assessment / Keep working) lands on the
+ *     per-Attempt Assessment report (no per-Question report link, no Retake)
+ *   → return home, open the Assessments list, New attempt starts Attempt 2 and
+ *     completes it
+ *   → Attempts exhausted: no New attempt and the start API refuses with
  *     ATTEMPT_LIMIT_REACHED.
  *
  * The real 30-minute deadline is not waited out in the browser; the shared
  * foundation suite (`npm run test:assessment-attempts`) proves the server-side
- * lazy auto-submit and unfinished-Question zero rule, and this journey proves the
- * one clock runs across Exit/Resume and that the incomplete Submit is surfaced.
+ * lazy auto-submit and unfinished-Question zero rule, and the deadline spec
+ * proves the route/report handoff. This journey proves the one clock runs across
+ * Exit/Resume and that the incomplete Submit is surfaced.
  */
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
@@ -62,7 +69,13 @@ function clockSeconds(label: string | null): number {
   return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
 }
 
-test("employee Attempt journey: start, clock, submit, report, retake and attempts exhausted", async ({
+function assessmentRow(page: Page, name: string) {
+  return page
+    .locator("[data-assessment-row]")
+    .filter({ has: page.getByRole("link", { name, exact: true }) });
+}
+
+test("employee Attempt journey: start, clock, exit, overlays, submit, report, new attempt and exhausted", async ({
   browser,
 }) => {
   test.setTimeout(360_000);
@@ -144,7 +157,7 @@ test("employee Attempt journey: start, clock, submit, report, retake and attempt
       await expect(admin.getByText(/Published as version/)).toBeVisible();
     });
 
-    await test.step("the employee enters the outstanding Assessment from the home card", async () => {
+    await test.step("the employee enters from the home card — no overview, straight into Question 1 of Attempt 1", async () => {
       await employee.goto("/employee");
       await expect(employee.getByRole("heading", { name: "Outstanding work" })).toBeVisible();
       // The outstanding row carries the muted, display-only overdue date.
@@ -153,55 +166,96 @@ test("employee Attempt journey: start, clock, submit, report, retake and attempt
       await expect(homeRow.getByText(/^Due \d+ days? ago$/)).toBeVisible();
       await homeRow.getByRole("link", { name: `Start ${assessmentName}` }).click();
       await expect(employee).toHaveURL(
-        new RegExp(`/employee/assessments/${assessmentId}$`),
+        new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
       );
-
-      // The overview shows the policy, due date and Start action.
-      await expect(employee.getByRole("heading", { name: assessmentName, level: 1 })).toBeVisible();
-      await expect(employee.getByText("2 attempts · Highest score")).toBeVisible();
-      await expect(employee.getByText(/^Due \d+ days? ago$/)).toBeVisible();
-      await expect(employee.getByRole("button", { name: "Start assessment" })).toBeVisible();
-      const pageText = await employee.locator("body").innerText();
-      expect(pageText).not.toMatch(/\bdemo\b/i);
+      // No Attempt overview UI exists on the entry route.
+      await expect(employee.getByText("Attempt overview")).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: "Start assessment" })).toHaveCount(0);
+      // The session header carries the current Question, its type, the one
+      // Time remaining clock, the stated submit reason/button and Employee home.
+      await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible();
+      await expect(employee.getByText("Multiple choice · single-select", { exact: true })).toBeVisible();
+      await expect(employee.getByRole("link", { name: "Employee home", exact: true })).toHaveAttribute(
+        "href",
+        "/employee",
+      );
+      await expect(employee.getByText("Time remaining", { exact: true })).toHaveCount(1);
+      await expect(employee.locator("[data-attempt-clock]")).toHaveText(/^\d+:\d{2}$/);
+      await expect(employee.getByText("Select an option to submit", { exact: true })).toBeVisible();
+      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toBeDisabled();
     });
 
-    await test.step("Start opens Question 1 in the Attempt shell with one countdown and Exit", async () => {
-      await employee.getByRole("button", { name: "Start assessment" }).click();
-      await expect(employee).toHaveURL(
-        new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=${assessmentId}&attempt=1$`),
-      );
+    await test.step("the Attempt band names Assessment, Question, Attempt and Exit assessment — no clock, no previous Question", async () => {
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toBeVisible();
       await expect(shell).toContainText(assessmentName);
       await expect(shell).toContainText("Question 1 of 1");
       await expect(shell).toContainText("Attempt 1 of 2");
-      await expect(shell.getByText("Time remaining", { exact: true })).toBeVisible();
-      await expect(shell.locator("[data-attempt-clock]")).toHaveText(/^\d+:\d{2}$/);
-      await expect(shell.getByRole("link", { name: "Exit", exact: true })).toBeVisible();
-      // The Session header's own time block is hidden: the Attempt owns the one clock.
-      await expect(employee.getByText("Time remaining", { exact: true })).toHaveCount(1);
-      // No pause or abandon control exists.
+      await expect(shell.getByRole("button", { name: "Exit assessment", exact: true })).toBeVisible();
+      // The band carries no clock and no plain Exit link.
+      await expect(shell.getByText("Time remaining", { exact: true })).toHaveCount(0);
+      await expect(shell.locator("[data-attempt-clock]")).toHaveCount(0);
+      await expect(shell.getByRole("link", { name: "Exit", exact: true })).toHaveCount(0);
+      // No Previous-question navigation and no pause/abandon control.
+      await expect(employee.getByRole("link", { name: /previous question/i })).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: /previous question/i })).toHaveCount(0);
       await expect(employee.getByRole("button", { name: /pause|abandon/i })).toHaveCount(0);
-      // Single-turn Expected output shows in the rail throughout (supersedes #226).
+      // Materials viewer closed by default; Expected output stays in the rail.
+      await expect(employee.locator('.chat-shell [role="tablist"][aria-label="Open materials"] [role="tab"]')).toHaveCount(0);
+      await expect(employee.locator(".chat-shell")).toHaveClass(/is-two-col/);
       await expect(employee.getByText("Expected output", { exact: true })).toBeVisible();
       await expect(employee.getByText(/Desired answer/)).toHaveCount(0);
+      const pageText = await employee.locator("body").innerText();
+      expect(pageText).not.toMatch(/\bdemo\b/i);
+      expect(pageText).not.toContain("Assessment result");
     });
 
-    await test.step("Exit leaves the clock running and Resume reopens the current Question", async () => {
+    await test.step("Exit assessment opens a truthful dialog; leaving keeps the clock running and resuming reopens the Question", async () => {
+      const shell = employee.locator("[data-attempt-shell]");
       const before = clockSeconds(await employee.locator("[data-attempt-clock]").textContent());
       expect(Number.isFinite(before)).toBe(true);
-      await employee.locator("[data-attempt-shell]").getByRole("link", { name: "Exit", exact: true }).click();
+
+      await shell.getByRole("button", { name: "Exit assessment", exact: true }).click();
+      const dialog = employee.getByRole("dialog", { name: "Exit this assessment?" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText(/stays in progress/i);
+      await expect(dialog).toContainText(/time limit keeps running/i);
+      await expect(dialog).toContainText("Attempt 1 of 2");
+      await expect(dialog).toContainText("Question 1 of 1");
+      // Truthful: leaving never submits; Keep working is primary, Exit secondary.
+      await expect(dialog.getByRole("button", { name: /submit/i })).toHaveCount(0);
+      await expect(dialog.getByRole("link", { name: /submit/i })).toHaveCount(0);
+      await expect(dialog.getByText(/Submit and exit/i)).toHaveCount(0);
+      const keepWorking = dialog.getByRole("button", { name: "Keep working", exact: true });
+      await expect(keepWorking).toBeVisible();
+      await expect(keepWorking).toHaveClass(/btn-primary/);
+      const exitLink = dialog.getByRole("link", { name: "Exit assessment", exact: true });
+      await expect(exitLink).toBeVisible();
+      await expect(exitLink).toHaveClass(/btn-secondary/);
+
+      // Keep working closes the dialog and stays on the Question.
+      await keepWorking.click();
+      await expect(employee.getByRole("dialog", { name: "Exit this assessment?" })).toHaveCount(0);
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=${assessmentId}&attempt=1$`),
+      );
+      await expect(employee.locator("[data-attempt-clock]")).toBeVisible();
+
+      // Exit leaves to Employee home without submitting; the clock keeps running.
+      await shell.getByRole("button", { name: "Exit assessment", exact: true }).click();
+      await employee
+        .getByRole("dialog", { name: "Exit this assessment?" })
+        .getByRole("link", { name: "Exit assessment", exact: true })
+        .click();
       await expect(employee).toHaveURL(/\/employee$/);
-      // The outstanding row is now in progress and offers Resume.
       const homeRow = employee.locator(`[data-home-row]`).filter({ hasText: assessmentName }).first();
       await expect(homeRow).toContainText(/In progress/i);
       await employee.waitForTimeout(2_200);
       await homeRow.getByRole("link", { name: `Resume ${assessmentName}` }).click();
-      await expect(employee).toHaveURL(new RegExp(`/employee/assessments/${assessmentId}$`));
-      await expect(employee.getByRole("button", { name: "Resume assessment" })).toBeVisible();
-      await employee.getByRole("button", { name: "Resume assessment" }).click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
       );
       const after = clockSeconds(await employee.locator("[data-attempt-clock]").textContent());
       expect(Number.isFinite(after)).toBe(true);
@@ -228,7 +282,7 @@ test("employee Attempt journey: start, clock, submit, report, retake and attempt
       await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toBeVisible();
     });
 
-    await test.step("answer the Question, Submit assessment and open the per-Attempt report", async () => {
+    await test.step("answer the Question, confirm the last-Question Submit overlay and open the report", async () => {
       const startRequest = employee.waitForRequest(
         (request) => request.url().endsWith("/api/sessions") && request.method() === "POST",
       );
@@ -244,22 +298,36 @@ test("employee Attempt journey: start, clock, submit, report, retake and attempt
       expect(startBody.assessmentId).toBe(assessmentId);
       expect(startBody.attempt).toBe(1);
 
-      // The last Question offers Submit assessment and never a per-Question report link.
-      await expect(employee.getByText("Last Question complete")).toBeVisible({ timeout: 120_000 });
-      await expect(employee.getByRole("button", { name: "Submit assessment" })).toBeVisible();
+      // The last Question shows the Submit confirmation overlay, never a
+      // per-Question report link.
+      const dialog = employee.getByRole("dialog", { name: `Submit ${assessmentName}?` });
+      await expect(dialog).toBeVisible({ timeout: 120_000 });
+      await expect(dialog.getByText("All Questions finished", { exact: true })).toBeVisible();
+      await expect(dialog).toContainText("1 of 1 finished");
+      await expect(dialog).toContainText("Attempt 1 of 2");
+      await expect(dialog).toContainText("Attempt rule");
+      await expect(dialog).toContainText("Highest score");
+      const keepWorking = dialog.getByRole("button", { name: "Keep working", exact: true });
+      await expect(keepWorking).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Submit assessment", exact: true })).toBeVisible();
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
 
-      await employee.getByRole("button", { name: "Submit assessment" }).click();
+      // Keep working dismisses the overlay; the explicit Submit stays available.
+      await keepWorking.click();
+      await expect(employee.getByRole("dialog", { name: `Submit ${assessmentName}?` })).toHaveCount(0);
+      const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(submit).toBeVisible();
+      await submit.click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
       );
       await expect(employee.getByRole("heading", { name: "Assessment report" })).toBeVisible();
-      // The report never offers Retake; Retake lives on the Assessments list.
-      await expect(employee.getByRole("link", { name: /Retake/i })).toHaveCount(0);
-      await expect(employee.getByRole("button", { name: /Retake/i })).toHaveCount(0);
+      // The report never offers Retake/New attempt; they live on the list.
+      await expect(employee.getByRole("link", { name: /Retake|New attempt/i })).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: /Retake|New attempt/i })).toHaveCount(0);
     });
 
-    await test.step("home shows the completed row and the Assessments list offers Retake", async () => {
+    await test.step("home shows the completed row and the Assessments list offers New attempt", async () => {
       await employee.getByRole("link", { name: "Back to home" }).click();
       await expect(employee).toHaveURL(/\/employee$/);
       await expect(
@@ -271,14 +339,16 @@ test("employee Attempt journey: start, clock, submit, report, retake and attempt
         .getByRole("link", { name: "Assessments" })
         .click();
       await expect(employee).toHaveURL(/\/employee\/assessments$/);
-      const row = employee.getByRole("article", { name: assessmentName });
+      await employee.getByRole("tab", { name: "Completed", exact: true }).click();
+      const row = assessmentRow(employee, assessmentName);
       await expect(row).toBeVisible();
-      await expect(row.getByText(/^Due \d+ days? ago$/)).toBeVisible();
+      await expect(row).toHaveAttribute("data-state", "completed");
+      await expect(row.locator("[data-due-date]")).toHaveText(/^Due \d+ days? ago$/);
       await expect(row.getByRole("link", { name: `View report for ${assessmentName}` })).toBeVisible();
-      await row.getByRole("link", { name: `Retake ${assessmentName}` }).click();
+      await row.getByRole("link", { name: `New attempt ${assessmentName}` }).click();
     });
 
-    await test.step("Retake starts Attempt 2 and the journey submits its own report", async () => {
+    await test.step("New attempt starts Attempt 2 directly and the journey submits its own report", async () => {
       await expect(employee).toHaveURL(
         new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=${assessmentId}&attempt=2$`),
         { timeout: 30_000 },
@@ -286,28 +356,28 @@ test("employee Attempt journey: start, clock, submit, report, retake and attempt
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toContainText("Attempt 2 of 2");
       await expect(shell).toContainText("Question 1 of 1");
+      // Retake / New attempt is never offered inside the journey.
+      await expect(employee.getByRole("link", { name: /Retake|New attempt/i })).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: /Retake|New attempt/i })).toHaveCount(0);
       await employee.getByRole("button", { name: /^B\b/ }).click();
       await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-      await expect(employee.getByText("Last Question complete")).toBeVisible({ timeout: 120_000 });
-      await employee.getByRole("button", { name: "Submit assessment" }).click();
+      const dialog = employee.getByRole("dialog", { name: `Submit ${assessmentName}?` });
+      await expect(dialog).toBeVisible({ timeout: 120_000 });
+      await dialog.getByRole("button", { name: "Submit assessment", exact: true }).click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=2$`),
       );
       await expect(employee.getByRole("heading", { name: "Assessment report" })).toBeVisible();
     });
 
-    await test.step("attempts exhausted: no Retake and the start API refuses", async () => {
+    await test.step("attempts exhausted: no New attempt and the start API refuses", async () => {
       await employee.getByRole("link", { name: "Return to Assessments" }).click();
-      await expect(employee).toHaveURL(/\/employee\/assessments$/);
-      const row = employee.getByRole("article", { name: assessmentName });
+      await expect(employee).toHaveURL(/\/employee\/assessments\?tab=completed$/);
+      const row = assessmentRow(employee, assessmentName);
       await expect(row).toBeVisible();
-      await expect(row.getByRole("link", { name: `Retake ${assessmentName}` })).toHaveCount(0);
+      await expect(row.getByRole("link", { name: `New attempt ${assessmentName}` })).toHaveCount(0);
       await expect(row.getByRole("link", { name: `View report for ${assessmentName}` })).toBeVisible();
-      // Expanding the completed row shows both Attempts and the exhausted remaining state.
-      await row.getByRole("button", { name: /View 2 Attempts/i }).click();
-      await expect(row.getByText(/No Attempts remain/i)).toBeVisible();
-      await expect(row.getByText("Attempt 1", { exact: true })).toBeVisible();
-      await expect(row.getByText("Attempt 2", { exact: true })).toBeVisible();
+      await expect(row.locator("[data-attempts-used]")).toContainText("2 of 2 used");
 
       const refusal = await employee.evaluate(
         async ({ url }) => {

@@ -3,26 +3,19 @@ import { Icon } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /**
- * Card 5 — "Key takeaways and next steps" (full width along the bottom of the
- * grid): what the employee does well, what to improve and the dated next steps.
- * The coaching copy and its dimension scores are the approved static figures.
+ * Row 3 — "Key takeaways" (full width along the bottom of the grid): what the
+ * employee does well and what to improve. The coaching copy is the approved
+ * static figures; the revised T-006 home removes the third next-steps column.
  */
 export function TakeawaysCard() {
   return (
-    <section className={`${styles.card} ${styles.take}`} aria-labelledby="employee-takeaways-title">
-      <div className={styles.takeHead}>
-        <Icon name="bulb" className={styles.takeHeadIcon} />
-        <h2 className={styles.cardTitle} id="employee-takeaways-title">
-          Key takeaways and next steps
-        </h2>
-      </div>
-
+    <section className={`${styles.card} ${styles.take}`} aria-label="Key takeaways">
       <div className={styles.takeBody}>
         <div className={styles.takeCol}>
-          <h3 className={`${styles.takeColHeading} ${styles.takeGood}`}>
+          <h2 className={`${styles.takeColHeading} ${styles.takeGood}`}>
             <Icon name="checkCircle" />
             {TAKEAWAYS.strengths.heading}
-          </h3>
+          </h2>
           <ul className={styles.takeList}>
             {TAKEAWAYS.strengths.items.map((item) => (
               <li key={item.lead} className={styles.takeItem}>
@@ -33,10 +26,10 @@ export function TakeawaysCard() {
         </div>
 
         <div className={styles.takeCol}>
-          <h3 className={`${styles.takeColHeading} ${styles.takeWarn}`}>
+          <h2 className={`${styles.takeColHeading} ${styles.takeWarn}`}>
             <Icon name="alert" />
             {TAKEAWAYS.improvements.heading}
-          </h3>
+          </h2>
           <ul className={styles.takeList}>
             {TAKEAWAYS.improvements.items.map((item) => (
               <li key={item.lead} className={styles.takeItem}>
@@ -44,23 +37,6 @@ export function TakeawaysCard() {
               </li>
             ))}
           </ul>
-        </div>
-
-        <div className={styles.takeCol}>
-          <h3 className={`${styles.takeColHeading} ${styles.takeNext}`}>
-            <Icon name="next" />
-            {TAKEAWAYS.nextSteps.heading}
-          </h3>
-          <div className={styles.next}>
-            {TAKEAWAYS.nextSteps.items.map((item) => (
-              <div key={item.action} className={styles.nextRow}>
-                <span className={`${styles.nextDate} ${styles.num}`}>{item.date}</span>
-                <span className={styles.nextText}>
-                  <b>{item.action}</b> · {item.meta}
-                </span>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
     </section>

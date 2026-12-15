@@ -2,9 +2,10 @@ import Link from "next/link";
 import type { EmployeeAssessmentRow } from "@/lib/types";
 import { Icon } from "./icons";
 import {
+  allAssessmentsHref,
   completedReportHref,
-  EMPLOYEE_ASSESSMENTS_HREF,
   homeRowMeta,
+  homeStatus,
   outstandingRowAction,
   statePresentation,
   type HomeNextWork,
@@ -13,14 +14,14 @@ import styles from "./Dashboard.module.css";
 
 /**
  * Card 4 — "Outstanding work": the live section of the Employee home (#345;
- * settled decisions 9 and 16).
+ * settled decisions 9 and 16; revised T-006 row treatment).
  *
  * Rows are the delivered Assessments from `buildEmployeeHomeData`: outstanding
- * rows (not started / in progress) with real progress, Attempts used, the muted
- * display-only due date and Start / Resume; completed and scoring rows with the
- * Final Score and its Attempt context and View report. Retake lives only on the
- * Assessments list, so it never appears here; there are no per-Question report
- * links. With nothing delivered the card shows the empty state.
+ * rows (not started / in progress) with the muted display-only due date and
+ * Start / Resume, then completed and scoring rows with the Final Score, its
+ * Attempt context and View report. Retake lives only on the Assessments list, so
+ * it never appears here; there are no per-Question report links. With nothing
+ * delivered the card shows the empty state.
  */
 export function OutstandingWorkCard({
   outstanding,
@@ -32,21 +33,21 @@ export function OutstandingWorkCard({
   nextWork: HomeNextWork;
 }) {
   const empty = outstanding.length === 0 && completed.length === 0;
+  const allHref = allAssessmentsHref(homeStatus({ outstanding, completed }).kind);
   return (
     <section className={styles.card} aria-labelledby="employee-outstanding-title">
       <div className={styles.cardHead}>
         <h2 className={styles.cardTitle} id="employee-outstanding-title">
           Outstanding work
         </h2>
-        <span className={`${styles.stateTag} ${styles.stateTagLive}`}>Live</span>
         <span className={styles.hRight}>
-          <Link href={EMPLOYEE_ASSESSMENTS_HREF} className={styles.allLink}>
+          <Link href={allHref} className={styles.allLink}>
             All Assessments →
           </Link>
         </span>
       </div>
 
-      <div className={styles.due}>
+      <div className={styles.due} data-home-due>
         {empty ? (
           <div className={styles.dueEmpty}>
             <span className={`${styles.dueStatus} ${styles.dueStatusDone}`}>All clear</span>
@@ -55,7 +56,7 @@ export function OutstandingWorkCard({
               Nothing is waiting for you. Anything delivered to your Function or to you by name
               appears here — open Assessments for your results and Attempts.
             </span>
-            <Link href={EMPLOYEE_ASSESSMENTS_HREF}>View Assessments →</Link>
+            <Link href={allHref}>View Assessments →</Link>
           </div>
         ) : (
           <>
@@ -90,7 +91,6 @@ function HomeRow({
   const meta = homeRowMeta(row);
   const action = outstandingRowAction(row, nextWork);
   const reportHref = completedReportHref(row);
-  const tileDone = row.state === "completed" || row.state === "scoring";
 
   return (
     <div
@@ -98,13 +98,6 @@ function HomeRow({
       data-home-row={row.assessmentId}
       data-home-state={row.state}
     >
-      <div
-        className={`${styles.progTile} ${tileDone ? styles.progTileDone : ""}`}
-        aria-hidden="true"
-      >
-        <b className={`${styles.progCount} ${styles.num}`}>{row.questionsDone}</b>
-        <span className={styles.progOf}>of {row.questionsTotal}</span>
-      </div>
       <div className={styles.dueBody}>
         <div className={styles.dueTitleRow}>
           <span className={`${styles.dueStatus} ${STATE_CLASSES[state.tone]}`}>

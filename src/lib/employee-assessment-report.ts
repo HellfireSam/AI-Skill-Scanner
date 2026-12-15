@@ -97,11 +97,11 @@ export interface LearnerLabelBand {
 
 /** The five settled bands, lowest first. A label can move down. */
 export const LEARNER_LABEL_BANDS: readonly LearnerLabelBand[] = [
-  { name: "Novice", range: "0–39", copy: "Starting out; a structured first Attempt comes first.", minScore: 0 },
-  { name: "Explorer", range: "40–59", copy: "Usable work when the task is clearly framed.", minScore: 40 },
-  { name: "Practitioner", range: "60–74", copy: "Most targets met; tighter evidence comes next.", minScore: 60 },
-  { name: "Advanced", range: "75–89", copy: "Nearly every target met, including checking AI output.", minScore: 75 },
-  { name: "Expert", range: "90–100", copy: "Targets met with clear evidence across dimensions.", minScore: 90 },
+  { name: "Novice", range: "0–39", copy: "Early steps: Learning to move beyond basic, single-line prompts.", minScore: 0 },
+  { name: "Explorer", range: "40–59", copy: "Solid drafts: Produces usable work with clear constraints and guardrails.", minScore: 40 },
+  { name: "Practitioner", range: "60–74", copy: "Reliable results: Uses context and iteration to refine outputs.", minScore: 60 },
+  { name: "Advanced", range: "75–89", copy: "High precision: Actively audits AI logic, bias, and accuracy.", minScore: 75 },
+  { name: "Expert", range: "90–100", copy: "Full mastery: Designs scalable, verified workflows across tasks.", minScore: 90 },
 ];
 
 /** The T-002 band for a 0–100 score (Novice <40 · Explorers 40–59.9 · … · Expert ≥90). */
@@ -173,6 +173,26 @@ export interface AssessmentReportDimension {
   score: number;
   /** Share of the whole result as a whole percent. */
   weight: number;
+  /**
+   * Peer average for this dimension (one decimal), shown beside the bar once
+   * the cohort has at least 3 peer Attempts; null otherwise.
+   */
+  peerAverage: number | null;
+}
+
+/** One Attempt in the report's Attempts selector. */
+export interface AssessmentReportAttemptLink {
+  attemptNumber: number;
+  attemptId: number;
+  /** This Attempt's own score while completed, else null. */
+  score: number | null;
+  /** ISO submission timestamp, or null while pending. */
+  completedAt: string | null;
+  reportHref: string;
+  /** True when this Attempt is the Final Score source under the aggregation. */
+  isFinalSource: boolean;
+  /** "Highest score" etc. on the Final Score source; null otherwise. */
+  flag: string | null;
 }
 
 export type AssessmentBehaviour =
@@ -272,6 +292,8 @@ export interface AssessmentReportModel {
   learnerLabel: AssessmentReportLearnerLabel | null;
   labelAvailable: boolean;
   dimensions: AssessmentReportDimension[];
+  /** Submitted Attempts, oldest first, for the report's Attempts selector. */
+  attempts: AssessmentReportAttemptLink[];
   /** "Multiple choice 33% · Deliverable 30% · …", null for MCQ-only / pending states. */
   weightingLine: string | null;
   strengths: AssessmentReportFeedbackPoint[];
@@ -327,7 +349,7 @@ export const INCOMPLETE_COPY: PendingPanelCopy = {
 export const MCQ_NOT_APPLICABLE_COPY = {
   helper: "Not applicable to an answer-key Assessment",
   title: "Multiple choice has no judging step",
-  copy: "Multiple choice Attempts are scored against the answer key at finish. There is no judge, so an Assessment of Multiple choice Questions only never waits in Scoring and a Question cannot be counted as unscorable.",
+  copy: "Multiple choice Questions are scored against the answer key at finish. There is no judge, so an Assessment of Multiple choice Questions only never waits in Scoring and a Question cannot be counted as unscorable. If submitting errors, no Attempt is recorded at all.",
   help: "There is nothing to wait for on this Assessment; the answer-key result is final.",
 };
 
@@ -355,10 +377,18 @@ export const ASSESSMENT_BEHAVIOURS: readonly AssessmentBehaviour[] = [
 
 /** Context-line wording for each Attempt aggregation. */
 export const AGGREGATION_CONTEXT_LABELS: Record<AttemptAggregation, string> = {
-  first: "first counts",
-  latest: "latest counts",
-  highest: "highest counts",
-  average: "average counts",
+  first: "first score",
+  latest: "latest score",
+  highest: "highest score",
+  average: "average score",
+};
+
+/** Flag on the Final Score source Attempt in the report's Attempts selector. */
+export const AGGREGATION_ATTEMPT_FLAGS: Record<AttemptAggregation, string | null> = {
+  first: "First attempt",
+  latest: "Latest attempt",
+  highest: "Highest score",
+  average: null,
 };
 
 const BEHAVIOUR_COPY: Record<
@@ -587,8 +617,12 @@ function buildComparison(
   const average = averageAvailable ? roundOneDecimal(mean(peerScores)) : null;
   const percentile = percentileAvailable ? percentileRank(attemptScore, peerScores) : null;
   let fallback: string | null = null;
-  if (!averageAvailable) fallback = "Not enough completions yet.";
-  else if (!percentileAvailable) fallback = "Not enough completions yet to rank you.";
+  if (!averageAvailable) {
+    fallback =
+      "Not enough completions yet. The peer average appears once at least 3 employees have submitted this version, and the percentile once at least 20 have.";
+  } else if (!percentileAvailable) {
+    fallback = "Not enough completions yet to rank you. The percentile appears once at least 20 employees have submitted this version.";
+  }
   return {
     peerCount,
     average,
@@ -805,6 +839,7 @@ function buildDimensions(args: {
   input: AssessmentAttemptResultInput;
   makeup: AssessmentReportMakeup;
   weights: DimensionWeights;
+  comparison: AssessmentReportComparison | null;
 }): AssessmentReportDimension[] {
   const { input } = args;
   if (args.makeup === "mcq") return [];
@@ -813,6 +848,30 @@ function buildDimensions(args: {
   if (total === 0) return [];
   const mcqQuestions = questions.filter((question) => question.type === "multiple_choice");
   const weightedQuestions = questions.filter((question) => question.type !== "multiple_choice");
+  // Peer averages exist only when the cohort has enough peer Attempts; each
+  // peer dimension is read from the same-version peer Attempts' dimension scores.
+  const peerAverage = (
+    key: "multiple_choice" | "output" | "prompt" | "token_efficiency",
+  ): number | null => {
+    if (!args.comparison?.averageAvailable) return null;
+    const values = input.cohort
+      .filter((entry) => entry.employeeId !== input.attempt.employeeId && entry.attemptId !== input.attempt.id)
+      .map((entry) => {
+        const scores = entry.dimensionScores;
+        if (!scores) return null;
+        const value =
+          key === "multiple_choice"
+            ? scores.multipleChoice
+            : key === "output"
+              ? scores.output
+              : key === "prompt"
+                ? scores.prompt
+                : scores.token_efficiency;
+        return typeof value === "number" && Number.isFinite(value) ? value : null;
+      })
+      .filter((value): value is number => value !== null);
+    return values.length >= COMPARISON_AVERAGE_MIN_ATTEMPTS ? roundOneDecimal(mean(values)) : null;
+  };
   const dimensions: AssessmentReportDimension[] = [];
   if (mcqQuestions.length > 0) {
     const mcqScore = mean(mcqQuestions.map((question) => question.value ?? 0));
@@ -821,6 +880,7 @@ function buildDimensions(args: {
       label: "Multiple choice",
       score: roundOneDecimal(mcqScore),
       weight: Math.round((mcqQuestions.length / total) * 100),
+      peerAverage: peerAverage("multiple_choice"),
     });
   }
   const weightedShare = weightedQuestions.length / total;
@@ -840,6 +900,7 @@ function buildDimensions(args: {
       label: ASSESSMENT_WEIGHT_LABELS[key],
       score: roundOneDecimal(mean(perQuestion)),
       weight: Math.round(weightedShare * (args.weights[key] ?? 0)),
+      peerAverage: peerAverage(key),
     });
   }
   return dimensions;
@@ -924,13 +985,14 @@ export function computeEmployeeAssessmentReport(
     ? "A learner label is shown only when the Assessment has at least one weighted Question. This Multiple choice-only Assessment shows a score and no label; the label is not a qualification."
     : null;
 
+  const comparison = state === "completed" ? buildComparison(attemptScore, input) : null;
   const weights = input.version.snapshot.weights ?? DEFAULT_ASSESSMENT_WEIGHTS;
-  const dimensions = state === "completed" ? buildDimensions({ input, makeup, weights }) : [];
+  const dimensions = state === "completed" ? buildDimensions({ input, makeup, weights, comparison }) : [];
   const weightingLine = dimensions.length > 0
     ? dimensions.map((dimension) => `${dimension.label} ${dimension.weight}%`).join(" · ")
     : null;
   const breakdownUnavailable = state === "completed" && dimensions.length === 0
-    ? "Multiple choice-only: the score is the answer-key share across all Questions. There are no weighted dimension rows."
+    ? "The score is the answer-key share across all Questions. There are no weighted dimension rows for this Assessment, so no dimension breakdown is shown."
     : null;
 
   const behaviourScores = state === "completed" ? rollupBehaviours(input.questions) : [];
@@ -955,8 +1017,6 @@ export function computeEmployeeAssessmentReport(
   const courses = state === "completed"
     ? recommendCourses({ gaps, questions: input.questions, composition, catalogue })
     : [];
-
-  const comparison = state === "completed" ? buildComparison(attemptScore, input) : null;
 
   const zeroNote =
     state === "completed" && unscoredZeroCount > 0
@@ -986,6 +1046,25 @@ export function computeEmployeeAssessmentReport(
   const coursesEmpty =
     state === "completed" && courses.length === 0 ? "No recommended courses for this Attempt." : null;
 
+  const sourceAttemptNumber = input.finalScoreContext.sourceAttemptNumber;
+  const attempts: AssessmentReportAttemptLink[] = [...input.attemptScores]
+    .sort((left, right) => left.attemptNumber - right.attemptNumber)
+    .map((entry) => {
+      const isFinalSource =
+        sourceAttemptNumber !== null && sourceAttemptNumber !== undefined && entry.attemptNumber === sourceAttemptNumber;
+      return {
+        attemptNumber: entry.attemptNumber,
+        attemptId: entry.attemptId,
+        score: entry.score,
+        completedAt: entry.submittedAt ?? null,
+        reportHref:
+          entry.reportHref ?? `/employee/assessments/${input.assessmentId}/result?attempt=${entry.attemptNumber}`,
+        isFinalSource,
+        flag: isFinalSource ? AGGREGATION_ATTEMPT_FLAGS[aggregation] : null,
+      };
+    });
+  const returnTab = state === "completed" ? "completed" : state === "scoring" ? "scoring" : "outstanding";
+
   return {
     assessmentId: input.assessmentId,
     assessmentName: input.assessmentName,
@@ -1014,6 +1093,7 @@ export function computeEmployeeAssessmentReport(
     learnerLabel,
     labelAvailable,
     dimensions,
+    attempts,
     weightingLine,
     strengths,
     gaps,
@@ -1032,7 +1112,7 @@ export function computeEmployeeAssessmentReport(
     },
     actions: {
       backToHomeHref: "/employee",
-      returnToAssessmentsHref: "/employee/assessments",
+      returnToAssessmentsHref: `/employee/assessments?tab=${returnTab}`,
       viewAttemptsHref: input.viewAttemptsHref,
       continueAssessmentHref: `/employee/assessments/${input.assessmentId}`,
     },

@@ -3,7 +3,8 @@
  *
  * This module is the server-only seam between the frozen Attempt read models
  * (`assessment-attempt-reads.ts`) and the employee Attempt surfaces: the entry
- * overview (`/employee/assessments/[assessmentId]`) and the Attempt-aware take
+ * resolver (`/employee/assessments/[assessmentId]`, which redirects straight
+ * into the journey — there is no overview page) and the Attempt-aware take
  * route (`/employee/questions/[key]?assessmentId=…&attempt=…`). It derives the
  * display view data, resolves the current Question/Session for the take route,
  * and never writes beyond the documented Attempt lifecycle (a legacy take link
@@ -47,7 +48,7 @@ import {
   type AttemptRunnerContext,
 } from "@/components/assessment-attempt/attempt-context";
 
-/** The employee-facing one-line Attempt Policy for the overview. */
+/** The employee-facing one-line Attempt Policy for the entry/list surfaces. */
 export function assessmentAttemptPolicyLine(
   policy: Pick<AttemptPolicy, "maxAttempts" | "unlimitedAttempts" | "attemptAggregation">,
 ): string {
@@ -66,7 +67,7 @@ export function parsePositiveInteger(raw: string | string[] | undefined): number
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-/** Everything the Attempt overview renders, serialisable to the client. */
+/** The Attempt entry resolution: where the entry route sends the employee. */
 export interface AttemptEntryView {
   assessmentId: number;
   assessmentName: string;
@@ -95,10 +96,16 @@ export interface AttemptEntryView {
   reportHref: string | null;
   attemptsExhausted: boolean;
   nextAction: AssessmentAttemptEntry["nextAction"];
+  /**
+   * Where the journey resumes/lands now: the current Question, the last Question
+   * (when every Question is finished and the explicit Submit is offered) or the
+   * per-Attempt Assessment report. Null before an Attempt exists.
+   */
+  journeyHref: string | null;
 }
 
 /**
- * The Attempt entry/journey page state for one delivered Assessment, or null
+ * The Attempt entry/journey resolution for one delivered Assessment, or null
  * when the Assessment is not delivered to this employee.
  */
 export async function buildEmployeeAttemptEntryView(
@@ -123,6 +130,17 @@ export async function buildEmployeeAttemptEntryView(
       ? (state.questions.find((question) => question.questionKey === currentQuestionKey)?.title ?? null)
       : null;
   const reportHref = row.finalReportHref ?? row.reportHref;
+  const journeyHref = state
+    ? state.status === "submitted" || state.deadlinePassed
+      ? (reportHref ?? state.reportHref)
+      : attemptJourneyHref(state)
+    : row.resuming && currentQuestionKey !== null && row.currentAttemptNumber !== null
+      ? buildAttemptQuestionHref({
+          questionKey: currentQuestionKey,
+          assessmentId: row.assessmentId,
+          attemptNumber: row.currentAttemptNumber,
+        })
+      : null;
   return {
     assessmentId: row.assessmentId,
     assessmentName: row.name,
@@ -150,7 +168,36 @@ export async function buildEmployeeAttemptEntryView(
     reportHref,
     attemptsExhausted: row.remainingAttempts !== null && row.remainingAttempts <= 0,
     nextAction: entry.nextAction,
+    journeyHref,
   };
+}
+
+/**
+ * Where a resolved Attempt state lands in the journey: the report once the
+ * Attempt is submitted or past its deadline, the current Question while one is
+ * open, else the last Question when every Question is finished (the explicit
+ * Submit confirmation lives there). Never an overview page.
+ */
+export function attemptJourneyHref(state: AssessmentAttemptState): string {
+  if (state.status === "submitted" || state.deadlinePassed) return state.reportHref;
+  if (state.currentQuestionKey !== null) {
+    return buildAttemptQuestionHref({
+      questionKey: state.currentQuestionKey,
+      assessmentId: state.assessmentId,
+      attemptNumber: state.attemptNumber,
+    });
+  }
+  if (state.submitEligible) {
+    const last = state.questions[state.questions.length - 1];
+    if (last) {
+      return buildAttemptQuestionHref({
+        questionKey: last.questionKey,
+        assessmentId: state.assessmentId,
+        attemptNumber: state.attemptNumber,
+      });
+    }
+  }
+  return state.reportHref;
 }
 
 /** One Question as the Attempt take surface renders it. */
@@ -198,6 +245,9 @@ async function attemptContext(args: {
   dueDateLabel: string | null;
 }): Promise<AttemptRunnerContext> {
   const { state } = args;
+  const current = state.questions[args.questionNumber - 1] ?? null;
+  const next =
+    args.nextQuestionHref === null ? null : (state.questions[args.questionNumber] ?? null);
   return {
     assessmentId: state.assessmentId,
     assessmentName: state.assessmentName,
@@ -205,13 +255,17 @@ async function attemptContext(args: {
     attemptPolicy: state.attemptPolicy,
     questionNumber: args.questionNumber,
     questionTotal: state.questionsTotal,
+    questionTitle: current?.title ?? "Question",
+    questionType: current?.type ?? "open_ended",
+    nextQuestion: next
+      ? { number: args.questionNumber + 1, title: next.title, type: next.type }
+      : null,
     deadlineAt: state.deadlineAt,
     serverNow: state.serverNow,
     dueDateLabel: args.dueDateLabel,
     nextQuestionHref: args.nextQuestionHref,
     reportHref: state.reportHref,
     exitHref: "/employee",
-    overviewHref: buildAttemptEntryHref(state.assessmentId),
   };
 }
 
@@ -376,7 +430,7 @@ export async function buildEmployeeAttemptTakeView(args: {
       context,
       questionTitle: questionState.title,
       heading: "This Question is not available yet",
-      body: `It is part of ${state.assessmentName}, but its developer material or Validation is being updated. Your Attempt stays resumable and the clock keeps running. Ask your admin to check the Config View; nothing is wrong with your account.`,
+      body: `${questionState.title} is part of ${state.assessmentName}, but its developer material or Validation is being updated. Your Attempt stays resumable and the clock keeps running. Ask your admin to check the Config View; nothing is wrong with your account.`,
     };
   }
 

@@ -38,7 +38,6 @@ export function FluencyCard({
 }) {
   const percentile = ordinal(FLUENCY.percentile);
   const currentLevel = LEVELS.indexOf(FLUENCY.level);
-  const department = departmentName ?? functionName ?? "your Department";
   /*
    * The proposal's sentence names the Department and the Organization. Real
    * Department names are longer than the proposal's "Finance", and the standing
@@ -68,15 +67,10 @@ export function FluencyCard({
 
   return (
     <section className={styles.card} aria-labelledby="employee-fluency-title">
-      <div className={`${styles.cardHead} ${styles.fluencyNote}`}>
+      <div className={styles.cardHead}>
         <h2 className={styles.cardTitle} id="employee-fluency-title">
           Your AI fluency
         </h2>
-        <Icon name="info" className={styles.info} />
-        <span className={styles.note}>{FLUENCY.updated}</span>
-        <button type="button" className={styles.iconBtn} aria-label="Refresh AI fluency" aria-disabled="true">
-          <Icon name="refresh" />
-        </button>
       </div>
 
       <div className={styles.fluencyBody}>
@@ -84,21 +78,8 @@ export function FluencyCard({
           <svg
             viewBox="0 0 200 200"
             role="img"
-            aria-label={`AI fluency ${FLUENCY.score} out of ${FLUENCY.scoreOutOf}, ${FLUENCY.level} level. The outer ring marks the ${percentile} percentile in ${department}.`}
+            aria-label={`AI fluency ${FLUENCY.score} out of ${FLUENCY.scoreOutOf}, ${FLUENCY.level} level.`}
           >
-            <circle cx="100" cy="100" r="92" fill="none" stroke="#eef1f3" strokeWidth="5" />
-            <circle
-              cx="100"
-              cy="100"
-              r="92"
-              fill="none"
-              stroke="#ffc79e"
-              strokeWidth="5"
-              strokeLinecap="butt"
-              pathLength={100}
-              strokeDasharray={`${FLUENCY.percentile} ${100 - FLUENCY.percentile}`}
-              transform="rotate(-90 100 100)"
-            />
             <circle cx="100" cy="100" r="78" fill="none" stroke="#f0f2f4" strokeWidth="16" />
             <circle
               cx="100"
@@ -128,10 +109,9 @@ export function FluencyCard({
           <div className={styles.delta}>
             <Icon name="up" />
             <span>
-              <b>+{FLUENCY.movement.points}</b> since {FLUENCY.movement.since}
+              <b>{FLUENCY.movement.points}</b> points since {FLUENCY.movement.since}
             </span>
           </div>
-          <div className={styles.levelNote}>Outer ring: percentile in {department}</div>
         </div>
 
         <div className={styles.standing}>

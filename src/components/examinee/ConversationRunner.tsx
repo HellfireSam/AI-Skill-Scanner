@@ -20,6 +20,7 @@ import {
   CHAT_DEFAULT_WIDTH,
   CHAT_MAX_WIDTH,
   CHAT_MIN_WIDTH,
+  EMPTY_MATERIAL_TABS,
   activateMaterialTab,
   closeMaterialTab,
   initialMaterialTabState,
@@ -40,7 +41,9 @@ import type { SessionEvent, SessionState } from "@/lib/engine/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { sessionTokenUsage } from "@/lib/session-limits";
 import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
+import { AttemptQuestionHandoff } from "@/components/assessment-attempt/AttemptHandoff";
 import { AttemptShellBar } from "@/components/assessment-attempt/AttemptShellBar";
+import { useAttemptClock } from "@/components/assessment-attempt/attempt-clock";
 import type { AttemptRunnerContext } from "@/components/assessment-attempt/attempt-context";
 
 interface ClientConversationQuestion {
@@ -143,9 +146,20 @@ export function ConversationRunner({
   const [railOpen, setRailOpen] = useState(false);
   // Narrow screens: the materials viewer becomes a full-screen sheet (#286).
   const [viewerOpen, setViewerOpen] = useState(false);
-  // The open material tabs are a client-only Session preference: the workspace
-  // starts with the first shown material open and never writes this anywhere.
-  const [tabState, setTabState] = useState<MaterialTabState>(() => initialMaterialTabState(materialItems));
+  // The open material tabs are a client-only Session preference: the Attempt
+  // journey starts with the Materials viewer closed (T-20261214-006), while the
+  // admin preview keeps opening the first shown material. Nothing is written
+  // anywhere.
+  const [tabState, setTabState] = useState<MaterialTabState>(() =>
+    attempt === null ? initialMaterialTabState(materialItems) : EMPTY_MATERIAL_TABS,
+  );
+  // The finished-Question handoff overlay can be dismissed to review this
+  // Question; it never navigates back to a previous Question.
+  const [handoffDismissed, setHandoffDismissed] = useState(false);
+  const dismissHandoff = useCallback(() => setHandoffDismissed(true), []);
+  // In the Attempt journey the session header carries the one Assessment clock.
+  const attemptRemaining = useAttemptClock(attempt);
+  const displayedRemaining = attemptRemaining ?? remainingSeconds;
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [shellWidth, setShellWidth] = useState(0);
   const [narrow, setNarrow] = useState(false);
@@ -255,7 +269,8 @@ export function ConversationRunner({
   const transcriptLength = activeTranscript(state).length;
   const streaming = state.streaming;
   const terminal = state.status !== "active";
-  const canCompose = state.sessionId !== null && state.status === "active" && remainingSeconds > 0 && !starting;
+  const canCompose =
+    state.sessionId !== null && state.status === "active" && displayedRemaining > 0 && !starting;
   // The composer stays editable while a Turn is in flight so the examinee can draft
   // the next message; only sending (and attachments/edit/regenerate) are gated.
   const composing = !canCompose;
@@ -696,11 +711,10 @@ export function ConversationRunner({
         startedAt={state.startedAt}
         tokenUsage={tokenUsage}
         status={state.status}
-        remainingSeconds={remainingSeconds}
+        remainingSeconds={displayedRemaining}
         backHref={backHref}
         backLabel={backLabel}
         exitHref={attempt === null ? (exitHref ?? backHref) : undefined}
-        showTime={attempt === null}
         onOpenRail={() => setRailOpen(true)}
         railOpen={railOpen}
         materialsOpen={viewerOpen}
@@ -724,7 +738,7 @@ export function ConversationRunner({
       {attempt !== null && (state.status === "finished" || state.status === "expired") ? (
         <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline bg-band px-4 py-2 text-[12px] text-muted">
           <span className="micro faint">
-            {attempt.nextQuestionHref === null ? "Last Question complete" : "Question complete"}
+            {attempt.nextQuestionHref === null ? "All Questions finished" : "Question finished"}
           </span>
           <AttemptQuestionComplete attempt={attempt} />
         </div>
@@ -847,6 +861,11 @@ export function ConversationRunner({
           )}
         </div>
       </div>
+      {attempt !== null &&
+      (state.status === "finished" || state.status === "expired") &&
+      !handoffDismissed ? (
+        <AttemptQuestionHandoff attempt={attempt} onStay={dismissHandoff} />
+      ) : null}
     </div>
   );
 }

@@ -1,119 +1,155 @@
 import Link from "next/link";
-import { AppTopbar } from "@/components/AppTopbar";
-import { PageHeader, SectionHeading } from "@/components/ui";
+import { EmployeeTopbar } from "@/components/EmployeeTopbar";
 import type { AuthIdentity } from "@/lib/auth/identity";
-import { COURSE_CATALOGUE, COURSE_LIBRARY_PATH } from "@/lib/course-catalogue";
+import { COURSE_CATALOGUE } from "@/lib/course-catalogue";
+import { CourseLibraryAnchor } from "./CourseLibraryAnchor";
 import styles from "./CourseLibrary.module.css";
 
 /**
  * The employee **Course Library** (ticket T-20261214-008; settled decision 17).
  *
- * The approved ten-course AI-fluency catalogue as a simple list: each row shows
- * the course name, level, length and behaviour tag, with no long description and
- * no per-course detail page. Rows are inert; each carries its stable fragment
- * anchor so an Assessment report can link straight to the recommended course
- * (`/employee/course-library#<slug>`).
+ * Variant A of the approved T-20261214-008 proposal: the shared 52px employee
+ * header, the white hero band over the issuer-supplied orange art, and the
+ * ten-course AI-fluency catalogue as a flat table (Course · Level · Length ·
+ * Behaviour). Rows are inert — there is no per-course detail page — but each
+ * row carries its stable fragment anchor (`#<slug>`) so an Assessment report's
+ * recommended-course link opens the matching row, flashed with the selection
+ * wash and scrolled into view.
  *
- * Uses the shared flat data-table language (2px rule, hairlines, stacked labelled
- * rows on narrow screens) and the role-based type scale; the refined list follows
- * the confirmed T-20261214-008 design on the same route and data module.
+ * The catalogue is the real approved `COURSE_CATALOGUE`; the empty guard is
+ * honest when that list has no entries. Sizes match the design at its own
+ * base scale — this surface is not a dashboard and uses no T-005 scaling.
  */
 export function CourseLibrary({ identity }: { identity: AuthIdentity }) {
+  const courses = COURSE_CATALOGUE;
+  const hasCourses = courses.length > 0;
+
   return (
-    <div className="shell">
-      <AppTopbar identity={identity} homeHref="/employee" nav={<CourseLibraryNav />} />
+    <div className={styles.shell}>
+      <EmployeeTopbar identity={identity} active="course-library" />
+      <CourseLibraryAnchor />
 
-      <main className="wrap">
-        <nav className="breadcrumb" aria-label="Breadcrumb">
-          <Link href="/employee">Employee home</Link>
-          <span aria-hidden="true">/</span>
-          <span>Course Library</span>
-        </nav>
-
-        <PageHeader
-          title="Course Library"
-          subtitle="The ten-course AI-fluency catalogue. Each course shows its level, length and the behaviour it builds; a recommended course in your Assessment report opens the matching row below."
-          actions={
+      <div className={styles.hero}>
+        <div className={styles.heroImg} aria-hidden="true" />
+        <div className={styles.heroInner}>
+          <div className={styles.heroMain}>
+            <h1 className={styles.title}>Course Library</h1>
+            <p className={styles.sub}>The ten-course AI-fluency catalogue.</p>
+          </div>
+          <div className={styles.heroActions}>
             <Link href="/employee" className="btn btn-secondary">
               Back to home
             </Link>
-          }
-        />
-
-        <section className={styles.section} aria-label="All courses">
-          <SectionHeading
-            title="All courses"
-            aside={<span className="helper">{COURSE_CATALOGUE.length} courses</span>}
-          />
-
-          <div className="table-wrap">
-            <table className={`data table-stack ${styles.table}`}>
-              <caption className="sr-only">AI-fluency courses</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Course</th>
-                  <th scope="col">Level</th>
-                  <th scope="col">Length</th>
-                  <th scope="col">Behaviour</th>
-                </tr>
-              </thead>
-              <tbody>
-                {COURSE_CATALOGUE.map((course) => (
-                  <tr
-                    key={course.slug}
-                    id={course.slug}
-                    className={styles.row}
-                    data-course-slug={course.slug}
-                  >
-                    <td data-label="Course">
-                      <span className="row-title">{course.name}</span>
-                    </td>
-                    <td data-label="Level" data-course-level className={styles.nowrap}>
-                      {course.level}
-                    </td>
-                    <td data-label="Length" data-course-length className={`num ${styles.nowrap}`}>
-                      {course.lengthMinutes} min
-                    </td>
-                    <td data-label="Behaviour" data-course-behaviour>
-                      {course.behaviour}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
-        </section>
-      </main>
-
-      <footer className="footer">
-        <div className="footer-inner">
-          <span>Employee view</span>
-          <span>Course Library</span>
         </div>
-      </footer>
-    </div>
-  );
-}
+      </div>
 
-/**
- * Employee primary navigation, aligned to the settled model: Dashboard,
- * Assessments and Course Library, with Insights removed in v1. The Assessments
- * list has no route until its own ticket ships, so it stays a labelled,
- * non-interactive item rather than a dead link. The shared employee nav (home
- * and report included) lands with the Employee home ticket.
- */
-function CourseLibraryNav() {
-  return (
-    <nav className="nav" aria-label="Primary">
-      <Link href="/employee" className="nav-link">
-        Dashboard
-      </Link>
-      <span className={styles.navItem} aria-disabled="true">
-        Assessments
-      </span>
-      <Link href={COURSE_LIBRARY_PATH} aria-current="page" className="nav-link">
-        Course Library
-      </Link>
-    </nav>
+      <main className={styles.main}>
+        {hasCourses ? (
+          <>
+            <div className={styles.head}>
+              <div className={styles.headMain}>
+                <h2 className={styles.h2}>All courses</h2>
+                <p className={styles.lede}>
+                  The ten-course AI-fluency catalogue. Each course shows its level,
+                  length and the behaviour it builds. A recommended course in your
+                  Assessment report opens the matching row on this page.
+                </p>
+              </div>
+              <div className={styles.count} role="status">
+                {courses.length} courses
+              </div>
+            </div>
+            <hr className={styles.rule} />
+
+            <section aria-label="Course Library — table">
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <caption className={styles.srOnly}>AI-fluency courses</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Course</th>
+                      <th scope="col">Level</th>
+                      <th scope="col">Length</th>
+                      <th scope="col">Behaviour</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {courses.map((course, index) => (
+                      <tr
+                        key={course.slug}
+                        id={course.slug}
+                        className={styles.row}
+                        data-course-slug={course.slug}
+                        tabIndex={-1}
+                        aria-labelledby={`${course.slug}-name`}
+                      >
+                        <td>
+                          <span className={styles.nameNum} aria-hidden="true">
+                            {String(index + 1).padStart(2, "0")}
+                          </span>
+                          <span
+                            className={styles.name}
+                            id={`${course.slug}-name`}
+                          >
+                            {course.name}
+                          </span>
+                        </td>
+                        <td data-course-level>
+                          <span className={`${styles.tag} ${styles.levelTag}`}>
+                            {course.level}
+                          </span>
+                        </td>
+                        <td
+                          className={`${styles.nowrap} ${styles.num}`}
+                          data-course-length
+                        >
+                          {course.lengthMinutes} min
+                        </td>
+                        <td data-course-behaviour>
+                          <span className={`${styles.tag} ${styles.behaviourTag}`}>
+                            {course.behaviour}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className={styles.inertHint}>
+                Course names are a library reference: they are not links yet and there
+                is no per-course page. A link is added when the course opens in the
+                catalogue.
+              </p>
+            </section>
+          </>
+        ) : (
+          <section aria-label="Course Library unavailable">
+            <div className={styles.emptyPanel}>
+              <span className={styles.emptyMark} aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+              <h2 className={styles.emptyTitle}>Course Library is not available right now</h2>
+              <p className={styles.emptyCopy}>
+                The course catalogue could not be loaded. Your Assessments and Assessment
+                reports are not affected. Try again later, or contact your administrator if
+                it stays unavailable.
+              </p>
+              <div className={styles.emptyActions}>
+                <Link href="/employee" className="btn btn-secondary">
+                  Back to home
+                </Link>
+                <Link href="/employee/assessments" className="btn btn-secondary">
+                  Open Assessments
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
   );
 }

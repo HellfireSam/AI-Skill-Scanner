@@ -14,6 +14,7 @@ import { Client } from "pg";
  * the past (the same lazy-expiry path the Attempt shell bar and the take route
  * read on reload). It proves:
  *
+ * - the entry route starts straight into the Question (no overview page);
  * - the take route past the deadline redirects to the Attempt's Assessment report;
  * - the Attempt auto-submits with `submission_reason = time_limit`;
  * - the unanswered Question counts 0 (score 0.0, Final Score 0) with no
@@ -154,12 +155,20 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
       const row = card.locator("[data-home-row]").filter({ hasText: assessmentName });
       await expect(row).toBeVisible();
       await row.getByRole("link", { name: `Start ${assessmentName}` }).click();
-      await employee.getByRole("button", { name: "Start assessment" }).click();
+      // No overview page: Start resolves straight into Question 1 of Attempt 1.
       await expect(employee).toHaveURL(
         new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
       );
+      await expect(employee.getByRole("button", { name: "Start assessment" })).toHaveCount(0);
       await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible();
-      await expect(employee.locator("[data-attempt-shell]")).toContainText("Attempt 1 of 1");
+      const shell = employee.locator("[data-attempt-shell]");
+      await expect(shell).toContainText("Question 1 of 1");
+      await expect(shell).toContainText("Attempt 1 of 1");
+      await expect(shell.getByRole("button", { name: "Exit assessment", exact: true })).toBeVisible();
+      // The session header owns the one countdown now.
+      await expect(employee.getByText("Time remaining", { exact: true })).toHaveCount(1);
+      await expect(shell.getByText("Time remaining", { exact: true })).toHaveCount(0);
       await expect(employee.getByText("Expected output", { exact: true })).toBeVisible();
     });
 
@@ -214,12 +223,14 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
 
       // The 1-Attempt policy is exhausted (no Retake) and the start API refuses.
       await employee.getByRole("link", { name: "Return to Assessments" }).click();
-      await expect(employee).toHaveURL(/\/employee\/assessments$/);
+      await expect(employee).toHaveURL(/\/employee\/assessments\?tab=completed$/);
       const listRow = employee
         .locator("[data-assessment-row]")
-        .filter({ has: employee.getByRole("heading", { name: assessmentName, exact: true }) });
+        .filter({ has: employee.getByRole("link", { name: assessmentName, exact: true }) });
       await expect(listRow).toHaveAttribute("data-state", "completed");
       await expect(listRow.getByRole("link", { name: /^Retake/ })).toHaveCount(0);
+      await expect(listRow.getByRole("link", { name: /^New attempt/ })).toHaveCount(0);
+      await expect(listRow.locator("[data-attempts-used]")).toContainText("1 of 1 used");
       const refusal = await employee.evaluate(
         async (url) => {
           const response = await fetch(url, {

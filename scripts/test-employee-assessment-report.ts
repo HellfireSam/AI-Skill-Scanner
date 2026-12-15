@@ -26,6 +26,8 @@ import {
   BEHAVIOUR_STRENGTH_THRESHOLD,
   COMPARISON_AVERAGE_MIN_ATTEMPTS,
   COMPARISON_PERCENTILE_MIN_ATTEMPTS,
+  AGGREGATION_ATTEMPT_FLAGS,
+  AGGREGATION_CONTEXT_LABELS,
   computeEmployeeAssessmentReport,
   learnerLabelForScore,
   parseAttemptParameter,
@@ -492,7 +494,11 @@ suite("employee-assessment-report", async () => {
     equal(mcq.learnerLabel, null, "MCQ-only gets no learner label");
     equal(mcq.labelAvailable, false, "the learner label is not available without a weighted Question");
     assert(mcq.notes.labelUnavailable !== null, "the honest no-label explanation is present");
-    assert(mcq.notes.breakdownUnavailable !== null && mcq.notes.breakdownUnavailable.includes("Multiple choice-only"), "the MCQ-only breakdown note is present");
+    equal(
+      mcq.notes.breakdownUnavailable,
+      "The score is the answer-key share across all Questions. There are no weighted dimension rows for this Assessment, so no dimension breakdown is shown.",
+      "the MCQ-only breakdown note is present",
+    );
     equal(mcq.strengths.length, 0, "MCQ-only invents no strengths");
     equal(mcq.gaps.length, 0, "MCQ-only invents no gaps");
     assert(mcq.notes.feedbackEmpty !== null && mcq.notes.feedbackEmpty.includes("Multiple choice"), "the empty-feedback copy is honest about answer-key Questions");
@@ -558,6 +564,7 @@ suite("employee-assessment-report", async () => {
     equal(scoring.questionsScored, 1, "scoring reports how many Questions are scored");
     assert(scoring.contextLine.includes("Final Score pending"), "scoring context line says Final Score pending");
     assert(scoring.identityLine.includes("result pending"), "scoring identity line says result pending");
+    equal(scoring.actions.returnToAssessmentsHref, "/employee/assessments?tab=scoring", "scoring returns to the scoring tab");
 
     const incomplete = computeEmployeeAssessmentReport(
       buildInput({
@@ -578,6 +585,7 @@ suite("employee-assessment-report", async () => {
     assert(incomplete.contextLine.includes("in progress"), "incomplete context line says in progress");
     assert(incomplete.contextLine.includes("Final Score not yet available"), "incomplete context line has no fabricated Final Score");
     equal(incomplete.actions.continueAssessmentHref, `/employee/assessments/${ASSESSMENT_ID}`, "Continue assessment returns to the Attempt entry route");
+    equal(incomplete.actions.returnToAssessmentsHref, "/employee/assessments?tab=outstanding", "an in-progress report returns to the outstanding tab");
 
     // An in-progress second Attempt still shows the Final Score from an earlier
     // finished Attempt, labelled with its source Attempt.
@@ -592,7 +600,7 @@ suite("employee-assessment-report", async () => {
         finalScoreContext: { attemptsUsed: 1, scoredAttempts: 1, sourceAttemptId: 100, sourceAttemptNumber: 1 },
       }),
     );
-    equal(resuming.contextLine, "Attempt 2 of 3 · in progress · highest counts · Final Score 78.2 (from Attempt 1)", "incomplete context keeps the Final Score and its source");
+    equal(resuming.contextLine, "Attempt 2 of 3 · in progress · highest score · Final Score 78.2 (from Attempt 1)", "incomplete context keeps the Final Score and its source");
   }
 
   console.log("Assessment comparison thresholds, self exclusion and strict-lower percentile");
@@ -615,7 +623,7 @@ suite("employee-assessment-report", async () => {
     equal(two.comparison?.percentile, null, "below 3 peer Attempts: no percentile");
     equal(two.comparison?.averageAvailable, false, "average unavailable below 3");
     equal(two.comparison?.percentileAvailable, false, "percentile unavailable below 20");
-    assert(two.comparison?.fallback === "Not enough completions yet.", "honest fallback below 3 peer Attempts");
+    equal(two.comparison?.fallback, "Not enough completions yet. The peer average appears once at least 3 employees have submitted this version, and the percentile once at least 20 have.", "honest fallback below 3 peer Attempts");
     equal(two.comparison?.peerCount, 2, "the peer count is tracked internally");
 
     const three = computeEmployeeAssessmentReport({ ...base, cohort: [peer(1, 60), peer(2, 70), peer(3, 80)] });
@@ -624,7 +632,7 @@ suite("employee-assessment-report", async () => {
     equal(three.comparison?.percentileAvailable, false, "percentile still unavailable at 3 peer Attempts");
     equal(three.comparison?.percentile, null, "no percentile below 20");
     equal(three.comparison?.percentileSentence, null, "no percentile sentence below 20");
-    equal(three.comparison?.fallback, "Not enough completions yet to rank you.", "honest percentile fallback between 3 and 19");
+    equal(three.comparison?.fallback, "Not enough completions yet to rank you. The percentile appears once at least 20 employees have submitted this version.", "honest percentile fallback between 3 and 19");
 
     const nineteen = computeEmployeeAssessmentReport({
       ...base,
@@ -658,6 +666,155 @@ suite("employee-assessment-report", async () => {
     });
     equal(self.comparison?.peerCount, 2, "the viewed employee's own Attempt is excluded from the cohort");
     equal(self.comparison?.average, null, "self-excluded cohort of 2 has no average");
+  }
+
+  console.log("Attempts selector: submitted Attempts, Final Score source and return tab");
+  {
+    equal(AGGREGATION_CONTEXT_LABELS.highest, "highest score", "context label reads 'highest score'");
+    equal(AGGREGATION_CONTEXT_LABELS.average, "average score", "context label reads 'average score'");
+    equal(AGGREGATION_ATTEMPT_FLAGS.first, "First attempt", "first aggregation flags the source Attempt");
+    equal(AGGREGATION_ATTEMPT_FLAGS.latest, "Latest attempt", "latest aggregation flags the source Attempt");
+    equal(AGGREGATION_ATTEMPT_FLAGS.highest, "Highest score", "highest aggregation flags the source Attempt");
+    equal(AGGREGATION_ATTEMPT_FLAGS.average, null, "average aggregation has no single source flag");
+
+    const attemptsReport = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [singlePromptSeed(), conversationSeed()],
+        resultState: "completed",
+        score: 58.2,
+        attemptNumber: 1,
+        maxAttempts: 3,
+        finalScore: 78,
+        finalScoreContext: {
+          aggregation: "highest",
+          attemptsUsed: 2,
+          scoredAttempts: 2,
+          sourceAttemptId: 101,
+          sourceAttemptNumber: 2,
+        },
+        attemptScores: [
+          {
+            attemptNumber: 2,
+            attemptId: 101,
+            score: 78,
+            resultState: "completed",
+            submittedAt: "2026-12-14T10:00:00.000Z",
+            reportHref: `/employee/assessments/${ASSESSMENT_ID}/result?attempt=2`,
+          },
+          {
+            attemptNumber: 1,
+            attemptId: 100,
+            score: 58.2,
+            resultState: "completed",
+            submittedAt: "2026-12-05T10:00:00.000Z",
+          },
+          {
+            attemptNumber: 3,
+            attemptId: 102,
+            score: null,
+            resultState: "scoring",
+            submittedAt: "2026-12-15T10:00:00.000Z",
+          },
+        ],
+      }),
+    );
+    equal(
+      attemptsReport.attempts.map((entry) => entry.attemptNumber),
+      [1, 2, 3],
+      "submitted Attempts are listed oldest first",
+    );
+    equal(attemptsReport.attempts[0]?.attemptId, 100, "an Attempt keeps its id");
+    equal(attemptsReport.attempts[0]?.score, 58.2, "an Attempt keeps its own score");
+    equal(attemptsReport.attempts[0]?.completedAt, "2026-12-05T10:00:00.000Z", "an Attempt keeps its submission time");
+    equal(
+      attemptsReport.attempts[0]?.reportHref,
+      `/employee/assessments/${ASSESSMENT_ID}/result?attempt=1`,
+      "a missing reportHref falls back to the per-Attempt route",
+    );
+    equal(
+      attemptsReport.attempts[1]?.reportHref,
+      `/employee/assessments/${ASSESSMENT_ID}/result?attempt=2`,
+      "an explicit reportHref is carried through",
+    );
+    equal(attemptsReport.attempts[1]?.isFinalSource, true, "the Final Score source Attempt is marked");
+    equal(attemptsReport.attempts[1]?.flag, "Highest score", "the Final Score source carries its aggregation flag");
+    equal(attemptsReport.attempts[0]?.isFinalSource, false, "an earlier Attempt is not the Final Score source");
+    equal(attemptsReport.attempts[0]?.flag, null, "only the Final Score source carries the flag");
+    equal(attemptsReport.attempts[2]?.score, null, "a pending Attempt has no fabricated score");
+    equal(attemptsReport.actions.returnToAssessmentsHref, "/employee/assessments?tab=completed", "a completed report returns to the completed tab");
+    assert(
+      !("retakeHref" in attemptsReport.actions) && !("retake" in attemptsReport.actions),
+      "the report still offers no Retake action",
+    );
+  }
+
+  console.log("Per-dimension peer averages");
+  {
+    const mixedBase = buildInput({
+      seeds: [mcqSeed(), singlePromptSeed(), conversationSeed()],
+      resultState: "completed",
+      score: 74.4,
+      maxAttempts: 3,
+    });
+    const peer = (
+      index: number,
+      score: number,
+      dimensionScores: {
+        multipleChoice: number | null;
+        output: number | null;
+        prompt: number | null;
+        token_efficiency: number | null;
+      },
+    ): AssessmentCohortScore => ({
+      attemptId: 600 + index,
+      employeeId: 60 + index,
+      attemptNumber: 1,
+      score,
+      dimensionScores,
+    });
+    const three = computeEmployeeAssessmentReport({
+      ...mixedBase,
+      cohort: [
+        peer(1, 60, { multipleChoice: 50, output: 60, prompt: 60, token_efficiency: 70 }),
+        peer(2, 70, { multipleChoice: 70, output: 70, prompt: 70, token_efficiency: 80 }),
+        peer(3, 80, { multipleChoice: 90, output: 80, prompt: 80, token_efficiency: 90 }),
+      ],
+    });
+    equal(three.comparison?.averageAvailable, true, "3 peer Attempts unlock the comparison");
+    const peerScore = (key: string): number | null | undefined =>
+      three.dimensions.find((dimension) => dimension.key === key)?.peerAverage;
+    equal(peerScore("multiple_choice"), 70, "Multiple choice peer average is the mean of peer dimension scores");
+    equal(peerScore("output"), 70, "Deliverable peer average is the mean of peer dimension scores");
+    equal(peerScore("prompt"), 70, "Prompting peer average is the mean of peer dimension scores");
+    equal(peerScore("token_efficiency"), 80, "Token Efficiency peer average is the mean of peer dimension scores");
+
+    const two = computeEmployeeAssessmentReport({
+      ...mixedBase,
+      cohort: [
+        peer(1, 60, { multipleChoice: 50, output: 60, prompt: 60, token_efficiency: 70 }),
+        peer(2, 70, { multipleChoice: 70, output: 70, prompt: 70, token_efficiency: 80 }),
+      ],
+    });
+    assert(
+      two.dimensions.every((dimension) => dimension.peerAverage === null),
+      "below 3 peer Attempts every dimension peer average is null",
+    );
+
+    // Older cohort callers without dimensionScores still yield a peer-average
+    // comparison for the overall score but no per-dimension peer figures.
+    const noDimensionScores = computeEmployeeAssessmentReport({
+      ...mixedBase,
+      cohort: [
+        { attemptId: 701, employeeId: 71, attemptNumber: 1, score: 60 },
+        { attemptId: 702, employeeId: 72, attemptNumber: 1, score: 70 },
+        { attemptId: 703, employeeId: 73, attemptNumber: 1, score: 80 },
+      ],
+    });
+    equal(noDimensionScores.comparison?.averageAvailable, true, "overall comparison still uses the peer count");
+    assert(
+      noDimensionScores.dimensions.every((dimension) => dimension.peerAverage === null),
+      "missing peer dimension scores yield no per-dimension peer average",
+    );
   }
 
   console.log("Six-behaviour rollup and courses ≤3 with Course Library anchors");
@@ -752,7 +909,7 @@ suite("employee-assessment-report", async () => {
     );
     equal(
       earlierView.contextLine,
-      "Attempt 1 of 2 · highest counts · Final Score 78 (from Attempt 2)",
+      "Attempt 1 of 2 · highest score · Final Score 78 (from Attempt 2)",
       "viewing an earlier Attempt states the Final Score with its source Attempt",
     );
     equal(
@@ -762,7 +919,7 @@ suite("employee-assessment-report", async () => {
     );
     equal(earlierView.completedAt, BASE, "completion date is the stored submission time");
     equal(earlierView.actions.backToHomeHref, "/employee", "Back to home");
-    equal(earlierView.actions.returnToAssessmentsHref, "/employee/assessments", "Return to Assessments");
+    equal(earlierView.actions.returnToAssessmentsHref, "/employee/assessments?tab=completed", "Return to Assessments opens the completed tab");
     equal(earlierView.actions.viewAttemptsHref, `/employee/assessments?expanded=${ASSESSMENT_ID}#assessment-${ASSESSMENT_ID}`, "View Attempts uses the contract target");
     equal(earlierView.actions.continueAssessmentHref, `/employee/assessments/${ASSESSMENT_ID}`, "Continue assessment returns to the entry route");
     assert(!("retakeHref" in earlierView.actions) && !("retake" in earlierView.actions), "the report offers no Retake action");
@@ -781,7 +938,7 @@ suite("employee-assessment-report", async () => {
     );
     equal(
       sourceView.contextLine,
-      "Attempt 2 of 2 · highest counts · Final Score 78",
+      "Attempt 2 of 2 · highest score · Final Score 78",
       "viewing the Final Score source itself adds no '(from Attempt)' suffix",
     );
 
@@ -796,8 +953,8 @@ suite("employee-assessment-report", async () => {
         finalScoreContext: { aggregation: "average", attemptsUsed: 2, scoredAttempts: 2, sourceAttemptId: null, sourceAttemptNumber: null },
       }),
     );
-    equal(aggregate.contextLine, "Attempt 2 of 3 · average counts · Final Score 70", "average aggregation context line");
-    equal(aggregate.aggregationLabel, "average counts", "aggregation wording");
+    equal(aggregate.contextLine, "Attempt 2 of 3 · average score · Final Score 70", "average aggregation context line");
+    equal(aggregate.aggregationLabel, "average score", "aggregation wording");
 
     const unlimited = computeEmployeeAssessmentReport(
       buildInput({

@@ -12,7 +12,9 @@ import { MaterialViewer } from "./MaterialViewer";
 import { SingleTurnAnswerPanel } from "./SingleTurnAnswerPanel";
 import { singleTurnSubline } from "@/lib/chat-view-model";
 import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
+import { AttemptQuestionHandoff } from "@/components/assessment-attempt/AttemptHandoff";
 import { AttemptShellBar } from "@/components/assessment-attempt/AttemptShellBar";
+import { useAttemptClock } from "@/components/assessment-attempt/attempt-clock";
 import type { AttemptRunnerContext } from "@/components/assessment-attempt/attempt-context";
 import {
   BRIEF_DEFAULT_WIDTH,
@@ -21,6 +23,7 @@ import {
   CHAT_DEFAULT_WIDTH,
   CHAT_MAX_WIDTH,
   CHAT_MIN_WIDTH,
+  EMPTY_MATERIAL_TABS,
   activateMaterialTab,
   closeMaterialTab,
   initialMaterialTabState,
@@ -209,9 +212,17 @@ export function ExamineeRunner({
   // the header's Brief and Materials controls (#286).
   const [railOpen, setRailOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
-  // The open material tabs are a client-only Session preference: the workspace
-  // starts with the first shown material open and never writes this anywhere.
-  const [tabState, setTabState] = useState<MaterialTabState>(() => initialMaterialTabState(materialItems));
+  // The open material tabs are a client-only Session preference: the Attempt
+  // journey starts with the Materials viewer closed (T-20261214-006), while the
+  // admin preview keeps opening the first shown material. Nothing is written
+  // anywhere.
+  const [tabState, setTabState] = useState<MaterialTabState>(() =>
+    attempt === null ? initialMaterialTabState(materialItems) : EMPTY_MATERIAL_TABS,
+  );
+  // The finished-Question handoff overlay can be dismissed to review this
+  // Question; it never navigates back to a previous Question.
+  const [handoffDismissed, setHandoffDismissed] = useState(false);
+  const dismissHandoff = useCallback(() => setHandoffDismissed(true), []);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [shellWidth, setShellWidth] = useState(0);
   const [narrow, setNarrow] = useState(false);
@@ -241,6 +252,8 @@ export function ExamineeRunner({
     containerRef: shellRef,
   });
   const submitReasonId = useId();
+  // In the Attempt journey the session header carries the one Assessment clock.
+  const attemptRemaining = useAttemptClock(attempt);
 
   /** Reuses the resumed Session when the Employee View passed one, else starts a fresh one. */
   const openSession = useCallback(async (): Promise<number> => {
@@ -562,7 +575,8 @@ export function ExamineeRunner({
   const writing = phase === "writing";
   const canSubmit = isMc ? selected.length > 0 : prompt.trim().length >= 10;
   const submitReason = isMc ? SUBMIT_REASON_MC : SUBMIT_REASON_PROMPT;
-  const urgent = remaining <= 60;
+  const displayedRemaining = attemptRemaining ?? remaining;
+  const urgent = displayedRemaining <= 60;
 
   const refusalNotice =
     writing && refusal !== null ? (
@@ -581,7 +595,7 @@ export function ExamineeRunner({
         title={question.title}
         subline={singleTurnSubline(question.type === "multiple_choice" ? "multiple_choice" : "open_ended", multiSelect)}
         status={writing ? "active" : "finished"}
-        remainingSeconds={remaining}
+        remainingSeconds={displayedRemaining}
         backHref={backHref}
         backLabel={backLabel}
         railOpen={railOpen}
@@ -589,7 +603,6 @@ export function ExamineeRunner({
         materialsOpen={viewerOpen}
         onOpenMaterials={materialItems.length > 0 ? () => setViewerOpen(true) : undefined}
         variant="single-turn"
-        showTime={attempt === null}
         submitAction={
           writing ? (
             <>
@@ -800,7 +813,7 @@ export function ExamineeRunner({
               {attempt !== null && (phase === "scoring" || phase === "result") ? (
                 <div className="plate-foot">
                   <span className="helper faint">
-                    {attempt.nextQuestionHref === null ? "Last Question complete" : "Question complete"}
+                    {attempt.nextQuestionHref === null ? "All Questions finished" : "Question finished"}
                   </span>
                   <AttemptQuestionComplete attempt={attempt} />
                 </div>
@@ -831,7 +844,7 @@ export function ExamineeRunner({
                     {homeHref ? (
                       <Link href={homeHref} className="btn btn-primary btn-sm">
                         {attempt !== null
-                          ? "Back to Assessment overview"
+                          ? "Back to Employee home"
                           : preview
                             ? "Back to Ready Questions"
                             : "Back to Employee home"}
@@ -878,6 +891,9 @@ export function ExamineeRunner({
           )}
         </div>
       </div>
+      {attempt !== null && (phase === "scoring" || phase === "result") && !handoffDismissed ? (
+        <AttemptQuestionHandoff attempt={attempt} onStay={dismissHandoff} />
+      ) : null}
     </div>
   );
 }

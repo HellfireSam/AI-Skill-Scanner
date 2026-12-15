@@ -2,36 +2,41 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 /**
- * Browser coverage for the Employee home (#345; settled T-20261214-006,
- * decisions 9 and 16–18).
+ * Browser coverage for the Employee home (#345; settled T-20261214-006 refined
+ * UI, T-20261214-005 variant A wide-screen sizing).
  *
  * Against the seeded pilot stack:
  *
  * 1. an admin creates a fresh **IT** employee and a dedicated one-Question
  *    Multiple-choice Assessment delivered to that employee by name, with a past
- *    display-only due date and one Attempt — so the home has exactly one real
- *    outstanding Assessment regardless of the shared seed's history;
- * 2. the employee signs in to the home: real identity, settled nav (Assessments,
- *    Course Library, no Insights), Course Library and Continue learning both
- *    open the Course Library, the four approved analytics cards stay unlabelled,
- *    and no client-facing word "demo" appears;
- * 3. the Outstanding work row carries the real state, Questions done of N,
- *    Attempts used, the muted overdue "Due 3 days ago", Start -> the Attempt
- *    entry route and the matching next-work action;
- * 4. starting the Attempt through the #343 contract API flips the row to In
- *    progress with Resume (and the head action to Resume assessment);
- * 5. answering and submitting the Multiple-choice Question (then submitting the
- *    Attempt) flips the row to Completed with the Final Score, its Attempt
- *    context and View report; no Retake and no per-Question report link appears
- *    on the home;
+ *    display-only due date and 2 Attempts — the fresh employee was created after
+ *    every published snapshot, so the home has exactly this one delivered
+ *    Assessment;
+ * 2. the employee signs in to the home: real identity, shared 52px employee
+ *    header (Dashboard, Assessments, Course Library, no Insights), the four
+ *    analytics cards and the two-column Key takeaways region (no retired
+ *    "Key takeaways and next steps", no cycle line, no demo wording);
+ * 3. the Outstanding work row carries the simplified newest treatment —
+ *    `Not started` + `Assessment · Due 3 days ago`, the muted overdue due date,
+ *    Start -> the Attempt entry route, the live status strip and the matching
+ *    next-work action — with no Questions/Attempt counts, no Retake and no
+ *    per-Question Session-report link;
+ * 4. starting the Assessment flips the row to `In progress` with Resume and the
+ *    head action to Resume assessment; one completed Attempt then flips it to
+ *    `Completed` with `Assessment · Completed … · Final Score … · from Attempt 1`
+ *    and View report, with the status strip naming the completed Assessment and
+ *    the All Assessments link pointing at the Completed tab;
+ * 5. the home fits the single screen at 1440×900 (no page scroll, no clipped
+ *    row/action) and at 1920×1080 the content caps at the 1450px design frame
+ *    and centres while type/card sizes stay at the 1440 design size (T-005
+ *    variant A, no proportional scaling) and the shared 52px header stays fixed;
  * 6. a fresh **Business** employee (created after every published snapshot) has
- *    nothing delivered and sees the empty state.
+ *    nothing delivered and sees the empty state, whose All Assessments and
+ *    View Assessments actions open the Outstanding tab.
  *
- * Seeded history is rebuilt in #347 (Amara's 176/177 with completed and
- * in-progress Attempts); this spec builds its own Attempt state through the
- * #343 contract endpoints so it passes on the current seed and after the
- * rebuild. It links to `/employee/assessments` and the Assessment report
- * routes; the Lead integrates it once #342/#343/#344 are present.
+ * It links to `/employee/assessments` and the per-Attempt report routes. The
+ * pilot seed is shared; this spec builds its own Attempt state so it passes on
+ * the current seed and after the rebuild.
  */
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
@@ -41,6 +46,10 @@ const MCQ_KEY = "it-json-incident-extraction";
 const MCQ_TITLE = "JSON incident extraction prompt";
 const EMPLOYEE_PASSWORD = "employee-home-password";
 const EMPLOYEE_JOB_TITLE = "Senior Consultant";
+
+const OUTSTANDING_TAB = "/employee/assessments?tab=outstanding";
+const COMPLETED_TAB = "/employee/assessments?tab=completed";
+const COURSE_LIBRARY = "/employee/course-library";
 
 test.use({ viewport: { width: 1440, height: 950 } });
 
@@ -84,26 +93,6 @@ async function redeemAndSignIn(
   await expect(employee).toHaveURL(/\/login\?invited=1/);
   await signIn(employee, email, EMPLOYEE_PASSWORD, /\/employee$/);
   await expect(employee).toHaveURL(/\/employee$/);
-}
-
-/** A same-origin POST from the signed-in employee page (cookies + Origin carry). */
-async function employeePost(
-  page: Page,
-  path: string,
-  body: unknown,
-): Promise<{ status: number; data: Record<string, unknown> }> {
-  return page.evaluate(
-    async ({ path, body }) => {
-      const response = await fetch(path, {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: window.location.origin },
-        body: JSON.stringify(body),
-      });
-      const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-      return { status: response.status, data };
-    },
-    { path, body },
-  );
 }
 
 /**
@@ -150,8 +139,12 @@ async function createDedicatedAssessment(
   await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
   await admin.getByLabel("Search the directory").fill(input.examineeEmail);
   const results = admin.getByRole("list", { name: "Search results" });
-  await results.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(admin.getByRole("list", { name: "Named Examinees" }).getByRole("listitem")).toHaveCount(1);
+  const target = results.getByRole("listitem").filter({ hasText: input.examineeEmail }).first();
+  await expect(target).toBeVisible();
+  await target.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(
+    admin.getByRole("list", { name: "Named Examinees" }).getByRole("listitem"),
+  ).toHaveCount(1);
   await admin.getByRole("button", { name: "Save draft" }).first().click();
   await expect(admin.getByText("Saved just now")).toBeVisible();
 
@@ -170,10 +163,47 @@ async function createDedicatedAssessment(
   return assessmentId;
 }
 
-test("employee home: real Outstanding work, next work, nav and empty state (#345)", async ({
+/** The home's computed sizing/fit facts (T-20261214-005 variant A + the 52px chrome). */
+async function homeMetrics(page: Page) {
+  return page.evaluate(() => {
+    const root = document.getElementById("employee-home-root");
+    const headerInner = document.querySelector("header")?.firstElementChild ?? null;
+    const main = document.querySelector("main");
+    const mainRect = main ? main.getBoundingClientRect() : null;
+    const title = document.querySelector("h1");
+    const card = document.querySelector('[aria-labelledby="employee-outstanding-title"]');
+    const due = card?.querySelector("[data-home-due]");
+    const rows = [...document.querySelectorAll("[data-home-row]")];
+    return {
+      titleFont: title ? parseFloat(getComputedStyle(title).fontSize) : 0,
+      headerHeight: headerInner ? headerInner.getBoundingClientRect().height : 0,
+      cardWidth: card ? card.getBoundingClientRect().width : 0,
+      mainWidth: mainRect ? mainRect.width : 0,
+      mainLeft: mainRect ? mainRect.left : 0,
+      pageScrolls: document.documentElement.scrollHeight > window.innerHeight + 0.5,
+      rootClips: root ? root.scrollHeight > root.clientHeight + 1 : false,
+      dueScrolls: due ? due.scrollHeight > due.clientHeight + 1 : false,
+      rowsClipped: rows.some((row) => row.scrollHeight > row.clientHeight + 1),
+      actionsClipped: rows.some((row) => {
+        const action = row.querySelector("a");
+        if (!action) return false;
+        const rowRect = row.getBoundingClientRect();
+        const actionRect = action.getBoundingClientRect();
+        return (
+          actionRect.top < rowRect.top - 0.5 ||
+          actionRect.bottom > rowRect.bottom + 0.5 ||
+          actionRect.left < rowRect.left - 0.5 ||
+          actionRect.right > rowRect.right + 0.5
+        );
+      }),
+    };
+  });
+}
+
+test("employee home: refined Outstanding work, live states, nav, sizing and empty state (#345)", async ({
   browser,
 }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(600_000);
   const baseURL = test.info().project.use.baseURL;
   const adminContext = await browser.newContext({ baseURL });
   const admin = await adminContext.newPage();
@@ -204,33 +234,38 @@ test("employee home: real Outstanding work, next work, nav and empty state (#345
         name: assessmentName,
         dueDate: pastDueDate,
         examineeEmail: employeeEmail,
-        maxAttempts: 1,
+        maxAttempts: 2,
       });
       await redeemAndSignIn(employee, inviteUrl, employeeEmail);
     });
 
-    await test.step("the home shows the real identity, settled nav, Course Library actions and no demo wording", async () => {
+    await test.step("the home shows the real identity, shared 52px nav, refined cards and no retired copy", async () => {
       await expect(
         employee.getByRole("heading", { name: `Welcome back, ${employeeName.split(" ")[0]}` }),
       ).toBeVisible();
-      await expect(
-        employee.getByText(/PwC Hong Kong · IT Service Desk, IT · Q4 2026 assessment cycle/),
-      ).toBeVisible();
+      // Real identity only — the retired cycle line is gone.
+      await expect(employee.getByText(/^PwC Hong Kong · IT Service Desk, IT$/)).toBeVisible();
 
-      // The four approved analytics cards stay, unlabelled.
+      // The four approved analytics cards and the two-column Key takeaways region.
       for (const card of [
         "Your AI fluency",
         "Learning progress",
         "Score breakdown",
         "Outstanding work",
-        "Key takeaways and next steps",
       ]) {
         await expect(employee.getByRole("heading", { name: card, level: 2 })).toBeVisible();
       }
+      await expect(
+        employee.getByRole("heading", { name: "Key takeaways and next steps" }),
+      ).toHaveCount(0);
+      const takeaways = employee.getByRole("region", { name: "Key takeaways" });
+      await expect(takeaways).toBeVisible();
+      await expect(takeaways.getByRole("heading", { name: "What you do well" })).toBeVisible();
+      await expect(takeaways.getByRole("heading", { name: "What to improve" })).toBeVisible();
       await expect(employee.getByText("Practitioner", { exact: true }).first()).toBeVisible();
 
-      // Nav: Dashboard current, Assessments -> list, Course Library -> library,
-      // Insights removed (not a dead or disabled label).
+      // Shared employee header: Dashboard current, Assessments -> list,
+      // Course Library -> library, no Insights.
       const primary = employee.getByRole("navigation", { name: "Primary" });
       await expect(primary.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute(
         "aria-current",
@@ -242,165 +277,222 @@ test("employee home: real Outstanding work, next work, nav and empty state (#345
       );
       await expect(
         primary.getByRole("link", { name: "Course Library", exact: true }),
-      ).toHaveAttribute("href", "/employee/course-library");
+      ).toHaveAttribute("href", COURSE_LIBRARY);
       await expect(primary.getByText("Insights", { exact: true })).toHaveCount(0);
       await expect(employee.getByText("Insights", { exact: true })).toHaveCount(0);
 
       // Both Course Library and Continue learning open the Course Library page.
       await expect(
         employee.getByRole("link", { name: "Continue learning", exact: true }),
-      ).toHaveAttribute("href", "/employee/course-library");
+      ).toHaveAttribute("href", COURSE_LIBRARY);
       for (const link of await employee
         .getByRole("link", { name: "Course Library", exact: true })
         .all()) {
-        await expect(link).toHaveAttribute("href", "/employee/course-library");
+        await expect(link).toHaveAttribute("href", COURSE_LIBRARY);
       }
       await employee.getByRole("link", { name: "Continue learning", exact: true }).click();
-      await expect(employee).toHaveURL(/\/employee\/course-library$/);
+      await expect(employee).toHaveURL(new RegExp(`${COURSE_LIBRARY}$`));
       await expect(employee.getByRole("heading", { name: "Course Library", level: 1 })).toBeVisible();
       await employee.goto("/employee");
+      await expect(employee).toHaveURL(/\/employee$/);
 
-      // No client-facing "demo" wording anywhere on the home.
-      const pageText = await employee.locator("body").innerText();
-      expect(pageText).not.toMatch(/\bdemo\b/i);
+      // No client-facing "demo" wording and none of the retired home extras.
+      const homeText = await employee.locator("body").innerText();
+      expect(homeText).not.toMatch(/\bdemo\b/i);
+      expect(homeText).not.toContain("Assessment result");
+      expect(homeText).not.toMatch(/highest counts/i);
+      expect(homeText).not.toMatch(/assessment cycle/i);
+      expect(homeText).not.toMatch(/\bnext module\b/i);
+      expect(homeText).not.toMatch(/\brefresh\b/i);
+      expect(homeText).not.toMatch(/\bRetake\b/);
     });
 
-    await test.step("the Outstanding work row carries real progress, Attempts, the muted overdue due date and Start", async () => {
+    await test.step("the outstanding row carries the simplified Assessment + due date, Start, and no counts or Retake", async () => {
       const card = employee.getByRole("region", { name: "Outstanding work" });
       await expect(card).toBeVisible();
-      await expect(card.getByText("Live", { exact: true })).toBeVisible();
+      await expect(card.getByText("Live", { exact: true })).toHaveCount(0);
       await expect(card.getByRole("link", { name: /All Assessments/ })).toHaveAttribute(
         "href",
-        "/employee/assessments",
+        OUTSTANDING_TAB,
       );
 
-      const row = card.locator("[data-home-row]").filter({ hasText: assessmentName });
+      const row = card.locator(`[data-home-row="${assessmentId}"]`);
       await expect(row).toHaveCount(1);
       await expect(row).toHaveAttribute("data-home-state", "not_started");
       await expect(row).toContainText("Not started");
-      await expect(row).toContainText("1 Question");
-      await expect(row).toContainText("0 of 1 done");
-      await expect(row).toContainText("Attempts 0 of 1 used");
+      await expect(row).toContainText("Assessment");
+      // Simplified row meta: no Question/Attempt counts.
+      await expect(row).not.toContainText("Questions");
+      await expect(row).not.toContainText("Attempts");
+      await expect(row.locator("[data-questions-done]")).toHaveCount(0);
+      await expect(row.locator("[data-attempts-used]")).toHaveCount(0);
       await expect(row.locator("[data-due-date]")).toHaveText("Due 3 days ago");
       await expect(row.locator("[data-due-date]")).toHaveAttribute("data-overdue", "true");
 
-      // Head status strip carries the live count and the due date.
+      // Head status strip carries the live count only.
       const status = employee.locator("[data-home-status]");
       await expect(status).toHaveAttribute("data-home-status", "outstanding");
       await expect(status).toContainText("1 Assessment outstanding");
-      await expect(status).toContainText("Due 3 days ago");
+      await expect(status).not.toContainText("Due");
 
-      const startLink = row.getByRole("link", { name: /^Start/ });
-      await expect(startLink).toHaveAttribute(
+      // Start links to the Attempt entry route; the head action is the same work.
+      await expect(row.getByRole("link", { name: `Start ${assessmentName}` })).toHaveAttribute(
         "href",
         `/employee/assessments/${assessmentId}`,
       );
+      await expect(
+        employee.getByRole("link", { name: "Start assessment", exact: true }),
+      ).toHaveAttribute("href", `/employee/assessments/${assessmentId}`);
 
-      // The head next-work action starts the same not-started Assessment.
-      await expect(employee.getByRole("link", { name: "Start assessment", exact: true })).toHaveAttribute(
-        "href",
-        `/employee/assessments/${assessmentId}`,
-      );
-
-      // No Retake and no per-Question report links on the home.
+      // No Retake, no per-Question Session report and no report link while outstanding.
       expect(await card.innerText()).not.toMatch(/\bRetake\b/);
-      await expect(employee.locator('a[href*="/sessions/"]')).toHaveCount(0);
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
       await expect(employee.locator('a[href*="/employee/questions/"]')).toHaveCount(0);
       await expect(employee.locator('a[href*="/result"]')).toHaveCount(0);
     });
 
-    let attemptNumber = 1;
+    await test.step("the home fits 1440×900 and caps at 1450px on 1920×1080 without scaling type/cards", async () => {
+      await employee.setViewportSize({ width: 1440, height: 900 });
+      const narrow = await homeMetrics(employee);
+      expect(narrow.headerHeight).toBe(52);
+      expect(narrow.mainWidth).toBeCloseTo(1440, 0);
+      expect(narrow.pageScrolls).toBe(false);
+      expect(narrow.rootClips).toBe(false);
+      expect(narrow.dueScrolls).toBe(false);
+      expect(narrow.rowsClipped).toBe(false);
+      expect(narrow.actionsClipped).toBe(false);
 
-    await test.step("starting the Attempt flips the row to In progress with Resume and Resume assessment", async () => {
-      const started = await employeePost(
-        employee,
-        `/api/employee/assessments/${assessmentId}/attempts`,
-        {},
-      );
-      expect(started.status, JSON.stringify(started.data)).toBeLessThan(300);
-      expect(started.data.ok).toBe(true);
-      const attemptRecord = started.data.attempt as { attemptNumber?: unknown } | undefined;
-      if (typeof attemptRecord?.attemptNumber === "number") {
-        attemptNumber = attemptRecord.attemptNumber;
-      }
+      await employee.setViewportSize({ width: 1920, height: 1080 });
+      await expect
+        .poll(async () => (await homeMetrics(employee)).mainWidth)
+        .toBeCloseTo(1450, 0);
+      const wide = await homeMetrics(employee);
+      // Variant A max-width cap: frame centred at 1450px; no proportional scaling.
+      expect(wide.mainWidth).toBeCloseTo(1450, 0);
+      expect(wide.mainLeft).toBeCloseTo((1920 - 1450) / 2, 0);
+      expect(wide.titleFont).toBeCloseTo(narrow.titleFont, 2);
+      // The 1450px frame is 10px wider than the 1440 base, so the proportional
+      // columns grow by ~1% — type and cards are not scaled by a display factor.
+      expect(Math.abs(wide.cardWidth - narrow.cardWidth) / narrow.cardWidth).toBeLessThan(0.02);
+      expect(wide.headerHeight).toBe(52);
+      expect(wide.pageScrolls).toBe(false);
+      expect(wide.rootClips).toBe(false);
+      expect(wide.dueScrolls).toBe(false);
+      expect(wide.rowsClipped).toBe(false);
+      expect(wide.actionsClipped).toBe(false);
 
-      await employee.goto("/employee");
-      const card = employee.getByRole("region", { name: "Outstanding work" });
-      const row = card.locator("[data-home-row]").filter({ hasText: assessmentName });
-      await expect(row).toHaveAttribute("data-home-state", "in_progress");
-      await expect(row).toContainText("In progress");
-      await expect(row).toContainText("Attempt 1 in progress");
-      await expect(row).toContainText("Attempts 0 of 1 used");
-      await expect(row).toContainText("Resume at Question 1");
-
-      await expect(row.getByRole("link", { name: /^Resume/ })).toHaveAttribute(
-        "href",
-        `/employee/assessments/${assessmentId}`,
-      );
-      await expect(employee.getByRole("link", { name: "Resume assessment", exact: true })).toHaveAttribute(
-        "href",
-        `/employee/assessments/${assessmentId}`,
-      );
-      await expect(employee.locator("[data-home-status]")).toContainText("1 in progress");
-      // No per-Question report link while the Attempt is in progress.
-      await expect(employee.locator('a[href*="/sessions/"]')).toHaveCount(0);
+      await employee.setViewportSize({ width: 1440, height: 950 });
+      await expect
+        .poll(async () => (await homeMetrics(employee)).mainWidth)
+        .toBeCloseTo(1440, 0);
     });
 
-    await test.step("finishing and submitting the Attempt shows Completed with Final Score, Attempt context and View report", async () => {
-      await employee.goto(
-        `/employee/questions/${MCQ_KEY}?assessmentId=${assessmentId}&attempt=${attemptNumber}`,
+    await test.step("starting the Assessment from the home row flips it to In progress with Resume", async () => {
+      const card = employee.getByRole("region", { name: "Outstanding work" });
+      const row = card.locator(`[data-home-row="${assessmentId}"]`);
+      await row.getByRole("link", { name: `Start ${assessmentName}` }).click();
+      // No Attempt overview: Start resolves straight into Question 1 of Attempt 1.
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 60_000 },
       );
       await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible();
-      // The seeded Multiple-choice Question's correct answer is option B; either
-      // option scores deterministically through the engine.
-      await employee.getByRole("button", { name: /^B\b/ }).click();
-      const finishResponse = employee.waitForResponse(
-        (response) =>
-          /\/api\/sessions\/\d+\/finish$/.test(new URL(response.url()).pathname) &&
-          response.request().method() === "POST",
-      );
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-      expect((await finishResponse).status()).toBe(200);
 
-      const submitted = await employeePost(
-        employee,
-        `/api/employee/assessments/${assessmentId}/attempts/${attemptNumber}/submit`,
-        {},
+      await employee.getByRole("link", { name: "Employee home", exact: true }).click();
+      await expect(employee).toHaveURL(/\/employee$/);
+      const homeRow = card.locator(`[data-home-row="${assessmentId}"]`);
+      await expect(homeRow).toHaveAttribute("data-home-state", "in_progress");
+      await expect(homeRow).toContainText("In progress");
+      await expect(homeRow).toContainText("Assessment");
+      await expect(homeRow).not.toContainText("Questions");
+      await expect(homeRow).not.toContainText("Attempts");
+      await expect(homeRow.locator("[data-due-date]")).toHaveText("Due 3 days ago");
+      const resume = homeRow.getByRole("link", { name: `Resume ${assessmentName}` });
+      await expect(resume).toBeVisible();
+      await expect(resume).toHaveAttribute(
+        "href",
+        new RegExp(`^/employee/(assessments/${assessmentId}|questions/${MCQ_KEY})`),
       );
-      expect(submitted.status, JSON.stringify(submitted.data)).toBeLessThan(300);
-      expect(submitted.data.ok).toBe(true);
+      await expect(
+        employee.getByRole("link", { name: "Resume assessment", exact: true }),
+      ).toHaveAttribute(
+        "href",
+        new RegExp(`^/employee/(assessments/${assessmentId}|questions/${MCQ_KEY})`),
+      );
+      // The simplified status strip still counts outstanding only — never the old
+      // "in progress" wording.
+      const status = employee.locator("[data-home-status]");
+      await expect(status).toHaveAttribute("data-home-status", "outstanding");
+      await expect(status).toContainText("1 Assessment outstanding");
+      await expect(status).not.toContainText("in progress");
+    });
 
-      await employee.goto("/employee");
+    await test.step("finishing and submitting Attempt 1 shows Completed with Final Score, source Attempt and View report", async () => {
       const card = employee.getByRole("region", { name: "Outstanding work" });
-      const row = card.locator("[data-home-row]").filter({ hasText: assessmentName });
+      await card
+        .locator(`[data-home-row="${assessmentId}"]`)
+        .getByRole("link", { name: `Resume ${assessmentName}` })
+        .click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 60_000 },
+      );
+      await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible();
+
+      // The seeded Multiple-choice Question's correct answer is option B.
+      await employee.getByRole("button", { name: /^B\b/ }).click();
+      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
+      const dialog = employee.getByRole("dialog", { name: `Submit ${assessmentName}?` });
+      await expect(dialog).toBeVisible({ timeout: 120_000 });
+      await dialog.getByRole("button", { name: "Submit assessment", exact: true }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
+        { timeout: 60_000 },
+      );
+      await expect(employee.getByRole("heading", { name: "Assessment report", level: 1 })).toBeVisible();
+      await employee.getByRole("link", { name: "Back to home", exact: true }).click();
+      await expect(employee).toHaveURL(/\/employee$/);
+
+      const row = employee
+        .getByRole("region", { name: "Outstanding work" })
+        .locator(`[data-home-row="${assessmentId}"]`);
       await expect(row).toHaveCount(1);
       await expect(row).toHaveAttribute("data-home-state", "completed");
       await expect(row).toContainText("Completed");
-      await expect(row).toContainText(/Final Score \d/);
-      await expect(row).toContainText("Attempts 1 of 1 used");
-      await expect(row).toContainText("Final Score from Attempt 1 · Highest score");
-      await expect(row.getByRole("link", { name: /^Start|^Resume/ })).toHaveCount(0);
-
-      const reportLink = row.getByRole("link", { name: /^View report/ });
-      await expect(reportLink).toHaveAttribute(
-        "href",
-        `/employee/assessments/${assessmentId}/result?attempt=${attemptNumber}`,
+      await expect(row).toContainText(
+        /Assessment · Completed \d{1,2} [A-Z][a-z]{2} \d{4} · Final Score 100 · from Attempt 1/,
       );
-
-      // No Retake on the home; no per-Question report link.
-      expect(await card.innerText()).not.toMatch(/\bRetake\b/);
-      await expect(employee.locator('a[href*="/sessions/"]')).toHaveCount(0);
-      await expect(employee.locator("[data-home-status]")).toHaveAttribute(
-        "data-home-status",
-        "completed",
-      );
-      await expect(employee.locator("[data-home-status]")).toContainText("Final Score");
+      await expect(row).not.toContainText("Questions");
+      await expect(row).not.toContainText("Attempts");
+      await expect(row.getByRole("link", { name: /^(Start|Resume)\b/ })).toHaveCount(0);
       await expect(
-        employee.getByRole("link", { name: "View Assessments", exact: true }),
-      ).toHaveAttribute("href", "/employee/assessments");
+        row.getByRole("link", { name: `View report for ${assessmentName}` }),
+      ).toHaveAttribute("href", `/employee/assessments/${assessmentId}/result?attempt=1`);
+
+      // Status strip names the completed Assessment and emphasises the date.
+      const status = employee.locator("[data-home-status]");
+      await expect(status).toHaveAttribute("data-home-status", "completed");
+      await expect(status).toContainText(
+        new RegExp(`${assessmentName} completed \\d{1,2} [A-Z][a-z]{2} \\d{4}`),
+      );
+      await expect(status.locator("b")).toHaveText(
+        /^completed \d{1,2} [A-Z][a-z]{2} \d{4}$/,
+      );
+
+      // With nothing outstanding the head action offers the latest report and the
+      // All Assessments link targets the Completed tab; Retake/New attempt stays off.
+      await expect(
+        employee.getByRole("link", { name: "View report", exact: true }),
+      ).toHaveAttribute("href", `/employee/assessments/${assessmentId}/result?attempt=1`);
+      await expect(
+        employee.getByRole("link", { name: /All Assessments/ }),
+      ).toHaveAttribute("href", COMPLETED_TAB);
+      expect(await card.innerText()).not.toMatch(/\bRetake\b/);
+      expect(await card.innerText()).not.toMatch(/\bNew attempt\b/);
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
     });
 
-    await test.step("an employee with nothing delivered sees the empty state", async () => {
+    await test.step("an employee with nothing delivered sees the empty state and its Outstanding-tab actions", async () => {
       // A fresh Business employee created after every published snapshot has no
       // delivered Assessment (the dedicated Assessment names one employee only).
       const inviteUrl = await createEmployee(admin, {
@@ -416,9 +508,7 @@ test("employee home: real Outstanding work, next work, nav and empty state (#345
           name: `Welcome back, ${emptyName.split(" ")[0]}`,
         }),
       ).toBeVisible();
-      await expect(
-        emptyEmployee.getByText(/PwC Hong Kong · Finance, Business · Q4 2026 assessment cycle/),
-      ).toBeVisible();
+      await expect(emptyEmployee.getByText(/^PwC Hong Kong · Finance, Business$/)).toBeVisible();
 
       const card = emptyEmployee.getByRole("region", { name: "Outstanding work" });
       await expect(card).toBeVisible();
@@ -426,11 +516,11 @@ test("employee home: real Outstanding work, next work, nav and empty state (#345
       await expect(card.getByText("No Assessments outstanding", { exact: true })).toBeVisible();
       await expect(card.getByRole("link", { name: "All Assessments →" })).toHaveAttribute(
         "href",
-        "/employee/assessments",
+        OUTSTANDING_TAB,
       );
       await expect(card.getByRole("link", { name: "View Assessments →" })).toHaveAttribute(
         "href",
-        "/employee/assessments",
+        OUTSTANDING_TAB,
       );
       await expect(emptyEmployee.locator("[data-home-status]")).toHaveAttribute(
         "data-home-status",
@@ -441,7 +531,7 @@ test("employee home: real Outstanding work, next work, nav and empty state (#345
       );
       await expect(
         emptyEmployee.getByRole("link", { name: "View Assessments", exact: true }),
-      ).toHaveAttribute("href", "/employee/assessments");
+      ).toHaveAttribute("href", OUTSTANDING_TAB);
 
       const primary = emptyEmployee.getByRole("navigation", { name: "Primary" });
       await expect(primary.getByRole("link", { name: "Assessments", exact: true })).toHaveAttribute(
@@ -450,9 +540,10 @@ test("employee home: real Outstanding work, next work, nav and empty state (#345
       );
       await expect(
         emptyEmployee.getByRole("link", { name: "Continue learning", exact: true }),
-      ).toHaveAttribute("href", "/employee/course-library");
+      ).toHaveAttribute("href", COURSE_LIBRARY);
       const emptyText = await emptyEmployee.locator("body").innerText();
       expect(emptyText).not.toMatch(/\bdemo\b/i);
+      expect(emptyText).not.toMatch(/\bRetake\b/);
     });
   } finally {
     await employeeContext.close();

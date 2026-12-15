@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { AccountMenu } from "@/components/AccountMenu";
-import { PwCLogo } from "@/components/icons";
+import { EmployeeTopbar } from "@/components/EmployeeTopbar";
 import type { AuthIdentity } from "@/lib/auth/identity";
 import {
   INCOMPLETE_COPY,
@@ -28,7 +27,14 @@ import styles from "./AssessmentResult.module.css";
  * preview input in #346). The component renders only what the model contains:
  * the client-facing name is **Assessment report**, there is no "demo" wording,
  * no per-Question detail and no Retake action (Retake lives on the Assessments
- * list). The approved viewport-fitting loop (`--rep-dh`, 0.6–1.02) is kept.
+ * list). The approved viewport-fitting loop (`--rep-dh`, 0.6–1.02) is kept but
+ * the shared 52px employee header is fixed chrome and never scaled.
+ *
+ * T-20261214-006 newest port: the shared `EmployeeTopbar` replaces the custom
+ * dashboard nav; the Attempts selector sits in the content area above the
+ * result grid; the action bar is Back to home + Return to Assessments only (the
+ * list's tab follows the report state); per-dimension peer averages/markers and
+ * the overall comparison fallback come from the model.
  *
  * States: `completed` (including the zero flag), `scoring` (no figures, refresh)
  * and `incomplete` (no completed figures, Continue assessment).
@@ -45,6 +51,29 @@ function fmt(value: number): string {
 
 function clampPercent(value: number): number {
   return Math.max(0, Math.min(100, value));
+}
+
+const ATTEMPT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** "5 Dec 2026" — the short date the Attempts selector prints. */
+function formatAttemptDate(value: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getUTCDate()} ${ATTEMPT_MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
 /**
@@ -114,7 +143,15 @@ export function AssessmentResult({
       observer.disconnect();
       root.style.removeProperty("--rep-dh");
     };
-  }, [report.state, report.makeup, report.dimensions.length, report.strengths.length, report.gaps.length]);
+  }, [
+    report.state,
+    report.makeup,
+    report.attemptNumber,
+    report.attempts.length,
+    report.dimensions.length,
+    report.strengths.length,
+    report.gaps.length,
+  ]);
 
   const { state, makeup, composition } = report;
   const showsResult = state === "completed";
@@ -131,32 +168,7 @@ export function AssessmentResult({
 
   return (
     <div className={styles.app} ref={appRef}>
-      <header className={styles.dashNav}>
-        <div className={styles.dashNavInner}>
-          <Link className={styles.dashBrand} href="/employee">
-            <PwCLogo className={styles.brandLogo} />
-            <span className={styles.dashBrandWord}>AI Skill Scanner</span>
-          </Link>
-          <nav className={styles.dashLinks} aria-label="Primary">
-            <Link className={styles.dashLink} href="/employee">
-              Dashboard
-            </Link>
-            <Link
-              className={`${styles.dashLink} ${styles.dashLinkActive}`}
-              href="/employee/assessments"
-              aria-current="page"
-            >
-              Assessments
-            </Link>
-            <Link className={styles.dashLink} href="/employee/course-library">
-              Course Library
-            </Link>
-          </nav>
-          <div className={styles.dashUtils}>
-            <AccountMenu identity={identity} />
-          </div>
-        </div>
-      </header>
+      <EmployeeTopbar identity={identity} active="assessments" />
 
       <div className={styles.dashHero}>
         <div className={styles.dashHeroImg} aria-hidden="true" />
@@ -164,7 +176,6 @@ export function AssessmentResult({
           <div className={styles.heroMain}>
             <h1 className={styles.dashTitle}>Assessment report</h1>
             <p className={styles.dashSub}>{report.identityLine}</p>
-            <p className={styles.contextLine}>{report.contextLine}</p>
             <div className={styles.dashMeta}>
               {meta.map((item) => (
                 <span key={item.label} className={styles.dashMetaItem}>
@@ -173,13 +184,13 @@ export function AssessmentResult({
                 </span>
               ))}
             </div>
+            <p className={styles.contextLine}>
+              <ContextLine line={report.contextLine} />
+            </p>
           </div>
           <div className={styles.dashActions}>
             <Link className="btn btn-secondary" href={report.actions.backToHomeHref}>
               Back to home
-            </Link>
-            <Link className="btn btn-secondary" href={report.actions.viewAttemptsHref}>
-              View Attempts
             </Link>
             <Link className="btn btn-primary" href={report.actions.returnToAssessmentsHref}>
               Return to Assessments
@@ -189,6 +200,7 @@ export function AssessmentResult({
       </div>
 
       <main className={styles.repWrap} data-fit="wrap">
+        {showsResult ? <AttemptsStrip report={report} /> : null}
         {showsResult ? <ResultGrid report={report} /> : null}
 
         {showsScoring ? (
@@ -198,13 +210,21 @@ export function AssessmentResult({
             done={report.questionsScored}
             idle={false}
             actions={
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => window.location.reload()}
-              >
-                Refresh report
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => window.location.reload()}
+                >
+                  Refresh report
+                </button>
+                <Link className="btn btn-secondary" href={report.actions.returnToAssessmentsHref}>
+                  Return to Assessments
+                </Link>
+                <Link className="btn btn-secondary" href={report.actions.backToHomeHref}>
+                  Back to home
+                </Link>
+              </>
             }
           />
         ) : null}
@@ -225,6 +245,59 @@ export function AssessmentResult({
 
         {showsNotApplicable ? <NotApplicablePanel /> : null}
       </main>
+    </div>
+  );
+}
+
+/**
+ * The context line prints "Attempt N of M · highest score · Final Score X
+ * (from Attempt N)". Only the Final Score portion takes the ink/bold treatment
+ * of the approved design; the Attempt and aggregation text stays muted.
+ */
+function ContextLine({ line }: { line: string }) {
+  const at = line.indexOf("Final Score");
+  if (at === -1) return <>{line}</>;
+  const head = line.slice(0, at);
+  const tail = line.slice(at);
+  const suffixAt = tail.indexOf(" (from Attempt");
+  const score = suffixAt === -1 ? tail : tail.slice(0, suffixAt);
+  const suffix = suffixAt === -1 ? "" : tail.slice(suffixAt);
+  return (
+    <>
+      {head}
+      <span className={styles.contextScore}>{score}</span>
+      {suffix}
+    </>
+  );
+}
+
+/**
+ * The Attempts selector (completed reports only). Each item links to that
+ * Attempt's report; the viewed Attempt carries `aria-pressed` and the Final
+ * Score source carries its aggregation flag from the model (e.g. Highest score).
+ */
+function AttemptsStrip({ report }: { report: AssessmentReportModel }) {
+  if (report.attempts.length === 0) return null;
+  return (
+    <div className={styles.attempts} role="group" aria-label="Attempts">
+      <span className={styles.attemptsLabel}>Attempts</span>
+      {report.attempts.map((attempt) => {
+        const selected = attempt.attemptNumber === report.attemptNumber;
+        const date = formatAttemptDate(attempt.completedAt);
+        return (
+          <Link
+            key={attempt.attemptNumber}
+            className={styles.attempt}
+            href={attempt.reportHref}
+            aria-pressed={selected}
+          >
+            <span className={styles.attemptN}>Attempt {attempt.attemptNumber}</span>
+            <b className={styles.attemptScore}>{attempt.score !== null ? fmt(attempt.score) : "—"}</b>
+            {date ? <span className={styles.attemptDate}>{date}</span> : null}
+            {attempt.flag ? <span className={styles.attemptFlag}>{attempt.flag}</span> : null}
+          </Link>
+        );
+      })}
     </div>
   );
 }
@@ -342,7 +415,7 @@ function ResultGrid({ report }: { report: AssessmentReportModel }) {
         ) : (
           <div className={styles.labelNa}>
             <span className={styles.helper}>No learner label for this Assessment</span>
-            <p className={styles.note}>{report.notes.labelUnavailable}</p>
+            <p className={styles.naCopy}>{report.notes.labelUnavailable}</p>
           </div>
         )}
       </section>
@@ -402,16 +475,40 @@ function ResultGrid({ report }: { report: AssessmentReportModel }) {
                       className={styles.barFill}
                       style={{ width: `${clampPercent(dimension.score)}%` }}
                     />
+                    {dimension.peerAverage !== null ? (
+                      <span
+                        className={styles.barPeer}
+                        style={{ left: `${clampPercent(dimension.peerAverage)}%` }}
+                        data-peer-marker
+                      />
+                    ) : null}
                   </span>
+                  {dimension.peerAverage !== null ? (
+                    <span className={styles.browPeer} data-peer-value>
+                      Peer: <b>{fmt(dimension.peerAverage)}</b>
+                    </span>
+                  ) : null}
                   <span className={styles.browWeight}>Weight: {dimension.weight}%</span>
                 </div>
               ))}
+            </div>
+            <div className={styles.legend}>
+              <span data-legend-score>
+                <span className={`${styles.key} ${styles.keyYou}`} aria-hidden="true" />
+                Your score
+              </span>
+              {report.dimensions.some((dimension) => dimension.peerAverage !== null) ? (
+                <span data-legend-peer>
+                  <span className={`${styles.key} ${styles.keyPeer}`} aria-hidden="true" />
+                  Peer average
+                </span>
+              ) : null}
             </div>
           </>
         ) : (
           <div className={styles.breakdownNa}>
             <span className={styles.helper}>Multiple choice-only Assessment</span>
-            <p className={styles.note}>{report.notes.breakdownUnavailable}</p>
+            <p className={styles.naCopy}>{report.notes.breakdownUnavailable}</p>
           </div>
         )}
         {report.notes.zero ? <p className={styles.note}>{report.notes.zero}</p> : null}
@@ -479,32 +576,75 @@ function ComparisonSide({ comparison }: { comparison: AssessmentReportComparison
   if (!comparison) return null;
   const average = comparison.average;
   const showAverage = comparison.averageAvailable && average !== null;
-  const showPercentile = comparison.percentileAvailable && comparison.percentileSentence !== null;
+  const showPercentile =
+    comparison.percentileAvailable &&
+    comparison.percentile !== null &&
+    comparison.percentileSentence !== null;
+
+  // Below the peer-average threshold the whole comparison is the honest
+  // fallback block (no peer number, no percentile box).
+  if (!showAverage) {
+    const fallback = comparison.fallback ?? "Not enough completions yet.";
+    return (
+      <div className={styles.fallback}>
+        <div className={styles.overline}>Assessment comparison</div>
+        <p>
+          <FallbackSentence text={fallback} />
+        </p>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className={styles.overline}>Peer average</div>
-      {showAverage ? (
-        <>
-          <div className={styles.peerNum}>
-            <span>{fmt(average)}</span> <span>/ 100</span>
-          </div>
-          <div className={styles.peerFrom}>
-            from <span>{comparison.peerCount}</span> employees
-          </div>
-        </>
-      ) : null}
+      <div className={styles.peerNum}>
+        <span>{fmt(average)}</span> <span>/ 100</span>
+      </div>
+      <div className={styles.peerFrom}>
+        from <span>{comparison.peerCount}</span> employees
+      </div>
       <hr className={styles.overallDivider} />
       <div className={styles.percentile}>
         <ResultIcon name="info" className={styles.percentileIcon} />
         {showPercentile ? (
           <p>
-            You scored higher than <b>{comparison.percentile}%</b> of employees who completed this
-            Assessment.
+            <PercentileSentence
+              sentence={comparison.percentileSentence!}
+              percentile={comparison.percentile!}
+            />
           </p>
         ) : (
-          <p>{comparison.fallback ?? "Not enough completions yet."}</p>
+          <p>
+            <FallbackSentence text={comparison.fallback ?? "Not enough completions yet."} />
+          </p>
         )}
       </div>
+    </>
+  );
+}
+
+/** Bold the lead sentence of a fallback sentence (the model holds the full copy). */
+function FallbackSentence({ text }: { text: string }) {
+  const end = text.indexOf(". ");
+  if (end === -1) return <>{text}</>;
+  return (
+    <>
+      <b>{text.slice(0, end + 1)}</b> {text.slice(end + 2)}
+    </>
+  );
+}
+
+/** Bold the percentile figure inside the model's own sentence. */
+function PercentileSentence({ sentence, percentile }: { sentence: string; percentile: number }) {
+  const figure = `${percentile}%`;
+  const at = sentence.indexOf(figure);
+  if (at === -1) return <>{sentence}</>;
+  return (
+    <>
+      {sentence.slice(0, at)}
+      <b>{figure}</b>
+      {sentence.slice(at + figure.length)}
     </>
   );
 }

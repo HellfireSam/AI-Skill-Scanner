@@ -28,100 +28,17 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* ------------------------------------------------------------------- nav */
-
-.dashNav {
-  flex: none;
-  background: #fff;
-  border-bottom: 1px solid #e7e1da;
-}
-
-.dashNavInner {
-  display: flex;
-  align-items: center;
-  gap: calc(24px * var(--rep-dh));
-  height: calc(52px * var(--rep-dh));
-  padding: 0 28px;
-}
-
-.dashBrand {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(9px * var(--rep-dh));
-  text-decoration: none;
-  color: var(--ink);
-}
-
-.brandLogo {
-  display: block;
-  width: auto;
-  height: calc(29px * var(--rep-dh));
-}
-
-.dashBrandWord {
-  font-family: var(--sans);
-  font-size: calc(15.5px * var(--rep-dh));
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-}
-
-.dashLinks {
-  display: flex;
-  align-items: center;
-  gap: calc(26px * var(--rep-dh));
-  margin-left: calc(14px * var(--rep-dh));
-}
-
-.dashLink {
-  font-size: calc(14px * var(--rep-dh));
-  line-height: 1;
-  color: #2d2d2d;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.dashLink:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.dashLinkActive {
-  font-weight: 700;
-  color: #000;
-}
-
-.dashUtils {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-}
-
-/* The shipped account menu keeps its behaviour; only the avatar takes the
-   reference chrome's size, round shape and type. */
-.dashUtils :global(.avatar) {
-  width: calc(34px * var(--rep-dh));
-  height: calc(34px * var(--rep-dh));
-  border-radius: 50%;
-  border: 0;
-  background: #000;
-  color: #fff;
-  font-family: var(--sans);
-  font-size: calc(11.5px * var(--rep-dh));
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-}
-
 /* ------------------------------------------------------------------ hero */
 
+/* The shared EmployeeTopbar is the 52px chrome above this hero; it is fixed
+   and never scaled. The hero sizes its own content (title, identity, meta,
+   context) and the fit loop shrinks the report below it. */
 .dashHero {
   display: block;
   flex: none;
   position: relative;
   overflow: hidden;
   background: #fff;
-  height: calc(150px * var(--rep-dh));
   padding: calc(12px * var(--rep-dh)) 28px calc(10px * var(--rep-dh));
 }
 
@@ -194,11 +111,89 @@
 }
 
 .contextLine {
-  margin: calc(7px * var(--rep-dh)) 0 0;
-  font-size: calc(13.5px * var(--rep-dh));
-  font-weight: 700;
-  line-height: 1.4;
+  margin: calc(10px * var(--rep-dh)) 0 0;
+  font-size: calc(12.5px * var(--rep-dh));
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.contextScore {
   color: var(--ink);
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------- attempts selector */
+
+.attempts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(8px * var(--rep-dh)) calc(10px * var(--rep-dh));
+  margin-top: calc(8px * var(--rep-dh));
+  margin-bottom: calc(10px * var(--rep-dh));
+}
+
+.attemptsLabel {
+  margin-right: calc(4px * var(--rep-dh));
+  font-size: calc(10.5px * var(--rep-dh));
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.attempt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: calc(7px * var(--rep-dh));
+  padding: calc(5px * var(--rep-dh)) calc(9px * var(--rep-dh));
+  border: 1px solid var(--line);
+  background: #fff;
+  font-family: var(--sans);
+  font-size: calc(11.5px * var(--rep-dh));
+  line-height: 1.2;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.attempt:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.attempt[aria-pressed="true"] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.attemptN {
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.attemptScore {
+  font-family: var(--serif);
+  font-size: calc(16px * var(--rep-dh));
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.attemptDate {
+  font-size: calc(10.5px * var(--rep-dh));
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.attemptFlag {
+  padding: 1px calc(5px * var(--rep-dh));
+  border: 1px solid var(--line-strong);
+  font-size: calc(10.5px * var(--rep-dh));
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .dashActions {
@@ -451,6 +446,23 @@
   color: var(--ink);
 }
 
+/* Below the peer-average threshold the whole comparison is the honest
+   fallback: "Assessment comparison" overline + the full sentence. */
+.fallback {
+  min-width: 0;
+}
+
+.fallback p {
+  margin: calc(6px * var(--rep-dh)) 0 0;
+  font-size: calc(13px * var(--rep-dh));
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.fallback b {
+  color: var(--ink);
+}
+
 /* --------------------------------------------------------- learner label */
 
 .labelMain {
@@ -609,7 +621,7 @@
 
 .brow {
   display: grid;
-  grid-template-columns: minmax(88px, 116px) 62px minmax(0, 1fr) 72px;
+  grid-template-columns: minmax(88px, 116px) 58px minmax(0, 1fr) 70px 64px;
   align-items: center;
   gap: calc(8px * var(--rep-dh));
   padding: calc(5px * var(--rep-dh)) 0;
@@ -721,6 +733,20 @@
 .labelNa,
 .breakdownNa {
   margin-top: calc(4px * var(--rep-dh));
+}
+
+.labelNa .helper,
+.breakdownNa .helper {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.naCopy {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
 }
 
 /* -------------------------------------------------------------- feedback */
@@ -1098,9 +1124,6 @@
     height: auto;
     min-height: 100dvh;
     overflow: visible;
-  }
-  .dashLinks {
-    display: none;
   }
   .dashHero {
     height: auto;

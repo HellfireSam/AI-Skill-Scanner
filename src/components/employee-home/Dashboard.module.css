@@ -960,10 +960,13 @@
   overflow-y: auto;
 }
 .dueRow {
-  flex: 1 1 0;
+  /* Grow to share the card's height, never shrink below the row's content:
+     when the card is short for the number of rows, `.due` scrolls instead of
+     clipping the row text or its action button on a wide-but-short window. */
+  flex: 1 0 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: calc(var(--ts) * var(--tw) * 11px);
   padding: calc(var(--vs) * var(--vw) * 4px) 0;
@@ -1290,6 +1293,23 @@
   .app {
     --ts: 0.92;
     --vs: 0.76;
+  }
+}
+
+/* ==========================================================================
+   T-20261214-005 · variant A "max-width cap" (page-scoped).
+   At wide screens the dashboard content frames at the 1450px design width and
+   centres; every type/card/spacing size stays at the 1440 design size (no
+   proportional up/down scaling). The shared 52px EmployeeTopbar stays
+   full-width/fixed across employee surfaces and the hero art stays full-bleed.
+   At <=1440 this rule is inert.
+   ========================================================================== */
+@media (min-width: 1441px) {
+  .main {
+    width: 100%;
+    max-width: 1450px;
+    margin-left: auto;
+    margin-right: auto;
   }
 }
 

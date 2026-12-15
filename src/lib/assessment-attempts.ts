@@ -41,6 +41,7 @@ import type {
   AssessmentAttemptResultState,
   AssessmentAttemptSessionFact,
   AssessmentAttemptState,
+  AssessmentCohortDimensionScores,
   AssessmentCohortScore,
   AssessmentDueDateStatus,
   AssessmentFinalScoreContext,
@@ -753,6 +754,55 @@ export function computeAttemptResult(
   };
 }
 
+function roundOneDecimal(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/**
+ * Per-dimension scores for one completed Attempt under the report's makeup rules:
+ * Multiple choice is the mean across MCQ Questions (answer-key share); each
+ * weighted dimension is the equal-weight mean across weighted Questions (an
+ * unscored/failed/unanswered Question counts 0). Returns null for a dimension
+ * the version does not contain. Used for the Assessment comparison cohort so
+ * the report can show per-dimension peer averages without re-deriving them from
+ * peer Sessions.
+ */
+export function computeAttemptDimensionScores(
+  questions: readonly AssessmentQuestionSummary[],
+  facts: readonly AssessmentAttemptSessionFact[],
+): AssessmentCohortDimensionScores {
+  const mcqQuestions = questions.filter((question) => question.type === "multiple_choice");
+  const weightedQuestions = questions.filter((question) => question.type !== "multiple_choice");
+  const mcqValues = mcqQuestions.map((question) => {
+    const fact = selectSession(facts, question.questionId);
+    if (!fact || !isDoneFact(fact) || isPendingJudge(fact)) return 0;
+    const outcome = fact.outcome;
+    return outcome && outcome.status === "scored" && outcome.weightedTotal !== null ? outcome.weightedTotal : 0;
+  });
+  const weightedMean = (key: "output" | "prompt" | "token_efficiency"): number | null => {
+    if (weightedQuestions.length === 0) return null;
+    const values = weightedQuestions.map((question) => {
+      const fact = selectSession(facts, question.questionId);
+      if (!fact || !isDoneFact(fact) || isPendingJudge(fact)) return 0;
+      const outcome = fact.outcome;
+      if (!outcome || outcome.status !== "scored") return 0;
+      const score =
+        key === "output" ? outcome.outputScore : key === "prompt" ? outcome.promptScore : outcome.tokenScore;
+      return typeof score === "number" && Number.isFinite(score) ? score : 0;
+    });
+    return roundOneDecimal(values.reduce((sum, value) => sum + value, 0) / values.length);
+  };
+  return {
+    multipleChoice:
+      mcqValues.length === 0
+        ? null
+        : roundOneDecimal(mcqValues.reduce((sum, value) => sum + value, 0) / mcqValues.length),
+    output: weightedMean("output"),
+    prompt: weightedMean("prompt"),
+    token_efficiency: weightedMean("token_efficiency"),
+  };
+}
+
 /** One submitted Attempt's outcome for the Final Score aggregation. */
 export interface AttemptOutcomeForAggregate {
   attempt: AssessmentAttemptRecord;
@@ -1370,6 +1420,8 @@ export async function loadAssessmentAttemptResultInput(args: {
       attemptId: entry.id,
       score: entryComputation.resultState === "completed" ? entryComputation.score : null,
       resultState: entryComputation.resultState,
+      submittedAt: entry.submittedAt,
+      reportHref: buildAttemptReportHref(args.assessmentId, entry.attemptNumber),
     });
   }
   const fallbackAggregation = snapshot.attemptPolicy.attemptAggregation;
@@ -1405,13 +1457,15 @@ export async function loadAssessmentAttemptResultInput(args: {
   const cohort: AssessmentCohortScore[] = [];
   for (const row of cohortRows) {
     if (row.employeeId === args.employeeId) continue;
-    const peerComputation = computeAttemptResult(snapshot.questions, peerFacts.get(row.id) ?? []);
+    const peerFactsForAttempt = peerFacts.get(row.id) ?? [];
+    const peerComputation = computeAttemptResult(snapshot.questions, peerFactsForAttempt);
     if (peerComputation.resultState !== "completed" || peerComputation.score === null) continue;
     cohort.push({
       attemptId: row.id,
       employeeId: row.employeeId,
       attemptNumber: row.attemptNumber,
       score: peerComputation.score,
+      dimensionScores: computeAttemptDimensionScores(snapshot.questions, peerFactsForAttempt),
     });
   }
 

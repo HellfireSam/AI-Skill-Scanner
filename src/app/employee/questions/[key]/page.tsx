@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AppTopbar } from "@/components/AppTopbar";
-import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
+import { EmployeeTopbar } from "@/components/EmployeeTopbar";
 import { AttemptShellBar } from "@/components/assessment-attempt/AttemptShellBar";
-import type { AttemptRunnerContext } from "@/components/assessment-attempt/attempt-context";
+import {
+  AttemptSubmitPlate,
+  AttemptUnavailablePlate,
+} from "@/components/assessment-attempt/AttemptHandoff";
 import { ConversationRunner } from "@/components/examinee/ConversationRunner";
 import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
 import { PageHeader } from "@/components/ui";
@@ -22,7 +24,8 @@ export const dynamic = "force-dynamic";
 type RouteIdentity = Awaited<ReturnType<typeof requireEmployeeIdentity>>;
 
 /**
- * The Employee View take surface (ticket #24, #336, Attempt journey #343).
+ * The Employee View take surface (ticket #24, #336, Attempt journey #343;
+ * newest T-20261214-006 UI).
  *
  * It is deliberately the same Examinee View an admin previews: the same runners,
  * the same engine endpoints, the same evidence. Two delivery paths share it:
@@ -33,8 +36,10 @@ type RouteIdentity = Awaited<ReturnType<typeof requireEmployeeIdentity>>;
  *   is the Attempt journey: the pinned Attempt's ordered Questions gate what may
  *   open, an in-progress Attempt resumes the current Question (and a live Session
  *   is resumed even if the Question has since dropped out of Ready), and finishing
- *   a Question offers the next Question or Submit assessment instead of a
- *   per-Question report. The Assessment shell bar owns the one Assessment clock.
+ *   a Question opens the handoff overlay (Next question / Stay on this question,
+ *   or the last-Question Submit confirmation) instead of a per-Question report.
+ *   There is no overview page and no Previous-question navigation: a finished
+ *   Question never reopens inside its Attempt.
  *
  * A live Session is resumed on either path even if the Question has since dropped
  * out of Ready: it was started under a snapshotted harness/config and its work
@@ -89,60 +94,30 @@ async function DeliveredAssessmentTakePage({
 
   if (view.kind === "unavailable") {
     return (
-      <AttemptPlate
-        identity={identity}
-        context={view.context}
-        title={view.questionTitle ?? "Question"}
-        heading={view.heading}
-        body={view.body}
-      />
+      <div className="shell">
+        <EmployeeTopbar identity={identity} active="assessments" />
+        <AttemptShellBar context={view.context} />
+        <AttemptUnavailablePlate
+          context={view.context}
+          heading={view.heading}
+          body={view.body}
+        />
+      </div>
     );
   }
 
   if (view.kind === "submit") {
     return (
       <div className="shell">
-        <AppTopbar identity={identity} homeHref="/employee" />
+        <EmployeeTopbar identity={identity} active="assessments" />
         <AttemptShellBar context={view.context} />
-        <main className="wrap">
-          <nav className="breadcrumb" aria-label="Breadcrumb">
-            <Link href="/employee">Employee home</Link>
-            <span>/</span>
-            <Link href={view.context.overviewHref}>{view.context.assessmentName}</Link>
-            <span>/</span>
-            <span>Submit assessment</span>
-          </nav>
-          <PageHeader
-            kicker="Assessment"
-            title="Submit assessment"
-            subtitle={`All ${view.questionsTotal} Questions in ${view.context.assessmentName} are complete. Submit the Assessment to open its report.`}
-          />
-          <div className="plate">
-            <div className="plate-body space-y-4">
-              <p className="helper muted">
-                Submitting completes this Attempt and opens its Assessment report.
-              </p>
-              <div className="flex flex-wrap items-start gap-3">
-                <AttemptQuestionComplete attempt={view.context} />
-                <Link href={view.context.overviewHref} className="btn btn-secondary">
-                  Assessment overview
-                </Link>
-              </div>
-            </div>
-          </div>
-        </main>
-        <footer className="footer">
-          <div className="footer-inner">
-            <span>Employee view</span>
-            <span>Attempt {view.context.attemptNumber}</span>
-          </div>
-        </footer>
+        <AttemptSubmitPlate context={view.context} />
       </div>
     );
   }
 
   const { context, question, materialItems, activeSession, multiSelect } = view;
-  const overviewHref = context.overviewHref;
+  const homeHref = "/employee";
 
   if (question.type === "conversation") {
     return (
@@ -156,8 +131,8 @@ async function DeliveredAssessmentTakePage({
         }}
         materialItems={materialItems}
         resumeSessionId={activeSession?.sessionId ?? null}
-        backHref={overviewHref}
-        backLabel="Assessment overview"
+        backHref={homeHref}
+        backLabel="Employee home"
         assessmentId={assessmentId}
         attempt={context}
       />
@@ -178,60 +153,12 @@ async function DeliveredAssessmentTakePage({
       materialItems={materialItems}
       multiSelect={multiSelect}
       resumeSession={activeSession}
-      homeHref={overviewHref}
-      backHref={overviewHref}
-      backLabel="Assessment overview"
+      homeHref={homeHref}
+      backHref={homeHref}
+      backLabel="Employee home"
       assessmentId={assessmentId}
       attempt={context}
     />
-  );
-}
-
-/** The "not available yet" plate for a Question that dropped out of Ready. */
-function AttemptPlate({
-  identity,
-  context,
-  title,
-  heading,
-  body,
-}: {
-  identity: AuthIdentity;
-  context: AttemptRunnerContext;
-  title: string;
-  heading: string;
-  body: string;
-}) {
-  return (
-    <div className="shell">
-      <AppTopbar identity={identity} homeHref="/employee" />
-      <AttemptShellBar context={context} />
-      <main className="wrap">
-        <nav className="breadcrumb" aria-label="Breadcrumb">
-          <Link href="/employee">Employee home</Link>
-          <span>/</span>
-          <Link href={context.overviewHref}>{context.assessmentName}</Link>
-          <span>/</span>
-          <span>{title}</span>
-        </nav>
-        <PageHeader kicker="Assessment" title={heading} subtitle={body} />
-        <div className="plate">
-          <div className="plate-body flex flex-wrap items-center gap-3">
-            <Link href={context.overviewHref} className="btn btn-primary">
-              Assessment overview
-            </Link>
-            <Link href="/employee" className="btn btn-secondary">
-              Employee home
-            </Link>
-          </div>
-        </div>
-      </main>
-      <footer className="footer">
-        <div className="footer-inner">
-          <span>Employee view</span>
-          <span>Attempt in progress</span>
-        </div>
-      </footer>
-    </div>
   );
 }
 
@@ -350,18 +277,20 @@ function UnavailablePlate({
 }) {
   return (
     <div className="shell">
-      <AppTopbar identity={identity} homeHref="/employee" />
+      <EmployeeTopbar identity={identity} active="assessments" />
       <main className="wrap">
         <nav className="breadcrumb" aria-label="Breadcrumb">
           <Link href="/employee">Employee home</Link>
           <span>/</span>
+          <Link href="/employee/assessments">Assessments</Link>
+          <span>/</span>
           <span>{title}</span>
         </nav>
-        <PageHeader title={heading} subtitle={body} />
+        <PageHeader kicker="Assessment" title={heading} subtitle={body} />
         <div className="plate">
           <div className="plate-body">
             <Link href="/employee" className="btn btn-primary">
-              Back to Employee home
+              Back to home
             </Link>
           </div>
         </div>

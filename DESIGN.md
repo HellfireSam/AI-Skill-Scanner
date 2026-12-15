@@ -246,7 +246,12 @@ and a hairline divider, and the favicon crops the PwC colour mark from the same 
   groups sub-content, never as an orphaned label.
 - 8px base spacing. 40px page gutters at desktop (28px tablet, 20px phone); 56–64px between sections;
   generous whitespace inside tables and panels.
-- Content container 1280px; prose measures cap around 68–78ch.
+- Content container 1280px; prose measures cap around 68–78ch. The two dashboards (Employee home and
+  Admin Organisation overview) carry the page-scoped T-20261214-005 **variant A max-width cap**: at
+  ≤1440×900 the agreed 1440 composition is unchanged; above 1440 the content frames at 1450px and
+  centres while type, cards and spacing keep their 1440 design sizes (no proportional up/down
+  scaling). The shared recurring header (52px employee, 56px admin) stays full-width/fixed and is
+  never part of the cap.
 - Focus is a 2px black outline with 2px offset. The composer focus is a double black hairline. Selection
   uses the warm orange tint.
 - **Motion is one grammar, not decoration**: `--ease: cubic-bezier(0.2, 0.7, 0.2, 1)` with 150ms for
@@ -265,17 +270,21 @@ content of a control carries an explicit `aria-label` and the decorative ones ar
 
 ## 4. Chrome and navigation
 
-`src/components/AppTopbar.tsx`, `NavLinks.tsx`, `Menu.tsx`, `AccountMenu.tsx`, `PublicShell.tsx`.
+`src/components/AppTopbar.tsx`, `EmployeeTopbar.tsx`, `NavLinks.tsx`, `Menu.tsx`, `AccountMenu.tsx`, `PublicShell.tsx`.
 
-- **Header** (72px white): the PwC logo and the AI Skill Scanner wordmark on the left — no role, no page
-  title; primary navigation
+- **Admin header** (56px white, `AppTopbar`): the PwC logo and the quiet serif AI Skill Scanner wordmark
+  on the left — no role, no page title; primary navigation
   **Dashboard · Question log · Assessments · Manage Accounts**; a **Settings** menu (operator console only: Usage & cost,
   Configuration register, Platform record) and an **account avatar menu** (name, email, role,
-  Organization, Sign out) on the right. Role appears **only** in the account menu.
+  Organization, Sign out) on the right. Role appears **only** in the account menu. The 56px admin
+  header is shared by every admin page so moving between admin surfaces never changes the chrome.
+- **Employee header** (52px white, `EmployeeTopbar`): the PwC logo and the sans **AI Skill Scanner**
+  wordmark, one primary navigation — **Dashboard · Assessments · Course Library** — and the same
+  account avatar menu (round 34px). Insights is removed in v1. Every employee surface (home,
+  Assessments, Assessment report, Course Library) renders this same `EmployeeTopbar`; it is fixed at
+  52px and is not scaled by a dashboard sizing layer.
 - **Active navigation** is a 3px orange underline flush with the header edge. Admin primary navigation
-  is four places; operator views live behind Settings and never compete with daily navigation. The
-  employee surfaces use one primary navigation — **Dashboard · Assessments · Course Library** — with
-  Insights removed in v1.
+  is four places; operator views live behind Settings and never compete with daily navigation.
 - **Menus** are plain disclosures, not ARIA menus: opening moves focus to the first control, Escape
   closes and returns focus to the trigger, clicking outside closes.
 - **Footer**: a slim grey band with one-line provenance statements, never a second navigation.
@@ -679,12 +688,16 @@ and never fabricates one.
 ## 9. Examinee View — the two runners and the chat surface
 
 The Examinee View is what an employee takes and what an admin previews: identical behaviour. Inside an
-Assessment Attempt the runners carry the shared **Attempt shell bar**: it names the Assessment, the
-Question position (`Question N of M`), the Attempt position (`Attempt N of M`), the display-only due
-date where one is set, the one **Time remaining** countdown and **Exit**. The countdown is derived from
-the server's Attempt deadline and never pauses; expiry asks the server to auto-submit and opens the
-per-Attempt Assessment report. Finishing a Question inside an Attempt offers **Next question** and, on
-the last Question, **Submit assessment** — there is no per-Question report link in the journey.
+Assessment Attempt the runners carry the shared **Attempt band**: it names the Assessment, the
+Question position (`Question N of M`), the Attempt position (`Attempt N of M`) and **Exit
+assessment**. The one **Time remaining** countdown lives in the session header, derived from the
+server's Attempt deadline and never pausing; expiry asks the server to auto-submit and opens the
+per-Attempt Assessment report. **Exit assessment** opens a truthful confirmation dialog: leaving keeps
+the Attempt in progress and the timer running, and the Attempt resumes from the Assessments list or
+home (there is no abandon action and no submit-and-exit). A finished Question offers **Next question**
+(or **Stay on this question**); the last Question's explicit **Submit assessment** finishes the Attempt
+and opens its report — there is no per-Question report link in the journey and no Attempt overview
+page (Start / Resume / New attempt resolve straight into the current Question).
 
 **Single-Turn runners** (Multiple Choice, Single prompt) keep the page shell: a serif question title and
 ledge, the Statement/Materials, one response surface, a countdown, and the result view. On desktop the
@@ -779,65 +792,69 @@ The employee surfaces share the settled primary navigation **Dashboard · Assess
 client-facing report name is **Assessment report**, never "Assessment result", and no client-facing copy
 mentions "demo".
 
-- **Employee home** (`/employee`): the confirmed single-screen **AI-fluency dashboard**
-  (T-20261211-001) — the shipped brand header over the faceted orange hero; the page head with the
-  greeting, the employee's real Organization/Department/Function and cycle line, the live status strip
-  (`N Assessments outstanding`, next due date or the completed row's Final Score), the head actions
-  **Course Library**, **Continue learning** (both open the Course Library) and the one next-work action
-  (**Start assessment** / **Resume assessment**, or **View Assessments** when nothing is outstanding);
-  then the grid of **Your AI fluency**, **Learning progress**, **Score breakdown**, **Outstanding work**
-  and **Key takeaways and next steps** (last row full width). The four analytics cards (Your AI fluency,
-  Learning progress, Score breakdown, Key takeaways) keep the ticket's approved **static figures** —
-  unlabelled on the client surface. **Outstanding work** is the live section: rows come from the
-  delivered Assessments and show the state word and marker (**Not started**, **In progress**, **Scoring**,
-  **Completed**), Questions done of N, Attempts used of max (or Unlimited), the muted display-only due
-  date (overdue reads "Due 3 days ago"), Start / Resume, or on a completed row the **Final Score** with
-  its Attempt context and **View report**. Retake never appears on the home, and no per-Question report
-  link does. The empty state says **No Assessments outstanding** and links to Assessments. The home fits
-  one screen with no page scroll at 1440x900, 1280x800 and 1366x768.
-- **Assessments list** (`/employee/assessments`): every delivered Assessment with its name,
-  description, state, Questions done of N, Attempts used of max (or Unlimited), muted display-only due
-  date, state-dependent actions (**Start**, **Resume**, **Retake**, **View report**), and the **Final
-  Score** always labelled **Final Score** with its Attempt context. **Retake** lives only here while the
-  Attempt Policy allows another Attempt; a finished row expands into its **Attempts** (Attempt 1, Attempt
-  2 — score, completion date, **View report**, and the **Final Score source** marker), toggled by a
-  keyboard button with `aria-expanded`/`aria-controls` and Escape to collapse; the URL target
-  `?expanded=<assessmentId>#assessment-<assessmentId>` opens the row's expansion (the **View Attempts**
-  destination). The list carries no per-Question scores and no per-Question report links.
-- **Attempt entry** (`/employee/assessments/[assessmentId]`): the overview with status, Questions
-  complete of N, Attempts used, Attempt policy line, required time limit, muted due date when set, the
-  **Final Score** when one exists, the current Question, and the actions **Start assessment** /
-  **Resume assessment** / **Retake** / **View report**. Starting calls the Attempt start API and enters
-  the journey at the current Question; `?action=start` and `?action=retake` from the Assessments list
-  trigger the same call once. Retake is offered here only while the Attempt Policy allows it and is never
-  an action on the Assessment report.
+- **Employee home** (`/employee`): the newest T-20261214-006 **AI-fluency dashboard** on the shared
+  fixed 52px employee header, above the faceted orange hero. The page head carries the greeting, the
+  employee's real Organization/Department/Function, the live status strip (`N Assessments
+  outstanding`, the latest completion, or the empty wording), the head actions **Course Library**,
+  **Continue learning** (both open the Course Library) and the one next-work action (**Start
+  assessment** / **Resume assessment** / **View report** / **View Assessments**). The grid is **Your AI
+  fluency**, **Learning progress**, **Score breakdown**, **Outstanding work** (the only live card; the
+  others keep the approved static figures, unlabelled), and a full-width **Key takeaways** row with two
+  columns (**What you do well** / **What to improve**). **Outstanding work** has no "Live" tag: its rows
+  show the state marker + Assessment name, the simplified metadata (`Assessment · Due …` for
+  outstanding; `Assessment · Completed 14 Dec 2026 · Final Score 78.2 · from Attempt 2` for completed;
+  scoring rows name the submission date and Attempt), the muted display-only due date, and Start /
+  Resume or View report. There are no Question/Attempt counts, no Retake and no per-Question report
+  links. The empty state says **No Assessments outstanding**. The home fits one screen at 1440×900,
+  1280×800 and 1366×768; above 1440 its content caps at 1450px and centres (variant A) with the shared
+  header fixed. "All Assessments →" targets `/employee/assessments?tab=outstanding|completed`.
+- **Assessments list** (`/employee/assessments`): the shared 52px header, a white hero ("Assessments"
+  + **Back to home** over the faceted art), three tabs **Outstanding / Scoring in Progress / Completed**
+  (`?tab=outstanding|scoring|completed`, each with an honest empty state), and the flat table variant A
+  — **Assessment · Attempts · Time limit · Due · Final Score (Completed only) · actions**. Rows carry
+  the Assessment name (link), description and state line; no Question counts and no inline Attempts
+  expansion. Actions are **Start** / **Resume**, **View report**, and **New attempt** on a Completed row
+  only while the Attempt Policy allows another Attempt (never when exhausted, never Retake). The Final
+  Score cell shows the value with its context (`from Attempt 2 · highest score`, or the average
+  wording). Attempts are reached from the report's Attempts selector; no per-Question scores exist here.
+- **Attempt entry** (`/employee/assessments/[assessmentId]`): resolve-only — there is no overview page.
+  An in-progress Attempt resumes straight at its current Question (or the last-Question Submit state);
+  a not-started Assessment starts its Attempt and opens Question 1; `?action=start` and
+  `?action=retake` (list links) run the same lifecycle; a finished/scoring Assessment opens its report;
+  a deadline/limit refusal redirects to the report or list. Retake/New attempt is never offered from the
+  journey or report.
 - **Attempt journey** (`/employee/questions/[key]?assessmentId=<id>&attempt=<n>`): the shared Examinee
-  View runners inside the Attempt shell bar (Assessment, Question position, Attempt position, display-only
-  due date, one **Time remaining** countdown, **Exit**). Questions open in snapshot order, one live
-  Session at a time, each Question once; finishing a Question offers **Next question**, and the last
-  Question offers **Submit assessment** (explicit and idempotent). If a Question dropped out of Ready mid
-  Attempt, the journey shows the unavailable plate while the Attempt stays resumable and the deadline
-  keeps running; a live Session whose Question dropped out of Ready still resumes. The deadline
-  auto-submits the Attempt and opens its report.
+  View runners inside the session-header/Attempt-band layout. Session header: **Employee home** back
+  link, title/type, the one **Time remaining** clock, submit reason/action (Conversation also keeps
+  Session tokens/details). Band: Assessment | name | Question X of Y | Attempt N of M | **Exit
+  assessment**. Exit opens the truthful resumable confirmation dialog (Keep working / Exit assessment;
+  leaving keeps the Attempt in progress and the clock running). Materials start closed; Expected output
+  stays in the rail throughout. A finished Question opens the handoff overlay (**Next question** /
+  **Stay on this question**); the last Question opens the Submit confirmation (**All Questions
+  finished** — **Submit assessment** / **Keep working**). The deadline auto-submits and opens the report;
+  a Not-Ready Question shows the newest unavailable plate while the Attempt stays resumable. No
+  Previous question.
 - **Assessment report** (`/employee/assessments/[assessmentId]/result`, `?attempt=<n>`; the bare route
-  opens the latest Attempt): the approved **Dashboard** visual language (T-20261214-002) wired to real
-  data. The hero reads **Assessment report**, the identity line (`<Assessment> · Attempt N of M ·
-  Completed/In progress`), the context line with the Attempt (N of M, the aggregation) and the **Final
-  Score** with its source Attempt, the composition strip (**Total questions**, **Multiple choice**,
-  **Single prompt**, **Conversation**), and the actions **Back to home**, **View Attempts** and
-  **Return to Assessments** (primary) — no Retake. The result grid is **This Attempt's result** (overall
-  score out of 100 plus the **Assessment comparison** side: peer average and percentile at their
-  thresholds, otherwise an honest "Not enough completions yet"), **Your learner label** (five bands, only
-  when the version has a weighted Question, otherwise **No learner label for this Assessment**),
-  **Feedback / What you did well**, **Result breakdown** (Dimension rows with weights, or the
-  Multiple choice-only plate), **Feedback / What to work on**, and **Recommended courses** (up to three,
-  linking to their Course Library rows). States: **incomplete** (in-progress Attempt — no figures,
-  **Continue assessment**), **scoring** (a judge is pending — **Scoring in progress**, **Refresh
-  report**), and completed (including the zero-flag note; a counted-as-0 Question has no per-Question
-  explanation). There is no per-Question detail in the report.
-- **Course Library** (`/employee/course-library`): the ten-course AI-fluency catalogue as a simple flat
-  list — **Course · Level · Length · Behaviour** — with inert rows carrying stable fragment anchors,
-  **Back to home**, and no per-course detail page. The report's course links target those anchors.
+  opens the latest Attempt): the approved Dashboard visual language (T-20261214-002) wired to real data
+  on the shared 52px header. Hero: **Assessment report**, identity line, composition strip, Final Score
+  context, and only **Back to home** + **Return to Assessments** (tab-aware; no View Attempts, no
+  Retake/New attempt). The **Attempts** selector sits in the content area under the hero: Attempt N,
+  score, date, selected state, the **Highest score** (or other aggregation) flag on the Final Score
+  source. Cards: **This Attempt's result** (overall score + Assessment comparison: peer average and
+  percentile at their thresholds, or the honest fallback), **Your learner label** (five bands with the
+  approved descriptions; only when the version has a weighted Question, otherwise **No learner label
+  for this Assessment**), **Feedback / What you did well**, **Result breakdown** (dimension rows with
+  weights and, when the cohort qualifies, `Peer:` value + marker + "Peer average" legend; otherwise no
+  peer markers), **Feedback / What to work on**, and **Recommended courses** (up to three, linking to
+  their Course Library row anchors). States: **incomplete**, **scoring**, and completed (with the
+  zero-flag note); no per-Question detail. Context wording is `first score` / `latest score` /
+  `highest score` / `average score`; the source Attempt is named when the Final Score comes from a
+  different Attempt.
+- **Course Library** (`/employee/course-library`): the shared 52px header, white hero ("Course
+  Library" + subtitle + **Back to home** over the art), "All courses" heading/description/count, and the
+  ten-course variant A table — **Course · Level · Length · Behaviour** — with numbered rows, level
+  tags, behaviour tags, inert rows carrying stable fragment anchors and no per-course detail page. The
+  report's course links target `/employee/course-library#<slug>`.
 - A **Session report** is admin-only (§8): an employee never reads a per-Question Session report.
 
 ## 11. Accessibility and responsiveness
