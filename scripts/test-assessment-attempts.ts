@@ -39,8 +39,9 @@ import {
   startOrResumeAssessmentAttempt,
   submitAssessmentAttempt,
 } from "../src/lib/assessment-attempts";
+import { reconcileDueAttempts } from "../src/lib/assessment-attempt-clock";
 import {
-  expireAssessmentAttemptWithSessions,
+  engineSessionFinaliser,
   startOrResumeAssessmentAttemptWithSessions,
   submitAssessmentAttemptWithSessions,
 } from "../src/lib/assessment-attempt-runtime";
@@ -93,6 +94,23 @@ function engineOptions(now: string) {
     agentRunner: fakeAgentRunner,
     judgeDispatcher: stubJudgeDispatcher,
   };
+}
+
+/** The Attempt core requires an injected Session-finaliser; these domain tests use a no-op fake. */
+const fakeFinaliser = async (): Promise<void> => undefined;
+
+type WithoutFinaliser<T> = Omit<T, "finalizeSession">;
+
+function startAttempt(
+  args: WithoutFinaliser<Parameters<typeof startOrResumeAssessmentAttempt>[0]>,
+): ReturnType<typeof startOrResumeAssessmentAttempt> {
+  return startOrResumeAssessmentAttempt({ ...args, finalizeSession: fakeFinaliser });
+}
+
+function submitAttempt(
+  args: WithoutFinaliser<Parameters<typeof submitAssessmentAttempt>[0]>,
+): ReturnType<typeof submitAssessmentAttempt> {
+  return submitAssessmentAttempt({ ...args, finalizeSession: fakeFinaliser });
 }
 
 async function expectEngineError(
@@ -366,7 +384,7 @@ suite("assessment-attempts", async () => {
       aggregation: "highest",
       timeLimitSeconds: 600,
     });
-    const started = await startOrResumeAssessmentAttempt({
+    const started = await startAttempt({
       organizationId,
       assessmentId: lifecycle.assessmentId,
       employeeId: employee,
@@ -377,7 +395,7 @@ suite("assessment-attempts", async () => {
     equal(started.attempt.status, "in_progress", "a started Attempt is in progress");
     equal(started.attempt.deadlineAt, at(600), "the deadline is started_at + the frozen time limit");
     equal(started.attempt.attemptPolicy.maxAttempts, 2, "the Attempt pins the policy snapshot");
-    const resumed = await startOrResumeAssessmentAttempt({
+    const resumed = await startAttempt({
       organizationId,
       assessmentId: lifecycle.assessmentId,
       employeeId: employee,
@@ -444,7 +462,7 @@ suite("assessment-attempts", async () => {
 
     const incompleteSubmit = await expectEngineError(
       () =>
-        submitAssessmentAttempt({
+        submitAttempt({
           organizationId,
           assessmentId: lifecycle.assessmentId,
           employeeId: employee,
@@ -505,7 +523,7 @@ suite("assessment-attempts", async () => {
     equal(beforeSubmit!.unansweredCount, 0, "no Question is unanswered");
     equal(beforeSubmit!.submitEligible, true, "Submit is eligible after the last Question");
     equal(beforeSubmit!.remainingSeconds, 560, "the clock keeps running across the Questions");
-    const submitted = await submitAssessmentAttempt({
+    const submitted = await submitAttempt({
       organizationId,
       assessmentId: lifecycle.assessmentId,
       employeeId: employee,
@@ -515,7 +533,7 @@ suite("assessment-attempts", async () => {
     equal(submitted.status, "submitted", "explicit Submit completes the Attempt");
     equal(submitted.submissionReason, "employee", "the Attempt records the employee reason");
     equal(submitted.submittedAt, at(50), "the Attempt records its completion time");
-    const repeated = await submitAssessmentAttempt({
+    const repeated = await submitAttempt({
       organizationId,
       assessmentId: lifecycle.assessmentId,
       employeeId: employee,
@@ -542,7 +560,7 @@ suite("assessment-attempts", async () => {
     equal(attemptOneResult!.cohort.length, 0, "no peers exist yet");
     equal(attemptOneResult!.viewAttemptsHref, `/employee/assessments?expanded=${lifecycle.assessmentId}#assessment-${lifecycle.assessmentId}`, "View Attempts targets the expanded list");
 
-    const retake = await startOrResumeAssessmentAttempt({
+    const retake = await startAttempt({
       organizationId,
       assessmentId: lifecycle.assessmentId,
       employeeId: employee,
@@ -593,7 +611,7 @@ suite("assessment-attempts", async () => {
     equal(lifecycleRow!.canRetake, false, "no Retake is offered once Attempts are exhausted");
     await expectEngineError(
       () =>
-        startOrResumeAssessmentAttempt({
+        startAttempt({
           organizationId,
           assessmentId: lifecycle.assessmentId,
           employeeId: employee,
@@ -611,7 +629,7 @@ suite("assessment-attempts", async () => {
       aggregation: "latest",
       timeLimitSeconds: 300,
     });
-    const deadlineAttempt = await startOrResumeAssessmentAttempt({
+    const deadlineAttempt = await startAttempt({
       organizationId,
       assessmentId: deadlineAssessment.assessmentId,
       employeeId: employee,
@@ -646,10 +664,11 @@ suite("assessment-attempts", async () => {
       engineOptions(at(295)),
     );
     equal(lateQ2.timeLimitSeconds, 5, "the second Session carries the last remaining seconds");
-    await expireAssessmentAttemptWithSessions({
+    await reconcileDueAttempts({
       organizationId,
-      attemptId: deadlineAttempt.attempt.id,
+      attemptIds: [deadlineAttempt.attempt.id],
       now: at(301),
+      finalizeSession: engineSessionFinaliser,
       engineOptions: engineOptions(at(301)),
     });
     const expiredAttempt = await getAssessmentAttemptByNumber(
@@ -677,7 +696,7 @@ suite("assessment-attempts", async () => {
 
     // Attempt 2: a live Session with a Turn at the deadline becomes a judged Session
     // record and the Attempt auto-submits with `time_limit`.
-    const turnAttempt = await startOrResumeAssessmentAttempt({
+    const turnAttempt = await startAttempt({
       organizationId,
       assessmentId: deadlineAssessment.assessmentId,
       employeeId: employee,
@@ -734,7 +753,7 @@ suite("assessment-attempts", async () => {
     equal(turnResult?.score, 100, "the Turn work counts in the expired Attempt's result");
 
     // Attempt 3: starting a Session past the deadline is refused server-side.
-    const thirdAttempt = await startOrResumeAssessmentAttempt({
+    const thirdAttempt = await startAttempt({
       organizationId,
       assessmentId: deadlineAssessment.assessmentId,
       employeeId: employee,
@@ -780,7 +799,7 @@ suite("assessment-attempts", async () => {
         { q1: false, q2: false },
       ];
       for (const [index, pattern] of results.entries()) {
-        const startedAttempt = await startOrResumeAssessmentAttempt({
+        const startedAttempt = await startAttempt({
           organizationId,
           assessmentId: aggregationAssessment.assessmentId,
           employeeId: employee,
@@ -842,7 +861,7 @@ suite("assessment-attempts", async () => {
       aggregation: "highest",
       timeLimitSeconds: 600,
     });
-    const reproAttempt = await startOrResumeAssessmentAttempt({
+    const reproAttempt = await startAttempt({
       organizationId,
       assessmentId: repro.assessmentId,
       employeeId: employee,
@@ -874,8 +893,8 @@ suite("assessment-attempts", async () => {
       engineOptions(at(20)),
     );
     await finishSession(organizationId, pinnedSession.id, engineOptions(at(20)));
-    await submitAssessmentAttempt({ organizationId, assessmentId: repro.assessmentId, employeeId: employee, attemptNumber: 1, now: at(30) });
-    const reproRetake = await startOrResumeAssessmentAttempt({
+    await submitAttempt({ organizationId, assessmentId: repro.assessmentId, employeeId: employee, attemptNumber: 1, now: at(30) });
+    const reproRetake = await startAttempt({
       organizationId,
       assessmentId: repro.assessmentId,
       employeeId: employee,
@@ -893,7 +912,7 @@ suite("assessment-attempts", async () => {
       aggregation: "highest",
       timeLimitSeconds: 600,
     });
-    const readyAttempt = await startOrResumeAssessmentAttempt({
+    const readyAttempt = await startAttempt({
       organizationId,
       assessmentId: readyGate.assessmentId,
       employeeId: employee,
@@ -1096,7 +1115,7 @@ suite("assessment-attempts", async () => {
       aggregation: "highest",
       timeLimitSeconds: 600,
     });
-    await startOrResumeAssessmentAttempt({
+    await startAttempt({
       organizationId,
       assessmentId: cohortAssessment.assessmentId,
       employeeId: readEmployee,
@@ -1117,7 +1136,7 @@ suite("assessment-attempts", async () => {
       attemptNumber: 1,
       now: at(10),
     });
-    await startOrResumeAssessmentAttempt({
+    await startAttempt({
       organizationId,
       assessmentId: cohortAssessment.assessmentId,
       employeeId: peerEmployee,
@@ -1180,7 +1199,7 @@ suite("assessment-attempts", async () => {
     );
     await expectEngineError(
       () =>
-        submitAssessmentAttempt({
+        submitAttempt({
           organizationId,
           assessmentId: lifecycle.assessmentId,
           employeeId: otherEmployee,
@@ -1197,7 +1216,7 @@ suite("assessment-attempts", async () => {
     assert(otherOrg !== undefined, "a second Organization exists for the scoping check");
     await expectEngineError(
       () =>
-        startOrResumeAssessmentAttempt({
+        startAttempt({
           organizationId: otherOrg.id,
           assessmentId: lifecycle.assessmentId,
           employeeId: otherEmployee,

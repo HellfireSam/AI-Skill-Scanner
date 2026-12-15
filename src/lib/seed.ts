@@ -75,9 +75,9 @@ import {
   updateAssessmentDraft,
 } from "./assessment-repository";
 import {
-  startOrResumeAssessmentAttempt,
-  submitAssessmentAttempt,
-} from "./assessment-attempts";
+  startOrResumeAssessmentAttemptWithSessions,
+  submitAssessmentAttemptWithSessions,
+} from "./assessment-attempt-runtime";
 import { configurationFromDeveloperMaterial } from "./configuration-service";
 import { uploadQuestionAsset } from "./question-assets";
 import { getObjectStorage } from "./storage";
@@ -1003,7 +1003,7 @@ async function seedAssessmentAttemptThroughEngine(args: {
     scoredConversations,
     startedAt,
   } = args;
-  const started = await startOrResumeAssessmentAttempt({
+  const started = await startOrResumeAssessmentAttemptWithSessions({
     organizationId,
     assessmentId,
     employeeId,
@@ -1143,7 +1143,7 @@ async function seedAssessmentAttemptThroughEngine(args: {
     await applyJudgeOutcome(job.metadata, conversationJudgeRunFor(fixture, request), judgeOptions);
   }
 
-  const submitted = await submitAssessmentAttempt({
+  const submitted = await submitAssessmentAttemptWithSessions({
     organizationId,
     assessmentId,
     employeeId,

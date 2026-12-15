@@ -187,8 +187,10 @@ they are not Attempts and not an examinee report.
   when the Attempt starts (the Start action on the overview, or opening Question 1 when there is no
   overview) and never pauses. Each Question Session's `sessions.time_limit_seconds` is the **remaining** Attempt seconds
   at start (`max(0, deadline − now)`); starting/finishing after the deadline is refused
-  server-side. The existing lazy `expireIfDue` uses the same absolute deadline; the client countdown
-  is display only. Deadline expiry auto-submits the Attempt (§1).
+  server-side. The Attempt clock (`assessment-attempt-clock.ts`, #356) owns the due predicate and
+  reconciliation: its lazy reconciliation hands live Sessions to the Session Engine's Session-only
+  `engineSessionFinaliser` using the same absolute deadline, then auto-submits the due Attempt (§1).
+  The client countdown is display only.
 - **Historical Sessions/reports** keep their stored limit; legacy direct delivery is retired (§1).
 - The UI shows one Attempt-level countdown; the design proposals still show the pre-revision
   per-Question limit and are revised once round 3 settles the clock's start moment.

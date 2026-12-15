@@ -26,10 +26,12 @@ import {
 } from "../src/lib/assessment-repository";
 import {
   assessmentContextsForQuestions,
-  getDeliveredAssessmentQuestionAccess,
-  listDeliveredAssessmentsForEmployee,
   questionDeliveryFunctionLabel,
 } from "../src/lib/assessment-delivery";
+import {
+  getDeliveredAssessmentQuestionAccess,
+  listDeliveredAssessmentsForEmployee,
+} from "../src/lib/assessment-delivery-reads";
 import { getAssessmentAttemptByNumber } from "../src/lib/assessment-attempts";
 import { submitAssessmentAttemptWithSessions } from "../src/lib/assessment-attempt-runtime";
 import { closeDb, getDb } from "../src/lib/db/client";

@@ -43,6 +43,10 @@ import {
   resolveAssessmentStart,
   type AssessmentSessionStart,
 } from "../assessment-delivery";
+import {
+  reconcileDueAttempts,
+  type SessionFinaliser,
+} from "../assessment-attempt-clock";
 import type { MaterialView } from "../types";
 import type { JudgeWorkerRun } from "../judge/worker";
 import type { JudgeJobMetadata } from "../queue/judge";
@@ -546,6 +550,8 @@ export async function startSession(
         question,
         now,
         attemptNumber: input.assessmentAttemptNumber ?? null,
+        finalizeSession: engineSessionFinaliser,
+        engineOptions: options,
       });
     } else if (employee.functionId !== question.functionId) {
       // Function membership applies to a directly-delivered Question; an
@@ -730,6 +736,69 @@ export async function submitTurn(
   return loadSessionState(organizationId, sessionId);
 }
 
+/**
+ * The Session Engine as the Attempt clock's injected Session-finaliser. The
+ * Attempt clock owns the Attempt deadline and reconciliation; this finaliser
+ * performs Session-only expiry — it never re-enters reconciliation — so the
+ * clock can finalise every live Session before it settles the due Attempts.
+ * `assessment-attempt-runtime.ts` is the production adapter that exposes it.
+ */
+export const engineSessionFinaliser: SessionFinaliser = async ({
+  organizationId,
+  sessionId,
+  now,
+  engineOptions,
+}) => {
+  await finalizeExpiredSession(organizationId, sessionId, {
+    ...(engineOptions ?? {}),
+    clock: () => now,
+  });
+};
+
+/**
+ * Expires one Session whose own time limit has passed (injected clock), returning
+ * the Assessment Attempt it was delivered inside so the caller can settle the
+ * Attempt clock. Another request may have finished the Session between the check
+ * and the write; a queue outage during lazy expiry leaves the Session active for
+ * the next read rather than turning every read into a 500.
+ */
+async function finalizeExpiredSession(
+  organizationId: number,
+  sessionId: number,
+  options: EngineOptions,
+): Promise<number | null> {
+  const now = resolveOptions(options).clock();
+  const row = await findSessionWithQuestion(getDb(), organizationId, sessionId);
+  if (!row || row.session.status !== "active") return null;
+  const deadline = new Date(row.session.startedAt).getTime() + row.session.timeLimitSeconds * 1000;
+  if (new Date(now).getTime() < deadline) return null;
+  try {
+    return await finalizeSession(organizationId, sessionId, "expired", now, options);
+  } catch (error) {
+    if (error instanceof SessionEngineError && !["SESSION_FINISHED", "SESSION_NOT_ACTIVE"].includes(error.code)) {
+      throw error;
+    }
+    return null;
+  }
+}
+
+/** Lets the Attempt clock settle a due Attempt after its Session finished or expired. */
+async function settleAttemptAfterSession(
+  organizationId: number,
+  attemptId: number | null,
+  now: string,
+  options: EngineOptions,
+): Promise<void> {
+  if (attemptId === null) return;
+  await reconcileDueAttempts({
+    organizationId,
+    attemptIds: [attemptId],
+    now,
+    finalizeSession: engineSessionFinaliser,
+    engineOptions: options,
+  });
+}
+
 /** Lazily expires a Session whose time limit has passed (injected clock). */
 export async function expireIfDue(
   organizationId: number,
@@ -737,22 +806,8 @@ export async function expireIfDue(
   options: EngineOptions = {},
 ): Promise<void> {
   const now = resolveOptions(options).clock();
-  const row = await findSessionWithQuestion(getDb(), organizationId, sessionId);
-  if (!row || row.session.status !== "active") return;
-  const deadline = new Date(row.session.startedAt).getTime() + row.session.timeLimitSeconds * 1000;
-  if (new Date(now).getTime() < deadline) return;
-  try {
-    await finalizeSession(organizationId, sessionId, "expired", now, options);
-  } catch (error) {
-    // Another request may have finished the Session between the check and the
-    // write; the authoritative state is re-read by the caller. A queue outage
-    // during lazy expiry leaves the Session active and is retried on the next
-    // read rather than turning every read into a 500.
-    if (error instanceof SessionEngineError && !["SESSION_FINISHED", "SESSION_NOT_ACTIVE"].includes(error.code)) {
-      throw error;
-    }
-    return;
-  }
+  const attemptId = await finalizeExpiredSession(organizationId, sessionId, options);
+  await settleAttemptAfterSession(organizationId, attemptId, now, options);
 }
 
 export async function finishSession(
@@ -770,7 +825,8 @@ export async function finishSession(
   // Clicking Finish at the deadline returns the expired/abandoned outcome the
   // clock already produced instead of failing the request.
   if (row.status !== "active") return loadSessionState(organizationId, sessionId);
-  await finalizeSession(organizationId, sessionId, "finished", now, options);
+  const attemptId = await finalizeSession(organizationId, sessionId, "finished", now, options);
+  await settleAttemptAfterSession(organizationId, attemptId, now, options);
   return loadSessionState(organizationId, sessionId);
 }
 

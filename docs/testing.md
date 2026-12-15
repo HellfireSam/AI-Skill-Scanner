@@ -21,8 +21,8 @@ Every non-e2e suite is a scenario under one harness (`tests/harness`: assertions
 | Command | Lane | What it runs |
 |---|---|---|
 | `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (31 suites; about 8 s with four workers on the development host) |
-| `npm run test:integration` | integration | every database/service suite against cloned template databases (33 suites; about 2 min with four workers; the build-dependent `boot` suite needs `npm run build` first, which CI's quality job provides) |
-| `npm run test:all` | both | every non-e2e suite (64 suites; several minutes serially) |
+| `npm run test:integration` | integration | every database/service suite against cloned template databases (34 suites; about 2 min with four workers; the build-dependent `boot` suite needs `npm run build` first, which CI's quality job provides) |
+| `npm run test:all` | both | every non-e2e suite (65 suites; several minutes serially) |
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
 
@@ -40,7 +40,7 @@ The seeded Postgres suites that exercise the demo dataset prepare their database
 - The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
 - `TEST_DB_TEMPLATE=0` forces the old per-suite path; `TEST_DB_OBJECT_STORAGE=0` leaves a suite's own object-store setup in place. `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand; it takes the same advisory lock as a suite, so a manual rebuild waits for a running clone instead of dropping the template underneath it.
 - Suites that deliberately test the seed itself (the persistence suite keeps one real reseed for idempotency) and the storage suite, which owns its object-store setup, keep explicit seeding where they need it. The remaining seeded Postgres suites clone the template.
-- Measured after adoption: the registry holds **64 suites (31 fast + 33 integration)**; the fast lane runs **31/31 in about 8 s** and the integration lane runs **33/33 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
+- Measured after adoption: the registry holds **65 suites (31 fast + 34 integration)**; the fast lane runs **31/31 in about 8 s** and the integration lane runs **34/34 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
 
 ## G1 — unit baseline
 
@@ -468,6 +468,29 @@ suite (described under the persistence foundation above).
 The **Course Library** page (#340) has no separate unit suite; its ten-course catalogue source is
 covered by the employee e2e spec and the report suite's course anchors.
 
+## Attempt clock suite (#356)
+
+```bash
+npm run test:attempt-clock            # DB: due predicate, reconciliation and read-surface expiry
+```
+
+A real-Postgres suite with a scripted clock, injected fake Session finalisers and the production
+Session Engine finaliser:
+
+- the due predicate (`in_progress` at/after the deadline; a submitted Attempt is never due) and
+  the one-clock remaining-seconds arithmetic;
+- reconciliation hands live Sessions to the injected finaliser before the Attempt auto-submits
+  with `time_limit`, reports the Attempts it settled, is idempotent, catches a finaliser failure,
+  and leaves not-yet-due Attempts in progress;
+- every Attempt read surface — Assessments list, home, entry, state, report input and the delivered
+  Assessment lookups — returns already-expired state without the caller expiring first;
+- the production Start/Resume path refuses a due Attempt that has a live Session with
+  `ATTEMPT_DEADLINE_PASSED` while the Session is finalised first and the Attempt auto-submits, so the
+  Session Engine finaliser never re-enters reconciliation;
+- the legacy employee workspace delegates its live Sessions to the same clock and Session Engine
+  finaliser, so an expired direct Session is abandoned with no Session record and no second
+  wall-clock deadline.
+
 ## Session runner suite (#353)
 
 ```bash
@@ -479,9 +502,9 @@ A pure, no-database/no-browser unit suite for the shared Session runner module
 Assessment Attempt journey, the admin Question preview and the admin Assessment preview:
 
 - the three delivery adapters carry only what differs — the `POST /api/sessions` start payload
-  (a Preview Run never carries an Assessment or Attempt), whether the Attempt clock and handoff
+  (a Preview Run never carries an Assessment or Attempt), whether the Attempt countdown and handoff
   apply, resume, where finishing goes (direct home, Session report, Attempt handoff or single-turn
-  result) and the Preview disclosure; the Attempt clock and handoff appear only in Attempt mode;
+  result) and the Preview disclosure; the Attempt countdown and handoff appear only in Attempt mode;
 - a fake delivery adapter plus a stubbed Session HTTP boundary drives `start`, `resume`, `sendTurn`
   (append/edit/regenerate with pending inputs), `finish` and the Attempt handoff through the same
   headless controller the React runner uses — no browser and no database;
@@ -672,6 +695,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 - **`test:assessments`** proves the T-R1-242 Assessment entity, rules and repository: the seeded four demo Assessments, the draft round-trip (ordered Questions, Function/named-Examinee membership, weights, Attempt policy, report granularity), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the MCQ-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched.
 - **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; a Question may belong to more than one Assessment; and old Sessions/records without an Assessment link stay readable.
 - **`test:assessment-attempts`** proves the #338 Assessment-level Attempt domain against real Postgres with a scripted clock: one in-progress Attempt with a deadline and pinned policy/version, idempotent Start/Resume, a second in-progress Attempt refused; the Attempt Policy counting finished Attempts across versions, an in-progress Attempt never consuming one, Retake starting the next numbered Attempt, a republish mid-Attempt keeping the pinned version without resetting used Attempts; Sessions linking `sessions.assessment_attempt_id`, carrying the remaining Attempt seconds, enforcing snapshot order and one Session per Question, and refused/expired past the deadline; explicit idempotent Submit refused while any Question is unfinished; deadline auto-submit with a zero-Turn Session abandoned and unanswered Questions counted 0; the equal-question@1 Attempt score and Final Score per aggregation (`first`/`latest`/`highest`/`average`); the list, Attempt-state, entry, result-input, home and monitoring read models (Preview Runs excluded from counts and peers); the Ready gate inside an Attempt; and Organization/employee scoping.
+- **`test:attempt-clock`** proves the #356 Attempt clock: the due predicate and one-clock arithmetic, reconciliation with an injected fake Session finaliser (live Sessions first, then the `time_limit` auto-submit; idempotent; not-yet-due Attempts untouched), every Attempt read surface including the delivered Assessment lookups getting already-expired state without expiring first, and the legacy workspace delegating its live Sessions to the same clock and Session Engine finaliser.
 - **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 5 Departments, 66 Employees**, exactly 3 Questions (one per Question Type, all Ready), 2 Validations, **71 scored Session records** (the per-Question `attempts` rows: 20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5, #169, with no unscored rows) and **66 Assessment-level Attempts** (Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20); the explicit **full** profile rebuilds the same 2 Functions, 5 Departments and 66 Employees, 19 Questions (18 Ready), 16 Validations, **169 Attempts** as the historical per-Question Session records (161 scored — including the pilot Conversation's 5 scored demo Session records and the folded-function Single prompt counts — plus 8 unscored pre-instrument Conversation Session records) and **71 Assessment-level Attempts** (Prompt foundations 46, Vendor spend audit 5, Incident response essentials 20; 22 of the Session records are fixture-backed direct Sessions outside any Attempt). In both it proves every Session record is a real engine Session (finished, with a verifiable hash-chained Event log), every Assessment-level Attempt is pinned to a published Assessment version and its Sessions, and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the eight pre-instrument Conversation Session records stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the scored Conversation Session records store a protocol v5 result with Turn-anchored field evidence.
 
 ### Seed profiles and demo data

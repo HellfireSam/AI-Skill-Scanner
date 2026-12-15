@@ -183,7 +183,7 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
       );
       await expect(employee.getByRole("heading", { name: "Assessment report", level: 1 })).toBeVisible();
       await expect(
-        employee.getByText("Attempt 1 of 1 · highest counts · Final Score 0"),
+        employee.getByText("Attempt 1 of 1 · highest score · Final Score 0"),
       ).toBeVisible();
       // The unanswered Question counts 0: one general zero-flag note, with no
       // per-Question explanation naming the Question.

@@ -14,19 +14,20 @@
  *   start. A Question that is not Ready is absent from the employee list; the
  *   admin sees the exact reason through the Config View.
  * - **Expiry is lazy.** A live Session whose time limit has passed is expired on
- *   read, so a browser tab closed on a Conversation cannot block a fresh start
- *   with a stale `SESSION_ACTIVE` conflict. (Zero-Turn expiry is abandoned and
- *   consumes no Attempt; expiry with Turns becomes an Attempt — the engine owns
- *   that rule.)
+ *   read through the Attempt clock's reconciliation and its injected Session
+ *   finaliser, so a browser tab closed on a Conversation cannot block a fresh
+ *   start with a stale `SESSION_ACTIVE` conflict. (Zero-Turn expiry is abandoned
+ *   and consumes no Attempt; expiry with Turns becomes an Attempt — the engine
+ *   owns that rule.)
  * - **Attempt counts are finished Attempts.** Abandoned Sessions never consume an
  *   attempt, and an active Session is resumed rather than counted twice.
  *
- * Server-only: it reads Postgres and triggers the engine's lazy expiry.
+ * Server-only: it reads Postgres and reconciles the Attempt clock.
  */
 
+import { reconcileAttemptClock } from "./assessment-attempt-runtime";
 import { canStartAttempt, resolveFinalScore, type FinalScore } from "./attempt-policy";
 import type { AuthIdentity } from "./auth/identity";
-import { expireIfDue } from "./engine";
 import { checkReadiness } from "./readiness";
 import {
   getLatestValidation,
@@ -92,36 +93,20 @@ export interface EmployeeQuestionAccess {
   activeSession: ActiveEmployeeSessionRow | null;
 }
 
-/** A Session is due when its time limit has passed; the engine will expire it on read. */
-function isDue(session: ActiveEmployeeSessionRow, nowMs: number): boolean {
-  const deadline = Date.parse(session.startedAt) + session.timeLimitSeconds * 1000;
-  return nowMs >= deadline;
-}
-
 /**
- * Expires every live Session whose time limit has passed, then returns the
- * surviving ones keyed by Question id. A queue outage during expiry is not fatal:
- * the engine retries on the next read, and the take page's Start path expires the
- * Session again before it opens a new one.
+ * Reconciles the Attempt clock once for this employee and returns the surviving
+ * live Sessions keyed by Question id. The clock hands live Sessions to the
+ * Session Engine finaliser, so this read model owns no deadline arithmetic and no
+ * expiry loop of its own. A finaliser failure leaves that Session for the next
+ * read; the engine's lazy expiry is idempotent.
  */
 async function liveSessionsByQuestion(
   organizationId: number,
   employeeId: number,
 ): Promise<Map<number, ActiveEmployeeSessionRow>> {
+  await reconcileAttemptClock({ organizationId, employeeId });
   const active = await listActiveEmployeeSessions(organizationId, employeeId);
-  const nowMs = Date.now();
-  const due = active.filter((session) => isDue(session, nowMs));
-  if (due.length === 0) return new Map(active.map((session) => [session.questionId, session]));
-
-  for (const session of due) {
-    try {
-      await expireIfDue(organizationId, session.sessionId);
-    } catch {
-      // Leave it to the next read; the engine's lazy expiry is idempotent.
-    }
-  }
-  const surviving = await listActiveEmployeeSessions(organizationId, employeeId);
-  return new Map(surviving.map((session) => [session.questionId, session]));
+  return new Map(active.map((session) => [session.questionId, session]));
 }
 
 /**

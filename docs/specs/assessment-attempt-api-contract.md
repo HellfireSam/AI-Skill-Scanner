@@ -5,9 +5,10 @@ preview, report and verification ticket codes against. It implements the accepte
 [Employee Assessment attempt, completion and report](employee-assessment-attempt-and-result.md)
 spec; later changes are negotiated with the implementation stream, never assumed.
 
-The shared foundation (`src/lib/assessment-attempts.ts`,
-`src/lib/assessment-attempt-reads.ts`, `src/lib/assessment-attempt-runtime.ts`,
-`src/lib/assessment-monitoring.ts`, `src/lib/assessment-delivery.ts`,
+The shared foundation (`src/lib/assessment-attempt-clock.ts`,
+`src/lib/assessment-attempts.ts`, `src/lib/assessment-attempt-reads.ts`,
+`src/lib/assessment-attempt-runtime.ts`, `src/lib/assessment-monitoring.ts`,
+`src/lib/assessment-delivery.ts`, `src/lib/assessment-delivery-reads.ts`,
 `src/lib/assessment-repository.ts`, `src/lib/types.ts`,
 `src/lib/attempt-policy.ts`, `src/lib/repository.ts`,
 `src/lib/engine/**`, `src/lib/db/schema.ts`) is the seam; surface tickets consume
@@ -58,7 +59,10 @@ error envelope (`{ ok: false, code, error, details? }`).
 | `POST /api/employee/assessments/[assessmentId]/attempts/[attemptNumber]/submit` | Explicit Submit (idempotent, server-authoritative) → `{ ok: true, attempt, reportHref }`. | write |
 | `POST /api/sessions` (existing) | Existing Session start shape plus optional `attempt` (`attemptNumber`); returns `SessionState` with `assessmentAttemptId`. | write |
 
-Mapping the write wrappers (all in `assessment-attempt-runtime.ts`):
+Mapping the write wrappers (all in the production adapter
+`assessment-attempt-runtime.ts`, which re-exports the Session Engine's
+Session-only finaliser `engineSessionFinaliser` and binds it through
+`reconcileAttemptClock`):
 
 - `POST …/attempts` → `startOrResumeAssessmentAttemptWithSessions`
 - `POST …/attempts/[n]/submit` → `submitAssessmentAttemptWithSessions`
@@ -84,12 +88,32 @@ Mapping the write wrappers (all in `assessment-attempt-runtime.ts`):
 
 ## Read-model module exports
 
+### `src/lib/assessment-attempt-clock.ts` (the one due predicate and reconciliation, #356)
+
+`isAttemptDue` (in-progress and at/after its deadline),
+`hasAttemptDeadlinePassed` (status-independent deadline comparison),
+`attemptSecondsRemaining` (floored at zero), and
+`reconcileDueAttempts({ organizationId, employeeId?, assessmentId?, attemptIds?, now?, finalizeSession, engineOptions? })`
+→ ids of the Attempts auto-submitted. Reconciliation hands every live examinee
+Session in scope to the injected `SessionFinaliser` port, then settles each due
+Attempt as `submitted` / `time_limit`; it is idempotent and catches a finaliser
+failure so the Attempt still auto-submits. The finaliser only finalises a Session
+and never re-enters reconciliation. `engineSessionFinaliser` (defined beside the
+Session Engine's lazy expiry and re-exported by `assessment-attempt-runtime.ts`)
+is the production binding; `reconcileAttemptClock` is the production-bound
+reconcile helper. No other module checks the Attempt deadline or runs an expiry
+loop; the Session Engine's public `expireIfDue`/`finishSession` settle the
+Attempt through the clock after a Session is finalised.
+
 ### `src/lib/assessment-attempts.ts` (Engine-free domain core)
 
 Lifecycle: `startOrResumeAssessmentAttempt`, `resolveAssessmentAttemptForSession`,
-`submitAssessmentAttempt`, `expireAssessmentAttemptRowIfDue`,
-`getAssessmentAttemptById`, `getAssessmentAttemptByNumber`,
-`listAssessmentAttemptsForEmployee`, `countFinishedAssessmentAttempts`.
+`submitAssessmentAttempt`, `getAssessmentAttemptById`,
+`getAssessmentAttemptByNumber`, `listAssessmentAttemptsForEmployee`,
+`countFinishedAssessmentAttempts`. The first three take the injected
+`finalizeSession` port (plus optional `engineOptions`) and settle a due Attempt
+through `reconcileDueAttempts`; production and tests supply the port through
+`assessment-attempt-runtime.ts` or a fake finaliser respectively.
 
 Derivation: `computeAttemptResult` (equal-question@1 Attempt score, 0-rule,
 `scoring` while a judge is pending), `aggregateFinalScore` (Final Score and its
@@ -121,9 +145,13 @@ Assembly: `loadEmployeeAssessments`, `loadAssessmentAttemptState`,
   → `EmployeeHomeData` (`outstanding`, `completed`, the one `nextWork` action,
   `courseLibraryHref`). No Retake from the home.
 
-Every read wrapper expires due Attempts **with their live Sessions** before
-reading. `engineOptions` exists only so tests can inject a clock/stub judge; pages
-call without it.
+Every read surface reconciles the Attempt clock **once** with the production
+Session-finaliser before reading, then assembles the pure loaders; no caller
+remembers to expire anything. `engineOptions` exists only so tests can inject a
+clock/stub judge; pages call without it. The delivered-Assessment lookups
+(`listDeliveredAssessmentsForEmployee`, `getDeliveredAssessmentQuestionAccess`)
+live in `src/lib/assessment-delivery-reads.ts` and follow the same reconcile-first
+contract (they accept optional `{ now?, engineOptions? }`).
 
 ### `src/lib/assessment-monitoring.ts`
 
@@ -158,11 +186,11 @@ started work and are reported separately.
   has a finished Session; a repeat Submit is a no-op. At/after the deadline the
   Attempt completes as `submission_reason = time_limit` regardless (unanswered
   Questions count 0).
-- **Deadline auto-submit.** Any lazy read or write expires the Attempt: active
-  Sessions are finalized first (a Session with a Turn becomes a judged Session
-  record; a zero-Turn Session is abandoned), then the Attempt stores `submitted` /
-  `time_limit`. Nothing is written to a result at Submit; scores derive from the
-  Sessions.
+- **Deadline auto-submit.** Any lazy read or write reconciles the Attempt clock:
+  live Sessions are handed to the Session Engine finaliser first (a Session with a
+  Turn becomes a judged Session record; a zero-Turn Session is abandoned), then
+  the Attempt stores `submitted` / `time_limit`. Nothing is written to a result at
+  Submit; scores derive from the Sessions.
 - **Ready gate inside an Attempt.** A new Session still requires the Question to be
   Ready. If it drops Ready, the journey shows the unavailable plate, the Attempt
   stays resumable and the deadline keeps running; restoring Ready allows

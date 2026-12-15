@@ -8,7 +8,6 @@
  * and a judge job: a Turn never creates either.
  */
 
-import { expireAssessmentAttemptRowIfDue } from "../assessment-attempts";
 import { sumUsageTotals } from "../cost";
 import { getDb } from "../db/client";
 import { questionForDeliveredSession } from "../assessment-delivery";
@@ -61,7 +60,9 @@ import {
 /**
  * Finishes (or time-limit expires) one Session through the commit kernel. A
  * zero-Turn expiry abandons the Session; an explicit finish requires at least one
- * Turn. The caller loads the resulting Session state.
+ * Turn. The caller loads the resulting Session state. Returns the Assessment
+ * Attempt the Session was delivered inside, so the Engine facade can let the
+ * Attempt clock settle a due Attempt; the finish itself never expires one.
  */
 export async function finalizeSession(
   organizationId: number,
@@ -69,7 +70,7 @@ export async function finalizeSession(
   terminal: "finished" | "expired",
   now: string,
   options: EngineOptions,
-): Promise<void> {
+): Promise<number | null> {
   const db = getDb();
   const sessionRow = await findSessionWithQuestion(db, organizationId, sessionId);
   if (!sessionRow) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
@@ -404,11 +405,7 @@ export async function finalizeSession(
     },
   });
 
-  // An Assessment-level Attempt auto-submits when its deadline arrives; a Session
-  // finishing normally leaves its in-progress Attempt untouched (Submit assessment
-  // is explicit). A row-level update keeps the Engine free of the read models.
-  const attemptId = sessionRow.session.assessmentAttemptId ?? null;
-  if (attemptId !== null) {
-    await expireAssessmentAttemptRowIfDue({ organizationId, attemptId, now });
-  }
+  // The Attempt clock owns auto-submit; the Engine facade settles the Attempt
+  // after the finish so this module stays free of the Attempt deadline rule.
+  return sessionRow.session.assessmentAttemptId ?? null;
 }

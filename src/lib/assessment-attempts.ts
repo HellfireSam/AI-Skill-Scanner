@@ -10,13 +10,22 @@
  * per-Question `attempts` rows stay Session records and are never Attempts.
  *
  * This module owns the server-authoritative lifecycle, the equal-question@1
- * attempt score, the Final Score aggregation and the read-model assembly. It
- * never imports the Session Engine (the Engine imports this module); callers that
- * need to expire an Attempt's live Sessions use
- * `assessment-attempt-runtime.ts`.
+ * attempt score, the Final Score aggregation and the pure read-model assembly. It
+ * never imports the Session Engine (the Engine imports this module); the one
+ * Attempt clock (`assessment-attempt-clock.ts`) owns the deadline predicate and
+ * reconciliation, and production binds its Session-finaliser through
+ * `assessment-attempt-runtime.ts`. Read surfaces reconcile once before calling
+ * the pure loaders here; the loaders themselves never expire anything.
  */
 
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import {
+  attemptSecondsRemaining,
+  hasAttemptDeadlinePassed,
+  isAttemptDue,
+  reconcileDueAttempts,
+  type SessionFinaliser,
+} from "./assessment-attempt-clock";
 import { getAssessment, getAssessmentVersion, getLatestAssessmentVersion } from "./assessment-repository";
 import { normaliseAssessmentVersionSnapshot } from "./assessment-rules";
 import { canStartAttempt, resolveFinalScore } from "./attempt-policy";
@@ -29,6 +38,7 @@ import {
   sessions,
   type AssessmentAttemptRow,
 } from "./db/schema";
+import type { EngineOptions } from "./engine/ports";
 import { SessionEngineError } from "./engine/types";
 import { checkReadiness } from "./readiness";
 import { getLatestValidations, listQuestions } from "./repository";
@@ -266,50 +276,33 @@ async function maxAttemptNumber(
 }
 
 /**
- * Auto-submits an in-progress Attempt whose deadline has passed (row-level).
- * Idempotent: a submitted Attempt is returned unchanged with `expired: false`.
+ * The Attempt clock port supplied by the caller. Production binds the Session
+ * Engine through `assessment-attempt-runtime.ts`; tests inject a fake finaliser.
  */
-export async function expireAssessmentAttemptRowIfDue(args: {
-  organizationId: number;
-  attemptId: number;
-  now?: string;
-}): Promise<{ attempt: AssessmentAttemptRecord | null; expired: boolean }> {
-  const now = resolveNow(args.now);
-  const existing = await getAssessmentAttemptById(args.organizationId, args.attemptId);
-  if (!existing) return { attempt: null, expired: false };
-  if (existing.status !== "in_progress") return { attempt: existing, expired: false };
-  if (Date.parse(now) < Date.parse(existing.deadlineAt)) return { attempt: existing, expired: false };
-  const updated = await getDb()
-    .update(assessmentAttempts)
-    .set({ status: "submitted", submittedAt: now, submissionReason: "time_limit" })
-    .where(
-      and(
-        eq(assessmentAttempts.organizationId, args.organizationId),
-        eq(assessmentAttempts.id, args.attemptId),
-        eq(assessmentAttempts.status, "in_progress"),
-      ),
-    )
-    .returning();
-  if (updated[0]) return { attempt: mapAttemptRow(updated[0]), expired: true };
-  return { attempt: await getAssessmentAttemptById(args.organizationId, args.attemptId), expired: false };
+interface AttemptClockArgs {
+  finalizeSession: SessionFinaliser;
+  engineOptions?: EngineOptions;
 }
 
 /**
  * Starts the next Attempt or resumes the one in-progress Attempt.
  *
  * - an in-progress Attempt is returned unchanged (Start and Resume are idempotent);
- * - an in-progress Attempt past its deadline auto-submits and refuses with
- *   `ATTEMPT_DEADLINE_PASSED` so the caller sends the employee to the report;
+ * - an in-progress Attempt past its deadline auto-submits through the Attempt
+ *   clock and refuses with `ATTEMPT_DEADLINE_PASSED` so the caller sends the
+ *   employee to the report;
  * - otherwise the Attempt Policy counts finished Attempts across versions and
  *   either refuses with `ATTEMPT_LIMIT_REACHED` or starts the next numbered
  *   Attempt pinned to the latest published version and its policy snapshot.
  */
-export async function startOrResumeAssessmentAttempt(args: {
-  organizationId: number;
-  assessmentId: number;
-  employeeId: number;
-  now?: string;
-}): Promise<{ attempt: AssessmentAttemptRecord; created: boolean }> {
+export async function startOrResumeAssessmentAttempt(
+  args: AttemptClockArgs & {
+    organizationId: number;
+    assessmentId: number;
+    employeeId: number;
+    now?: string;
+  },
+): Promise<{ attempt: AssessmentAttemptRecord; created: boolean }> {
   const now = resolveNow(args.now);
   const assessment = await getAssessment(args.organizationId, args.assessmentId);
   if (!assessment) throw new SessionEngineError("ASSESSMENT_NOT_FOUND", "Assessment not found.");
@@ -333,19 +326,27 @@ export async function startOrResumeAssessmentAttempt(args: {
   );
   const inProgress = attempts.find((attempt) => attempt.status === "in_progress") ?? null;
   if (inProgress) {
-    const { attempt, expired } = await expireAssessmentAttemptRowIfDue({
+    if (!isAttemptDue(inProgress, now)) return { attempt: inProgress, created: false };
+    const expired = await reconcileDueAttempts({
       organizationId: args.organizationId,
-      attemptId: inProgress.id,
+      attemptIds: [inProgress.id],
       now,
+      finalizeSession: args.finalizeSession,
+      engineOptions: args.engineOptions,
     });
-    if (expired && attempt) {
+    const current = (await getAssessmentAttemptById(args.organizationId, inProgress.id)) ?? inProgress;
+    if (expired.includes(inProgress.id)) {
       throw new SessionEngineError(
         "ATTEMPT_DEADLINE_PASSED",
         "The Attempt reached its time limit and was submitted. Open its report to review it.",
-        { attemptNumber: attempt.attemptNumber, status: attempt.status, reportHref: buildAttemptReportHref(args.assessmentId, attempt.attemptNumber) },
+        {
+          attemptNumber: current.attemptNumber,
+          status: current.status,
+          reportHref: buildAttemptReportHref(args.assessmentId, current.attemptNumber),
+        },
       );
     }
-    return { attempt: attempt ?? inProgress, created: false };
+    return { attempt: current, created: false };
   }
 
   const finished = attempts.filter((attempt) => attempt.status === "submitted").length;
@@ -406,14 +407,16 @@ export async function startOrResumeAssessmentAttempt(args: {
  * start past the deadline. It returns the remaining Attempt seconds, which
  * becomes the Session's own time limit.
  */
-export async function resolveAssessmentAttemptForSession(args: {
-  organizationId: number;
-  assessmentId: number;
-  employeeId: number;
-  questionId: number;
-  attemptNumber?: number | null;
-  now?: string;
-}): Promise<{
+export async function resolveAssessmentAttemptForSession(
+  args: AttemptClockArgs & {
+    organizationId: number;
+    assessmentId: number;
+    employeeId: number;
+    questionId: number;
+    attemptNumber?: number | null;
+    now?: string;
+  },
+): Promise<{
   attempt: AssessmentAttemptRecord;
   assessment: AssessmentRecord;
   version: AssessmentVersionRecord;
@@ -422,7 +425,6 @@ export async function resolveAssessmentAttemptForSession(args: {
 }> {
   const now = resolveNow(args.now);
   let attempt: AssessmentAttemptRecord;
-  let created: boolean;
   if (args.attemptNumber !== null && args.attemptNumber !== undefined) {
     const requested = await getAssessmentAttemptByNumber(
       args.organizationId,
@@ -438,29 +440,34 @@ export async function resolveAssessmentAttemptForSession(args: {
       });
     }
     attempt = requested;
-    created = false;
   } else {
     const started = await startOrResumeAssessmentAttempt({
       organizationId: args.organizationId,
       assessmentId: args.assessmentId,
       employeeId: args.employeeId,
       now,
+      finalizeSession: args.finalizeSession,
+      engineOptions: args.engineOptions,
     });
     attempt = started.attempt;
-    created = started.created;
   }
 
-  if (Date.parse(now) >= Date.parse(attempt.deadlineAt)) {
-    const { attempt: expiredAttempt } = await expireAssessmentAttemptRowIfDue({
+  if (isAttemptDue(attempt, now)) {
+    const expired = await reconcileDueAttempts({
       organizationId: args.organizationId,
-      attemptId: attempt.id,
+      attemptIds: [attempt.id],
       now,
+      finalizeSession: args.finalizeSession,
+      engineOptions: args.engineOptions,
     });
+    if (!expired.includes(attempt.id)) {
+      attempt = (await getAssessmentAttemptById(args.organizationId, attempt.id)) ?? attempt;
+    }
     throw new SessionEngineError(
       "ATTEMPT_DEADLINE_PASSED",
       "The Attempt reached its time limit and was submitted. Open its report to review it.",
       {
-        attemptNumber: expiredAttempt?.attemptNumber ?? attempt.attemptNumber,
+        attemptNumber: attempt.attemptNumber,
         status: "submitted",
         reportHref: buildAttemptReportHref(args.assessmentId, attempt.attemptNumber),
       },
@@ -505,12 +512,10 @@ export async function resolveAssessmentAttemptForSession(args: {
     );
   }
 
-  const remainingTimeLimitSeconds = Math.max(
-    0,
-    Math.floor((Date.parse(attempt.deadlineAt) - Date.parse(now)) / 1000),
-  );
+  const remainingTimeLimitSeconds = attemptSecondsRemaining(attempt.deadlineAt, now);
   if (remainingTimeLimitSeconds <= 0) {
-    await expireAssessmentAttemptRowIfDue({ organizationId: args.organizationId, attemptId: attempt.id, now });
+    // Sub-second remainder: the deadline instant has not been reached, so the
+    // clock has not auto-submitted, but no whole second remains to start on.
     throw new SessionEngineError(
       "ATTEMPT_DEADLINE_PASSED",
       "The Attempt reached its time limit and was submitted. Open its report to review it.",
@@ -521,7 +526,6 @@ export async function resolveAssessmentAttemptForSession(args: {
       },
     );
   }
-  void created;
   return { attempt, assessment, version, snapshot, remainingTimeLimitSeconds };
 }
 
@@ -534,14 +538,16 @@ export async function resolveAssessmentAttemptForSession(args: {
  * - At/after the deadline the Attempt completes as `time_limit` (unanswered
  *   Questions count 0), so a late Submit still ends the attempt instead of failing.
  */
-export async function submitAssessmentAttempt(args: {
-  organizationId: number;
-  assessmentId: number;
-  employeeId: number;
-  attemptNumber?: number | null;
-  attemptId?: number | null;
-  now?: string;
-}): Promise<AssessmentAttemptRecord> {
+export async function submitAssessmentAttempt(
+  args: AttemptClockArgs & {
+    organizationId: number;
+    assessmentId: number;
+    employeeId: number;
+    attemptNumber?: number | null;
+    attemptId?: number | null;
+    now?: string;
+  },
+): Promise<AssessmentAttemptRecord> {
   const now = resolveNow(args.now);
   const attempt =
     args.attemptNumber !== null && args.attemptNumber !== undefined
@@ -558,8 +564,19 @@ export async function submitAssessmentAttempt(args: {
   }
   if (attempt.status === "submitted") return attempt;
 
-  const deadlinePassed = Date.parse(now) >= Date.parse(attempt.deadlineAt);
-  if (!deadlinePassed) {
+  const deadlinePassed = isAttemptDue(attempt, now);
+  if (deadlinePassed) {
+    await reconcileDueAttempts({
+      organizationId: args.organizationId,
+      attemptIds: [attempt.id],
+      now,
+      finalizeSession: args.finalizeSession,
+      engineOptions: args.engineOptions,
+    });
+    const current = await getAssessmentAttemptById(args.organizationId, attempt.id);
+    if (!current) throw new SessionEngineError("ATTEMPT_NOT_FOUND", "Attempt not found.");
+    if (current.status === "submitted") return current;
+  } else {
     const version = await getAssessmentVersion(args.organizationId, attempt.assessmentVersionId);
     if (!version) {
       throw new SessionEngineError(
@@ -585,10 +602,13 @@ export async function submitAssessmentAttempt(args: {
     }
   }
 
-  const reason = deadlinePassed ? "time_limit" : "employee";
   const updated = await getDb()
     .update(assessmentAttempts)
-    .set({ status: "submitted", submittedAt: now, submissionReason: reason })
+    .set({
+      status: "submitted",
+      submittedAt: now,
+      submissionReason: deadlinePassed ? "time_limit" : "employee",
+    })
     .where(
       and(
         eq(assessmentAttempts.organizationId, args.organizationId),
@@ -965,9 +985,9 @@ function countDoneQuestions(
 
 /**
  * Builds every delivered Assessment row for an employee from the real
- * Assessment-level Attempts. Row-level auto-expiry runs here; callers that also
- * need an expired Attemp's live Sessions finalized should use
- * `assessment-attempt-reads.ts`, which wraps this after the runtime expiry.
+ * Assessment-level Attempts. Pure read assembly: the read surface reconciles the
+ * Attempt clock once before calling this, so the rows already reflect any due
+ * auto-submit.
  */
 export async function loadEmployeeAssessments(
   organizationId: number,
@@ -979,25 +999,18 @@ export async function loadEmployeeAssessments(
   if (delivered.length === 0) return [];
   const assessmentIds = delivered.map((entry) => entry.assessmentId);
   const attemptRows = await listAttemptRowsForEmployee(organizationId, employeeId, assessmentIds);
-  // An Attempt past its deadline auto-submits before any row is derived.
-  for (const row of attemptRows) {
-    if (row.status === "in_progress" && Date.parse(nowIso) >= Date.parse(row.deadlineAt)) {
-      await expireAssessmentAttemptRowIfDue({ organizationId, attemptId: row.id, now: nowIso });
-    }
-  }
-  const freshAttemptRows = await listAttemptRowsForEmployee(organizationId, employeeId, assessmentIds);
-  const attemptIds = freshAttemptRows.map((row) => row.id);
+  const attemptIds = attemptRows.map((row) => row.id);
   const [factsByAttempt, pinnedSnapshots] = await Promise.all([
     listAttemptSessionFacts(organizationId, attemptIds),
     loadSnapshotsByVersionId(
       organizationId,
-      freshAttemptRows.map((row) => row.assessmentVersionId),
+      attemptRows.map((row) => row.assessmentVersionId),
     ),
   ]);
 
   const rows: EmployeeAssessmentRow[] = [];
   for (const entry of delivered) {
-    const attempts = freshAttemptRows
+    const attempts = attemptRows
       .filter((row) => row.assessmentId === entry.assessmentId)
       .map(mapAttemptRow);
     const computations = new Map<number, AttemptResultComputation>();
@@ -1193,15 +1206,6 @@ export async function loadAssessmentAttemptState(args: {
     if (!version) return null;
   }
 
-  if (attempt.status === "in_progress" && Date.parse(now) >= Date.parse(attempt.deadlineAt)) {
-    await expireAssessmentAttemptRowIfDue({
-      organizationId: args.organizationId,
-      attemptId: attempt.id,
-      now,
-    });
-    attempt = (await getAssessmentAttemptById(args.organizationId, attempt.id)) ?? attempt;
-  }
-
   const snapshot = version.snapshot;
   const questionIds = snapshot.questions.map((question) => question.questionId);
   const [liveQuestions, validations, factsMap] = await Promise.all([
@@ -1214,7 +1218,7 @@ export async function loadAssessmentAttemptState(args: {
   const computation = computeAttemptResult(snapshot.questions, facts);
 
   const inProgress = attempt.status === "in_progress";
-  const deadlinePassed = Date.parse(now) >= Date.parse(attempt.deadlineAt);
+  const deadlinePassed = hasAttemptDeadlinePassed(attempt.deadlineAt, now);
   const activeFact = facts.find((fact) => fact.status === "active") ?? null;
   let currentQuestionId: number | null = null;
   if (inProgress) {
@@ -1280,7 +1284,7 @@ export async function loadAssessmentAttemptState(args: {
     submittedAt: attempt.submittedAt,
     submissionReason: attempt.submissionReason,
     serverNow: now,
-    remainingSeconds: inProgress ? Math.max(0, Math.floor((Date.parse(attempt.deadlineAt) - Date.parse(now)) / 1000)) : 0,
+    remainingSeconds: inProgress ? attemptSecondsRemaining(attempt.deadlineAt, now) : 0,
     deadlinePassed,
     questions,
     questionsTotal: total,
@@ -1349,9 +1353,7 @@ export async function loadAssessmentAttemptResultInput(args: {
   assessmentId: number;
   employeeId: number;
   attemptNumber?: number | null;
-  now?: string;
 }): Promise<AssessmentAttemptResultInput | null> {
-  const now = resolveNow(args.now);
   let requested: AssessmentAttemptRecord | null = null;
   if (args.attemptNumber !== null && args.attemptNumber !== undefined) {
     requested = await getAssessmentAttemptByNumber(
@@ -1375,13 +1377,6 @@ export async function loadAssessmentAttemptResultInput(args: {
     );
     requested = attempts[attempts.length - 1] ?? null;
     if (!requested) return null;
-  }
-  if (requested.status === "in_progress" && Date.parse(now) >= Date.parse(requested.deadlineAt)) {
-    await expireAssessmentAttemptRowIfDue({
-      organizationId: args.organizationId,
-      attemptId: requested.id,
-      now,
-    });
   }
   const attempt = (await getAssessmentAttemptById(args.organizationId, requested.id)) ?? requested;
   const version = await getAssessmentVersion(args.organizationId, attempt.assessmentVersionId);

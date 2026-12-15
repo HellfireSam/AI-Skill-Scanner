@@ -211,6 +211,10 @@ _Avoid_: evidence register (the retired name), attempts list
 The rule that decides how many **Attempts** an employee may take of an **Assessment** and which of them determines their **Final Score**: first, latest, highest or average. The maximum is a typed non-negative whole number or **Unlimited attempts**, an explicit policy value rather than a very large number (#128); only finished Attempts count, and the policy is snapshotted on every Attempt (ADR-0023, ADR-0065). The **Assessment** owns the policy — its published version freezes it (ADR-0059/ADR-0062) and no Question authors one. It governs the Assessment as a whole: an Attempt is a pass through the Assessment, not one Question (ADR-0017's per-Question attempt parts are superseded by ADR-0065). It counts finished Attempts per employee per Assessment across published versions — a republish does not reset them — and one in-progress Attempt may exist at a time; an in-progress Attempt never consumes an attempt.
 _Avoid_: retry setting, scoring mode
 
+**Attempt clock**:
+The server-side owner of whether an **Attempt** is due and what must happen when it is. It holds the due predicate and the one-clock remainder arithmetic, and its reconciliation hands every live Session in scope to an injected Session-only finaliser before auto-submitting each due Attempt as `time_limit` (#356). The injection seam exists because the Attempt core is Engine-free; the production adapter is the **Session Engine**, whose finaliser abandons a zero-Turn Session and turns a Session with Turns into a judged Session record without re-entering reconciliation. Every employee Attempt read surface reconciles once before assembling its pure read model, so no caller or read wrapper expires an Attempt itself. The client countdown shell only displays the clock and never decides the deadline.
+_Avoid_: expiry timer, deadline checker
+
 ### Execution
 
 **Agent Under Test**:
@@ -442,7 +446,7 @@ The test-taking experience for a Question, identical whether an employee is taki
 _Avoid_: test view, preview mode
 
 **Session runner**:
-The client module that owns the **Examinee View** take surface for all four mounts — the employee's direct Session, the **Attempt** journey, the admin Question preview and the admin Assessment preview — across both Question surfaces (Conversation and single-turn): the workspace, transcript and Event-stream recovery, Turns, pending inputs and uploads, Submission, finish routing, the Attempt clock shell and the Materials workspace. The **delivery mode** is which of **direct**, **Attempt** or **Preview** is mounted; one delivery-mode seam carries only what differs (the Session start payload, whether the Attempt clock and handoff apply, resume, where finishing goes and the Preview disclosure), and delivery policies such as time tracking, auto-submit, initial Materials state and the Submit confirmation derive from it. It is not the **Session Engine**.
+The client module that owns the **Examinee View** take surface for all four mounts — the employee's direct Session, the **Attempt** journey, the admin Question preview and the admin Assessment preview — across both Question surfaces (Conversation and single-turn): the workspace, transcript and Event-stream recovery, Turns, pending inputs and uploads, Submission, finish routing, the Attempt countdown shell and the Materials workspace. The **delivery mode** is which of **direct**, **Attempt** or **Preview** is mounted; one delivery-mode seam carries only what differs (the Session start payload, whether the Attempt countdown and handoff apply, resume, where finishing goes and the Preview disclosure), and delivery policies such as time tracking, auto-submit, initial Materials state and the Submit confirmation derive from it. It is not the **Session Engine**.
 _Avoid_: Session Engine runner, examinee component, test runner
 
 **Chat surface**:
