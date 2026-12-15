@@ -11,8 +11,8 @@
  * the stored EvaluationResult with dimension and field evidence. Guardrail
  * warnings, blocks and refused prompts are read inline in the Transcript where
  * they happened (issue #141), never in a separate table. Signed download URLs
- * are passed in from the page so this component stays free of server-only
- * signing code.
+ * are passed in from the Session report read model (#359) so this component
+ * stays free of server-only signing code.
  *
  * Readers arrive with a question ("why this score?", "what did I write?", "which
  * guardrails fired?"), so the record is sectioned rather than one long scroll:
@@ -636,19 +636,19 @@ export function SessionReport({
   fieldSourceRefs = {},
 }: {
   report: SessionReportModel;
-  /** App-signed short-lived download URL per Artifact id, minted by the page. */
+  /** App-signed short-lived download URL per Artifact id, minted by the Session report read model. */
   artifactUrls: Record<number, string>;
   /** App-signed short-lived download URL per forwarded Question Asset id. */
   assetUrls?: Record<number, string>;
   /**
-   * The prompt Event sequence per Turn id, derived from the Session's Event log by
-   * the page. It places inline guardrail facts at the position they were recorded.
+   * The prompt Event sequence per Turn id, from the one Event read in the Session
+   * report read model. It places inline guardrail facts at the position they were recorded.
    */
   turnEventSeqs?: Record<number, number>;
   /**
    * The #179 peer seam for this Question, with the viewed employee excluded. The
-   * page loads it; the report only presents it, and never prints a comparison when
-   * it is null or a measure stored no score.
+   * read model loads it; the report only presents it, and never prints a comparison
+   * when it is null or a measure stored no score.
    */
   peerComparison?: PeerComparison | null;
   /**
@@ -662,8 +662,8 @@ export function SessionReport({
   const result = report.result;
   const derived = result ? reportPeerTracks(result, peerComparison) : null;
   const peerTracks = derived?.peers ?? null;
-  // The page supplies each stored field's pinned source reference separately, so a
-  // historical Attempt maps its Related course line from its own instrument.
+  // The read model supplies each stored field's pinned source reference separately,
+  // so a historical Attempt maps its Related course line from its own instrument.
   const fieldAids: Record<string, ReportFieldAids> = {};
   for (const [key, aids] of Object.entries(derived?.fieldAids ?? {})) {
     fieldAids[key] = { ...aids, sourceRef: fieldSourceRefs[key] ?? null };

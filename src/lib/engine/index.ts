@@ -33,13 +33,9 @@ import { getMalwareScanner } from "../scanner";
 import type { MalwareScanner } from "../scanner/types";
 import { createArtifactDownloadUrl } from "../artifact-url";
 import { materialViews } from "../examinee-view";
-import { inAgentContextImageMaterials } from "../material-images";
-import { safeQuestionAssetDownloadUrl } from "../artifact-url";
 import { getObjectStorage } from "../storage";
 import { extractionProvenance } from "../question-assets";
 import {
-  assessmentContextForSession,
-  deliveryFunctionName,
   resolveAssessmentStart,
   type AssessmentSessionStart,
 } from "../assessment-delivery";
@@ -77,7 +73,6 @@ import {
 import { scoreConversationAttempt, conversationScoringTurns, conversationTimeSpentMs } from "./conversation-scoring";
 import {
   activePathTurns,
-  buildConversationEvidence,
   totalSessionTokens,
 } from "./conversation";
 import {
@@ -92,14 +87,19 @@ import {
   appendSessionEvents,
   listInterruptedAttemptEvents,
   listRefusedAttemptEvents,
-  listSessionEvents,
-  verifyEventChain,
+  loadVerifiedSessionEvents,
 } from "./event-store";
 import { interruptActiveTurnRun } from "./active-runs";
 import { interruptedAttemptsFromEvents } from "./interrupted-attempts";
 import { resolveTokenGoals, sessionTokenUsage } from "../session-limits";
 import { tokenEfficiencyTarget, type TokenEfficiencyTarget } from "../scoring";
-import { buildSessionReport, decodeConversationEvidence, type SessionReport } from "./session-report";
+import type { SessionReport } from "./session-report";
+import {
+  loadSessionReportReadModel,
+  loadSessionReportView,
+  type SessionReportPeerLoader,
+  type SessionReportView,
+} from "./session-report-read";
 import { refusedAttemptsFromEvents } from "./refused-attempts";
 import { assertTurnInputCapability } from "./turn-inputs";
 import {
@@ -126,7 +126,6 @@ import {
 } from "./runtime";
 import {
   attemptRowToSnapshot,
-  getSessionProjectionSnapshot,
   sessionRowToSnapshot,
   toIso,
   turnRowToSnapshot,
@@ -158,7 +157,6 @@ import { finalizeSession } from "./session-finish";
 import {
   SessionEngineError,
   type AttemptSnapshot,
-  type ConversationEvidence,
   type SessionAccess,
   type ArtifactSnapshot,
   type SessionArtifactState,
@@ -175,6 +173,11 @@ import {
 
 export * from "./types";
 export { buildSessionReport, decodeConversationEvidence, type SessionReport } from "./session-report";
+export type {
+  SessionReportPeerLoader,
+  SessionReportReadModel,
+  SessionReportView,
+} from "./session-report-read";
 export { rebuildSessionProjections, getSessionProjectionSnapshot } from "./projections";
 export { verifyEventChain } from "./event-store";
 export { getStrategy } from "./strategies";
@@ -901,89 +904,66 @@ export async function getSession(
 }
 
 /**
- * Read-only Session report view model for a stored Attempt or Preview Session.
+ * Everything the admin Session report page renders for one stored Attempt or
+ * Preview Session (#359). The Session report read model resolves the pinned
+ * Question and its field source references, the Turn Event anchors, the peer
+ * comparison (through the injectable `peerComparisonLoader`) and the
+ * deliverable/material download views in one read.
+ */
+export interface SessionReportViewOptions extends EngineOptions {
+  /** Injectable peer comparison loader; defaults to the repository-backed seam. */
+  peerComparisonLoader?: SessionReportPeerLoader;
+}
+
+/**
+ * `getPeerComparison` excludes the viewed employee's own Attempts by id. A
+ * Preview Session has no employee to exclude, and no stored employee id is
+ * negative, so this sentinel means "exclude nobody".
+ */
+const NO_VIEWED_EMPLOYEE = -1;
+
+/** Binds the Session state read (with lazy expiry) for the report read model. */
+function loadSessionForReport(
+  options: EngineOptions,
+): (organizationId: number, sessionId: number) => Promise<SessionState> {
+  return (organizationId, sessionId) => getSession(organizationId, sessionId, options);
+}
+
+export async function getSessionReportView(
+  organizationId: number,
+  sessionId: number,
+  options: SessionReportViewOptions = {},
+): Promise<SessionReportView> {
+  const { peerComparisonLoader, ...engineOptions } = options;
+  return loadSessionReportView(organizationId, sessionId, {
+    loadSession: loadSessionForReport(engineOptions),
+    peerComparisonLoader:
+      peerComparisonLoader ??
+      ((orgId, questionId, viewedEmployeeId) =>
+        getPeerComparison(orgId, questionId, viewedEmployeeId ?? NO_VIEWED_EMPLOYEE)),
+  });
+}
+
+/**
+ * Read-only Session report model for a stored Attempt or Preview Session.
  *
  * A Conversation Attempt's frozen JSON is authoritative (ADR-0020); a Preview
  * Session has no Attempt row, so the same contract is derived from its Session
  * projection and Event log. Scored types carry the stored EvaluationResult. The
  * Event log supplies the guardrail verdicts in both cases. The record is frozen at
- * finish, so an active Session is rejected rather than shown half-written.
+ * finish, so an active Session is rejected rather than shown half-written. The
+ * page's peer comparison and download views load only through
+ * `getSessionReportView`, so existing callers keep this lighter contract.
  */
 export async function getSessionReport(
   organizationId: number,
   sessionId: number,
   options: EngineOptions = {},
 ): Promise<SessionReport> {
-  const session = await getSession(organizationId, sessionId, options);
-  // A report exists only for a stored Attempt or a terminal Preview Session.
-  // Abandoned Sessions have no frozen record, so they are refused like an
-  // active one instead of rendering an empty report.
-  if (session.status !== "finished" && session.status !== "expired") {
-    throw new SessionEngineError("INVALID_INPUT", "A Session report is only available for a finished or expired Session.");
-  }
-  const [events, question, employee, projection] = await Promise.all([
-    getSessionEvents(organizationId, sessionId),
-    questionForSessionVersion(organizationId, session.questionKey, session.configurationVersion),
-    session.employeeId !== null ? getEmployeeById(organizationId, session.employeeId) : Promise.resolve(null),
-    getSessionProjectionSnapshot(organizationId, sessionId),
-  ]);
-  if (!question) throw new SessionEngineError("QUESTION_NOT_FOUND", "Question not found.");
-  // Decode the frozen JSON once: the Attempt's own copy is authoritative, and a
-  // Preview Session (which never creates an Attempt) derives the same contract.
-  let conversation: ConversationEvidence | null = null;
-  if (session.questionType === "conversation") {
-    conversation =
-      decodeConversationEvidence(projection.attempt?.evidenceJson ?? null) ??
-      buildConversationEvidence({
-        session: projection.session,
-        turns: projection.turns,
-        activePath: activePathTurns(projection.turns),
-        artifacts: projection.artifacts,
-        events,
-        endedAt: session.endedAt ?? session.startedAt,
-      });
-  }
-  const deliveredImages =
-    question.type === "conversation"
-      ? inAgentContextImageMaterials(question.materials, question.materialAssets)
-          .filter(({ asset }) => asset.scanStatus === "clean")
-          .map(({ item, asset }) => ({
-          materialItemId: item.id,
-          questionAssetId: asset.id,
-          filename: asset.filename,
-          mimeType: asset.mimeType,
-          sizeBytes: asset.sizeBytes,
-          contentHash: asset.contentHash,
-          downloadUrl: safeQuestionAssetDownloadUrl(asset.id, organizationId),
-        }))
-      : [];
-  // The Goal token usage the Session pinned at start (ADR-0044). The report reads
-  // the frozen snapshot, never the current configuration; a snapshot written
-  // before the two-number model falls back to the pinned Session token limit.
-  // Unlike scoring, the read model tolerates a Session with no pinned limit.
-  const pinnedTokenGoals = tokenGoalsFromRubricSnapshot(projection.session.rubricSnapshot);
-  const tokenGoal = pinnedTokenGoals?.goalSessionTokens ?? session.tokenUsage.limit;
-  // The Department row is the Employee's Department. A Preview Session (or a
-  // Session whose Employee row is gone) falls back to the delivering Assessment's
-  // frozen Examinee Function (#336), then to the Question's legacy Function.
-  const deliveryContext = await assessmentContextForSession(organizationId, session);
-  return buildSessionReport({
-    session,
-    events,
-    departmentName:
-      employee?.departmentName ??
-      deliveryFunctionName(deliveryContext, employee?.id ?? null, question.functionName),
-    employee: employee ? { id: employee.id, name: employee.name, jobTitle: employee.jobTitle } : null,
-    conversation,
-    // The pinned version's Materials, exactly as the Session resolved them: a
-    // later edit or rollback cannot rewrite what this evidence prints. Every Type
-    // can carry examinee-shown items now (#265); a weighted Question may also have
-    // agent-context ones, which only the Conversation evidence renders.
-    materials: question.materials,
-    materialAssets: question.materialAssets,
-    deliveredImages,
-    tokenGoal,
+  const read = await loadSessionReportReadModel(organizationId, sessionId, {
+    loadSession: loadSessionForReport(options),
   });
+  return read.report;
 }
 
 /**
@@ -1719,12 +1699,5 @@ export async function getSessionEvents(
   organizationId: number,
   sessionId: number,
 ): Promise<SessionEvent[]> {
-  const row = await findSession(getDb(), organizationId, sessionId);
-  if (!row) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
-  const events = await listSessionEvents(getDb(), organizationId, sessionId);
-  const verification = verifyEventChain(events);
-  if (!verification.ok) {
-    throw new SessionEngineError("EVENT_LOG_CORRUPT", `The Event log failed verification: ${verification.reason}.`);
-  }
-  return events;
+  return loadVerifiedSessionEvents(organizationId, sessionId);
 }

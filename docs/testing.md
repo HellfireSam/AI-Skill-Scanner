@@ -392,6 +392,18 @@ provider key, network, Python or sleeping) proving the read-only Session report:
 - Preview Sessions derive the same evidence shape from the Session projection,
   are flagged as previews, have no employee or Attempt, and a scored Preview
   keeps its result flagged as a Preview;
+- the **Session report read model** (#359) returns the complete page view once: the
+  frozen report, the pinned Question and its field source references, the Turn prompt
+  Event anchors (matching the Event log), the peer comparison supplied through the
+  injected loader (the loader receives the pinned Question and the viewed employee),
+  and the signed deliverable Artifact and material Question Asset download views;
+- pinning (#359): a stored Session reads at its pinned configuration version while a
+  later edit moves the live Question (the stored view keeps its pinned version and
+  field source reference while the live Question differs), the edit and a rollback
+  append new configuration versions, a Preview Session started at the edited version
+  keeps its own pinned version and field source reference after the rollback, and a
+  Session whose pinned version row is gone falls back to the current Question for
+  identity without borrowing that configuration version's field source references;
 - the Session register lists **Employee Sessions** and **Preview Runs** in
   separate groups, excludes abandoned Sessions and is scoped to the Question;
 - the refreshed report presentation (#178/#180): **Scoring is the first rendered

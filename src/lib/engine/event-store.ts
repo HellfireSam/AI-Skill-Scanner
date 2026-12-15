@@ -9,11 +9,12 @@
  */
 
 import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { getDb } from "../db/client";
 import { events, sessions } from "../db/schema";
 import { sha256, stableStringify } from "../hash";
 import type { Executor } from "./db";
-import { lockSessionRow } from "./repository";
-import type { EventActor, EventKind, SessionEvent } from "./types";
+import { findSession, lockSessionRow } from "./repository";
+import { SessionEngineError, type EventActor, type EventKind, type SessionEvent } from "./types";
 
 /** One Event a writer prepares; the store assigns its sequence and hash chain. */
 export interface AppendableEvent {
@@ -254,4 +255,25 @@ export function verifyEventChain(sessionEvents: SessionEvent[]): ChainVerificati
     expectedSeq += 1;
   }
   return { ok: true };
+}
+
+/**
+ * Reads and verifies the complete Event chain for one Session. Every report and
+ * trace read uses this one verified read so a corrupt chain fails the same way.
+ */
+export async function loadVerifiedSessionEvents(
+  organizationId: number,
+  sessionId: number,
+): Promise<SessionEvent[]> {
+  const row = await findSession(getDb(), organizationId, sessionId);
+  if (!row) throw new SessionEngineError("SESSION_NOT_FOUND", "Session not found.");
+  const sessionEvents = await listSessionEvents(getDb(), organizationId, sessionId);
+  const verification = verifyEventChain(sessionEvents);
+  if (!verification.ok) {
+    throw new SessionEngineError(
+      "EVENT_LOG_CORRUPT",
+      `The Event log failed verification: ${verification.reason}.`,
+    );
+  }
+  return sessionEvents;
 }
