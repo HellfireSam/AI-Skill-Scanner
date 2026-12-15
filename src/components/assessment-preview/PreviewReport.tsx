@@ -197,7 +197,6 @@ export function PreviewReport({
               <h2 id="preview-breakdown-title">Result breakdown</h2>
               {report.dimensions.length > 0 ? (
                 <>
-                  <p>Result weighting: {report.weightingLine}</p>
                   <div className={styles.rows}>
                     {report.dimensions.map((dimension) => (
                       <div key={dimension.key} className={styles.row}>

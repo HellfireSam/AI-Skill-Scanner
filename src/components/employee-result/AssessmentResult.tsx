@@ -455,7 +455,6 @@ function ResultGrid({ report }: { report: AssessmentReportModel }) {
         </div>
         {report.dimensions.length > 0 ? (
           <>
-            <p className={styles.weighting}>Result weighting: {report.weightingLine}</p>
             <div className={styles.brows}>
               {report.dimensions.map((dimension) => (
                 <div key={dimension.key} className={styles.brow}>
