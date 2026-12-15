@@ -20,9 +20,9 @@ Every non-e2e suite is a scenario under one harness (`tests/harness`: assertions
 
 | Command | Lane | What it runs |
 |---|---|---|
-| `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (31 suites; about 8 s with four workers on the development host) |
+| `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (32 suites; about 10 s with four workers on the development host) |
 | `npm run test:integration` | integration | every database/service suite against cloned template databases (34 suites; about 2 min with four workers; the build-dependent `boot` suite needs `npm run build` first, which CI's quality job provides) |
-| `npm run test:all` | both | every non-e2e suite (65 suites; several minutes serially) |
+| `npm run test:all` | both | every non-e2e suite (66 suites; several minutes serially) |
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
 
@@ -40,7 +40,7 @@ The seeded Postgres suites that exercise the demo dataset prepare their database
 - The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
 - `TEST_DB_TEMPLATE=0` forces the old per-suite path; `TEST_DB_OBJECT_STORAGE=0` leaves a suite's own object-store setup in place. `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand; it takes the same advisory lock as a suite, so a manual rebuild waits for a running clone instead of dropping the template underneath it.
 - Suites that deliberately test the seed itself (the persistence suite keeps one real reseed for idempotency) and the storage suite, which owns its object-store setup, keep explicit seeding where they need it. The remaining seeded Postgres suites clone the template.
-- Measured after adoption: the registry holds **65 suites (31 fast + 34 integration)**; the fast lane runs **31/31 in about 8 s** and the integration lane runs **34/34 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
+- Measured after adoption: the registry holds **66 suites (32 fast + 34 integration)**; the fast lane runs **32/32 in about 10 s** and the integration lane runs **34/34 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
 
 ## G1 — unit baseline
 
@@ -431,10 +431,11 @@ npm run test:employee-home             # pure: Employee home mapping
 npm run test:employee-assessments-list # pure: Assessments list view mapping
 npm run test:employee-assessment-report # pure: per-Attempt Assessment report computation
 npm run test:assessment-preview        # pure: admin Assessment preview gate and in-memory report
+npm run test:assessment-report-body    # pure render: shared Report body in employee and Preview Run contexts
 npm run test:assessment-attempts       # DB: Assessment-level Attempt domain and read models
 ```
 
-The four fast suites need no database, browser or network; `test:assessment-attempts` is a real-Postgres
+The five fast suites need no database, browser or network; `test:assessment-attempts` is a real-Postgres
 suite (described under the persistence foundation above).
 
 - **`test:employee-home`** (`src/components/employee-home/presentation.ts`, #345): the settled employee
@@ -465,6 +466,13 @@ suite (described under the persistence foundation above).
   cohort/peers/percentiles, no Final Score and no Attempt context; no fabricated figures while scoring
   or incomplete; a mixed preview's score, dimensions, learner label, strengths/gaps and course
   anchors; and the never-published Draft snapshot.
+- **`test:assessment-report-body`** (`scripts/test-assessment-report-body.ts`, #358): renders the shared
+  Report body and both Assessment report page frames through `react-dom/server` (no database, browser or
+  network). It pins one six-card report and Attempts selector in the employee Attempt and Preview Run
+  contexts; the scoring, incomplete and Multiple choice-only not-applicable panels with Preview Run
+  wording and actions from the presentation context; notes from the model or the preview presentation
+  context with the report computation read-only and no rewrite shim; and the preview frame with no
+  second card implementation, copied report-card CSS or note rewrite.
 - **`test:assessment-attempts`** (`scripts/test-assessment-attempts.ts`, #338; canonical result #357):
   see the persistence section for the full scenario list (lifecycle, deadline, policy across versions,
   Submit/auto-submit, equal-question@1, Final Score, read models and Ready gate), plus the viewed and

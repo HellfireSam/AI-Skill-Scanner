@@ -1,7 +1,8 @@
 /**
- * Local icon set for the per-Assessment employee result (ticket
- * T-20261214-002). Drawn in the product's icon style — 24px grid, 1.75 stroke,
- * round joins — matching the icon shapes the proposal hydrated from the review
+ * Local icon set for the Assessment report body and its page frames (#358).
+ *
+ * Drawn in the product's icon style — 24px grid, 1.75 stroke, round joins —
+ * matching the icon shapes the T-20261214-002 proposal hydrated from the review
  * kit. The set is local to this surface, like the Employee home's icon set.
  *
  * Every icon here is decorative: each sits beside a visible label or inside a

@@ -1,5 +1,11 @@
-/* Provisional Assessment report in preview mode (#346). */
+/* Assessment report in preview mode — page frame only (#346, #358).
+   The report cards, Attempts selector and state panels come from the shared
+   Report body (`assessment-report/ReportBody.module.css`); this module owns the
+   admin page chrome, so no report card CSS is copied here. */
 .page {
+  /* The shared Report body scales with the frame's --rep-dh factor; the preview
+     frame renders the approved card design at its design scale. */
+  --rep-dh: 1;
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--white);
@@ -41,107 +47,8 @@
   font-size: 12px;
   color: var(--faint);
 }
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+.reportBody {
   margin-top: 22px;
-}
-.card {
-  border: 1px solid var(--line);
-  background: var(--white);
-  padding: 16px 18px 18px;
-}
-.card h2 {
-  margin: 0 0 10px;
-  font-family: var(--sans);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.overall {
-  grid-column: 1 / -1;
-}
-.scoreRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 24px;
-}
-.score {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-.scoreNum {
-  font-family: var(--serif);
-  font-size: 48px;
-  line-height: 1;
-  color: var(--ink);
-}
-.scoreOut {
-  font-size: 14px;
-  color: var(--muted);
-}
-.muted {
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-.card p,
-.card li {
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--graphite);
-}
-.card ul {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
-}
-.rows {
-  display: grid;
-  gap: 8px;
-}
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  border-top: 1px solid var(--rule);
-  padding-top: 8px;
-  font-size: 13px;
-}
-.course {
-  display: grid;
-  gap: 6px;
-  padding-left: 0;
-  list-style: none;
-}
-.course a {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.panel {
-  margin-top: 22px;
-  border: 1px solid var(--line);
-  border-top: 2px solid var(--ink);
-  padding: 18px 20px;
-}
-.panel h2 {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
 }
 .returns {
   display: flex;
@@ -157,11 +64,4 @@
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.caveat {
-  margin-top: 10px;
-  border-top: 1px solid var(--rule);
-  padding-top: 8px;
-  font-size: 12px;
-  color: var(--muted);
 }

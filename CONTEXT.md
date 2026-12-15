@@ -219,6 +219,10 @@ _Avoid_: expiry timer, deadline checker
 The canonical computed result of one **Attempt**, owned by `assessment-attempt-result.ts` (#357): the equal-question@1 **Attempt score**, each Question's contribution and 0-rule flags, the display dimension scores with their whole-percent weights, the comparison cohort's dimension scores, the per-question result model and the **Final Score** context. The employee **Assessment report**, the Assessment report in preview mode and the **Assessment comparison** cohort all consume this one result; the report renders it and never re-derives its score, zero counts or dimension arithmetic.
 _Avoid_: report arithmetic, per-view score
 
+**Report body**:
+The one renderer of the **Assessment report** model (#358): the six report cards, the Attempts selector and the scoring, incomplete and Multiple choice-only not-applicable panels. The employee **Assessment report** page frame and the **Assessment report in preview mode** page frame both render it, supplying only page chrome and a presentation context — the Attempt versus Preview Run wording, pending-state copy and actions. The preview therefore keeps no second card implementation, no copied report-card CSS and no note string rewrite; notes come from the model or the presentation context (the preview supplies its Preview Run wording), while the report computation stays read-only.
+_Avoid_: report template, preview report card
+
 ### Execution
 
 **Agent Under Test**:

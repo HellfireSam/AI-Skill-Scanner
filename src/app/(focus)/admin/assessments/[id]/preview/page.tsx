@@ -84,7 +84,6 @@ export default async function AssessmentPreviewPage({
         assessmentName={context.assessment.name}
         sourceLabel={sourceLabel}
         report={report}
-        nextQuestionKey={nextQuestionKey}
         reportHref={reportHref}
         builderHref={builderHref}
         listHref={LIST_HREF}

@@ -115,6 +115,7 @@
     "test:employee-assessments-list": "tsx scripts/test-employee-assessments-list.ts",
     "test:employee-assessment-report": "tsx scripts/test-employee-assessment-report.ts",
     "test:assessment-preview": "tsx scripts/test-assessment-preview.ts",
+    "test:assessment-report-body": "tsx --tsconfig scripts/tsconfig.test-render.json scripts/test-assessment-report-body.ts",
     "test:session-runner": "tsx scripts/test-session-runner.ts",
     "test:turn-finish": "tsx scripts/test-turn-finish.ts",
     "test:authoring-draft": "tsx scripts/test-authoring-draft.ts"
