@@ -147,15 +147,8 @@ export function PreviewReport({
                 <>
                   <div className={styles.scoreRow}>
                     <div>
-                      <b style={{ fontSize: 20 }}>{report.learnerLabel.name}</b>{" "}
-                      <span className={styles.muted}>{report.learnerLabel.level}</span>
+                      <b style={{ fontSize: 20 }}>{report.learnerLabel.name}</b>
                     </div>
-                    {report.learnerLabel.pointsToNext !== null && report.learnerLabel.nextLabelText ? (
-                      <div className={styles.muted}>
-                        <b>{report.learnerLabel.pointsToNext.toFixed(1)} points</b>{" "}
-                        {report.learnerLabel.nextLabelText}
-                      </div>
-                    ) : null}
                   </div>
                   <div className={styles.rows} style={{ marginTop: 12 }}>
                     {LEARNER_LABEL_BANDS.map((band) => (

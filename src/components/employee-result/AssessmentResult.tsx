@@ -380,15 +380,8 @@ function ResultGrid({ report }: { report: AssessmentReportModel }) {
               <div className={styles.heroMain}>
                 <div className={styles.labelName}>
                   <b>{report.learnerLabel.name}</b>
-                  <span className={styles.labelChip}>{report.learnerLabel.level}</span>
                 </div>
               </div>
-              {report.learnerLabel.pointsToNext !== null && report.learnerLabel.nextLabelText ? (
-                <div className={styles.labelGoal}>
-                  <b>{report.learnerLabel.pointsToNext.toFixed(1)} points</b>
-                  <span>{report.learnerLabel.nextLabelText}</span>
-                </div>
-              ) : null}
             </div>
 
             <div className={styles.scale} aria-label="Learner label scale">

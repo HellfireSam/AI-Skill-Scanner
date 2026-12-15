@@ -275,6 +275,14 @@
   grid-row: 2;
 }
 
+/* The takeaway cards carry the report's coaching voice: give their text more
+   visual weight and tighten the surrounding padding, so the feedback reads as
+   the focus of the lower-left column rather than small print in a large card. */
+.wellCard,
+.workCard {
+  padding: calc(12px * var(--rep-dh)) calc(16px * var(--rep-dh)) calc(14px * var(--rep-dh));
+}
+
 .breakdownCard {
   grid-column: 2;
   grid-row: 2;
@@ -754,14 +762,14 @@
 .feedbackLabel {
   display: flex;
   align-items: center;
-  gap: calc(8px * var(--rep-dh));
+  gap: calc(9px * var(--rep-dh));
   margin: -2px 0 0;
 }
 
 .feedbackIcon {
   flex: none;
-  width: calc(16px * var(--rep-dh));
-  height: calc(16px * var(--rep-dh));
+  width: calc(18px * var(--rep-dh));
+  height: calc(18px * var(--rep-dh));
   display: block;
 }
 
@@ -774,22 +782,23 @@
 }
 
 .feedbackLabel span {
-  font-size: calc(13px * var(--rep-dh));
+  font-size: calc(15.5px * var(--rep-dh));
   font-weight: 700;
+  line-height: 1.3;
   color: var(--ink);
 }
 
 .points {
   list-style: disc;
-  margin: calc(7px * var(--rep-dh)) 0 0;
-  padding-left: 18px;
+  margin: calc(6px * var(--rep-dh)) 0 0;
+  padding-left: 20px;
 }
 
 .points li {
-  margin: 0 0 calc(4px * var(--rep-dh));
-  font-size: calc(12.5px * var(--rep-dh));
-  line-height: 1.45;
-  color: var(--text);
+  margin: 0 0 calc(7px * var(--rep-dh));
+  font-size: calc(15.5px * var(--rep-dh));
+  line-height: 1.55;
+  color: #2b3034;
 }
 
 .points li:last-child {
@@ -798,6 +807,15 @@
 
 .points b {
   color: var(--ink);
+}
+
+/* Empty-feedback lines sit in the same takeaway cards; keep them legible. */
+.wellCard .note,
+.workCard .note {
+  margin-top: calc(6px * var(--rep-dh));
+  font-size: calc(13px * var(--rep-dh));
+  line-height: 1.5;
+  color: #2b3034;
 }
 
 /* --------------------------------------------------------------- courses */
