@@ -558,19 +558,9 @@ async function testHistoricalPrefixReader(): Promise<void> {
 async function testWorkerAndInjection(): Promise<void> {
   console.log("protocol v5 against the real judge-only Python worker (loopback stub)");
   const fixture = loadFixture();
-  // The protocol fixture is a passing recording; derive a not-elicited variant so
-  // the contract's missing-occasion path is exercised without a committed
-  // fixture inventing an unelicited verdict.
-  const unelicitedWorkerFields = structuredClone(fixture.response.fields)!;
-  unelicitedWorkerFields.conv_audience_defined = {
-    value: false,
-    elicited: false,
-    elicitReason: "The reference conversation never states the audience and does not tailor the output.",
-    overview: "No Turn states the intended audience for the output.",
-  };
   const stub = await startStubServer();
   try {
-    stub.setContent(JSON.stringify({ fields: unelicitedWorkerFields }));
+    stub.setContent(JSON.stringify({ fields: fixture.response.fields }));
     const workbookText = "[Sheet: Bridge]\nLine\tPoints\nPrice\t-0.8\nMix\t-1.1";
     const request = requestFor(fixture, {
       llm: {
@@ -603,10 +593,10 @@ async function testWorkerAndInjection(): Promise<void> {
       (verdicts.conv_prompt_clarity.quote ?? "").includes("renewal brief for Northwind Traders"),
       "a positive prompt verdict carries a verbatim quote",
     );
-    equal(verdicts.conv_audience_defined.elicited, false, "a not-elicited field keeps its state");
+    equal(verdicts.conv_audience_defined.elicited, true, "an elicited fixed rubric keeps its state");
     assert(
-      (verdicts.conv_audience_defined.elicitReason ?? "").includes("never states the audience"),
-      "a not-elicited field carries its reason",
+      (verdicts.conv_audience_defined.quote ?? "").includes("short executive summary for the account team"),
+      "a positive fixed-rubric verdict carries its verbatim quote",
     );
     const deliverableEvidence = verdicts.del_delivers_response?.evidence ?? "";
     assert(deliverableEvidence.length > 0, "an elicited Deliverable verdict carries its Submission evidence note");
@@ -622,8 +612,8 @@ async function testWorkerAndInjection(): Promise<void> {
     );
     equal(
       unelicitedFields(request.configuration.fields, verdicts).map((field) => field.key),
-      ["conv_audience_defined"],
-      "the proof names every configured field the task did not elicit (#164)",
+      [],
+      "every configured field with an occasion is elicited",
     );
     equal(run.response.judgeTokens?.total, 36, "judge tokens are summed across the two passes");
     equal(run.response.judgeModel, "stub-judge-model", "the judge model identity is returned");
@@ -654,13 +644,42 @@ async function testWorkerAndInjection(): Promise<void> {
     equal(liveVerdicts.del_delivers_response.noAction, undefined, "a field short of its target never claims no action is needed");
     assert(
       liveVerdicts.conv_audience_defined.overview !== undefined &&
-        liveVerdicts.conv_audience_defined.noAction === undefined &&
+        liveVerdicts.conv_audience_defined.noAction === true &&
         liveVerdicts.conv_audience_defined.tip === undefined,
-      "a not-elicited field explains itself but carries no performance signal",
+      "a fixed rubric met in full explains itself and carries its no-action signal",
     );
 
     // The real worker made the two passes against the local stub.
     assert(stub.requests.length === 2, "the worker made one call per pass");
+
+    // A genuinely missing occasion (an empty Submission for a Deliverable field)
+    // still stays not elicited with its reason; only a field with material is
+    // scored for an unmet criterion.
+    const noSubmissionFields = structuredClone(fixture.response.fields)!;
+    noSubmissionFields.del_delivers_response = {
+      value: false,
+      elicited: false,
+      elicitReason: "No Submission text or attachment was available to judge.",
+      overview: "No Submission was available for the Deliverable field.",
+    };
+    stub.setContent(JSON.stringify({ fields: noSubmissionFields }));
+    const noSubmissionRequest = requestFor(fixture, {
+      llm: { ...requestFor(fixture).llm, baseUrl: stub.baseUrl, apiKey: "stub-key" },
+      submission: { text: "", attachments: [] },
+    });
+    const noSubmissionRun = await runConversationJudgeWorker(noSubmissionRequest);
+    const noSubmissionVerdicts = validateConversationJudgeResponse(noSubmissionRequest, noSubmissionRun.response).verdicts;
+    equal(noSubmissionVerdicts.del_delivers_response.elicited, false, "an empty Submission leaves the Deliverable not elicited");
+    assert(
+      (noSubmissionVerdicts.del_delivers_response.elicitReason ?? "").includes("No Submission"),
+      "a genuinely missing occasion carries its reason",
+    );
+    equal(
+      unelicitedFields(noSubmissionRequest.configuration.fields, noSubmissionVerdicts).map((field) => field.key),
+      ["del_delivers_response"],
+      "the elicitation proof names only the genuinely unoccasioned field",
+    );
+
     const first = stub.requests[0];
     assert(
       first.authorization === "Bearer stub-key",
@@ -687,6 +706,12 @@ async function testWorkerAndInjection(): Promise<void> {
     // #176: the worker prompt asks for the report's per-field material.
     assert(user.includes('"overview"') && user.includes('"criteria"'), "the judge prompt asks for the overview and criteria");
     assert(user.includes('"evidenceItems"') && user.includes('"tip"') && user.includes('"noAction"'), "the judge prompt asks for structured items and the performance signal");
+    assert(
+      user.includes("ALWAYS have an occasion") &&
+        user.includes("the field scores 0") &&
+        user.includes('NEVER use "elicited": false'),
+      "the judge prompt distinguishes an unmet criterion (score 0) from a missing occasion",
+    );
     // #193: the tip is general prompting guidance, not a field-specific correction.
     assert(
       /general prompting guidance/i.test(user),
@@ -1272,6 +1297,48 @@ async function testContractRepair(): Promise<void> {
       filled.response.fields?.conv_output_validation !== undefined,
       "the repaired reply returns the omitted field",
     );
+
+    // A fixed Conversation rubric marked "not elicited" is repaired into an
+    // elicited failing verdict with its value held: an unmet criterion is a 0
+    // score, not a missing occasion and not a certificate failure.
+    const unmetFixed = structuredClone(fixture.response.fields)!;
+    unmetFixed.conv_output_validation = {
+      value: false,
+      elicited: false,
+      elicitReason: "No Turn asks the AI to validate its output.",
+      overview: "No Turn requests verification of the AI's work.",
+      criteria: "No examinee Turn requests verification against a source or challenges the AI's figures.",
+      evidenceItems: [
+        {
+          item: "No validation request",
+          description: "No examinee Turn asks the agent to check its figures or conclusions against a source.",
+        },
+      ],
+      tip: "Ask the agent to verify a load-bearing fact against a source before relying on the output.",
+    };
+    stub.setContent(JSON.stringify({ fields: unmetFixed }));
+    before = stub.requests.length;
+    const scoredZero = await runConversationJudgeWorker(request());
+    equal(stub.requests.length - before, 2, "a fixed rubric marked not elicited is repaired");
+    equal(
+      scoredZero.response.fields?.conv_output_validation.elicited,
+      true,
+      "a fixed Conversation rubric is always elicited",
+    );
+    equal(
+      scoredZero.response.fields?.conv_output_validation.value,
+      false,
+      "the repair keeps the failing value rather than moving the judgement",
+    );
+    equal(
+      scoredZero.response.fields?.conv_output_validation.elicitReason,
+      undefined,
+      "an elicited verdict carries no elicit reason",
+    );
+    assert(
+      (scoredZero.response.warnings ?? []).some((warning) => warning.includes("repaired")),
+      "the worker reports the elicitation repair",
+    );
   } finally {
     await stub.close();
   }
@@ -1818,12 +1885,13 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
     "the low Reference Score is still recorded",
   );
 
-  // A configured field the reference never elicits is a named Not-Ready reason.
+  // A configured non-fixed field the reference genuinely never elicits is still
+  // a named Not-Ready reason (#164).
   const unelicited = certificationFixture();
   const blockedFields: NonNullable<typeof unelicited.fields> = {};
   for (const [key, verdict] of Object.entries(unelicited.fields ?? {})) {
-    blockedFields[key] = key === "conv_audience_defined"
-      ? { value: false, elicited: false, elicitReason: "The reference never corrects an error." }
+    blockedFields[key] = key === "del_delivers_response"
+      ? { value: false, elicited: false, elicitReason: "The reference produced no deliverable to judge." }
       : verdict;
   }
   const rejected = await evaluateQuestionPipeline(question, {
@@ -1835,8 +1903,34 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
     (rejected.error ?? "").includes("does not elicit field") &&
       !(rejected.error ?? "").includes("required") &&
       !(rejected.error ?? "").includes("conditional") &&
-      (rejected.error ?? "").includes("Audience Defined"),
+      (rejected.error ?? "").includes("Delivers the requested response"),
     "the failure names the unelicited field without required/conditional wording (#164)",
+  );
+
+  // A fixed Conversation rubric the reference did not meet is scored 0, not
+  // treated as a missing occasion: every fixed rubric always has an occasion in
+  // a Conversation, so the certificate still passes with a lower Reference Score.
+  const unmetFixed = certificationFixture();
+  const unmetFixedFields: NonNullable<typeof unmetFixed.fields> = {
+    ...unmetFixed.fields,
+    conv_output_validation: {
+      value: false,
+      elicited: false,
+      elicitReason: "The reference never challenges the AI's figures.",
+    },
+  };
+  const scoredZero = await evaluateQuestionPipeline(question, {
+    conversationRunner: replay,
+    conversationJudgeRunner: recordedJudgeRun({ ...unmetFixed, fields: unmetFixedFields }),
+  });
+  assert(scoredZero.passed, "an unmet fixed rubric scores 0 instead of failing the certificate");
+  const zeroAssessment = scoredZero.results.find((result) => result.testCaseId === "reference-assessment");
+  const zeroField = zeroAssessment?.promptFields?.find((field) => field.key === "conv_output_validation");
+  equal(zeroField?.elicited, true, "the fixed rubric is recorded as elicited");
+  equal(zeroField?.score, 0, "the unmet fixed rubric scores 0");
+  assert(
+    (zeroAssessment?.referenceScore ?? 100) < 100,
+    "the Reference Score reflects the unmet fixed rubric instead of failing Validation",
   );
 
   // A missing judgement fails the certificate per field, never silently scored.
