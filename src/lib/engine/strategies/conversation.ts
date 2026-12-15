@@ -18,12 +18,22 @@ import type { QuestionStrategy } from "./types";
 
 /** The active path as provider-neutral chat history, ending with the new input. */
 export function conversationMessages(
-  activePath: { examineeInput: string | null; agentOutput: string | null }[],
+  activePath: { id?: number; examineeInput: string | null; agentOutput: string | null }[],
   nextInput: ConversationMessage["content"],
+  historyInputContents?: ReadonlyMap<number, ConversationMessage["content"]>,
 ): ConversationMessage[] {
   const messages: ConversationMessage[] = [];
   for (const turn of activePath) {
-    if (turn.examineeInput !== null && turn.examineeInput.trim() !== "") {
+    // A completed Turn that carried file inputs sends the same content again: the
+    // provider is stateless, so a document attached or Material forwarded earlier
+    // must stay visible in the following Turns (ADR-0031).
+    const withInputs = turn.id !== undefined ? historyInputContents?.get(turn.id) : undefined;
+    const inputPresent =
+      withInputs !== undefined &&
+      (typeof withInputs === "string" ? withInputs.trim() !== "" : withInputs.length > 0);
+    if (inputPresent) {
+      messages.push({ role: "user", content: withInputs });
+    } else if (turn.examineeInput !== null && turn.examineeInput.trim() !== "") {
       messages.push({ role: "user", content: turn.examineeInput });
     }
     if (turn.agentOutput !== null && turn.agentOutput !== "") {
@@ -58,6 +68,7 @@ export const conversationStrategy: QuestionStrategy = {
     executeTool,
     maxSteps,
     turnInputs,
+    historyInputContents,
     materialImages,
     signal,
   }) {
@@ -81,7 +92,11 @@ export const conversationStrategy: QuestionStrategy = {
       run = await conversationRunner({
         question,
         material,
-        messages: conversationMessages(activePath, turnUserMessageContent(text, turnInputs ?? null)),
+        messages: conversationMessages(
+          activePath,
+          turnUserMessageContent(text, turnInputs ?? null),
+          historyInputContents,
+        ),
         turnIndex: turns.length,
         // The one Session token limit and what the Session has really spent: the
         // harness derives its internal provider cap from the remaining budget

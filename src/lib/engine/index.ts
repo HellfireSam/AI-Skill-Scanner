@@ -32,6 +32,7 @@ import { materialViews } from "../examinee-view";
 import { inAgentContextImageMaterials } from "../material-images";
 import { safeQuestionAssetDownloadUrl } from "../artifact-url";
 import { findCatalogModel, resolveProviderCatalog } from "../provider/catalog";
+import type { ProviderMessageContent } from "../provider/types";
 import { getObjectStorage } from "../storage";
 import { extractionProvenance } from "../question-assets";
 import { createDocumentToolkit } from "../tools/create-document";
@@ -145,7 +146,13 @@ import {
 } from "./refused-attempts";
 import { composeConversationSubmission, submissionColumns } from "./submission";
 import { loadMaterialImages } from "./material-images";
-import { assertTurnInputCapability, planTurnInputs, type TurnInputPlan } from "./turn-inputs";
+import {
+  assertTurnInputCapability,
+  planTurnInputs,
+  resolveRecordedTurnInputs,
+  turnUserMessageContent,
+  type TurnInputPlan,
+} from "./turn-inputs";
 import {
   addUsageTotals,
   catalogCostCurrency,
@@ -1575,6 +1582,34 @@ export async function submitTurn(
     }
   }
 
+  // Prior Turns' file inputs (Files In / Images In, ADR-0031) live only in the
+  // recorded Turn evidence; the provider is stateless, so rebuild each earlier
+  // attachment/forwarded Material into the chat history or the Agent would lose
+  // sight of it after the Turn that carried it.
+  let historyInputContents: Map<number, ProviderMessageContent> | undefined;
+  if (question.type === "conversation") {
+    const historyTurnsWithInputs = history.filter((turn) => decodeTurnInputs(turn.inputsJson).length > 0);
+    if (historyTurnsWithInputs.length > 0) {
+      const sessionArtifacts = (await listArtifacts(db, organizationId, sessionId)).map(artifactRowToSnapshot);
+      const storage = options.objectStorage ?? getObjectStorage();
+      const inContextImageAssetIds = new Set(
+        inAgentContextImageMaterials(question.materials, question.materialAssets).map(({ asset }) => asset.id),
+      );
+      historyInputContents = new Map();
+      for (const turn of historyTurnsWithInputs) {
+        const plan = await resolveRecordedTurnInputs({
+          question,
+          artifacts: sessionArtifacts,
+          inputs: decodeTurnInputs(turn.inputsJson),
+          storage,
+          extraction: options.extraction,
+          excludeQuestionAssetIds: inContextImageAssetIds,
+        });
+        historyInputContents.set(turn.id, turnUserMessageContent(turn.examineeInput ?? "", plan));
+      }
+    }
+  }
+
   // In-Agent-context image Materials (ticket #44): the provider is stateless, so
   // every Turn rebuilds their native parts from the Session's pinned configuration.
   // An image this Turn forwards is sent once as a Turn input, not again as content.
@@ -1639,6 +1674,7 @@ export async function submitTurn(
           }
         : {}),
       ...(turnInputPlan ? { turnInputs: turnInputPlan } : {}),
+      ...(historyInputContents ? { historyInputContents } : {}),
       materialImages,
     });
   } catch (error) {
