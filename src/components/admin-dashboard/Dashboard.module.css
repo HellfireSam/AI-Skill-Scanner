@@ -1462,9 +1462,13 @@
    ========================================================================== */
 @media (min-width: 1441px) {
   .dashboard {
-    width: 100%;
-    max-width: 1450px;
-    margin-left: auto;
-    margin-right: auto;
+    /* Full-bleed box whose content frame caps at the 1450px design width and
+       centres; the outer gutters take the remaining viewport (the shared 56px
+       header above stays full-width). */
+    width: auto;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    padding-left: calc((100vw - 1450px) / 2 + var(--pagePad));
+    padding-right: calc((100vw - 1450px) / 2 + var(--pagePad));
   }
 }
