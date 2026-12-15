@@ -18,14 +18,14 @@ import type { Page } from "@playwright/test";
  *    "Key takeaways and next steps", no cycle line, no demo wording);
  * 3. the Outstanding work row carries the simplified newest treatment —
  *    `Not started` + `Assessment · Due 3 days ago`, the muted overdue due date,
- *    Start -> the Attempt entry route, the live status strip and the matching
- *    next-work action — with no Questions/Attempt counts, no Retake and no
- *    per-Question Session-report link;
- * 4. starting the Assessment flips the row to `In progress` with Resume and the
- *    head action to Resume assessment; one completed Attempt then flips it to
- *    `Completed` with `Assessment · Completed … · Final Score … · from Attempt 1`
- *    and View report, with the status strip naming the completed Assessment and
- *    the All Assessments link pointing at the Completed tab;
+ *    Start -> the Attempt entry route and the live status strip — with no
+ *    Questions/Attempt counts, no Retake and no per-Question Session-report
+ *    link; the page head itself carries no action buttons;
+ * 4. starting the Assessment flips the row to `In progress` with Resume; one
+ *    completed Attempt then flips it to `Completed` with `Assessment · Completed
+ *    … · Final Score … · from Attempt 1` and View report, with the status strip
+ *    naming the completed Assessment and the All Assessments link pointing at
+ *    the Completed tab;
  * 5. the home fits the single screen at 1440×900 (no page scroll, no clipped
  *    row/action) and stays full-bleed at 1920×1080 with the 1440 design type
  *    sizes (no 1450px frame and no proportional scaling); the shared 52px header
@@ -281,20 +281,27 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await expect(primary.getByText("Insights", { exact: true })).toHaveCount(0);
       await expect(employee.getByText("Insights", { exact: true })).toHaveCount(0);
 
-      // Both Course Library and Continue learning open the Course Library page.
-      await expect(
-        employee.getByRole("link", { name: "Continue learning", exact: true }),
-      ).toHaveAttribute("href", COURSE_LIBRARY);
+      // The page head has no action buttons: Course Library lives in the shared
+      // navigation and the next actions live on the Outstanding work row.
       for (const link of await employee
         .getByRole("link", { name: "Course Library", exact: true })
         .all()) {
         await expect(link).toHaveAttribute("href", COURSE_LIBRARY);
       }
-      await employee.getByRole("link", { name: "Continue learning", exact: true }).click();
+      await employee
+        .getByRole("navigation", { name: "Primary" })
+        .getByRole("link", { name: "Course Library", exact: true })
+        .click();
       await expect(employee).toHaveURL(new RegExp(`${COURSE_LIBRARY}$`));
       await expect(employee.getByRole("heading", { name: "Course Library", level: 1 })).toBeVisible();
       await employee.goto("/employee");
       await expect(employee).toHaveURL(/\/employee$/);
+      await expect(
+        employee.getByRole("link", { name: "Continue learning", exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        employee.getByRole("link", { name: "Start assessment", exact: true }),
+      ).toHaveCount(0);
 
       // No client-facing "demo" wording and none of the retired home extras.
       const homeText = await employee.locator("body").innerText();
@@ -335,14 +342,15 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await expect(status).toContainText("1 Assessment outstanding");
       await expect(status).not.toContainText("Due");
 
-      // Start links to the Attempt entry route; the head action is the same work.
+      // The row's Start links to the Attempt entry route; there is no duplicated
+      // head action.
       await expect(row.getByRole("link", { name: `Start ${assessmentName}` })).toHaveAttribute(
         "href",
         `/employee/assessments/${assessmentId}`,
       );
       await expect(
         employee.getByRole("link", { name: "Start assessment", exact: true }),
-      ).toHaveAttribute("href", `/employee/assessments/${assessmentId}`);
+      ).toHaveCount(0);
 
       // No Retake, no per-Question Session report and no report link while outstanding.
       expect(await card.innerText()).not.toMatch(/\bRetake\b/);
@@ -414,10 +422,7 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       );
       await expect(
         employee.getByRole("link", { name: "Resume assessment", exact: true }),
-      ).toHaveAttribute(
-        "href",
-        new RegExp(`^/employee/(assessments/${assessmentId}|questions/${MCQ_KEY})`),
-      );
+      ).toHaveCount(0);
       // The simplified status strip still counts outstanding only — never the old
       // "in progress" wording.
       const status = employee.locator("[data-home-status]");
@@ -478,11 +483,12 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
         /^completed \d{1,2} [A-Z][a-z]{2} \d{4}$/,
       );
 
-      // With nothing outstanding the head action offers the latest report and the
-      // All Assessments link targets the Completed tab; Retake/New attempt stays off.
+      // With nothing outstanding the report is reachable from the row's own
+      // View report action (no duplicated head action) and the All Assessments
+      // link targets the Completed tab; Retake/New attempt stays off.
       await expect(
         employee.getByRole("link", { name: "View report", exact: true }),
-      ).toHaveAttribute("href", `/employee/assessments/${assessmentId}/result?attempt=1`);
+      ).toHaveCount(0);
       await expect(
         employee.getByRole("link", { name: /All Assessments/ }),
       ).toHaveAttribute("href", COMPLETED_TAB);
@@ -528,9 +534,11 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await expect(emptyEmployee.locator("[data-home-status]")).toContainText(
         "No Assessments outstanding",
       );
+      // No duplicated head action: the empty state's View Assessments → link is
+      // inside the Outstanding work card.
       await expect(
         emptyEmployee.getByRole("link", { name: "View Assessments", exact: true }),
-      ).toHaveAttribute("href", OUTSTANDING_TAB);
+      ).toHaveCount(0);
 
       const primary = emptyEmployee.getByRole("navigation", { name: "Primary" });
       await expect(primary.getByRole("link", { name: "Assessments", exact: true })).toHaveAttribute(
@@ -539,7 +547,10 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       );
       await expect(
         emptyEmployee.getByRole("link", { name: "Continue learning", exact: true }),
-      ).toHaveAttribute("href", COURSE_LIBRARY);
+      ).toHaveCount(0);
+      await expect(
+        emptyEmployee.getByRole("link", { name: "Start assessment", exact: true }),
+      ).toHaveCount(0);
       const emptyText = await emptyEmployee.locator("body").innerText();
       expect(emptyText).not.toMatch(/\bdemo\b/i);
       expect(emptyText).not.toMatch(/\bRetake\b/);

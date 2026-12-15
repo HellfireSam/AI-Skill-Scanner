@@ -17,7 +17,7 @@ export function ScoreBreakdownCard() {
   ].join(" ");
 
   return (
-    <section className={`${styles.card} ${styles.compact}`} aria-labelledby="employee-breakdown-title">
+    <section className={styles.card} aria-labelledby="employee-breakdown-title">
       <div className={styles.cardHead}>
         <h2 className={styles.cardTitle} id="employee-breakdown-title">
           Score breakdown

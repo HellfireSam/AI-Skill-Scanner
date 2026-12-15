@@ -217,11 +217,6 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
         primary.getByRole("link", { name: "Course Library", exact: true }),
       ).toHaveAttribute("href", "/employee/course-library");
       await expect(primary.getByText("Insights", { exact: true })).toHaveCount(0);
-      await expect(employee.getByRole("link", { name: "Continue learning", exact: true })).toHaveAttribute(
-        "href",
-        "/employee/course-library",
-      );
-
       const card = employee.getByRole("region", { name: "Outstanding work" });
       await expect(card).toBeVisible();
 

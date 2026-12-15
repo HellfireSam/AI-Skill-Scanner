@@ -13,8 +13,8 @@ import type { Page } from "@playwright/test";
  *    Examinee snapshot includes the new account (delivery is frozen at publish);
  * 2. checks the employee home's live **Outstanding work**: the delivered
  *    Assessment's simplified row (status + name + `Assessment`, no Question or
- *    Attempt counts), its Start action and the shared nav (Continue learning
- *    opens the Course Library, not a per-Question take route);
+ *    Attempt counts), its Start action, the shared nav and a page head without
+ *    duplicated action buttons;
  * 3. starts Attempt 1 from the home Outstanding row and lands straight on
  *    Question 1 of 1 — the entry links resolve directly into the Question (no
  *    Attempt overview). The session header owns Employee home and the one Time
@@ -162,19 +162,14 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await expect(row.getByRole("link", { name: /^Start\b/ })).toBeVisible();
       await expect(row.getByRole("link", { name: /^Resume\b/ })).toHaveCount(0);
 
-      // The settled home actions: continue learning opens the Course Library, and
-      // the head's next-work action starts the same delivered Assessment.
+      // The page head has no duplicated actions: Course Library is in the shared
+      // navigation and Start lives on the Outstanding work row.
       await expect(
         employee.getByRole("link", { name: "Continue learning", exact: true }),
-      ).toHaveAttribute("href", "/employee/course-library");
+      ).toHaveCount(0);
       await expect(
         employee.getByRole("link", { name: "Start assessment", exact: true }),
-      ).toHaveAttribute(
-        "href",
-        new RegExp(
-          `^(?:/employee/assessments/${assessmentId}(?:\\?.*)?|/employee/questions/${MCQ_KEY}\\?.*assessmentId=${assessmentId}.*)$`,
-        ),
-      );
+      ).toHaveCount(0);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
       const homeText = await employee.locator("body").innerText();
       expect(homeText).not.toMatch(/\bdemo\b/i);

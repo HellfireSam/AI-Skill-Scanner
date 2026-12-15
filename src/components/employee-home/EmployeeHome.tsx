@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { EmployeeTopbar } from "@/components/EmployeeTopbar";
 import type { AuthIdentity } from "@/lib/auth/identity";
 import type { EmployeeHomeModel } from "@/lib/employee-home";
@@ -8,14 +7,16 @@ import { OutstandingWorkCard } from "./OutstandingWorkCard";
 import { ScoreBreakdownCard } from "./ScoreBreakdownCard";
 import { TakeawaysCard } from "./TakeawaysCard";
 import { homeNextWorkAction, homeStatus } from "./presentation";
-import { Icon, IconSprite } from "./icons";
+import { IconSprite } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /**
  * The Employee home (T-20261211-001 approved dashboard, revised T-006 walkthrough
  * home, full-width at all viewports): the shared fixed 52px employee nav, the
- * faceted orange hero behind the page head, the live Assessment status strip and
- * head actions, and the three-row grid whose last row spans the full width.
+ * faceted orange hero behind the page head, the live Assessment status strip, and
+ * the three-row grid whose last row spans the full width. The page head carries
+ * no action buttons: Course Library lives in the shared navigation and the next
+ * action is Start / Resume / View report on the Outstanding work row.
  *
  * The real identity, the delivered Assessments, the live status strip and the
  * next-work action arrive from `buildEmployeeHome`; the four analytics cards keep
@@ -72,29 +73,6 @@ export function EmployeeHome({
                 )}
               </span>
             </div>
-          </div>
-
-          <div className={styles.headActions}>
-            <div className={styles.headCourse}>
-              <Link
-                href={model.courseLibraryHref}
-                className={`${styles.btn} ${styles.btnDark}`}
-              >
-                <Icon name="book" className={styles.btnIcon} />
-                Course Library
-              </Link>
-              <Link
-                href={model.courseLibraryHref}
-                className={`${styles.btn} ${styles.btnOutline}`}
-              >
-                Continue learning
-                <Icon name="chevronRight" className={styles.btnChev} />
-              </Link>
-            </div>
-            <Link href={nextWork.href} className={`${styles.btn} ${styles.btnAmber}`}>
-              {nextWork.label}
-              <Icon name="chevronRight" className={styles.btnChev} />
-            </Link>
           </div>
         </div>
 

@@ -1,5 +1,4 @@
 import { FLUENCY, LEVELS } from "./static-figures";
-import { Icon } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /** Colours of the five standing segments; the current level's segment is the solid orange. */
@@ -50,7 +49,7 @@ export function FluencyCard({
       ? `You are in the ${percentile} percentile in ${departmentName} at ${organizationName}`
       : `You are in the ${percentile} percentile at ${organizationName}`;
   const percentileSentence =
-    departmentName !== null && fullPercentileSentence.length > 59
+    departmentName !== null && fullPercentileSentence.length > 50
       ? `You are in the ${percentile} percentile in ${departmentName}`
       : fullPercentileSentence;
 
@@ -66,7 +65,7 @@ export function FluencyCard({
   }));
 
   return (
-    <section className={`${styles.card} ${styles.compact}`} aria-labelledby="employee-fluency-title">
+    <section className={styles.card} aria-labelledby="employee-fluency-title">
       <div className={styles.cardHead}>
         <h2 className={styles.cardTitle} id="employee-fluency-title">
           Your AI fluency
@@ -106,12 +105,6 @@ export function FluencyCard({
         <div className={styles.level}>
           <div className={styles.levelName}>{FLUENCY.level}</div>
           <div className={styles.levelPct}>{percentile} percentile</div>
-          <div className={styles.delta}>
-            <Icon name="up" />
-            <span>
-              <b>{FLUENCY.movement.points}</b> points since {FLUENCY.movement.since}
-            </span>
-          </div>
         </div>
 
         <div className={styles.standing}>
@@ -143,8 +136,10 @@ export function FluencyCard({
                 <div className={styles.rankName} title={rank.name}>
                   {rank.name}
                 </div>
-                <div className={`${styles.rankValue} ${styles.num}`}>{ordinal(rank.percentile)}</div>
-                <div className={styles.rankP}>percentile</div>
+                <div className={`${styles.rankScore} ${styles.num}`}>
+                  <span className={styles.rankValue}>{ordinal(rank.percentile)}</span>
+                  <span className={styles.rankP}>percentile</span>
+                </div>
               </div>
             ))}
           </div>

@@ -35,7 +35,7 @@ export function OutstandingWorkCard({
   const empty = outstanding.length === 0 && completed.length === 0;
   const allHref = allAssessmentsHref(homeStatus({ outstanding, completed }).kind);
   return (
-    <section className={`${styles.card} ${styles.compact}`} aria-labelledby="employee-outstanding-title">
+    <section className={styles.card} aria-labelledby="employee-outstanding-title">
       <div className={styles.cardHead}>
         <h2 className={styles.cardTitle} id="employee-outstanding-title">
           Outstanding work

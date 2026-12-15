@@ -794,20 +794,33 @@ mentions "demo".
 
 - **Employee home** (`/employee`): the newest T-20261214-006 **AI-fluency dashboard** on the shared
   fixed 52px employee header, above the faceted orange hero. The page head carries the greeting, the
-  employee's real Organization/Department/Function, the live status strip (`N Assessments
-  outstanding`, the latest completion, or the empty wording), the head actions **Course Library**,
-  **Continue learning** (both open the Course Library) and the one next-work action (**Start
-  assessment** / **Resume assessment** / **View report** / **View Assessments**). The grid is **Your AI
+  employee's real Organization/Department/Function and the live status strip (`N Assessments
+  outstanding`, the latest completion, or the empty wording); it has **no action buttons** —
+  Course Library lives in the shared navigation, and the next action is Start / Resume / View report
+  on the Outstanding work row. The grid is **Your AI
   fluency**, **Learning progress**, **Score breakdown**, **Outstanding work** (the only live card; the
   others keep the approved static figures, unlabelled), and a full-width **Key takeaways** row with two
-  columns (**What you do well** / **What to improve**). **Outstanding work** has no "Live" tag: its rows
+  columns (**What you do well** / **What to improve**). **Your AI fluency** shows the score dial, level,
+  percentile, standing ladder and rank percentiles; the movement delta is not shown on the home.
+  **Outstanding work** has no "Live" tag: its rows
   show the state marker + Assessment name, the simplified metadata (`Assessment · Due …` for
   outstanding; `Assessment · Completed 14 Dec 2026 · Final Score 78.2 · from Attempt 2` for completed;
   scoring rows name the submission date and Attempt), the muted display-only due date, and Start /
   Resume or View report. There are no Question/Attempt counts, no Retake and no per-Question report
-  links. The empty state says **No Assessments outstanding**. The home fits one screen at 1440×900,
+  links. The empty state says **No Assessments outstanding**, with an in-card **View Assessments →**
+  link (there is no head action). The home fits one screen at 1440×900,
   1280×800 and 1366×768 and stays full-width at wider viewports with the 1440 design sizes (shared
   header fixed). "All Assessments →" targets `/employee/assessments?tab=outstanding|completed`.
+  **Home type and colour system:** the whole dashboard uses four font sizes and three text colours,
+  declared once in `Dashboard.module.css` and reused by every card — display 30px (page title and
+  headline figures), heading 19px (card and coaching titles), body 15px (all copy, rows, content
+  labels and controls) and small 13px (captions, units and meta), scaled by `--ts` at short
+  viewports; text colours are **ink** `#14171a`, **muted** `#575e64` and **accent** `#c52b09`. Card
+  titles are all serif at the heading size;
+  sub-headings (Your standing, Your learning journey, Your performance vs peers) are serif body
+  weight. The two top rows take slightly more height than the coaching row (1.06 / 1.06 / 0.88) so
+  the shorter Key takeaways copy does not leave dead space; the card carries a visible **Key
+  takeaways** title above its two column headings.
 - **Assessments list** (`/employee/assessments`): the shared 52px header, a white hero ("Assessments"
   + **Back to home** over the faceted art), three tabs **Outstanding / Scoring in Progress / Completed**
   (`?tab=outstanding|scoring|completed`, each with an honest empty state), and the flat table variant A
