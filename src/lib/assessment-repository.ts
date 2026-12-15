@@ -15,14 +15,18 @@ import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { loadAssessmentMonitoringCounts } from "./assessment-monitoring";
 import { getDb } from "./db/client";
 import {
+  assessmentAttempts,
   assessmentExaminees,
   assessmentFunctions,
   assessmentQuestions,
   assessmentVersions,
   assessments,
+  attempts,
   employees,
+  events,
   functions,
   questions,
+  sessions,
   type AssessmentRow,
   type AssessmentVersionRow,
 } from "./db/schema";
@@ -629,13 +633,102 @@ export async function updateAssessmentDraft(
   return getAssessment(organizationId, assessmentId);
 }
 
-/** Delete an Assessment (its memberships and versions cascade). */
+/** The outcome of deleting an Assessment; `requiresForce` means recorded history would be destroyed. */
+export interface DeleteAssessmentResult {
+  deleted: boolean;
+  requiresForce?: boolean;
+  reason?: string;
+  deletedAttempts?: number;
+  deletedSessions?: number;
+}
+
+/**
+ * Delete an Assessment. Memberships and published versions cascade with it.
+ *
+ * Recorded Attempts and Sessions are retained by default: deletion refuses with
+ * `requiresForce` until the caller explicitly confirms their permanent removal
+ * (the same safe-delete / forced-delete contract as a Question). The forced path
+ * removes the Assessment's Attempts, Sessions, Event log and history rows in one
+ * transaction; usage records stay as cost evidence, like the Question path.
+ */
+export async function removeAssessment(
+  organizationId: number,
+  assessmentId: number,
+  options: { force?: boolean } = {},
+): Promise<DeleteAssessmentResult> {
+  const db = getDb();
+  const existing = await getAssessment(organizationId, assessmentId);
+  if (!existing) return { deleted: false, reason: "Assessment not found." };
+  const attemptRows = await db
+    .select({ id: assessmentAttempts.id })
+    .from(assessmentAttempts)
+    .where(and(eq(assessmentAttempts.organizationId, organizationId), eq(assessmentAttempts.assessmentId, assessmentId)));
+  const attemptIds = attemptRows.map((row) => row.id);
+  const sessionConditions = [eq(sessions.assessmentId, assessmentId)];
+  if (attemptIds.length > 0) sessionConditions.push(inArray(sessions.assessmentAttemptId, attemptIds));
+  const sessionRows = await db
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(and(eq(sessions.organizationId, organizationId), or(...sessionConditions)));
+  const sessionIds = sessionRows.map((row) => row.id);
+  const recordedAttempts = await db
+    .select({ id: attempts.id })
+    .from(attempts)
+    .where(and(eq(attempts.organizationId, organizationId), eq(attempts.assessmentId, assessmentId)));
+  const hasRecordedHistory = attemptIds.length > 0 || sessionIds.length > 0 || recordedAttempts.length > 0;
+  if (hasRecordedHistory && options.force !== true) {
+    const attemptCount = Math.max(attemptIds.length, recordedAttempts.length);
+    const sessionCount = sessionIds.length;
+    return {
+      deleted: false,
+      requiresForce: true,
+      deletedAttempts: attemptCount,
+      deletedSessions: sessionCount,
+      reason: `This Assessment has ${attemptCount} recorded Attempt${attemptCount === 1 ? "" : "s"} and ${sessionCount} Session${sessionCount === 1 ? "" : "s"}. Deleting it also removes them permanently; confirm the forced delete to continue.`,
+    };
+  }
+  let deleted = false;
+  await db.transaction(async (tx) => {
+    if (options.force === true) {
+      if (sessionIds.length > 0) {
+        await tx
+          .delete(events)
+          .where(and(eq(events.organizationId, organizationId), inArray(events.sessionId, sessionIds)));
+        await tx
+          .delete(sessions)
+          .where(and(eq(sessions.organizationId, organizationId), inArray(sessions.id, sessionIds)));
+      }
+      await tx
+        .delete(attempts)
+        .where(and(eq(attempts.organizationId, organizationId), eq(attempts.assessmentId, assessmentId)));
+      await tx
+        .delete(assessmentAttempts)
+        .where(
+          and(
+            eq(assessmentAttempts.organizationId, organizationId),
+            eq(assessmentAttempts.assessmentId, assessmentId),
+          ),
+        );
+    }
+    const removed = await tx
+      .delete(assessments)
+      .where(and(eq(assessments.organizationId, organizationId), eq(assessments.id, assessmentId)))
+      .returning({ id: assessments.id });
+    deleted = removed.length > 0;
+  });
+  return {
+    deleted,
+    ...(options.force === true
+      ? { deletedAttempts: Math.max(attemptIds.length, recordedAttempts.length), deletedSessions: sessionIds.length }
+      : {}),
+    ...(deleted ? {} : { reason: "Assessment not found." }),
+  };
+}
+
+/** Delete an Assessment without recorded Attempts/Sessions (memberships and versions cascade). */
 export async function deleteAssessment(organizationId: number, assessmentId: number): Promise<boolean> {
-  const deleted = await getDb()
-    .delete(assessments)
-    .where(and(eq(assessments.organizationId, organizationId), eq(assessments.id, assessmentId)))
-    .returning({ id: assessments.id });
-  return deleted.length > 0;
+  const result = await removeAssessment(organizationId, assessmentId);
+  return result.deleted;
 }
 
 /**

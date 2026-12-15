@@ -42,6 +42,7 @@ import {
 } from "@/lib/types";
 import { EmptyState, SectionHeading, Stamp, TypeMark } from "@/components/ui";
 import { CloseIcon, PlusIcon } from "@/components/icons";
+import { AssessmentDeleteButton } from "@/components/assessments/AssessmentDeleteButton";
 import { ReorderGrip } from "@/components/reorder/ReorderGrip";
 import { useReorder } from "@/components/reorder/useReorder";
 
@@ -526,6 +527,12 @@ export function AssessmentBuilder({
           >
             {publishing ? "Publishing…" : "Publish"}
           </button>
+          <AssessmentDeleteButton
+            assessmentId={assessment.id}
+            assessmentName={draft.name.trim() || assessment.name}
+            redirectTo="/admin/assessments"
+            className="btn btn-quiet text-[13px] text-signal"
+          />
         </div>
       </div>
 

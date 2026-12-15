@@ -20,7 +20,7 @@
  *
  * Run with: npm run test:assessments
  */
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   assessmentPublishBlocker,
   assessmentWeightTotal,
@@ -44,6 +44,7 @@ import {
   listAssessmentVersions,
   listAssessments,
   publishAssessment,
+  removeAssessment,
   updateAssessmentDraft,
 } from "../src/lib/assessment-repository";
 import { closeDb, getDb } from "../src/lib/db/client";
@@ -548,17 +549,46 @@ suite("assessments", async () => {
       badAttemptLinkRejected = true;
     }
     assert(badAttemptLinkRejected, "a Session cannot link to an Attempt that does not exist");
-    await getDb()
-      .delete(schema.sessions)
-      .where(inArray(schema.sessions.id, [linkedSession.id, unlinkedSession.id]));
-    await getDb()
-      .delete(schema.assessmentAttempts)
+
+    console.log("delete refuses recorded history unless forced");
+    const blocked = await removeAssessment(organizationId, created.id);
+    assert(!blocked.deleted && blocked.requiresForce === true, "recorded Attempts require an explicit forced delete");
+    assert(
+      (blocked.deletedAttempts ?? 0) >= 3 && (blocked.deletedSessions ?? 0) >= 1,
+      "the refusal reports the recorded Attempts and Sessions",
+    );
+    assert(
+      (await getAssessment(organizationId, created.id)) !== null,
+      "a refused delete leaves the Assessment and its history intact",
+    );
+    assert(await deleteAssessment(organizationId, empty.id), "an Assessment with no recorded history deletes without force");
+
+    console.log("forced delete removes the recorded history and cascades membership and versions");
+    const forced = await removeAssessment(organizationId, created.id, { force: true });
+    assert(forced.deleted, "the confirmed forced delete removes the Assessment");
+    assert(
+      (forced.deletedAttempts ?? 0) >= 3 && (forced.deletedSessions ?? 0) >= 1,
+      "the forced delete reports the removed Attempts and Sessions",
+    );
+    assert((await getAssessment(organizationId, created.id)) === null, "the deleted Assessment is gone");
+    const remainingAttempts = await getDb()
+      .select()
+      .from(schema.assessmentAttempts)
       .where(eq(schema.assessmentAttempts.assessmentId, created.id));
+    assert(remainingAttempts.length === 0, "the Assessment Attempts are removed with the Assessment");
+    const remainingAttemptSession = await getDb()
+      .select()
+      .from(schema.sessions)
+      .where(eq(schema.sessions.id, linkedSession.id));
+    assert(remainingAttemptSession.length === 0, "the Attempt's Sessions are removed with the Assessment");
+    const untouchedSession = await getDb()
+      .select()
+      .from(schema.sessions)
+      .where(eq(schema.sessions.id, unlinkedSession.id));
+    assert(untouchedSession.length === 1, "an unrelated Session outside the Assessment is left untouched");
+    await getDb().delete(schema.sessions).where(eq(schema.sessions.id, unlinkedSession.id));
     await getDb().delete(schema.employees).where(eq(schema.employees.id, attemptEmployee.id));
 
-    console.log("delete cascades membership and versions");
-    assert(await deleteAssessment(organizationId, created.id), "the Assessment is deleted");
-    assert((await getAssessment(organizationId, created.id)) === null, "the deleted Assessment is gone");
     const remainingVersions = await getDb()
       .select()
       .from(schema.assessmentVersions)

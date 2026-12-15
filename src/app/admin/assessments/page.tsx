@@ -5,6 +5,7 @@ import { loadAssessmentPreviewGates } from "@/lib/assessment-preview-server";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { EmptyState, PageHeader, Stamp } from "@/components/ui";
 import { EditIcon } from "@/components/icons";
+import { AssessmentDeleteButton } from "@/components/assessments/AssessmentDeleteButton";
 import type { AssessmentStatus } from "@/lib/types";
 
 
@@ -199,6 +200,11 @@ export default async function AssessmentsPage({
                           </span>
                         );
                       })()}
+                      <AssessmentDeleteButton
+                        assessmentId={assessment.id}
+                        assessmentName={assessment.name}
+                        className="row-action text-signal"
+                      />
                       <Link
                         className="inline-flex h-8 w-8 items-center justify-center border border-transparent text-muted hover:border-rule hover:text-ink"
                         href={`/admin/assessments/${assessment.id}`}
