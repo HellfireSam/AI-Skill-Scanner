@@ -245,10 +245,10 @@
   display: grid;
   gap: calc(var(--vs) * var(--vw) * 16px);
   grid-template-columns: minmax(0, 1.685fr) minmax(0, 1fr);
-  /* The top two rows take only their natural content height (no spare
-     whitespace); the coaching takeaways are the page's priority and take all
-     the remaining height. */
-  grid-template-rows: auto auto minmax(0, 1fr);
+  /* Equal thirds: the three dashboard rows share the height evenly (1:1:1) so
+     the coaching takeaways read as a peer of the two cards above, not a
+     stretched footer. */
+  grid-template-rows: repeat(3, minmax(0, 1fr));
 }
 
 /* ------------------------------------------------------------------- cards */
@@ -267,10 +267,10 @@
 /* The two top rows are support cards: compact type/rhythm removes their spare
    whitespace so the coaching takeaways row below takes the larger share. */
 .compact {
-  --ts: 1.03;
-  --vs: 0.84;
-  padding-top: calc(var(--vs) * var(--vw) * 10px);
-  padding-bottom: calc(var(--vs) * var(--vw) * 10px);
+  --ts: 1;
+  --vs: 0.8;
+  padding-top: calc(var(--vs) * var(--vw) * 9px);
+  padding-bottom: calc(var(--vs) * var(--vw) * 9px);
 }
 
 .cardHead {
@@ -1312,20 +1312,20 @@
 }
 @media (max-height: 820px) {
   .compact {
-    --ts: 0.98;
-    --vs: 0.79;
+    --ts: 0.95;
+    --vs: 0.75;
   }
 }
 @media (max-height: 780px) {
   .compact {
-    --ts: 0.93;
-    --vs: 0.73;
+    --ts: 0.88;
+    --vs: 0.65;
   }
 }
 @media (max-height: 730px) {
   .compact {
-    --ts: 0.87;
-    --vs: 0.66;
+    --ts: 0.84;
+    --vs: 0.62;
   }
 }
 
