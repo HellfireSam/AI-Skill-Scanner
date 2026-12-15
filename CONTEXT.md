@@ -441,6 +441,10 @@ _Avoid_: admin panel, back office
 The test-taking experience for a Question, identical whether an employee is taking a test or an admin is doing a Preview Run.
 _Avoid_: test view, preview mode
 
+**Session runner**:
+The client module that owns the **Examinee View** take surface for all four mounts — the employee's direct Session, the **Attempt** journey, the admin Question preview and the admin Assessment preview — across both Question surfaces (Conversation and single-turn): the workspace, transcript and Event-stream recovery, Turns, pending inputs and uploads, Submission, finish routing, the Attempt clock shell and the Materials workspace. The **delivery mode** is which of **direct**, **Attempt** or **Preview** is mounted; one delivery-mode seam carries only what differs (the Session start payload, whether the Attempt clock and handoff apply, resume, where finishing goes and the Preview disclosure), and delivery policies such as time tracking, auto-submit, initial Materials state and the Submit confirmation derive from it. It is not the **Session Engine**.
+_Avoid_: Session Engine runner, examinee component, test runner
+
 **Chat surface**:
 The Examinee View of a Conversation in focus mode: a session header whose sub-line reads **Conversation · <model>** and which carries the Session-token ring (used against the Session token limit, with the exact figures in its tooltip), **Time remaining** on the same line, and the **Submit conversation** primary action; the case-file rail (Problem statement, Expected output, Materials); an independently scrolling Transcript rendered from the Session's Active Path; and a sticky composer whose accessible name is **Message** and whose placeholder reads **Message the agent…**. Finishing navigates **directly** to the Session report — there is no intermediate submitted screen (#177). A refused input renders as an ordinary examinee message followed by **I can't help with that request.** with no Turn number, stamp or label. **Chat** names this interface, never the Question Type, which is **Conversation**.
 _Avoid_: chat question, transcript page

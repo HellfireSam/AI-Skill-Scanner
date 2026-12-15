@@ -20,9 +20,9 @@ Every non-e2e suite is a scenario under one harness (`tests/harness`: assertions
 
 | Command | Lane | What it runs |
 |---|---|---|
-| `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (29 suites; about 8 s with four workers on the development host) |
+| `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (30 suites; about 8 s with four workers on the development host) |
 | `npm run test:integration` | integration | every database/service suite against cloned template databases (32 suites; about 2 min with four workers; the build-dependent `boot` suite needs `npm run build` first, which CI's quality job provides) |
-| `npm run test:all` | both | every non-e2e suite (61 suites; several minutes serially) |
+| `npm run test:all` | both | every non-e2e suite (62 suites; several minutes serially) |
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
 
@@ -40,7 +40,7 @@ The seeded Postgres suites that exercise the demo dataset prepare their database
 - The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
 - `TEST_DB_TEMPLATE=0` forces the old per-suite path; `TEST_DB_OBJECT_STORAGE=0` leaves a suite's own object-store setup in place. `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand; it takes the same advisory lock as a suite, so a manual rebuild waits for a running clone instead of dropping the template underneath it.
 - Suites that deliberately test the seed itself (the persistence suite keeps one real reseed for idempotency) and the storage suite, which owns its object-store setup, keep explicit seeding where they need it. The remaining seeded Postgres suites clone the template.
-- Measured after adoption: the registry holds **61 suites (29 fast + 32 integration)**; the fast lane runs **29/29 in about 8 s** and the integration lane runs **32/32 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
+- Measured after adoption: the registry holds **62 suites (30 fast + 32 integration)**; the fast lane runs **30/30 in about 8 s** and the integration lane runs **32/32 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
 
 ## G1 — unit baseline
 
@@ -467,6 +467,30 @@ suite (described under the persistence foundation above).
 
 The **Course Library** page (#340) has no separate unit suite; its ten-course catalogue source is
 covered by the employee e2e spec and the report suite's course anchors.
+
+## Session runner suite (#353)
+
+```bash
+npm run test:session-runner            # pure: delivery-mode seam and headless Session runner
+```
+
+A pure, no-database/no-browser unit suite for the shared Session runner module
+(`src/lib/session-runner/`), the one take surface behind the employee direct Session, the
+Assessment Attempt journey, the admin Question preview and the admin Assessment preview:
+
+- the three delivery adapters carry only what differs — the `POST /api/sessions` start payload
+  (a Preview Run never carries an Assessment or Attempt), whether the Attempt clock and handoff
+  apply, resume, where finishing goes (direct home, Session report, Attempt handoff or single-turn
+  result) and the Preview disclosure; the Attempt clock and handoff appear only in Attempt mode;
+- a fake delivery adapter plus a stubbed Session HTTP boundary drives `start`, `resume`, `sendTurn`
+  (append/edit/regenerate with pending inputs), `finish` and the Attempt handoff through the same
+  headless controller the React runner uses — no browser and no database;
+- single-turn recovery finishes a stored Turn through `finish` instead of resubmitting it, and
+  reports an already-finished, scoring, abandoned or closed Session correctly.
+
+The existing take-surface browser journeys (`employee-attempt-journey`,
+`employee-assessment-report`, `admin-assessment-preview`, `session-assessment-delivery` and the
+walkthrough spec) cover the rendered surfaces on all four mount points.
 
 ## Artifact uploads, storage and signed links
 

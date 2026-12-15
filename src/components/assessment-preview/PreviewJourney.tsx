@@ -2,35 +2,24 @@
 
 import Link from "next/link";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
-import type { QuestionType } from "@/lib/types";
-import { PreviewConversationRunner } from "./PreviewConversationRunner";
-import { PreviewSingleTurnRunner } from "./PreviewSingleTurnRunner";
+import { SessionRunner, type SessionRunnerQuestion } from "@/components/session-runner";
 import styles from "./PreviewJourney.module.css";
 
 /**
- * The admin Assessment preview journey shell (#346, T-20261214-007).
+ * The admin Assessment preview journey shell (#346, T-20261214-007; shared runner
+ * #353).
  *
- * It walks the Assessment version's Questions in order through the Examinee
- * View runners (Multiple choice, Single prompt, Conversation) in a Preview
+ * It walks the Assessment version's Questions in order through the shared
+ * Session runner (Multiple choice, Single prompt, Conversation) in a Preview
  * context: one persistent word-only shell line (`Preview Run — no Attempt
  * recorded`), the Assessment time limit shown for reference (never enforced),
  * and explicit Next question / Finish preview actions. No Attempt clock, no
  * Attempt shell, no per-Question report redirect.
  */
-export interface PreviewJourneyQuestion {
-  key: string;
-  title: string;
-  type: QuestionType;
-  statement: string;
-  desiredAnswer: string;
-  timeLimitSeconds: number;
-  options: { id: number; label: string; text: string }[];
-}
-
 export interface PreviewJourneyProps {
   assessmentName: string;
   sourceLabel: string;
-  question: PreviewJourneyQuestion;
+  question: SessionRunnerQuestion;
   materialItems: ExamineeMaterialItem[];
   multiSelect: boolean;
   questionNumber: number;
@@ -109,41 +98,20 @@ export function PreviewJourney({
         </div>
       )}
       <div className={styles.host}>
-        {question.type === "conversation" ? (
-          <PreviewConversationRunner
-            key={question.key}
-            question={{
-              key: question.key,
-              title: question.title,
-              statement: question.statement,
-              desiredAnswer: question.desiredAnswer,
-              timeLimitSeconds: question.timeLimitSeconds,
-            }}
-            materialItems={materialItems}
-            preview
-            previewWarning={notReadyReason}
-            backHref={builderHref}
-            backLabel="Builder"
-            exitHref={builderHref}
-          />
-        ) : (
-          <PreviewSingleTurnRunner
-            key={question.key}
-            question={{
-              key: question.key,
-              title: question.title,
-              type: question.type,
-              statement: question.statement,
-              desiredAnswer: question.desiredAnswer,
-              timeLimitSeconds: question.timeLimitSeconds,
-              options: question.options,
-            }}
-            materialItems={materialItems}
-            multiSelect={multiSelect}
-            backHref={builderHref}
-            backLabel="Builder"
-          />
-        )}
+        <SessionRunner
+          key={question.key}
+          question={question}
+          materialItems={materialItems}
+          multiSelect={multiSelect}
+          delivery={{
+            mode: "preview",
+            scope: "assessment",
+            warning: notReadyReason,
+            backHref: builderHref,
+            backLabel: "Builder",
+            exitHref: builderHref,
+          }}
+        />
       </div>
     </div>
   );

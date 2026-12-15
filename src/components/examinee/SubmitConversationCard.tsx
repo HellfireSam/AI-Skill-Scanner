@@ -3,18 +3,19 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { FileIcon } from "@/components/icons";
-import { requestJson, type ClientHttpError } from "@/lib/client-http";
+import type { ClientHttpError } from "@/lib/client-http";
 import { composeConversationSubmission, type ComposableTurn } from "@/lib/engine/submission";
 import type { SessionArtifactState, SessionState } from "@/lib/engine/types";
 import { formatBytes } from "@/lib/format";
 import { finishBlocker } from "@/lib/submission-draft";
 
 interface Props {
-  sessionId: number;
   /** The Active Path, root to leaf, from the Session read model. */
   activePath: ComposableTurn[];
   /** Every Artifact stored with the Session, from the Session read model. */
   artifacts: SessionArtifactState[];
+  /** Finishes the Session through the Session runner's HTTP seam. */
+  onFinish: () => Promise<SessionState>;
   /** Carries the finished Session back to the runner, which redirects to the report. */
   onFinished: (session: SessionState) => void;
   /** A failed finish is an inline system message as well as a dialog error. */
@@ -45,9 +46,9 @@ interface Props {
  * engine uses at finish, so the examinee confirms exactly what will be stored.
  */
 export function SubmitConversationCard({
-  sessionId,
   activePath,
   artifacts,
+  onFinish,
   onFinished,
   onFinishError,
   skipConfirmation = false,
@@ -98,12 +99,9 @@ export function SubmitConversationCard({
     setFinishing(true);
     reportFinishError(null);
     try {
-      const data = await requestJson<{ session: SessionState }>(`/api/sessions/${sessionId}/finish`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
+      const session = await onFinish();
       setOpen(false);
-      onFinished(data.session);
+      onFinished(session);
     } catch (error) {
       const failure = error as ClientHttpError;
       reportFinishError(failure.message);

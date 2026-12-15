@@ -685,9 +685,13 @@ and never fabricates one.
 - A Preview Session reuses the same report; when its pinned instrument has rubric fields it is judged like
   a Session record and shows its preview score in Scoring, while it still never becomes an Attempt.
 
-## 9. Examinee View — the two runners and the chat surface
+## 9. Examinee View — the Session runner surfaces and the chat surface
 
-The Examinee View is what an employee takes and what an admin previews: identical behaviour. Inside an
+The Examinee View is what an employee takes and what an admin previews: identical behaviour. One
+shared **Session runner** owns both Question surfaces across the direct, Attempt and Preview
+deliveries; a delivery-mode seam carries only what differs between them (the Session start payload,
+whether the Attempt clock and handoff apply, resume, where finishing goes and the Preview
+disclosure), and the policies that follow from the mode derive from it. Inside an
 Assessment Attempt the runners carry the shared **Attempt band**: it names the Assessment, the
 Question position (`Question N of M`), the Attempt position (`Attempt N of M`) and **Exit
 assessment**. The one **Time remaining** countdown lives in the session header, derived from the

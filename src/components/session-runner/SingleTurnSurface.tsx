@@ -1,109 +1,44 @@
 "use client";
 
-/**
- * The Assessment preview's Single prompt / Multiple choice runner (#346).
- *
- * Adapted from the frozen Examinee View runner (#343/#344) for the Preview
- * journey: it starts a plain admin Preview Session (`POST /api/sessions` with
- * the questionKey only — never an assessmentId or attempt), never auto-submits
- * on the Assessment time limit (the preview shell shows the limit, not enforces
- * it) and has no per-Question Attempt shell or Attempt submit.
- */
-
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { EvaluationResult, QuestionType } from "@/lib/types";
+import type { EvaluationResult } from "@/lib/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { EvaluationResultView } from "@/components/EvaluationResultView";
-import { SplitterHandle, useResizableSplit } from "@/components/SplitPane";
-import { ChatRail } from "@/components/examinee/ChatRail";
 import { ChatSessionHeader } from "@/components/examinee/ChatSessionHeader";
-import { MaterialViewer } from "@/components/examinee/MaterialViewer";
 import { SingleTurnAnswerPanel } from "@/components/examinee/SingleTurnAnswerPanel";
 import { singleTurnSubline } from "@/lib/chat-view-model";
+import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
+import { useAttemptClock } from "@/components/assessment-attempt/attempt-clock";
+import type { ResumeSession } from "@/lib/session-runner";
 import {
-  BRIEF_DEFAULT_WIDTH,
-  BRIEF_MAX_WIDTH,
-  BRIEF_MIN_WIDTH,
-  CHAT_DEFAULT_WIDTH,
-  CHAT_MAX_WIDTH,
-  CHAT_MIN_WIDTH,
-  activateMaterialTab,
-  closeMaterialTab,
-  initialMaterialTabState,
-  moveMaterialTab,
-  openMaterialTab,
-  workspaceColumns,
-  type MaterialTabState,
-} from "@/lib/material-workspace";
-
-interface ClientQuestion {
-  key: string;
-  title: string;
-  type: QuestionType;
-  statement: string;
-  desiredAnswer: string;
-  timeLimitSeconds: number;
-  options: { id: number; label: string; text: string }[];
-}
-
-/** The take surface's context facts above the workspace (#336). */
-interface ContextBanner {
-  /** What the facts are about: Assessment, Question, Preview… */
-  label: string;
-  /** The facts in reading order; each renders as its own part, never one sentence. */
-  parts: string[];
-}
-
-interface Props {
-  question: ClientQuestion;
-  materialItems: ExamineeMaterialItem[];
-  multiSelect: boolean;
-  /** Where the header's back link points; the focus shell has no app navigation. */
-  backHref?: string;
-  backLabel?: string;
-  /** Optional facts line above the workspace; the preview shell carries the context. */
-  contextBanner?: ContextBanner | null;
-  /** Where a finished Preview Run's back link goes (the preview shell provides Exit). */
-  homeHref?: string;
-}
+  autoSubmitsOnTimeout,
+  measureTimeSpent,
+  opensMaterialsInitially,
+  previewQuestionBanner,
+  sessionTimeActive,
+  singleTurnResultFooter,
+  singleTurnRetryLabel,
+  type DeliveryAdapter,
+  type SessionRunnerController,
+} from "@/lib/session-runner";
+import {
+  SessionAttemptBand,
+  SessionAttemptHandoff,
+  SessionContextFacts,
+} from "@/components/session-runner/SessionChrome";
+import {
+  SessionWorkspace,
+  useSessionWorkspace,
+} from "@/components/session-runner/SessionWorkspace";
+import type { ContextBanner, SessionRunnerQuestion } from "@/components/session-runner/types";
 
 type Phase = "writing" | "running" | "scoring" | "result" | "error" | "closed";
 
-/** The subset of the engine Session read model this preview surface consumes. */
-interface SessionOutcomePayload {
-  id?: number;
-  result: EvaluationResult | null;
-  judgeStatus?: "pending" | "completed" | "failed" | null;
-  judgeError?: string | null;
-  attempt?: { status: "scored" | "scoring" | "failed"; error?: string | null } | null;
-}
-
-/** A failed Session request keeps the API's machine code for the refusal UI. */
-class SessionRequestError extends Error {
-  readonly code: string | null;
-  constructor(message: string, code: string | null) {
-    super(message);
-    this.name = "SessionRequestError";
-    this.code = code;
-  }
-}
-
-async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; code?: string } &
-    Record<string, unknown>;
-  if (!response.ok || data.ok !== true) {
-    throw new SessionRequestError(
-      typeof data.error === "string" ? data.error : "The request failed",
-      typeof data.code === "string" ? data.code : null,
-    );
-  }
-  return data as T;
+function initialRemaining(timeLimitSeconds: number, resume: ResumeSession | null): number {
+  if (!resume) return timeLimitSeconds;
+  const elapsedSeconds = (Date.now() - Date.parse(resume.startedAt)) / 1000;
+  return Math.max(0, timeLimitSeconds - elapsedSeconds);
 }
 
 const MC_STAGES = [
@@ -146,15 +81,28 @@ const JUDGE_TIMEOUT_MS = 180_000;
 const SUBMIT_REASON_MC = "Select an option to submit";
 const SUBMIT_REASON_PROMPT = "Write a prompt to submit";
 
-export function PreviewSingleTurnRunner({
+/**
+ * The single-turn Session surface: Multiple choice and Single prompt (#353).
+ *
+ * It is the same focus-mode workspace for every delivery mode; the delivery
+ * adapter carries the start payload, resume, Attempt clock/handoff, finish
+ * routing and Preview facts, and the controller owns the Session API.
+ */
+export function SingleTurnSurface({
   question,
   materialItems,
   multiSelect,
-  homeHref,
-  backHref = "/admin/assessments",
-  backLabel = "Back",
-  contextBanner = null,
-}: Props) {
+  adapter,
+  controller,
+  contextBanner,
+}: {
+  question: SessionRunnerQuestion;
+  materialItems: ExamineeMaterialItem[];
+  multiSelect: boolean;
+  adapter: DeliveryAdapter;
+  controller: SessionRunnerController;
+  contextBanner: ContextBanner | null;
+}) {
   const isMc = question.type === "multiple_choice";
   const [phase, setPhase] = useState<Phase>("writing");
   const [prompt, setPrompt] = useState("");
@@ -164,82 +112,99 @@ export function PreviewSingleTurnRunner({
   // A guardrail refusal (#270): the submission never reached the agent and the
   // examinee's text is kept for revision.
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [remaining, setRemaining] = useState(() =>
+    initialRemaining(question.timeLimitSeconds, adapter.resume),
+  );
   const [runSeconds, setRunSeconds] = useState(0);
   const [scoringSeconds, setScoringSeconds] = useState(0);
-  const [sessionId, setSessionId] = useState<number | null>(null);
-  const startedAt = useRef<number>(Date.now());
+  const [sessionId, setSessionId] = useState<number | null>(adapter.resume?.sessionId ?? null);
+  const startedAt = useRef<number>(adapter.resume ? Date.parse(adapter.resume.startedAt) : Date.now());
   const submittedRef = useRef(false);
-  const stateRef = useRef({ prompt, selected, phase });
-  stateRef.current = { prompt, selected, phase };
-  // Narrow screens: the rail and the viewer become full-screen sheets opened from
-  // the header's Brief and Materials controls (#286).
-  const [railOpen, setRailOpen] = useState(false);
-  const [viewerOpen, setViewerOpen] = useState(false);
-  // The open material tabs are a client-only Session preference: the workspace
-  // starts with the first shown material open and never writes this anywhere.
-  const [tabState, setTabState] = useState<MaterialTabState>(() => initialMaterialTabState(materialItems));
-  const shellRef = useRef<HTMLDivElement | null>(null);
-  const [shellWidth, setShellWidth] = useState(0);
-  const [narrow, setNarrow] = useState(false);
-  // The same two reading widths the Conversation workspace uses: the brief is
-  // 340px (280–480) and the answer column 520px (420–720), growing from the right.
-  const briefSplit = useResizableSplit({
-    storageKey: "pfe.split.single-turn-brief-v2",
-    defaultValue: BRIEF_DEFAULT_WIDTH,
-    min: BRIEF_MIN_WIDTH,
-    max: BRIEF_MAX_WIDTH,
-    unit: "pixels",
-    step: 8,
-    label: "Brief rail width",
-    cssVariable: "--rail-width",
-    containerRef: shellRef,
-  });
-  const answerSplit = useResizableSplit({
-    storageKey: "pfe.split.single-turn-answer-v2",
-    defaultValue: CHAT_DEFAULT_WIDTH,
-    min: CHAT_MIN_WIDTH,
-    max: CHAT_MAX_WIDTH,
-    unit: "pixels",
-    step: 8,
-    label: "Answer column width",
-    cssVariable: "--chat-width",
-    anchor: "end",
-    containerRef: shellRef,
-  });
+  // The finished-Question handoff overlay can be dismissed to review this
+  // Question; it never navigates back to a previous Question.
+  const [handoffDismissed, setHandoffDismissed] = useState(false);
+  const dismissHandoff = useCallback(() => setHandoffDismissed(true), []);
   const submitReasonId = useId();
+  // In the Attempt journey the session header carries the one Assessment clock.
+  const attemptRemaining = useAttemptClock(adapter.attempt);
+  const workspace = useSessionWorkspace({
+    materialItems,
+    openMaterialsInitially: opensMaterialsInitially(adapter),
+    briefSplitKey: "pfe.split.single-turn-brief-v2",
+    answerSplitKey: "pfe.split.single-turn-answer-v2",
+    answerLabel: "Answer column width",
+  });
 
-  /** Reuses the resumed Session when the Employee View passed one, else starts a fresh one. */
+  /** Reuses the resumed Session when the page found one, else starts a fresh one. */
   const openSession = useCallback(async (): Promise<number> => {
     if (sessionId !== null) return sessionId;
-    const started = await postJson<{ session: { id: number } }>("/api/sessions", {
-      questionKey: question.key,
+    const started = await controller.start(question.key);
+    setSessionId(started.id);
+    return started.id;
+  }, [controller, question.key, sessionId]);
+
+  // Resume recovery. A single-turn Session holds at most one Turn, so a reload
+  // that lands after the Turn was recorded but before Finish must finish the
+  // stored Turn rather than ask for a resubmission (which the Turn cap would
+  // refuse, stranding the work until expiry). A Session that closed while the tab
+  // was away shows its outcome instead of a stale composer.
+  const resumeSession = adapter.resume;
+  const recoveredRef = useRef(false);
+  useEffect(() => {
+    if (!resumeSession || recoveredRef.current) return;
+    recoveredRef.current = true;
+    const recover = async () => {
+      // A resumed Session is reconciled before the composer can submit again: the
+      // stored Turn is finished (or the closed/result state shown), never resubmitted.
+      submittedRef.current = true;
+      const outcome = await controller.recoverSingleTurn(resumeSession.sessionId, {
+        onFinishingStoredTurn: () => setPhase("running"),
+      });
+      if (outcome.kind === "result") {
+        setResult(outcome.result);
+        setPhase("result");
+        return;
+      }
+      if (outcome.kind === "scoring") {
+        setSessionId(outcome.session.id);
+        setScoringSeconds(0);
+        setPhase("scoring");
+        return;
+      }
+      if (outcome.kind === "closed") {
+        setError(outcome.message);
+        setPhase("closed");
+      }
+    };
+    void recover().catch((caught) => {
+      setError((caught as Error).message);
+      setPhase("error");
     });
-    setSessionId(started.session.id);
-    return started.session.id;
-  }, [question.key, sessionId]);
+  }, [controller, resumeSession]);
 
   const submit = useCallback(
-    async () => {
+    async (auto = false) => {
       if (submittedRef.current) return;
       submittedRef.current = true;
       setRefusal(null);
       setPhase("running");
       setRunSeconds(0);
-      const measuredTimeSpentMs = Math.max(0, Date.now() - startedAt.current);
+      const measuredTimeSpentMs = measureTimeSpent(adapter, {
+        auto,
+        elapsedMs: Date.now() - startedAt.current,
+        limitSeconds: question.timeLimitSeconds,
+      });
       try {
         const activeSessionId = await openSession();
         if (isMc) {
           // Multiple Choice runs through the Session Engine: a persisted Session is
           // started (or resumed), answered, and finished.
-          await postJson<unknown>(`/api/sessions/${activeSessionId}/turns`, {
+          await controller.sendTurn(activeSessionId, {
             selectedOptionIds: selected,
             timeSpentMs: measuredTimeSpentMs,
           });
-          const finished = await postJson<{ session: SessionOutcomePayload }>(
-            `/api/sessions/${activeSessionId}/finish`,
-            {},
-          );
-          const scored = finished.session.result;
+          const finished = await controller.finish(activeSessionId);
+          const scored = finished.result;
           if (!scored) {
             setError("The Session finished without a stored result");
             setPhase("error");
@@ -252,37 +217,52 @@ export function PreviewSingleTurnRunner({
         // Open-Ended Prompt runs through the Session Engine too: the Turn records
         // the Agent Under Test runs, finish enqueues judging, and the result view
         // polls until the judge result lands (no Python in the request path).
-        await postJson<unknown>(`/api/sessions/${activeSessionId}/turns`, {
+        await controller.sendTurn(activeSessionId, {
           examineeInput: prompt,
           timeSpentMs: measuredTimeSpentMs,
         });
-        const finished = await postJson<{ session: SessionOutcomePayload }>(
-          `/api/sessions/${activeSessionId}/finish`,
-          {},
-        );
-        if (finished.session.result) {
-          setResult(finished.session.result);
+        const finished = await controller.finish(activeSessionId);
+        if (finished.result) {
+          setResult(finished.result);
           setPhase("result");
           return;
         }
         setScoringSeconds(0);
         setPhase("scoring");
       } catch (caught) {
+        const failure = caught as Error & { code?: string };
         // A blocked submission is refused before the agent runs (#270): no Turn and
         // no Attempt, and the editor reopens with the examinee's text intact.
-        if (caught instanceof SessionRequestError && caught.code === "GUARDRAIL_BLOCKED") {
+        if (failure.code === "GUARDRAIL_BLOCKED") {
           submittedRef.current = false;
           setRunSeconds(0);
-          setRefusal(caught.message);
+          setRefusal(failure.message);
           setPhase("writing");
           return;
         }
-        setError((caught as Error).message);
+        setError(failure.message);
         setPhase("error");
       }
     },
-    [isMc, openSession, prompt, selected],
+    [adapter, controller, isMc, openSession, prompt, question.timeLimitSeconds, selected],
   );
+
+  // Countdown while writing; auto-submit at zero where the delivery allows it.
+  // In the Attempt journey the one Assessment clock lives in the Attempt shell
+  // bar and expiry is server-driven (#343); an Assessment Preview never enforces
+  // the limit (the preview shell shows it for reference only).
+  useEffect(() => {
+    if (phase !== "writing" || !autoSubmitsOnTimeout(adapter)) return;
+    const interval = setInterval(() => {
+      const elapsedSeconds = (Date.now() - startedAt.current) / 1000;
+      const left = Math.max(0, question.timeLimitSeconds - elapsedSeconds);
+      setRemaining(left);
+      if (left <= 0) {
+        void submit(true);
+      }
+    }, 250);
+    return () => clearInterval(interval);
+  }, [adapter, phase, question.timeLimitSeconds, submit]);
 
   // Run timer while the Agent Under Test request is in flight.
   useEffect(() => {
@@ -305,13 +285,7 @@ export function PreviewSingleTurnRunner({
     let cancelled = false;
     const poll = async (): Promise<void> => {
       try {
-        const response = await fetch(`/api/sessions/${sessionId}`);
-        const data = (await response.json().catch(() => ({}))) as {
-          ok?: boolean;
-          session?: SessionOutcomePayload;
-        };
-        if (!response.ok || data.ok !== true || !data.session) return;
-        const session = data.session;
+        const session = await controller.resume(sessionId);
         if (session.result) {
           setResult(session.result);
           setPhase("result");
@@ -337,85 +311,7 @@ export function PreviewSingleTurnRunner({
       clearInterval(interval);
       clearTimeout(deadline);
     };
-  }, [phase, sessionId]);
-
-  // At ≤1100px the answer column owns the width and the brief/viewer are sheets,
-  // so the desktop grid columns must not be applied inline. A layout effect so a
-  // narrow first paint never flashes the desktop grid.
-  useLayoutEffect(() => {
-    const query = window.matchMedia("(max-width: 1100px)");
-    const update = (): void => setNarrow(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-
-  // The workspace's seven grid tracks are explicit pixel lengths so the 200ms
-  // three-to-two-column collapse is one animatable grid transition. Measure the
-  // shell once it exists and whenever the viewport (or a stored width) changes.
-  useLayoutEffect(() => {
-    const element = shellRef.current;
-    if (!element) return;
-    const measure = (): void => setShellWidth(element.clientWidth);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [narrow]);
-
-  // Close either narrow sheet with Escape, like any other disclosure.
-  useEffect(() => {
-    if (!railOpen && !viewerOpen) return;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape") return;
-      setRailOpen(false);
-      setViewerOpen(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [railOpen, viewerOpen]);
-
-  const materialIds = useMemo(() => new Set(materialItems.map((material) => material.id)), [materialItems]);
-  const openTabs = useMemo(
-    () => tabState.tabs.filter((id) => materialIds.has(id)),
-    [materialIds, tabState.tabs],
-  );
-  const activeMaterialId =
-    tabState.activeId !== null && openTabs.includes(tabState.activeId) ? tabState.activeId : (openTabs[0] ?? null);
-  // No material open: the centre column and its separator collapse and the answer
-  // column is capped at 720px and centred in the freed width — exactly the
-  // Conversation session's two-column state (#286, T-R1-271).
-  const twoColumn = !narrow && openTabs.length === 0;
-  const gridColumns =
-    !narrow && shellWidth > 0
-      ? workspaceColumns({
-          containerWidth: shellWidth,
-          briefWidth: briefSplit.value,
-          chatWidth: answerSplit.value,
-          twoColumn,
-        })
-      : undefined;
-
-  const openMaterial = useCallback((materialItemId: string) => {
-    setTabState((current) => openMaterialTab(current, materialItemId));
-    setViewerOpen(true);
-    // On a narrow screen the brief is a sheet: opening a file replaces it with
-    // the viewer sheet rather than leaving both stacked.
-    setRailOpen(false);
-  }, []);
-  const activateMaterial = useCallback((materialItemId: string) => {
-    setTabState((current) => activateMaterialTab(current, materialItemId));
-  }, []);
-  const closeMaterial = useCallback((materialItemId: string) => {
-    setTabState((current) => closeMaterialTab(current, materialItemId));
-  }, []);
-  const reorderMaterial = useCallback((materialItemId: string, toIndex: number) => {
-    setTabState((current) => moveMaterialTab(current, materialItemId, toIndex));
-  }, []);
-  // Materials are never forwarded from this surface: forwarding into a Turn is a
-  // Conversation capability, so the viewer never offers it.
-  const ignoreForward = useCallback(() => {}, []);
+  }, [controller, phase, sessionId]);
 
   const stages = isMc ? MC_STAGES : phase === "scoring" ? JUDGE_STAGES : AGENT_STAGES;
   const activeStage = useMemo(() => {
@@ -439,7 +335,16 @@ export function PreviewSingleTurnRunner({
   const writing = phase === "writing";
   const canSubmit = isMc ? selected.length > 0 : prompt.trim().length >= 10;
   const submitReason = isMc ? SUBMIT_REASON_MC : SUBMIT_REASON_PROMPT;
-  const urgent = question.timeLimitSeconds <= 60;
+  const displayedRemaining = attemptRemaining ?? remaining;
+  const urgent = displayedRemaining <= 60;
+  const resultFooter = singleTurnResultFooter(adapter.finish("single_turn"));
+  // The admin Question preview owns its Preview disclosure here; direct delivery
+  // passes its Session facts from the page, and the Attempt band / Assessment
+  // preview journey shell carry their own.
+  const banner =
+    adapter.preview?.scope === "question"
+      ? previewQuestionBanner(adapter.preview.warning)
+      : contextBanner;
 
   const refusalNotice =
     writing && refusal !== null ? (
@@ -458,15 +363,15 @@ export function PreviewSingleTurnRunner({
         title={question.title}
         subline={singleTurnSubline(question.type === "multiple_choice" ? "multiple_choice" : "open_ended", multiSelect)}
         status={writing ? "active" : "finished"}
-        remainingSeconds={question.timeLimitSeconds}
-        backHref={backHref}
-        backLabel={backLabel}
-        railOpen={railOpen}
-        onOpenRail={() => setRailOpen(true)}
-        materialsOpen={viewerOpen}
-        onOpenMaterials={materialItems.length > 0 ? () => setViewerOpen(true) : undefined}
+        remainingSeconds={displayedRemaining}
+        backHref={adapter.backHref}
+        backLabel={adapter.backLabel}
+        railOpen={workspace.railOpen}
+        onOpenRail={workspace.openRail}
+        materialsOpen={workspace.viewerOpen}
+        onOpenMaterials={workspace.onOpenMaterials}
         variant="single-turn"
-        showTime={false}
+        showTime={sessionTimeActive(adapter)}
         submitAction={
           writing ? (
             <>
@@ -481,7 +386,7 @@ export function PreviewSingleTurnRunner({
                 className="btn btn-primary"
                 disabled={!canSubmit}
                 aria-describedby={canSubmit ? undefined : submitReasonId}
-                onClick={() => void submit()}
+                onClick={() => void submit(false)}
               >
                 Submit &amp; evaluate
               </button>
@@ -490,62 +395,19 @@ export function PreviewSingleTurnRunner({
         }
       />
 
-      {contextBanner === null ? null : (
-        <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline bg-band px-4 py-2 text-[12px] text-muted">
-          <span className="micro faint">{contextBanner.label}</span>
-          {contextBanner.parts.map((part, index) => (
-            <span key={`${index}-${part}`}>{part}</span>
-          ))}
-        </div>
-      )}
+      <SessionAttemptBand attempt={adapter.attempt} />
 
-      <div
-        ref={shellRef}
-        className={[
-          "chat-shell",
-          twoColumn ? "is-two-col" : "",
-          briefSplit.isDragging || answerSplit.isDragging ? "is-resizing" : "",
-        ]
-          .filter(Boolean)
-          .join(" ")}
-        style={{
-          ...briefSplit.containerProps.style,
-          ...answerSplit.containerProps.style,
-          ...(gridColumns ? { gridTemplateColumns: gridColumns } : {}),
-        }}
+      <SessionContextFacts banner={banner} />
+
+      <SessionWorkspace
+        workspace={workspace}
+        statement={question.statement}
+        desiredAnswer={question.desiredAnswer}
+        materialItems={materialItems}
+        forwardable={false}
+        forwardedIds={[]}
+        onToggleForward={() => {}}
       >
-        <ChatRail
-          statement={question.statement}
-          // #226's hidden-while-working rule is superseded by the settled round-4
-          // decision (#343): Expected output shows in the rail throughout Single
-          // prompt and Multiple choice sessions too, exactly as Conversation does.
-          desiredAnswer={question.desiredAnswer}
-          materials={materialItems}
-          activeMaterialId={activeMaterialId}
-          onOpenMaterial={openMaterial}
-          open={railOpen}
-          onClose={() => setRailOpen(false)}
-        />
-
-        <SplitterHandle split={briefSplit} className="chat-rail-handle" />
-
-        <MaterialViewer
-          materials={materialItems}
-          tabs={openTabs}
-          activeId={activeMaterialId}
-          onActivate={activateMaterial}
-          onClose={closeMaterial}
-          onReorder={reorderMaterial}
-          forwardable={false}
-          forwardedIds={[]}
-          onToggleForward={ignoreForward}
-          open={viewerOpen}
-          onCloseSheet={() => setViewerOpen(false)}
-          collapsed={twoColumn}
-        />
-
-        <SplitterHandle split={answerSplit} className="chat-viewer-handle" />
-
         <div className="chat-main" role="region" aria-label="Answer">
           {writing ? (
             isMc ? (
@@ -672,12 +534,21 @@ export function PreviewSingleTurnRunner({
                 </div>
               ) : null}
 
+              {adapter.attempt !== null && (phase === "scoring" || phase === "result") ? (
+                <div className="plate-foot">
+                  <span className="helper faint">
+                    {adapter.attempt.nextQuestionHref === null ? "All Questions finished" : "Question finished"}
+                  </span>
+                  <AttemptQuestionComplete attempt={adapter.attempt} />
+                </div>
+              ) : null}
+
               {phase === "error" ? (
                 <div className="note note-danger">
                   <span className="note-title">Evaluation failed</span>
                   <p className="mb-3">{error}</p>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
-                    Reload
+                    {singleTurnRetryLabel(adapter)}
                   </button>
                 </div>
               ) : null}
@@ -694,9 +565,9 @@ export function PreviewSingleTurnRunner({
                     >
                       Reload
                     </button>
-                    {homeHref ? (
-                      <Link href={homeHref} className="btn btn-primary btn-sm">
-                        Back
+                    {adapter.homeHref ? (
+                      <Link href={adapter.homeHref} className="btn btn-primary btn-sm">
+                        Back to Employee home
                       </Link>
                     ) : null}
                   </div>
@@ -704,31 +575,47 @@ export function PreviewSingleTurnRunner({
               ) : null}
 
               {phase === "result" && result ? (
-                <>
-                  <div className="plate-foot">
-                    <span className="helper faint">
-                      Preview Run stored — the Session report is read-only
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {sessionId !== null ? (
-                        <Link href={`/sessions/${sessionId}`} className="btn btn-secondary btn-sm">
-                          View report
-                        </Link>
-                      ) : null}
-                      {homeHref ? (
-                        <Link href={homeHref} className="btn btn-primary btn-sm">
-                          Back
-                        </Link>
-                      ) : null}
-                    </div>
-                  </div>
+                adapter.attempt !== null || resultFooter === null ? (
                   <EvaluationResultView result={result} />
-                </>
+                ) : (
+                  <>
+                    <div className="plate-foot">
+                      <span className="helper faint">{resultFooter.note}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {resultFooter.newAttempt ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => window.location.reload()}
+                          >
+                            New attempt
+                          </button>
+                        ) : null}
+                        {resultFooter.reportLink && sessionId !== null ? (
+                          <Link href={`/sessions/${sessionId}`} className="btn btn-secondary btn-sm">
+                            View report
+                          </Link>
+                        ) : null}
+                        {adapter.homeHref ? (
+                          <Link href={adapter.homeHref} className="btn btn-primary btn-sm">
+                            Back to Employee home
+                          </Link>
+                        ) : null}
+                      </div>
+                    </div>
+                    <EvaluationResultView result={result} />
+                  </>
+                )
               ) : null}
             </div>
           )}
         </div>
-      </div>
+      </SessionWorkspace>
+      <SessionAttemptHandoff
+        attempt={adapter.attempt}
+        open={(phase === "scoring" || phase === "result") && !handoffDismissed}
+        onStay={dismissHandoff}
+      />
     </div>
   );
 }

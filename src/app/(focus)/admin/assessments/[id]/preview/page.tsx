@@ -16,6 +16,7 @@ import { checkReadiness } from "@/lib/readiness";
 import { getLatestValidation } from "@/lib/repository";
 import { PreviewGateView } from "@/components/assessment-preview/PreviewGateView";
 import { PreviewJourney } from "@/components/assessment-preview/PreviewJourney";
+import { toSessionRunnerQuestion } from "@/components/session-runner";
 import { PreviewReport } from "@/components/assessment-preview/PreviewReport";
 
 export const dynamic = "force-dynamic";
@@ -129,7 +130,7 @@ export default async function AssessmentPreviewPage({
     <PreviewJourney
       assessmentName={context.assessment.name}
       sourceLabel={sourceLabel}
-      question={{
+      question={toSessionRunnerQuestion({
         key: question.key,
         title: question.title,
         type: question.type,
@@ -141,7 +142,7 @@ export default async function AssessmentPreviewPage({
           label: option.label,
           text: option.text,
         })),
-      }}
+      })}
       materialItems={materialItems}
       multiSelect={multiSelect}
       questionNumber={index + 1}

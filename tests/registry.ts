@@ -150,6 +150,7 @@ export const SUITES: SuiteEntry[] = [
   { id: "reseed-conversation-rubrics", script: "test:reseed-conversation-rubrics", file: "scripts/test-reseed-conversation-rubrics.ts", lane: "integration", mode: "harness", description: "Conversation rubric reseed policy" },
   { id: "employee-assessment-report", script: "test:employee-assessment-report", file: "scripts/test-employee-assessment-report.ts", lane: "fast", mode: "harness", description: "Employee Assessment report computation: worked examples, states, comparison, behaviours and courses (#344)" },
   { id: "assessment-preview", script: "test:assessment-preview", file: "scripts/test-assessment-preview.ts", lane: "fast", mode: "harness", description: "Admin Assessment preview: material-valid gate, in-memory Preview Run report input and preview report model (#346)" },
+  { id: "session-runner", script: "test:session-runner", file: "scripts/test-session-runner.ts", lane: "fast", mode: "harness", description: "Session runner delivery-mode seam, headless start/resume/Turn/finish/handoff and finish routing (#353)" },
 ];
 
 /** Scripts that are runner/aggregate entry points rather than suites. */

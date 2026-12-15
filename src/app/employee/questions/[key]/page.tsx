@@ -6,8 +6,7 @@ import {
   AttemptSubmitPlate,
   AttemptUnavailablePlate,
 } from "@/components/assessment-attempt/AttemptHandoff";
-import { ConversationRunner } from "@/components/examinee/ConversationRunner";
-import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
+import { SessionRunner, toSessionRunnerQuestion } from "@/components/session-runner";
 import { PageHeader } from "@/components/ui";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
 import type { AuthIdentity } from "@/lib/auth/identity";
@@ -119,45 +118,17 @@ async function DeliveredAssessmentTakePage({
   const { context, question, materialItems, activeSession, multiSelect } = view;
   const homeHref = "/employee";
 
-  if (question.type === "conversation") {
-    return (
-      <ConversationRunner
-        question={{
-          key: question.key,
-          title: question.title,
-          statement: question.statement,
-          desiredAnswer: question.desiredAnswer,
-          timeLimitSeconds: question.timeLimitSeconds,
-        }}
-        materialItems={materialItems}
-        resumeSessionId={activeSession?.sessionId ?? null}
-        backHref={homeHref}
-        backLabel="Employee home"
-        assessmentId={assessmentId}
-        attempt={context}
-      />
-    );
-  }
-
   return (
-    <ExamineeRunner
-      question={{
-        key: question.key,
-        title: question.title,
-        type: question.type,
-        statement: question.statement,
-        desiredAnswer: question.desiredAnswer,
-        timeLimitSeconds: question.timeLimitSeconds,
-        options: question.options,
-      }}
+    <SessionRunner
+      question={toSessionRunnerQuestion(question)}
       materialItems={materialItems}
       multiSelect={multiSelect}
-      resumeSession={activeSession}
-      homeHref={homeHref}
-      backHref={homeHref}
-      backLabel="Employee home"
-      assessmentId={assessmentId}
-      attempt={context}
+      delivery={{
+        mode: "attempt",
+        attempt: context,
+        resume: activeSession,
+        homeHref,
+      }}
     />
   );
 }
@@ -200,65 +171,41 @@ async function DirectQuestionTakePage({ identity, questionKey }: { identity: Rou
   const multiSelect = isMultiSelect(question);
   const attemptNumber = attemptsUsed + 1;
 
-  // The Conversation take surface is the chatbot Examinee View in focus mode:
-  // the app chrome is absent and the session header owns back/exit (spec #63).
-  if (question.type === "conversation") {
-    return (
-      <ConversationRunner
-        question={{
-          key: question.key,
-          title: question.title,
-          statement: question.statement,
-          desiredAnswer: question.desiredAnswer,
-          timeLimitSeconds: question.timeLimitSeconds,
-        }}
-        materialItems={materialItems}
-        resumeSessionId={activeSession?.sessionId ?? null}
-        backHref="/employee"
-        backLabel="Employee home"
-        exitHref="/employee"
-      />
-    );
-  }
-
-  // The single-turn take surface is the same focus-mode workspace the Conversation
-  // session uses (T-R1-271): the app chrome is absent, the session header owns the
+  // The take surface is the focus-mode workspace the Conversation and single-turn
+  // sessions share (#353): the app chrome is absent, the session header owns the
   // back link and the one primary action, and the Question's attempt and limit
-  // facts ride above the three columns.
+  // facts ride above the workspace on a single-turn Question.
   return (
-    <ExamineeRunner
-      question={{
-        key: question.key,
-        title: question.title,
-        type: question.type,
-        statement: question.statement,
-        desiredAnswer: question.desiredAnswer,
-        timeLimitSeconds: question.timeLimitSeconds,
-        options: question.options.map((option) => ({ id: option.id, label: option.label, text: option.text })),
-      }}
+    <SessionRunner
+      question={toSessionRunnerQuestion(question)}
       materialItems={materialItems}
       multiSelect={multiSelect}
-      resumeSession={
-        activeSession ? { sessionId: activeSession.sessionId, startedAt: activeSession.startedAt } : null
-      }
-      homeHref="/employee"
-      backHref="/employee"
-      backLabel="Employee home"
-      contextBanner={{
-        label: "Session",
-        parts: [
-          resuming
-            ? "Resuming Session"
-            : unlimitedAttempts
-              ? `Attempt ${attemptNumber}`
-              : `Attempt ${attemptNumber} of ${maxAttempts}`,
-          unlimitedAttempts ? "Unlimited attempts" : `${remainingAttempts} left`,
-          `${Math.max(1, Math.round(question.timeLimitSeconds / 60))}-minute limit`,
-          question.type === "open_ended"
-            ? "Prompt scored asynchronously by the judge"
-            : "Answer-key scored synchronously",
-        ],
+      delivery={{
+        mode: "direct",
+        homeHref: "/employee",
+        resume: activeSession
+          ? { sessionId: activeSession.sessionId, startedAt: activeSession.startedAt }
+          : null,
       }}
+      contextBanner={
+        question.type === "conversation"
+          ? null
+          : {
+              label: "Session",
+              parts: [
+                resuming
+                  ? "Resuming Session"
+                  : unlimitedAttempts
+                    ? `Attempt ${attemptNumber}`
+                    : `Attempt ${attemptNumber} of ${maxAttempts}`,
+                unlimitedAttempts ? "Unlimited attempts" : `${remainingAttempts} left`,
+                `${Math.max(1, Math.round(question.timeLimitSeconds / 60))}-minute limit`,
+                question.type === "open_ended"
+                  ? "Prompt scored asynchronously by the judge"
+                  : "Answer-key scored synchronously",
+              ],
+            }
+      }
     />
   );
 }

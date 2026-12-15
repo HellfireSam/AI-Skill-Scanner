@@ -113,7 +113,8 @@
     "test:employee-home": "tsx scripts/test-employee-home.ts",
     "test:employee-assessments-list": "tsx scripts/test-employee-assessments-list.ts",
     "test:employee-assessment-report": "tsx scripts/test-employee-assessment-report.ts",
-    "test:assessment-preview": "tsx scripts/test-assessment-preview.ts"
+    "test:assessment-preview": "tsx scripts/test-assessment-preview.ts",
+    "test:session-runner": "tsx scripts/test-session-runner.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

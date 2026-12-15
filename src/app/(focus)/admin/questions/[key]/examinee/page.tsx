@@ -4,8 +4,7 @@ import { getLatestValidation, getQuestionByKey } from "@/lib/repository";
 import { checkReadiness, previewMaterialValid } from "@/lib/readiness";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { examineeMaterials, isMultiSelect, materialItemsOrFallback } from "@/lib/examinee-view";
-import { ConversationRunner } from "@/components/examinee/ConversationRunner";
-import { ExamineeRunner } from "@/components/examinee/ExamineeRunner";
+import { SessionRunner, toSessionRunnerQuestion } from "@/components/session-runner";
 import { ArrowLeftIcon } from "@/components/icons";
 import { PageHeader, SectionHeading, StatusStamp, TypeMark } from "@/components/ui";
 
@@ -38,26 +37,6 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
   const previewable = preview.ok;
   const backHref = "/admin/questions";
   const exitHref = `/admin/questions/${question.key}/config`;
-
-  if (previewable && question.type === "conversation") {
-    return (
-      <ConversationRunner
-        question={{
-            key: question.key,
-            title: question.title,
-            statement: question.statement,
-            desiredAnswer: question.desiredAnswer,
-          timeLimitSeconds: question.timeLimitSeconds,
-        }}
-        materialItems={materialItems}
-        preview
-        previewWarning={previewWarning}
-        backHref={backHref}
-        backLabel="Question log"
-        exitHref={exitHref}
-      />
-    );
-  }
 
   if (!previewable) {
     return (
@@ -124,37 +103,22 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
     );
   }
 
-  // A ready single-turn Preview is the same focus-mode workspace an employee gets
-  // (T-R1-271): the runner owns the header and the three columns, and the Preview
-  // disclosure rides above the workspace rather than in a page wrapper.
+  // A previewable Question previews through the same Session runner an employee
+  // takes and the Assessment preview walks (#353): the runner owns the focus-mode
+  // workspace, and the Preview disclosure rides above the workspace rather than in
+  // a page wrapper.
   return (
-    <ExamineeRunner
-      question={{
-        key: question.key,
-        title: question.title,
-        type: question.type,
-        statement: question.statement,
-        desiredAnswer: question.desiredAnswer,
-        timeLimitSeconds: question.timeLimitSeconds,
-        options: question.options.map((option) => ({
-          id: option.id,
-          label: option.label,
-          text: option.text,
-        })),
-      }}
+    <SessionRunner
+      question={toSessionRunnerQuestion(question)}
       materialItems={materialItems}
       multiSelect={multiSelect}
-      preview
-      backHref={backHref}
-      backLabel="Question log"
-      contextBanner={{
-        label: "Preview",
-        parts: [
-          "Examinee view · Preview Run — no Attempt recorded",
-          ...(previewWarning === null
-            ? []
-            : [`Not Ready — ${previewWarning} The preview still runs; employees are gated.`]),
-        ],
+      delivery={{
+        mode: "preview",
+        scope: "question",
+        warning: previewWarning,
+        backHref,
+        backLabel: "Question log",
+        exitHref,
       }}
     />
   );
