@@ -246,12 +246,12 @@ and a hairline divider, and the favicon crops the PwC colour mark from the same 
   groups sub-content, never as an orphaned label.
 - 8px base spacing. 40px page gutters at desktop (28px tablet, 20px phone); 56–64px between sections;
   generous whitespace inside tables and panels.
-- Content container 1280px; prose measures cap around 68–78ch. The two dashboards (Employee home and
-  Admin Organisation overview) carry the page-scoped T-20261214-005 **variant A max-width cap**: at
-  ≤1440×900 the agreed 1440 composition is unchanged; above 1440 the content frames at 1450px and
-  centres while type, cards and spacing keep their 1440 design sizes (no proportional up/down
-  scaling). The shared recurring header (52px employee, 56px admin) stays full-width/fixed and is
-  never part of the cap.
+- Content container 1280px; prose measures cap around 68–78ch. The **Employee home** stays
+  full-bleed at every viewport with its 1440 design type/card sizes (no 1450px frame and no
+  proportional scaling). The **Admin Organisation overview** carries the page-scoped T-20261214-005
+  **variant A max-width cap**: above 1440 its content frames at 1450px and centres while type,
+  cards and spacing keep their 1440 design sizes. The shared recurring header (52px employee, 56px
+  admin) stays full-width/fixed and is never part of a content cap.
 - Focus is a 2px black outline with 2px offset. The composer focus is a double black hairline. Selection
   uses the warm orange tint.
 - **Motion is one grammar, not decoration**: `--ease: cubic-bezier(0.2, 0.7, 0.2, 1)` with 150ms for
@@ -806,8 +806,8 @@ mentions "demo".
   scoring rows name the submission date and Attempt), the muted display-only due date, and Start /
   Resume or View report. There are no Question/Attempt counts, no Retake and no per-Question report
   links. The empty state says **No Assessments outstanding**. The home fits one screen at 1440×900,
-  1280×800 and 1366×768; above 1440 its content caps at 1450px and centres (variant A) with the shared
-  header fixed. "All Assessments →" targets `/employee/assessments?tab=outstanding|completed`.
+  1280×800 and 1366×768 and stays full-width at wider viewports with the 1440 design sizes (shared
+  header fixed). "All Assessments →" targets `/employee/assessments?tab=outstanding|completed`.
 - **Assessments list** (`/employee/assessments`): the shared 52px header, a white hero ("Assessments"
   + **Back to home** over the faceted art), three tabs **Outstanding / Scoring in Progress / Completed**
   (`?tab=outstanding|scoring|completed`, each with an honest empty state), and the flat table variant A

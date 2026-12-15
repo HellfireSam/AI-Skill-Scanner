@@ -1296,22 +1296,10 @@
   }
 }
 
-/* ==========================================================================
-   T-20261214-005 · variant A "max-width cap" (page-scoped).
-   At wide screens the dashboard content frames at the 1450px design width and
-   centres; every type/card/spacing size stays at the 1440 design size (no
-   proportional up/down scaling). The shared 52px EmployeeTopbar stays
-   full-width/fixed across employee surfaces and the hero art stays full-bleed.
-   At <=1440 this rule is inert.
-   ========================================================================== */
-@media (min-width: 1441px) {
-  .main {
-    width: 100%;
-    max-width: 1450px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
+/* Wide screens: the employee dashboard stays full-bleed at every width (no
+   1450px frame and no proportional up/down scaling); the type and card design
+   sizes remain the 1440 design sizes, and the shared 52px EmployeeTopbar stays
+   fixed/full-width as on every employee surface. */
 
 /* Narrow layout stacks in reading order and scrolls like the rest of the
    product. The desktop contract is the single screen above this breakpoint. */

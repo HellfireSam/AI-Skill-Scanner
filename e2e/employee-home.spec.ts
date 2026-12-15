@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 /**
  * Browser coverage for the Employee home (#345; settled T-20261214-006 refined
- * UI, T-20261214-005 variant A wide-screen sizing).
+ * UI, full-width at all viewports).
  *
  * Against the seeded pilot stack:
  *
@@ -27,9 +27,9 @@ import type { Page } from "@playwright/test";
  *    and View report, with the status strip naming the completed Assessment and
  *    the All Assessments link pointing at the Completed tab;
  * 5. the home fits the single screen at 1440×900 (no page scroll, no clipped
- *    row/action) and at 1920×1080 the content caps at the 1450px design frame
- *    and centres while type/card sizes stay at the 1440 design size (T-005
- *    variant A, no proportional scaling) and the shared 52px header stays fixed;
+ *    row/action) and stays full-bleed at 1920×1080 with the 1440 design type
+ *    sizes (no 1450px frame and no proportional scaling); the shared 52px header
+ *    stays fixed;
  * 6. a fresh **Business** employee (created after every published snapshot) has
  *    nothing delivered and sees the empty state, whose All Assessments and
  *    View Assessments actions open the Outstanding tab.
@@ -163,7 +163,7 @@ async function createDedicatedAssessment(
   return assessmentId;
 }
 
-/** The home's computed sizing/fit facts (T-20261214-005 variant A + the 52px chrome). */
+/** The home's computed sizing/fit facts (full-width content + the fixed 52px chrome). */
 async function homeMetrics(page: Page) {
   return page.evaluate(() => {
     const root = document.getElementById("employee-home-root");
@@ -351,7 +351,7 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await expect(employee.locator('a[href*="/result"]')).toHaveCount(0);
     });
 
-    await test.step("the home fits 1440×900 and caps at 1450px on 1920×1080 without scaling type/cards", async () => {
+    await test.step("the home fits 1440×900 and stays full-bleed at 1920×1080 without scaling type", async () => {
       await employee.setViewportSize({ width: 1440, height: 900 });
       const narrow = await homeMetrics(employee);
       expect(narrow.headerHeight).toBe(52);
@@ -365,15 +365,14 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await employee.setViewportSize({ width: 1920, height: 1080 });
       await expect
         .poll(async () => (await homeMetrics(employee)).mainWidth)
-        .toBeCloseTo(1450, 0);
+        .toBeCloseTo(1920, 0);
       const wide = await homeMetrics(employee);
-      // Variant A max-width cap: frame centred at 1450px; no proportional scaling.
-      expect(wide.mainWidth).toBeCloseTo(1450, 0);
-      expect(wide.mainLeft).toBeCloseTo((1920 - 1450) / 2, 0);
+      // Full-width: the content fills the viewport, the type stays at the 1440
+      // design size, and the cards grow with the full-bleed grid.
+      expect(wide.mainWidth).toBeCloseTo(1920, 0);
+      expect(wide.mainLeft).toBeCloseTo(0, 0);
       expect(wide.titleFont).toBeCloseTo(narrow.titleFont, 2);
-      // The 1450px frame is 10px wider than the 1440 base, so the proportional
-      // columns grow by ~1% — type and cards are not scaled by a display factor.
-      expect(Math.abs(wide.cardWidth - narrow.cardWidth) / narrow.cardWidth).toBeLessThan(0.02);
+      expect(wide.cardWidth).toBeGreaterThan(narrow.cardWidth);
       expect(wide.headerHeight).toBe(52);
       expect(wide.pageScrolls).toBe(false);
       expect(wide.rootClips).toBe(false);
