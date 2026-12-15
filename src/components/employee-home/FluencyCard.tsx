@@ -66,7 +66,7 @@ export function FluencyCard({
   }));
 
   return (
-    <section className={styles.card} aria-labelledby="employee-fluency-title">
+    <section className={`${styles.card} ${styles.compact}`} aria-labelledby="employee-fluency-title">
       <div className={styles.cardHead}>
         <h2 className={styles.cardTitle} id="employee-fluency-title">
           Your AI fluency

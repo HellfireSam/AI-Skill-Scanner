@@ -10,7 +10,7 @@ import styles from "./Dashboard.module.css";
  */
 export function LearningProgressCard() {
   return (
-    <section className={styles.card} aria-labelledby="employee-learning-title">
+    <section className={`${styles.card} ${styles.compact}`} aria-labelledby="employee-learning-title">
       <div className={styles.cardHead}>
         <h2 className={styles.cardTitle} id="employee-learning-title">
           Learning progress
