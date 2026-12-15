@@ -28,6 +28,12 @@ import {
 } from "@/lib/question-config";
 import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
+import {
+  addEditableTurn,
+  moveEditableTurn,
+  removeEditableTurn,
+  updateEditableTurn,
+} from "@/lib/question-draft";
 
 interface Props {
   draft: ConfigurationDraft;
@@ -57,7 +63,9 @@ export function ReferenceSection({ draft, section }: Props) {
                 id="reference-prompt-input"
                 className="textarea min-h-[240px] text-[12.5px]"
                 value={draft.referencePrompt}
-                onChange={(event) => draft.setReferencePrompt(event.target.value)}
+                onChange={(event) =>
+                  draft.updateDraft((current) => ({ ...current, referencePrompt: event.target.value }))
+                }
               />
             </div>
           </div>
@@ -74,8 +82,13 @@ export function ReferenceSection({ draft, section }: Props) {
 /** The ordered Turn inputs, reordered by the shared grip-only FLIP engine. */
 function ReferenceConversationSection({ draft }: { draft: ConfigurationDraft }) {
   const turns = draft.referenceTurns;
+  const updateTurn = (index: number, patch: { input: string }) =>
+    draft.updateDraft((current) => updateEditableTurn(current, index, patch));
+  const addTurn = () => draft.updateDraft((current) => addEditableTurn(current));
+  const moveTurn = (from: number, to: number) => draft.updateDraft((current) => moveEditableTurn(current, from, to));
+  const removeTurn = (index: number) => draft.updateDraft((current) => removeEditableTurn(current, index));
   const { containerRef, liveMessage } = useReorder({
-    onMove: draft.moveTurn,
+    onMove: moveTurn,
     itemLabel: (index) => `Turn ${index + 1}`,
   });
 
@@ -88,7 +101,7 @@ function ReferenceConversationSection({ draft }: { draft: ConfigurationDraft }) 
           className="btn btn-secondary btn-sm"
           aria-label="Add turn"
           title="Add turn"
-          onClick={draft.addTurn}
+          onClick={addTurn}
         >
           <PlusIcon className="icon-sm" />
         </button>
@@ -115,7 +128,7 @@ function ReferenceConversationSection({ draft }: { draft: ConfigurationDraft }) 
                       id={`turn-input-${index}`}
                       className="textarea min-h-[90px] text-[12.5px]"
                       value={turn.input}
-                      onChange={(event) => draft.updateTurn(index, { input: event.target.value })}
+                      onChange={(event) => updateTurn(index, { input: event.target.value })}
                     />
                   </div>
                 </div>
@@ -124,7 +137,7 @@ function ReferenceConversationSection({ draft }: { draft: ConfigurationDraft }) 
                   className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center text-faint hover:text-signal"
                   aria-label={`Remove Turn ${index + 1}`}
                   title={`Remove Turn ${index + 1}`}
-                  onClick={() => draft.removeTurn(index)}
+                  onClick={() => removeTurn(index)}
                 >
                   <CloseIcon className="icon icon-sm" aria-hidden="true" />
                 </button>

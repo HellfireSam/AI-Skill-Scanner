@@ -115,7 +115,8 @@
     "test:employee-assessment-report": "tsx scripts/test-employee-assessment-report.ts",
     "test:assessment-preview": "tsx scripts/test-assessment-preview.ts",
     "test:session-runner": "tsx scripts/test-session-runner.ts",
-    "test:turn-finish": "tsx scripts/test-turn-finish.ts"
+    "test:turn-finish": "tsx scripts/test-turn-finish.ts",
+    "test:authoring-draft": "tsx scripts/test-authoring-draft.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

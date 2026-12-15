@@ -20,9 +20,9 @@ Every non-e2e suite is a scenario under one harness (`tests/harness`: assertions
 
 | Command | Lane | What it runs |
 |---|---|---|
-| `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (30 suites; about 8 s with four workers on the development host) |
+| `npm test` | fast | every pure suite under `node:test` — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (31 suites; about 8 s with four workers on the development host) |
 | `npm run test:integration` | integration | every database/service suite against cloned template databases (33 suites; about 2 min with four workers; the build-dependent `boot` suite needs `npm run build` first, which CI's quality job provides) |
-| `npm run test:all` | both | every non-e2e suite (63 suites; several minutes serially) |
+| `npm run test:all` | both | every non-e2e suite (64 suites; several minutes serially) |
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
 
@@ -40,7 +40,7 @@ The seeded Postgres suites that exercise the demo dataset prepare their database
 - The test role needs the `CREATEDB` privilege: `ALTER ROLE <role> CREATEDB;` (the CI Postgres user is a superuser). Without it the helper warns and falls back to a per-suite seed.
 - `TEST_DB_TEMPLATE=0` forces the old per-suite path; `TEST_DB_OBJECT_STORAGE=0` leaves a suite's own object-store setup in place. `npm run db:test-template -- --profile=full [--force]` builds or rebuilds a template by hand; it takes the same advisory lock as a suite, so a manual rebuild waits for a running clone instead of dropping the template underneath it.
 - Suites that deliberately test the seed itself (the persistence suite keeps one real reseed for idempotency) and the storage suite, which owns its object-store setup, keep explicit seeding where they need it. The remaining seeded Postgres suites clone the template.
-- Measured after adoption: the registry holds **63 suites (30 fast + 33 integration)**; the fast lane runs **30/30 in about 8 s** and the integration lane runs **33/33 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
+- Measured after adoption: the registry holds **64 suites (31 fast + 33 integration)**; the fast lane runs **31/31 in about 8 s** and the integration lane runs **33/33 in about 2 min across four workers** once the production build the `boot` suite needs exists (the boot smoke test is excluded from CI's sharded integration command), down from **508 s** before the template databases were adopted. The browser acceptance suite stays a separate ship-gate/nightly lane.
 
 ## G1 — unit baseline
 
@@ -491,6 +491,37 @@ Assessment Attempt journey, the admin Question preview and the admin Assessment 
 The existing take-surface browser journeys (`employee-attempt-journey`,
 `employee-assessment-report`, `admin-assessment-preview`, `session-assessment-delivery` and the
 walkthrough spec) cover the rendered surfaces on all four mount points.
+
+## Authoring-draft suite (#355)
+
+```bash
+npm run test:authoring-draft          # pure: Question/Assessment drafts, imported config and the client-safety import graph
+```
+
+A fast, framework-free suite covering the two pure authoring draft modules:
+
+- **Question draft** (`src/lib/question-draft.ts`): load a saved Question into the
+  draft, edit fields/options/reference turns/limits through the pure helpers,
+  validate with the shared task-scope, goal/limit and configuration-normaliser
+  contracts (an unapproved Model returns the server normaliser's own message),
+  and build the one workbench save payload — shell, normalised configuration,
+  Materials and the answer-key `materials` slot. Imported-configuration
+  application and the New question defaults/type change/create payload round out
+  the two entry points, with `importedConfigurationValues` as the shared mapping.
+- **Assessment draft** (`src/lib/assessment-draft.ts`): record ↔ draft mapping,
+  time-limit and due-date validation, PATCH payload, the shared publish blocker
+  and examinee count, and the unsaved-draft preview gate delegating to
+  `assessment-preview-gate.ts` (published passthrough, no-Questions, missing
+  Question, first material blocker and open gate).
+- **Client safety**: a static import-graph check asserts
+  `question-configuration-contract.ts`, `assessment-preview-gate.ts`,
+  `question-draft.ts`, `assessment-draft.ts` and `canonical.ts` pull no Node
+  built-in, env, DB, repository, operator-console, cost, React or server-facade
+  module. The production client build remains the end-to-end proof.
+
+`test:questions` and `test:assessment-preview` stay standing; the time-limit
+helpers it used to import from `AssessmentBuilder` now come from the pure
+Assessment draft module.
 
 ## Turn/finish seam suite (#354)
 

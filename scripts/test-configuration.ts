@@ -81,7 +81,7 @@ import {
   limitsFormState,
   referencePromptFromConfiguration,
 } from "../src/lib/question-config";
-import { importedConfigurationValues } from "../src/components/config/imported-configuration";
+import { importedConfigurationValues } from "../src/lib/question-draft";
 import { attachmentResponse } from "../src/lib/download-response";
 import {
   QUESTION_CONFIG_FILE_FORMAT,

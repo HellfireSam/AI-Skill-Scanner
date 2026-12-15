@@ -1,10 +1,11 @@
 /**
  * The admin **Assessment preview** model (#346; settled decision 22, spec §8).
  *
- * Pure and database-free: the server loader in `assessment-preview-server.ts`
- * reads the Assessment, its version/draft Questions and the Preview Sessions;
- * this module owns the one preview gate rule, the synthetic in-memory Attempt
- * input built from Preview Sessions, and the preview route hrefs.
+ * The server loader in `assessment-preview-server.ts` reads the Assessment, its
+ * version/draft Questions and the Preview Sessions. The one preview gate rule now
+ * lives in `assessment-preview-gate.ts` (client-safe, #355) and is re-exported
+ * here; this module keeps the DB-backed synthetic in-memory Attempt input built
+ * from Preview Sessions and the preview route hrefs.
  *
  * Preview Runs never create an Attempt, a stored report, a monitoring count, a
  * peer or a percentile. The synthetic Attempt below is only the shape
@@ -12,6 +13,14 @@
  */
 
 import { computeAttemptResult } from "./assessment-attempts";
+export {
+  PREVIEW_MISSING_QUESTION_REASON,
+  PREVIEW_NO_QUESTIONS_REASON,
+  evaluateAssessmentPreviewGate,
+  type AssessmentPreviewBlocker,
+  type AssessmentPreviewGate,
+  type AssessmentPreviewQuestionState,
+} from "./assessment-preview-gate";
 import {
   ASSESSMENT_RESULT_RULE,
   type AssessmentAttemptQuestionResult,
@@ -21,7 +30,6 @@ import {
   type AssessmentQuestionSummary,
   type AssessmentRecord,
   type AssessmentVersionSnapshot,
-  type QuestionType,
 } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -49,88 +57,6 @@ export function previewTimeLimitLabel(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds));
   if (safe % 60 === 0) return `${safe / 60} min`;
   return `${Math.floor(safe / 60)} min ${safe % 60} s`;
-}
-
-// ---------------------------------------------------------------------------
-// The one preview gate (material-valid, not Ready)
-// ---------------------------------------------------------------------------
-
-export interface AssessmentPreviewQuestionState {
-  questionId: number;
-  questionKey: string;
-  title: string;
-  type: QuestionType;
-  sortOrder: number;
-  /** `previewMaterialValid(question)` — Ready never gates an admin preview. */
-  materialValid: boolean;
-  materialReason: string;
-}
-
-export interface AssessmentPreviewBlocker {
-  questionId: number;
-  questionKey: string;
-  title: string;
-  reason: string;
-}
-
-export interface AssessmentPreviewGate {
-  ok: boolean;
-  /** The first blocker's reason, word for word; empty when the gate is open. */
-  reason: string;
-  source: "published" | "draft";
-  versionId: number | null;
-  versionNumber: number | null;
-  questions: AssessmentPreviewQuestionState[];
-  blockers: AssessmentPreviewBlocker[];
-}
-
-export const PREVIEW_NO_QUESTIONS_REASON =
-  "Add at least one Question before previewing this Assessment.";
-export const PREVIEW_MISSING_QUESTION_REASON = "This Question no longer exists.";
-
-/**
- * The Assessment preview opens when every included Question is material-valid
- * (the same `previewMaterialValid` rule the Question log, Session register and
- * Examinee preview page use). Ready gates employees only. A Draft previews
- * before publish; a published Assessment walks the latest published version.
- */
-export function evaluateAssessmentPreviewGate(args: {
-  source: "published" | "draft";
-  versionId: number | null;
-  versionNumber: number | null;
-  questions: readonly AssessmentPreviewQuestionState[];
-}): AssessmentPreviewGate {
-  const blockers: AssessmentPreviewBlocker[] = [];
-  for (const question of args.questions) {
-    if (!question.materialValid) {
-      blockers.push({
-        questionId: question.questionId,
-        questionKey: question.questionKey,
-        title: question.title,
-        reason: question.materialReason,
-      });
-    }
-  }
-  if (args.questions.length === 0) {
-    return {
-      ok: false,
-      reason: PREVIEW_NO_QUESTIONS_REASON,
-      source: args.source,
-      versionId: args.versionId,
-      versionNumber: args.versionNumber,
-      questions: [],
-      blockers: [],
-    };
-  }
-  return {
-    ok: blockers.length === 0,
-    reason: blockers[0]?.reason ?? "",
-    source: args.source,
-    versionId: args.versionId,
-    versionNumber: args.versionNumber,
-    questions: [...args.questions],
-    blockers,
-  };
 }
 
 /** The snapshot a never-published Draft previews (what publishing would freeze). */

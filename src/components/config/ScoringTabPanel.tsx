@@ -19,6 +19,16 @@ import { AnswerOptionsSection } from "@/components/config/scoring/AnswerOptionsS
 import { RubricSection } from "@/components/config/scoring/RubricSection";
 import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
+import {
+  addEditableField,
+  addEditableOption,
+  moveEditableField,
+  moveEditableOption,
+  removeEditableField,
+  removeEditableOption,
+  updateEditableField,
+  updateEditableOption,
+} from "@/lib/question-draft";
 
 interface Props {
   draft: ConfigurationDraft;
@@ -28,6 +38,19 @@ interface Props {
 
 export function ScoringSection({ draft, section }: Props) {
   const type = draft.question.type;
+  const updateField = (index: number, patch: Parameters<typeof updateEditableField>[2]) =>
+    draft.updateDraft((current) => updateEditableField(current, index, patch));
+  const removeField = (index: number) => draft.updateDraft((current) => removeEditableField(current, index));
+  const addField = (dimension: Parameters<typeof addEditableField>[1]) =>
+    draft.updateDraft((current) => addEditableField(current, dimension));
+  const moveField = (from: number, to: number) =>
+    draft.updateDraft((current) => moveEditableField(current, from, to));
+  const updateOption = (index: number, patch: Parameters<typeof updateEditableOption>[2]) =>
+    draft.updateDraft((current) => updateEditableOption(current, index, patch));
+  const removeOption = (index: number) => draft.updateDraft((current) => removeEditableOption(current, index));
+  const addOption = () => draft.updateDraft((current) => addEditableOption(current));
+  const moveOption = (from: number, to: number) =>
+    draft.updateDraft((current) => moveEditableOption(current, from, to));
   // A Conversation's Assessment criteria may reference the same Material-title
   // identifiers the system prompt offers (#216); other Question Types have no
   // Materials, so they get no chips and no reference warning.
@@ -44,10 +67,10 @@ export function ScoringSection({ draft, section }: Props) {
         <RubricSection
         type={type}
         fields={draft.fields}
-        updateField={draft.updateField}
-        removeField={draft.removeField}
-        addField={draft.addField}
-        moveField={draft.moveField}
+        updateField={updateField}
+        removeField={removeField}
+        addField={addField}
+        moveField={moveField}
         criteriaTemplate={criteriaTemplate}
         goalTokens={draft.resolvedGoalTokens}
         sessionTokenLimit={draft.limits.maxSessionTokens}
@@ -62,12 +85,12 @@ export function ScoringSection({ draft, section }: Props) {
       <AnswerOptionsSection
         options={draft.options}
         correctCount={draft.options.filter((option) => option.isCorrect).length}
-        updateOption={draft.updateOption}
-        removeOption={draft.removeOption}
-        addOption={draft.addOption}
-        moveOption={draft.moveOption}
+        updateOption={updateOption}
+        removeOption={removeOption}
+        addOption={addOption}
+        moveOption={moveOption}
         rationale={draft.rationale}
-        setRationale={draft.setRationale}
+        setRationale={(value) => draft.updateDraft((current) => ({ ...current, rationale: value }))}
       />
     );
   }

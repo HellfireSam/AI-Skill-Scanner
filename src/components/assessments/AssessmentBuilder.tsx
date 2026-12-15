@@ -14,28 +14,34 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  assessmentPublishBlocker,
   assessmentWeightTotal,
   ASSESSMENT_WEIGHT_DESCRIPTIONS,
   ASSESSMENT_WEIGHT_KEYS,
   ASSESSMENT_WEIGHT_LABELS,
   DEFAULT_ASSESSMENT_WEIGHTS,
-  validateAssessmentWeights,
-  validateAssessmentDueDate,
-  isValidAssessmentTimeLimit,
   ASSESSMENT_REPORT_LEVELS,
   hasWeightedQuestions,
 } from "@/lib/assessment-rules";
 import {
+  ASSESSMENT_TIME_LIMIT_MAX_MINUTES,
+  ASSESSMENT_TIME_LIMIT_MIN_MINUTES,
+  assessmentDraftExamineeCount,
+  assessmentDraftFromRecord,
+  assessmentDraftPreviewGate,
+  assessmentDraftPublishBlocker,
+  assessmentDraftSavePayload,
+  assessmentDraftSignature,
+  assessmentDraftWeightsValidation,
+  assessmentTimeLimitError,
+  type AssessmentDraft,
+} from "@/lib/assessment-draft";
+import {
   ATTEMPT_AGGREGATIONS,
   ATTEMPT_AGGREGATION_LABELS,
-  MAX_ASSESSMENT_TIME_LIMIT_SECONDS,
-  MIN_ASSESSMENT_TIME_LIMIT_SECONDS,
   QUESTION_TYPE_LABELS,
   attemptLimitText,
   type AssessmentRecord,
   type AssessmentReportArea,
-  type AssessmentReportGranularity,
   type AttemptPolicy,
   type DimensionWeights,
   type QuestionType,
@@ -122,80 +128,9 @@ const SECTION_LEDES: Record<SectionId, string> = {
     "What the Examinee sees in their report. The admin view always shows every level; preview the Examinee report before publishing.",
 };
 
-// ---------------------------------------------------------------------------
-// Time limit and due date authoring (spec §3, §9)
-// ---------------------------------------------------------------------------
-
-export const ASSESSMENT_TIME_LIMIT_MIN_MINUTES = MIN_ASSESSMENT_TIME_LIMIT_SECONDS / 60;
-export const ASSESSMENT_TIME_LIMIT_MAX_MINUTES = MAX_ASSESSMENT_TIME_LIMIT_SECONDS / 60;
-
-/** The form value (whole minutes) for a stored Assessment time limit in seconds. */
-export function assessmentTimeLimitMinutesFromSeconds(seconds: number): string {
-  return String(Math.round(seconds / 60));
-}
-
-/** The PATCH value (whole seconds) for the form's minutes, or NaN when unusable. */
-export function assessmentTimeLimitSeconds(minutes: string): number {
-  const trimmed = minutes.trim();
-  if (trimmed === "") return Number.NaN;
-  const value = Number(trimmed);
-  if (!Number.isFinite(value)) return Number.NaN;
-  return Math.round(value * 60);
-}
-
-/**
- * The required Assessment time limit: present and a whole number of minutes
- * inside 5–180. There is no "No limit" option. The save path, the publish gate
- * and the field's own message share this check.
- */
-export function assessmentTimeLimitError(minutes: string): string | null {
-  const trimmed = minutes.trim();
-  const min = ASSESSMENT_TIME_LIMIT_MIN_MINUTES;
-  const max = ASSESSMENT_TIME_LIMIT_MAX_MINUTES;
-  if (trimmed === "") return `Add a time limit between ${min} and ${max} minutes.`;
-  const value = Number(trimmed);
-  if (!Number.isFinite(value) || !Number.isInteger(value)) {
-    return `The time limit must be a whole number of minutes between ${min} and ${max}.`;
-  }
-  if (value < min || value > max || !isValidAssessmentTimeLimit(Math.round(value * 60))) {
-    return `The time limit must be between ${min} and ${max} minutes.`;
-  }
-  return null;
-}
-
-interface Draft {
-  name: string;
-  description: string;
-  weights: DimensionWeights;
-  attemptPolicy: AttemptPolicy;
-  /** The required time limit in whole minutes (5–180); default 30. */
-  timeLimitMinutes: string;
-  /** The optional display-only due date (`YYYY-MM-DD`, empty when unset). */
-  dueDate: string;
-  reportGranularity: AssessmentReportGranularity;
-  questionIds: number[];
-  functionIds: number[];
-  examineeIds: number[];
-}
-
-function draftFromAssessment(assessment: AssessmentRecord): Draft {
-  return {
-    name: assessment.name,
-    description: assessment.description,
-    weights: { ...assessment.weights },
-    attemptPolicy: { ...assessment.attemptPolicy },
-    timeLimitMinutes: assessmentTimeLimitMinutesFromSeconds(assessment.timeLimitSeconds),
-    dueDate: assessment.dueDate ?? "",
-    reportGranularity: { ...assessment.reportGranularity },
-    questionIds: assessment.questions.map((question) => question.questionId),
-    functionIds: [...assessment.functionIds],
-    examineeIds: [...assessment.examineeIds],
-  };
-}
-
 type Message = { kind: "ok" | "error" | "info"; text: string } | null;
 
-function sectionsFor(draft: Draft, questionOptions: AssessmentQuestionOption[]): Section[] {
+function sectionsFor(draft: AssessmentDraft, questionOptions: AssessmentQuestionOption[]): Section[] {
   const selected = draft.questionIds
     .map((id) => questionOptions.find((question) => question.id === id))
     .filter((question): question is AssessmentQuestionOption => question !== undefined);
@@ -220,8 +155,8 @@ export function AssessmentBuilder({
   previewGate,
 }: Props) {
   const [assessment, setAssessment] = useState(initialAssessment);
-  const [draft, setDraft] = useState<Draft>(() => draftFromAssessment(initialAssessment));
-  const [baseline, setBaseline] = useState(() => JSON.stringify(draftFromAssessment(initialAssessment)));
+  const [draft, setDraft] = useState<AssessmentDraft>(() => assessmentDraftFromRecord(initialAssessment));
+  const [baseline, setBaseline] = useState(() => assessmentDraftSignature(assessmentDraftFromRecord(initialAssessment)));
   const [message, setMessage] = useState<Message>(null);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -229,7 +164,7 @@ export function AssessmentBuilder({
   const sections = sectionsFor(draft, questionOptions);
   const [section, setSection] = useState<SectionId>(() => initialSectionFrom(initialSection, sections));
   const activeSection = sections.some((entry) => entry.id === section) ? section : sections[0].id;
-  const dirty = JSON.stringify(draft) !== baseline;
+  const dirty = assessmentDraftSignature(draft) !== baseline;
 
   const questionsById = new Map(questionOptions.map((question) => [question.id, question]));
   const selectedQuestions = draft.questionIds
@@ -237,18 +172,8 @@ export function AssessmentBuilder({
     .filter((question): question is AssessmentQuestionOption => question !== undefined);
   const weightedQuestions = selectedQuestions.filter((question) => question.type !== "multiple_choice");
   const notReady = selectedQuestions.filter((question) => !question.ready);
-  const examineeCount = examineeCountFor(draft, functionOptions, employeeOptions);
-  const timeLimitSeconds = assessmentTimeLimitSeconds(draft.timeLimitMinutes);
-  const timeLimitError = assessmentTimeLimitError(draft.timeLimitMinutes);
-
-  const publishBlocker = assessmentPublishBlocker({
-    questions: selectedQuestions.map((question) => ({ title: question.title, ready: question.ready })),
-    weights: draft.weights,
-    hasWeightedQuestions: weightedQuestions.length > 0,
-    // A missing/unusable time limit is passed as 0 so the shared gate reports the
-    // 5–180 minute range; the field itself carries the focused validation copy.
-    timeLimitSeconds: Number.isNaN(timeLimitSeconds) ? 0 : timeLimitSeconds,
-  });
+  const examineeCount = assessmentDraftExamineeCount(draft, employeeOptions);
+  const publishBlocker = assessmentDraftPublishBlocker(draft, questionOptions);
 
   // A section can disappear (Scoring with only Multiple choice Questions): move to
   // the first visible one instead of rendering nothing.
@@ -294,21 +219,17 @@ export function AssessmentBuilder({
 
   function hydrate(saved: AssessmentRecord) {
     setAssessment(saved);
-    const next = draftFromAssessment(saved);
+    const next = assessmentDraftFromRecord(saved);
     setDraft(next);
-    setBaseline(JSON.stringify(next));
+    setBaseline(assessmentDraftSignature(next));
   }
 
   async function save(): Promise<boolean> {
     if (saving) return false;
     setMessage(null);
-    if (timeLimitError !== null) {
-      setMessage({ kind: "error", text: timeLimitError });
-      return false;
-    }
-    const dueDate = validateAssessmentDueDate(draft.dueDate);
-    if (!dueDate.ok) {
-      setMessage({ kind: "error", text: dueDate.error });
+    const plan = assessmentDraftSavePayload(draft);
+    if (!plan.ok) {
+      setMessage({ kind: "error", text: plan.error });
       return false;
     }
     setSaving(true);
@@ -316,18 +237,7 @@ export function AssessmentBuilder({
       const response = await fetch(`/api/admin/assessments/${assessment.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: draft.name,
-          description: draft.description,
-          weights: draft.weights,
-          attemptPolicy: draft.attemptPolicy,
-          reportGranularity: draft.reportGranularity,
-          timeLimitSeconds: assessmentTimeLimitSeconds(draft.timeLimitMinutes),
-          dueDate: dueDate.value,
-          questionIds: draft.questionIds,
-          functionIds: draft.functionIds,
-          examineeIds: draft.examineeIds,
-        }),
+        body: JSON.stringify(plan.payload),
       });
       const data = (await response.json()) as { ok: boolean; error?: string; assessment?: AssessmentRecord };
       if (!response.ok || !data.ok || !data.assessment) {
@@ -384,23 +294,9 @@ export function AssessmentBuilder({
   }
   // The Preview action follows the material-valid gate (#346): Ready gates
   // employees only. A published Assessment previews its latest published version
-  // (the server gate); a Draft previews its saved Questions, so the selected
-  // Questions' material validity drives the action without a reload.
-  const draftPreviewBlocker = (() => {
-    if (draft.questionIds.length === 0) {
-      return "Add at least one Question before previewing this Assessment.";
-    }
-    for (const questionId of draft.questionIds) {
-      const option = questionOptions.find((entry) => entry.id === questionId);
-      if (!option) return "This Question no longer exists.";
-      if (!option.materialValid) return option.materialReason;
-    }
-    return null;
-  })();
-  const activePreviewGate =
-    previewGate.source === "published"
-      ? { ok: previewGate.ok, reason: previewGate.reason }
-      : { ok: draftPreviewBlocker === null, reason: draftPreviewBlocker ?? "" };
+  // (the server gate); a Draft previews its saved Questions through the shared
+  // draft preview gate without a reload.
+  const activePreviewGate = assessmentDraftPreviewGate({ draft, questionOptions, previewGate });
 
   const position = sections.findIndex((entry) => entry.id === activeSection) + 1;
 
@@ -414,7 +310,7 @@ export function AssessmentBuilder({
     goTo(sections[nextIndex].id);
   };
 
-  const setField = <K extends keyof Draft>(key: K, value: Draft[K]) =>
+  const setField = <K extends keyof AssessmentDraft>(key: K, value: AssessmentDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
   const sectionContent: Record<SectionId, ReactNode> = {
@@ -586,20 +482,6 @@ export function AssessmentBuilder({
   );
 }
 
-function examineeCountFor(
-  draft: Draft,
-  functionOptions: AssessmentFunctionOption[],
-  employeeOptions: AssessmentEmployeeOption[],
-): number {
-  const included = new Set<number>(draft.examineeIds);
-  for (const functionId of draft.functionIds) {
-    for (const employee of employeeOptions) if (employee.functionId === functionId) included.add(employee.id);
-  }
-  // A named Examinee can be counted twice only if the directory changed; the Set
-  // makes the number the resolved delivery list length.
-  return included.size;
-}
-
 // ---------------------------------------------------------------------------
 // Sections
 // ---------------------------------------------------------------------------
@@ -608,8 +490,8 @@ function DetailsSection({
   draft,
   setField,
 }: {
-  draft: Draft;
-  setField: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+  draft: AssessmentDraft;
+  setField: <K extends keyof AssessmentDraft>(key: K, value: AssessmentDraft[K]) => void;
 }) {
   return (
     <section className="plate scroll-mt-20" id="details" aria-label="Assessment details">
@@ -669,8 +551,8 @@ function QuestionsSection({
   questionOptions,
   selectedQuestions,
 }: {
-  draft: Draft;
-  setDraft: React.Dispatch<React.SetStateAction<Draft>>;
+  draft: AssessmentDraft;
+  setDraft: React.Dispatch<React.SetStateAction<AssessmentDraft>>;
   questionOptions: AssessmentQuestionOption[];
   selectedQuestions: AssessmentQuestionOption[];
 }) {
@@ -708,7 +590,7 @@ function QuestionsSection({
           <EmptyState title="No Questions yet" body="Add Ready Questions from the Question log to build this Assessment." />
         ) : (
           <ol ref={containerRef} className="space-y-2" aria-label="Ordered Questions" data-reorder-list>
-            {selectedQuestions.map((question, index) => (
+            {selectedQuestions.map((question) => (
               <li
                 key={question.id}
                 className="flex items-start gap-3 border border-rule bg-white px-3 py-2.5"
@@ -802,11 +684,11 @@ function ScoringSection({
   setDraft,
   weightedCount,
 }: {
-  draft: Draft;
-  setDraft: React.Dispatch<React.SetStateAction<Draft>>;
+  draft: AssessmentDraft;
+  setDraft: React.Dispatch<React.SetStateAction<AssessmentDraft>>;
   weightedCount: number;
 }) {
-  const validation = validateAssessmentWeights(draft.weights);
+  const validation = assessmentDraftWeightsValidation(draft.weights);
   const total = assessmentWeightTotal(draft.weights);
   const setWeight = (key: keyof DimensionWeights, raw: string) => {
     const value = raw === "" ? 0 : Number(raw);
@@ -890,8 +772,8 @@ function ExamineesSection({
   employeeOptions,
   examineeCount,
 }: {
-  draft: Draft;
-  setDraft: React.Dispatch<React.SetStateAction<Draft>>;
+  draft: AssessmentDraft;
+  setDraft: React.Dispatch<React.SetStateAction<AssessmentDraft>>;
   functionOptions: AssessmentFunctionOption[];
   employeeOptions: AssessmentEmployeeOption[];
   examineeCount: number;
@@ -1046,8 +928,8 @@ function AttemptPolicySection({
   draft,
   setDraft,
 }: {
-  draft: Draft;
-  setDraft: React.Dispatch<React.SetStateAction<Draft>>;
+  draft: AssessmentDraft;
+  setDraft: React.Dispatch<React.SetStateAction<AssessmentDraft>>;
 }) {
   const policy = draft.attemptPolicy;
   const unlimited = policy.unlimitedAttempts === true;
@@ -1172,8 +1054,8 @@ function GranularitySection({
   draft,
   setDraft,
 }: {
-  draft: Draft;
-  setDraft: React.Dispatch<React.SetStateAction<Draft>>;
+  draft: AssessmentDraft;
+  setDraft: React.Dispatch<React.SetStateAction<AssessmentDraft>>;
 }) {
   const areas = Object.keys(ASSESSMENT_REPORT_LEVELS) as AssessmentReportArea[];
   return (
@@ -1227,7 +1109,7 @@ function PublishSection({
   onSave,
   saving,
 }: {
-  draft: Draft;
+  draft: AssessmentDraft;
   assessment: AssessmentRecord;
   selectedQuestions: AssessmentQuestionOption[];
   notReady: AssessmentQuestionOption[];

@@ -1,0 +1,748 @@
+/**
+ * Pure authoring-draft round trips (#355).
+ *
+ * Fast unit coverage, no React, environment or database:
+ * - Question draft: load → edit → validate → save payload, New question create
+ *   payload/type change, and imported-configuration application. Validation
+ *   delegates to the shared configuration contract (an unapproved Model returns
+ *   the server normaliser's message).
+ * - Assessment draft: record ↔ draft mapping, time-limit/due-date validation,
+ *   PATCH payload, publish blocker, examinee count and the unsaved-draft preview
+ *   gate delegating to the shared preview-gate rule.
+ * - Client safety: a static import-graph check proves the two client-safe modules
+ *   and both draft modules pull no Node built-in, env, DB, repository,
+ *   operator-console, cost, React or server-facade module.
+ *
+ * Run with: npm run test:authoring-draft
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+import { suite, assert, equal } from "../tests/harness/index";
+import {
+  applyImportedConfiguration,
+  addEditableField,
+  addEditableOption,
+  changeQuestionDraftType,
+  importedConfigurationValues,
+  moveEditableField,
+  questionDraftCreatePayload,
+  questionDraftFromNewQuestion,
+  questionDraftFromQuestion,
+  questionDraftSavePayload,
+  questionDraftSignature,
+  questionTitleFromKey,
+  resetQuestionDraftLimits,
+  setQuestionDraftGoal,
+  updateEditableField,
+  updateEditableOption,
+  updateEditableTurn,
+  addEditableTurn,
+  type NewQuestionDraftDefaults,
+  type QuestionDraft,
+  type QuestionDraftQuestionSource,
+} from "../src/lib/question-draft";
+import {
+  PREVIEW_MISSING_QUESTION_REASON,
+  PREVIEW_NO_QUESTIONS_REASON,
+} from "../src/lib/assessment-preview-gate";
+import {
+  ASSESSMENT_TIME_LIMIT_MAX_MINUTES,
+  ASSESSMENT_TIME_LIMIT_MIN_MINUTES,
+  assessmentDraftExamineeCount,
+  assessmentDraftFromRecord,
+  assessmentDraftPreviewGate,
+  assessmentDraftPublishBlocker,
+  assessmentDraftSavePayload,
+  assessmentDraftSignature,
+  assessmentDraftWeightsValidation,
+  assessmentTimeLimitError,
+  assessmentTimeLimitMinutesFromSeconds,
+  assessmentTimeLimitSeconds,
+  type AssessmentDraft,
+  type AssessmentDraftQuestionOption,
+} from "../src/lib/assessment-draft";
+import { defaultQuestionConfiguration } from "../src/lib/question-configuration-contract";
+import { TASK_RELEVANCE_SCOPE_REQUIRED } from "../src/lib/question-config";
+import type {
+  AssessmentRecord,
+  AssessmentQuestionSummary,
+  MaterialItem,
+  QuestionConfigurationDocument,
+  QuestionConfigurationSnapshot,
+  QuestionInstrumentShell,
+  RubricField,
+} from "../src/lib/types";
+
+suite("authoring-draft", async () => {
+  const approvedModels = ["deepseek-flash", "deepseek-reasoner"];
+  const fallbackModel = "deepseek-flash";
+
+  console.log("Question draft: load → edit → validate → save payload");
+  const renewalMaterial: MaterialItem = {
+    id: "renewal-notes",
+    kind: "text",
+    title: "Renewal notes",
+    text: "Northwind's renewal context for the brief.",
+    disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: false },
+  };
+  const extraMaterial: MaterialItem = {
+    id: "pricing-notes",
+    kind: "text",
+    title: "Pricing notes",
+    text: "The pricing context for the renewal.",
+    disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: true },
+  };
+  const baseConfig = defaultQuestionConfiguration({
+    type: "conversation",
+    defaultModel: fallbackModel,
+  });
+  if (!baseConfig) throw new Error("A Conversation configuration default is missing.");
+  const conversationConfig: QuestionConfigurationDocument = {
+    ...baseConfig,
+    harness: {
+      ...baseConfig.harness,
+      systemPrompt: "Use {{materials}} to write the renewal brief.",
+    },
+    fileCreation: { enabled: true, formats: ["md"] },
+    materials: [renewalMaterial],
+    referenceConversation: { turns: [{ input: "First reference turn" }] },
+  };
+  const conversationField: RubricField = {
+    key: "deliverable_quality",
+    label: "Deliverable quality",
+    description: "How complete is the brief?",
+    kind: "count_at_least",
+    target: 3,
+    weight: 1,
+    dimension: "output",
+    sourceRef: "This case's brief",
+    guidance: "Check the renewal risks.",
+    sortOrder: 0,
+  };
+  const questionSource: QuestionDraftQuestionSource = {
+    title: "Renewal brief",
+    type: "conversation",
+    functionId: null,
+    statement: "Write a renewal brief for Northwind using the Materials.",
+    materials: [renewalMaterial],
+    materialAssets: [],
+    materialAssetUrls: {},
+    taskScope: "Write a renewal brief for Northwind using the Materials.",
+    desiredAnswer: "",
+    nRuns: 1,
+    dimensionWeights: { output: 60, prompt: 30, token_efficiency: 10 },
+    capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+    maxAttempts: 3,
+    unlimitedAttempts: false,
+    attemptAggregation: "highest",
+    fields: [conversationField],
+    options: [],
+    rationale: "",
+    configuration: conversationConfig,
+  };
+
+  let questionDraft = questionDraftFromQuestion(questionSource, { approvedModels });
+  equal(questionDraft.type, "conversation", "load keeps the Question type");
+  equal(questionDraft.title, "Renewal brief", "load keeps the shell title");
+  equal(questionDraft.modelId, fallbackModel, "load keeps the configured Model");
+  equal(questionDraft.systemPrompt, "Use {{materials}} to write the renewal brief.", "load keeps the system prompt");
+  equal(questionDraft.fields.length, 1, "load maps the rubric fields");
+  equal(questionDraft.fields[0].key, "deliverable_quality", "load carries the field key");
+  equal(
+    questionDraft.taskRelevanceScope,
+    "Write a renewal brief for Northwind using the Materials.",
+    "a blank stored relevance statement falls back to the derived Task Scope",
+  );
+  equal(questionDraft.referenceTurns[0]?.input, "First reference turn", "load maps the reference turns");
+  equal(questionDraft.materialItems.length, 1, "load maps the Material Items");
+  equal(questionDraft.materialItems[0]?.title, "Renewal notes", "load keeps the Material title");
+  equal(
+    questionDraft.materialItems[0]?.disclosure.downloadable,
+    true,
+    "load normalises download on for the save path",
+  );
+  const initialQuestionSignature = questionDraftSignature(questionDraft);
+
+  // Edit: field, reference turn, goal and a display field through the pure helpers.
+  questionDraft = updateEditableField(questionDraft, 0, { label: "Brief quality", target: 4 });
+  questionDraft = addEditableField(questionDraft, "prompt");
+  questionDraft = addEditableTurn(questionDraft);
+  questionDraft = updateEditableTurn(questionDraft, 1, { input: "Second reference turn" });
+  questionDraft = moveEditableField(questionDraft, 1, 0);
+  questionDraft = setQuestionDraftGoal(questionDraft, "40000");
+  questionDraft = {
+    ...questionDraft,
+    title: "Renewal brief (edited)",
+    taskRelevanceScope: "Use only the renewal Materials.",
+    systemPrompt: "Use {{materials}} to write the renewal brief. Keep it short.",
+    materialItems: [...questionDraft.materialItems, extraMaterial],
+  };
+  assert(
+    questionDraftSignature(questionDraft) !== initialQuestionSignature,
+    "an edit changes the authored signature",
+  );
+
+  // Validate: the shared task-scope rule, goal rule and configuration normaliser
+  // are the one source of truth; an unapproved Model returns the normaliser's text.
+  const saveContext = {
+    approvedModels,
+    taskScope: questionSource.taskScope,
+    storedConfiguration: conversationConfig,
+    archived: false,
+  };
+  const scopeDraft: QuestionDraft = { ...questionDraft, taskRelevanceScope: "" };
+  const scopeResult = questionDraftSavePayload(scopeDraft, saveContext);
+  assert(!scopeResult.ok, "a blank Task-Relevance statement is refused");
+  if (!scopeResult.ok) {
+    equal(scopeResult.error, TASK_RELEVANCE_SCOPE_REQUIRED, "the refusal is the shared scope message");
+  }
+
+  const goalDraft: QuestionDraft = {
+    ...questionDraft,
+    limits: { ...questionDraft.limits, maxSessionTokens: 1_000 },
+    goalTouched: true,
+  };
+  const unreachableDraft: QuestionDraft = {
+    ...goalDraft,
+    limits: { ...goalDraft.limits, goalSessionTokens: 5_000 },
+  };
+  const goalResult = questionDraftSavePayload(unreachableDraft, saveContext);
+  assert(!goalResult.ok, "a goal above the Session token limit is refused");
+  if (!goalResult.ok) {
+    assert(
+      goalResult.error.includes("Target token usage") && goalResult.error.includes("Session token limit"),
+      "the refusal is the shared goal/limit message",
+    );
+  }
+
+  const badModelDraft: QuestionDraft = { ...questionDraft, modelId: "unapproved-model" };
+  const badModelResult = questionDraftSavePayload(badModelDraft, saveContext);
+  assert(!badModelResult.ok, "an unapproved Model is refused by the shared normaliser");
+  if (!badModelResult.ok) {
+    assert(
+      badModelResult.error.includes('Model "unapproved-model" is not on the approved list'),
+      "the refusal is the server normaliser's own message",
+    );
+  }
+
+  const saveResult = questionDraftSavePayload(questionDraft, saveContext);
+  assert(saveResult.ok, "the edited draft builds one save payload");
+  if (saveResult.ok) {
+    const { question, configuration, materials } = saveResult.payload;
+    equal(question.title, "Renewal brief (edited)", "the save payload carries the edited title");
+    equal(question.type, "conversation", "the save payload keeps the Question type");
+    equal(question.archived, false, "the save payload preserves the archived flag");
+    const fields = question.fields as Array<Record<string, unknown>>;
+    equal(fields[0]?.label, "New prompt element", "the moved prompt field leads the shell fields");
+    equal(fields[1]?.label, "Brief quality", "the edited field label is saved");
+    const savedFields = fields as Array<{ target: number; sourceRef: string | null; guidance: string | null }>;
+    assert(savedFields.every((field) => field.target > 0), "every saved field carries a normalised target");
+    assert(
+      fields.some((field) => field.sourceRef === "This case's brief"),
+      "Conversation provenance is preserved on the save payload",
+    );
+    assert(configuration !== null, "the Conversation save payload carries its configuration document");
+    if (configuration !== null) {
+      equal(
+        configuration.harness.systemPrompt,
+        "Use {{materials}} to write the renewal brief. Keep it short.",
+        "the normalised configuration keeps the edited system prompt",
+      );
+      assert(
+        configuration.harness.templateVariables.includes("materials"),
+        "the normalised configuration derives the template variables",
+      );
+      equal(
+        configuration.guardrails.taskRelevance.taskScope,
+        "Use only the renewal Materials.",
+        "an authored relevance statement different from the derived scope is saved",
+      );
+      equal(
+        configuration.referenceConversation?.turns.map((turn) => turn.input).join(" | "),
+        "First reference turn | Second reference turn",
+        "the reference conversation is saved in edited order",
+      );
+      equal(configuration.harness.limits.goalSessionTokens, 40_000, "the touched goal is saved");
+      equal(configuration.fileCreation?.enabled, true, "the file-creation capability is saved");
+      equal(configuration.fileCreation?.formats.join(","), "md", "the authored formats are saved");
+      equal(configuration.materials.length, 2, "the save payload carries every edited Material Item");
+      equal(configuration.materials[0]?.title, "Renewal notes", "the loaded Material is saved");
+      equal(configuration.materials[0]?.disclosure.downloadable, true, "the saved Material keeps download on");
+      equal(configuration.materials[1]?.title, "Pricing notes", "the added Material is saved");
+    }
+    equal(materials, undefined, "a weighted Question keeps Materials inside the document");
+  }
+
+  const equalScopeDraft: QuestionDraft = { ...questionDraft, taskRelevanceScope: questionSource.taskScope };
+  const equalScopeResult = questionDraftSavePayload(equalScopeDraft, saveContext);
+  assert(equalScopeResult.ok, "a relevance statement equal to the derived scope still saves");
+  if (equalScopeResult.ok && equalScopeResult.payload.configuration !== null) {
+    equal(
+      equalScopeResult.payload.configuration.guardrails.taskRelevance.taskScope,
+      null,
+      "a relevance statement equal to the derived scope saves as null",
+    );
+  }
+
+  const resetDraft = resetQuestionDraftLimits(questionDraft);
+  equal(resetDraft.limits.maxSessionTokens, questionDraft.limits.maxSessionTokens, "reset preserves the Session token limit");
+  equal(resetDraft.limits.goalSessionTokens, 40_000, "reset preserves the authored goal");
+  equal(resetDraft.goalTouched, true, "reset preserves the goal-touched flag");
+
+  console.log("Question draft: imported configuration and New question");
+  const importedConfig: QuestionConfigurationDocument = {
+    ...baseConfig,
+    harness: {
+      ...baseConfig.harness,
+      systemPrompt: "Imported system prompt.",
+      model: { id: "deepseek-reasoner", temperature: 0.4 },
+      limits: { ...baseConfig.harness.limits, maxSessionTokens: 50_000, goalSessionTokens: 30_000 },
+    },
+    fileCreation: { enabled: true, formats: ["csv", "xlsx"] },
+    materials: [extraMaterial],
+  };
+  const importedShell: QuestionInstrumentShell = {
+    type: "open_ended",
+    statement: "Imported statement for the new Question.",
+    timeLimitSeconds: 600,
+    nRuns: 2,
+    dimensionWeights: { output: 50, prompt: 35, token_efficiency: 15 },
+    capabilities: { filesIn: true, imagesIn: false, filesOut: false, skills: [], branching: true },
+    maxAttempts: 4,
+    unlimitedAttempts: true,
+    attemptAggregation: "latest",
+    fields: [
+      {
+        key: "imported_field",
+        label: "Imported field",
+        description: "Imported description",
+        kind: "count_at_least",
+        target: 2,
+        weight: 1,
+        dimension: "output",
+        sourceRef: null,
+        guidance: null,
+        sortOrder: 0,
+      },
+    ],
+    options: [],
+  };
+  const importedSnapshot: QuestionConfigurationSnapshot = {
+    shell: importedShell,
+    configuration: importedConfig,
+  };
+  const importedValues = importedConfigurationValues(importedSnapshot, {
+    taskScopeFallback: importedShell.statement,
+  });
+  equal(importedValues.statement, importedShell.statement, "the imported shell statement maps");
+  equal(importedValues.agent?.systemPrompt, "Imported system prompt.", "the imported agent prompt maps");
+  equal(importedValues.agent?.goalTouched, true, "an imported recorded goal counts as touched");
+
+  const importedWorkbenchDraft = applyImportedConfiguration(questionDraft, importedSnapshot, {
+    taskScopeFallback: importedShell.statement,
+  });
+  equal(importedWorkbenchDraft.type, "conversation", "workbench import keeps the fixed Question type");
+  equal(importedWorkbenchDraft.title, "Renewal brief (edited)", "workbench import keeps display metadata");
+  equal(importedWorkbenchDraft.statement, importedShell.statement, "workbench import seeds the statement");
+  equal(
+    importedWorkbenchDraft.nRuns,
+    "2",
+    "workbench import seeds nRuns",
+  );
+  equal(importedWorkbenchDraft.modelId, "deepseek-reasoner", "workbench import seeds the Model");
+  equal(importedWorkbenchDraft.weights.output, 50, "workbench import seeds the weights");
+  equal(importedWorkbenchDraft.capabilities.filesIn, true, "workbench import seeds the capabilities");
+  equal(importedWorkbenchDraft.fields[0]?.key, "imported_field", "workbench import seeds the fields");
+  equal(importedWorkbenchDraft.materialItems.length, 1, "workbench import seeds Materials from the snapshot");
+  equal(importedWorkbenchDraft.materialItems[0]?.title, "Pricing notes", "workbench import seeds the imported Material");
+  equal(importedWorkbenchDraft.goalTouched, true, "workbench import seeds the goal-touched flag");
+  equal(importedWorkbenchDraft.limits.goalSessionTokens, 30_000, "workbench import seeds the goal");
+
+  const defaults: NewQuestionDraftDefaults = {
+    defaultOpenWeights: { output: 50, prompt: 35, token_efficiency: 15 },
+    defaultMcWeights: { output: 100, prompt: 0, token_efficiency: 0 },
+    defaultConversationWeights: { output: 45, prompt: 45, token_efficiency: 10 },
+    defaultPromptFields: [
+      {
+        label: "Context",
+        description: "The prompt supplies the background.",
+        kind: "boolean",
+        target: 1,
+        weight: 1,
+        dimension: "prompt",
+      },
+      {
+        label: "Risks identified",
+        description: "Count the risks.",
+        kind: "count_at_least",
+        target: 3,
+        weight: 1,
+        dimension: "output",
+      },
+    ],
+  };
+  let newDraft = questionDraftFromNewQuestion(defaults);
+  equal(newDraft.type, "open_ended", "a new Question starts as Single prompt");
+  equal(newDraft.fields.length, 2, "a new Single prompt starts from the default prompt fields");
+  equal(newDraft.options.length, 4, "a new Question starts with four answer options");
+  newDraft = {
+    ...newDraft,
+    title: "New renewal question",
+    statement: "A new statement long enough for Create.",
+    desiredAnswer: "Expected output",
+  };
+  newDraft = addEditableField(newDraft, "output");
+  const newCreate = questionDraftCreatePayload(newDraft);
+  equal(newCreate.title, "New renewal question", "the Create payload carries the title");
+  equal(newCreate.functionId, null, "the Create payload is Function-free");
+  equal(newCreate.type, "open_ended", "the Create payload carries the type");
+  equal((newCreate.fields as unknown[]).length, 3, "the Create payload carries the added field");
+  assert(newCreate.options === undefined, "a Single prompt Create payload sends no options");
+  equal(newCreate.nRuns, 1, "the Create payload carries runs");
+
+  newDraft = changeQuestionDraftType(newDraft, "multiple_choice", defaults);
+  equal(newDraft.type, "multiple_choice", "the type change updates the type");
+  equal(newDraft.fields.length, 0, "Multiple Choice Selection resets the rubric fields");
+  equal(newDraft.weights.output, 100, "Multiple Choice Selection gets its default weights");
+  newDraft = updateEditableOption(newDraft, 0, { text: "Option A text" });
+  newDraft = addEditableOption(newDraft);
+  newDraft = { ...newDraft, maxAttempts: "2", limits: newDraft.limits, rationale: " Because." };
+  const mcCreate = questionDraftCreatePayload(newDraft);
+  const mcOptions = mcCreate.options as { label: string; text: string; isCorrect: boolean }[];
+  assert(mcOptions.length === 5, "the Create payload carries every answer option");
+  equal(mcOptions[0].text, "Option A text", "the edited option text is saved");
+  equal(mcOptions[4].label, "E", "added options are auto-lettered");
+  equal(mcCreate.rationale, "Because.", "the Multiple Choice Selection rationale is trimmed and saved");
+  equal(mcCreate.maxAttempts, 2, "the Attempt policy maximum is clamped and saved");
+  const mcDraftWithMaterial: QuestionDraft = {
+    ...newDraft,
+    materialItems: [renewalMaterial],
+  };
+  const mcSaveResult = questionDraftSavePayload(mcDraftWithMaterial, {
+    approvedModels,
+    taskScope: "",
+    storedConfiguration: null,
+    archived: false,
+  });
+  assert(mcSaveResult.ok, "a Multiple Choice Selection draft builds its save payload");
+  if (mcSaveResult.ok) {
+    equal(mcSaveResult.payload.configuration, null, "a Multiple Choice Selection payload has no configuration document");
+    equal(mcSaveResult.payload.materials?.length, 1, "a Multiple Choice Selection payload carries Materials beside the shell");
+    equal(mcSaveResult.payload.materials?.[0]?.title, "Renewal notes", "the answer-key Material is saved");
+  }
+
+  const importedNewDraft = applyImportedConfiguration(newDraft, importedSnapshot, {
+    taskScopeFallback: importedShell.statement,
+    applyType: true,
+    applyRationale: true,
+    preserveOptionsOnEmpty: true,
+  });
+  equal(importedNewDraft.type, "open_ended", "New question import adopts the file's type");
+  equal(importedNewDraft.options.length, 5, "New question import keeps its answer options when the file has none");
+  equal(importedNewDraft.materialItems[0]?.title, "Pricing notes", "New question import seeds Materials");
+  equal(importedNewDraft.statement, importedShell.statement, "New question import seeds the statement");
+  equal(questionTitleFromKey("finance-vendor-invoice-audit"), "Finance vendor invoice audit", "an imported file derives a readable title");
+
+  console.log("Assessment draft: record ↔ draft → validate → PATCH payload");
+  const questionSummaries: AssessmentQuestionSummary[] = [
+    {
+      questionId: 11,
+      key: "open-question",
+      title: "Open question",
+      type: "open_ended",
+      sortOrder: 0,
+      functionSlug: "business",
+      functionName: "Business",
+    },
+    {
+      questionId: 12,
+      key: "mc-question",
+      title: "Multiple Choice Selection question",
+      type: "multiple_choice",
+      sortOrder: 1,
+      functionSlug: "business",
+      functionName: "Business",
+    },
+  ];
+  const record: AssessmentRecord = {
+    id: 7,
+    organizationId: 1,
+    name: "Vendor audit",
+    description: "Audit vendor invoices.",
+    status: "draft",
+    weights: { output: 45, prompt: 45, token_efficiency: 10 },
+    attemptPolicy: { maxAttempts: 2, unlimitedAttempts: false, attemptAggregation: "highest" },
+    timeLimitSeconds: 1800,
+    dueDate: null,
+    reportGranularity: { score: "dimension", assessor: "rationale", tips: "field", courses: "all", peer_performance: "overall" },
+    questions: questionSummaries,
+    functionIds: [3],
+    examineeIds: [20],
+    publishedVersion: null,
+    publishedAt: null,
+    createdAt: "2026-12-15T09:00:00.000Z",
+    updatedAt: "2026-12-15T09:00:00.000Z",
+  };
+  const assessmentDraft = assessmentDraftFromRecord(record);
+  equal(assessmentDraft.name, "Vendor audit", "record name loads into the draft");
+  equal(assessmentDraft.timeLimitMinutes, "30", "stored seconds load as whole minutes");
+  equal(assessmentDraft.dueDate, "", "a null due date loads as empty");
+  equal(assessmentDraft.questionIds.join(","), "11,12", "record Questions load in order");
+  equal(assessmentDraft.functionIds.join(","), "3", "record Functions load");
+  equal(assessmentDraft.examineeIds.join(","), "20", "record Examinees load");
+  const initialAssessmentSignature = assessmentDraftSignature(assessmentDraft);
+
+  let editedAssessment: AssessmentDraft = {
+    ...assessmentDraft,
+    name: "Vendor audit (edited)",
+    timeLimitMinutes: "45",
+    dueDate: "2026-12-31",
+    questionIds: [12, 11],
+    functionIds: [3, 4],
+    examineeIds: [20],
+  };
+  assert(
+    assessmentDraftSignature(editedAssessment) !== initialAssessmentSignature,
+    "an Assessment edit changes the draft signature",
+  );
+  const assessmentSaved = assessmentDraftSavePayload(editedAssessment);
+  assert(assessmentSaved.ok, "a valid Assessment draft builds its PATCH payload");
+  if (assessmentSaved.ok) {
+    equal(assessmentSaved.payload.name, "Vendor audit (edited)", "PATCH carries the edited name");
+    equal(assessmentSaved.payload.timeLimitSeconds, 2700, "PATCH converts minutes to whole seconds");
+    equal(assessmentSaved.payload.dueDate, "2026-12-31", "PATCH carries the due date");
+    equal(assessmentSaved.payload.questionIds.join(","), "12,11", "PATCH carries the reordered Questions");
+    equal(assessmentSaved.payload.functionIds.join(","), "3,4", "PATCH carries Functions");
+    equal(assessmentSaved.payload.examineeIds.join(","), "20", "PATCH carries Examinees");
+  }
+
+  const timeLimitCases: Array<[string, string | null]> = [
+    ["44", null],
+    ["5", null],
+    ["180", null],
+    ["", "Add a time limit"],
+    ["4", "The time limit must be between"],
+    ["181", "The time limit must be between"],
+    ["30.5", "whole number"],
+    ["abc", "whole number"],
+  ];
+  for (const [minutes, expected] of timeLimitCases) {
+    if (expected === null) {
+      equal(assessmentTimeLimitError(minutes), null, `${minutes || "blank"} minutes is a valid time limit`);
+    } else {
+      assert(
+        assessmentTimeLimitError(minutes)?.includes(expected) === true,
+        `${JSON.stringify(minutes)} is refused with the time-limit message`,
+      );
+    }
+  }
+  equal(ASSESSMENT_TIME_LIMIT_MIN_MINUTES, 5, "the time-limit minimum is 5 minutes");
+  equal(ASSESSMENT_TIME_LIMIT_MAX_MINUTES, 180, "the time-limit maximum is 180 minutes");
+  equal(assessmentTimeLimitMinutesFromSeconds(2400), "40", "seconds convert to whole minutes");
+  equal(assessmentTimeLimitSeconds("45"), 2700, "minutes convert to whole seconds");
+  assert(Number.isNaN(assessmentTimeLimitSeconds("")), "a blank time limit is NaN for the PATCH contract");
+  const invalidTimeLimit = assessmentDraftSavePayload({ ...editedAssessment, timeLimitMinutes: "4" });
+  assert(!invalidTimeLimit.ok, "an invalid time limit blocks the PATCH payload");
+  if (!invalidTimeLimit.ok) assert(invalidTimeLimit.error.includes("between 5 and 180"), "the limit refusal is shown");
+  const invalidDueDate = assessmentDraftSavePayload({ ...editedAssessment, dueDate: "2026-13-40" });
+  assert(!invalidDueDate.ok, "an invalid due date blocks the PATCH payload");
+
+  console.log("Assessment draft: publish blocker, examinee count and preview gate");
+  const options: AssessmentDraftQuestionOption[] = [
+    { id: 11, key: "open-question", title: "Open question", type: "open_ended", ready: true, materialValid: true, materialReason: "" },
+    { id: 12, key: "mc-question", title: "Multiple Choice Selection question", type: "multiple_choice", ready: true, materialValid: true, materialReason: "" },
+  ];
+  const validDraft: AssessmentDraft = {
+    ...editedAssessment,
+    questionIds: [11, 12],
+    weights: { output: 45, prompt: 45, token_efficiency: 10 },
+    timeLimitMinutes: "45",
+  };
+  equal(assessmentDraftWeightsValidation(validDraft.weights).ok, true, "the weight form validator accepts a 100 total");
+  assert(
+    assessmentDraftWeightsValidation({ output: 50, prompt: 50, token_efficiency: 10 }).error?.includes("total 100") === true,
+    "the weight form validator refuses a non-100 total",
+  );
+  equal(assessmentDraftPublishBlocker(validDraft, options), null, "a ready, weighted, valid Assessment can publish");
+  equal(
+    assessmentDraftPublishBlocker({ ...validDraft, questionIds: [] }, options),
+    "Add at least one Question before publishing.",
+    "the publish blocker uses the shared no-Questions reason",
+  );
+  const notReadyOptions = options.map((option) => (option.id === 12 ? { ...option, ready: false } : option));
+  equal(
+    assessmentDraftPublishBlocker(validDraft, notReadyOptions),
+    "1 Question is not ready: Multiple Choice Selection question.",
+    "the publish blocker uses the shared readiness reason",
+  );
+  const badWeights = assessmentDraftPublishBlocker(
+    { ...validDraft, weights: { output: 50, prompt: 50, token_efficiency: 10 } },
+    options,
+  );
+  assert(badWeights?.includes("total 100") === true, "the publish blocker uses the shared weight rule");
+
+  equal(
+    assessmentDraftExamineeCount(
+      { functionIds: [3], examineeIds: [20, 21] },
+      [{ id: 20, functionId: 3 }, { id: 21, functionId: 4 }, { id: 22, functionId: 3 }],
+    ),
+    3,
+    "the examinee count resolves Functions plus named Examinees without double-counting",
+  );
+
+  const publishedGate = { ok: false, reason: "Published blocker", source: "published" as const };
+  equal(
+    assessmentDraftPreviewGate({ draft: validDraft, questionOptions: options, previewGate: publishedGate }),
+    publishedGate,
+    "a published Assessment uses the published preview gate as supplied",
+  );
+  const draftGate = (questionIds: number[], questionOptions: AssessmentDraftQuestionOption[]) =>
+    assessmentDraftPreviewGate({
+      draft: { ...validDraft, questionIds },
+      questionOptions,
+      previewGate: { ok: false, reason: "", source: "draft" },
+    });
+  equal(
+    draftGate([], options),
+    { ok: false, reason: PREVIEW_NO_QUESTIONS_REASON, source: "draft" },
+    "an empty draft preview uses the shared no-Questions reason",
+  );
+  equal(
+    draftGate([99], options),
+    { ok: false, reason: PREVIEW_MISSING_QUESTION_REASON, source: "draft" },
+    "a draft preview with a missing Question uses the shared missing-Question reason",
+  );
+  const invalidMaterialOptions = options.map((option) =>
+    option.id === 11 ? { ...option, materialValid: false, materialReason: "The open question has no Materials." } : option,
+  );
+  equal(
+    draftGate([11, 12], invalidMaterialOptions),
+    { ok: false, reason: "The open question has no Materials.", source: "draft" },
+    "a draft preview takes the first material-valid blocker reason",
+  );
+  equal(
+    draftGate([11, 12], options),
+    { ok: true, reason: "", source: "draft" },
+    "a draft preview opens when every selected Question is material-valid",
+  );
+
+  console.log("Client safety: static import graph");
+  const root = process.cwd();
+  const roots = [
+    "src/lib/question-configuration-contract.ts",
+    "src/lib/assessment-preview-gate.ts",
+    "src/lib/question-draft.ts",
+    "src/lib/assessment-draft.ts",
+    "src/lib/canonical.ts",
+  ];
+  const nodeBuiltins = new Set([
+    "assert",
+    "buffer",
+    "child_process",
+    "cluster",
+    "crypto",
+    "dgram",
+    "dns",
+    "events",
+    "fs",
+    "http",
+    "https",
+    "module",
+    "net",
+    "os",
+    "path",
+    "process",
+    "querystring",
+    "readline",
+    "stream",
+    "timers",
+    "tls",
+    "url",
+    "util",
+    "v8",
+    "vm",
+    "worker_threads",
+    "zlib",
+  ]);
+  const forbiddenResolved = [
+    "src/lib/env.ts",
+    "src/lib/operator-console.ts",
+    "src/lib/cost.ts",
+    "src/lib/hash.ts",
+    "src/lib/question-configuration.ts",
+    "src/lib/assessment-preview.ts",
+    "src/lib/assessment-attempts.ts",
+    "src/lib/repository.ts",
+  ];
+  const forbiddenBare = new Set(["react", "react-dom", "next"]);
+  const readImports = (file: string): string[] => {
+    const source = fs.readFileSync(file, "utf8");
+    const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const specifiers: string[] = [];
+    parsed.forEachChild((node) => {
+      if (
+        (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+        node.moduleSpecifier &&
+        ts.isStringLiteral(node.moduleSpecifier)
+      ) {
+        specifiers.push(node.moduleSpecifier.text);
+      }
+    });
+    return specifiers;
+  };
+  const resolveImport = (from: string, specifier: string): string | null => {
+    let base: string;
+    if (specifier.startsWith("@/")) base = path.join(root, "src", specifier.slice(2));
+    else if (specifier.startsWith(".")) base = path.resolve(path.dirname(from), specifier);
+    else return null;
+    for (const candidate of [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts"), path.join(base, "index.tsx")]) {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+    }
+    return base;
+  };
+  const violations: string[] = [];
+  const visited = new Set<string>();
+  const queue = roots.map((entry) => path.join(root, entry));
+  while (queue.length > 0) {
+    const file = queue.shift() as string;
+    if (visited.has(file)) continue;
+    visited.add(file);
+    if (!fs.existsSync(file)) {
+      violations.push(`${path.relative(root, file)}: module not found`);
+      continue;
+    }
+    for (const specifier of readImports(file)) {
+      if (specifier.startsWith("node:") || nodeBuiltins.has(specifier)) {
+        violations.push(`${path.relative(root, file)} imports Node built-in ${specifier}`);
+        continue;
+      }
+      if (forbiddenBare.has(specifier)) {
+        violations.push(`${path.relative(root, file)} imports ${specifier}`);
+        continue;
+      }
+      const resolved = resolveImport(file, specifier);
+      if (resolved === null) {
+        violations.push(`${path.relative(root, file)} imports external package ${specifier}`);
+        continue;
+      }
+      const relative = path.relative(root, resolved).split(path.sep).join("/");
+      if (
+        forbiddenResolved.includes(relative) ||
+        relative.startsWith("src/lib/db/") ||
+        relative.startsWith("src/app/")
+      ) {
+        violations.push(`${path.relative(root, file)} imports forbidden module ${relative}`);
+        continue;
+      }
+      if (!fs.existsSync(resolved)) {
+        violations.push(`${path.relative(root, file)} imports missing module ${specifier}`);
+        continue;
+      }
+      queue.push(resolved);
+    }
+  }
+  equal(violations, [], "the client-safe contract/gate and both draft modules pull no server-only module");
+  assert(visited.size > roots.length, "the client-safety check traversed the imported module graph");
+});

@@ -11,7 +11,7 @@ import {
   assessmentTimeLimitError,
   assessmentTimeLimitMinutesFromSeconds,
   assessmentTimeLimitSeconds,
-} from "../src/components/assessments/AssessmentBuilder";
+} from "../src/lib/assessment-draft";
 import type { DimensionWeights, McOption, QuestionRecord, RubricField } from "../src/lib/types";
 import { suite, assert } from "../tests/harness/index";
 
