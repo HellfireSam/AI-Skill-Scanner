@@ -209,7 +209,6 @@ export function PreviewReport({
                     ))}
                   </div>
                   {previewNote(report.notes.zero) ? <p>{previewNote(report.notes.zero)}</p> : null}
-                  {report.notes.conversation ? <p>{report.notes.conversation}</p> : null}
                 </>
               ) : (
                 <>

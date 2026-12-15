@@ -97,11 +97,11 @@ export interface LearnerLabelBand {
 
 /** The five settled bands, lowest first. A label can move down. */
 export const LEARNER_LABEL_BANDS: readonly LearnerLabelBand[] = [
-  { name: "Novice", range: "0–39", copy: "Early steps: Learning to move beyond basic, single-line prompts.", minScore: 0 },
-  { name: "Explorer", range: "40–59", copy: "Solid drafts: Produces usable work with clear constraints and guardrails.", minScore: 40 },
-  { name: "Practitioner", range: "60–74", copy: "Reliable results: Uses context and iteration to refine outputs.", minScore: 60 },
-  { name: "Advanced", range: "75–89", copy: "High precision: Actively audits AI logic, bias, and accuracy.", minScore: 75 },
-  { name: "Expert", range: "90–100", copy: "Full mastery: Designs scalable, verified workflows across tasks.", minScore: 90 },
+  { name: "Novice", range: "0–39", copy: "Building foundational AI literacy for simple tasks.", minScore: 0 },
+  { name: "Explorer", range: "40–59", copy: "Ready to handle routine work with clear direction.", minScore: 40 },
+  { name: "Practitioner", range: "60–74", copy: "Dependable, everyday AI user delivering solid results.", minScore: 60 },
+  { name: "Advanced", range: "75–89", copy: "High-autonomy practitioner ready for complex, critical work.", minScore: 75 },
+  { name: "Expert", range: "90–100", copy: "Production-ready AI leader capable of designing scalable solutions.", minScore: 90 },
 ];
 
 /** The T-002 band for a 0–100 score (Novice <40 · Explorers 40–59.9 · … · Expert ≥90). */

@@ -505,9 +505,6 @@ function ResultGrid({ report }: { report: AssessmentReportModel }) {
           </div>
         )}
         {report.notes.zero ? <p className={styles.note}>{report.notes.zero}</p> : null}
-        {report.notes.conversation ? (
-          <p className={styles.note}>{report.notes.conversation}</p>
-        ) : null}
       </section>
 
       {/* What to work on */}

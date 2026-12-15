@@ -129,70 +129,90 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: calc(8px * var(--rep-dh)) calc(10px * var(--rep-dh));
+  gap: calc(8px * var(--rep-dh)) calc(8px * var(--rep-dh));
   margin-top: calc(8px * var(--rep-dh));
   margin-bottom: calc(10px * var(--rep-dh));
 }
 
 .attemptsLabel {
   margin-right: calc(4px * var(--rep-dh));
-  font-size: calc(10.5px * var(--rep-dh));
+  font-size: calc(11.5px * var(--rep-dh));
   font-weight: 700;
-  color: var(--muted);
+  color: #3f3a35;
   white-space: nowrap;
 }
 
+/* Attempt chips: one aligned row (name · score · date · flag) with no mixed
+   baselines or mismatched type sizes; the selected chip gets an ink edge and a
+   quiet orange underline so the current Attempt reads at a glance. */
 .attempt {
   display: inline-flex;
-  align-items: baseline;
-  gap: calc(7px * var(--rep-dh));
-  padding: calc(5px * var(--rep-dh)) calc(9px * var(--rep-dh));
-  border: 1px solid var(--line);
+  align-items: center;
+  gap: calc(8px * var(--rep-dh));
+  min-height: calc(34px * var(--rep-dh));
+  padding: calc(5px * var(--rep-dh)) calc(10px * var(--rep-dh));
+  border: 1px solid #d8d2cb;
+  border-radius: calc(6px * var(--rep-dh));
   background: #fff;
   font-family: var(--sans);
-  font-size: calc(11.5px * var(--rep-dh));
-  line-height: 1.2;
+  font-size: calc(12px * var(--rep-dh));
+  line-height: 1;
   color: var(--muted);
   text-decoration: none;
   cursor: pointer;
 }
 
 .attempt:hover {
-  border-color: var(--line-strong);
+  border-color: #b5aea5;
+  background: #fffdfb;
   color: var(--ink);
 }
 
 .attempt[aria-pressed="true"] {
   border-color: var(--ink);
+  background: #fff;
+  box-shadow: inset 0 calc(-2px * var(--rep-dh)) 0 var(--orange);
   color: var(--ink);
 }
 
 .attemptN {
+  font-size: calc(12px * var(--rep-dh));
   font-weight: 700;
+  line-height: 1;
   color: var(--ink);
   white-space: nowrap;
 }
 
 .attemptScore {
-  font-family: var(--serif);
-  font-size: calc(16px * var(--rep-dh));
+  min-width: calc(38px * var(--rep-dh));
+  font-family: var(--sans);
+  font-size: calc(14px * var(--rep-dh));
   font-weight: 700;
+  line-height: 1;
   color: var(--ink);
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .attemptDate {
-  font-size: calc(10.5px * var(--rep-dh));
+  font-size: calc(11.5px * var(--rep-dh));
+  line-height: 1;
   color: var(--muted);
   white-space: nowrap;
 }
 
 .attemptFlag {
-  padding: 1px calc(5px * var(--rep-dh));
-  border: 1px solid var(--line-strong);
+  display: inline-flex;
+  align-items: center;
+  height: calc(20px * var(--rep-dh));
+  padding: 0 calc(7px * var(--rep-dh));
+  border: 1px solid #f0d4bd;
+  border-radius: 999px;
+  background: var(--orange-wash);
   font-size: calc(10.5px * var(--rep-dh));
   font-weight: 700;
-  color: var(--muted);
+  line-height: 1;
+  color: var(--orange-deep);
   white-space: nowrap;
 }
 
