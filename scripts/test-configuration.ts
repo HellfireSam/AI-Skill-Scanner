@@ -872,6 +872,142 @@ async function testQuestionCreationOwnership(organizationId: number, admin: Auth
   );
 }
 
+/**
+ * Allow copying settings (#389): the three per-Question controls save through
+ * the workbench PUT, are returned by the workbench GET, survive export and import,
+ * and append a configuration version because they are instrument inputs.
+ */
+async function testAllowCopySaveAndExport(organizationId: number, admin: AuthIdentity): Promise<void> {
+  const cookie = (await createSessionCookie(admin)).header;
+  const owner = await createAssessment(organizationId, { name: "Allow copying round-trip assessment" });
+  const createdResponse = await createQuestionRoute(
+    request("POST", "/api/questions", cookie, {
+      title: "Allow copying round-trip question",
+      assessmentId: owner.id,
+      functionId: null,
+      type: "multiple_choice",
+      statement: "Which option is correct?",
+      desiredAnswer: "Option A is correct.",
+      dimensionWeights: defaultWeights("multiple_choice"),
+      options: [
+        { label: "A", text: "Correct", isCorrect: true },
+        { label: "B", text: "Incorrect", isCorrect: false },
+      ],
+      rationale: "The answer key marks A.",
+    }),
+  );
+  const createdBody = (await createdResponse.json()) as { ok?: boolean; key?: string; error?: string };
+  assert(
+    createdResponse.status === 200 && createdBody.ok === true && typeof createdBody.key === "string",
+    `the copy-controls Question is created (${createdBody.error ?? createdResponse.status})`,
+  );
+  if (!createdBody.key) return;
+  const key = createdBody.key;
+  const before = await reload(organizationId, key);
+  equal(before.allowCopy, { problemStatement: true, expectedOutput: true, materials: true }, "copy controls default on");
+  const versionBefore = before.configurationVersion ?? 0;
+
+  const saveResponse = await workbenchPutRoute(
+    request("PUT", `/api/admin/questions/${key}/configuration`, cookie, {
+      question: {
+        title: before.title,
+        functionId: before.functionId,
+        type: before.type,
+        statement: before.statement,
+        desiredAnswer: before.desiredAnswer,
+        timeLimitSeconds: before.timeLimitSeconds,
+        nRuns: before.nRuns,
+        dimensionWeights: before.dimensionWeights,
+        capabilities: before.capabilities,
+        maxAttempts: before.maxAttempts,
+        unlimitedAttempts: before.unlimitedAttempts,
+        attemptAggregation: before.attemptAggregation,
+        fields: before.fields,
+        options: before.options,
+        rationale: before.rationale ?? "",
+        allowCopy: { problemStatement: false, expectedOutput: false, materials: false },
+        archived: before.archived,
+      },
+      configuration: null,
+      materials: [],
+    }),
+    { params: Promise.resolve({ key }) },
+  );
+  const saveBody = (await saveResponse.json()) as {
+    ok?: boolean;
+    error?: string;
+    question?: { allowCopy?: unknown; configurationVersion?: number | null };
+  };
+  assert(
+    saveResponse.status === 200 && saveBody.ok === true,
+    `the Allow copying save succeeds (${saveBody.error ?? saveResponse.status})`,
+  );
+  equal(
+    saveBody.question?.allowCopy,
+    { problemStatement: false, expectedOutput: false, materials: false },
+    "the save response returns the authored Allow copying settings",
+  );
+  assert(
+    (saveBody.question?.configurationVersion ?? 0) > versionBefore,
+    "changing Allow copying appends a configuration version",
+  );
+
+  const getResponse = await workbenchGetRoute(
+    new Request(`${BASE}/api/admin/questions/${key}/configuration`, { headers: { cookie } }),
+    { params: Promise.resolve({ key }) },
+  );
+  const getBody = (await getResponse.json()) as {
+    question?: { allowCopy?: unknown };
+  };
+  equal(
+    getBody.question?.allowCopy,
+    { problemStatement: false, expectedOutput: false, materials: false },
+    "the workbench GET reloads the saved Allow copying settings",
+  );
+
+  const exportResponse = await exportConfigurationRoute(
+    new Request(`${BASE}/api/admin/questions/${key}/configuration/export`, { headers: { cookie } }),
+    { params: Promise.resolve({ key }) },
+  );
+  const exportedText = await exportResponse.text();
+  const parsed = parseQuestionConfigFile(exportedText, { questionKey: key, questionType: "multiple_choice" });
+  assert(parsed.ok, `the exported copy-controls file parses (${parsed.ok ? "ok" : parsed.error})`);
+  if (!parsed.ok) return;
+  equal(
+    parsed.file.snapshot.shell.allowCopy,
+    { problemStatement: false, expectedOutput: false, materials: false },
+    "the export carries the Allow copying settings",
+  );
+
+  const importOwner = await createAssessment(organizationId, { name: "Allow copying import assessment" });
+  const importedResponse = await createQuestionRoute(
+    request("POST", "/api/questions", cookie, {
+      title: "Imported allow-copy question",
+      assessmentId: importOwner.id,
+      functionId: null,
+      type: "multiple_choice",
+      statement: parsed.file.snapshot.shell.statement,
+      desiredAnswer: before.desiredAnswer,
+      dimensionWeights: parsed.file.snapshot.shell.dimensionWeights,
+      options: parsed.file.snapshot.shell.options,
+      allowCopy: parsed.file.snapshot.shell.allowCopy,
+      importedFile: parsed.file,
+    }),
+  );
+  const importedBody = (await importedResponse.json()) as { ok?: boolean; key?: string; error?: string };
+  assert(
+    importedResponse.status === 200 && importedBody.ok === true && typeof importedBody.key === "string",
+    `the exported copy-controls file imports (${importedBody.error ?? importedResponse.status})`,
+  );
+  if (!importedBody.key) return;
+  const imported = await reload(organizationId, importedBody.key);
+  equal(
+    imported.allowCopy,
+    { problemStatement: false, expectedOutput: false, materials: false },
+    "the imported Question keeps the Allow copying settings",
+  );
+}
+
 async function testConfigurationFileClone(organizationId: number, admin: AuthIdentity): Promise<void> {
   const cookie = (await createSessionCookie(admin)).header;
   const source = await reload(organizationId, "finance-gross-margin-bridge-workbook");
@@ -2515,6 +2651,10 @@ testCase(
 testCase(
   "Question creation requires its owning Assessment (#394)",
   withShared(({ organizationId, admin }) => testQuestionCreationOwnership(organizationId, admin)),
+);
+testCase(
+  "Allow copying settings round-trip through save, workbench, export and import (#389)",
+  withShared(({ organizationId, admin }) => testAllowCopySaveAndExport(organizationId, admin)),
 );
 testCase(
   "config import clones the full Question configuration (#319)",

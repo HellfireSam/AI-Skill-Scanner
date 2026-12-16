@@ -1249,6 +1249,7 @@ export async function createQuestion(
     fields,
     options: input.options ?? [],
     rationale: input.rationale,
+    allowCopy: input.allowCopy,
   });
   const actor = options.actor ?? SEED_CONFIGURATION_ACTOR;
   const now = new Date().toISOString();

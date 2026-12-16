@@ -132,6 +132,7 @@ export async function POST(request: Request) {
       fields: parsed.value.fields.map((field, index) => ({ ...field, sortOrder: index })),
       options: parsed.value.options,
       rationale: parsed.value.rationale,
+      allowCopy: parsed.value.allowCopy,
       ...(importedConfiguration !== undefined ? { configuration: importedConfiguration } : {}),
       ...(importedMaterials !== undefined ? { materials: importedMaterials } : {}),
     }, {

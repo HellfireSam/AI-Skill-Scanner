@@ -691,6 +691,8 @@ export interface ConfigurationWorkbench {
     options: QuestionRecord["options"];
     /** Multiple choice only: the optional examinee-facing rationale (#326). */
     rationale: string;
+    /** The three per-Question Allow copying settings (#389). */
+    allowCopy: QuestionRecord["allowCopy"];
     configuration: QuestionConfigurationDocument | null;
     configurationVersion: number | null;
   };
@@ -771,6 +773,7 @@ export async function buildConfigurationWorkbench(
       fields: question.fields,
       options: question.options,
       rationale: question.rationale ?? "",
+      allowCopy: question.allowCopy,
       configuration: question.configuration,
       configurationVersion: question.configurationVersion,
     },
