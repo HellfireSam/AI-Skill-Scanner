@@ -1434,7 +1434,10 @@ public network or token spend, and no journey step references a Question outside
 builds the production app and serves web and worker itself, and its globalSetup rebuilds the pilot
 seed once. CI's acceptance job keeps the default URL and reuses its already-healthy compose stack
 (`reuseExistingServer` is enabled under `CI`), skipping that setup seed (`E2E_SKIP_SEED=1`).
-`E2E_BASE_URL` targets an external stack without starting a webServer. The specs share that one
+The employee report and walkthrough specs sign in as the seeded review Employee `REVIEW_EMPLOYEE_*`;
+the seed creates those review logins only when the `REVIEW_*` variables are configured. Locally they
+come from `.env.local`; the CI acceptance job sets them and `infra/compose.yml` passes them into the
+seed container. `E2E_BASE_URL` targets an external stack without starting a webServer. The specs share that one
 seeded database in a single worker and mutate durable state, so per-file database state is not
 used: testing the whole suite starts from one fresh pilot seed, while most specs still create their
 own Questions, Assessments and employees and the rest restore what they change. The specs are:
