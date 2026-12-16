@@ -21,6 +21,38 @@
   color: var(--ink);
 }
 
+.bandNav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bandArrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.bandArrow:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.bandArrow:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.bandArrow :global(svg) {
+  width: 14px;
+  height: 14px;
+}
+
 .bandAction {
   margin-left: auto;
   display: flex;

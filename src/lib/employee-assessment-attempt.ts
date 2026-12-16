@@ -242,7 +242,11 @@ async function attemptContext(args: {
   state: AssessmentAttemptState;
   questionNumber: number;
   nextQuestionHref: string | null;
+  previousQuestionHref?: string | null;
   dueDateLabel: string | null;
+  savedSelection?: number[];
+  savedSessionId?: number | null;
+  savedSessionStatus?: "active" | "finished" | null;
 }): Promise<AttemptRunnerContext> {
   const { state } = args;
   const current = state.questions[args.questionNumber - 1] ?? null;
@@ -264,6 +268,12 @@ async function attemptContext(args: {
     serverNow: state.serverNow,
     dueDateLabel: args.dueDateLabel,
     nextQuestionHref: args.nextQuestionHref,
+    previousQuestionHref: args.previousQuestionHref ?? null,
+    quiz: state.quiz,
+    savedSelection: args.savedSelection ?? [],
+    savedSessionId: args.savedSessionId ?? null,
+    savedSessionStatus: args.savedSessionStatus ?? null,
+    questionsDone: state.questionsDone,
     reportHref: state.reportHref,
     exitHref: "/employee",
   };
@@ -292,16 +302,31 @@ function nextQuestionHrefFor(
   });
 }
 
+function previousQuestionHrefFor(
+  state: AssessmentAttemptState,
+  position: number,
+): string | null {
+  const previous = state.questions[position - 1];
+  if (!previous) return null;
+  return buildAttemptQuestionHref({
+    questionKey: previous.questionKey,
+    assessmentId: state.assessmentId,
+    attemptNumber: state.attemptNumber,
+  });
+}
+
 /**
  * Resolves the Attempt-aware delivered take route.
  *
  * The optional `attemptNumber` names a historical/pinned Attempt; omitted, the
  * in-progress Attempt is used (and when none exists yet a bare take link starts
  * the first Attempt, the same way the engine does on Session start). A submitted
- * or expired Attempt lands on its Assessment report; a finished Question never
- * reopens inside its Attempt; a Question out of order or after the deadline
- * redirects back to the journey; a Question that is not Ready shows the
- * "not available yet" plate while the Attempt stays resumable.
+ * or expired Attempt lands on its Assessment report. On the non-quiz journey a
+ * finished Question never reopens and a Question out of order redirects back to
+ * the journey; on the MCQ-only quiz journey any answered Question reopens to show
+ * and change its saved answer, and a later unanswered Question still redirects to
+ * the current one. A Question that is not Ready shows the "not available yet"
+ * plate while the Attempt stays resumable.
  */
 export async function buildEmployeeAttemptTakeView(args: {
   identity: AuthIdentity;
@@ -372,6 +397,94 @@ export async function buildEmployeeAttemptTakeView(args: {
   const questionState = state.questions[position]!;
   const lastPosition = state.questions.length - 1;
   const dueDateLabel = await dueDateLabelFor(organizationId, state);
+
+  // An MCQ-only Attempt is the quiz journey: every Question is reachable through
+  // the arrows, an answered Question reopens to show and change its saved answer,
+  // and a later unanswered Question still waits for the ordered progression. No
+  // Session is finished at Submit here; the answer is saved when the employee
+  // moves away from the Question.
+  if (state.quiz) {
+    const latestSessionId = questionState.activeSessionId ?? questionState.finishedSessionId;
+    if (!questionState.available && latestSessionId === null) {
+      const context = await attemptContext({
+        state,
+        questionNumber: position + 1,
+        nextQuestionHref: nextQuestionHrefFor(state, position),
+        previousQuestionHref: previousQuestionHrefFor(state, position),
+        dueDateLabel,
+      });
+      return {
+        kind: "unavailable",
+        context,
+        questionTitle: questionState.title,
+        heading: "This Question is not available yet",
+        body: `${questionState.title} is part of ${state.assessmentName}, but its developer material or Validation is being updated. Your Attempt stays resumable and the clock keeps running. Ask your admin to check the Config View; nothing is wrong with your account.`,
+      };
+    }
+    if (latestSessionId === null && !questionState.canOpen) {
+      if (state.currentQuestionKey && state.currentQuestionKey !== args.questionKey) {
+        return {
+          kind: "redirect",
+          href: buildAttemptQuestionHref({
+            questionKey: state.currentQuestionKey,
+            assessmentId,
+            attemptNumber: state.attemptNumber,
+          }),
+        };
+      }
+      return { kind: "redirect", href: buildAttemptEntryHref(assessmentId) };
+    }
+    const question = await getQuestionByKey(organizationId, args.questionKey);
+    if (!question) return { kind: "not_found" };
+    let session: Awaited<ReturnType<typeof getSession>> | null = null;
+    if (latestSessionId !== null) {
+      try {
+        session = await getSession(organizationId, latestSessionId);
+      } catch {
+        return { kind: "redirect", href: buildAttemptEntryHref(assessmentId) };
+      }
+    }
+    const savedSelection = session?.turns[0]?.selectedOptionIds ?? [];
+    const savedSessionStatus: "active" | "finished" | null =
+      session === null ? null : session.status === "active" ? "active" : "finished";
+    const readiness = session
+      ? null
+      : checkReadiness(question, await getLatestValidation(organizationId, question.id));
+    const materialItems = session
+      ? session.materials
+      : materialItemsOrFallback(examineeMaterials(question, organizationId), readiness?.material ?? null);
+    if (state.remainingSeconds <= 0) return { kind: "redirect", href: state.reportHref };
+    const context = await attemptContext({
+      state,
+      questionNumber: position + 1,
+      nextQuestionHref: nextQuestionHrefFor(state, position),
+      previousQuestionHref: previousQuestionHrefFor(state, position),
+      dueDateLabel,
+      savedSelection,
+      savedSessionId: session?.id ?? null,
+      savedSessionStatus,
+    });
+    return {
+      kind: "question",
+      context,
+      question: {
+        key: question.key,
+        title: question.title,
+        type: question.type,
+        statement: question.statement,
+        desiredAnswer: question.desiredAnswer,
+        timeLimitSeconds: state.remainingSeconds,
+        options: question.options.map((option) => ({
+          id: option.id,
+          label: option.label,
+          text: option.text,
+        })),
+      },
+      materialItems,
+      activeSession: null,
+      multiSelect: isMultiSelect(question),
+    };
+  }
 
   // A finished Question never reopens inside the same Attempt. All finished
   // Questions means the journey offers the explicit Submit on the last Question;

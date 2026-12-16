@@ -33,15 +33,22 @@ type RouteIdentity = Awaited<ReturnType<typeof requireEmployeeIdentity>>;
  * - a **direct** Question (`/employee/questions/<key>`) keeps the pre-Assessment
  *   behaviour — only a Ready Question in this employee's Function is takeable;
  * - a **delivered** Question (`/employee/questions/<key>?assessmentId=<id>&attempt=<n>`)
- *   is the Attempt journey: the pinned Attempt's ordered Questions gate what may
- *   open, an in-progress Attempt resumes the current Question (and a live Session
- *   is resumed even if the Question has since dropped out of Ready), and finishing
- *   a Question opens only the handoff overlay (Next question / Stay on this
+ *   is the Attempt journey: the pinned Attempt's ordering gates what may open, an
+ *   in-progress Attempt resumes the current Question (and a live Session is
+ *   resumed even if the Question has since dropped out of Ready), and finishing a
+ *   Question opens only the handoff overlay (Next question / Stay on this
  *   question, or the last-Question Submit confirmation). There is no per-Question
  *   score, answer key, feedback, judge-progress view or Session-report link in
  *   the Attempt (#366): its Questions are scored together at Submit assessment.
- *   There is no overview page and no Previous-question navigation: a finished
- *   Question never reopens inside its Attempt.
+ *   There is no overview page and no Previous-question navigation on this journey.
+ *
+ * - A Multiple-choice-only Attempt is the **quiz journey** (#372): the Attempt
+ *   band carries Previous/Next arrows, an answer is saved when the employee moves
+ *   away from the Question (a finished pending Session, no score, no handoff
+ *   overlay) and the header's one **Submit assessment** submits the whole Attempt.
+ *   An answered MCQ Question reopens with its saved answer and can be re-answered;
+ *   the latest Session is its answer. A later unanswered Question still follows the
+ *   ordered progression.
  *
  * A live Session is resumed on either path even if the Question has since dropped
  * out of Ready: it was started under a snapshotted harness/config and its work

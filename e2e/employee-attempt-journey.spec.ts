@@ -16,16 +16,17 @@ import type { Page } from "@playwright/test";
  *   → there is no overview page: the entry route starts Attempt 1 and opens
  *     Question 1 of 1 directly
  *   → the session header owns the one Time remaining countdown; the Attempt band
- *     below shows Assessment, Question/Attempt position and Exit assessment (no
- *     clock, no previous Question, no Exit link)
+ *     below shows Assessment, Question/Attempt position, the Previous/Next
+ *     arrows (both inert on a one-Question quiz) and Exit assessment (no clock,
+ *     no Exit link)
  *   → Exit assessment opens a truthful confirmation dialog (Keep working primary
  *     / Exit assessment secondary; the Attempt stays resumable and the timer
  *     keeps running); leaving and resuming continues the same countdown
  *   → Single-turn Expected output is visible in the rail throughout; the
  *     Materials viewer starts closed
- *   → Submit before every Question is finished is refused (ATTEMPT_INCOMPLETE)
- *   → answer the Question: the last-Question confirmation ("All Questions
- *     finished", facts, Submit assessment / Keep working) lands on the
+ *   → Submit before every Question is answered is refused (ATTEMPT_INCOMPLETE)
+ *   → answer the Question and use the one header **Submit assessment** (no
+ *     per-Question Submit & evaluate and no handoff overlay): it lands on the
  *     per-Attempt Assessment report (no per-Question report link, no Retake)
  *   → return home, open the Assessments list, New attempt starts Attempt 2 and
  *     completes it
@@ -182,8 +183,8 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       );
       await expect(employee.getByText("Time remaining", { exact: true })).toHaveCount(1);
       await expect(employee.locator("[data-attempt-clock]")).toHaveText(/^\d+:\d{2}$/);
-      await expect(employee.getByText("Select an option to submit", { exact: true })).toBeVisible();
-      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toBeDisabled();
+      await expect(employee.getByText("Answer every question to submit", { exact: true })).toBeVisible();
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
     });
 
     await test.step("the Attempt band names Assessment, Question, Attempt and Exit assessment — no clock, no previous Question", async () => {
@@ -197,9 +198,10 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       await expect(shell.getByText("Time remaining", { exact: true })).toHaveCount(0);
       await expect(shell.locator("[data-attempt-clock]")).toHaveCount(0);
       await expect(shell.getByRole("link", { name: "Exit", exact: true })).toHaveCount(0);
-      // No Previous-question navigation and no pause/abandon control.
-      await expect(employee.getByRole("link", { name: /previous question/i })).toHaveCount(0);
-      await expect(employee.getByRole("button", { name: /previous question/i })).toHaveCount(0);
+      // The MCQ quiz band carries Previous/Next arrows, both inert on a single-Question
+      // Assessment, and no pause/abandon control.
+      await expect(shell.getByRole("button", { name: "Previous question" })).toBeDisabled();
+      await expect(shell.getByRole("button", { name: "Next question" })).toBeDisabled();
       await expect(employee.getByRole("button", { name: /pause|abandon/i })).toHaveCount(0);
       // Materials viewer closed by default; Expected output stays in the rail.
       await expect(employee.locator('.chat-shell [role="tablist"][aria-label="Open materials"] [role="tab"]')).toHaveCount(0);
@@ -278,38 +280,19 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       expect(refusal.status).toBe(409);
       expect(refusal.body.code).toBe("ATTEMPT_INCOMPLETE");
       expect(refusal.body.missingQuestionKeys).toEqual([MCQ_KEY]);
-      // The page is still the unanswered Question.
-      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toBeVisible();
+      // The page is still the unanswered Question with the one Submit assessment inert.
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
     });
 
-    await test.step("answer the Question, confirm the last-Question Submit overlay and open the report", async () => {
+    await test.step("answer the Question and use the one Submit assessment to open the report", async () => {
       const startRequest = employee.waitForRequest(
         (request) => request.url().endsWith("/api/sessions") && request.method() === "POST",
       );
       // Option B is the seeded correct prompt.
       await employee.getByRole("button", { name: /^B\b/ }).click();
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-      const startBody = (await startRequest).postDataJSON() as {
-        questionKey?: string;
-        assessmentId?: unknown;
-        attempt?: unknown;
-      };
-      expect(startBody.questionKey).toBe(MCQ_KEY);
-      expect(startBody.assessmentId).toBe(assessmentId);
-      expect(startBody.attempt).toBe(1);
-
-      // The last Question shows the Submit confirmation overlay, never a
-      // per-Question report link.
-      const dialog = employee.getByRole("dialog", { name: `Submit ${assessmentName}?` });
-      await expect(dialog).toBeVisible({ timeout: 120_000 });
-      await expect(dialog.getByText("All Questions finished", { exact: true })).toBeVisible();
-      await expect(dialog).toContainText("1 of 1 finished");
-      await expect(dialog).toContainText("Attempt 1 of 2");
-      await expect(dialog).toContainText("Attempt rule");
-      await expect(dialog).toContainText("Highest score");
-      const keepWorking = dialog.getByRole("button", { name: "Keep working", exact: true });
-      await expect(keepWorking).toBeVisible();
-      await expect(dialog.getByRole("button", { name: "Submit assessment", exact: true })).toBeVisible();
+      // No per-Question Submit and no handoff overlay: the only scoring action is Submit assessment.
+      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
+      await expect(employee.getByRole("dialog", { name: `Submit ${assessmentName}?` })).toHaveCount(0);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
       await expect(employee.locator('a[href*="/result"]')).toHaveCount(0);
       // Deferred scoring (#366): no score, result or feedback before Submit.
@@ -325,15 +308,17 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       ]) {
         await expect(employee.getByText(absent)).toHaveCount(0);
       }
-
-      // Keep working dismisses the overlay; the explicit Submit stays available
-      // and still shows no score before it is pressed.
-      await keepWorking.click();
-      await expect(employee.getByRole("dialog", { name: `Submit ${assessmentName}?` })).toHaveCount(0);
       const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
-      await expect(submit).toBeVisible();
-      await expect(employee.getByText("Final Score")).toHaveCount(0);
+      await expect(submit).toBeEnabled();
       await submit.click();
+      const startBody = (await startRequest).postDataJSON() as {
+        questionKey?: string;
+        assessmentId?: unknown;
+        attempt?: unknown;
+      };
+      expect(startBody.questionKey).toBe(MCQ_KEY);
+      expect(startBody.assessmentId).toBe(assessmentId);
+      expect(startBody.attempt).toBe(1);
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
       );
@@ -384,10 +369,7 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       await expect(employee.getByRole("link", { name: /Retake|New attempt/i })).toHaveCount(0);
       await expect(employee.getByRole("button", { name: /Retake|New attempt/i })).toHaveCount(0);
       await employee.getByRole("button", { name: /^B\b/ }).click();
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-      const dialog = employee.getByRole("dialog", { name: `Submit ${assessmentName}?` });
-      await expect(dialog).toBeVisible({ timeout: 120_000 });
-      await dialog.getByRole("button", { name: "Submit assessment", exact: true }).click();
+      await employee.getByRole("button", { name: "Submit assessment", exact: true }).click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=2$`),
       );

@@ -32,6 +32,7 @@ import type {
   AttemptAggregation,
   AttemptScoreFact,
   DimensionWeights,
+  QuestionType,
 } from "./types";
 
 function roundOneDecimal(value: number): number {
@@ -56,6 +57,15 @@ export function selectAttemptSession<Row extends { questionId: number; status: s
   if (active.length > 0) return active[active.length - 1] ?? null;
   const done = matching.filter((session) => session.status === "finished" || session.status === "expired");
   return done.length > 0 ? done[done.length - 1] ?? null : null;
+}
+
+/**
+ * True when every Question in the pinned version is Multiple choice: an MCQ-only
+ * Attempt runs as a quiz (free Question navigation, answers saved as you go and
+ * one Submit assessment). Mixed and weighted Attempts keep the ordered journey.
+ */
+export function isMcqOnlyQuiz(questions: readonly { type: QuestionType }[]): boolean {
+  return questions.length > 0 && questions.every((question) => question.type === "multiple_choice");
 }
 
 /** A finished or time-limit-expired Session is done for its Question. */

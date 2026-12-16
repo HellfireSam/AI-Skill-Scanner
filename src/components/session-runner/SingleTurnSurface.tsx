@@ -11,6 +11,11 @@ import { ChatSessionHeader } from "@/components/examinee/ChatSessionHeader";
 import { SingleTurnAnswerPanel } from "@/components/examinee/SingleTurnAnswerPanel";
 import { singleTurnSubline } from "@/lib/chat-view-model";
 import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
+import {
+  AttemptRequestError,
+  attemptRequest,
+  reportHrefFromError,
+} from "@/components/assessment-attempt/attempt-client";
 import { useAttemptClock } from "@/components/assessment-attempt/attempt-clock";
 import type { ResumeSession } from "@/lib/session-runner";
 import {
@@ -104,6 +109,12 @@ const JUDGE_TIMEOUT_MS = 180_000;
 /** The header's stated reason while the one primary submit is inert (T-R1-271). */
 const SUBMIT_REASON_MC = "Select an option to submit";
 const SUBMIT_REASON_PROMPT = "Write a prompt to submit";
+const QUIZ_SUBMIT_REASON = "Answer every question to submit";
+
+/** Same answer as a set of option ids, regardless of click order. */
+function sameSelection(left: number[], right: number[]): boolean {
+  return left.length === right.length && left.every((id) => right.includes(id));
+}
 
 /**
  * The single-turn Session surface: Multiple choice and Single prompt (#353).
@@ -134,9 +145,24 @@ export function SingleTurnSurface({
 }) {
   const router = useRouter();
   const isMc = question.type === "multiple_choice";
+  // An MCQ-only Assessment Attempt is the quiz journey: answers are saved as the
+  // employee moves between Questions through the band arrows, and the only
+  // scoring submission is the header's Submit assessment. No per-Question
+  // Submit & evaluate and no Question-finished handoff rerender here.
+  const quiz = adapter.mode === "attempt" && adapter.attempt?.quiz === true && isMc;
+  const quizContext = quiz ? adapter.attempt : null;
   const [phase, setPhase] = useState<Phase>("writing");
   const [prompt, setPrompt] = useState("");
-  const [selected, setSelected] = useState<number[]>([]);
+  const [selected, setSelected] = useState<number[]>(() => quizContext?.savedSelection ?? []);
+  const [savedSelection, setSavedSelection] = useState<number[]>(() => quizContext?.savedSelection ?? []);
+  const [savedSessionId, setSavedSessionId] = useState<number | null>(() => quizContext?.savedSessionId ?? null);
+  const [savedSessionStatus, setSavedSessionStatus] = useState<"active" | "finished" | null>(
+    () => quizContext?.savedSessionStatus ?? null,
+  );
+  const initialCurrentFinished = useRef(quizContext?.savedSessionStatus === "finished");
+  const [quizBusy, setQuizBusy] = useState(false);
+  const [quizSubmitting, setQuizSubmitting] = useState(false);
+  const [quizError, setQuizError] = useState<{ title: string; message: string } | null>(null);
   const [result, setResult] = useState<EvaluationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   // A guardrail refusal (#270): the submission never reached the agent and the
@@ -180,7 +206,7 @@ export function SingleTurnSurface({
   // follows the delivery (#366): an Attempt hands off to the Assessment, a
   // direct Session returns to the employee home and a Preview Run shows its
   // per-Session result or scoring state.
-  const resumeSession = adapter.resume;
+  const resumeSession = quiz ? null : adapter.resume;
   const recoveredRef = useRef(false);
   useEffect(() => {
     if (!resumeSession || recoveredRef.current) return;
@@ -228,7 +254,7 @@ export function SingleTurnSurface({
       setError((caught as Error).message);
       setPhase("error");
     });
-  }, [controller, resumeSession, router]);
+  }, [controller, quiz, resumeSession, router]);
 
   /**
    * Settles a finished single-turn Session by delivery (#366). A Preview Run
@@ -318,6 +344,111 @@ export function SingleTurnSurface({
     },
     [adapter, controller, isMc, openSession, prompt, question.timeLimitSeconds, selected, settleFinished],
   );
+
+  /**
+   * Records the quiz answer that is not persisted yet. An unchanged saved answer
+   * is a no-op (a stray live Session is finished); a changed answer starts a new
+   * Session for the Question, sends the Turn and finishes it. The finish records
+   * a pending Session record only — no score, answer key or judge runs before the
+   * one Submit assessment.
+   */
+  const persistAnswer = useCallback(async (): Promise<void> => {
+    if (!quiz || adapter.attempt === null) return;
+    const selection = selected;
+    const unchanged = savedSessionId !== null && sameSelection(savedSelection, selection);
+    if (unchanged) {
+      if (savedSessionStatus === "active") {
+        try {
+          await controller.finish(savedSessionId);
+        } catch {
+          // A Session already settled on the server is still the saved answer.
+        }
+        setSavedSessionStatus("finished");
+      }
+      return;
+    }
+    if (savedSessionId === null && selection.length === 0) return;
+    if (savedSessionId !== null && savedSessionStatus === "active") {
+      try {
+        await controller.finish(savedSessionId);
+      } catch {
+        // Replacing a live Session with the new answer still needs no old row.
+      }
+    }
+    const started = await controller.start(question.key);
+    await controller.sendTurn(started.id, {
+      selectedOptionIds: selection,
+      timeSpentMs: Math.max(0, Date.now() - startedAt.current),
+    });
+    await controller.finish(started.id);
+    setSessionId(started.id);
+    setSavedSessionId(started.id);
+    setSavedSelection(selection);
+    setSavedSessionStatus("finished");
+  }, [
+    adapter.attempt,
+    controller,
+    question.key,
+    quiz,
+    savedSelection,
+    savedSessionId,
+    savedSessionStatus,
+    selected,
+  ]);
+
+  /** The quiz arrows: save the current answer (when needed), then move. */
+  const navigateQuiz = useCallback(
+    async (href: string) => {
+      if (quizBusy) return;
+      setQuizBusy(true);
+      setQuizError(null);
+      try {
+        await persistAnswer();
+        router.push(href);
+      } catch (caught) {
+        setQuizError({
+          title: "Your answer was not saved",
+          message: caught instanceof Error ? caught.message : "Your answer could not be saved. Try again.",
+        });
+      } finally {
+        setQuizBusy(false);
+      }
+    },
+    [persistAnswer, quizBusy, router],
+  );
+
+  /** The quiz's one scoring submission: persist the current answer, then Submit. */
+  const submitQuiz = useCallback(async () => {
+    if (adapter.attempt === null || quizBusy || quizSubmitting) return;
+    setQuizSubmitting(true);
+    setQuizError(null);
+    try {
+      await persistAnswer();
+      const data = await attemptRequest<{ reportHref?: string }>(
+        `/api/employee/assessments/${adapter.attempt.assessmentId}/attempts/${adapter.attempt.attemptNumber}/submit`,
+        { method: "POST", body: JSON.stringify({}) },
+      );
+      router.replace(
+        typeof data.reportHref === "string" ? data.reportHref : adapter.attempt.reportHref,
+      );
+    } catch (caught) {
+      if (caught instanceof AttemptRequestError) {
+        const deadlineReport = reportHrefFromError(caught);
+        if (caught.code === "ATTEMPT_DEADLINE_PASSED" && deadlineReport) {
+          router.replace(deadlineReport);
+          return;
+        }
+        setQuizError({ title: "The assessment was not submitted", message: caught.message });
+        return;
+      }
+      setQuizError({
+        title: "The assessment was not submitted",
+        message: caught instanceof Error ? caught.message : "The Assessment could not be submitted. Try again.",
+      });
+    } finally {
+      setQuizSubmitting(false);
+    }
+  }, [adapter.attempt, persistAnswer, quizBusy, quizSubmitting, router]);
 
   // Countdown while writing; auto-submit at zero where the delivery allows it.
   // In the Attempt journey the one Assessment clock lives in the Attempt shell
@@ -412,6 +543,7 @@ export function SingleTurnSurface({
 
   const toggleOption = (id: number) => {
     if (phase !== "writing") return;
+    if (quiz) setQuizError(null);
     if (multiSelect) {
       setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
     } else {
@@ -422,6 +554,16 @@ export function SingleTurnSurface({
   const writing = phase === "writing";
   const canSubmit = isMc ? selected.length > 0 : prompt.trim().length >= 10;
   const submitReason = isMc ? SUBMIT_REASON_MC : SUBMIT_REASON_PROMPT;
+  // Quiz: the current answer counts toward "every question answered" when it is
+  // saved or the employee has selected an option (Submit persists it first). The
+  // server-side state's questionsDone already includes a Question answered before
+  // this page loaded; the current Question adds one only when it was not counted.
+  const quizCurrentAnswered = savedSessionStatus === "finished" || selected.length > 0;
+  const quizAdditionalCount = quizCurrentAnswered && !initialCurrentFinished.current ? 1 : 0;
+  const quizQuestionsDone = adapter.attempt?.questionsDone ?? 0;
+  const quizCanSubmit =
+    quiz && adapter.attempt !== null && quizQuestionsDone + quizAdditionalCount >= adapter.attempt.questionTotal;
+  const quizNextEnabled = savedSessionStatus === "finished" || selected.length > 0;
   const displayedRemaining = attemptRemaining ?? remaining;
   const urgent = displayedRemaining <= 60;
   const resultFooter = singleTurnResultFooter(adapter.finish("single_turn"));
@@ -475,7 +617,24 @@ export function SingleTurnSurface({
         variant="single-turn"
         showTime={sessionTimeActive(adapter)}
         submitAction={
-          writing ? (
+          quiz ? (
+            <>
+              {quizCanSubmit ? null : (
+                <span className="session-submit-reason" id={submitReasonId}>
+                  {QUIZ_SUBMIT_REASON}
+                </span>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!quizCanSubmit || quizBusy || quizSubmitting}
+                aria-describedby={quizCanSubmit ? undefined : submitReasonId}
+                onClick={() => void submitQuiz()}
+              >
+                {quizSubmitting ? "Submitting…" : "Submit assessment"}
+              </button>
+            </>
+          ) : writing ? (
             <>
               {/* The one primary action states why it is inert until an answer exists (#177, T-R1-271). */}
               {canSubmit ? null : (
@@ -497,7 +656,11 @@ export function SingleTurnSurface({
         }
       />
 
-      <SessionAttemptBand attempt={adapter.attempt} />
+      <SessionAttemptBand
+        attempt={adapter.attempt}
+        onNavigate={quiz ? (href) => void navigateQuiz(href) : undefined}
+        nextEnabled={quiz ? quizNextEnabled : true}
+      />
 
       <SessionContextFacts banner={banner} />
 
@@ -518,6 +681,12 @@ export function SingleTurnSurface({
                 meta={multiSelect ? "Select all that apply" : "Single-select"}
               >
                 {refusalNotice}
+                {quizError !== null ? (
+                  <div role="alert" className="note note-danger mb-3">
+                    <span className="note-title">{quizError.title}</span>
+                    <p>{quizError.message}</p>
+                  </div>
+                ) : null}
                 <div className="space-y-2">
                   {question.options.map((option) => {
                     const active = selected.includes(option.id);
@@ -545,6 +714,12 @@ export function SingleTurnSurface({
                     );
                   })}
                 </div>
+                {quiz ? (
+                  <p className="helper faint mt-3">
+                    Your answer is saved when you move between questions; scoring happens once you submit
+                    the assessment.
+                  </p>
+                ) : null}
               </SingleTurnAnswerPanel>
             ) : (
               <SingleTurnAnswerPanel
@@ -709,7 +884,11 @@ export function SingleTurnSurface({
       </SessionWorkspace>
       <SessionAttemptHandoff
         attempt={adapter.attempt}
-        open={(phase === "finished" || phase === "scoring" || phase === "result") && !handoffDismissed}
+        open={
+          !quiz &&
+          (phase === "finished" || phase === "scoring" || phase === "result") &&
+          !handoffDismissed
+        }
         onStay={dismissHandoff}
       />
     </div>

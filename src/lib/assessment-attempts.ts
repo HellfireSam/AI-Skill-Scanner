@@ -35,6 +35,7 @@ import {
   aggregateFinalScore,
   computeAttemptResult,
   isAttemptSessionDone as isDoneFact,
+  isMcqOnlyQuiz,
   selectAttemptSession as selectSession,
   type AttemptOutcomeForAggregate,
 } from "./assessment-attempt-result";
@@ -509,19 +510,26 @@ export async function resolveAssessmentAttemptForSession(
       .filter((fact) => fact.status === "finished" || fact.status === "expired")
       .map((fact) => fact.questionId),
   );
+  // An MCQ-only Attempt is a quiz: a Question that already holds an answer may be
+  // reopened and re-answered (the new Session becomes the Question's answer). The
+  // order rule still applies to an unanswered Question — only the current one can
+  // start. Mixed and weighted Attempts keep the strict ordered progression.
   if (doneQuestionIds.has(args.questionId)) {
-    throw new SessionEngineError(
-      "QUESTION_ALREADY_COMPLETED",
-      "This Question is already complete in this Attempt; move to the next Question.",
-    );
-  }
-  const firstUnfinished = snapshot.questions.find((question) => !doneQuestionIds.has(question.questionId)) ?? null;
-  if (firstUnfinished && firstUnfinished.questionId !== args.questionId) {
-    throw new SessionEngineError(
-      "QUESTION_OUT_OF_ORDER",
-      "Finish the current Question before opening the next one.",
-      { expectedQuestionId: firstUnfinished.questionId, expectedQuestionKey: firstUnfinished.key },
-    );
+    if (!isMcqOnlyQuiz(snapshot.questions)) {
+      throw new SessionEngineError(
+        "QUESTION_ALREADY_COMPLETED",
+        "This Question is already complete in this Attempt; move to the next Question.",
+      );
+    }
+  } else {
+    const firstUnfinished = snapshot.questions.find((question) => !doneQuestionIds.has(question.questionId)) ?? null;
+    if (firstUnfinished && firstUnfinished.questionId !== args.questionId) {
+      throw new SessionEngineError(
+        "QUESTION_OUT_OF_ORDER",
+        "Finish the current Question before opening the next one.",
+        { expectedQuestionId: firstUnfinished.questionId, expectedQuestionKey: firstUnfinished.key },
+      );
+    }
   }
 
   const remainingTimeLimitSeconds = attemptSecondsRemaining(attempt.deadlineAt, now);
@@ -1094,6 +1102,7 @@ export async function loadAssessmentAttemptState(args: {
   });
 
   const inProgress = attempt.status === "in_progress";
+  const quiz = isMcqOnlyQuiz(snapshot.questions);
   const deadlinePassed = hasAttemptDeadlinePassed(attempt.deadlineAt, now);
   const activeFact = facts.find((fact) => fact.status === "active") ?? null;
   let currentQuestionId: number | null = null;
@@ -1123,10 +1132,15 @@ export async function loadAssessmentAttemptState(args: {
         : !available
           ? "unavailable"
           : "not_started";
-    const canOpen =
-      inProgress &&
-      !done &&
-      (active || (available && question.questionId === currentQuestionId && !deadlinePassed));
+    const canOpen = quiz
+      ? // The quiz can reopen any answered Question and the current unanswered one;
+        // a later unanswered Question still waits for the ordered progression.
+        inProgress &&
+        !deadlinePassed &&
+        (active || done || (available && question.questionId === currentQuestionId))
+      : inProgress &&
+        !done &&
+        (active || (available && question.questionId === currentQuestionId && !deadlinePassed));
     return {
       questionId: question.questionId,
       questionKey: question.key,
@@ -1169,6 +1183,7 @@ export async function loadAssessmentAttemptState(args: {
     currentQuestionId,
     currentQuestionKey: currentQuestion?.questionKey ?? null,
     liveSessionId: activeFact?.sessionId ?? null,
+    quiz,
     submitEligible: inProgress && !deadlinePassed && total > 0 && questionsDone === total,
     resultState: attempt.status === "submitted" ? completedOrScoring(computation.resultState) : null,
     score:

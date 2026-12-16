@@ -355,8 +355,9 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(shell.getByRole("link", { name: "Exit", exact: true })).toHaveCount(0);
       await expect(shell.locator("[data-attempt-clock]")).toHaveCount(0);
       await expect(shell.getByText("Time remaining", { exact: true })).toHaveCount(0);
-      await expect(employee.getByRole("link", { name: /previous question/i })).toHaveCount(0);
-      await expect(employee.getByRole("button", { name: /previous question/i })).toHaveCount(0);
+      // The MCQ quiz band carries Previous/Next arrows, both inert on this single-Question Assessment.
+      await expect(shell.getByRole("button", { name: "Previous question" })).toBeDisabled();
+      await expect(shell.getByRole("button", { name: "Next question" })).toBeDisabled();
 
       // Materials viewer closed by default; Expected output stays in the rail.
       await expect(
@@ -368,24 +369,12 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(employee.getByText("Expected output", { exact: true })).toBeVisible();
     });
 
-    await test.step("work the Question and confirm Submit assessment on the last-Question overlay", async () => {
+    await test.step("answer the Question and use the one Submit assessment (no per-Question submit)", async () => {
       // Option B is the seeded correct answer key (deterministic 100).
       await employee.getByRole("button", { name: /^B\b/ }).click();
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-
-      // The last Question opens the Submit confirmation overlay (never a
-      // per-Question report link).
-      const dialog = employee.getByRole("dialog", { name: `Submit ${assessmentName}?` });
-      await expect(dialog).toBeVisible({ timeout: 120_000 });
-      await expect(dialog.getByText("All Questions finished", { exact: true })).toBeVisible();
-      await expect(dialog).toContainText("1 of 1 finished");
-      await expect(dialog).toContainText("Attempt 1 of 2");
-      await expect(dialog).toContainText("Attempt rule");
-      await expect(dialog).toContainText("Highest score");
-      await expect(dialog.getByRole("button", { name: "Keep working", exact: true })).toBeVisible();
-      await expect(
-        dialog.getByRole("button", { name: "Submit assessment", exact: true }),
-      ).toBeVisible();
+      // No per-Question Submit, no handoff overlay and no per-Question report link.
+      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
+      await expect(employee.getByRole("dialog", { name: `Submit ${assessmentName}?` })).toHaveCount(0);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
       await expect(employee.locator('a[href*="/result"]')).toHaveCount(0);
       // Deferred scoring (#366): nothing is scored before Submit assessment.
@@ -401,15 +390,8 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       ]) {
         await expect(employee.getByText(absent)).toHaveCount(0);
       }
-
-      // Keep working dismisses the overlay; the explicit Submit stays available
-      // and still reveals no score or result panel.
-      await dialog.getByRole("button", { name: "Keep working", exact: true }).click();
-      await expect(employee.getByRole("dialog", { name: `Submit ${assessmentName}?` })).toHaveCount(0);
       const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
-      await expect(submit).toBeVisible();
-      await expect(employee.getByText("Final Score")).toHaveCount(0);
-      await expect(employee.getByText("Result breakdown")).toHaveCount(0);
+      await expect(submit).toBeEnabled();
       await submit.click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
@@ -633,16 +615,15 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
 
       // Option A is wrong for the seeded answer key.
       await employee.getByRole("button", { name: /^A\b/ }).click();
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-      const dialog = employee.getByRole("dialog", { name: `Submit ${assessmentName}?` });
-      await expect(dialog).toBeVisible({ timeout: 120_000 });
-      await expect(dialog).toContainText("Attempt 2 of 2");
+      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
       // Deferred scoring: still no per-Question score or result before Submit.
       await expect(employee.getByText("Final Score")).toHaveCount(0);
       await expect(employee.getByText("Result breakdown")).toHaveCount(0);
       await expect(employee.getByText("This Attempt's overall score")).toHaveCount(0);
-      await dialog.getByRole("button", { name: "Submit assessment", exact: true }).click();
+      const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(submit).toBeEnabled();
+      await submit.click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=2$`),
         { timeout: 60_000 },

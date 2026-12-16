@@ -143,6 +143,26 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
   Attempt result computation are otherwise unchanged; the Attempt result and Final Score remain
   derived on read.
 
+**Round 6 (2026-12-16) — MCQ quiz navigation (tickets #372/#373)**
+
+- **The MCQ-only Attempt runs as a quiz.** When every Question in the pinned version is Multiple
+  choice, the Attempt band offers **Previous** and **Next** arrows either side of the Question
+  position, and the header's primary action is **Submit assessment** (the whole Attempt). There is
+  no per-Question **Submit & evaluate** and no Question-finished handoff overlay on this journey.
+- **Answers are saved as the employee moves.** Selecting an option and moving with an arrow (or
+  submitting) records the answer as a finished `pending` Session — still no score, answer key,
+  judge job or report. Moving to a later unanswered Question still follows snapshot order; Next is
+  inert until the current Question has an answer. **Submit assessment** is the only scoring
+  submission and is enabled once every Question has an answer; an early Submit is still refused
+  with `ATTEMPT_INCOMPLETE` and names the unanswered Questions.
+- **Answered Questions reopen.** Previous/Next reopen any answered Question with its saved answer
+  selected; changing it records a new Session for the Question, and the latest Session is the
+  Question's answer (the earlier Session record stays readable). The deadline auto-submit scores
+  the latest saved answers and counts unanswered Questions 0.
+- **Non-MCQ Attempts are unchanged.** Single prompt, Conversation and mixed Attempts keep the
+  ordered journey, the per-Question finish and the Question-finished handoff. The one Submit
+  assessment, the Attempt clock and deferred scoring rules are unchanged for every Attempt.
+
 No open issuer decisions remain. The remaining choices are design variants on the tickets (see
 [After the decisions](#after-the-decisions--design-variants-and-later-work)).
 
@@ -162,12 +182,15 @@ they are not Attempts and not an examinee report.
   employee, attempt number, `status: in_progress | submitted`, `started_at`, `deadline_at`,
   `submitted_at`, `submission_reason: employee | time_limit`). One in-progress Attempt per employee
   per Assessment; finished Attempts are kept as history and counted by the Attempt Policy.
-- **One Attempt = one pass.** The Questions run in snapshot order, each Question once (one Session
-  per Question, one active Session at a time); no per-Question retries inside an Attempt.
+- **One Attempt = one pass.** The Questions run in snapshot order; there are no per-Question
+  retries inside an Attempt (a retry is a new Attempt). On the MCQ-only quiz journey an answered
+  Question can be reopened and re-answered — the latest Session is its answer and earlier Session
+  records stay readable (round 6).
 - **Completion.** Explicit **Submit assessment** (idempotent, server-authoritative) is the
-  completion event, offered on the last Question once every Question has a finished Session. A
-  zero-Turn abandoned Session leaves the Attempt resumable at that Question. On the deadline the
-  Attempt auto-submits; unanswered Questions count 0. No abandon action.
+  completion event, enabled once every Question has a finished Session: offered on the last
+  Question on the non-quiz journey and in the header on the MCQ quiz journey. A zero-Turn
+  abandoned Session leaves the Attempt resumable at that Question. On the deadline the Attempt
+  auto-submits; unanswered Questions count 0. No abandon action.
 - **States (derived, never stored as a report state):** not started → in progress → scoring (any
   Question judge still `scoring`) → completed; a `zero` flag when a Question counted as 0; a failed
   Question folds into 0; a time-limit end is `submission_reason = time_limit`, not a separate state.
@@ -203,7 +226,9 @@ they are not Attempts and not an examinee report.
   Attempt context beside it (round 3, answer B); it surfaces on the Assessments list row, the home
   completed row and each report's context line.
 - **Progression inside an Attempt.** The next action is the first Question in snapshot order with no
-  finished Session; a finished Session never becomes next-work; after all Questions, Submit.
+  finished Session; a finished Session never becomes next-work; after all Questions, Submit. On
+  the MCQ-only quiz journey the Previous/Next arrows traverse answered Questions and the current
+  unanswered one; a later unanswered Question is still not open before the current one.
 - **`nextWork`** in `employee-home.ts`: (1) a live Session to resume; (2) the first unfinished
   Question of the in-progress Attempt; (3) the first Question of a not-started delivered Assessment;
   (4) the report entry for a completed Assessment (or Retake if Attempts remain) — resolved with the

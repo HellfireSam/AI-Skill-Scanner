@@ -2,7 +2,9 @@
 
 **Status:** accepted (14 December 2026; employee walkthrough implementation #337–#347; amended
 16 December 2026 by the employee-walkthrough refinement batch #365–#369: deferred scoring at
-Submit, four learner labels, three learning categories and the Dossier C report). Spec:
+Submit, four learner labels, three learning categories and the Dossier C report; amended again
+16 December 2026 by the MCQ quiz navigation #372/#373: Previous/Next arrows and one Submit
+assessment for Multiple-choice-only Attempts). Spec:
 [Employee Assessment attempt, completion and report](../specs/employee-assessment-attempt-and-result.md)
 (accepted 14 December 2026; revised 16 December 2026); published contract:
 [Assessment-level Attempt — route, read-model and API contract](../specs/assessment-attempt-api-contract.md).
@@ -157,6 +159,25 @@ see**. This supersedes the original per-Question judging at Session finish for e
   source for the Course Library, the home learning journey and report Next steps. The ticket
   designs remain T-20261214-002/T-005/T-006/T-008; this ADR records the durable product and
   backend decision.
+
+## Amendment — MCQ quiz navigation (16 December 2026, #372/#373)
+
+A **Multiple-choice-only Attempt** runs as a quiz. This journey supersedes the Question-finished
+handoff and the per-Question Submit for those Attempts only:
+
+- The Attempt band carries **Previous** and **Next** arrows either side of the Question position
+  and the header's primary action is **Submit assessment** (the whole Attempt). There is no
+  per-Question **Submit & evaluate** and no Question-finished handoff overlay.
+- Selecting an option and moving with an arrow records the answer as a finished `pending` Session
+  (no score, answer key, judge job or report). **Submit assessment** is the only scoring submission
+  and is enabled once every Question has an answer; an early Submit remains `ATTEMPT_INCOMPLETE`,
+  naming the unanswered Questions; the deadline auto-submit scores the latest saved answers and
+  counts unanswered Questions 0.
+- An answered MCQ Question reopens with its saved answer selected and can be re-answered; the
+  latest Session is the Question's answer and the earlier Session record stays readable. The order
+  rule still gates a later unanswered Question (only the current one can be opened).
+- Single prompt, Conversation and mixed Attempts keep the ordered journey, the per-Question finish
+  and the Question-finished handoff. Everything else in this ADR is unchanged.
 
 ## Consequences
 

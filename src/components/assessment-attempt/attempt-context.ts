@@ -47,6 +47,18 @@ export interface AttemptRunnerContext {
   dueDateLabel: string | null;
   /** The next Question's take route, or null on the last Question. */
   nextQuestionHref: string | null;
+  /** The previous Question's take route, or null on the first Question. */
+  previousQuestionHref: string | null;
+  /** True when the pinned version is Multiple choice only: the quiz journey. */
+  quiz: boolean;
+  /** The answer already recorded for this Question (empty when unanswered). */
+  savedSelection: number[];
+  /** The latest Session for this Question, active or finished; null when unanswered. */
+  savedSessionId: number | null;
+  /** Whether that Session is still live or already holds the recorded answer. */
+  savedSessionStatus: "active" | "finished" | null;
+  /** How many Questions currently hold a finished Session. */
+  questionsDone: number;
   /** The per-Attempt Assessment report route. */
   reportHref: string;
   /** Where Exit leaves the journey (and keeps the Attempt resumable). */

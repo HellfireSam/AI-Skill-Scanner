@@ -1617,6 +1617,8 @@ export interface AssessmentAttemptState {
   currentQuestionId: number | null;
   currentQuestionKey: string | null;
   liveSessionId: number | null;
+  /** True when the pinned version is Multiple choice only (the quiz journey). */
+  quiz: boolean;
   /** True only when in progress, before the deadline and every Question is finished. */
   submitEligible: boolean;
   resultState: AssessmentAttemptResultState | null;

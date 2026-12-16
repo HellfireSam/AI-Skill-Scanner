@@ -60,6 +60,12 @@ const ATTEMPT: AttemptRunnerContext = {
   serverNow: "2026-12-15T10:30:00.000Z",
   dueDateLabel: "Due 3 days ago",
   nextQuestionHref: "/employee/questions/q-two?assessmentId=9&attempt=2",
+  previousQuestionHref: null,
+  quiz: false,
+  savedSelection: [],
+  savedSessionId: null,
+  savedSessionStatus: null,
+  questionsDone: 0,
   reportHref: "/employee/assessments/9/result?attempt=2",
   exitHref: "/employee",
 };

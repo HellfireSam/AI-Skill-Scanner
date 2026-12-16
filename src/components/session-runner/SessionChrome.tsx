@@ -12,8 +12,20 @@ import type { ContextBanner } from "./types";
  */
 
 /** The Attempt band under the session header; null outside Attempt mode. */
-export function SessionAttemptBand({ attempt }: { attempt: AttemptRunnerContext | null }) {
-  return attempt === null ? null : <AttemptShellBar context={attempt} />;
+export function SessionAttemptBand({
+  attempt,
+  onNavigate,
+  nextEnabled = true,
+}: {
+  attempt: AttemptRunnerContext | null;
+  /** The quiz arrows save the current answer and then move; absent on plates. */
+  onNavigate?: (href: string) => void;
+  /** False while the current Question still needs an answer before moving on. */
+  nextEnabled?: boolean;
+}) {
+  return attempt === null ? null : (
+    <AttemptShellBar context={attempt} onNavigate={onNavigate} nextEnabled={nextEnabled} />
+  );
 }
 
 /** The context facts line above the workspace; null when the mount carries none. */
