@@ -23,9 +23,9 @@ The lane table below is generated from the suite registry by `npm run status:gen
 <!-- suite-lanes:start -->
 | Command | Lane | What it runs |
 |---|---|---|
-| `npm test` | fast | every fast-lane suite — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (32 suites; the parity oracle runs as a standalone script) |
+| `npm test` | fast | every fast-lane suite — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (33 suites; the parity oracle runs as a standalone script) |
 | `npm run test:integration` | integration | every integration-lane suite (35 suites; seeded suites clone template databases, while schema/storage/materials-files/template and build-dependent `boot` keep their own setup — `boot` needs `npm run build` first, which CI's quality job provides) |
-| `npm run test:all` | both | every non-e2e suite (67 suites) |
+| `npm run test:all` | both | every non-e2e suite (68 suites) |
 <!-- suite-lanes:end -->
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
@@ -35,7 +35,8 @@ Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text
 - Select a case by name with `node --import tsx --test --test-name-pattern="<substring of the case name>" <file from its registry entry>` (for example `node --import tsx --test --test-name-pattern="Call budgets" scripts/test-egress.ts`). Node treats the pattern as a regular expression, so escape metacharacters such as `(` or `#`, or pass a plain substring.
 - Case teardown is covered against a real connection by `test:harness-teardown`: it runs case suites without `--test-force-exit` and proves the database pool closes after both a passing and a failing case.
 - `npm test` and `npm run test:integration` default to four workers; `--workers n` overrides it, and `npm run test:all` runs serially. With workers, the integration lane gives every worker its own working database (`<test>_w<slot>_test`), all cloned from one shared template named by `TEST_DB_TEMPLATE_ROOT`, and its own copy of the template's seeded object store; two workers never share a schema, queue or object store. `DATABASE_POOL_MAX=10` against Postgres `max_connections=100` makes about eight workers the practical ceiling.
-- CI runs the **quality** job (typecheck, lint, production build, boot smoke test — the only build-dependent suite — and the fast lane), a four-shard **integration** matrix (`--shard i/4 --exclude boot --workers 2`) and the **acceptance** ship-gate job. A push gets fast feedback in about a minute and the whole database lane in under five.
+- TypeScript is split into two programs: `npm run typecheck` compiles the app (`tsconfig.json`: `src/` and the build configs, excluding tests, e2e and scripts) and `npm run typecheck:test` compiles the test/e2e/script program (`tsconfig.test.json`). Both run in CI's quality job.
+- CI runs the **changes** job (path/label gate for the heavy jobs), the **quality** job (both typechecks, lint, the docs/status/catalogue checks, production build, boot smoke test — the only build-dependent suite — and the fast lane), a four-shard **integration** matrix (`--shard i/4 --exclude boot --workers 2`), the shared **docker-image** build and the path/label-gated **containers** and **acceptance** jobs. A push gets fast feedback in about a minute and the whole database lane in under five.
 - The parity oracle (`test:parity`) deliberately stays a standalone, dependency-free command rather than a `node:test` scenario: it blocks the network and empties `PATH` before importing the scorer. It is the only fast-lane registry entry not run through `node:test`.
 
 ## Template test databases (seed once, clone per suite)
@@ -702,7 +703,7 @@ npm run test:legacy    # guard self-test
 npm run guard:legacy   # the guard itself (also runs via `prebuild` on every build)
 ```
 
-The Phase 2 cutover deleted the legacy `/api/evaluate` route, the Python interactive runner, the stdin/stdout protocol v1, SQLite persistence and the local-disk artifact path. `scripts/guard-legacy.ts` scans the runtime tree (`src/`, `workers/`) and the deleted paths, and fails `npm run build`/`typecheck`/`lint` (through their pre-hooks) and CI if any of them reappears: a legacy route string or directory, `evaluateQuestion`, `node:sqlite`, the interactive runner, a protocol-v1 call/constant or the legacy evaluation module. `test:legacy` proves the guard passes on the cut-over tree *and* that it catches each reintroduction in a temporary fixture tree. Docs and ADRs may still describe the deleted path; runtime code may not contain it.
+The Phase 2 cutover deleted the legacy `/api/evaluate` route, the Python interactive runner, the stdin/stdout protocol v1, SQLite persistence and the local-disk artifact path. `scripts/guard-legacy.ts` scans the runtime tree (`src/`, `workers/`) and the deleted paths, and fails `npm run build` (through its `prebuild` hook) and CI if any of them reappears: a legacy route string or directory, `evaluateQuestion`, `node:sqlite`, the interactive runner, a protocol-v1 call/constant or the legacy evaluation module. `test:legacy` proves the guard passes on the cut-over tree *and* that it catches each reintroduction in a temporary fixture tree. Docs and ADRs may still describe the deleted path; runtime code may not contain it.
 
 ## Postgres persistence foundation
 
@@ -1406,10 +1407,16 @@ Export action's stated reason, and the hostile-key header hardening.
 npm run test:e2e
 ```
 
-Thirteen Playwright specs over the real compose stack in **fixture mode**, **seeded with the
-pilot profile** — no provider key, public network or token spend, and no journey step
-references a Question outside the pilot bank (#170). The stack must be up, healthy and
-pilot-seeded first; CI does exactly this in the G5 job:
+The Playwright specs run in **fixture mode** against a **pilot-seeded** stack — no provider key,
+public network or token spend, and no journey step references a Question outside the pilot bank
+(#170). Locally `npm run test:e2e` starts a fixture-mode webServer on free ports `3100`/`3101`: it
+builds the production app and serves web and worker itself, and its globalSetup rebuilds the pilot
+seed once. CI's acceptance job keeps the default URL and reuses its already-healthy compose stack
+(`reuseExistingServer` is enabled under `CI`), skipping that setup seed (`E2E_SKIP_SEED=1`).
+`E2E_BASE_URL` targets an external stack without starting a webServer. The specs share that one
+seeded database in a single worker and mutate durable state, so per-file database state is not
+used: testing the whole suite starts from one fresh pilot seed, while most specs still create their
+own Questions, Assessments and employees and the rest restore what they change. The specs are:
 
 - `e2e/pilot.spec.ts` — the end-to-end acceptance journey (below);
 - `e2e/rubric-config.spec.ts` (#288) — the read-only fixed rubrics, the guidance pencil and
@@ -1484,11 +1491,16 @@ durable state.
 
 
 ```bash
+# Local: Postgres only; the Playwright webServer starts fixture-mode web + worker itself.
+docker compose -f infra/compose.yml up -d postgres
+npm run test:e2e:install   # once: Chromium
+npm run test:e2e           # globalSetup rebuilds the pilot seed; E2E_BASE_URL skips the webServer
+
+# Or against an already-running fixture-mode compose stack:
 PFE_PROVIDER_MODE=fixture AUTH_SECRET=<secret> \
   docker compose -f infra/compose.yml up -d --build
 docker compose -f infra/compose.yml --profile demo run --rm seed
-npm run test:e2e:install   # once: Chromium
-npm run test:e2e
+E2E_BASE_URL=http://127.0.0.1:3100 E2E_SKIP_SEED=1 npm run test:e2e
 ```
 
 The journey covers the retained pilot Conversation (`operations-fix-prioritisation-evidence`) end
@@ -1546,27 +1558,48 @@ fixture fails fast instead of only in the slower acceptance job.
 
 ## Containers
 
-A separate CI job builds the pilot image and validates the compose file:
+The shared **docker-image** CI job validates the compose file and builds the pilot image once with
+these commands; the container stack health check and the acceptance job then load that same image
+artifact and run `docker compose up -d --no-build`:
 
 ```bash
 docker compose -f infra/compose.yml config > /dev/null
-docker build -f infra/Dockerfile -t prompting-fluency-evaluation .
+docker build -f infra/Dockerfile -t prompting-fluency-evaluation:local .
 ```
+
+Local operators build the same image with the same commands.
 
 See [deployment.md](./deployment.md) for the stack, health checks and secrets.
 
 ## CI
 
-CI (`.github/workflows/ci.yml`) runs four jobs.
+CI (`.github/workflows/ci.yml`) runs six jobs: `changes`, `quality`, `integration`,
+`docker-image`, `containers` and `acceptance`.
 
-**Quality** — against a Postgres 16 service container: types, lint, one production build, the
-build-dependent boot smoke test and the fast lane:
+**Changes** — compares a pull request's base (or a push's previous commit) through
+`scripts/ci-changes.mjs` and sets the `containers` and `acceptance` flags. Quality and integration
+run on every change; the image build and the two heavy consumers run only when a path that can
+affect them changed, or when a pull request carries the `run-containers` / `run-acceptance` label.
+A push with no previous commit runs both. The path classifier is pure and pinned by the fast
+`test:ci-changes` suite.
+
+**Quality** — against a Postgres 16 service container: app and test types, ESLint, the
+documentation/status checks, one production build, the build-dependent boot smoke test and the
+fast lane:
 
 ```
-npm ci → typecheck → lint → build → db:migrate → test:boot → npm test
+npm ci → typecheck → typecheck:test → lint → check:docs → build → db:migrate → test:boot → npm test
 ```
 
-The G6 guard runs once per push through `prebuild`; `prelint` no longer repeats it, and instead runs the documentation checks: generated `STATUS.md`/ADR-index/package-suite-scripts/testing-lane-table freshness (`status:check`), instrument-catalogue freshness (`catalogue:check`) and the docs-truth gate (`docs:check`: links, code references, ADR Status lines, retired tokens and the demo seed counts — Attempts, Questions, Validations, Employees and Functions — verified against `src/lib/seed-counts.ts`). The gate has no live exceptions; ADR bodies, research notes and `docs/history/` are exempt from the current-claim rules by documented reason, because they record what was true when written.
+`lint` is ESLint only. The generated-doc, catalogue, docs-truth and ticket-index checks moved out
+of the lint hook into `npm run check:docs`: generated `STATUS.md`/ADR-index/package-suite-scripts/
+testing-lane-table freshness (`status:check`), instrument-catalogue freshness
+(`catalogue:check`), the docs-truth gate (`docs:check`: links, code references, ADR Status lines,
+retired tokens and the demo seed counts — Attempts, Questions, Validations, Employees and Functions
+— verified against `src/lib/seed-counts.ts`) and `review:check-tickets`. The gate has no live
+exceptions; ADR bodies, research notes and `docs/history/` are exempt from the current-claim rules
+by documented reason, because they record what was true when written. The G6 guard runs once per
+push through `prebuild`.
 
 **Integration** — a four-shard matrix, each shard against its own Postgres 16 service container:
 
@@ -1578,19 +1611,22 @@ Every worker clones its own working database from the one migrated-and-seeded te
 serial-only suites (queue, judge, template-database contract) run alone within their shard. The
 shards are independent (`fail-fast: false`), so one red shard does not hide the other three.
 
-**Container image build** — validates the compose stack, builds `infra/Dockerfile`, brings the
-whole stack up with `docker compose up -d --build`, waits for the web and worker health
-endpoints, and tears it down.
+**Docker image** — path/label-gated; validates the compose stack, builds `infra/Dockerfile` once
+and uploads the compressed image artifact for the two consumers.
 
-**G5 Playwright acceptance** — installs Chromium, brings the compose stack up in fixture mode,
-waits for web and worker health, seeds the offline demo dataset with the **pilot
-profile** (`docker compose --profile demo run --rm seed`), runs `npm run test:e2e`, uploads
-failure traces
-and tears the stack down.
+**Container stack health check** — path/label-gated; loads the shared image, brings the compose
+stack up with `--no-build`, waits for the web and worker health endpoints, and tears it down.
 
-No provider key or live model call is involved anywhere: every gate runs in CI; gate membership and the jobs are generated in [STATUS.md](../STATUS.md). See the plan
-for what each gate proves. `npm run guard:legacy` runs once per push through `prebuild`; the
-UI-refresh pure suites (`test:vocabulary`, `test:rubric-display`,
-`test:peer-comparison`, `test:session-limits`, `test:scoring-editor`) and the refreshed
-`test:session-report`/`test:refused-attempts` expectations pin the surfaces this branch
-changed.
+**G5 Playwright acceptance** — path/label-gated; installs Chromium, loads the shared image, brings
+the compose stack up in fixture mode with `--no-build`, waits for web and worker health, seeds the
+offline demo dataset with the **pilot profile**
+(`docker compose --profile demo run --rm seed`, with `E2E_SKIP_SEED=1` so the Playwright
+globalSetup seed is skipped), runs `npm run test:e2e`, uploads failure traces and tears the stack
+down.
+
+No provider key or live model call is involved anywhere: every gate runs in CI; gate membership
+and the jobs are generated in [STATUS.md](../STATUS.md). See the plan for what each gate proves.
+`npm run guard:legacy` runs once per push through `prebuild`; the UI-refresh pure suites
+(`test:vocabulary`, `test:rubric-display`, `test:peer-comparison`, `test:session-limits`,
+`test:scoring-editor`) and the refreshed `test:session-report`/`test:refused-attempts` expectations
+pin the surfaces this branch changed.

@@ -2,7 +2,7 @@
 
 Start here. This page says which document is authoritative for what; when two documents disagree
 about a fact, the document named here for that fact wins. Generated facts — status, gates, seed
-counts and the decision index — are produced from source and checked in `prelint`, so they cannot
+counts and the decision index — are produced from source and checked in `npm run check:docs`, so they cannot
 drift by hand.
 
 ## The four live classes

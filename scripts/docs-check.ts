@@ -21,7 +21,7 @@
  *
  * Usage:
  *
- *   npm run docs:check           # fail on new violations (prelint + CI)
+ *   npm run docs:check           # fail on new violations (check:docs + CI)
  *   npm run docs:check -- --report   # print everything, including allowlisted violations
  */
 

@@ -7,7 +7,7 @@
    employee frame fits it to the viewport, and the preview frame sets it to 1.
 
    Extracted from the per-Assessment employee result (ticket T-20261214-002) so
-   a card or copy change is made once. Design tokens come from globals.css.
+   a card or copy change is made once. Design tokens come from `src/app/styles/tokens.css`.
    ========================================================================== */
 
 /* ------------------------------------------------------- attempts selector */

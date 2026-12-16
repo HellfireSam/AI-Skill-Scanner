@@ -17,6 +17,7 @@ import {
 import { getEmployeeQuestionAccess } from "@/lib/assessment-attempt-reads";
 import { getSession } from "@/lib/engine";
 import { examineeMaterials, isMultiSelect, materialItemsOrFallback } from "@/lib/examinee-view";
+import "../../../styles/session.css";
 
 export const dynamic = "force-dynamic";
 

@@ -1,0 +1,203 @@
+/* ==========================================================================
+   AI Skill Scanner — PwC-HK-inspired visual world: design tokens
+
+   Fonts and the :root design tokens every surface reads, including the
+   responsive shell values and the report fit factor. Shared base elements and
+   primitives live in base.css; surface-only rules live in session.css,
+   report.css and admin.css, imported by the surfaces that use them. Keep
+   tailwind.config.ts in step with the token values here.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- fonts */
+
+@font-face {
+  font-family: "Charis SIL";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/charis-sil-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Charis SIL";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/charis-sil-400-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Charis SIL";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/charis-sil-700-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Charis SIL";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/charis-sil-700-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Arimo";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/arimo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Arimo";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/arimo-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+/* --------------------------------------------------------------- tokens */
+
+:root {
+  color-scheme: light;
+
+  --white: #ffffff;
+  --ink: #000000;
+  --text: #2d2d2d;
+  --muted: #4c5056;
+  --faint: #6b7280;
+
+  --grey-50: #f5f7f8;
+  --grey-100: #f2f2f2;
+  --line: #dfe3e6;
+  --line-strong: #cbd1d6;
+
+  --orange: #fd5108;
+  --orange-deep: #c52b09;
+  --orange-tint: #ffe8d4;
+  --orange-wash: #fff5ed;
+
+  --error: #dc2626;
+  --error-deep: #b32618;
+  --error-wash: #fdecec;
+  --error-text: #7f1d1d;
+  --success: #059669;
+  --success-text: #047857;
+  --pending: #8a4b00;
+
+  --serif: "Charis SIL", Charter, Georgia, "Times New Roman", serif;
+  --sans: "Arimo", Arial, Helvetica, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --container: 1280px;
+  --header-h: 56px;
+  --pad: 40px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* The one role-based type scale (#173). These variables are the source of
+     truth for every type size; the named role classes below read them and
+     `tailwind.config.ts` mirrors them as `text-*` utilities for new surfaces. */
+  --text-page-title: 40px;
+  --text-section-title: 20px;
+  --text-sub-title: 16px;
+  --text-row-title: 15px;
+  --text-table-header: 15px;
+  --text-table-row: 14px;
+  --text-body: 15px;
+  --text-section-sub: 14px;
+  --text-field-label: 13px;
+  --text-helper: 13px;
+  --text-micro: 12px;
+  /* Control and display steps used by the chrome, so the shell does not
+     hardcode a size outside the scale. */
+  --text-control: 16px;
+
+  /* Legacy aliases (retired Evidence Plate names) — surfaces not yet
+     restructured keep working against the new palette. */
+  --paper: #ffffff;
+  --plate: #ffffff;
+  --panel: #f5f7f8;
+  --panel-strong: #edf0f2;
+  --zebra: #ffffff;
+  --sunk: #f5f7f8;
+  --graphite: #2d2d2d;
+  --rule: #dfe3e6;
+  --rule-strong: #cbd1d6;
+  --measure: #fd5108;
+  --measure-deep: #c52b09;
+  --measure-tint: #fff5ed;
+  --signal: #dc2626;
+  --signal-tint: #fee2e2;
+  --ready: #059669;
+  --ready-tint: #ecfdf5;
+  --pending-tint: #fff5ed;
+  --series-1: #2d2d2d;
+  --series-2: #fd5108;
+  --series-3: #eb8c00;
+  --series-4: #787e8a;
+  --font-mono: var(--mono);
+  --shadow-pop: none;
+}
+
+/* Responsive shell overrides (unlayered so they win over the :root defaults). */
+@media (max-width: 1023px) {
+  :root {
+    --pad: 28px;
+  }
+}
+@media (max-width: 639px) {
+  :root {
+    --pad: 20px;
+    --header-h: 60px;
+  }
+}
+
+/* ------------------------------------------------- Employee Assessment result
+   fit scale fallback (T-20261214-002). The live page sets `--rep-dh` inline on
+   <html> with the proposal's 0.6–1.02 measuring loop; these breakpoints are the
+   no-JS fallback for the static source-tree snapshot (which cannot run the
+   loop), mirroring the loop's factor at the common desktop viewports so the
+   captured page never clips and is never smaller than the ticket view. */
+:root {
+  --rep-dh: 1.02;
+}
+@media (min-width: 1101px) and (max-height: 970px) { :root { --rep-dh: 0.98; } }
+@media (min-width: 1101px) and (max-height: 950px) { :root { --rep-dh: 0.96; } }
+@media (min-width: 1101px) and (max-height: 900px) { :root { --rep-dh: 0.94; } }
+@media (min-width: 1101px) and (max-height: 880px) { :root { --rep-dh: 0.90; } }
+@media (min-width: 1101px) and (max-height: 850px) { :root { --rep-dh: 0.88; } }
+@media (min-width: 1101px) and (max-height: 820px) { :root { --rep-dh: 0.86; } }
+@media (min-width: 1101px) and (max-height: 800px) { :root { --rep-dh: 0.82; } }
+@media (min-width: 1101px) and (max-height: 780px) { :root { --rep-dh: 0.80; } }
+@media (min-width: 1101px) and (max-height: 750px) { :root { --rep-dh: 0.78; } }
+@media (min-width: 1101px) and (max-height: 740px) { :root { --rep-dh: 0.76; } }
+@media (min-width: 1101px) and (max-height: 710px) { :root { --rep-dh: 0.74; } }
+@media (min-width: 1101px) and (max-height: 690px) { :root { --rep-dh: 0.72; } }
+@media (min-width: 1101px) and (max-height: 670px) { :root { --rep-dh: 0.70; } }
+@media (min-width: 1101px) and (max-height: 650px) { :root { --rep-dh: 0.68; } }
+
+@media (min-width: 1101px) and (max-width: 1320px) and (max-height: 920px) { :root { --rep-dh: 0.92; } }
+@media (min-width: 1101px) and (max-width: 1320px) and (max-height: 850px) { :root { --rep-dh: 0.84; } }
+@media (min-width: 1101px) and (max-width: 1320px) and (max-height: 820px) { :root { --rep-dh: 0.82; } }
+@media (min-width: 1101px) and (max-width: 1320px) and (max-height: 760px) { :root { --rep-dh: 0.76; } }
+@media (min-width: 1101px) and (max-width: 1320px) and (max-height: 700px) { :root { --rep-dh: 0.72; } }
+@media (min-width: 1101px) and (max-width: 1240px) and (max-height: 860px) { :root { --rep-dh: 0.82; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 960px) { :root { --rep-dh: 0.88; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 860px) { :root { --rep-dh: 0.84; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 820px) { :root { --rep-dh: 0.82; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 800px) { :root { --rep-dh: 0.80; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 760px) { :root { --rep-dh: 0.78; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 740px) { :root { --rep-dh: 0.74; } }
+@media (min-width: 1101px) and (max-width: 1180px) and (max-height: 710px) { :root { --rep-dh: 0.72; } }

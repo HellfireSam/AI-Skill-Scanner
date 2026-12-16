@@ -5,7 +5,7 @@
    header, the white hero over the issuer-supplied faceted art, the three tabs,
    and the flat table (variant A, recommended). No scaling transforms and no
    up/down scaling of recurring components. Only canonical tokens from
-   globals.css are used; this module never edits global CSS.
+   `src/app/styles/tokens.css` are used; this module never edits global CSS.
    ========================================================================== */
 
 .shell {

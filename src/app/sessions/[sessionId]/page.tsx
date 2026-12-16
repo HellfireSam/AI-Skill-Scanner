@@ -10,6 +10,7 @@ import { currentIdentity, homePathFor } from "@/lib/auth/server";
 import { buildAttemptReportHref } from "@/lib/assessment-attempts";
 import { findSessionAssessmentReportTarget } from "@/lib/employee-assessment-result";
 import { ATTEMPT_STATUS_COPY, SESSION_STATUS_COPY } from "@/lib/vocabulary";
+import "../../styles/report.css";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Session report" };

@@ -7,6 +7,7 @@ import { examineeMaterials, isMultiSelect, materialItemsOrFallback } from "@/lib
 import { SessionRunner, toSessionRunnerQuestion } from "@/components/session-runner";
 import { ArrowLeftIcon } from "@/components/icons";
 import { PageHeader, SectionHeading, StatusStamp, TypeMark } from "@/components/ui";
+import "../../../../../styles/session.css";
 
 export const dynamic = "force-dynamic";
 

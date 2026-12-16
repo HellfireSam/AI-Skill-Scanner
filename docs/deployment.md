@@ -64,6 +64,15 @@ npm run test:e2e:install                                         # once: Chromiu
 npm run test:e2e                                                 # the G5 journey
 ```
 
+For a host-only acceptance run, bring up Postgres and let Playwright start the fixture-mode web and
+worker processes itself (the local webServer, #362); it rebuilds the pilot seed on each run:
+
+```bash
+docker compose -f infra/compose.yml up -d postgres
+npm run test:e2e:install
+npm run test:e2e
+```
+
 The `seed` service is behind the `demo` profile because a pilot deployment seeds its own
 data; `run --rm seed` rebuilds the demo Organization and exits. Fixture mode makes no model
 call and spends no tokens, so the stack needs no `LLM_API_KEY`.
@@ -441,13 +450,15 @@ assessments/minute** and **≤ $0.01 per assessment** at the documented Turn sha
 
 ## CI
 
-`.github/workflows/ci.yml` runs typecheck, lint, G1/G2, the production build, the
-Postgres persistence suites, the queue integration test and the provider contract
-tests. A dedicated **container-image job** builds the image, boots this compose
-stack, waits for the web (`/api/health`) and worker (`/health`) probes and tears it
-down. A separate **G5 acceptance job** boots the stack in fixture mode, seeds the
-offline demo, runs the Playwright journey (`e2e/`) and uploads failure traces.
-Nothing needs a provider key or the public network.
+`.github/workflows/ci.yml` runs the app and test typechecks, ESLint, the
+documentation/status checks (`npm run check:docs`), the production build and the fast and
+integration lanes on every change. A shared **docker-image job** builds the image once; the
+**container stack health check** and a separate **G5 acceptance job** load that same image, and
+both are gated by changed paths or the `run-containers` / `run-acceptance` pull-request labels.
+The container check boots this compose stack and waits for the web (`/api/health`) and worker
+(`/health`) probes; the acceptance job boots the stack in fixture mode, seeds the offline demo,
+runs the Playwright journey (`e2e/`) and uploads failure traces. Nothing needs a provider key or
+the public network.
 
 ## Single-replica assumptions
 

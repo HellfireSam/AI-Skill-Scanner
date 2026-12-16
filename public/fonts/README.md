@@ -1,7 +1,7 @@
 # Self-hosted fonts
 
 Both families are served from this directory as WOFF2 (latin + latin-ext subsets), declared in
-`src/app/globals.css` with `@font-face`. They are fetched with the Impeccable `font-fetch` helper so the
+`src/app/styles/tokens.css` with `@font-face`. They are fetched with the Impeccable `font-fetch` helper so the
 build has no runtime font dependency and no layout shift from a third-party host.
 
 | Family | Role | Weights | Source | License |

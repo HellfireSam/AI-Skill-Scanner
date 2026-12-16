@@ -13,10 +13,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    # Quality and integration run on every change. The Docker build and the
+    # fixture-mode browser acceptance journey are gated by changed paths (see
+    # scripts/ci-changes.mjs), or forced on a pull request with the
+    # `run-containers` / `run-acceptance` label.
+    name: Changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      containers: ${{ steps.paths.outputs.containers }}
+      acceptance: ${{ steps.paths.outputs.acceptance }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed paths
+        id: paths
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+            range="origin/${{ github.base_ref }}...HEAD"
+          else
+            before="${{ github.event.before }}"
+            if [ -z "$before" ] || [ "$before" = "0000000000000000000000000000000000000000" ]; then
+              echo "containers=true" >> "$GITHUB_OUTPUT"
+              echo "acceptance=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            range="$before..HEAD"
+          fi
+          if ! changed=$(git diff --name-only "$range"); then
+            echo "containers=true" >> "$GITHUB_OUTPUT"
+            echo "acceptance=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s\n' "$changed" | node scripts/ci-changes.mjs >> "$GITHUB_OUTPUT"
+
   quality:
-    # Cheap feedback first: types, lint, one production build, the fast lane and
-    # the one suite that needs the build (the boot smoke test). The database lane
-    # runs as a separate sharded matrix below.
+    # Cheap feedback first: app and test types, lint, the documentation/status
+    # checks, one production build, the fast lane and the one suite that needs the
+    # build (the boot smoke test). The database lane runs as a sharded matrix below.
     name: Typecheck, lint, build and fast lane
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -68,8 +107,18 @@ jobs:
         run: npm run typecheck
         timeout-minutes: 5
 
+      - name: Typecheck tests and scripts
+        run: npm run typecheck:test
+        timeout-minutes: 5
+
       - name: Lint
         run: npm run lint
+        timeout-minutes: 5
+
+      # The generated-doc, catalogue, docs-truth and ticket-index checks are not
+      # part of `lint`; they run as their own gate.
+      - name: Documentation, status, catalogue and ticket checks
+        run: npm run check:docs
         timeout-minutes: 5
 
       # The production build must not need a live database; prebuild runs the G6 guard.
@@ -152,6 +201,35 @@ jobs:
         run: npm run test:integration -- --shard ${{ matrix.shard }}/4 --exclude boot --workers 2
         timeout-minutes: 15
 
+  docker-image:
+    # One image build shared by the stack health check and the acceptance journey.
+    # Both consumers load this artifact and start compose with --no-build.
+    name: Build the pilot image
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: changes
+    if: needs.changes.outputs.containers == 'true' || needs.changes.outputs.acceptance == 'true' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'run-containers') || contains(github.event.pull_request.labels.*.name, 'run-acceptance')))
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Validate the compose stack
+        run: docker compose -f infra/compose.yml config > /dev/null
+
+      - name: Build the web/worker image
+        run: docker build -f infra/Dockerfile -t prompting-fluency-evaluation:local .
+
+      - name: Export the built image
+        run: docker save prompting-fluency-evaluation:local | gzip -1 > pilot-image.tar.gz
+
+      - name: Upload the built image
+        uses: actions/upload-artifact@v4
+        with:
+          name: pilot-image
+          path: pilot-image.tar.gz
+          retention-days: 1
+
   acceptance:
     # G5: the pilot acceptance run against the real compose stack in fixture mode.
     # No provider key, public network or token spend is involved: the Conversation
@@ -159,6 +237,8 @@ jobs:
     name: G5 Playwright acceptance (fixture-mode compose stack)
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    needs: [changes, docker-image]
+    if: needs.changes.outputs.acceptance == 'true' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-acceptance'))
 
     env:
       # The compose stack runs the image with NODE_ENV=production, so Auth.js needs
@@ -179,6 +259,9 @@ jobs:
       # The seeded demo admin the acceptance journey signs in with.
       SEED_ADMIN_EMAIL: admin@hk.pwc.com
       SEED_ADMIN_PASSWORD: admin
+      # The compose stack is seeded explicitly below; skip Playwright's local
+      # fixture globalSetup seed so the stack seed stays authoritative.
+      E2E_SKIP_SEED: "1"
 
     steps:
       - name: Check out
@@ -196,11 +279,16 @@ jobs:
       - name: Install the Chromium acceptance browser
         run: npx playwright install --with-deps chromium
 
-      - name: Validate the compose stack
-        run: docker compose -f infra/compose.yml config > /dev/null
+      - name: Download the built image
+        uses: actions/download-artifact@v4
+        with:
+          name: pilot-image
+
+      - name: Load the built image
+        run: gunzip -c pilot-image.tar.gz | docker load
 
       - name: Bring up the fixture-mode stack
-        run: docker compose -f infra/compose.yml up -d --build
+        run: docker compose -f infra/compose.yml up -d --no-build
 
       - name: Wait for web and worker health
         run: |
@@ -261,13 +349,15 @@ jobs:
         if: always()
         run: docker compose -f infra/compose.yml down -v
 
-
   containers:
     # The pilot ships one image as two container processes (web and worker). This
-    # job is the build guard: it proves the Dockerfile and compose file stay valid.
-    name: Container image build
+    # job proves the same built image and compose file bring the stack up healthily.
+    name: Container stack health check
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    needs: [changes, docker-image]
+    if: needs.changes.outputs.containers == 'true' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-containers'))
+
     env:
       AUTH_SECRET: ci-only-acceptance-secret-0123456789abcdef
       AUTH_URL: http://127.0.0.1:3100
@@ -275,19 +365,22 @@ jobs:
       # stack enables it so the register/Platform/workbench suites can exercise it.
       OPERATOR_CONSOLE_ENABLED: "true"
       APPROVED_AGENT_MODELS: deepseek-flash,deepseek-chat
+
     steps:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Validate the compose stack
-        run: docker compose -f infra/compose.yml config > /dev/null
+      - name: Download the built image
+        uses: actions/download-artifact@v4
+        with:
+          name: pilot-image
 
-      - name: Build the web/worker image
-        run: docker build -f infra/Dockerfile -t prompting-fluency-evaluation:ci .
+      - name: Load the built image
+        run: gunzip -c pilot-image.tar.gz | docker load
 
       # One documented command must bring the whole stack up healthily.
       - name: Start the compose stack
-        run: docker compose -f infra/compose.yml up -d --build
+        run: docker compose -f infra/compose.yml up -d --no-build
 
       - name: Wait for web and worker health
         run: |

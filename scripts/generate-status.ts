@@ -10,7 +10,7 @@
  * Usage:
  *
  *   npm run status:generate   # rewrite STATUS.md, docs/adr/README.md, package scripts and the lane table
- *   npm run status:check      # fail when any generated artifact is stale (prelint + CI)
+ *   npm run status:check      # fail when any generated artifact is stale (check:docs + CI)
  */
 
 import fs from "node:fs";
@@ -198,7 +198,7 @@ function renderStatus(): string {
     "",
     "```bash",
     "npm run status:generate   # rewrite this page, the ADR index, package suite scripts and the testing lane table",
-    "npm run status:check      # fail when any generated artifact is stale (runs in prelint and CI)",
+    "npm run status:check      # fail when any generated artifact is stale (runs in check:docs and CI)",
     "```",
     "",
   ].join("\n");

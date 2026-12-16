@@ -18,6 +18,7 @@ import { PreviewGateView } from "@/components/assessment-preview/PreviewGateView
 import { PreviewJourney } from "@/components/assessment-preview/PreviewJourney";
 import { toSessionRunnerQuestion } from "@/components/session-runner";
 import { PreviewReport } from "@/components/assessment-preview/PreviewReport";
+import "../../../../../styles/session.css";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Assessment preview" };

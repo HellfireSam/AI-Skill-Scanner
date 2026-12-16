@@ -120,6 +120,7 @@ export const SUITES: SuiteEntry[] = [
   { id: "acceptance-fixtures", script: "test:acceptance-fixtures", file: "scripts/test-acceptance-fixtures.ts", lane: "fast", mode: "harness", description: "G5 acceptance provider fixture contract", gates: ["G5"] },
   { id: "assessor-context", script: "test:assessor-context", file: "scripts/test-assessor-context.ts", lane: "fast", mode: "harness", description: "Assessor context and rubric Ready gates", gates: ["G11"] },
   { id: "ship-gate", script: "test:ship-gate", file: "scripts/test-ship-gate.ts", lane: "fast", mode: "harness", description: "Ship-gate argv and protocol ordering" },
+  { id: "ci-changes", script: "test:ci-changes", file: "scripts/test-ci-changes.ts", lane: "fast", mode: "harness", description: "Heavy CI job path gating (#362)" },
   { id: "employee-home", script: "test:employee-home", file: "scripts/test-employee-home.ts", lane: "fast", mode: "harness", description: "Employee home mapping: nav, next-work, row copy and static figures (#345)" },
   { id: "employee-assessments-list", script: "test:employee-assessments-list", file: "scripts/test-employee-assessments-list.ts", lane: "fast", mode: "harness", description: "Employee Assessments list view mapping: rows, actions, Attempts expansion and due date (#342)" },
 

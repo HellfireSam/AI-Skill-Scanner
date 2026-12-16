@@ -27,10 +27,12 @@ The G5 browser journey itself (`npm run test:e2e`) runs in the **acceptance** jo
 
 | Job | Name | Runs |
 |---|---|---|
-| `quality` | Typecheck, lint, build and fast lane | `npm ci` → `npm run typecheck` → `npm run lint` → `npm run build` → `npm run db:migrate` → `npm run test:boot` → `npm test` |
+| `changes` | Changed paths | `if [ "${{ github.event_name }}" = "pull_request" ]; then …` |
+| `quality` | Typecheck, lint, build and fast lane | `npm ci` → `npm run typecheck` → `npm run typecheck:test` → `npm run lint` → `npm run check:docs` → `npm run build` → `npm run db:migrate` → `npm run test:boot` → `npm test` |
 | `integration` | Integration shard ${{ matrix.shard }}/4 | `npm ci` → `npm run test:integration -- --shard ${{ matrix.shard }}/4 --exclude boot --workers 2` |
-| `acceptance` | G5 Playwright acceptance (fixture-mode compose stack) | `npm ci` → `npx playwright install --with-deps chromium` → `docker compose -f infra/compose.yml config > /dev/null` → `docker compose -f infra/compose.yml up -d --build` → `for attempt in $(seq 1 90); do …` → `docker compose -f infra/compose.yml --profile demo run --rm seed` → `npm run ship:preflight` → `npm run ship:verify` → `npm run test:e2e` → `docker compose -f infra/compose.yml down -v` |
-| `containers` | Container image build | `docker compose -f infra/compose.yml config > /dev/null` → `docker build -f infra/Dockerfile -t prompting-fluency-evaluation:ci .` → `docker compose -f infra/compose.yml up -d --build` → `for attempt in $(seq 1 90); do …` → `docker compose -f infra/compose.yml down -v` |
+| `docker-image` | Build the pilot image | `docker compose -f infra/compose.yml config > /dev/null` → `docker build -f infra/Dockerfile -t prompting-fluency-evaluation:local .` → `docker save prompting-fluency-evaluation:local | gzip -1 > pilot-image.tar.gz` |
+| `acceptance` | G5 Playwright acceptance (fixture-mode compose stack) | `npm ci` → `npx playwright install --with-deps chromium` → `gunzip -c pilot-image.tar.gz | docker load` → `docker compose -f infra/compose.yml up -d --no-build` → `for attempt in $(seq 1 90); do …` → `docker compose -f infra/compose.yml --profile demo run --rm seed` → `npm run ship:preflight` → `npm run ship:verify` → `npm run test:e2e` → `docker compose -f infra/compose.yml down -v` |
+| `containers` | Container stack health check | `gunzip -c pilot-image.tar.gz | docker load` → `docker compose -f infra/compose.yml up -d --no-build` → `for attempt in $(seq 1 90); do …` → `docker compose -f infra/compose.yml down -v` |
 
 Generated from `.github/workflows/ci.yml`: the jobs, their names and the commands they run are read from the workflow, not restated.
 
@@ -40,7 +42,7 @@ Every non-e2e suite runs under the one harness. Both lane commands default to fo
 
 | Lane | Default command | Suites | Membership |
 |---|---|---:|---|
-| `fast` | `npm test` | 32 | `scoring`, `questions`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate`, `employee-home`, `employee-assessments-list`, `employee-assessment-report`, `assessment-preview`, `assessment-report-body`, `session-runner`, `authoring-draft` |
+| `fast` | `npm test` | 33 | `scoring`, `questions`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate`, `ci-changes`, `employee-home`, `employee-assessments-list`, `employee-assessment-report`, `assessment-preview`, `assessment-report-body`, `session-runner`, `authoring-draft` |
 | `integration` | `npm run test:integration` | 35 | `db`, `template-db`, `persistence`, `assessments`, `assessment-delivery`, `assessment-attempts`, `attempt-clock`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`, `turn-finish`, `harness-teardown`<br>serial: `template-db`, `queue`, `boot`, `judge` |
 
 The parity oracle (`npm run test:parity`) is the one dependency-free script entry; it blocks the network and empties `PATH` before importing the scorer.
@@ -130,5 +132,5 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 
 ```bash
 npm run status:generate   # rewrite this page, the ADR index, package suite scripts and the testing lane table
-npm run status:check      # fail when any generated artifact is stale (runs in prelint and CI)
+npm run status:check      # fail when any generated artifact is stale (runs in check:docs and CI)
 ```

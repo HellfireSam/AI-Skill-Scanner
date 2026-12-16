@@ -10,7 +10,7 @@
 
    Every length below is the approved T-20261214-002 proposal value scaled by
    `--rep-dh` (see the component's measuring loop). Shared design tokens
-   (--orange, --ink, --line, --sans, --serif, …) come from globals.css; this
+   (--orange, --ink, --line, --sans, --serif, …) come from `src/app/styles/tokens.css`; this
    module never edits global CSS.
    ========================================================================== */
 

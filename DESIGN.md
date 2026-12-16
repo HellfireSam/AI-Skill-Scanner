@@ -131,7 +131,8 @@ components:
 **Status:** the built world, refreshed for the 2026 UI-refresh review set (spec #63 Waves 1–2, the
 #114/#124 direction, the #131 Impeccable pass, then tickets #173–#184) and updated for the Employee
 walkthrough (#337–#347, ADR-0065: Assessment-level Attempts, the per-Attempt Assessment report and
-the admin Assessment preview). This document describes what ships in `src/app/globals.css`,
+the admin Assessment preview). This document describes what ships in `src/app/styles/`
+(`tokens.css`, `base.css` and the per-surface `session.css`, `report.css`, `admin.css`),
 `tailwind.config.ts` and `src/components/ui.tsx` plus the employee and admin surfaces it names;
 where prose and code disagree, the code is normative and this file is the bug. The UI-refresh
 decisions are recorded in ADRs 0047–0051; the employee-walkthrough decisions in ADR-0065.
@@ -168,7 +169,10 @@ faceted orange hero and their own scoped CSS Module palettes. The rest of the pr
 
 ## 2. Tokens
 
-All values live once in `src/app/globals.css` (`:root`) and are mirrored in `tailwind.config.ts`.
+All values live once in `src/app/styles/tokens.css` (`:root`) and are mirrored in `tailwind.config.ts`.
+Shared base elements and primitives live in `src/app/styles/base.css`; session-only, report-only and
+admin-only rules live in their own stylesheets and are imported by the surfaces that render them, so a
+surface edit invalidates only that surface's route stylesheet.
 Legacy names (`paper`, `plate`, `measure`, `signal`, `ready`, `graphite`, `rule`) remain as aliases so a
 surface being restyled cannot break mid-flight; new work uses the canonical names. The two confirmed
 dashboards are the recorded exception: their approved reference palettes are local `--heat*` /
@@ -199,7 +203,7 @@ chart-only signal, and never decoration.
 **Type**
 
 The refreshed surfaces share **one role-based type scale** (#173). Every step is a named role in
-`src/app/globals.css` (`--text-*`) and mirrored in `tailwind.config.ts`; a surface uses the role class
+`src/app/styles/tokens.css` (`--text-*`) and mirrored in `tailwind.config.ts`; a surface uses the role class
 rather than an ad-hoc size.
 
 | Role | Size / weight | Class |
@@ -223,7 +227,7 @@ letter-spacing, no text-transform anywhere** in interface copy. Labels are sente
 caps. Numbers are tabular wherever they are compared in a column (`num`/`tnum`). Mono is used only for
 code blocks, the examinee's authored prompt and stored replay content, never for labels or provenance.
 
-Fonts are self-hosted WOFF2 in `public/fonts/` (`@font-face` in `globals.css`). They are free stand-ins
+Fonts are self-hosted WOFF2 in `public/fonts/` (`@font-face` in `src/app/styles/tokens.css`). They are free stand-ins
 for PwC's proprietary ITC Charter / Helvetica Neue; if a licence is confirmed, swap the two faces without
 changing the type scale. **The PwC logo is used under the client's authorisation** (#219, ADR-0056): the
 header and signed-out surfaces carry the PwC lockup followed by the quiet serif **AI Skill Scanner** wordmark
