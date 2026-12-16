@@ -5,8 +5,9 @@ import type { AuthIdentity } from "@/lib/auth/identity";
 
 /**
  * The application chrome shared by the admin, employee and report surfaces:
- * a 72px header with the wordmark, primary navigation and the account menu.
- * Role is stated only inside the account menu.
+ * the site header row (56px at desktop, wrapping its navigation on narrow
+ * viewports) with the wordmark, primary navigation and the account menu.
+ * Role is stated only inside the account menu (#398).
  */
 export function AppTopbar({
   identity,
