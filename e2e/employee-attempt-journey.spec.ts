@@ -187,7 +187,7 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
     });
 
-    await test.step("the Attempt band names Assessment, Question, Attempt and Exit assessment — no clock, no previous Question", async () => {
+    await test.step("the Attempt band names Assessment, Question, Attempt, Previous/Next arrows and Exit assessment — no clock", async () => {
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toBeVisible();
       await expect(shell).toContainText(assessmentName);

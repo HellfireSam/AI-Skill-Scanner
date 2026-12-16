@@ -49,10 +49,12 @@ export interface AttemptRunnerContext {
   nextQuestionHref: string | null;
   /** The previous Question's take route, or null on the first Question. */
   previousQuestionHref: string | null;
-  /** True when the pinned version is Multiple choice only: the quiz journey. */
+  /** True on every Attempt: the single-Submit quiz journey. */
   quiz: boolean;
-  /** The answer already recorded for this Question (empty when unanswered). */
+  /** The Multiple-choice selection already recorded for this Question. */
   savedSelection: number[];
+  /** The Single prompt already recorded for this Question; null when unanswered. */
+  savedInput: string | null;
   /** The latest Session for this Question, active or finished; null when unanswered. */
   savedSessionId: number | null;
   /** Whether that Session is still live or already holds the recorded answer. */

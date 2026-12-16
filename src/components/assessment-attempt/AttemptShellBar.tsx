@@ -16,10 +16,9 @@ import styles from "./AttemptJourney.module.css";
  * clock; the band below names the Assessment, the Question position, the
  * Attempt position and the **Exit assessment** confirmation action.
  *
- * An MCQ-only Attempt is the quiz journey: the band carries **Previous** and
- * **Next** arrow buttons either side of the Question position. The arrows save
- * the current answer through `onNavigate` before moving, so no per-Question
- * Submit is needed; the other Attempts carry no Previous-question navigation.
+ * Every Attempt is the quiz journey: the band carries **Previous** and **Next**
+ * arrow buttons either side of the Question position. The arrows save the current
+ * answer through `onNavigate` before moving, so no per-Question Submit is needed.
  * The deadline auto-submits and opens the report through the shared clock hook,
  * never through a blocking modal.
  */

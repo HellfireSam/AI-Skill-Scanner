@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChatComposer } from "@/components/examinee/ChatComposer";
@@ -20,6 +20,11 @@ import type { SessionState } from "@/lib/engine/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { sessionTokenUsage } from "@/lib/session-limits";
 import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
+import {
+  AttemptRequestError,
+  attemptRequest,
+  reportHrefFromError,
+} from "@/components/assessment-attempt/attempt-client";
 import { useAttemptClock } from "@/components/assessment-attempt/attempt-clock";
 import {
   conversationFinishHref,
@@ -49,6 +54,14 @@ const RECONNECT_BASE_MS = 400;
 const RECONNECT_MAX_MS = 10_000;
 /** Real failures before the surface admits the connection is a problem. */
 const RECONNECT_NOTICE_AFTER = 3;
+const QUIZ_SUBMIT_REASON = "Answer every question to submit";
+
+/** The machine-readable error code a Session request failed with, when present. */
+function errorCode(error: unknown): string | undefined {
+  return typeof error === "object" && error !== null && typeof (error as { code?: unknown }).code === "string"
+    ? (error as { code: string }).code
+    : undefined;
+}
 
 function reconnectDelay(attempt: number): number {
   return Math.min(RECONNECT_BASE_MS * 2 ** Math.min(attempt - 1, 5), RECONNECT_MAX_MS);
@@ -77,7 +90,17 @@ export function ConversationSurface({
   contextBanner: ContextBanner | null;
 }) {
   const router = useRouter();
+  // Every Attempt is the single-Submit quiz journey (#372/#377): the band arrows
+  // save the current Conversation on the way out and the header's one Submit
+  // assessment is the only scoring action. There is no per-Question Submit
+  // conversation and no Question-finished handoff overlay.
+  const quiz = adapter.mode === "attempt" && adapter.attempt?.quiz === true;
   const [state, dispatch] = useReducer(reduceTranscript, initialTranscriptState);
+  const submitReasonId = useId();
+  const initialCurrentFinished = useRef(quiz && adapter.attempt?.savedSessionStatus === "finished");
+  const [quizBusy, setQuizBusy] = useState(false);
+  const [quizSubmitting, setQuizSubmitting] = useState(false);
+  const [quizError, setQuizError] = useState<{ title: string; message: string } | null>(null);
   const [composer, setComposer] = useState("");
   const [editTurnId, setEditTurnId] = useState<number | null>(null);
   // Files In / Images In (ADR-0031): uploaded but not yet sent, and Materials the
@@ -527,6 +550,107 @@ export function ConversationSurface({
     if (state.sessionId === null) throw new Error("There is no Session to finish.");
     return controller.finish(state.sessionId);
   }, [controller, state.sessionId]);
+
+  const hasTurns = Object.keys(state.turns).length > 0;
+  // A Conversation Question is answered when it holds a saved Conversation (or an
+  // open one with at least one Turn); the current Question counts toward Submit
+  // only when it was not already counted in the state's questionsDone.
+  const quizCurrentAnswered =
+    state.status === "finished" ||
+    state.status === "expired" ||
+    (state.status === "active" && hasTurns);
+  const quizAdditionalCount =
+    quizCurrentAnswered && !initialCurrentFinished.current ? 1 : 0;
+  const quizQuestionsDone = adapter.attempt?.questionsDone ?? 0;
+  const quizNavigationReady = !starting && !streaming && startError === null;
+  const quizNextEnabled =
+    state.status === "finished" ||
+    state.status === "expired" ||
+    (state.status === "active" && hasTurns && quizNavigationReady);
+  const quizCanSubmit =
+    quiz &&
+    adapter.attempt !== null &&
+    quizNavigationReady &&
+    quizQuestionsDone + quizAdditionalCount >= adapter.attempt.questionTotal;
+
+  /**
+   * Records the open Conversation before the employee moves or submits: a
+   * Conversation with at least one Turn is finished (composing its Submission
+   * and a pending Session record, with no judge or score yet); an empty Session
+   * or an already-finished Conversation needs no write.
+   */
+  const persistConversation = useCallback(async (): Promise<void> => {
+    if (!quiz) return;
+    if (state.status === "finished" || state.status === "expired") return;
+    if (state.sessionId === null) return;
+    if (Object.keys(state.turns).length === 0) return;
+    const finished = await controller.finish(state.sessionId);
+    dispatch({ type: "session_loaded", session: finished });
+  }, [controller, quiz, state.sessionId, state.status, state.turns]);
+
+  /** The quiz arrows: save the open Conversation (when it has Turns), then move. */
+  const navigateQuiz = useCallback(
+    async (href: string) => {
+      if (quizBusy || starting || streaming) return;
+      setQuizBusy(true);
+      setQuizError(null);
+      try {
+        await persistConversation();
+        router.push(href);
+      } catch (caught) {
+        if (errorCode(caught) === "ATTEMPT_DEADLINE_PASSED") {
+          if (adapter.attempt !== null) router.replace(adapter.attempt.reportHref);
+          return;
+        }
+        setQuizError({
+          title: "Your conversation was not saved",
+          message:
+            caught instanceof Error ? caught.message : "Your conversation could not be saved. Try again.",
+        });
+      } finally {
+        setQuizBusy(false);
+      }
+    },
+    [adapter.attempt, persistConversation, quizBusy, router, starting, streaming],
+  );
+
+  /** The one scoring submission: finish the open Conversation, then Submit. */
+  const submitQuiz = useCallback(async () => {
+    if (adapter.attempt === null || quizBusy || quizSubmitting || !quizCanSubmit) return;
+    setQuizSubmitting(true);
+    setQuizError(null);
+    try {
+      await persistConversation();
+      const data = await attemptRequest<{ reportHref?: string }>(
+        `/api/employee/assessments/${adapter.attempt.assessmentId}/attempts/${adapter.attempt.attemptNumber}/submit`,
+        { method: "POST", body: JSON.stringify({}) },
+      );
+      router.replace(
+        typeof data.reportHref === "string" ? data.reportHref : adapter.attempt.reportHref,
+      );
+    } catch (caught) {
+      if (errorCode(caught) === "ATTEMPT_DEADLINE_PASSED") {
+        if (adapter.attempt !== null) router.replace(adapter.attempt.reportHref);
+        return;
+      }
+      if (caught instanceof AttemptRequestError) {
+        const deadlineReport = reportHrefFromError(caught);
+        if (caught.code === "ATTEMPT_DEADLINE_PASSED" && deadlineReport) {
+          router.replace(deadlineReport);
+          return;
+        }
+        setQuizError({ title: "The assessment was not submitted", message: caught.message });
+        return;
+      }
+      setQuizError({
+        title: "The assessment was not submitted",
+        message:
+          caught instanceof Error ? caught.message : "The Assessment could not be submitted. Try again.",
+      });
+    } finally {
+      setQuizSubmitting(false);
+    }
+  }, [adapter.attempt, persistConversation, quizBusy, quizCanSubmit, quizSubmitting, router]);
   const empty = state.status === "active" && !chatHasTurns(items) && !streaming && !starting && startError === null;
   const showTranscript = !starting && startError === null;
 
@@ -548,7 +672,24 @@ export function ConversationSurface({
         materialsOpen={workspace.viewerOpen}
         onOpenMaterials={workspace.onOpenMaterials}
         submitAction={
-          state.sessionId !== null && state.status === "active" ? (
+          quiz ? (
+            <>
+              {quizCanSubmit ? null : (
+                <span className="session-submit-reason" id={submitReasonId}>
+                  {QUIZ_SUBMIT_REASON}
+                </span>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!quizCanSubmit || quizBusy || quizSubmitting}
+                aria-describedby={quizCanSubmit ? undefined : submitReasonId}
+                onClick={() => void submitQuiz()}
+              >
+                {quizSubmitting ? "Submitting…" : "Submit assessment"}
+              </button>
+            </>
+          ) : state.sessionId !== null && state.status === "active" ? (
             <SubmitConversationCard
               key={state.sessionId}
               activePath={activePath}
@@ -562,9 +703,13 @@ export function ConversationSurface({
         }
       />
 
-      <SessionAttemptBand attempt={attempt} />
+      <SessionAttemptBand
+        attempt={attempt}
+        onNavigate={quiz && quizNavigationReady ? (href) => void navigateQuiz(href) : undefined}
+        nextEnabled={quiz ? quizNextEnabled : true}
+      />
 
-      {attempt !== null && (state.status === "finished" || state.status === "expired") ? (
+      {attempt !== null && !quiz && (state.status === "finished" || state.status === "expired") ? (
         <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline bg-band px-4 py-2 text-[12px] text-muted">
           <span className="micro faint">
             {attempt.nextQuestionHref === null ? "All Questions finished" : "Question finished"}
@@ -585,6 +730,20 @@ export function ConversationSurface({
         onToggleForward={toggleForwarded}
       >
         <div className="chat-main">
+          {quiz && quizError !== null ? (
+            <div
+              role="alert"
+              className="note note-danger m-3 flex-none"
+            >
+              <span className="note-title">{quizError.title}</span>
+              <p>{quizError.message}</p>
+            </div>
+          ) : null}
+          {quiz && (quizBusy || quizSubmitting) ? (
+            <div role="status" className="helper m-3 flex-none faint">
+              Saving your conversation…
+            </div>
+          ) : null}
           {starting ? (
             <div className="transcript">
               <div className="transcript-inner">
@@ -652,7 +811,7 @@ export function ConversationSurface({
       </SessionWorkspace>
       <SessionAttemptHandoff
         attempt={attempt}
-        open={(state.status === "finished" || state.status === "expired") && !handoffDismissed}
+        open={!quiz && (state.status === "finished" || state.status === "expired") && !handoffDismissed}
         onStay={dismissHandoff}
       />
     </div>

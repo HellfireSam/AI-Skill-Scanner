@@ -440,6 +440,30 @@
           "finishReason": "stop"
         }
       ]
+    },
+    {
+      "key": "f0c55efa3351293519c64bd827aa7fb4ff3bc447c0c90d90b5e48160f3d09378",
+      "request": {
+        "note": "Synthetic replay for the mixed Assessment quiz journey (finance-vendor-invoice-audit)."
+      },
+      "events": [
+        {
+          "type": "token",
+          "text": "DISCREPANCY: Invoice line 3 charges $2,400 for 12 seats; the contract states 10 seats at $200 each.\nEXPECTED: 10 seats x $200 = $2,000.\nFOUND: Invoice line 3, $2,400 (12 seats).\nDISCREPANCY: Proration line is missing for the mid-cycle seat removal.\nEXPECTED: A proration credit of $1,200 for the 6 unused seats.\nFOUND: No proration line; invoice shows a single charge of $2,400."
+        },
+        {
+          "type": "done",
+          "output": "DISCREPANCY: Invoice line 3 charges $2,400 for 12 seats; the contract states 10 seats at $200 each.\nEXPECTED: 10 seats x $200 = $2,000.\nFOUND: Invoice line 3, $2,400 (12 seats).\nDISCREPANCY: Proration line is missing for the mid-cycle seat removal.\nEXPECTED: A proration credit of $1,200 for the 6 unused seats.\nFOUND: No proration line; invoice shows a single charge of $2,400.",
+          "usage": {
+            "input": 1200,
+            "output": 180,
+            "total": 1380
+          },
+          "model": "deepseek-flash",
+          "steps": 1,
+          "finishReason": "stop"
+        }
+      ]
     }
   ]
 }

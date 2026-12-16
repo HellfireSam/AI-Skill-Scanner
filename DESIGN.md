@@ -695,7 +695,7 @@ and never fabricates one.
 The Examinee View is what an employee takes and what an admin previews: identical behaviour. One
 shared **Session runner** owns both Question surfaces across the direct, Attempt and Preview
 deliveries; a delivery-mode seam carries only what differs between them (the Session start payload,
-whether the Attempt clock and handoff apply, resume, where finishing goes and the Preview
+whether the Attempt clock applies, resume, where finishing goes and the Preview
 disclosure), and the policies that follow from the mode derive from it. Inside an
 Assessment Attempt the runners carry the shared **Attempt band**: it names the Assessment, the
 Question position (`Question N of M`), the Attempt position (`Attempt N of M`) and **Exit
@@ -703,22 +703,18 @@ assessment**. The one **Time remaining** countdown lives in the session header, 
 server's Attempt deadline and never pausing; expiry asks the server to auto-submit and opens the
 per-Attempt Assessment report. **Exit assessment** opens a truthful confirmation dialog: leaving keeps
 the Attempt in progress and the timer running, and the Attempt resumes from the Assessments list or
-home (there is no abandon action and no submit-and-exit). On the non-quiz journey a finished
-Question offers **Next question** (or **Stay on this question**); the last Question's explicit
-**Submit assessment** finishes the Attempt and opens its report — there is no per-Question report
-link in the journey and no Attempt overview page (Start / Resume / New attempt resolve straight into
-the current Question). Finishing a Question inside a non-quiz Attempt records its
-answer/transcript/deliverable and evidence but calculates no score and queues no judge: the surface
-shows only the Question-finished handoff (**Next question**, or the last-Question **Submit
-assessment** confirmation). Dismissing the handoff with **Stay on this question** leaves the
-submitted answer and a quiet finished state, with no score, answer key, feedback, judge-progress
-view or result panel. **A Multiple-choice-only Attempt is the quiz journey** (#372): the Attempt band
-carries **Previous** and **Next** arrows either side of the Question position, there is no
-per-Question **Submit & evaluate** and no handoff overlay, selecting an option and moving records
-the answer as a pending Session (an answered Question reopens with its saved answer and can be
-re-answered), and the header's one **Submit assessment** is enabled once every Question has an
-answer and submits the whole Attempt. Scoring happens once at **Submit assessment** or the deadline
-auto-submit; the report then opens in its scoring or completed state.
+home (there is no abandon action and no submit-and-exit). **Every Attempt is the quiz journey**
+(#372, extended by #376/#377): the Attempt band carries **Previous** and **Next** arrows either side
+of the Question position, there is no per-Question **Submit & evaluate**, **Submit conversation** or
+handoff overlay, and the header's one **Submit assessment** submits the whole Attempt — there is no
+per-Question report link in the journey and no Attempt overview page (Start / Resume / New attempt
+resolve straight into the current Question). Moving with an arrow records the answer as a pending
+Session (Multiple choice selection, the Single prompt run, or the finished Conversation) with no
+score and no judge; an answered Question reopens with its saved answer (Multiple choice and Single
+prompt editable and re-answerable; a finished Conversation read-only), Next is inert until the
+current Question has an answer, and **Submit assessment** is enabled once every Question has an
+answer. Judging starts only at **Submit assessment** or the deadline auto-submit; the report then
+opens in its scoring or completed state.
 
 **Single-Turn runners** (Multiple Choice, Single prompt) keep the page shell: a serif question title and
 ledge, the Statement/Materials, one response surface, a countdown, and (for Admin Preview Runs only)
@@ -731,10 +727,10 @@ as Conversation does; the earlier hidden-while-working rule (#226) is superseded
 result view (Admin Preview Runs) shows the weighted total, the dimension scores as a labelled flat strip,
 the answer key or the same explanatory field sections the Session report's Scoring section uses
 (measurement, formatted score and progress, full-marks requirement, judge evidence), and the agent
-output, all read-only. A Preview finish keeps its **View report** path. Inside an Attempt a finished
-Question shows only the handoff and the completion plate, with no result view. A legacy direct employee
-finish shows no immediate per-Question result, answer key, feedback or Session-report link and returns
-to the employee home.
+output, all read-only. A Preview finish keeps its **View report** path. Inside an Attempt the quiz
+journey never shows a per-Question finished handoff or result: moving saves the answer and the
+report waits for **Submit assessment**. A legacy direct employee finish shows no immediate
+per-Question result, answer key, feedback or Session-report link and returns to the employee home.
 
 **The Conversation chat surface (focus mode; `src/components/examinee/Chat*`, Variant A "case file")**
 has no app chrome:
@@ -758,8 +754,9 @@ has no app chrome:
   and **Download original** action stay unchanged; image and richer file formats keep their current
   presentation (#211). The former materials rail note is removed. On narrow screens the rail becomes a
   full-screen dialog sheet opened from **Brief** and closed from inside.
-- **Submit conversation** lives in the top bar as the primary action while the Session is active. It is
-  blocked only until a Turn exists, with the stated reason beside it. The action opens the unchanged
+- **Submit conversation** lives in the top bar as the primary action while the Session is active on
+  the direct and Preview mounts. It is blocked only until a Turn exists, with the stated reason
+  beside it. The action opens the unchanged
   shared Dialog — a read-only excerpt of the final Agent reply, the generated files that will be
   attached, and the statement that the last reply and every Active-Path Turn will be assessed and the
   conversation becomes read-only; Cancel returns focus to the trigger and **Submit for evaluation**
@@ -767,9 +764,11 @@ has no app chrome:
   direct employee Session returns to its back route (the employee home or Assessment overview) because
   the per-Question Session report is admin-only. The intermediate submitted screen (Session finished
   notice, View report step, Conversation submitted card) is retired, and a terminal Session address
-  redirects accordingly. Inside an Attempt, finishing shows the Question-complete bar with **Next
-  question** / **Submit assessment** and never a per-Question report link. There is no Submission
-  editor, revision or attachment control.
+  redirects accordingly. Inside an Attempt the top bar instead carries the one **Submit assessment**
+  and the band the Previous/Next arrows: moving or submitting finishes the open Conversation (with
+  at least one Turn) as the saved answer; there is no per-Question **Submit conversation**, handoff
+  or report link, and a finished Conversation reopens read-only. There is no Submission editor,
+  revision or attachment control.
 - **Session started** is the title of a title-only system notice: no body, no terminal full stop.
 - **Transcript** (independently scrolling, ≈820px max): user Turns are right-aligned tinted blocks with
   their files/Materials inside, `You · Turn n` metadata and an edit icon. Agent replies carry a 28px
@@ -868,20 +867,18 @@ mentions "demo".
   View runners inside the session-header/Attempt-band layout. Session header: **Employee home** back
   link, title/type, the one **Time remaining** clock, submit reason/action (Conversation also keeps
   Session tokens/details). Band: Assessment | name | Question X of Y | Attempt N of M | **Exit
-  assessment**; on a Multiple-choice-only quiz Attempt (#372) the Question position sits between
-  **Previous** and **Next** arrow buttons and the header action is the one **Submit assessment**
-  (disabled with a stated reason until every Question has an answer). Exit opens the truthful
-  resumable confirmation dialog (Keep working / Exit assessment; leaving keeps the Attempt in
-  progress and the clock running). Materials start closed; Expected output stays in the rail
-  throughout. On the non-quiz journey a finished Question records its evidence and opens the handoff
-  overlay (**Next question** / **Stay on this question**) with no per-Question score, answer key,
-  feedback, judge-progress view or result panel; the last Question opens the Submit confirmation
-  (**All Questions finished** — **Submit assessment** / **Keep working**). On the quiz journey moving
-  with an arrow records the answer as a pending Session and opens the next Question with no handoff
-  overlay; an answered Question reopens with its saved answer and can be re-answered, and the one
-  **Submit assessment** submits the whole Attempt. The deadline auto-submits and opens the report; a
-  Not-Ready Question shows the newest unavailable plate while the Attempt stays resumable. On the
-  non-quiz journey there is no Previous question.
+  assessment**; the Question position sits between **Previous** and **Next** arrow buttons and the
+  header action is the one **Submit assessment** (disabled with a stated reason until every
+  Question has an answer). Exit opens the truthful resumable confirmation dialog (Keep working /
+  Exit assessment; leaving keeps the Attempt in progress and the clock running). Materials start
+  closed; Expected output stays in the rail throughout. Moving with an arrow records the answer as a
+  pending Session — Multiple choice selection, the Single prompt run, or the finished Conversation —
+  and opens the next Question with no handoff overlay; an answered Question reopens with its saved
+  answer (Multiple choice and Single prompt editable/re-answerable; a finished Conversation
+  read-only), and the one **Submit assessment** submits the whole Attempt. The deadline auto-submits
+  and opens the report; a Not-Ready Question shows the newest unavailable plate while the Attempt
+  stays resumable. There is no per-Question Submit & evaluate, Submit conversation, handoff overlay,
+  per-Question score or Previous-question link outside the arrows.
 - **Assessment report** (`/employee/assessments/[assessmentId]/result`, `?attempt=<n>`; the bare route
   opens the latest Attempt): the **Dossier C** layout (T-20261214-002 / T-20261214-006) wired to real
   data on the shared 52px header. Hero: **Assessment report**, identity line, composition strip, Final

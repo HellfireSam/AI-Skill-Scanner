@@ -84,8 +84,7 @@ Session-only finaliser `engineSessionFinaliser` and binds it through
 | `ATTEMPT_NOT_ACTIVE` | 409 | Opening a Session inside an already-submitted Attempt. |
 | `ATTEMPT_INCOMPLETE` | 409 | Explicit Submit before the deadline while a Question has no finished Session (`details.missingQuestionKeys`). |
 | `ATTEMPT_DEADLINE_PASSED` | 409 | Starting a Session, or resolving Start/Resume, after the Attempt deadline: the Attempt auto-submits first (`details.reportHref`). |
-| `QUESTION_ALREADY_COMPLETED` | 409 | A second Session at a Question already finished in this Attempt. |
-| `QUESTION_OUT_OF_ORDER` | 409 | Opening a Question before the current unfinished one finishes (`details.expectedQuestionKey`). |
+| `QUESTION_OUT_OF_ORDER` | 409 | Opening a not-yet-answered Question before the current unanswered one is answered (`details.expectedQuestionKey`). An answered Question may be reopened and re-answered on the quiz journey. |
 | `SESSION_ACTIVE` | 409 | A live Session exists at the Question; resume it instead. |
 
 ## Read-model module exports
@@ -161,7 +160,8 @@ Assembly: `loadEmployeeAssessments`, `loadAssessmentAttemptState`,
 - `buildAssessmentAttemptState({ organizationId, assessmentId, employeeId, attemptNumber?, now?, engineOptions? })`
   → `AssessmentAttemptState | null` (ordered Questions, per-Question state/availability,
   current Question, live Session, remaining seconds, deadline passed, unanswered,
-  Submit eligibility, result state/score, report href).
+  Submit eligibility, result state/score, report href, and the `quiz` journey flag —
+  true on every Attempt).
 - `buildAssessmentAttemptResultInput({ organizationId, assessmentId, employeeId, attemptNumber?, now?, engineOptions? })`
   → `AssessmentAttemptResultInput | null` (everything #344's report computes from:
   pinned snapshot, the canonical `result` (`AssessmentAttemptResultModel`),
@@ -209,9 +209,12 @@ started work and are reported separately.
 
 ## Semantics the surfaces rely on
 
-- **One Attempt = one pass.** Questions open in snapshot order, each once; a
-  Question with a finished Session cannot be reopened inside the same Attempt.
-  Starting a later Question early is refused (`QUESTION_OUT_OF_ORDER`).
+- **One Attempt = one pass (the quiz journey).** Questions open in snapshot order;
+  an answered Question reopens with its saved answer — Multiple choice and Single
+  prompt can be re-answered (a new Session; the latest Session is the Question's
+  answer and the earlier Session record stays readable), a finished Conversation
+  reopens read-only. Starting a later unanswered Question early is refused
+  (`QUESTION_OUT_OF_ORDER`).
 - **One clock.** `deadline_at = started_at + snapshot.timeLimitSeconds`, never paused.
   A Session's `time_limit_seconds` is the remaining Attempt seconds at start, and
   `sessions.assessment_attempt_id` links it to its Attempt. Starting/finishing a

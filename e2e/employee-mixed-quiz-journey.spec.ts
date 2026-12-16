@@ -1,0 +1,200 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+/**
+ * Browser coverage for the **all-assessment quiz journey** on a mixed Assessment
+ * (#376/#377/#378): a Multiple-choice Question followed by a Single prompt
+ * Question, both under the quiz band arrows and the header's one Submit
+ * assessment.
+ *
+ *   admin creates and publishes a two-Question Assessment (seeded MCQ +
+ *     seeded Single prompt) delivered to the review Employee; the Single prompt's
+ *     Agent response is replayed from the committed provider fixture
+ *   → employee enters from the home Outstanding row, answers Question 1 with the
+ *     Next arrow recording it (no per-Question submit), reviews it with Previous
+ *     (saved selection shown), returns to Question 2
+ *   → Question 2 has no per-Question Submit; Submit assessment stays inert until
+ *     the prompt is written; no score or result appears before Submit
+ *   → Submit assessment runs the prompt, saves the answer and opens the
+ *     Assessment report (the judge may still be scoring in fixture mode)
+ *
+ * Every in-progress Attempt uses this quiz journey; the direct take and Admin
+ * Preview Runs keep their existing per-Question behaviour.
+ */
+
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "admin";
+const EMPLOYEE_EMAIL = process.env.REVIEW_EMPLOYEE_EMAIL?.trim() || "amara.okafor@hk.pwc.com";
+const EMPLOYEE_PASSWORD = process.env.REVIEW_EMPLOYEE_PASSWORD || "ReviewPassword123!";
+
+const MCQ_TITLE = "JSON incident extraction prompt";
+const SINGLE_PROMPT_TITLE = "Vendor invoice discrepancy audit";
+// The committed provider fixture is keyed to this exact prompt for the seeded
+// Single prompt Question (see data/provider-fixtures/acceptance.json).
+const PROMPT = "Reconcile the invoice lines to the contract and list each discrepancy with its source row.";
+
+test.use({ viewport: { width: 1440, height: 950 } });
+
+async function signIn(page: Page, email: string, password: string, landing: RegExp): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(landing, { timeout: 120_000 });
+}
+
+test("mixed MCQ + Single prompt Attempt: arrows, saved answers, no early judging and one Submit assessment", async ({
+  browser,
+}) => {
+  test.setTimeout(600_000);
+  const baseURL = test.info().project.use.baseURL;
+  const adminContext = await browser.newContext({ baseURL });
+  const admin = await adminContext.newPage();
+  const employeeContext = await browser.newContext({ baseURL });
+  const employee = await employeeContext.newPage();
+  const assessmentName = `Mixed quiz journey ${Date.now()}.${Math.random().toString(16).slice(2, 8)}`;
+  let assessmentId = 0;
+
+  try {
+    await test.step("admin creates and publishes the mixed two-Question Assessment for the review Employee", async () => {
+      await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
+      await admin.goto("/admin/assessments/new");
+      await expect(admin.getByRole("heading", { name: "New assessment", exact: true })).toBeVisible();
+      await admin.getByLabel("Name").fill(assessmentName);
+      await admin.getByRole("button", { name: "Create assessment" }).click();
+      await expect(admin).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
+      assessmentId = Number(admin.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
+      expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
+
+      const sections = admin.getByRole("tablist", { name: "Assessment sections" });
+      await sections.getByRole("tab", { name: "Questions", exact: true }).click();
+      const ordered = admin.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem");
+      await admin
+        .getByLabel("Add a Question")
+        .selectOption({ label: `${MCQ_TITLE} · Multiple choice` });
+      await admin.getByRole("button", { name: "Add question" }).click();
+      await expect(ordered).toHaveCount(1);
+      await admin
+        .getByLabel("Add a Question")
+        .selectOption({ label: `${SINGLE_PROMPT_TITLE} · Single prompt` });
+      await admin.getByRole("button", { name: "Add question" }).click();
+      await expect(ordered).toHaveCount(2);
+      await admin.getByRole("button", { name: "Save draft" }).first().click();
+      await expect(admin.getByText("Saved just now")).toBeVisible();
+
+      await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
+      await admin.getByLabel("Search the directory").fill(EMPLOYEE_EMAIL);
+      const searchResult = admin
+        .getByRole("list", { name: "Search results" })
+        .getByRole("listitem")
+        .filter({ hasText: EMPLOYEE_EMAIL })
+        .first();
+      await expect(searchResult).toBeVisible();
+      await searchResult.getByRole("button", { name: "Add", exact: true }).click();
+      await expect(admin.getByRole("list", { name: "Named Examinees" }).getByRole("listitem")).toHaveCount(1);
+      await admin.getByRole("button", { name: "Save draft" }).first().click();
+      await expect(admin.getByText("Saved just now")).toBeVisible();
+
+      await sections.getByRole("tab", { name: "Publish", exact: true }).click();
+      await admin.getByRole("button", { name: "Publish assessment" }).click();
+      await expect(admin.getByText(/Published as version/)).toBeVisible({ timeout: 30_000 });
+
+    });
+
+    await test.step("the employee enters the mixed Attempt and answers Question 1 with the Next arrow", async () => {
+      await signIn(employee, EMPLOYEE_EMAIL, EMPLOYEE_PASSWORD, /\/employee$/);
+      const row = employee
+        .getByRole("region", { name: "Outstanding work" })
+        .locator("[data-home-row]")
+        .filter({ hasText: assessmentName });
+      await expect(row).toHaveCount(1);
+      await row.getByRole("link", { name: `Start ${assessmentName}` }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/[^?]+\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
+      );
+      await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible({ timeout: 60_000 });
+      const shell = employee.locator("[data-attempt-shell]");
+      await expect(shell).toContainText("Question 1 of 2");
+      await expect(shell.getByRole("button", { name: "Previous question" })).toBeDisabled();
+      await expect(shell.getByRole("button", { name: "Next question" })).toBeDisabled();
+      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
+      await expect(employee.getByText("Answer every question to submit", { exact: true })).toBeVisible();
+
+      // The seeded MCQ's options are A and B; either answer is a recorded answer.
+      await employee.getByRole("button", { name: /^A\b/ }).click();
+      const next = shell.getByRole("button", { name: "Next question" });
+      await expect(next).toBeEnabled();
+      await next.click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/[^?]+\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
+      );
+      await expect(employee.getByRole("heading", { name: SINGLE_PROMPT_TITLE })).toBeVisible({ timeout: 60_000 });
+      await expect(shell).toContainText("Question 2 of 2");
+
+      const state = await employee.evaluate(
+        async (url) => {
+          const response = await fetch(url);
+          return (await response.json()) as {
+            state?: { questionsDone?: number; resultState?: string | null; score?: number | null };
+          };
+        },
+        `/api/employee/assessments/${assessmentId}/attempts/1`,
+      );
+      expect(state.state?.questionsDone).toBe(1);
+      expect(state.state?.resultState).toBeNull();
+      expect(state.state?.score).toBeNull();
+    });
+
+    await test.step("the Previous arrow reopens the saved Multiple-choice answer; Next returns to the Single prompt", async () => {
+      const shell = employee.locator("[data-attempt-shell]");
+      await shell.getByRole("button", { name: "Previous question" }).click();
+      await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible({ timeout: 30_000 });
+      await expect(employee.getByRole("button", { name: /^A\b/ })).toHaveAttribute("aria-pressed", "true");
+      await shell.getByRole("button", { name: "Next question" }).click();
+      await expect(employee.getByRole("heading", { name: SINGLE_PROMPT_TITLE })).toBeVisible({ timeout: 30_000 });
+    });
+
+    await test.step("Question 2 has no per-Question submit; Submit assessment enables on a valid prompt and opens the report", async () => {
+      const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
+      await expect(submit).toBeDisabled();
+      await expect(employee.getByText("Answer every question to submit", { exact: true })).toBeVisible();
+
+      // PROMPT is the committed fixture's request; do not change it without
+      // re-recording the fixture in data/provider-fixtures/acceptance.json.
+      await employee.getByLabel("Your prompt").fill(PROMPT);
+      await expect(submit).toBeEnabled();
+
+      // No judging or score before Submit.
+      for (const absent of [
+        "Final Score",
+        "This Attempt's overall score",
+        "Your learner label",
+        "Result breakdown",
+        "Measurement certificate",
+        "Weighted total",
+      ]) {
+        await expect(employee.getByText(absent)).toHaveCount(0);
+      }
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      await expect(employee.locator('a[href*="/result"]')).toHaveCount(0);
+
+      await submit.click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
+        { timeout: 120_000 },
+      );
+      await expect(employee.getByRole("heading", { name: "Assessment report", level: 1 })).toBeVisible();
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      // The Single prompt judge is not replayed in fixture mode, so the report may
+      // still be scoring; the one consolidated report is open either way.
+      await expect(employee.getByText(/Scoring in progress|Next steps/).first()).toBeVisible();
+    });
+  } finally {
+    await adminContext.close();
+    await employeeContext.close();
+  }
+});
