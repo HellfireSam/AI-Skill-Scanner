@@ -14,7 +14,8 @@ import {
   referenceAttachmentCapabilityError,
   referenceConversationAttachments,
 } from "@/lib/reference-attachments";
-import type { MaterialItem, QuestionConfigurationDocument } from "@/lib/types";
+import { resolveAllowCopy } from "@/lib/types";
+import type { AllowCopySettings, MaterialItem, QuestionConfigurationDocument } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,7 @@ export async function POST(request: Request) {
     // so the new Question owns its own Asset rows rather than dangling ids.
     let importedConfiguration: QuestionConfigurationDocument | null | undefined;
     let importedMaterials: MaterialItem[] | undefined;
+    let importedAllowCopy: AllowCopySettings | undefined;
     let cloneMaterialAssetsFromQuestionId: number | undefined;
     if (body.importedFile !== undefined) {
       const importedFile = parseQuestionConfigFile(
@@ -66,6 +68,9 @@ export async function POST(request: Request) {
         { questionType: parsed.value.type },
       );
       if (!importedFile.ok) return invalidInput(importedFile.error);
+      // #389: the imported snapshot is the source of truth for Allow copying; a
+      // caller cannot silently override the file's protection settings.
+      importedAllowCopy = resolveAllowCopy(importedFile.file.snapshot.shell);
       let prepared: ReturnType<typeof prepareImportedQuestionConfiguration>;
       try {
         prepared = prepareImportedQuestionConfiguration(importedFile.file.snapshot, parsed.value.type);
@@ -132,7 +137,7 @@ export async function POST(request: Request) {
       fields: parsed.value.fields.map((field, index) => ({ ...field, sortOrder: index })),
       options: parsed.value.options,
       rationale: parsed.value.rationale,
-      allowCopy: parsed.value.allowCopy,
+      allowCopy: importedAllowCopy ?? parsed.value.allowCopy,
       ...(importedConfiguration !== undefined ? { configuration: importedConfiguration } : {}),
       ...(importedMaterials !== undefined ? { materials: importedMaterials } : {}),
     }, {

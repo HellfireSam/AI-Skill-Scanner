@@ -63,6 +63,15 @@ async function expectCopyBlocked(scope: Page | Locator, label: string): Promise<
   });
 }
 
+/** The shared Examinee View assertions for both Admin Preview and employee take. */
+async function expectExamineeContentControls(page: Page): Promise<void> {
+  await expectCopyBlocked(page, "Problem statement text");
+  await page.locator("summary").filter({ hasText: "Expected output" }).click();
+  await expectCopyBlocked(page, "Expected output text");
+  await expectCopyBlocked(page, "Materials");
+  await expectMaterialDownloads(page, page.locator(".chat-shell"));
+}
+
 /** The two uploaded files: the first keeps download off, the second is enabled. */
 async function expectMaterialDownloads(scope: Page | Locator, root: Locator): Promise<void> {
   await expect(root.locator(".file-row")).toHaveCount(2);
@@ -224,11 +233,7 @@ test("question content controls: copy protection and per-Material download enfor
       await admin.goto(`/admin/questions/${questionKey}/examinee`);
       await expect(admin.getByRole("heading", { name: questionTitle })).toBeVisible({ timeout: 180_000 });
       await expect(admin.locator(".chat-shell")).toBeVisible({ timeout: 60_000 });
-      await expectCopyBlocked(admin, "Problem statement text");
-      await admin.locator("summary").filter({ hasText: "Expected output" }).click();
-      await expectCopyBlocked(admin, "Expected output text");
-      await expectCopyBlocked(admin, "Materials");
-      await expectMaterialDownloads(admin, admin.locator(".chat-shell"));
+      await expectExamineeContentControls(admin);
     });
 
     await test.step("the employee Examinee View applies the same copy and download controls", async () => {
@@ -243,11 +248,7 @@ test("question content controls: copy protection and per-Material download enfor
         { timeout: 30_000 },
       );
       await expect(employee.locator(".chat-shell")).toBeVisible({ timeout: 60_000 });
-      await expectCopyBlocked(employee, "Problem statement text");
-      await employee.locator("summary").filter({ hasText: "Expected output" }).click();
-      await expectCopyBlocked(employee, "Expected output text");
-      await expectCopyBlocked(employee, "Materials");
-      await expectMaterialDownloads(employee, employee.locator(".chat-shell"));
+      await expectExamineeContentControls(employee);
     });
   } finally {
     await adminContext.close();

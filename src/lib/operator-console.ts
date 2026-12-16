@@ -1,11 +1,12 @@
 /**
  * The operator-console deployment flag (ADR-0024, ticket #27).
  *
- * The per-question configuration console and the consolidated register/Platform
- * record are operator powers: the internal team that owns the instrument. They
- * are gated by one deployment flag checked **server-side** on every operator page
- * and API route, so a future customer-Organization Admin cannot inherit them
- * merely by holding the `admin` role.
+ * The Platform record, Usage & cost and Configuration Register are operator
+ * powers: the internal team that owns the instrument. They are gated by one
+ * deployment flag checked **server-side** on every operator page and API route,
+ * so a future customer-Organization Admin cannot inherit them merely by holding
+ * the `admin` role. Question authoring inside Assessments is an Organization
+ * Admin capability and is not gated by this flag (#395).
  *
  * The flag is deliberately off unless a deployment sets it: the secure default is
  * that no operator powers exist. The demo, test suites and compose stack set it
@@ -38,7 +39,8 @@ export function isOperatorConsoleEnabled(env: NodeJS.ProcessEnv = process.env): 
  * Configuration Register, Platform Record). The pilot hides them: the flag is
  * default-off and the Settings menu is not rendered, while the pages, read models
  * and APIs stay in the codebase so the surfaces can be re-enabled without a
- * rewrite. The per-Question workbench stays gated by OPERATOR_CONSOLE_ENABLED.
+ * rewrite. Question authoring inside Assessments is not gated by this flag
+ * (#395).
  */
 export function isSettingsPagesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   loadEnv();

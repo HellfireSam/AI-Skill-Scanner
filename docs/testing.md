@@ -1461,7 +1461,7 @@ own Questions, Assessments and employees and the rest restore what they change. 
   its canonical save, the zero-Deliverable Ready block and the Token Efficiency
   target/limit display;
 - `e2e/session-assessment-delivery.spec.ts` (#334, updated for the Assessment-level model) — a
-  published Assessment delivered to a Function and an employee: publishing a new frozen version that
+  published Assessment delivered to an employee by name: publishing a new frozen version that
   includes the new employee, the employee home's live **Outstanding work** starting the delivered
   Attempt, the Attempt shell and Assessment context on the take surface, the one header **Submit
   assessment** (the quiz journey) landing on the per-Attempt Assessment report, the Final Score on
@@ -1477,6 +1477,11 @@ own Questions, Assessments and employees and the rest restore what they change. 
 - `e2e/config-file-actions.spec.ts` (#319) — Export config as the page-head download (the saved
   file's contract), Import leaving the config page, and the New question Import: the malformed-file
   refusal and the prefill of a real saved configuration;
+- `e2e/question-content-controls.spec.ts` (#389) — the three Allow copying settings off for
+  Problem statement, Expected output and Materials, and per-Material Allow download (default off,
+  enabled on one of two uploaded files): both controls are enforced in the shared Examinee View for
+  an Admin Preview Run and the employee Attempt, while the admin Config View still downloads both
+  files for authoring and the Configuration save round-trips the settings;
 - `e2e/session-workspace.spec.ts` (#288) — the three-column workspace: file rows and tabs,
   ×/middle-click close, pointer reorder (focusing a non-focused tab), the centred
   two-column collapse and reopen, persisted split widths with a double-click reset, the

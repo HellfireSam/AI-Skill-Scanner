@@ -48,6 +48,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
       attemptAggregation: parsed.value.attemptAggregation,
       fields: parsed.value.fields.map((field, index) => ({ ...field, sortOrder: index })),
       ...(body.options !== undefined ? { options: parsed.value.options } : {}),
+      rationale: parsed.value.rationale,
+      allowCopy: parsed.value.allowCopy,
       archived: parsed.value.archived,
     }, { actor: { userId: guarded.identity.userId, name: guarded.identity.name } });
     return NextResponse.json({ ok: true, key: updated.key });

@@ -7,12 +7,13 @@
  * a due Attempt and its live Sessions are already settled when the model is
  * assembled. The lower-level pure loaders live in `assessment-attempts.ts`.
  *
- * This module also serves the legacy direct-Question access gate
- * (`getEmployeeQuestionAccess`) for the still-live direct take route; it is the
- * one surface that reads the per-Question facts directly because a direct
- * Question has no Assessment or Assessment-level Attempt. The parallel
- * delivered-Assessment and employee-workspace read models were retired in #360 so
- * every employee read path has one home.
+ * This module also retains the legacy direct-Question access gate
+ * (`getEmployeeQuestionAccess`) as the historical direct-Question read seam. The
+ * direct take route now redirects to Assessments (#395), so the delivered
+ * Assessment read model is the only live take path; the gate remains for old
+ * direct Sessions and is the one surface that reads the per-Question facts
+ * directly. The parallel delivered-Assessment and employee-workspace read models
+ * were retired in #360 so every employee read path has one home.
  */
 
 import { reconcileAttemptClock } from "./assessment-attempt-runtime";
@@ -181,7 +182,8 @@ export interface EmployeeQuestionAccess {
  * see, and an unknown or other-Function link reconciles nothing.
  *
  * Assessment-delivered take links resolve through `buildEmployeeAttemptTakeView`;
- * this gate serves only the legacy direct route that stays live for existing links.
+ * this gate serves only historical direct-Question links and old direct Sessions
+ * (the direct route itself now redirects to Assessments, #395).
  */
 export async function getEmployeeQuestionAccess(
   identity: AuthIdentity,

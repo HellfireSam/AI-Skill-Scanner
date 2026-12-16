@@ -128,7 +128,7 @@ of silently falling back to live network calls.
 | `ARTIFACT_URL_SECRET` | HMAC key for short-lived Artifact download URLs; falls back to `AUTH_SECRET` | `AUTH_SECRET` |
 | `RATE_LIMIT_MUTATIONS_PER_MINUTE` | Per-user cap on state-changing API requests inside the window | `60` |
 | `RATE_LIMIT_WINDOW_SECONDS` | Sliding-window length for the per-user rate limit | `60` |
-| `OPERATOR_CONSOLE_ENABLED` | Server-side deployment flag for the operator console (the per-Question workbench and its create/edit/validate routes). Off unless set; the internal demo/test stack sets it on. | off |
+| `OPERATOR_CONSOLE_ENABLED` | Server-side deployment flag for the operator console (Platform, Usage & cost and the Configuration Register). Off unless set; the internal demo/test stack sets it on. Question authoring inside Assessments is an Organization Admin capability and is not gated (#395). | off |
 | `SETTINGS_PAGES_ENABLED` | Hides the read-only Settings pages (Usage & cost, Configuration Register, Platform Record) and their APIs when off. Default-off at the pilot; the pages, read models and APIs stay in the codebase. | off |
 | `EGRESS_RELEVANCE_ENABLED` | Makes the per-Question network-egress relevance policy authorable and enforced. Hidden and forced off at the pilot; the governed-egress machinery and `NETWORK_EGRESS_ENABLED` are retained. | off |
 | `APPROVED_AGENT_MODELS` | Comma-separated catalog Model ids the config workbench may choose; must all be declared in the catalog, and the default `LLM_MODEL` is always included | `LLM_MODEL` |
@@ -152,11 +152,13 @@ of silently falling back to live network calls.
 
 **Operator-console deployment posture.** Set `OPERATOR_CONSOLE_ENABLED=true` only for the
 internal operator deployment that owns the instrument. It is a server-side flag, not a role:
-with it off, the `/admin/configuration` and `/admin/platform` pages and the question
-create/edit/validate routes return 404, so a future customer-Organization Admin cannot
-inherit operator powers. The console still requires the `admin` role and an Organization
-scope, and its routes go through the same CSRF and rate-limit boundary as the rest of the
-Admin View. The Platform record reports secrets only as configured/not configured.
+with it off, the `/admin/configuration` and `/admin/platform` pages return 404, so a future
+customer-Organization Admin cannot inherit operator powers. The console still requires the
+`admin` role and an Organization scope, and its routes go through the same CSRF and
+rate-limit boundary as the rest of the Admin View. The Platform record reports secrets only
+as configured/not configured. Since #395, Question authoring, validation, preview and config
+export/import inside Assessments are an Organization Admin capability and are not gated by
+`OPERATOR_CONSOLE_ENABLED`.
 
 **Provider/Model catalog (ADR-0030).** Which Providers and Models the deployment offers is
 declarative. The built-in catalog declares the DeepSeek Provider (base URL from `LLM_BASE_URL`)

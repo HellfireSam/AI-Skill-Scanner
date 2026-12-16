@@ -28,6 +28,7 @@
 import { GET as workbenchGetRoute, PUT as workbenchPutRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
 import { GET as exportConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/export/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
+import { PATCH as patchQuestionRoute } from "../src/app/api/questions/[key]/route";
 import { createAssessment, getAssessment } from "../src/lib/assessment-repository";
 import { POST as rollbackRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
 import {
@@ -121,7 +122,7 @@ suite("configuration", () => {
 
 const BASE = "http://127.0.0.1:3100";
 
-function request(method: "GET" | "PUT" | "POST", path: string, cookie: string | null, body?: unknown): Request {
+function request(method: "GET" | "PUT" | "POST" | "PATCH", path: string, cookie: string | null, body?: unknown): Request {
   const headers: Record<string, string> = { origin: BASE };
   if (cookie) headers.cookie = cookie;
   if (body !== undefined) headers["content-type"] = "application/json";
@@ -144,6 +145,7 @@ function shellOf(question: QuestionRecord): ConfigurationShellInput {
     dimensionWeights: question.dimensionWeights,
     capabilities: question.capabilities,
     maxAttempts: question.maxAttempts,
+    unlimitedAttempts: question.unlimitedAttempts,
     attemptAggregation: question.attemptAggregation,
     fields: question.fields,
     ...(question.type === "multiple_choice"
@@ -155,6 +157,8 @@ function shellOf(question: QuestionRecord): ConfigurationShellInput {
           })),
         }
       : {}),
+    rationale: question.rationale ?? "",
+    allowCopy: question.allowCopy,
     archived: question.archived,
   };
 }
@@ -877,7 +881,7 @@ async function testQuestionCreationOwnership(organizationId: number, admin: Auth
  * the workbench PUT, are returned by the workbench GET, survive export and import,
  * and append a configuration version because they are instrument inputs.
  */
-async function testAllowCopySaveAndExport(organizationId: number, admin: AuthIdentity): Promise<void> {
+async function testAllowCopyRoundTrip(organizationId: number, admin: AuthIdentity): Promise<void> {
   const cookie = (await createSessionCookie(admin)).header;
   const owner = await createAssessment(organizationId, { name: "Allow copying round-trip assessment" });
   const createdResponse = await createQuestionRoute(
@@ -910,23 +914,8 @@ async function testAllowCopySaveAndExport(organizationId: number, admin: AuthIde
   const saveResponse = await workbenchPutRoute(
     request("PUT", `/api/admin/questions/${key}/configuration`, cookie, {
       question: {
-        title: before.title,
-        functionId: before.functionId,
-        type: before.type,
-        statement: before.statement,
-        desiredAnswer: before.desiredAnswer,
-        timeLimitSeconds: before.timeLimitSeconds,
-        nRuns: before.nRuns,
-        dimensionWeights: before.dimensionWeights,
-        capabilities: before.capabilities,
-        maxAttempts: before.maxAttempts,
-        unlimitedAttempts: before.unlimitedAttempts,
-        attemptAggregation: before.attemptAggregation,
-        fields: before.fields,
-        options: before.options,
-        rationale: before.rationale ?? "",
+        ...shellOf(before),
         allowCopy: { problemStatement: false, expectedOutput: false, materials: false },
-        archived: before.archived,
       },
       configuration: null,
       materials: [],
@@ -990,7 +979,6 @@ async function testAllowCopySaveAndExport(organizationId: number, admin: AuthIde
       desiredAnswer: before.desiredAnswer,
       dimensionWeights: parsed.file.snapshot.shell.dimensionWeights,
       options: parsed.file.snapshot.shell.options,
-      allowCopy: parsed.file.snapshot.shell.allowCopy,
       importedFile: parsed.file,
     }),
   );
@@ -1004,7 +992,21 @@ async function testAllowCopySaveAndExport(organizationId: number, admin: AuthIde
   equal(
     imported.allowCopy,
     { problemStatement: false, expectedOutput: false, materials: false },
-    "the imported Question keeps the Allow copying settings",
+    "the imported Question keeps the Allow copying settings from the file",
+  );
+
+  const patchResponse = await patchQuestionRoute(
+    request("PATCH", `/api/questions/${key}`, cookie, {
+      allowCopy: { problemStatement: true, expectedOutput: true, materials: true },
+    }),
+    { params: Promise.resolve({ key }) },
+  );
+  assert(patchResponse.status === 200, `the PATCH carrying Allow copying succeeds (${patchResponse.status})`);
+  const patched = await reload(organizationId, key);
+  equal(
+    patched.allowCopy,
+    { problemStatement: true, expectedOutput: true, materials: true },
+    "a PATCH carrying Allow copying updates the stored settings",
   );
 }
 
@@ -2653,8 +2655,8 @@ testCase(
   withShared(({ organizationId, admin }) => testQuestionCreationOwnership(organizationId, admin)),
 );
 testCase(
-  "Allow copying settings round-trip through save, workbench, export and import (#389)",
-  withShared(({ organizationId, admin }) => testAllowCopySaveAndExport(organizationId, admin)),
+  "Allow copying settings round-trip through save, patch, workbench, export and import (#389)",
+  withShared(({ organizationId, admin }) => testAllowCopyRoundTrip(organizationId, admin)),
 );
 testCase(
   "config import clones the full Question configuration (#319)",
