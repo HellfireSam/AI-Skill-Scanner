@@ -8,8 +8,8 @@ import type { Page } from "@playwright/test";
  * assessment.
  *
  *   admin creates and publishes a two-Question Assessment (seeded MCQ +
- *     seeded Single prompt) delivered to the review Employee; the Single prompt's
- *     Agent response is replayed from the committed provider fixture
+ *     seeded Single prompt) delivered to the **IT review Employee**; the Single
+ *     prompt's Agent response is replayed from the committed provider fixture
  *   → employee enters from the home Outstanding row, answers Question 1 with the
  *     Next arrow recording it (no per-Question submit), reviews it with Previous
  *     (saved selection shown), returns to Question 2
@@ -18,14 +18,20 @@ import type { Page } from "@playwright/test";
  *   → Submit assessment runs the prompt, saves the answer and opens the
  *     Assessment report (the judge may still be scoring in fixture mode)
  *
+ * The Single prompt judge is not replayed in fixture mode, so the Assessment can
+ * stay in Amara's "Scoring in Progress" list after this journey. It is delivered
+ * to the IT review Employee instead of Amara, the review Employee the walkthrough
+ * and report journeys use, so its scoring state cannot change their Assessments
+ * lists or outstanding counts.
+ *
  * Every in-progress Attempt uses this quiz journey; the direct take and Admin
  * Preview Runs keep their existing per-Question behaviour.
  */
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "admin";
-const EMPLOYEE_EMAIL = process.env.REVIEW_EMPLOYEE_EMAIL?.trim() || "amara.okafor@hk.pwc.com";
-const EMPLOYEE_PASSWORD = process.env.REVIEW_EMPLOYEE_PASSWORD || "ReviewPassword123!";
+const EMPLOYEE_EMAIL = process.env.REVIEW_IT_EMPLOYEE_EMAIL?.trim() || "keiko.duarte@hk.pwc.com";
+const EMPLOYEE_PASSWORD = process.env.REVIEW_IT_EMPLOYEE_PASSWORD || "ReviewPassword123!";
 
 const MCQ_TITLE = "JSON incident extraction prompt";
 const SINGLE_PROMPT_TITLE = "Vendor invoice discrepancy audit";
