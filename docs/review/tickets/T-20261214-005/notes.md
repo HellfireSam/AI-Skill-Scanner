@@ -165,3 +165,79 @@ hides the review bar for clean captures.
 - `ticket.json` (`proposal.screens`, `summary`, `updatedAt`) and the generated indexes are left to
   the Lead / promotion step, as are evidence captures.
 
+## Current-src baseline refresh (2026-12-15)
+
+`proposal/employee-home-sizing.html` was refreshed to the **current shipped Employee home**
+(`src` `900543f`) for UI iteration on the newest home. The previous A/B/C wide-screen sizing layer
+is no longer applied to the employee-home screen: the shipped rule is now full-bleed at the 1440
+design sizes (`src/components/employee-home/Dashboard.module.css`), so the baseline already shows
+the current wide-screen behaviour. The admin-dashboard screen
+(`proposal/admin-dashboard-sizing.html`) is untouched, as are the sizing notes above (kept as the
+record of the earlier decision).
+
+- State switches: **Outstanding + completed** (default, Amara's live data), **Completed only**
+  (Keiko) and **Empty** (shipped empty-state markup).
+- With the review bar hidden (`?chrome=0` or *Hide chrome*) the screen is pixel-identical to the
+  running `src` at 1280×800, 1366×768, 1440×900, 1440×1080 and 1920×1080.
+- `proposal/assets/current-src.css` is the current compiled CSS; the required older
+  `docs/review/src/assets/captured.css` is still linked and neutralised by the page's
+  `#captured-css-reset` block.
+- If the issuer wants to revisit the wide-screen decision, the A/B/C layer can be re-applied on top
+  of this baseline. Ticket status, title and brief were not changed; the summary above still
+  describes the earlier sizing question until a person edits it on the board.
+
+## Learner-label, learning-journey and label-design pass (2026-12-15)
+
+This pass is built on the current-src baseline above (`proposal/employee-home-sizing.html`).
+
+- **Universal learner labels:** Foundational `[0, 40)`, Emerging `[40, 65)`, Practicing `[65, 85)`,
+  Fluent `[85, 100]`, with the four issuer descriptions (the "plans and evaluate" grammar slip fixed
+  to "plans and evaluates"). The home now shows **Practicing** for the 78 score and a four-band
+  standing ladder (Foundational / Emerging / Practicing / Fluent; Practicing is the active band).
+  **Future implementation must apply this four-label scheme to all other occurrences of the learner
+  labels across the codebase** — the Admin Organisation overview / admin dashboard and any other
+  five-level usage remain for future implementation and are untouched on this ticket's
+  admin-dashboard screen. The same four-label scheme is applied to the Assessment report in
+  T-20261214-006 / T-20261214-002.
+- **Learning journey:** the three modules are replaced by **Foundational AI Skills** (`1 of 3`),
+  **Using AI Skills** (`1 of 5`) and **Building AI Skills** (`0 of 2`); the Courses-completed stat
+  reads `2 Courses completed (of 10 in the library)`. The 10-course catalogue is mapped
+  Foundation → Foundational AI Skills (3), Core → Using AI Skills (5), Advanced → Building AI Skills
+  (2); the Course Library screen (T-20261214-008) is restructured under those categories.
+- **Label presentation variants** (review-bar **Label design** switch, or `?label=A|B|C`):
+  - **A · Names** — four-band ladder with names only (default).
+  - **B · Ranges** — ladder with each band's range under its name.
+  - **C · Definition** — ladder with the active label's definition replacing the percentile-summary
+    sentence; the Department / Function / Company percentile columns remain.
+- **States:** Outstanding + completed (default), Completed only, Empty (review-bar **Home state** or
+  `?state=`).
+- **Review:** open full-tab; *Hide chrome* (`?chrome=0`) hides the 44px review bar. Checked at
+  1280×800, 1366×768, 1440×900 and 1920×1080 with no page scroll or card overflow.
+- **Descriptions updated:** the ticket brief now records the label rules, the global future-
+  implementation note, the journey/course mapping and the label-design variants. The ticket title
+  and board summary are left for a person to edit (the summary still describes the earlier sizing
+  question). The earlier sizing notes above are kept as the decision record.
+
+## Implemented (#365 / #368, 16 December 2026)
+
+- **Four learner labels shipped everywhere.** `src/lib/learner-labels.ts` is the one source
+  (Foundational [0, 40), Emerging [40, 65), Practicing [65, 85), Fluent [85, 100], with the issuer
+  definitions and printed ranges). The employee home's standing ladder uses four bands and
+  colour segments with **Practicing** active for 78; the Assessment report uses the same four bands
+  and definitions; the Admin Organisation overview's static bands, dot tone classes and ring stat
+  use the same four bands (the 64-dot distribution puts 24 people in **Emerging**, the most common
+  level, and the threshold copy reads **Practicing or above**). MCQ-only still shows **No learner
+  label for this Assessment**.
+- **Three learning categories shipped.** `src/lib/course-catalogue.ts` now groups the ten courses
+  `3 / 5 / 2` under **Foundational AI Skills**, **Using AI Skills** and **Building AI Skills**
+  (the old Foundation / Core / Advanced level is retired). The home's **Your learning journey**
+  derives its names and totals from the catalogue with the approved completion counts (`1 of 3`,
+  `1 of 5`, `0 of 2`), and the Courses-completed stat reads **2 Courses completed (of 10 in the
+  library)**. The default **A · Names** ladder shipped (the B/C variants stay review-only).
+- **Tests:** `scripts/test-employee-home.ts` (four labels, catalogue-derived journey, admin
+  bands/distribution, whole-`src` old-five-label scan) and the browser specs updated by #369.
+  `CONTEXT.md`, `PRODUCT.md`, `DESIGN.md` and the code comments record the shipped state.
+- **Still static (unchanged):** the four home analytics cards and the Admin Organisation overview.
+  The Department/Function/Company percentiles and the course enrolment counts remain approved
+  static figures; only the category names/totals come from the catalogue.
+

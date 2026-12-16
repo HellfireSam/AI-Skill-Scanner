@@ -1,496 +1,137 @@
+<!--
+  T-20261214-008 · Course Library — current-src chrome + three learning categories (2026-12-15).
+  Baseline: the shipped Course Library (current EmployeeTopbar, hero, table styling) captured
+  from the current src; the ten-course catalogue is restructured under Foundational AI Skills,
+  Using AI Skills and Building AI Skills. Review bar switches layout (A grouped table /
+  B flat table / C category cards) and state (full / unavailable); ?chrome=0 hides it.
+-->
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>T-20261214-008 · Employee · Course Library — the ten-course AI-fluency catalogue</title>
+<title>T-20261214-008 · Course Library — three learning categories</title>
 <link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="assets/current-src.css" />
 <link rel="stylesheet" href="../../../kit/kit.css" />
 <style>
-  /* ======================================================================
-     T-20261214-008 — Employee · Course Library (new node).
-     Settled model (14 Dec 2026): a simple list of the ten-course AI-fluency
-     catalogue; row = course name + level + length + behaviour tag; rows are
-     inert library anchors until a catalogue URL exists; no per-course detail
-     page. The nav, the home's Course Library / Continue learning actions and
-     the Assessment report's recommended courses all reach this page; the
-     report links to a row anchor. No client-facing provenance tag.
-     Proposal-local CSS only; no iframe rules.
-     ====================================================================== */
-  :root { --rb-h: 44px; }
-  html, body { margin: 0; }
-  body {
-    background: #f5f3f0;
-    color: var(--text);
-    font-family: var(--sans);
-    font-size: 14px;
-    -webkit-font-smoothing: antialiased;
-  }
-  [hidden] { display: none !important; }
-  .cl-num { font-variant-numeric: tabular-nums; }
+html, body { margin: 0; min-height: 100%; background: var(--white); }
+[hidden] { display: none !important; }
+.kit-rb, .kit-rb-controls, .kit-rb a, .kit-rb button { font-size: 10.5px; line-height: 1.45; }
+.kit-rb-inner { gap: 10px; padding: 6px 16px; }
+.kit-seg { gap: 4px; }
+.kit-seg button { padding: 0 7px; }
+@media (max-width: 1600px) { .kit-rb-note { display: none; } }
+@media (max-width: 1280px) { .kit-rb-title { display: none; } }
 
-  /* review bar: keep on one line at 1440 */
-  .kit-rb-inner { flex-wrap: nowrap; gap: 10px; padding: 6px 20px; }
-  .kit-rb-title { font-size: 13px; }
-  .kit-rb-controls { gap: 12px; }
-  .kit-seg { gap: 4px; }
-  .kit-seg button { padding: 0 7px; }
-  @media (max-width: 1600px) { .kit-rb-note { display: none; } }
-  @media (max-width: 1280px) { .kit-rb-title { display: none; } }
-  body.kit-chrome-off { --rb-h: 0px; }
+/* ===== Course Library — current-src chrome + three learning categories (T-20261214-008) ===== */
+.cl-shell { display:flex; flex-direction:column; min-height:100vh; min-height:100dvh; background:#f5f3f0; color:var(--text); font-family:var(--sans); font-size:14px; -webkit-font-smoothing:antialiased; }
+.cl-hero { position:relative; flex:none; overflow:hidden; background:#fff; border-bottom:1px solid #e7e1da; }
+.cl-hero-img { position:absolute; top:0; right:0; display:block; height:100%; width:100%; background-image:url(../../../src/assets/media/hero-issuer-supplied.8b443407.png); background-repeat:no-repeat; background-position:right top; background-size:auto 100%; pointer-events:none; }
+.cl-hero-inner { position:relative; z-index:1; display:flex; align-items:flex-start; justify-content:space-between; gap:24px; max-width:1380px; margin:0 auto; padding:14px 28px 16px; }
+.cl-hero-main { min-width:0; }
+.cl-title { margin:0; font-family:var(--serif); font-size:40px; font-weight:400; line-height:1.06; color:var(--ink); }
+.cl-sub { margin:5px 0 0; font-size:13.5px; line-height:1.45; color:#3f2a1c; }
+.cl-hero-actions { flex:none; display:flex; gap:10px; padding-top:4px; }
+.cl-hero-actions .btn { height:38px; padding:0 17px; font-size:13.5px; background:#fff; border:1px solid #fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08); text-decoration:none; }
+.cl-hero-actions .btn:hover { background:var(--grey-50); border-color:var(--grey-50); color:var(--ink); }
+.cl-main { flex:1 1 auto; width:100%; max-width:1380px; margin:0 auto; padding:22px 28px 64px; }
+.cl-head { display:flex; align-items:flex-end; justify-content:space-between; gap:32px; padding-bottom:14px; }
+.cl-head-main { min-width:0; }
+.cl-h2 { margin:0; font-family:var(--serif); font-size:26px; font-weight:400; line-height:1.15; color:var(--ink); }
+.cl-lede { margin:6px 0 0; max-width:88ch; font-size:13.5px; line-height:1.6; color:var(--muted); }
+.cl-count { flex:none; padding-bottom:3px; font-size:12.5px; color:var(--muted); white-space:nowrap; }
+.cl-rule { height:2px; margin:0 0 18px; border:0; background:var(--orange); }
+.cl-tag { display:inline-flex; align-items:center; min-height:22px; padding:1px 8px; border:1px solid var(--line-strong); background:#fff; font-family:var(--sans); font-size:11px; font-weight:700; line-height:1.35; color:var(--text); white-space:nowrap; }
+.cl-category-tag { border-color:var(--ink); color:var(--ink); }
+.cl-behaviour-tag { border-color:transparent; background:var(--grey-50); color:var(--muted); font-weight:600; }
+.cl-table-wrap { background:#fff; border:1px solid var(--line); padding:0 22px 4px; }
+.cl-table { width:100%; border-collapse:collapse; text-align:left; }
+.cl-table thead th { padding:15px 20px 12px 0; border-bottom:2px solid var(--ink); font-family:var(--sans); font-size:12px; font-weight:700; color:var(--ink); white-space:nowrap; }
+.cl-table thead th:last-child { padding-right:0; }
+.cl-table tbody td { padding:14px 20px 14px 0; border-bottom:1px solid var(--line); vertical-align:middle; font-size:13.5px; line-height:1.5; color:var(--text); }
+.cl-table tbody tr:last-child td { border-bottom:0; }
+.cl-table tbody td:last-child { padding-right:0; }
+.cl-row { scroll-margin-top:64px; }
+.cl-row:target td { background:var(--orange-wash); }
+.cl-row:hover td { background:var(--grey-50); }
+.cl-row:target:hover td { background:var(--orange-wash); }
+.cl-row:focus-visible { outline:2px solid var(--ink); outline-offset:-2px; }
+.cl-group-row th { padding:18px 20px 9px 0; border-bottom:1px solid var(--line-strong); text-align:left; font-family:var(--serif); font-size:20px; font-weight:400; line-height:1.2; color:var(--ink); }
+.cl-group-row:first-child th { padding-top:14px; }
+.cl-group-count { margin-left:10px; font-family:var(--sans); font-size:11px; font-weight:700; color:var(--muted); letter-spacing:.02em; }
+.cl-name { font-family:var(--sans); font-size:14.5px; font-weight:700; line-height:1.4; color:var(--ink); }
+.cl-name-num { display:inline-block; width:26px; font-size:11px; font-weight:700; color:var(--faint); font-variant-numeric:tabular-nums; }
+.cl-card-groups { display:flex; flex-direction:column; gap:24px; }
+.cl-cat-head { display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin-bottom:10px; }
+.cl-cat-title { margin:0; font-family:var(--serif); font-size:22px; font-weight:400; line-height:1.2; color:var(--ink); }
+.cl-cat-count { font-size:11.5px; font-weight:700; color:var(--muted); white-space:nowrap; }
+.cl-card-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+.cl-card { display:flex; flex-direction:column; gap:10px; min-width:0; padding:14px 16px; background:#fff; border:1px solid var(--line); }
+.cl-card-top { display:flex; align-items:baseline; gap:6px; min-width:0; }
+.cl-card-num { flex:none; font-size:11px; font-weight:700; color:var(--faint); font-variant-numeric:tabular-nums; }
+.cl-card-name { margin:0; font-family:var(--sans); font-size:14px; font-weight:700; line-height:1.4; color:var(--ink); }
+.cl-card-tags { display:flex; flex-wrap:wrap; gap:6px; }
+.cl-nowrap { white-space:nowrap; }
+.cl-num { font-variant-numeric:tabular-nums; }
+.cl-inert-hint { margin:9px 0 0; font-size:11.5px; line-height:1.5; color:var(--faint); }
+.cl-empty-panel { max-width:760px; padding:40px 44px; background:#fff; border:1px solid var(--line); }
+.cl-empty-mark { display:inline-flex; gap:3px; margin-bottom:18px; }
+.cl-empty-mark i { display:block; width:11px; height:11px; background:var(--line-strong); }
+.cl-empty-title { margin:0; font-family:var(--serif); font-size:28px; font-weight:400; line-height:1.2; color:var(--ink); }
+.cl-empty-copy { margin:10px 0 0; max-width:62ch; font-size:13.5px; line-height:1.65; color:var(--text); }
+.cl-empty-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:26px; }
+.cl-empty-actions .btn { text-decoration:none; }
+.cl-sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 
-  /* ------------------------------------------------------------ app frame */
-  .cl-shell { min-height: calc(100dvh - var(--rb-h)); display: flex; flex-direction: column; }
+/* layout and state switching (review-only, body data attributes from kit.js) */
+.cl-layout { display:none; }
+body[data-layout="A"] .cl-layout[data-view="A"],
+body[data-layout="B"] .cl-layout[data-view="B"],
+body[data-layout="C"] .cl-layout[data-view="C"] { display:block; }
+.cl-state { display:none; }
+body[data-state="full"] .cl-state[data-state-view="full"],
+body[data-state="unavailable"] .cl-state[data-state-view="unavailable"] { display:block; }
 
-  /* --------------------------------------------------------- nav (approved) */
-  .cl-nav { flex: none; background: #fff; border-bottom: 1px solid #e7e1da; }
-  .cl-nav-inner { display: flex; align-items: center; gap: 24px; height: 52px; padding: 0 28px; }
-  .cl-brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink); }
-  .cl-brand .brand-logo { width: auto; height: 29px; display: block; }
-  .cl-brand-word { font-family: var(--sans); font-size: 15.5px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
-  .cl-links { display: flex; align-items: center; gap: 26px; margin-left: 14px; }
-  .cl-link { font-size: 14px; line-height: 1; color: #2d2d2d; text-decoration: none; white-space: nowrap; }
-  .cl-link:hover { text-decoration: underline; text-underline-offset: 4px; }
-  .cl-link.is-active { font-weight: 700; color: #000; }
-  .cl-utils { margin-left: auto; }
-  .cl-avatar {
-    width: 34px; height: 34px; border-radius: 50%; border: 0; background: #000; color: #fff;
-    font-family: var(--sans); font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em; cursor: pointer;
-  }
-
-  /* --------------------------------------------------- hero (shared with list/report) */
-  .cl-hero { position: relative; flex: none; overflow: hidden; background: #fff; border-bottom: 1px solid #e7e1da; }
-  .cl-hero-img { position: absolute; top: 0; right: 0; display: block; height: 100%; width: auto; max-width: none; pointer-events: none; }
-  .cl-hero-inner { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 14px 28px 16px; max-width: 1380px; margin: 0 auto; }
-  .cl-title { margin: 0; font-family: var(--serif); font-size: 40px; font-weight: 400; line-height: 1.06; color: var(--ink); }
-  .cl-sub { margin: 5px 0 0; font-size: 13.5px; line-height: 1.45; color: #3f2a1c; }
-  .cl-actions { flex: none; display: flex; gap: 10px; padding-top: 4px; }
-  .cl-actions .btn { height: 38px; padding: 0 17px; font-size: 13.5px; background: #fff; border: 1px solid #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); text-decoration: none; }
-  .cl-actions .btn:hover { background: var(--grey-50); border-color: var(--grey-50); color: var(--ink); }
-
-  /* --------------------------------------------------------------- main */
-  .cl-main { flex: 1 1 auto; width: 100%; max-width: 1380px; margin: 0 auto; padding: 22px 28px 64px; }
-  .cl-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 14px; }
-  .cl-h2 { margin: 0; font-family: var(--serif); font-size: 26px; font-weight: 400; line-height: 1.15; color: var(--ink); }
-  .cl-lede { margin: 6px 0 0; max-width: 84ch; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
-  .cl-count { flex: none; font-size: 12.5px; color: var(--muted); white-space: nowrap; padding-bottom: 3px; }
-  .cl-rule { height: 2px; background: var(--orange); border: 0; margin: 0 0 18px; }
-  .cl-note { margin: 0 0 18px; }
-  .cl-note .kit-note-label { white-space: nowrap; }
-
-  /* variants gate on body[data-list] */
-  .cl-variant { display: none; }
-  body[data-list="A"] .cl-variant[data-list="A"],
-  body[data-list="B"] .cl-variant[data-list="B"],
-  body[data-list="C"] .cl-variant[data-list="C"] { display: block; }
-
-  /* state gates */
-  body[data-state="unavailable"] .cl-variant,
-  body[data-state="unavailable"] .cl-list-head { display: none !important; }
-  body[data-state="unavailable"] .cl-empty { display: block; }
-  .cl-empty { display: none; }
-
-  /* --------------------------------------------------------------- tags */
-  .cl-tag {
-    display: inline-flex; align-items: center; min-height: 22px; padding: 1px 8px;
-    border: 1px solid var(--line-strong); background: #fff;
-    font-family: var(--sans); font-size: 11px; font-weight: 700; line-height: 1.35;
-    color: var(--text); white-space: nowrap;
-  }
-  .cl-tag.is-level { border-color: var(--ink); color: var(--ink); }
-  .cl-tag.is-behaviour { border-color: transparent; background: var(--grey-50); color: var(--muted); font-weight: 600; }
-  .cl-tag-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-
-  /* ------------------------------------------------------------ A · table/list */
-  .cl-table-wrap { background: #fff; border: 1px solid var(--line); padding: 0 22px 4px; }
-  table.cl-table { width: 100%; border-collapse: collapse; text-align: left; }
-  table.cl-table thead th {
-    padding: 15px 20px 12px 0; border-bottom: 2px solid var(--ink);
-    font-family: var(--sans); font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap;
-  }
-  table.cl-table thead th:last-child { padding-right: 0; }
-  table.cl-table tbody td { padding: 14px 20px 14px 0; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: 13.5px; line-height: 1.5; color: var(--text); }
-  table.cl-table tbody tr:last-child td { border-bottom: 0; }
-  table.cl-table tbody td:last-child { padding-right: 0; }
-  table.cl-table tbody tr { scroll-margin-top: 64px; }
-  table.cl-table tbody tr:target td { background: var(--rf-wash, #fff4ec); }
-  table.cl-table tbody tr:hover td { background: var(--grey-50); }
-  table.cl-table tbody tr:target:hover td { background: var(--rf-wash, #fff4ec); }
-  .cl-name { font-family: var(--sans); font-size: 14.5px; font-weight: 700; line-height: 1.4; color: var(--ink); }
-  .cl-name-num { display: inline-block; width: 26px; font-size: 11px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
-  .cl-cell-nowrap { white-space: nowrap; }
-  .cl-inert-hint { margin: 9px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--faint); }
-
-  /* ------------------------------------------------------------- B · cards */
-  .cl-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .cl-card { display: flex; flex-direction: column; min-width: 0; background: #fff; border: 1px solid var(--line); padding: 18px 20px 16px; scroll-margin-top: 64px; }
-  .cl-card:target { background: var(--rf-wash, #fff4ec); border-color: var(--orange-tint, #ffd9bf); }
-  .cl-card-top { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-  .cl-card-num { flex: none; font-size: 11px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
-  .cl-card .cl-name { font-size: 15.5px; }
-  .cl-card-tags { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .cl-card-supp { margin-top: 9px; font-size: 11.5px; line-height: 1.5; color: var(--faint); }
-
-  /* --------------------------------------------------------- C · grouped list */
-  .cl-group { margin-bottom: 24px; }
-  .cl-group-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 10px; border-bottom: 2px solid var(--ink); }
-  .cl-group-title { margin: 0; font-family: var(--sans); font-size: 14px; font-weight: 700; color: var(--ink); }
-  .cl-group-n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .cl-group-sub { margin-left: auto; font-size: 12px; color: var(--muted); }
-  .cl-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 18px; background: #fff; border: 1px solid var(--line); border-top: 0; scroll-margin-top: 64px; }
-  .cl-group .cl-row:first-of-type { border-top: 1px solid var(--line); }
-  .cl-row + .cl-row { margin-top: -1px; }
-  .cl-row:target { background: var(--rf-wash, #fff4ec); }
-  .cl-row:hover { background: #fdfbf9; }
-  .cl-row:target:hover { background: var(--rf-wash, #fff4ec); }
-  .cl-row-main { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-  .cl-row-num { flex: none; font-size: 11px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
-  .cl-row .cl-name { font-size: 14.5px; }
-  .cl-row-tags { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-
-  /* -------------------------------------------------------------- empty */
-  .cl-empty-panel { background: #fff; border: 1px solid var(--line); padding: 40px 44px; max-width: 760px; }
-  .cl-empty-mark { display: inline-flex; gap: 3px; margin-bottom: 18px; }
-  .cl-empty-mark i { width: 11px; height: 11px; background: var(--line-strong); display: block; }
-  .cl-empty-title { margin: 0; font-family: var(--serif); font-size: 28px; font-weight: 400; line-height: 1.2; color: var(--ink); }
-  .cl-empty-copy { margin: 10px 0 0; max-width: 62ch; font-size: 13.5px; line-height: 1.65; color: var(--text); }
-  .cl-empty-actions { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
-  .cl-empty-actions .btn { text-decoration: none; }
-
-  /* ---------------------------------------------------------- density */
-  body[data-density="compact"] table.cl-table tbody td { padding-top: 9px; padding-bottom: 9px; }
-  body[data-density="compact"] table.cl-table thead th { padding-top: 11px; padding-bottom: 9px; }
-  body[data-density="compact"] .cl-card { padding: 13px 16px 12px; }
-  body[data-density="compact"] .cl-card-tags { margin-top: 10px; padding-top: 9px; }
-  body[data-density="compact"] .cl-card-supp { display: none; }
-  body[data-density="compact"] .cl-row { padding: 9px 16px; }
-  body[data-density="compact"] .cl-cards { gap: 10px; }
-
-  @media (max-width: 1080px) {
-    .cl-cards { grid-template-columns: minmax(0, 1fr); }
-    .cl-row { flex-direction: column; align-items: flex-start; gap: 10px; }
-    .cl-row-tags { justify-content: flex-start; }
-  }
-  @media (max-width: 760px) {
-    .cl-nav-inner { flex-wrap: wrap; height: auto; padding: 10px 16px; gap: 10px 16px; }
-    .cl-links { margin-left: 0; flex-wrap: wrap; gap: 14px; }
-    .cl-hero-inner { flex-direction: column; padding: 14px 16px 16px; }
-    .cl-main { padding: 18px 16px 48px; }
-    .cl-head { flex-direction: column; align-items: flex-start; gap: 8px; }
-    .cl-table-wrap { overflow-x: auto; }
-  }
+@media (max-width: 760px) {
+  .cl-hero-inner { flex-direction:column; padding:14px 16px 16px; }
+  .cl-main { padding:18px 16px 48px; }
+  .cl-head { flex-direction:column; align-items:flex-start; gap:8px; }
+  .cl-table-wrap { overflow-x:auto; }
+  .cl-card-grid { grid-template-columns:minmax(0,1fr); }
+}
 </style>
 </head>
-<body data-list="A" data-density="comfortable" data-state="full">
-
+<body data-layout="A" data-state="full">
 <div class="kit-rb" role="note" aria-label="Proposal review controls">
   <div class="kit-rb-inner">
     <span class="kit-rb-id">T-20261214-008</span>
-    <span class="kit-rb-title">Course Library · employee list</span>
+    <span class="kit-rb-title">Course Library · three learning categories</span>
     <div class="kit-rb-controls">
-      <span class="kit-seg">
-        <span class="kit-seg-label">Layout</span>
-        <button type="button" data-kit-set="list:A" aria-pressed="true">A · Table/list</button>
-        <button type="button" data-kit-set="list:B" aria-pressed="false">B · Cards</button>
-        <button type="button" data-kit-set="list:C" aria-pressed="false">C · Grouped by level</button>
+      <span class="kit-seg"><span class="kit-seg-label">Layout</span>
+        <button type="button" data-kit-set="layout:A" aria-pressed="true">A · Grouped by category</button>
+        <button type="button" data-kit-set="layout:B" aria-pressed="false">B · Flat table</button>
+        <button type="button" data-kit-set="layout:C" aria-pressed="false">C · Category cards</button>
       </span>
-      <span class="kit-seg">
-        <span class="kit-seg-label">Density</span>
-        <button type="button" data-kit-set="density:comfortable" aria-pressed="true">Comfortable</button>
-        <button type="button" data-kit-set="density:compact" aria-pressed="false">Compact</button>
-      </span>
-      <span class="kit-seg">
-        <span class="kit-seg-label">State</span>
+      <span class="kit-seg"><span class="kit-seg-label">State</span>
         <button type="button" data-kit-set="state:full" aria-pressed="true">Full catalogue</button>
         <button type="button" data-kit-set="state:unavailable" aria-pressed="false">Unavailable</button>
       </span>
-      <span class="kit-rb-note">A recommended · row = name + level + length + behaviour · inert anchors until URLs exist</span>
+      <span class="kit-rb-note">Current-src chrome · courses grouped under the 3 journey categories</span>
       <a href="?chrome=0" onclick="event.preventDefault(); document.body.classList.toggle('kit-chrome-off');">Hide chrome</a>
     </div>
   </div>
 </div>
-
 <div class="cl-shell">
-
-  <!-- employee chrome, identical structure to the Assessments list and Assessment report -->
-  <header class="cl-nav">
-    <div class="cl-nav-inner">
-      <a class="cl-brand" href="../../T-20261214-006/proposal/employee-home.html">
-        <span data-kit-logo></span>
-        <span class="cl-brand-word">AI Skill Scanner</span>
-      </a>
-      <nav class="cl-links" aria-label="Primary">
-        <a class="cl-link" href="../../T-20261214-006/proposal/employee-home.html">Dashboard</a>
-        <a class="cl-link" href="../../T-20261214-006/proposal/employee-assessments.html">Assessments</a>
-        <a class="cl-link is-active" href="employee-course-library.html" aria-current="page">Course Library</a>
-      </nav>
-      <div class="cl-utils">
-        <button type="button" class="cl-avatar" aria-label="Account menu — Amara Okafor">AO</button>
-      </div>
-    </div>
-  </header>
-
-  <div class="cl-hero">
-    <img class="cl-hero-img" src="../../../src/assets/media/hero-issuer-supplied.8b443407.png" alt="" aria-hidden="true" />
-    <div class="cl-hero-inner">
-      <div class="min-w-0">
-        <h1 class="cl-title">Course Library</h1>
-        <p class="cl-sub">The ten-course AI-fluency catalogue.</p>
-      </div>
-      <div class="cl-actions">
-        <a class="btn btn-secondary" href="../../T-20261214-006/proposal/employee-home.html">Back to home</a>
-      </div>
-    </div>
-  </div>
-
-  <main class="cl-main">
-
-    <div class="kit-note cl-note">
-      <span class="kit-note-label">Recommendation</span>
-      <span><b>A · Table/list.</b> The settled model calls for a simple list of the ten-course catalogue: one row per course with <b>name, level, length and behaviour tag</b>, no description detail and no per-course page. B · cards gives each course more room; C · grouped by level separates Foundation, Core and Advanced. Rows are inert: in the table/list layout each row is a library anchor so the report's recommended courses open the matching row here (<code>?list=A#slug</code>), and a course opens its catalogue URL when one exists. The employee nav and the home's Course Library / Continue learning actions lead here; Insights is removed in v1.</span>
-    </div>
-
-    <div class="cl-head cl-list-head">
-      <div class="min-w-0">
-        <h2 class="cl-h2">All courses</h2>
-        <p class="cl-lede">The ten-course AI-fluency catalogue. Each course shows its level, length and the behaviour it builds. A recommended course in your Assessment report opens the matching row on this page.</p>
-      </div>
-      <div class="cl-count" role="status">10 courses</div>
-    </div>
-    <hr class="cl-rule" />
-
-    <!-- ============================================================
-         A · Table/list (recommended)
-         ============================================================ -->
-    <section class="cl-variant" data-list="A" aria-label="Course Library — table">
-      <div class="cl-table-wrap">
-        <table class="cl-table">
-          <caption class="sr-only">AI-fluency courses</caption>
-          <thead>
-            <tr>
-              <th scope="col">Course</th>
-              <th scope="col">Level</th>
-              <th scope="col">Length</th>
-              <th scope="col">Behaviour</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr id="prompting-foundations" data-course-slug="prompting-foundations">
-              <td><span class="cl-name-num">01</span><span class="cl-name">Prompting Foundations: Role, Task and Context</span></td>
-              <td><span class="cl-tag is-level">Foundation</span></td>
-              <td class="cl-cell-nowrap cl-num">25 min</td>
-              <td><span class="cl-tag is-behaviour">Prompt structure</span></td>
-            </tr>
-            <tr id="structuring-ai-output" data-course-slug="structuring-ai-output">
-              <td><span class="cl-name-num">02</span><span class="cl-name">Structuring AI Output: Formats and Sections</span></td>
-              <td><span class="cl-tag is-level">Foundation</span></td>
-              <td class="cl-cell-nowrap cl-num">20 min</td>
-              <td><span class="cl-tag is-behaviour">Prompt structure</span></td>
-            </tr>
-            <tr id="validating-ai-output" data-course-slug="validating-ai-output">
-              <td><span class="cl-name-num">03</span><span class="cl-name">Validating AI-Generated Output</span></td>
-              <td><span class="cl-tag is-level">Core</span></td>
-              <td class="cl-cell-nowrap cl-num">30 min</td>
-              <td><span class="cl-tag is-behaviour">AI output validation</span></td>
-            </tr>
-            <tr id="grounding-in-source-material" data-course-slug="grounding-in-source-material">
-              <td><span class="cl-name-num">04</span><span class="cl-name">Grounding AI Output in Source Material</span></td>
-              <td><span class="cl-tag is-level">Core</span></td>
-              <td class="cl-cell-nowrap cl-num">30 min</td>
-              <td><span class="cl-tag is-behaviour">Evidence discipline</span></td>
-            </tr>
-            <tr id="prompting-for-evidence" data-course-slug="prompting-for-evidence">
-              <td><span class="cl-name-num">05</span><span class="cl-name">Prompting for Evidence: Figures, Quotes and Citations</span></td>
-              <td><span class="cl-tag is-level">Core</span></td>
-              <td class="cl-cell-nowrap cl-num">25 min</td>
-              <td><span class="cl-tag is-behaviour">Evidence discipline</span></td>
-            </tr>
-            <tr id="defining-your-audience" data-course-slug="defining-your-audience">
-              <td><span class="cl-name-num">06</span><span class="cl-name">Defining Your Audience in AI Prompts</span></td>
-              <td><span class="cl-tag is-level">Foundation</span></td>
-              <td class="cl-cell-nowrap cl-num">20 min</td>
-              <td><span class="cl-tag is-behaviour">Audience and purpose</span></td>
-            </tr>
-            <tr id="token-efficiency" data-course-slug="token-efficiency">
-              <td><span class="cl-name-num">07</span><span class="cl-name">Token Efficiency: Doing More with Fewer Tokens</span></td>
-              <td><span class="cl-tag is-level">Core</span></td>
-              <td class="cl-cell-nowrap cl-num">20 min</td>
-              <td><span class="cl-tag is-behaviour">Token efficiency</span></td>
-            </tr>
-            <tr id="iterating-with-ai" data-course-slug="iterating-with-ai">
-              <td><span class="cl-name-num">08</span><span class="cl-name">Iterating with AI: Challenge and Regenerate</span></td>
-              <td><span class="cl-tag is-level">Core</span></td>
-              <td class="cl-cell-nowrap cl-num">25 min</td>
-              <td><span class="cl-tag is-behaviour">Validation / ambiguity</span></td>
-            </tr>
-            <tr id="working-with-ai-agents" data-course-slug="working-with-ai-agents">
-              <td><span class="cl-name-num">09</span><span class="cl-name">Working with AI Agents: Materials, Tools and Boundaries</span></td>
-              <td><span class="cl-tag is-level">Advanced</span></td>
-              <td class="cl-cell-nowrap cl-num">35 min</td>
-              <td><span class="cl-tag is-behaviour">Ambiguity / materials</span></td>
-            </tr>
-            <tr id="choosing-the-right-prompt" data-course-slug="choosing-the-right-prompt">
-              <td><span class="cl-name-num">10</span><span class="cl-name">Choosing the Right Prompt: Evidence over Folklore</span></td>
-              <td><span class="cl-tag is-level">Advanced</span></td>
-              <td class="cl-cell-nowrap cl-num">30 min</td>
-              <td><span class="cl-tag is-behaviour">MCQ concept knowledge</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="cl-inert-hint">Course names are a library reference: they are not links yet and there is no per-course page. A link is added when the course opens in the catalogue.</p>
-    </section>
-
-    <!-- ============================================================
-         B · Cards
-         ============================================================ -->
-    <section class="cl-variant" data-list="B" aria-label="Course Library — cards">
-      <div class="cl-cards">
-        <article class="cl-card" data-course-slug="prompting-foundations">
-          <div class="cl-card-top"><span class="cl-card-num">01</span><h2 class="cl-name">Prompting Foundations: Role, Task and Context</h2></div>
-          <div class="cl-card-tags cl-tag-row"><span class="cl-tag is-level">Foundation</span><span class="cl-tag cl-num">25 min</span><span class="cl-tag is-behaviour">Prompt structure</span></div>
-        </article>
-        <article class="cl-card" data-course-slug="structuring-ai-output">
-          <div class="cl-card-top"><span class="cl-card-num">02</span><h2 class="cl-name">Structuring AI Output: Formats and Sections</h2></div>
-          <div class="cl-card-tags cl-tag-row"><span class="cl-tag is-level">Foundation</span><span class="cl-tag cl-num">20 min</span><span class="cl-tag is-behaviour">Prompt structure</span></div>
-        </article>
-        <article class="cl-card" data-course-slug="validating-ai-output">
-          <div class="cl-card-top"><span class="cl-card-num">03</span><h2 class="cl-name">Validating AI-Generated Output</h2></div>
-          <div class="cl-card-tags cl-tag-row"><span class="cl-tag is-level">Core</span><span class="cl-tag cl-num">30 min</span><span class="cl-tag is-behaviour">AI output validation</span></div>
-        </article>
-        <article class="cl-card" data-course-slug="grounding-in-source-material">
-          <div class="cl-card-top"><span class="cl-card-num">04</span><h2 class="cl-name">Grounding AI Output in Source Material</h2></div>
-          <div class="cl-card-tags cl-tag-row"><span class="cl-tag is-level">Core</span><span class="cl-tag cl-num">30 min</span><span class="cl-tag is-behaviour">Evidence discipline</span></div>
-        </article>
-        <article class="cl-card" data-course-slug="prompting-for-evidence">
-          <div class="cl-card-top"><span class="cl-card-num">05</span><h2 class="cl-name">Prompting for Evidence: Figures, Quotes and Citations</h2></div>
-          <div class="cl-card-tags cl-tag-row"><span class="cl-tag is-level">Core</span><span class="cl-tag cl-num">25 min</span><span class="cl-tag is-behaviour">Evidence discipline</span></div>
-        </article>
-        <article class="cl-card" data-course-slug="defining-your-audience">
-          <div class="cl-card-top"><span class="cl-card-num">06</span><h2 class="cl-name">Defining Your Audience in AI Prompts</h2></div>
-          <div class="cl-card-tags cl-tag-row"><span class="cl-tag is-level">Foundation</span><span class="cl-tag cl-num">20 min</span><span class="cl-tag is-behaviour">Audience and purpose</span></div>
-        </article>
-        <article class="cl-card" data-course-slug="token-efficiency">
-          <div class="cl-card-top"><span class="cl-card-num">07</span><h2 class="cl-name">Token Efficiency: Doing More with Fewer Tokens</h2></div>
-          <div class="cl-card-tags cl-tag-row"><span class="cl-tag is-level">Core</span><span class="cl-tag cl-num">20 min</span><span class="cl-tag is-behaviour">Token efficiency</span></div>
-        </article>
-        <article class="cl-card" data-course-slug="iterating-with-ai">
-          <div class="cl-card-top"><span class="cl-card-num">08</span><h2 class="cl-name">Iterating with AI: Challenge and Regenerate</h2></div>
-          <div class="cl-card-tags cl-tag-row"><span class="cl-tag is-level">Core</span><span class="cl-tag cl-num">25 min</span><span class="cl-tag is-behaviour">Validation / ambiguity</span></div>
-        </article>
-        <article class="cl-card" data-course-slug="working-with-ai-agents">
-          <div class="cl-card-top"><span class="cl-card-num">09</span><h2 class="cl-name">Working with AI Agents: Materials, Tools and Boundaries</h2></div>
-          <div class="cl-card-tags cl-tag-row"><span class="cl-tag is-level">Advanced</span><span class="cl-tag cl-num">35 min</span><span class="cl-tag is-behaviour">Ambiguity / materials</span></div>
-        </article>
-        <article class="cl-card" data-course-slug="choosing-the-right-prompt">
-          <div class="cl-card-top"><span class="cl-card-num">10</span><h2 class="cl-name">Choosing the Right Prompt: Evidence over Folklore</h2></div>
-          <div class="cl-card-tags cl-tag-row"><span class="cl-tag is-level">Advanced</span><span class="cl-tag cl-num">30 min</span><span class="cl-tag is-behaviour">MCQ concept knowledge</span></div>
-        </article>
-      </div>
-    </section>
-
-    <!-- ============================================================
-         C · Grouped by level
-         ============================================================ -->
-    <section class="cl-variant" data-list="C" aria-label="Course Library — grouped by level">
-      <div class="cl-group" data-group="foundation">
-        <div class="cl-group-head">
-          <h2 class="cl-group-title">Foundation</h2>
-          <span class="cl-group-n">3</span>
-          <span class="cl-group-sub">Build the basics</span>
-        </div>
-        <article class="cl-row" data-course-slug="prompting-foundations">
-          <div class="cl-row-main"><span class="cl-row-num">01</span><span class="cl-name">Prompting Foundations: Role, Task and Context</span></div>
-          <div class="cl-row-tags"><span class="cl-tag is-level">Foundation</span><span class="cl-tag cl-num">25 min</span><span class="cl-tag is-behaviour">Prompt structure</span></div>
-        </article>
-        <article class="cl-row" data-course-slug="structuring-ai-output">
-          <div class="cl-row-main"><span class="cl-row-num">02</span><span class="cl-name">Structuring AI Output: Formats and Sections</span></div>
-          <div class="cl-row-tags"><span class="cl-tag is-level">Foundation</span><span class="cl-tag cl-num">20 min</span><span class="cl-tag is-behaviour">Prompt structure</span></div>
-        </article>
-        <article class="cl-row" data-course-slug="defining-your-audience">
-          <div class="cl-row-main"><span class="cl-row-num">06</span><span class="cl-name">Defining Your Audience in AI Prompts</span></div>
-          <div class="cl-row-tags"><span class="cl-tag is-level">Foundation</span><span class="cl-tag cl-num">20 min</span><span class="cl-tag is-behaviour">Audience and purpose</span></div>
-        </article>
-      </div>
-
-      <div class="cl-group" data-group="core">
-        <div class="cl-group-head">
-          <h2 class="cl-group-title">Core</h2>
-          <span class="cl-group-n">5</span>
-          <span class="cl-group-sub">Apply and verify</span>
-        </div>
-        <article class="cl-row" data-course-slug="validating-ai-output">
-          <div class="cl-row-main"><span class="cl-row-num">03</span><span class="cl-name">Validating AI-Generated Output</span></div>
-          <div class="cl-row-tags"><span class="cl-tag is-level">Core</span><span class="cl-tag cl-num">30 min</span><span class="cl-tag is-behaviour">AI output validation</span></div>
-        </article>
-        <article class="cl-row" data-course-slug="grounding-in-source-material">
-          <div class="cl-row-main"><span class="cl-row-num">04</span><span class="cl-name">Grounding AI Output in Source Material</span></div>
-          <div class="cl-row-tags"><span class="cl-tag is-level">Core</span><span class="cl-tag cl-num">30 min</span><span class="cl-tag is-behaviour">Evidence discipline</span></div>
-        </article>
-        <article class="cl-row" data-course-slug="prompting-for-evidence">
-          <div class="cl-row-main"><span class="cl-row-num">05</span><span class="cl-name">Prompting for Evidence: Figures, Quotes and Citations</span></div>
-          <div class="cl-row-tags"><span class="cl-tag is-level">Core</span><span class="cl-tag cl-num">25 min</span><span class="cl-tag is-behaviour">Evidence discipline</span></div>
-        </article>
-        <article class="cl-row" data-course-slug="token-efficiency">
-          <div class="cl-row-main"><span class="cl-row-num">07</span><span class="cl-name">Token Efficiency: Doing More with Fewer Tokens</span></div>
-          <div class="cl-row-tags"><span class="cl-tag is-level">Core</span><span class="cl-tag cl-num">20 min</span><span class="cl-tag is-behaviour">Token efficiency</span></div>
-        </article>
-        <article class="cl-row" data-course-slug="iterating-with-ai">
-          <div class="cl-row-main"><span class="cl-row-num">08</span><span class="cl-name">Iterating with AI: Challenge and Regenerate</span></div>
-          <div class="cl-row-tags"><span class="cl-tag is-level">Core</span><span class="cl-tag cl-num">25 min</span><span class="cl-tag is-behaviour">Validation / ambiguity</span></div>
-        </article>
-      </div>
-
-      <div class="cl-group" data-group="advanced">
-        <div class="cl-group-head">
-          <h2 class="cl-group-title">Advanced</h2>
-          <span class="cl-group-n">2</span>
-          <span class="cl-group-sub">Lead and choose</span>
-        </div>
-        <article class="cl-row" data-course-slug="working-with-ai-agents">
-          <div class="cl-row-main"><span class="cl-row-num">09</span><span class="cl-name">Working with AI Agents: Materials, Tools and Boundaries</span></div>
-          <div class="cl-row-tags"><span class="cl-tag is-level">Advanced</span><span class="cl-tag cl-num">35 min</span><span class="cl-tag is-behaviour">Ambiguity / materials</span></div>
-        </article>
-        <article class="cl-row" data-course-slug="choosing-the-right-prompt">
-          <div class="cl-row-main"><span class="cl-row-num">10</span><span class="cl-name">Choosing the Right Prompt: Evidence over Folklore</span></div>
-          <div class="cl-row-tags"><span class="cl-tag is-level">Advanced</span><span class="cl-tag cl-num">30 min</span><span class="cl-tag is-behaviour">MCQ concept knowledge</span></div>
-        </article>
-      </div>
-    </section>
-
-    <!-- ============================================================
-         Empty / unavailable state — catalogue not available
-         ============================================================ -->
-    <section class="cl-empty" aria-label="Course Library unavailable">
-      <div class="cl-empty-panel">
-        <span class="cl-empty-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <h2 class="cl-empty-title">Course Library is not available right now</h2>
-        <p class="cl-empty-copy">The course catalogue could not be loaded. Your Assessments and Assessment reports are not affected. Try again later, or contact your administrator if it stays unavailable.</p>
-        <div class="cl-empty-actions">
-          <a class="btn btn-primary" href="employee-course-library.html" onclick="window.location.reload(); return false;">Try again</a>
-          <a class="btn btn-secondary" href="../../T-20261214-006/proposal/employee-home.html">Back to home</a>
-          <a class="btn btn-secondary" href="../../T-20261214-006/proposal/employee-assessments.html">Open Assessments</a>
-        </div>
-      </div>
-    </section>
-
-  </main>
+<header class="EmployeeTopbar_topbar__xHm4N"><div class="EmployeeTopbar_inner__J2M4f"><a class="EmployeeTopbar_brand__IE9ji" href="../../T-20261214-005/proposal/employee-home-sizing.html"><svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="EmployeeTopbar_logo__icpK_"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg><span class="EmployeeTopbar_brandWord__HcnZs">AI Skill Scanner</span></a><nav class="EmployeeTopbar_nav__1mjz2" aria-label="Primary"><a class="EmployeeTopbar_link__31zwq " href="../../T-20261214-005/proposal/employee-home-sizing.html">Dashboard</a><a class="EmployeeTopbar_link__31zwq " href="../../T-20261214-006/proposal/employee-assessments.html?list=C">Assessments</a><a class="EmployeeTopbar_link__31zwq EmployeeTopbar_active__n1GhC" aria-current="page" href="employee-course-library.html">Course Library</a></nav><div class="EmployeeTopbar_utils__GhEMo"><div class="menu-wrap"><button type="button" class="avatar" aria-label="Account menu" aria-expanded="false"><span aria-hidden="true">AO</span></button></div></div></div></header>
+<div class="cl-hero"><div class="cl-hero-img" aria-hidden="true"></div><div class="cl-hero-inner"><div class="cl-hero-main"><h1 class="cl-title">Course Library</h1><p class="cl-sub">The ten-course AI-fluency catalogue.</p></div><div class="cl-hero-actions"><a class="btn btn-secondary" href="../../T-20261214-005/proposal/employee-home-sizing.html">Back to home</a></div></div></div>
+<main class="cl-main"><div class="cl-state" data-state-view="full"><div class="cl-head"><div class="cl-head-main"><h2 class="cl-h2">All courses</h2><p class="cl-lede">The ten-course AI-fluency catalogue, grouped into three learning categories. Each course shows its category, length and the behaviour it builds. A recommended course in your Assessment report opens the matching row on this page.</p></div><div class="cl-count" role="status">10 courses · 3 categories</div></div><hr class="cl-rule" />
+<div class="cl-layout" data-view="A"><section aria-label="Course Library — grouped by category"><div class="cl-table-wrap"><table class="cl-table cl-table-grouped"><caption class="cl-sr-only">AI-fluency courses grouped by learning category</caption><thead><tr><th scope="col">Course</th><th scope="col">Length</th><th scope="col">Behaviour</th></tr></thead><tbody><tr class="cl-group-row"><th colspan="3" scope="colgroup">Foundational AI Skills<span class="cl-group-count">3 courses</span></th></tr><tr id="prompting-foundations" class="cl-row" data-course-slug="prompting-foundations" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">01</span><span class="cl-name">Prompting Foundations: Role, Task and Context</span></td><td class="cl-nowrap cl-num">25 min</td><td><span class="cl-tag cl-behaviour-tag">Prompt structure</span></td></tr><tr id="structuring-ai-output" class="cl-row" data-course-slug="structuring-ai-output" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">02</span><span class="cl-name">Structuring AI Output: Formats and Sections</span></td><td class="cl-nowrap cl-num">20 min</td><td><span class="cl-tag cl-behaviour-tag">Prompt structure</span></td></tr><tr id="defining-your-audience" class="cl-row" data-course-slug="defining-your-audience" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">03</span><span class="cl-name">Defining Your Audience in AI Prompts</span></td><td class="cl-nowrap cl-num">20 min</td><td><span class="cl-tag cl-behaviour-tag">Audience and purpose</span></td></tr><tr class="cl-group-row"><th colspan="3" scope="colgroup">Using AI Skills<span class="cl-group-count">5 courses</span></th></tr><tr id="validating-ai-output" class="cl-row" data-course-slug="validating-ai-output" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">04</span><span class="cl-name">Validating AI-Generated Output</span></td><td class="cl-nowrap cl-num">30 min</td><td><span class="cl-tag cl-behaviour-tag">AI output validation</span></td></tr><tr id="grounding-in-source-material" class="cl-row" data-course-slug="grounding-in-source-material" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">05</span><span class="cl-name">Grounding AI Output in Source Material</span></td><td class="cl-nowrap cl-num">30 min</td><td><span class="cl-tag cl-behaviour-tag">Evidence discipline</span></td></tr><tr id="prompting-for-evidence" class="cl-row" data-course-slug="prompting-for-evidence" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">06</span><span class="cl-name">Prompting for Evidence: Figures, Quotes and Citations</span></td><td class="cl-nowrap cl-num">25 min</td><td><span class="cl-tag cl-behaviour-tag">Evidence discipline</span></td></tr><tr id="token-efficiency" class="cl-row" data-course-slug="token-efficiency" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">07</span><span class="cl-name">Token Efficiency: Doing More with Fewer Tokens</span></td><td class="cl-nowrap cl-num">20 min</td><td><span class="cl-tag cl-behaviour-tag">Token efficiency</span></td></tr><tr id="iterating-with-ai" class="cl-row" data-course-slug="iterating-with-ai" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">08</span><span class="cl-name">Iterating with AI: Challenge and Regenerate</span></td><td class="cl-nowrap cl-num">25 min</td><td><span class="cl-tag cl-behaviour-tag">Validation / ambiguity</span></td></tr><tr class="cl-group-row"><th colspan="3" scope="colgroup">Building AI Skills<span class="cl-group-count">2 courses</span></th></tr><tr id="working-with-ai-agents" class="cl-row" data-course-slug="working-with-ai-agents" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">09</span><span class="cl-name">Working with AI Agents: Materials, Tools and Boundaries</span></td><td class="cl-nowrap cl-num">35 min</td><td><span class="cl-tag cl-behaviour-tag">Ambiguity / materials</span></td></tr><tr id="choosing-the-right-prompt" class="cl-row" data-course-slug="choosing-the-right-prompt" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">10</span><span class="cl-name">Choosing the Right Prompt: Evidence over Folklore</span></td><td class="cl-nowrap cl-num">30 min</td><td><span class="cl-tag cl-behaviour-tag">MCQ concept knowledge</span></td></tr></tbody></table></div></section></div>
+<div class="cl-layout" data-view="B"><section aria-label="Course Library — flat table"><div class="cl-table-wrap"><table class="cl-table"><caption class="cl-sr-only">AI-fluency courses</caption><thead><tr><th scope="col">Course</th><th scope="col">Category</th><th scope="col">Length</th><th scope="col">Behaviour</th></tr></thead><tbody><tr class="cl-row" data-course-slug="prompting-foundations" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">01</span><span class="cl-name">Prompting Foundations: Role, Task and Context</span></td><td><span class="cl-tag cl-category-tag">Foundational AI Skills</span></td><td class="cl-nowrap cl-num">25 min</td><td><span class="cl-tag cl-behaviour-tag">Prompt structure</span></td></tr><tr class="cl-row" data-course-slug="structuring-ai-output" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">02</span><span class="cl-name">Structuring AI Output: Formats and Sections</span></td><td><span class="cl-tag cl-category-tag">Foundational AI Skills</span></td><td class="cl-nowrap cl-num">20 min</td><td><span class="cl-tag cl-behaviour-tag">Prompt structure</span></td></tr><tr class="cl-row" data-course-slug="validating-ai-output" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">03</span><span class="cl-name">Validating AI-Generated Output</span></td><td><span class="cl-tag cl-category-tag">Using AI Skills</span></td><td class="cl-nowrap cl-num">30 min</td><td><span class="cl-tag cl-behaviour-tag">AI output validation</span></td></tr><tr class="cl-row" data-course-slug="grounding-in-source-material" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">04</span><span class="cl-name">Grounding AI Output in Source Material</span></td><td><span class="cl-tag cl-category-tag">Using AI Skills</span></td><td class="cl-nowrap cl-num">30 min</td><td><span class="cl-tag cl-behaviour-tag">Evidence discipline</span></td></tr><tr class="cl-row" data-course-slug="prompting-for-evidence" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">05</span><span class="cl-name">Prompting for Evidence: Figures, Quotes and Citations</span></td><td><span class="cl-tag cl-category-tag">Using AI Skills</span></td><td class="cl-nowrap cl-num">25 min</td><td><span class="cl-tag cl-behaviour-tag">Evidence discipline</span></td></tr><tr class="cl-row" data-course-slug="defining-your-audience" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">06</span><span class="cl-name">Defining Your Audience in AI Prompts</span></td><td><span class="cl-tag cl-category-tag">Foundational AI Skills</span></td><td class="cl-nowrap cl-num">20 min</td><td><span class="cl-tag cl-behaviour-tag">Audience and purpose</span></td></tr><tr class="cl-row" data-course-slug="token-efficiency" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">07</span><span class="cl-name">Token Efficiency: Doing More with Fewer Tokens</span></td><td><span class="cl-tag cl-category-tag">Using AI Skills</span></td><td class="cl-nowrap cl-num">20 min</td><td><span class="cl-tag cl-behaviour-tag">Token efficiency</span></td></tr><tr class="cl-row" data-course-slug="iterating-with-ai" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">08</span><span class="cl-name">Iterating with AI: Challenge and Regenerate</span></td><td><span class="cl-tag cl-category-tag">Using AI Skills</span></td><td class="cl-nowrap cl-num">25 min</td><td><span class="cl-tag cl-behaviour-tag">Validation / ambiguity</span></td></tr><tr class="cl-row" data-course-slug="working-with-ai-agents" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">09</span><span class="cl-name">Working with AI Agents: Materials, Tools and Boundaries</span></td><td><span class="cl-tag cl-category-tag">Building AI Skills</span></td><td class="cl-nowrap cl-num">35 min</td><td><span class="cl-tag cl-behaviour-tag">Ambiguity / materials</span></td></tr><tr class="cl-row" data-course-slug="choosing-the-right-prompt" tabindex="-1"><td><span class="cl-name-num" aria-hidden="true">10</span><span class="cl-name">Choosing the Right Prompt: Evidence over Folklore</span></td><td><span class="cl-tag cl-category-tag">Building AI Skills</span></td><td class="cl-nowrap cl-num">30 min</td><td><span class="cl-tag cl-behaviour-tag">MCQ concept knowledge</span></td></tr></tbody></table></div></section></div>
+<div class="cl-layout" data-view="C"><section aria-label="Course Library — category cards"><div class="cl-card-groups"><section class="cl-card-group" aria-labelledby="cl-cards-foundational"><div class="cl-cat-head"><h2 class="cl-cat-title" id="cl-cards-foundational">Foundational AI Skills</h2><span class="cl-cat-count">3 courses</span></div><div class="cl-card-grid"><article class="cl-card" data-course-slug="prompting-foundations"><div class="cl-card-top"><span class="cl-card-num" aria-hidden="true">01</span><h3 class="cl-card-name">Prompting Foundations: Role, Task and Context</h3></div><div class="cl-card-tags"><span class="cl-tag cl-category-tag">Foundational AI Skills</span><span class="cl-tag cl-num">25 min</span><span class="cl-tag cl-behaviour-tag">Prompt structure</span></div></article><article class="cl-card" data-course-slug="structuring-ai-output"><div class="cl-card-top"><span class="cl-card-num" aria-hidden="true">02</span><h3 class="cl-card-name">Structuring AI Output: Formats and Sections</h3></div><div class="cl-card-tags"><span class="cl-tag cl-category-tag">Foundational AI Skills</span><span class="cl-tag cl-num">20 min</span><span class="cl-tag cl-behaviour-tag">Prompt structure</span></div></article><article class="cl-card" data-course-slug="defining-your-audience"><div class="cl-card-top"><span class="cl-card-num" aria-hidden="true">03</span><h3 class="cl-card-name">Defining Your Audience in AI Prompts</h3></div><div class="cl-card-tags"><span class="cl-tag cl-category-tag">Foundational AI Skills</span><span class="cl-tag cl-num">20 min</span><span class="cl-tag cl-behaviour-tag">Audience and purpose</span></div></article></div></section><section class="cl-card-group" aria-labelledby="cl-cards-using"><div class="cl-cat-head"><h2 class="cl-cat-title" id="cl-cards-using">Using AI Skills</h2><span class="cl-cat-count">5 courses</span></div><div class="cl-card-grid"><article class="cl-card" data-course-slug="validating-ai-output"><div class="cl-card-top"><span class="cl-card-num" aria-hidden="true">04</span><h3 class="cl-card-name">Validating AI-Generated Output</h3></div><div class="cl-card-tags"><span class="cl-tag cl-category-tag">Using AI Skills</span><span class="cl-tag cl-num">30 min</span><span class="cl-tag cl-behaviour-tag">AI output validation</span></div></article><article class="cl-card" data-course-slug="grounding-in-source-material"><div class="cl-card-top"><span class="cl-card-num" aria-hidden="true">05</span><h3 class="cl-card-name">Grounding AI Output in Source Material</h3></div><div class="cl-card-tags"><span class="cl-tag cl-category-tag">Using AI Skills</span><span class="cl-tag cl-num">30 min</span><span class="cl-tag cl-behaviour-tag">Evidence discipline</span></div></article><article class="cl-card" data-course-slug="prompting-for-evidence"><div class="cl-card-top"><span class="cl-card-num" aria-hidden="true">06</span><h3 class="cl-card-name">Prompting for Evidence: Figures, Quotes and Citations</h3></div><div class="cl-card-tags"><span class="cl-tag cl-category-tag">Using AI Skills</span><span class="cl-tag cl-num">25 min</span><span class="cl-tag cl-behaviour-tag">Evidence discipline</span></div></article><article class="cl-card" data-course-slug="token-efficiency"><div class="cl-card-top"><span class="cl-card-num" aria-hidden="true">07</span><h3 class="cl-card-name">Token Efficiency: Doing More with Fewer Tokens</h3></div><div class="cl-card-tags"><span class="cl-tag cl-category-tag">Using AI Skills</span><span class="cl-tag cl-num">20 min</span><span class="cl-tag cl-behaviour-tag">Token efficiency</span></div></article><article class="cl-card" data-course-slug="iterating-with-ai"><div class="cl-card-top"><span class="cl-card-num" aria-hidden="true">08</span><h3 class="cl-card-name">Iterating with AI: Challenge and Regenerate</h3></div><div class="cl-card-tags"><span class="cl-tag cl-category-tag">Using AI Skills</span><span class="cl-tag cl-num">25 min</span><span class="cl-tag cl-behaviour-tag">Validation / ambiguity</span></div></article></div></section><section class="cl-card-group" aria-labelledby="cl-cards-building"><div class="cl-cat-head"><h2 class="cl-cat-title" id="cl-cards-building">Building AI Skills</h2><span class="cl-cat-count">2 courses</span></div><div class="cl-card-grid"><article class="cl-card" data-course-slug="working-with-ai-agents"><div class="cl-card-top"><span class="cl-card-num" aria-hidden="true">09</span><h3 class="cl-card-name">Working with AI Agents: Materials, Tools and Boundaries</h3></div><div class="cl-card-tags"><span class="cl-tag cl-category-tag">Building AI Skills</span><span class="cl-tag cl-num">35 min</span><span class="cl-tag cl-behaviour-tag">Ambiguity / materials</span></div></article><article class="cl-card" data-course-slug="choosing-the-right-prompt"><div class="cl-card-top"><span class="cl-card-num" aria-hidden="true">10</span><h3 class="cl-card-name">Choosing the Right Prompt: Evidence over Folklore</h3></div><div class="cl-card-tags"><span class="cl-tag cl-category-tag">Building AI Skills</span><span class="cl-tag cl-num">30 min</span><span class="cl-tag cl-behaviour-tag">MCQ concept knowledge</span></div></article></div></section></div></section></div>
+<p class="cl-inert-hint">Course names are a library reference: they are not links yet and there is no per-course page. A link is added when the course opens in the catalogue.</p></div><div class="cl-state" data-state-view="unavailable"><section aria-label="Course Library unavailable"><div class="cl-empty-panel"><span class="cl-empty-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h2 class="cl-empty-title">Course Library is not available right now</h2><p class="cl-empty-copy">The course catalogue could not be loaded. Your Assessments and Assessment reports are not affected. Try again later, or contact your administrator if it stays unavailable.</p><div class="cl-empty-actions"><a class="btn btn-secondary" href="../../T-20261214-005/proposal/employee-home-sizing.html">Back to home</a><a class="btn btn-secondary" href="../../T-20261214-006/proposal/employee-assessments.html?list=C">Open Assessments</a></div></div></section></div></main>
 </div>
-
 <script src="../../../kit/kit.js"></script>
-<script>
-KIT.init();
-/* A · Table/list is the recommendation and ?list=B|C still wins. If a report
-   link opens a row anchor without a layout parameter, keep A so the anchor
-   target exists; the report links pass ?list=A explicitly. */
-(function () {
-  "use strict";
-  var params = new URLSearchParams(window.location.search);
-  if (!params.get("list") && window.location.hash) {
-    var target = document.getElementById(window.location.hash.slice(1));
-    if (target) target.scrollIntoView({ block: "center" });
-  }
-})();
-</script>
+<script>KIT.init();</script>
 </body>
 </html>
