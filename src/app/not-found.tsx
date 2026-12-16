@@ -16,8 +16,8 @@ export default function NotFound() {
         </p>
         <hr className="rule-orange mt-7" />
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/admin/questions" className="btn btn-primary">
-            Open the Question log
+          <Link href="/admin/assessments" className="btn btn-primary">
+            Open Assessments
           </Link>
           <Link href="/admin/dashboard" className="btn btn-secondary">
             Back to the dashboard

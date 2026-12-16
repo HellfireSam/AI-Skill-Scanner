@@ -3,19 +3,19 @@
  *
  * One read assembles everything the admin Session report page renders: the
  * frozen Session report, the Question resolved at the Session's pinned
- * configuration version, its Rubric Field source references, the Turn prompt
- * Event anchors, the peer comparison and the signed download views for Session
- * Artifacts (deliverable) and forwarded Material Assets (materials). The page
+ * configuration version, its Rubric Field behaviour classifications, the Turn
+ * prompt Event anchors, the peer comparison and the signed download views for
+ * Session Artifacts (deliverable) and forwarded Material Assets (materials). The page
  * checks access, handles the employee redirect and renders this view; it never
  * queries the repository or reads the Event log itself.
  *
  * Pinning follows one rule, owned by `runtime.questionForSessionVersion`: a
  * stored Session is read at its pinned configuration version, falling back to
  * the current Question record only where no pinned version row exists. Field
- * source references never borrow a later configuration version in that fallback,
+ * classifications never borrow a later configuration version in that fallback,
  * because the report must not describe a configuration the Attempt was not
  * scored against. A legacy Session with no pinned version keeps the current
- * record's field references as before.
+ * record's field classifications as before.
  *
  * The peer comparison is loaded through an injected loader
  * (`SessionReportPeerLoader`); the engine facade binds the production
@@ -32,6 +32,7 @@ import { assessmentContextForSession, deliveryFunctionName } from "../assessment
 import { getDb } from "../db/client";
 import { inAgentContextImageMaterials } from "../material-images";
 import type { PeerComparison } from "../peer-comparison";
+import { resolveFieldBehaviour, type FeedbackBehaviour } from "../classification-taxonomy";
 import { getEmployeeById } from "../repository";
 import { turnEventSeqsFromEvents } from "../report-transcript";
 import type { QuestionRecord } from "../types";
@@ -69,7 +70,8 @@ export interface SessionReportReadModel {
   /** The Question resolved at the Session's pinned configuration version (fallback only when no pinned row exists). */
   question: QuestionRecord;
   /** Plain-word source reference per Rubric Field key from the pinned instrument. */
-  fieldSourceRefs: Record<string, string | null>;
+  /** Each pinned Rubric Field's resolved behaviour classification, keyed by field key. */
+  fieldBehaviours: Record<string, FeedbackBehaviour | null>;
   /** Turn id -> prompt Event sequence anchor, from the Session's verified Event read. */
   turnEventSeqs: Record<number, number>;
 }
@@ -216,17 +218,17 @@ export async function loadSessionReportReadModel(
   });
 
   // A legacy Session with no pinned configuration version keeps its field
-  // references; a pinned Session whose version row is gone falls back only for
-  // identity and materials and never borrows the current version's source references.
+  // classifications; a pinned Session whose version row is gone falls back only
+  // for identity and materials and never borrows the current version's fields.
   const instrumentFields =
     session.configurationVersion === null || resolved.pinned ? question.fields : [];
-  const fieldSourceRefs: Record<string, string | null> = {};
-  for (const field of instrumentFields) fieldSourceRefs[field.key] = field.sourceRef ?? null;
+  const fieldBehaviours: Record<string, FeedbackBehaviour | null> = {};
+  for (const field of instrumentFields) fieldBehaviours[field.key] = resolveFieldBehaviour(field);
 
   return {
     report,
     question,
-    fieldSourceRefs,
+    fieldBehaviours,
     turnEventSeqs: turnEventSeqsFromEvents(events),
   };
 }

@@ -21,6 +21,7 @@ import path from "node:path";
 import ts from "typescript";
 import { suite, assert, equal } from "../tests/harness/index";
 import {
+  addDefaultConversationRubrics,
   applyImportedConfiguration,
   addEditableField,
   addEditableOption,
@@ -37,6 +38,7 @@ import {
   setQuestionDraftGoal,
   updateEditableField,
   updateEditableOption,
+  removeEditableField,
   updateEditableTurn,
   addEditableTurn,
   type NewQuestionDraftDefaults,
@@ -66,6 +68,7 @@ import {
 } from "../src/lib/assessment-draft";
 import { defaultQuestionConfiguration } from "../src/lib/question-configuration-contract";
 import { TASK_RELEVANCE_SCOPE_REQUIRED } from "../src/lib/question-config";
+import { fixedConversationFields } from "../src/lib/conversation-fixed-rubrics";
 import type {
   AssessmentRecord,
   AssessmentQuestionSummary,
@@ -118,7 +121,6 @@ suite("authoring-draft", async () => {
     target: 3,
     weight: 1,
     dimension: "output",
-    sourceRef: "This case's brief",
     guidance: "Check the renewal risks.",
     behaviour: "Evidence discipline",
     sortOrder: 0,
@@ -167,8 +169,8 @@ suite("authoring-draft", async () => {
   equal(questionDraft.materialItems[0]?.title, "Renewal notes", "load keeps the Material title");
   equal(
     questionDraft.materialItems[0]?.disclosure.downloadable,
-    true,
-    "load normalises download on for the save path",
+    false,
+    "load preserves the stored Allow download permission (off) (#389)",
   );
   const initialQuestionSignature = questionDraftSignature(questionDraft);
 
@@ -246,15 +248,14 @@ suite("authoring-draft", async () => {
     equal(fields[1]?.label, "Brief quality", "the edited field label is saved");
     const savedFields = fields as Array<{
       target: number;
-      sourceRef: string | null;
       guidance: string | null;
       behaviour?: string;
       label?: string;
     }>;
     assert(savedFields.every((field) => field.target > 0), "every saved field carries a normalised target");
     assert(
-      fields.some((field) => field.sourceRef === "This case's brief"),
-      "Conversation provenance is preserved on the save payload",
+      fields.every((field) => !("sourceRef" in field)),
+      "the retired source reference never enters the save payload (#387)",
     );
     equal(
       savedFields.find((field) => field.label === "Brief quality")?.behaviour,
@@ -291,7 +292,7 @@ suite("authoring-draft", async () => {
       equal(configuration.fileCreation?.formats.join(","), "md", "the authored formats are saved");
       equal(configuration.materials.length, 2, "the save payload carries every edited Material Item");
       equal(configuration.materials[0]?.title, "Renewal notes", "the loaded Material is saved");
-      equal(configuration.materials[0]?.disclosure.downloadable, true, "the saved Material keeps download on");
+      equal(configuration.materials[0]?.disclosure.downloadable, false, "the saved Material keeps Allow download off (#389)");
       equal(configuration.materials[1]?.title, "Pricing notes", "the added Material is saved");
     }
     equal(materials, undefined, "a weighted Question keeps Materials inside the document");
@@ -344,7 +345,6 @@ suite("authoring-draft", async () => {
         target: 2,
         weight: 1,
         dimension: "output",
-        sourceRef: null,
         guidance: null,
         behaviour: "Audience and purpose",
         sortOrder: 0,
@@ -392,6 +392,106 @@ suite("authoring-draft", async () => {
   equal(importedWorkbenchDraft.materialItems[0]?.title, "Pricing notes", "workbench import seeds the imported Material");
   equal(importedWorkbenchDraft.goalTouched, true, "workbench import seeds the goal-touched flag");
   equal(importedWorkbenchDraft.limits.goalSessionTokens, 30_000, "workbench import seeds the goal");
+
+  console.log("Conversation Prompting customisation (#390)");
+  {
+    const fixedDefaults = fixedConversationFields();
+    let promptDraft = questionDraftFromQuestion(questionSource, { approvedModels });
+    equal(
+      promptDraft.fields.filter((field) => field.dimension === "prompt").length,
+      0,
+      "a loaded Conversation may start with zero Prompting fields",
+    );
+    promptDraft = addDefaultConversationRubrics(promptDraft);
+    equal(
+      promptDraft.fields.filter((field) => field.dimension === "prompt").map((field) => field.key),
+      fixedDefaults.map((field) => field.key),
+      "Add default rubrics adds the five default Prompting rubrics in order",
+    );
+    equal(
+      promptDraft.fields.filter((field) => field.dimension === "prompt").length,
+      5,
+      "the added defaults are five Prompting rows",
+    );
+    promptDraft = updateEditableField(promptDraft, 0, {
+      label: "Edited clarity",
+      description: "Edited criteria.",
+      kind: "count_at_least",
+      target: 2,
+      weight: 2,
+      guidance: "Point at the goal.",
+      behaviour: "Audience and purpose",
+    });
+    equal(
+      promptDraft.fields[0]?.key,
+      fixedDefaults[0]?.key,
+      "editing a default keeps its stable key",
+    );
+    const beforeSecondAdd = questionDraftSignature(promptDraft);
+    promptDraft = addDefaultConversationRubrics(promptDraft);
+    equal(
+      questionDraftSignature(promptDraft),
+      beforeSecondAdd,
+      "Add default rubrics is a no-op when all five exist and never overwrites an edit",
+    );
+    const removed = removeEditableField(promptDraft, 1);
+    equal(
+      removed.fields.filter((field) => field.dimension === "prompt").length,
+      4,
+      "a Prompting row can be removed",
+    );
+    const restored = addDefaultConversationRubrics(removed);
+    equal(
+      restored.fields.filter((field) => field.dimension === "prompt").map((field) => field.key),
+      [
+        fixedDefaults[0]?.key,
+        fixedDefaults[2]?.key,
+        fixedDefaults[3]?.key,
+        fixedDefaults[4]?.key,
+        fixedDefaults[1]?.key,
+      ],
+      "Add default rubrics restores only the missing default without reordering existing rows",
+    );
+    equal(
+      restored.fields.find((field) => field.key === fixedDefaults[0]?.key)?.label,
+      "Edited clarity",
+      "restoring a missing default leaves the edited row untouched",
+    );
+    const reordered = moveEditableField(restored, 2, 0);
+    equal(
+      reordered.fields.filter((field) => field.dimension === "prompt").map((field) => field.key),
+      [fixedDefaults[3]?.key, fixedDefaults[0]?.key, fixedDefaults[2]?.key, fixedDefaults[4]?.key, fixedDefaults[1]?.key],
+      "Prompting rows reorder like Deliverable rows",
+    );
+    const added = addEditableField(reordered, "prompt");
+    const submitted = {
+      ...added,
+      fields: added.fields.map((field, index) =>
+        index === added.fields.length - 1
+          ? { ...field, label: "New Prompting criterion", behaviour: "Evidence discipline" }
+          : field,
+      ),
+    };
+    const saved = questionDraftSavePayload(submitted, {
+      approvedModels,
+      taskScope: questionSource.taskScope,
+      storedConfiguration: questionSource.configuration,
+      archived: false,
+    });
+    assert(saved.ok, "the edited Prompting instrument builds a save payload");
+    if (saved.ok) {
+      const payloadFields = saved.payload.question.fields as Array<Record<string, unknown>>;
+      const addedRow = payloadFields.find((field) => field.label === "New Prompting criterion");
+      assert(
+        addedRow !== undefined && addedRow.dimension === "prompt" && addedRow.behaviour === "Evidence discipline",
+        "a new Prompting row and its Behaviour tag save on the shell",
+      );
+      assert(
+        payloadFields.every((field) => !("sourceRef" in field)),
+        "no Prompting row saves the retired source reference",
+      );
+    }
+  }
 
   const defaults: NewQuestionDraftDefaults = {
     defaultOpenWeights: { output: 50, prompt: 35, token_efficiency: 15 },
@@ -505,12 +605,12 @@ suite("authoring-draft", async () => {
     name: "Vendor audit",
     description: "Audit vendor invoices.",
     status: "draft",
+    type: "Foundational AI Skills",
     weights: { output: 45, prompt: 45, token_efficiency: 10 },
     attemptPolicy: { maxAttempts: 2, unlimitedAttempts: false, attemptAggregation: "highest" },
     timeLimitSeconds: 1800,
     dueDate: null,
     questions: questionSummaries,
-    functionIds: [3],
     examineeIds: [20],
     publishedVersion: null,
     publishedAt: null,
@@ -522,18 +622,18 @@ suite("authoring-draft", async () => {
   equal(assessmentDraft.timeLimitMinutes, "30", "stored seconds load as whole minutes");
   equal(assessmentDraft.dueDate, "", "a null due date loads as empty");
   equal(assessmentDraft.questionIds.join(","), "11,12", "record Questions load in order");
-  equal(assessmentDraft.functionIds.join(","), "3", "record Functions load");
-  equal(assessmentDraft.examineeIds.join(","), "20", "record Examinees load");
+  equal(assessmentDraft.type, "Foundational AI Skills", "record Assessment type loads (#393)");
+  equal(assessmentDraft.examineeIds.join(","), "20", "record named Examinees load");
   const initialAssessmentSignature = assessmentDraftSignature(assessmentDraft);
 
   let editedAssessment: AssessmentDraft = {
     ...assessmentDraft,
     name: "Vendor audit (edited)",
+    type: "Using AI Skills",
     timeLimitMinutes: "45",
     dueDate: "2026-12-31",
     questionIds: [12, 11],
-    functionIds: [3, 4],
-    examineeIds: [20],
+    examineeIds: [20, 21],
   };
   assert(
     assessmentDraftSignature(editedAssessment) !== initialAssessmentSignature,
@@ -543,11 +643,15 @@ suite("authoring-draft", async () => {
   assert(assessmentSaved.ok, "a valid Assessment draft builds its PATCH payload");
   if (assessmentSaved.ok) {
     equal(assessmentSaved.payload.name, "Vendor audit (edited)", "PATCH carries the edited name");
+    equal(assessmentSaved.payload.type, "Using AI Skills", "PATCH carries the edited Assessment type (#393)");
     equal(assessmentSaved.payload.timeLimitSeconds, 2700, "PATCH converts minutes to whole seconds");
     equal(assessmentSaved.payload.dueDate, "2026-12-31", "PATCH carries the due date");
     equal(assessmentSaved.payload.questionIds.join(","), "12,11", "PATCH carries the reordered Questions");
-    equal(assessmentSaved.payload.functionIds.join(","), "3,4", "PATCH carries Functions");
-    equal(assessmentSaved.payload.examineeIds.join(","), "20", "PATCH carries Examinees");
+    equal(assessmentSaved.payload.examineeIds.join(","), "20,21", "PATCH carries the explicit named Examinees");
+    assert(
+      !("functionIds" in assessmentSaved.payload),
+      "no Function membership is persisted on the Assessment (#393)",
+    );
     // The retired report-granularity field is tolerated on an older payload and
     // never parsed into the update (T-20261214-003).
     const olderPayload = parseDraftUpdate({
@@ -561,6 +665,13 @@ suite("authoring-draft", async () => {
     }
     const malformedPayload = parseDraftUpdate({ ...assessmentSaved.payload, timeLimitSeconds: "soon" });
     assert("error" in malformedPayload, "a malformed documented field is still refused");
+    const badType = parseDraftUpdate({ ...assessmentSaved.payload, type: "Advanced" });
+    assert("error" in badType, "an Assessment type outside the taxonomy is refused");
+    const legacyFunctionMembership = parseDraftUpdate({ ...assessmentSaved.payload, functionIds: [3] });
+    assert(
+      !("error" in legacyFunctionMembership) && !("functionIds" in legacyFunctionMembership),
+      "a retired Function membership on an older payload is tolerated and ignored",
+    );
   }
 
   const timeLimitCases: Array<[string, string | null]> = [
@@ -630,11 +741,11 @@ suite("authoring-draft", async () => {
 
   equal(
     assessmentDraftExamineeCount(
-      { functionIds: [3], examineeIds: [20, 21] },
+      { examineeIds: [20, 21, 21, 99] },
       [{ id: 20, functionId: 3 }, { id: 21, functionId: 4 }, { id: 22, functionId: 3 }],
     ),
-    3,
-    "the examinee count resolves Functions plus named Examinees without double-counting",
+    2,
+    "the examinee count is the explicit named Examinees only, deduplicated and directory-checked (#393)",
   );
 
   const publishedGate = { ok: false, reason: "Published blocker", source: "published" as const };

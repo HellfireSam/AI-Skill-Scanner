@@ -143,21 +143,24 @@ suite("attempt-clock", async () => {
         "Analyst",
       );
     };
-    const question = await createQuestion(organizationId, {
-      functionId: null,
-      title: "Clock Q1",
-      type: "multiple_choice",
-      statement: "Pick the right answer.",
-      desiredAnswer: "",
-      timeLimitSeconds: 600,
-      nRuns: 1,
-      dimensionWeights: { output: 100, prompt: 0, token_efficiency: 0 },
-      fields: [],
-      options: [
-        { label: "A", text: "One", isCorrect: true },
-        { label: "B", text: "Two", isCorrect: false },
-      ],
-    });
+    const makeClockQuestion = (ownerAssessmentId?: number) =>
+      createQuestion(organizationId, {
+        ...(ownerAssessmentId !== undefined ? { ownerAssessmentId } : {}),
+        functionId: null,
+        title: "Clock Q1",
+        type: "multiple_choice",
+        statement: "Pick the right answer.",
+        desiredAnswer: "",
+        timeLimitSeconds: 600,
+        nRuns: 1,
+        dimensionWeights: { output: 100, prompt: 0, token_efficiency: 0 },
+        fields: [],
+        options: [
+          { label: "A", text: "One", isCorrect: true },
+          { label: "B", text: "Two", isCorrect: false },
+        ],
+      });
+    let question = await makeClockQuestion();
     const employee = await newEmployee("FakeFinaliser");
     const created = await createAssessment(organizationId, { name: "Clock reconciliation" });
     await updateAssessmentDraft(organizationId, created.id, {
@@ -309,6 +312,8 @@ suite("attempt-clock", async () => {
     console.log("every Attempt read surface reconciles first");
     const readEmployee = await newEmployee("ReadSurfaces");
     const readCreated = await createAssessment(organizationId, { name: "Clock read surfaces" });
+    // Strict Question ownership (#394): the new Assessment owns its own Question.
+    question = await makeClockQuestion(readCreated.id);
     await updateAssessmentDraft(organizationId, readCreated.id, {
       name: "Clock read surfaces",
       questionIds: [question.id],
@@ -489,6 +494,7 @@ suite("attempt-clock", async () => {
     console.log("production Start/Resume refuses a due Attempt with a live Session");
     const dueEmployee = await newEmployee("ProductionStart");
     const dueCreated = await createAssessment(organizationId, { name: "Clock production start" });
+    question = await makeClockQuestion(dueCreated.id);
     await updateAssessmentDraft(organizationId, dueCreated.id, {
       name: "Clock production start",
       questionIds: [question.id],

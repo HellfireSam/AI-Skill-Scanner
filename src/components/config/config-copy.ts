@@ -25,8 +25,19 @@ export const CONFIG_COPY = {
     runsLabel: "Runs per evaluation (N)",
     problemStatementLabel: "Problem statement",
     problemStatementHint: "Shown at the top of the examinee's problem statement",
-    expectedOutputLabel: "Expected output",
+    expectedOutputLabel: "Expected output (optional)",
     expectedOutputHint: "Shown to examinees as the example of a strong answer. It is not scored",
+    /** The three per-Question copy controls (#389). */
+    allowCopy: {
+      title: "Allow copying",
+      subtitle: "Whether the examinee can select and copy each region of the question while answering",
+      items: [
+        { key: "problemStatement", label: "Problem statement" },
+        { key: "expectedOutput", label: "Expected output" },
+        { key: "materials", label: "Materials" },
+      ] as const,
+      hint: "A setting turned off blocks selection and copy in the examinee view and admin preview. It is client-side deterrence only and does not prevent screenshots or developer tools.",
+    },
   },
   /** The Files in the deliverable capability (#324). */
   filesCapability: {
@@ -59,8 +70,11 @@ export const CONFIG_COPY = {
     addTextMaterial: "Add file",
     upload: "Upload file",
     channels: ["Shown to examinee", "Shared with the agent"] as const,
+    /** Per-Material download permission (#389), default off. */
+    downloadLabel: "Allow download",
+    downloadHint: "When off, examinees and admin Preview Runs see no download action; admin authoring and the admin Session report can still download",
     /** The one line that replaces the channel toggles for an answer-key Question (#265). */
-    examineeOnlyChannelNote: "Shown to examinee only. The file is always downloadable while answering",
+    examineeOnlyChannelNote: "Shown to examinee only",
     empty: "No materials yet. Add a file or upload one. Materials can be shared with the agent and shown to the examinee.",
     examineeOnlyEmpty: "No materials yet. Add a file or upload one; the examinee can read it while answering.",
     /** The New text material form (#285): every text material is a real file. */
@@ -75,8 +89,8 @@ export const CONFIG_COPY = {
       examineeOnlyTitleHint: "Shown with the material so the examinee can tell the materials apart. Defaults to the file name",
       content: "Content",
       contentHint:
-        "Saved verbatim as the file's contents. The agent receives the extracted text through {{materials}}; the examinee can download the file",
-      examineeOnlyContentHint: "Saved verbatim as the file's contents; the examinee can read and download the file",
+        "Saved verbatim as the file's contents. The agent receives the extracted text through {{materials}}; the examinee can read the file",
+      examineeOnlyContentHint: "Saved verbatim as the file's contents; the examinee can read the file",
       save: "Save material",
       saving: "Saving…",
       cancel: "Cancel",

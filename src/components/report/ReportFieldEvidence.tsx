@@ -4,11 +4,7 @@ import { PeerComparisonTrack } from "@/components/report/PeerComparisonTrack";
 import { SectionHeading } from "@/components/ui";
 import { formatScore } from "@/lib/format";
 import type { PeerTrackView } from "@/lib/peer-comparison";
-import {
-  RELATED_COURSE_COMING_SOON,
-  fieldScoringRule,
-  relatedCourses,
-} from "@/lib/rubric-display";
+import { fieldScoringRule } from "@/lib/rubric-display";
 import { NO_EVIDENCE_TEXT } from "@/lib/scoring";
 import { explainField } from "@/lib/score-explanation";
 import type { FieldDimension, FieldResult, QuestionType } from "@/lib/types";
@@ -36,8 +32,9 @@ import type { FieldDimension, FieldResult, QuestionType } from "@/lib/types";
  * #176 commentary. Peer values are never invented either: a track renders only
  * for a stored score with a real sample from the #179 seam.
  *
- * The Related course line is a documented placeholder until a course catalogue
- * exists; its mapping lives in `src/lib/rubric-display.ts` (#180).
+ * The Related course line derives from the field's Behaviour classification
+ * through the canonical taxonomy's course mapping (`classification-taxonomy.ts`,
+ * #387/#388).
  */
 
 /** The one subtitle both breakdowns share (#180). */
@@ -60,12 +57,12 @@ function trimmed(value: string | null | undefined): string {
 
 /**
  * One field's report aids beyond the stored row itself: its real peer track (or
- * null) and the plain-word source reference the Related course placeholder maps.
- * They travel together because every field row needs both.
+ * null) and the course names its Behaviour maps to. They travel together because
+ * every field row needs both.
  */
 export interface ReportFieldAids {
   peerTrack: PeerTrackView | null;
-  sourceRef: string | null | undefined;
+  relatedCourses: readonly string[];
 }
 
 /**
@@ -183,7 +180,7 @@ function FieldEvidence({ field }: { field: FieldResult }) {
   );
 }
 
-/** One Related course line, built from the field's mapped placeholder courses. */
+/** One Related course line, built from the field's Behaviour-mapped courses. */
 function RelatedCourseLine({ courses }: { courses: readonly string[] }) {
   if (courses.length === 0) return null;
   return (
@@ -192,7 +189,7 @@ function RelatedCourseLine({ courses }: { courses: readonly string[] }) {
       {courses.map((title, index) => (
         <span key={title}>
           {index > 0 ? ", " : null}
-          <span className="report-course-title">{title}</span> {RELATED_COURSE_COMING_SOON}
+          <span className="report-course-title">{title}</span>
         </span>
       ))}
     </p>
@@ -206,13 +203,13 @@ function RelatedCourseLine({ courses }: { courses: readonly string[] }) {
  * any session (#193), so it is labelled **Prompting tips:** rather than as a
  * correction about this field. A historical field with none of the stored
  * commentary still gets the Related course line (it maps from the pinned
- * reference, not from judge output), but no invented tip, no-action line or peer
+ * Behaviour, not from judge output), but no invented tip, no-action line or peer
  * comparison.
  */
 function FieldFeedback({ field, aids }: { field: FieldResult; aids: ReportFieldAids }) {
   const tip = trimmed(field.tip);
   const noAction = field.noAction === true;
-  const courses = relatedCourses(aids.sourceRef);
+  const courses = aids.relatedCourses;
   if (!tip && !noAction && !aids.peerTrack && courses.length === 0) return null;
   return (
     <div className="report-field-feedback">
@@ -354,7 +351,7 @@ export function ReportFieldBreakdown({
             <ReportFieldRow
               key={field.key}
               field={field}
-              aids={fieldAids[field.key] ?? { peerTrack: null, sourceRef: null }}
+              aids={fieldAids[field.key] ?? { peerTrack: null, relatedCourses: [] }}
               variant={variant}
             />
           ))}

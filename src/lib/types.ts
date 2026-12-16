@@ -1,4 +1,4 @@
-import type { AuthoredFieldBehaviour } from "./feedback-behaviour";
+import type { AssessmentType, AuthoredFieldBehaviour } from "./classification-taxonomy";
 import type { FieldKind } from "./scoring-rules";
 
 export type QuestionType = "open_ended" | "multiple_choice" | "conversation";
@@ -407,15 +407,6 @@ export type FieldDimension = "output" | "prompt";
  */
 export type { FieldKind };
 
-/**
- * The retired **Applies to** declaration (#164): `required` / `conditional`.
- * It is no longer authored, displayed or read: every configured Rubric Field is
- * required, and the certificate requires every one of them to be elicited by the
- * Reference Conversation. The type survives only so a historical configuration
- * snapshot that stores the value still parses; new saves never write it.
- */
-export type RubricElicitation = "required" | "conditional";
-
 export interface DimensionWeights {
   output: number;
   prompt: number;
@@ -457,20 +448,6 @@ export interface RubricField {
   weight: number;
   dimension: FieldDimension;
   /**
-   * Retired legacy history (#164): the old Applies-to value, null/absent on
-   * every new save. It is tolerated on load so a historical configuration
-   * snapshot still parses; no product code reads it.
-   */
-  elicitation?: RubricElicitation | null;
-  /**
-   * The field's provenance in plain words (#166): "Anthropic's 4D Framework ·
-   * Delegation #9", "This case's brief", "Self-designed", or a joined
-   * combination. Legacy machine tags (`4d-indicators@2025#9`, `case-specific`)
-   * are still read through the display resolver and are never shown raw; absent
-   * when unset.
-   */
-  sourceRef?: string | null;
-  /**
    * Optional per-Question note the assessor receives with this rubric field
    * (confirmed review ticket T-20261210-002). Empty/absent means the assessor sees
    * only the locked description and the conversation. Included in the
@@ -503,6 +480,8 @@ export interface QuestionRecord {
   functionId: number | null;
   functionSlug: string | null;
   functionName: string | null;
+  /** The one Assessment that owns this Question (#394); null on historical rows. */
+  ownerAssessmentId?: number | null;
   title: string;
   type: QuestionType;
   statement: string;
@@ -533,6 +512,8 @@ export interface QuestionRecord {
   configurationVersion: number | null;
   /** The material the runtime resolves from the effective configuration. */
   material: DeveloperMaterial | null;
+  /** The resolved Allow copying settings (#389) from the effective shell. */
+  allowCopy: AllowCopySettings;
 }
 
 /** An authored Test Case: the material an examinee's prompt is run against. */
@@ -595,6 +576,8 @@ export interface QuestionManifest {
 export interface ConversationGoldenTurn {
   input: string;
   label?: string;
+  /** Reference-only attachments replayed with this Turn (#391). */
+  attachments?: ReferenceTurnAttachment[];
 }
 
 /**
@@ -723,8 +706,25 @@ export interface ConfigurationTestCase {
  * Golden Script's own `ConversationGoldenTurn.label` is a different field and is
  * untouched.
  */
+export interface ReferenceTurnAttachment {
+  /** Stable id within the configuration version: `upload:<assetId>` or `material:<materialItemId>`. */
+  id: string;
+  /** `upload`: a reference-only Question Asset; `material`: a forwarded Material Item. */
+  source: "upload" | "material";
+  /** Upload only: the reference-only Question Asset id. */
+  assetId?: number;
+  /** Forwarded Material only: the Question's Material Item id. */
+  materialItemId?: string;
+}
+
 export interface ConfigurationReferenceTurn {
   input: string;
+  /**
+   * Reference-only attachments for this Turn (#391), replayed as Turn-input
+   * Artifacts during Validation and never shown to examinees. Absent on a
+   * text-only Turn (historical documents keep their exact shape).
+   */
+  attachments?: ReferenceTurnAttachment[];
 }
 
 /**
@@ -753,19 +753,49 @@ export interface AgentIdentity {
   description: string;
 }
 
-/** The per-Material-Item channel choices (ADR-0028). */
+/** The per-Material-Item channel choices (ADR-0028, amended by #389). */
 export interface MaterialDisclosure {
   /** Render as text on the examinee's problem screen. */
   shownToExaminee: boolean;
   /**
-   * Expose the original file through a signed download link. Download is always
-   * allowed and no longer an authored choice (#181): a saved configuration
-   * normalises this on. The field stays stored so a historical pinned Session
-   * keeps the channels it snapshotted and the engine's gate still enforces them.
+   * Allow the Examinee View to download this item's original file. Authored per
+   * item and **off by default** (#389, superseding ADR-0049): when off, the
+   * employee Examinee View and Admin Preview Sessions render no download action,
+   * while admin authoring and the admin Session report can still download. The
+   * flag is stored in the configuration version and honoured by a pinned Session.
    */
   downloadable: boolean;
   /** Contribute to the rendered `{{materials}}` variable the Agent receives. */
   inAgentContext: boolean;
+}
+
+/**
+ * The three per-Question **Allow copying** settings (#389): whether the employee
+ * Examinee View and Admin Preview Sessions let the examinee select and copy the
+ * Problem statement, the Expected output and the Materials text. Each defaults
+ * **on** and lives in the configuration version (the instrument shell) so it
+ * round-trips through save, export/import and the fingerprint. Client-side
+ * blocking is deterrence, not a guarantee against screenshots or developer tools.
+ */
+export interface AllowCopySettings {
+  problemStatement: boolean;
+  expectedOutput: boolean;
+  materials: boolean;
+}
+
+export const DEFAULT_ALLOW_COPY: AllowCopySettings = {
+  problemStatement: true,
+  expectedOutput: true,
+  materials: true,
+};
+
+/** The resolved Allow copying settings for a shell (historical snapshots default on). */
+export function resolveAllowCopy(source: { allowCopy?: Partial<AllowCopySettings> | null } | null | undefined): AllowCopySettings {
+  return {
+    problemStatement: source?.allowCopy?.problemStatement !== false,
+    expectedOutput: source?.allowCopy?.expectedOutput !== false,
+    materials: source?.allowCopy?.materials !== false,
+  };
 }
 
 /**
@@ -927,6 +957,11 @@ export interface QuestionInstrumentShell {
   options: McOption[];
   /** Multiple choice only: the optional examinee-facing rationale (#326). */
   rationale?: string;
+  /**
+   * The three Allow copying settings (#389). Absent on historical snapshots,
+   * which resolve all three on; a new save always writes the resolved shape.
+   */
+  allowCopy?: AllowCopySettings;
 }
 
 /** One immutable configuration version's full snapshot. */
@@ -1153,12 +1188,31 @@ export interface ValidationReplayInput {
 }
 
 /** One stored entry of a Validation's replay log (#129). */
+/** The frozen evidence of one reference Turn-input Artifact (#391), mirroring a Session Turn input. */
+export interface ValidationReplayInputEvidence {
+  source: "upload" | "material";
+  /** Null in a Validation replay: reference-only Question Assets are not Session Artifacts. */
+  artifactId: number | null;
+  /** The Question Asset id for an uploaded reference file or forwarded Material. */
+  questionAssetId: number | null;
+  /** The Material Item id for a forwarded Material; null otherwise. */
+  materialItemId: string | null;
+  kind: "document" | "image";
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentHash: string;
+  extractedCharacterCount: number | null;
+}
+
 export interface ValidationReplayTurn {
   /** Who produced the entry: the examinee's Turn input or the Agent's reply. */
   role: "examinee" | "agent";
   /** The replay-local Turn number (1..N). */
   turn?: number;
   content: string;
+  /** The Turn-input Artifact evidence a reference Turn carried (#391). */
+  inputs?: ValidationReplayInputEvidence[];
 }
 
 /** One dimension's stored roll-up for a Validation replay (#129). */
@@ -1179,6 +1233,8 @@ export interface ValidationDimensionRollup {
 export interface ValidationCaseResult {
   testCaseId: string;
   label: string;
+  /** A reference Turn's input Artifacts replayed with it (#391). */
+  inputs?: ValidationReplayInputEvidence[];
   /** Execution gate: the replay completed and every Rubric Field returned a judgement. */
   passed: boolean;
   agentOutput: string | null;
@@ -1399,6 +1455,8 @@ export interface AssessmentRecord {
   name: string;
   description: string;
   status: AssessmentStatus;
+  /** The required Assessment type from the taxonomy's Learning categories (#393). */
+  type: AssessmentType;
   /** The assessment-wide scoring weights, in the `DimensionWeights` envelope. */
   weights: DimensionWeights;
   attemptPolicy: AttemptPolicy;
@@ -1407,7 +1465,7 @@ export interface AssessmentRecord {
   /** The display-only due date (`YYYY-MM-DD`), or null when none is set. */
   dueDate: string | null;
   questions: AssessmentQuestionSummary[];
-  functionIds: number[];
+  /** The exact audience: the selected named Examinees (#393). */
   examineeIds: number[];
   /** The latest published version number, or null before the first publish. */
   publishedVersion: number | null;
@@ -1420,6 +1478,8 @@ export interface AssessmentRecord {
 export interface AssessmentDraftUpdate {
   name?: string;
   description?: string;
+  /** The required Assessment type (#393). */
+  type?: AssessmentType;
   weights?: Partial<DimensionWeights>;
   attemptPolicy?: Partial<AttemptPolicy>;
   /** The required Assessment-level time limit in seconds (300–10800). */
@@ -1428,8 +1488,6 @@ export interface AssessmentDraftUpdate {
   dueDate?: string | null;
   /** Replaces the ordered Question membership when present. */
   questionIds?: number[];
-  /** Replaces the Function membership when present. */
-  functionIds?: number[];
   /** Replaces the named-Examinee membership when present. */
   examineeIds?: number[];
 }
@@ -1440,9 +1498,10 @@ export interface AssessmentSummary {
   name: string;
   description: string;
   status: AssessmentStatus;
+  /** The Assessment type (Learning category) for the list's filter and grouping (#393). */
+  type: AssessmentType;
   questionCount: number;
   examineeCount: number;
-  functionNames: string[];
   /**
    * Distinct employees who have started the Assessment: an Assessment-level
    * Attempt or an examinee Session under it. Preview Runs never count.
@@ -1468,6 +1527,8 @@ export interface AssessmentSummary {
 export interface AssessmentVersionSnapshot {
   name: string;
   description: string;
+  /** The Assessment type frozen at publish (#393). */
+  type: AssessmentType;
   /** Null when the Assessment has no weighted Question (Multiple choice only). */
   weights: DimensionWeights | null;
   attemptPolicy: AttemptPolicy;
@@ -1478,7 +1539,8 @@ export interface AssessmentVersionSnapshot {
   /** The frozen result rule; old snapshots resolve `equal-question@1`. */
   resultRule: AssessmentResultRule;
   questions: AssessmentQuestionSummary[];
-  functions: { id: number; slug: string; name: string }[];
+  /** Historical snapshots may carry a retired `functions` array; nothing reads it. */
+  functions?: { id: number; slug: string; name: string }[];
   examinees: { employeeId: number; name: string; email: string; functionId: number; functionName: string }[];
   publishedAt: string;
 }
@@ -1548,8 +1610,8 @@ export interface EmployeeAssessmentRow {
   attemptPolicy: AttemptPolicy;
   /** The published version's frozen weights; null for an MCQ-only Assessment. */
   weights: DimensionWeights | null;
-  /** The Functions the published version delivers to. */
-  functionNames: string[];
+  /** The published version's frozen Assessment type (#393). */
+  type: AssessmentType;
   state: EmployeeAssessmentState;
   questionsTotal: number;
   questionsDone: number;

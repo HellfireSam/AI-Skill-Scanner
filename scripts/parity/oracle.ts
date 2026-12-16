@@ -180,6 +180,7 @@ export function seedQuestionRecord(seed: SeedQuestion): QuestionRecord {
     options: [],
     configuration: null,
     configurationVersion: null,
+    allowCopy: { problemStatement: true, expectedOutput: true, materials: true },
     material: null,
   };
 }

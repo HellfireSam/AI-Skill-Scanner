@@ -15,6 +15,7 @@
  * row's remove action sits in its top-right corner.
  */
 
+import { useState } from "react";
 import { CloseIcon, PlusIcon } from "@/components/icons";
 import { ReorderGrip } from "@/components/reorder/ReorderGrip";
 import { useReorder } from "@/components/reorder/useReorder";
@@ -30,10 +31,16 @@ import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
 import {
   addEditableTurn,
+  addEditableTurnAttachment,
+  addQuestionDraftMaterialAsset,
   moveEditableTurn,
   removeEditableTurn,
+  removeEditableTurnAttachment,
   updateEditableTurn,
 } from "@/lib/question-draft";
+import { isImageMimeType } from "@/lib/extraction/formats";
+import { referenceAttachmentId } from "@/lib/reference-attachments";
+import type { MaterialItem, QuestionAssetRecord, ReferenceTurnAttachment } from "@/lib/types";
 
 interface Props {
   draft: ConfigurationDraft;
@@ -82,8 +89,77 @@ export function ReferenceSection({ draft, section }: Props) {
 /** The ordered Turn inputs, reordered by the shared grip-only FLIP engine. */
 function ReferenceConversationSection({ draft }: { draft: ConfigurationDraft }) {
   const turns = draft.referenceTurns;
-  const updateTurn = (index: number, patch: { input: string }) =>
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadingTurn, setUploadingTurn] = useState<number | null>(null);
+  const assetsById = new Map(draft.materialAssets.map((asset) => [asset.id, asset]));
+  const updateTurn = (index: number, patch: { input?: string; attachments?: ReferenceTurnAttachment[] }) =>
     draft.updateDraft((current) => updateEditableTurn(current, index, patch));
+  const capabilities = draft.capabilities;
+  const fileControlsVisible = draft.question.fileCapabilitiesEnabled && capabilities.filesIn;
+  const materialAttachOptions: { item: MaterialItem; asset: QuestionAssetRecord }[] = draft.materialItems.flatMap((item) => {
+    if (item.kind !== "file" || item.assetId === undefined || !item.disclosure.shownToExaminee) return [];
+    const asset = assetsById.get(item.assetId);
+    if (!asset || asset.scanStatus !== "clean") return [];
+    if (isImageMimeType(asset.mimeType) ? !capabilities.imagesIn : !capabilities.filesIn) return [];
+    return [{ item, asset }];
+  });
+  const uploadReferenceFile = async (turnIndex: number, file: File) => {
+    setUploadError(null);
+    if (!draft.question.fileCapabilitiesEnabled || !capabilities.filesIn) {
+      setUploadError("This Question does not accept files in the conversation.");
+      return;
+    }
+    if (isImageMimeType(file.type) && !capabilities.imagesIn) {
+      setUploadError("This Question accepts documents, not images.");
+      return;
+    }
+    setUploadingTurn(turnIndex);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await fetch(
+        `/api/admin/questions/${encodeURIComponent(draft.question.key)}/materials/assets`,
+        { method: "POST", body: form },
+      );
+      const body = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        asset?: QuestionAssetRecord;
+        downloadUrl?: string;
+      };
+      if (!response.ok || !body.ok || !body.asset) {
+        throw new Error(body.error ?? "The file could not be uploaded.");
+      }
+      const asset = body.asset;
+      draft.updateDraft((current) => {
+        const withAsset = addQuestionDraftMaterialAsset(current, asset, body.downloadUrl);
+        return addEditableTurnAttachment(withAsset, turnIndex, {
+          id: referenceAttachmentId("upload", asset.id),
+          source: "upload",
+          assetId: asset.id,
+        });
+      });
+    } catch (error) {
+      setUploadError((error as Error).message);
+    } finally {
+      setUploadingTurn(null);
+    }
+  };
+  const attachMaterial = (turnIndex: number, item: MaterialItem) => {
+    draft.updateDraft((current) =>
+      addEditableTurnAttachment(current, turnIndex, {
+        id: referenceAttachmentId("material", item.id),
+        source: "material",
+        materialItemId: item.id,
+      }),
+    );
+  };
+  const attachmentLabel = (attachment: ReferenceTurnAttachment): string => {
+    if (attachment.source === "upload") {
+      return assetsById.get(attachment.assetId ?? -1)?.filename ?? `Asset ${attachment.assetId ?? "(missing)"}`;
+    }
+    return draft.materialItems.find((item) => item.id === attachment.materialItemId)?.title ?? attachment.materialItemId ?? "Material";
+  };
   const addTurn = () => draft.updateDraft((current) => addEditableTurn(current));
   const moveTurn = (from: number, to: number) => draft.updateDraft((current) => moveEditableTurn(current, from, to));
   const removeTurn = (index: number) => draft.updateDraft((current) => removeEditableTurn(current, index));
@@ -130,6 +206,82 @@ function ReferenceConversationSection({ draft }: { draft: ConfigurationDraft }) 
                       value={turn.input}
                       onChange={(event) => updateTurn(index, { input: event.target.value })}
                     />
+                    <div className="mt-2 space-y-2">
+                      <span className="label">Attachments</span>
+                      {turn.attachments.length === 0 ? (
+                        <p className="hint">No attachments on this Turn.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {turn.attachments.map((attachment) => (
+                            <li
+                              key={attachment.id}
+                              className="flex items-center justify-between gap-2 border border-rule bg-panel px-2 py-1.5 text-[12px] text-graphite"
+                            >
+                              <span className="min-w-0 truncate">{attachmentLabel(attachment)}</span>
+                              <button
+                                type="button"
+                                className="btn btn-quiet btn-sm"
+                                aria-label={`Remove attachment ${attachmentLabel(attachment)} from Turn ${index + 1}`}
+                                onClick={() =>
+                                  draft.updateDraft((current) =>
+                                    removeEditableTurnAttachment(current, index, attachment.id),
+                                  )
+                                }
+                              >
+                                Remove
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {capabilities.filesIn ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {draft.question.fileCapabilitiesEnabled ? (
+                            <label className="btn btn-secondary btn-sm cursor-pointer">
+                              {uploadingTurn === index ? "Uploading…" : "Attach file"}
+                              <input
+                                type="file"
+                                className="sr-only"
+                                disabled={uploadingTurn !== null}
+                                aria-label={`Attach file to Turn ${index + 1}`}
+                                onChange={(event) => {
+                                  const file = event.target.files?.[0];
+                                  event.target.value = "";
+                                  if (file) void uploadReferenceFile(index, file);
+                                }}
+                              />
+                            </label>
+                          ) : null}
+                          {materialAttachOptions.map(({ item }) => {
+                            const attached = turn.attachments.some(
+                              (attachment) =>
+                                attachment.source === "material" && attachment.materialItemId === item.id,
+                            );
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                aria-label={`Attach ${item.title} to prompt on Turn ${index + 1}`}
+                                disabled={attached}
+                                onClick={() => attachMaterial(index, item)}
+                              >
+                                {attached ? "Attached" : "Attach to prompt"}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="hint">
+                          Attachments are available only when this Question enables Files In on the Capabilities section.
+                        </p>
+                      )}
+                      {uploadError === null ? null : (
+                        <p role="alert" className="note note-danger micro">
+                          {uploadError}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
                 <button

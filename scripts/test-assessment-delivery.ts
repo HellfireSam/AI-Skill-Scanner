@@ -9,9 +9,11 @@
  *   link; a later draft edit never changes a delivered or historical Attempt;
  * - the Assessment's Attempt policy gates new Sessions while a direct Question
  *   Session keeps its own policy;
- * - a Question may belong to more than one Assessment: each Attempt's
- *   assessmentVersionId is the source of truth for its weights;
- * - existing Sessions/Attempts without an Assessment link behave exactly as before.
+ * - strict Question ownership (#394): a Question belongs to exactly one
+ *   Assessment and sharing is refused; each Attempt's assessmentVersionId is the
+ *   source of truth for its weights;
+ * - existing Sessions/Attempts without an Assessment link behave exactly as before,
+ *   while no new direct Sessions are created by the app (#395).
  *
  * Run with: npm run test:assessment-delivery
  */
@@ -45,6 +47,12 @@ import {
   listQuestions,
   updateQuestion,
 } from "../src/lib/repository";
+import { configurationFromDeveloperMaterial } from "../src/lib/configuration-service";
+import { validateQuestionPipeline } from "../src/lib/validation";
+import { createRecordedValidationSeams } from "../src/lib/fixture-replay";
+import { loadFixtures } from "../src/lib/fixtures";
+import { checkReadiness as readinessOf } from "../src/lib/readiness";
+import { getLatestValidation } from "../src/lib/repository";
 import { finishSession, getSessionReport, startSession, submitTurn } from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
 import type { AgentRunner, JudgeDispatcher } from "../src/lib/engine/ports";
@@ -107,30 +115,116 @@ async function expectEngineError(
   }
 }
 
+/**
+ * Authors a fresh weighted Question inside an Assessment (#394) by copying a
+ * seeded Ready open-ended fixture Question's configuration and validating it with
+ * that Question's committed fixture. The copy is owned by `ownerAssessmentId`;
+ * the seeded original is never shared.
+ */
+async function authorOwnedWeightedQuestion(
+  organizationId: number,
+  ownerAssessmentId: number,
+  sourceKey: string,
+  title: string,
+): Promise<QuestionRecord> {
+  const source = await getQuestionByKey(organizationId, sourceKey);
+  if (!source?.material) throw new Error(`The source fixture Question ${sourceKey} is missing.`);
+  const fixture = (loadFixtures()?.validations ?? []).find((entry) => entry.questionKey === sourceKey);
+  if (!fixture) throw new Error(`The validation fixture for ${sourceKey} is missing.`);
+  const copy = await createQuestion(
+    organizationId,
+    {
+      ownerAssessmentId,
+      functionId: source.functionId,
+      title,
+      type: source.type,
+      statement: source.statement,
+      desiredAnswer: source.desiredAnswer,
+      timeLimitSeconds: source.timeLimitSeconds,
+      nRuns: source.nRuns,
+      dimensionWeights: source.dimensionWeights,
+      capabilities: source.capabilities,
+      fields: source.fields,
+      configuration: configurationFromDeveloperMaterial(
+        { type: source.type, materials: "" },
+        source.material,
+      ),
+    },
+    { actor },
+  );
+  await validateQuestionPipeline(organizationId, copy, {
+    ...createRecordedValidationSeams(source.material, fixture),
+    actor,
+  });
+  const refreshed = await getQuestionByKey(organizationId, copy.key);
+  if (!refreshed) throw new Error(`The owned copy ${copy.key} disappeared.`);
+  const validation = await getLatestValidation(organizationId, refreshed.id);
+  if (readinessOf(refreshed, validation).status !== "ready") {
+    throw new Error(`The owned copy ${copy.key} is not Ready: ${readinessOf(refreshed, validation).reason}`);
+  }
+  return refreshed;
+}
+
+/** Authors a fresh deterministic Multiple choice Question owned by an Assessment. */
+async function authorOwnedMcq(
+  organizationId: number,
+  ownerAssessmentId: number,
+  title: string,
+): Promise<QuestionRecord> {
+  return createQuestion(
+    organizationId,
+    {
+      ownerAssessmentId,
+      functionId: null,
+      title,
+      type: "multiple_choice",
+      statement: "Pick the right answer.",
+      desiredAnswer: "",
+      timeLimitSeconds: 300,
+      nRuns: 1,
+      dimensionWeights: { output: 100, prompt: 0, token_efficiency: 0 },
+      capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+      fields: [],
+      options: [
+        { label: "A", text: "One", isCorrect: true },
+        { label: "B", text: "Two", isCorrect: false },
+      ],
+    },
+    { actor },
+  );
+}
+
 suite("assessment-delivery", async () => {
   async function main(): Promise<void> {
     const { databaseName, summary } = await database("full");
     console.log(`\nTest database "${databaseName}"\n`);
     const organizationId = summary.organization.id;
 
-    // A Ready weighted Question with an Employee in its Function: the reference
-    // instrument for direct delivery, and a member of the Assessments below.
+    // A seeded Ready weighted Question is the source instrument for our owned
+    // copies; the seeded original stays owned by its own seeded Assessment (#394).
     const questions = await listQuestions(organizationId);
     const validations = await getLatestValidations(
       organizationId,
       questions.map((question) => question.id),
     );
     const employees = await listEmployees(organizationId);
-    const candidate = questions.find((question) => {
-      if (question.type === "multiple_choice") return false;
+    const source = questions.find((question) => {
+      if (question.type !== "open_ended") return false;
       if (checkReadiness(question, validations.get(question.id) ?? null).status !== "ready") return false;
       return employees.some((employee) => employee.functionId === question.functionId);
     });
-    if (!candidate) throw new Error("No seeded Ready weighted Question with an Employee was found.");
-    const question: QuestionRecord = candidate;
-    const employee = employees.find((entry) => entry.functionId === question.functionId);
+    if (!source) throw new Error("No seeded Ready open-ended Question with an Employee was found.");
+    const employee = employees.find((entry) => entry.functionId === source.functionId);
     if (!employee) throw new Error("The Question's Function has no Employee.");
 
+    // The first Assessment owns its own fresh copy (`question`) created inside it.
+    const created = await createAssessment(organizationId, { name: "Delivery instrument" });
+    const question: QuestionRecord = await authorOwnedWeightedQuestion(
+      organizationId,
+      created.id,
+      source.key,
+      "Delivery instrument owned question",
+    );
     // A deliberately different legacy policy on the Question: the Assessment's
     // published policy must win for a delivered Session.
     await updateQuestion(organizationId, question.key, {
@@ -169,7 +263,6 @@ suite("assessment-delivery", async () => {
     equal(directCollector.jobs.length, 1, "a direct weighted Session keeps enqueuing its judge job at finish (#366)");
 
     console.log("A delivered Session runs with the published weights and policy");
-    const created = await createAssessment(organizationId, { name: "Delivery instrument" });
     await updateAssessmentDraft(organizationId, created.id, {
       name: "Delivery instrument",
       weights: { output: 50, prompt: 40, token_efficiency: 10 },
@@ -290,19 +383,34 @@ suite("assessment-delivery", async () => {
       "the refusal reports the Assessment's maxAttempts, not the Question's 5",
     );
 
-    console.log("A Question may belong to more than one Assessment");
+    console.log("Strict Question ownership: a Question cannot belong to more than one Assessment (#394)");
     const secondAssessment = await createAssessment(organizationId, { name: "Second instrument" });
+    const otherQuestion = await authorOwnedWeightedQuestion(
+      organizationId,
+      secondAssessment.id,
+      source.key,
+      "Second instrument owned question",
+    );
     await updateAssessmentDraft(organizationId, secondAssessment.id, {
       name: "Second instrument",
       weights: { output: 60, prompt: 30, token_efficiency: 10 },
       attemptPolicy: { maxAttempts: 1, unlimitedAttempts: false, attemptAggregation: "latest" },
-      questionIds: [question.id],
+      questionIds: [otherQuestion.id],
       examineeIds: [employee.id],
     });
+    let sharingRefused = false;
+    try {
+      await updateAssessmentDraft(organizationId, secondAssessment.id, {
+        questionIds: [otherQuestion.id, question.id],
+      });
+    } catch (error) {
+      sharingRefused = /already belongs to another Assessment/.test((error as Error).message);
+    }
+    assert(sharingRefused, "adding a Question already owned by another Assessment is refused");
     const published2 = await publishAssessment(organizationId, secondAssessment.id, actor);
     if ("error" in published2) throw new Error(`second publish failed: ${published2.error}`);
     const otherSession = await startSession(organizationId, {
-      questionKey: question.key,
+      questionKey: otherQuestion.key,
       origin: "examinee",
       employeeId: employee.id,
       assessmentId: secondAssessment.id,
@@ -311,7 +419,7 @@ suite("assessment-delivery", async () => {
     equal(
       snapshotWeights(otherRow.rubricSnapshot),
       { output: 60, prompt: 30, token_efficiency: 10 },
-      "the same Question under another Assessment uses that version's weights",
+      "the second Assessment's own Question runs with that version's weights",
     );
     assert(
       otherRow.assessmentVersionId !== version.id,
@@ -355,23 +463,16 @@ suite("assessment-delivery", async () => {
     }
 
     console.log("A Function-free Question is delivered only through its Assessment (#336)");
-    // #325 makes a Question Function-free authorable; clear a seeded Ready
-    // Multiple choice Question's stored legacy Function to prove delivery no
-    // longer needs one. A Multiple choice Question is answer-key scored, so it
-    // needs no provider call.
-    const readyChoices = questions.filter(
-      (entry) =>
-        entry.type === "multiple_choice" &&
-        checkReadiness(entry, validations.get(entry.id) ?? null).status === "ready",
+    // #325 makes a Question Function-free authorable; this fresh Multiple choice
+    // Question is owned by its Assessment and needs no provider call.
+    const functionFreeQuestion = await authorOwnedMcq(
+      organizationId,
+      (await createAssessment(organizationId, { name: "Function-free instrument" })).id,
+      "Function-free smoke question",
     );
-    const readyMcq = readyChoices[0];
-    if (!readyMcq) throw new Error("No seeded Ready Multiple choice Question was found.");
-    await getDb().update(schema.questions).set({ functionId: null }).where(eq(schema.questions.id, readyMcq.id));
-    const functionFreeQuestion = await getQuestionByKey(organizationId, readyMcq.key);
-    if (!functionFreeQuestion) throw new Error("the cleared Question disappeared.");
-    equal(functionFreeQuestion.functionId, null, "the probe Question is Function-free");
-
-    const freeAssessment = await createAssessment(organizationId, { name: "Function-free instrument" });
+    const freeAssessment = await getAssessment(organizationId, functionFreeQuestion.ownerAssessmentId!);
+    if (!freeAssessment) throw new Error("The Function-free Assessment disappeared.");
+    equal(functionFreeQuestion.functionId, null, "the fresh Question is Function-free");
     await updateAssessmentDraft(organizationId, freeAssessment.id, {
       name: "Function-free instrument",
       weights: { output: 100, prompt: 0, token_efficiency: 0 },
@@ -407,9 +508,15 @@ suite("assessment-delivery", async () => {
     equal(freeSession.assessmentId, freeAssessment.id, "the Function-free Question starts through its Assessment");
 
     console.log("A draft membership change never rewrites the published version");
-    await updateAssessmentDraft(organizationId, created.id, { questionIds: [] });
+    let removalRefused = false;
+    try {
+      await updateAssessmentDraft(organizationId, created.id, { questionIds: [] });
+    } catch (error) {
+      removalRefused = /has recorded history and cannot be removed/.test((error as Error).message);
+    }
+    assert(removalRefused, "an owned Question with recorded history cannot be detached from its Assessment (#394)");
     const frozen = await getLatestAssessmentVersion(organizationId, created.id);
-    equal(frozen?.id, version.id, "removing the Question from the draft appends no version");
+    equal(frozen?.id, version.id, "the refused removal appends no version");
     assert(
       frozen?.snapshot.questions.some((entry) => entry.questionId === question.id) === true,
       "the frozen version still contains the delivered Question",
@@ -439,19 +546,20 @@ suite("assessment-delivery", async () => {
       engineOptions: { judgeDispatcher: deliveredCollector.dispatcher },
     });
 
-    // The same Question in a second Assessment with its own Attempt: each
-    // Assessment's Final Score is derived from its own Attempts only.
+    // A second Function-free Assessment owns its own fresh Multiple choice
+    // Question; each Assessment's Final Score is derived from its own Attempts only.
     const freeSecond = await createAssessment(organizationId, { name: "Function-free second instrument" });
+    const secondFreeQuestion = await authorOwnedMcq(organizationId, freeSecond.id, "Second Function-free smoke question");
     await updateAssessmentDraft(organizationId, freeSecond.id, {
       name: "Function-free second instrument",
       attemptPolicy: { maxAttempts: 1, unlimitedAttempts: false, attemptAggregation: "highest" },
-      questionIds: [functionFreeQuestion.id],
+      questionIds: [secondFreeQuestion.id],
       examineeIds: [employee.id],
     });
     const freeSecondPublish = await publishAssessment(organizationId, freeSecond.id, actor);
     if ("error" in freeSecondPublish) throw new Error(`second Function-free publish failed: ${freeSecondPublish.error}`);
     const freeSecondSession = await startSession(organizationId, {
-      questionKey: functionFreeQuestion.key,
+      questionKey: secondFreeQuestion.key,
       origin: "examinee",
       employeeId: employee.id,
       assessmentId: freeSecond.id,
@@ -472,26 +580,32 @@ suite("assessment-delivery", async () => {
     });
     equal(deliveredCollector.jobs.length, 2, "scoring the answer-key Attempts enqueues no additional judge job (#366)");
 
-    // Delivery by Function membership, resolved at publish; a draft that was never
+    // Delivery by exact named Examinee audience (#393); a draft that was never
     // published and an Assessment naming a different Employee are not delivered.
-    const byFunction = await createAssessment(organizationId, { name: "Delivered by Function" });
+    const byFunction = await createAssessment(organizationId, {
+      name: "Delivered to a named Examinee",
+      type: "Using AI Skills",
+    });
+    const byFunctionQuestion = await authorOwnedMcq(organizationId, byFunction.id, "Named-audience question");
     await updateAssessmentDraft(organizationId, byFunction.id, {
-      name: "Delivered by Function",
-      questionIds: [question.id],
-      functionIds: [employee.functionId],
+      name: "Delivered to a named Examinee",
+      questionIds: [byFunctionQuestion.id],
+      examineeIds: [employee.id],
     });
     const byFunctionPublish = await publishAssessment(organizationId, byFunction.id, actor);
-    if ("error" in byFunctionPublish) throw new Error(`Function publish failed: ${byFunctionPublish.error}`);
+    if ("error" in byFunctionPublish) throw new Error(`named-audience publish failed: ${byFunctionPublish.error}`);
     const neverPublished = await createAssessment(organizationId, { name: "Never published instrument" });
+    const neverPublishedQuestion = await authorOwnedMcq(organizationId, neverPublished.id, "Never-published question");
     await updateAssessmentDraft(organizationId, neverPublished.id, {
-      questionIds: [question.id],
+      questionIds: [neverPublishedQuestion.id],
       examineeIds: [employee.id],
     });
     const otherEmployee = employees.find((entry) => entry.id !== employee.id);
     if (!otherEmployee) throw new Error("the seed needs at least two Employees.");
     const outsider = await createAssessment(organizationId, { name: "Another employee's instrument" });
+    const outsiderQuestion = await authorOwnedMcq(organizationId, outsider.id, "Outsider question");
     await updateAssessmentDraft(organizationId, outsider.id, {
-      questionIds: [question.id],
+      questionIds: [outsiderQuestion.id],
       examineeIds: [otherEmployee.id],
     });
     const outsiderPublish = await publishAssessment(organizationId, outsider.id, actor);
@@ -505,14 +619,14 @@ suite("assessment-delivery", async () => {
     assert(deliveredIds.has(created.id), "a published Assessment that names the employee is delivered");
     assert(deliveredIds.has(freeAssessment.id), "the Function-free Assessment is delivered");
     assert(deliveredIds.has(freeSecond.id), "the second Function-free Assessment is delivered");
-    assert(deliveredIds.has(byFunction.id), "an Assessment that includes the employee's Function is delivered");
+    assert(deliveredIds.has(byFunction.id), "an Assessment naming the employee is delivered");
     assert(!deliveredIds.has(neverPublished.id), "an Assessment with no published version is not delivered");
     assert(!deliveredIds.has(outsider.id), "an Assessment naming another employee is not delivered");
     assert(
       deliveredAssessments.some(
         (entry) => ![created.id, freeAssessment.id, freeSecond.id, byFunction.id].includes(entry.assessmentId),
       ),
-      "a seeded published Assessment reaches the employee through its Function snapshot",
+      "a seeded published Assessment reaches the employee through its named Examinee snapshot",
     );
 
     const firstEntry = deliveredAssessments.find((entry) => entry.assessmentId === created.id);
@@ -531,13 +645,10 @@ suite("assessment-delivery", async () => {
     equal(firstEntry.finalScoreContext.aggregation, "average", "the Final Score uses the published aggregation");
 
     const functionEntry = deliveredAssessments.find((entry) => entry.assessmentId === byFunction.id);
-    if (!functionEntry) throw new Error("the Function-delivered Assessment is missing.");
-    assert(
-      functionEntry.functionNames.includes(employee.functionName ?? ""),
-      "the entry names the Function that delivers it",
-    );
+    if (!functionEntry) throw new Error("the named-audience Assessment is missing.");
+    equal(functionEntry.type, "Using AI Skills", "the delivered entry carries its frozen Assessment type (#393)");
     equal(functionEntry.attemptsUsed, 0, "a different Assessment starts from its own Attempt count");
-    equal(functionEntry.state, "not_started", "the Function-delivered Assessment has no Attempt of its own");
+    equal(functionEntry.state, "not_started", "the named-audience Assessment has no Attempt of its own");
     equal(functionEntry.liveSessionId, null, "a live Session belongs to the Assessment that owns its Attempt");
     const secondEntry = deliveredAssessments.find((entry) => entry.assessmentId === secondAssessment.id);
     if (!secondEntry) throw new Error("the live-Session Assessment is missing from delivery.");
@@ -552,7 +663,7 @@ suite("assessment-delivery", async () => {
     equal(freeEntry.attemptsUsed, 1, "the first Function-free Assessment counts its own Attempt");
     equal(freeEntry.finalScore, 100, "a correct Answer-Key Attempt scores its Final Score");
     equal(freeSecondEntry.finalScore, 0, "the Final Score is scoped to its own Assessment");
-    equal(freeSecondEntry.attemptsUsed, 1, "the same Question under another Assessment counts separately");
+    equal(freeSecondEntry.attemptsUsed, 1, "the second Assessment counts only its own Attempt");
 
     console.log("The canonical delivered Assessment entry and report Function resolve from the Assessment (#336)");
     const freeAttemptEntry = await buildAssessmentAttemptEntry({

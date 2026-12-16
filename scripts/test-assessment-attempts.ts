@@ -76,12 +76,17 @@ import type { JudgeJobData } from "../src/lib/queue/judge";
 import { fullMarksFieldValue } from "../src/lib/scoring-rules";
 import {
   createQuestion,
+  getLatestValidation,
   getQuestionByKey,
   insertEmployee,
   listEmployees,
   listFunctions,
   updateQuestion,
 } from "../src/lib/repository";
+import { configurationFromDeveloperMaterial } from "../src/lib/configuration-service";
+import { validateQuestionPipeline } from "../src/lib/validation";
+import { createRecordedValidationSeams } from "../src/lib/fixture-replay";
+import { loadFixtures } from "../src/lib/fixtures";
 import type { QuestionRecord } from "../src/lib/types";
 import { assert, database, equal, suite } from "../tests/harness/index";
 
@@ -456,24 +461,94 @@ suite("assessment-attempts", async () => {
           { label: "B", text: "Two", isCorrect: withSecondCorrect },
         ],
       });
+    /**
+     * Strict Question ownership (#394): each new Assessment gets its own copy of
+     * the source Question. The source object is rebound to the new copy so the
+     * section that follows drives and asserts the Assessment's own Questions.
+     */
+    const fixtureKeyBySource = new WeakMap<QuestionRecord, string>();
+    const cloneForAssessment = async (
+      ownerAssessmentId: number,
+      source: QuestionRecord,
+    ): Promise<QuestionRecord> => {
+      if (source.type === "multiple_choice") {
+        return createQuestion(organizationId, {
+          ownerAssessmentId,
+          functionId: source.functionId,
+          title: source.title,
+          type: "multiple_choice",
+          statement: source.statement,
+          desiredAnswer: source.desiredAnswer,
+          timeLimitSeconds: source.timeLimitSeconds,
+          nRuns: source.nRuns,
+          dimensionWeights: source.dimensionWeights,
+          capabilities: source.capabilities,
+          fields: [],
+          options: source.options,
+        }, { actor });
+      }
+      const material = source.material;
+      if (!material) throw new Error(`The source Question ${source.key} has no developer material to clone.`);
+      const fixtureKey = fixtureKeyBySource.get(source) ?? source.key;
+      const fixture = (loadFixtures()?.validations ?? []).find(
+        (entry) => entry.questionKey === fixtureKey,
+      );
+      if (!fixture) throw new Error(`The validation fixture for ${fixtureKey} is missing.`);
+      fixtureKeyBySource.set(source, fixtureKey);
+      const copy = await createQuestion(organizationId, {
+        ownerAssessmentId,
+        functionId: source.functionId,
+        title: source.title,
+        type: source.type,
+        statement: source.statement,
+        desiredAnswer: source.desiredAnswer,
+        timeLimitSeconds: source.timeLimitSeconds,
+        nRuns: source.nRuns,
+        dimensionWeights: source.dimensionWeights,
+        capabilities: source.capabilities,
+        fields: source.fields,
+        configuration: configurationFromDeveloperMaterial({ type: source.type, materials: "" }, material),
+      }, { actor });
+      await validateQuestionPipeline(organizationId, copy, {
+        ...createRecordedValidationSeams(material, fixture),
+        actor,
+      });
+      const refreshed = await getQuestionByKey(organizationId, copy.key);
+      if (!refreshed) throw new Error(`The cloned Question ${copy.key} disappeared.`);
+      const validation = await getLatestValidation(organizationId, refreshed.id);
+      if (validation?.passed !== true) {
+        throw new Error(`The cloned Question ${copy.key} did not pass its fixture validation.`);
+      }
+      return refreshed;
+    };
+
     const q1 = await makeQuestion("Attempt Q1");
     const q2 = await makeQuestion("Attempt Q2");
 
     const publishAssessmentWith = async (
       name: string,
       config: {
-        questionIds: number[];
+        questions: QuestionRecord[];
         employeeIds: number[];
         maxAttempts: number;
         aggregation: "first" | "latest" | "highest" | "average";
         timeLimitSeconds?: number;
         dueDate?: string | null;
       },
-    ): Promise<{ assessmentId: number; versionId: number }> => {
+    ): Promise<{ assessmentId: number; versionId: number; questions: QuestionRecord[] }> => {
       const created = await createAssessment(organizationId, { name });
+      const questions: QuestionRecord[] = [];
+      for (const source of config.questions) {
+        questions.push(await cloneForAssessment(created.id, source));
+      }
+      // Rebind the source objects to the Assessment's owned copies so the
+      // calling section drives the Questions the snapshot actually pins.
+      for (const [index, source] of config.questions.entries()) {
+        Object.assign(source, questions[index]);
+      }
       await updateAssessmentDraft(organizationId, created.id, {
         name,
-        questionIds: config.questionIds,
+        questionIds: questions.map((question) => question.id),
         examineeIds: config.employeeIds,
         attemptPolicy: {
           maxAttempts: config.maxAttempts,
@@ -485,12 +560,12 @@ suite("assessment-attempts", async () => {
       });
       const published = await publishAssessment(organizationId, created.id, actor);
       if ("error" in published) throw new Error(`publish failed: ${published.error}`);
-      return { assessmentId: created.id, versionId: published.version.id };
+      return { assessmentId: created.id, versionId: published.version.id, questions };
     };
 
     console.log("Start, Resume, ordered progression, Submit and Retake");
     const lifecycle = await publishAssessmentWith("Attempt lifecycle", {
-      questionIds: [q1.id, q2.id],
+      questions: [q1, q2],
       employeeIds: [employee],
       maxAttempts: 2,
       aggregation: "highest",
@@ -761,7 +836,7 @@ suite("assessment-attempts", async () => {
 
     console.log("the deadline auto-submits, abandons zero-Turn work and records Turn work");
     const deadlineAssessment = await publishAssessmentWith("Attempt deadline", {
-      questionIds: [q1.id, q2.id],
+      questions: [q1, q2],
       employeeIds: [employee],
       maxAttempts: 3,
       aggregation: "latest",
@@ -943,7 +1018,7 @@ suite("assessment-attempts", async () => {
     const aggregationScores: Record<string, number | null> = {};
     for (const aggregation of ["first", "latest", "highest", "average"] as const) {
       const aggregationAssessment = await publishAssessmentWith(`Aggregation ${aggregation}`, {
-        questionIds: [q1.id, q2.id],
+        questions: [q1, q2],
         employeeIds: [employee],
         maxAttempts: 4,
         aggregation,
@@ -1011,7 +1086,7 @@ suite("assessment-attempts", async () => {
 
     console.log("a republish mid-Attempt keeps the pinned version and does not reset used Attempts");
     const repro = await publishAssessmentWith("Attempt republish", {
-      questionIds: [q1.id],
+      questions: [q1],
       employeeIds: [employee],
       maxAttempts: 2,
       aggregation: "highest",
@@ -1062,7 +1137,7 @@ suite("assessment-attempts", async () => {
 
     console.log("the Ready gate inside an Attempt keeps the Attempt resumable and the clock running");
     const readyGate = await publishAssessmentWith("Attempt Ready gate", {
-      questionIds: [q1.id, q2.id],
+      questions: [q1, q2],
       employeeIds: [employee],
       maxAttempts: 1,
       aggregation: "highest",
@@ -1138,7 +1213,7 @@ suite("assessment-attempts", async () => {
     console.log("employee list, entry, home, monitoring and Preview exclusion");
     const readEmployee = await newEmployee("Read");
     const readAssessment = await publishAssessmentWith("Attempt read models", {
-      questionIds: [q1.id],
+      questions: [q1],
       employeeIds: [readEmployee],
       maxAttempts: 2,
       aggregation: "highest",
@@ -1265,7 +1340,7 @@ suite("assessment-attempts", async () => {
     // A peer's completed Attempt at the same version enters the cohort; self is excluded.
     const peerEmployee = await newEmployee("Peer");
     const cohortAssessment = await publishAssessmentWith("Attempt cohort", {
-      questionIds: [q1.id],
+      questions: [q1],
       employeeIds: [readEmployee, peerEmployee],
       maxAttempts: 2,
       aggregation: "highest",
@@ -1377,7 +1452,7 @@ suite("assessment-attempts", async () => {
     };
     const weightedEmployee = await newWeightedEmployee("Deferred");
     const deferredAssessment = await publishAssessmentWith("Deferred scoring", {
-      questionIds: [q1.id, weightedQuestion.id],
+      questions: [q1, weightedQuestion],
       employeeIds: [weightedEmployee],
       maxAttempts: 2,
       aggregation: "highest",
@@ -1640,7 +1715,7 @@ suite("assessment-attempts", async () => {
     console.log("a failed submit-time dispatch leaves pending rows and is retried by reconciliation (#366)");
     const retryEmployee = await newWeightedEmployee("Retry");
     const retryAssessment = await publishAssessmentWith("Deferred scoring retry", {
-      questionIds: [q1.id, weightedQuestion.id],
+      questions: [q1, weightedQuestion],
       employeeIds: [retryEmployee],
       maxAttempts: 1,
       aggregation: "highest",

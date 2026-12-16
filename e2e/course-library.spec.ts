@@ -7,7 +7,7 @@ import {
   courseCategoryCount,
   courseLibraryHref,
   coursesInCategory,
-} from "../src/lib/course-catalogue";
+} from "../src/lib/classification-taxonomy";
 
 /**
  * Browser coverage for the employee **Course Library** (ticket T-20261214-008;
@@ -18,7 +18,7 @@ import {
  * 1. an admin invites a fresh employee, who redeems the one-time link and signs
  *    in (the same provisioning path every employee journey uses);
  * 2. `/employee/course-library` renders the approved ten-course catalogue as
- *    the T-008 variant-A grouped table — the shared 52px white employee header,
+ *    the T-008 variant-A grouped table — the shared 56px white employee header,
  *    the white hero band over the issuer-supplied art, the "All courses" head,
  *    the three learning-category group rows (Foundational AI Skills 3 courses,
  *    Using AI Skills 5 courses, Building AI Skills 2 courses) and one row per
@@ -62,7 +62,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow, "the page must not scroll horizontally").toBeLessThanOrEqual(1);
 }
 
-/** The shared employee header: a fixed 52px white bar at every viewport. */
+/** The shared employee header: a fixed 56px white bar at every viewport. */
 async function expectEmployeeTopbar(page: Page): Promise<void> {
   const banner = page.getByRole("banner");
   await expect(banner).toBeVisible();
@@ -70,7 +70,7 @@ async function expectEmployeeTopbar(page: Page): Promise<void> {
   const innerHeight = await banner.locator(":scope > div").first().evaluate((element) => {
     return element.getBoundingClientRect().height;
   });
-  expect(innerHeight, "the employee header row stays 52px").toBe(52);
+  expect(innerHeight, "the employee header row stays 56px").toBe(56);
 }
 
 test("Course Library: the ten-course table, report-ready anchors, navigation and responsive layout", async ({

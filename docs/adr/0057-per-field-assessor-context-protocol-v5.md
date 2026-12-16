@@ -1,6 +1,6 @@
 # ADR-0057: Per-field assessor context and the fixed five-rubric instrument (protocol v5)
 
-**Status:** accepted (10 December 2026; UIUX ticket T-20261210-002, implementation
+**Status:** accepted (10 December 2026; UIUX ticket T-20261210-002, implementation Amended by [ADR-0067](0067-question-content-controls-and-editable-prompting-rubrics.md) (editable Prompting rubrics when customisation is on) and [ADR-0068](0068-reference-conversation-attachments.md) (Reference Turn attachments).
 #281/#282/#283/#284/#287/#289/#292). Spec:
 [docs/specs/assessor-context-gating.md](../specs/assessor-context-gating.md) (accepted).
 Amends [ADR-0036](0036-conversation-assessment-instrument.md) and the judge-protocol

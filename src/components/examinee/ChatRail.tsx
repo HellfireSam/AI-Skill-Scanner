@@ -6,6 +6,8 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { formatBytes } from "@/lib/format";
 import { materialDisplayName, materialExtension } from "@/lib/material-workspace";
+import type { AllowCopySettings } from "@/lib/types";
+import { CopyGuard } from "./CopyGuard";
 
 /**
  * The brief rail (spec #63, W2.2; three-column workspace #286).
@@ -22,6 +24,7 @@ export function ChatRail({
   statement,
   desiredAnswer,
   materials,
+  allowCopy,
   activeMaterialId = null,
   onOpenMaterial,
   open = false,
@@ -30,6 +33,7 @@ export function ChatRail({
   statement: string;
   desiredAnswer: string;
   materials: ExamineeMaterialItem[];
+  allowCopy: AllowCopySettings;
   /** The material currently shown in the centre viewer, for `aria-current`. */
   activeMaterialId?: string | null;
   onOpenMaterial?: (materialItemId: string) => void;
@@ -56,7 +60,14 @@ export function ChatRail({
       ) : null}
       <section className="rail-section">
         <h2>Problem statement</h2>
-        <ChatMarkdown>{statement}</ChatMarkdown>
+        {allowCopy.problemStatement ? null : (
+          <p className="micro muted" role="note">
+            Copying the problem statement is turned off for this Assessment.
+          </p>
+        )}
+        <CopyGuard allowed={allowCopy.problemStatement} label="Problem statement text">
+          <ChatMarkdown>{statement}</ChatMarkdown>
+        </CopyGuard>
         {desiredAnswer ? (
           <details className="rail-disclosure">
             <summary className="disclosure">
@@ -64,7 +75,14 @@ export function ChatRail({
               <ChevronDownIcon aria-hidden="true" />
             </summary>
             <div className="disclosure-body">
-              <ChatMarkdown>{desiredAnswer}</ChatMarkdown>
+              {allowCopy.expectedOutput ? null : (
+                <p className="micro muted" role="note">
+                  Copying the expected output is turned off for this Assessment.
+                </p>
+              )}
+              <CopyGuard allowed={allowCopy.expectedOutput} label="Expected output text">
+                <ChatMarkdown>{desiredAnswer}</ChatMarkdown>
+              </CopyGuard>
             </div>
           </details>
         ) : null}
@@ -72,6 +90,12 @@ export function ChatRail({
 
       <section className="rail-section">
         <h2>Materials</h2>
+        {allowCopy.materials ? null : (
+          <p className="micro muted" role="note">
+            Copying Materials is turned off for this Assessment.
+          </p>
+        )}
+        <CopyGuard allowed={allowCopy.materials} label="Materials">
         {materials.length === 0 ? (
           <p className="micro muted">No Materials are disclosed for this Question.</p>
         ) : (
@@ -118,6 +142,7 @@ export function ChatRail({
             })}
           </div>
         )}
+        </CopyGuard>
       </section>
     </aside>
   );

@@ -145,7 +145,7 @@ import {
 import type { ActiveOrganization } from "./tenancy";
 import { DEMO_ORGANIZATION_NAME, DEMO_ORGANIZATION_SLUG, LEGACY_DEMO_ORGANIZATION_SLUG } from "./tenancy";
 import { copyFieldCommentary } from "./types";
-import type { DeveloperMaterial, QuestionRecord, Readiness } from "./types";
+import type { AssessmentRecord, DeveloperMaterial, QuestionRecord, Readiness } from "./types";
 /**
  * The demo's original Conversation Question: its historical Attempts predate the
  * instrument, so the seed authors its rubric as a second configuration version.
@@ -165,9 +165,16 @@ function seedConversationInstrument(questionKey: string): ConversationInstrument
   const instrument = authored
     ? conversationInstrumentFromCatalogue(authored)
     : conversationInstrumentDefaults();
-  // The five Conversation rubrics are fixed (#281); a seeded Question uses those
-  // five and keeps only its authored Deliverable rows.
-  const fixedPrompt = fixedConversationFields();
+  // The five default Prompting rubrics come from the canonical code module; a
+  // seeded Question may add its long question-specific guidance for them, and
+  // keeps its authored Deliverable rows (with their Behaviour tags).
+  const authoredPrompt = new Map(
+    instrument.fields.filter((field) => field.dimension === "prompt").map((field) => [field.key, field] as const),
+  );
+  const fixedPrompt = fixedConversationFields().map((field) => {
+    const authoredGuidance = authoredPrompt.get(field.key)?.guidance;
+    return authoredGuidance ? { ...field, guidance: authoredGuidance } : field;
+  });
   const authoredOutput = instrument.fields.filter((field) => field.dimension === "output");
   const withFixed = { ...instrument, fields: [...fixedPrompt, ...authoredOutput] };
   // The Deliverable dimension has no platform default (#284). A seeded demo
@@ -816,6 +823,8 @@ type SeedAssessmentHistoryCohort = "all" | "conversation-cohort" | "outside-conv
 interface SeedAssessmentPlan {
   name: string;
   description: string;
+  type: "Foundational AI Skills" | "Using AI Skills" | "Building AI Skills";
+  /** Seed-only authoring convenience: the audience is saved as explicit Examinee ids. */
   functionSlug: string;
   questionKeys: string[];
   maxAttempts: number;
@@ -829,7 +838,8 @@ interface SeedAssessmentPlan {
 export interface SeededAssessment {
   id: number;
   name: string;
-  functionSlug: string;
+  type: "Foundational AI Skills" | "Using AI Skills" | "Building AI Skills";
+  examineeIds: number[];
   published: boolean;
   questionKeys: string[];
   history?: SeedAssessmentHistoryCohort;
@@ -853,62 +863,145 @@ export interface SeededAssessment {
  * Conversation, the IT workbook Conversations and the remaining fixture-backed
  * Sessions stay as direct Session records (they are not presented as Attempts).
  */
-function seedAssessmentPlans(profile: SeedProfile, questions: Map<string, QuestionRecord>): SeedAssessmentPlan[] {
-  const business = [...questions.values()]
-    .filter((question) => question.functionSlug === "business")
-    .map((question) => question.key);
-  const pilot = profile === "pilot";
+function seedAssessmentPlans(profile: SeedProfile, questionKeys: ReadonlySet<string>): SeedAssessmentPlan[] {
+  const keys = (list: readonly string[]): string[] => list.filter((key) => questionKeys.has(key));
+  if (profile === "pilot") {
+    return [
+      {
+        name: "Prompt foundations",
+        description: "A short check of prompt foundations for the customer operations team.",
+        type: "Foundational AI Skills",
+        functionSlug: "business",
+        questionKeys: keys(["operations-fix-prioritisation-evidence"]),
+        maxAttempts: 2,
+        aggregation: "highest",
+        publish: true,
+        history: "conversation-cohort",
+      },
+      {
+        name: "Vendor spend audit",
+        description: "Prompt practice grounded in the vendor-spend material.",
+        type: "Using AI Skills",
+        functionSlug: "business",
+        questionKeys: keys(["finance-vendor-invoice-audit"]),
+        maxAttempts: 1,
+        aggregation: "highest",
+        publish: true,
+        history: "outside-conversation-cohort",
+      },
+      {
+        name: "Incident response essentials",
+        description: "Deterministic incident-response knowledge check for platform engineers.",
+        type: "Foundational AI Skills",
+        functionSlug: "it",
+        questionKeys: keys(["it-json-incident-extraction"]),
+        maxAttempts: 1,
+        aggregation: "average",
+        publish: true,
+        history: "all",
+      },
+      {
+        name: "Meeting notes to action list",
+        description: "Turn a colleague's rough meeting notes into an action list for the team email.",
+        type: "Using AI Skills",
+        functionSlug: "business",
+        questionKeys: keys(["meeting-notes-to-action-list"]),
+        maxAttempts: 1,
+        aggregation: "highest",
+        publish: true,
+        timeLimitSeconds: 1800,
+        history: "conversation-cohort",
+      },
+      {
+        name: "Q3 customer insight",
+        description: "Quarterly customer-insight review, still being authored.",
+        type: "Building AI Skills",
+        functionSlug: "business",
+        questionKeys: [],
+        maxAttempts: 1,
+        aggregation: "highest",
+        publish: false,
+      },
+    ];
+  }
   return [
     {
       name: "Prompt foundations",
       description: "A short check of prompt foundations for the customer operations team.",
+      type: "Foundational AI Skills",
       functionSlug: "business",
-      questionKeys: pilot
-        ? ["finance-vendor-invoice-audit", "operations-fix-prioritisation-evidence"]
-        : ["sales-northwind-risk-register", "finance-vendor-invoice-audit"],
+      questionKeys: keys([
+        "sales-northwind-risk-register",
+        "finance-vendor-invoice-audit",
+        "operations-forecast-handover-audit",
+      ]),
       maxAttempts: 2,
       aggregation: "highest",
       publish: true,
-      history: pilot ? "conversation-cohort" : "all",
+      history: "all",
     },
     {
       name: "Vendor spend audit",
       description: "Prompt practice grounded in the vendor-spend material.",
+      type: "Using AI Skills",
       functionSlug: "business",
-      questionKeys: pilot
-        ? ["finance-vendor-invoice-audit"]
-        : [
-            "operations-harbor-supplier-replan",
-            "sales-kestrel-save-plan",
-            "operations-forecast-handover-audit",
-            "finance-gross-margin-bridge-workbook",
-            "sales-pipeline-commit-model-workbook",
-            "operations-depot-maintenance-schedule",
-            "operations-fix-prioritisation-evidence",
-          ],
+      questionKeys: keys([
+        "sales-northwind-client-brief",
+        "finance-meridian-renewal-negotiation",
+        "operations-harbor-supplier-replan",
+        "sales-kestrel-save-plan",
+        "finance-gross-margin-bridge-workbook",
+        "sales-pipeline-commit-model-workbook",
+        "operations-depot-maintenance-schedule",
+        "operations-customer-fix-priority",
+        "operations-fix-prioritisation-evidence",
+      ]),
       maxAttempts: 1,
       aggregation: "highest",
       publish: true,
-      // Seven Questions (an Open-Ended prompt plus six recorded Conversations) need
-      // a longer clock than the 30-minute default; 90 minutes stays inside 5 min–3 h.
-      ...(pilot ? {} : { timeLimitSeconds: 5400 }),
-      history: pilot ? "outside-conversation-cohort" : "conversation-cohort",
+      timeLimitSeconds: 5400,
+      history: "conversation-cohort",
     },
     {
       name: "Incident response essentials",
-      description: "Deterministic incident-response knowledge check for platform engineers.",
+      description: "Deterministic incident-response and IT reasoning checks for platform engineers.",
+      type: "Foundational AI Skills",
       functionSlug: "it",
-      questionKeys: ["it-json-incident-extraction"],
+      questionKeys: keys([
+        "it-json-incident-extraction",
+        "it-prompt-reconciliation-techniques",
+        "it-aurora-incident-postmortem",
+        "it-saas-licence-rationalisation-workbook",
+      ]),
       maxAttempts: 1,
       aggregation: "average",
       publish: true,
       history: "all",
     },
     {
+      name: "Meeting notes to action list",
+      description: "Turn a colleague's rough meeting notes into an action list for the team email.",
+      type: "Using AI Skills",
+      functionSlug: "business",
+      questionKeys: keys(["meeting-notes-to-action-list"]),
+      maxAttempts: 1,
+      aggregation: "highest",
+      publish: true,
+      timeLimitSeconds: 1800,
+      history: "conversation-cohort",
+    },
+    {
       name: "Q3 customer insight",
       description: "Quarterly customer-insight review, still being authored.",
+      type: "Building AI Skills",
       functionSlug: "business",
-      questionKeys: business,
+      // The not-ready fixture-backed open-ended Question stays in the draft,
+      // never in a published Assessment.
+      questionKeys: keys([
+        "sales-invented-figures-controls",
+        "operations-supplier-escalation-summary",
+        "finance-lease-classification-prompt",
+      ]),
       maxAttempts: 1,
       aggregation: "highest",
       publish: false,
@@ -916,41 +1009,75 @@ function seedAssessmentPlans(profile: SeedProfile, questions: Map<string, Questi
   ];
 }
 
-async function seedDemoAssessments(args: {
+/**
+ * Creates the seeded Assessment drafts before any Question exists, so every
+ * seeded Question can be created inside its owning Assessment (#394). The seed's
+ * Function grouping is only an authoring convenience: the saved audience is the
+ * explicit named Examinee list.
+ */
+async function createSeededAssessmentDrafts(args: {
   organizationId: number;
-  profile: SeedProfile;
+  plans: SeedAssessmentPlan[];
+  employees: SeededEmployee[];
+}): Promise<Map<string, AssessmentRecord>> {
+  const assessments = new Map<string, AssessmentRecord>();
+  for (const plan of args.plans) {
+    const examineeIds = args.employees
+      .filter((employee) => employee.functionSlug === plan.functionSlug)
+      .map((employee) => employee.id);
+    if (examineeIds.length === 0) continue;
+    const assessment = await createAssessment(args.organizationId, {
+      name: plan.name,
+      description: plan.description,
+      type: plan.type,
+      ...(plan.timeLimitSeconds !== undefined ? { timeLimitSeconds: plan.timeLimitSeconds } : {}),
+    });
+    await updateAssessmentDraft(args.organizationId, assessment.id, {
+      examineeIds,
+      attemptPolicy: {
+        maxAttempts: plan.maxAttempts,
+        unlimitedAttempts: false,
+        attemptAggregation: plan.aggregation,
+      },
+    });
+    assessments.set(plan.name, assessment);
+  }
+  return assessments;
+}
+
+/**
+ * Attaches the created Questions to their owning Assessments, publishes each
+ * ready Assessment, and returns the seeded-Assessment summaries the Attempt
+ * history seeder consumes. A Question appears in exactly one plan (its owner);
+ * no seeded Question is shared, orphaned or delivered direct.
+ */
+async function publishSeededAssessments(args: {
+  organizationId: number;
+  plans: SeedAssessmentPlan[];
+  assessments: Map<string, AssessmentRecord>;
   questions: Map<string, QuestionRecord>;
-  functionIds: Map<string, number>;
   readiness: SeedSummary["readiness"];
 }): Promise<SeededAssessment[]> {
   const ready = new Set(
     args.readiness.filter((entry) => entry.state.status === "ready").map((entry) => entry.key),
   );
-  const plans = seedAssessmentPlans(args.profile, args.questions);
   const seeded: SeededAssessment[] = [];
-  for (const plan of plans) {
-    const functionId = args.functionIds.get(plan.functionSlug);
-    if (functionId === undefined) continue;
-    const missing = plan.questionKeys.filter((key) => !args.questions.has(key));
-    if (missing.length > 0) {
-      throw new Error(
-        `The seeded Assessment "${plan.name}" references Question(s) the ${args.profile} profile does not create: ${missing.join(", ")}.`,
-      );
-    }
-    const planQuestions = plan.questionKeys.map((key) => args.questions.get(key)!);
-    if (planQuestions.length === 0) continue;
-    const assessment = await createAssessment(args.organizationId, {
-      name: plan.name,
-      description: plan.description,
-      ...(plan.timeLimitSeconds !== undefined ? { timeLimitSeconds: plan.timeLimitSeconds } : {}),
-    });
-    await updateAssessmentDraft(args.organizationId, assessment.id, {
-      questionIds: planQuestions.map((question) => question.id),
-      functionIds: [functionId],
+  for (const plan of args.plans) {
+    const assessment = args.assessments.get(plan.name);
+    if (!assessment) continue;
+    const planQuestions = plan.questionKeys
+      .map((key) => args.questions.get(key))
+      .filter((question): question is QuestionRecord => question !== undefined);
+    const updated = await updateAssessmentDraft(args.organizationId, assessment.id, {
+      ...(planQuestions.length > 0 ? { questionIds: planQuestions.map((question) => question.id) } : {}),
       attemptPolicy: { maxAttempts: plan.maxAttempts, unlimitedAttempts: false, attemptAggregation: plan.aggregation },
     });
     let published = false;
-    if (plan.publish && planQuestions.every((question) => ready.has(question.key))) {
+    if (
+      plan.publish &&
+      planQuestions.length > 0 &&
+      planQuestions.every((question) => ready.has(question.key))
+    ) {
       const result = await publishAssessment(args.organizationId, assessment.id, SEED_CONFIGURATION_ACTOR);
       if ("error" in result) {
         console.warn(`  Seeded Assessment "${plan.name}" could not publish: ${result.error}`);
@@ -961,7 +1088,8 @@ async function seedDemoAssessments(args: {
     seeded.push({
       id: assessment.id,
       name: plan.name,
-      functionSlug: plan.functionSlug,
+      type: plan.type,
+      examineeIds: updated?.examineeIds ?? [],
       published,
       questionKeys: planQuestions.map((question) => question.key),
       ...(plan.history ? { history: plan.history } : {}),
@@ -1233,7 +1361,8 @@ async function seedAssessmentAttemptHistory(args: {
       }
       return question;
     });
-    const functionEmployees = employees.filter((employee) => employee.functionSlug === assessment.functionSlug);
+    const examineeIdSet = new Set(version.snapshot.examinees.map((entry) => entry.employeeId));
+    const functionEmployees = employees.filter((employee) => examineeIdSet.has(employee.id));
     if (functionEmployees.length === 0) continue;
     const functionIndexById = new Map(functionEmployees.map((employee, index) => [employee.id, index] as const));
     const cohort = scoredConversationCohort(functionEmployees, DEMO_ATTEMPT_COHORT_SIZE);
@@ -1376,6 +1505,33 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
   const allEmployees = await listEmployees(organization.id);
   await ensureReviewEmployeeAccounts({ organizationId: organization.id, employees: allEmployees });
 
+  // Every seeded Question belongs to exactly one seeded Assessment (#394): the
+  // Assessment drafts are created first, then each Question is created inside its
+  // owning Assessment. No seeded Question is shared, orphaned or delivered direct.
+  const questionKeySet = new Set(seeds.map((seed) => seed.key));
+  const assessmentPlans = seedAssessmentPlans(profile, questionKeySet);
+  const seededAssessmentsDraft = await createSeededAssessmentDrafts({
+    organizationId: organization.id,
+    plans: assessmentPlans,
+    employees: allEmployees,
+  });
+  const ownerByQuestionKey = new Map<string, number>();
+  for (const plan of assessmentPlans) {
+    const assessment = seededAssessmentsDraft.get(plan.name);
+    if (!assessment) continue;
+    for (const key of plan.questionKeys) {
+      if (ownerByQuestionKey.has(key)) {
+        throw new Error(`Seed Question "${key}" is planned in more than one Assessment; Questions cannot be shared.`);
+      }
+      ownerByQuestionKey.set(key, assessment.id);
+    }
+  }
+  for (const seed of seeds) {
+    if (!ownerByQuestionKey.has(seed.key)) {
+      throw new Error(`Seed Question "${seed.key}" is not owned by any seeded Assessment.`);
+    }
+  }
+
   const created = new Map<string, QuestionRecord>();
   for (const seed of seeds) {
     const functionId = functionIds.get(seed.functionSlug);
@@ -1385,12 +1541,8 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
     // (`questions/<key>/rubric.json`) when one is committed, otherwise from the
     // constant documented template (#165). This explicit seed-time resolution is
     // the only place a per-Question catalogue is applied; it is never a default.
-    // The demo's original Conversation Question keeps the historical two-phase
-    // dance below: pre-instrument Attempts first, then the instrument as version 2.
     const conversationInstrument =
-      seed.type === "conversation" && seedFields.length === 0 && seed.key !== LEGACY_CONVERSATION_KEY
-        ? seedConversationInstrument(seed.key)
-        : null;
+      seed.type === "conversation" && seedFields.length === 0 ? seedConversationInstrument(seed.key) : null;
     const fields = conversationInstrument ? conversationInstrument.fields : seedFields;
     const { material } = loadDeveloperMaterial(seed.key);
     // Binary Material files (XLSX/DOCX/PDF/PNG) are uploaded as Question Assets,
@@ -1426,6 +1578,7 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
       {
         key: seed.key,
         functionId,
+        ownerAssessmentId: ownerByQuestionKey.get(seed.key) ?? null,
         title: seed.title,
         type: seed.type,
         statement: seed.statement,
@@ -1439,14 +1592,7 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
         options: seed.options,
         configuration,
       },
-      {
-        actor: SEED_CONFIGURATION_ACTOR,
-        // The demo's historical Conversation Attempts were taken before the
-        // instrument existed, so that one Question starts with the pre-instrument
-        // configuration version (ADR-0036, no backfill). Every other Conversation
-        // Question is created with its explicitly resolved fields above.
-        skipConversationInstrument: seed.type === "conversation" && seed.key === LEGACY_CONVERSATION_KEY,
-      },
+      { actor: SEED_CONFIGURATION_ACTOR },
     );
     let effectiveRecord = record;
     if (material && fileMaterialItems.length > 0) {
@@ -1511,57 +1657,6 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
   const now = Date.now();
   let attemptTotal = 0;
 
-  // The demo's historical Conversation Sessions belong to the original
-  // Conversation Question only: they predate its instrument, so they are seeded as
-  // direct Session records before version 2 is authored (ADR-0036, no backfill).
-  for (const seed of seeds) {
-    if (seed.key !== LEGACY_CONVERSATION_KEY) continue;
-    const question = created.get(seed.key);
-    if (!question) continue;
-    const material = question.material;
-    const replay = conversationReplays.find((entry) => entry.questionKey === seed.key);
-    if (!material || !replay) continue; // No configuration/replay: no invented Conversation Attempts.
-    const functionEmployees = allEmployees.filter((employee) => employee.functionSlug === seed.functionSlug);
-    attemptTotal += await seedConversationAttempts({
-      organizationId: organization.id,
-      question,
-      material,
-      replay,
-      employees: functionEmployees,
-      now,
-    });
-  }
-
-  // Author the Conversation instrument as the next configuration version, after
-  // the historical Attempts are stored: the demo shows a Question that became
-  // scoreable mid-pilot, with its earlier Attempts honestly left unscored and no
-  // backfill (ADR-0036). The v2 certificate is then replayed against the
-  // instrumented configuration so the seeded Question is Ready.
-  const instrumentedKeys: string[] = [];
-  for (const seed of seeds) {
-    if (seed.type !== "conversation" || seed.key !== LEGACY_CONVERSATION_KEY) continue;
-    const question = created.get(seed.key);
-    if (!question) continue;
-    const defaults = seedConversationInstrument(seed.key);
-    const instrumented = await updateQuestion(
-      organization.id,
-      seed.key,
-      { fields: defaults.fields, dimensionWeights: defaults.dimensionWeights },
-      { actor: SEED_CONFIGURATION_ACTOR },
-    );
-    created.set(seed.key, instrumented);
-    instrumentedKeys.push(seed.key);
-  }
-  const instrumentedValidationCount = instrumentedKeys.length
-    ? await seedValidations({
-        organizationId: organization.id,
-        questions: created,
-        fixtures: fixtures.validations,
-        seeds,
-        keys: instrumentedKeys,
-      })
-    : 0;
-
   // Readiness settles after the instrument's v2 certificate: the Assessments may
   // publish only when every Question they carry is Ready. Publishing happens
   // before any Assessment-level Attempt is seeded so each Attempt pins a frozen
@@ -1576,18 +1671,13 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
     });
   }
 
-  const seededAssessments = await seedDemoAssessments({
+  const seededAssessments = await publishSeededAssessments({
     organizationId: organization.id,
-    profile,
+    plans: assessmentPlans,
+    assessments: seededAssessmentsDraft,
     questions: created,
-    functionIds,
     readiness,
   });
-  const deliveredQuestionKeys = new Set(
-    seededAssessments
-      .filter((assessment) => assessment.published)
-      .flatMap((assessment) => assessment.questionKeys),
-  );
 
   // Seed each delivered Assessment's history as Assessment-level Attempts: the
   // Questions run in the pinned version's order as finished Sessions inside the
@@ -1605,55 +1695,6 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
   });
   attemptTotal += assessmentHistory.sessions;
 
-  // Any fixture-backed Question no delivered Assessment carries stays a direct
-  // Session record (the legacy Session-history shape): the demo catalogue keeps
-  // its whole seeded history without presenting those rows as Attempts. In the
-  // full profile this is the legacy Northwind Conversation, the IT workbook
-  // Conversations and their pre-instrument history; the pilot profile has none.
-  for (const seed of seeds) {
-    if (deliveredQuestionKeys.has(seed.key)) continue;
-    const question = created.get(seed.key);
-    if (!question) continue;
-    const functionEmployees = allEmployees.filter((employee) => employee.functionSlug === seed.functionSlug);
-
-    if (seed.type === "multiple_choice") {
-      attemptTotal += await seedMultipleChoiceAttempts({
-        organizationId: organization.id,
-        question,
-        employees: functionEmployees,
-        now,
-      });
-      continue;
-    }
-
-    if (seed.type === "conversation") {
-      const material = question.material;
-      const replay = conversationReplays.find((entry) => entry.questionKey === seed.key);
-      if (!material || !replay) continue; // No configuration/replay: no invented Conversation Sessions.
-      const scoredFixtures = scoredConversationAttempts.find((entry) => entry.questionKey === seed.key);
-      if (!scoredFixtures) continue; // Optional demo data: no invented Session.
-      attemptTotal += await seedScoredConversationAttempts({
-        organizationId: organization.id,
-        question,
-        material,
-        replay,
-        employees: functionEmployees,
-        fixtures: scoredFixtures,
-        now,
-      });
-      continue;
-    }
-
-    if (!question.material) continue; // No configuration: intentionally Not Ready, no Sessions.
-    attemptTotal += await seedOpenEndedAttempts({
-      organizationId: organization.id,
-      question,
-      employees: seed.demoAttempts ? functionEmployees.slice(0, seed.demoAttempts) : functionEmployees,
-      fixtures: fixtures.attempts.filter((entry) => entry.questionKey === seed.key),
-      now,
-    });
-  }
-
   return {
     profile,
     organization,
@@ -1663,7 +1704,7 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
     questions: created.size,
     attempts: attemptTotal,
     assessmentAttempts: assessmentHistory.assessmentAttempts,
-    validations: validationCount + instrumentedValidationCount,
+    validations: validationCount,
     adminEmail,
     readiness,
   };

@@ -25,10 +25,11 @@ import { Client } from "pg";
  *     for Preview Runs, no monitoring starter and no Assessment-linked Preview
  *     Session; the Preview Runs appear in the Session register's Preview Runs
  *     section and not Employee Sessions;
- *   - the material-valid gate agrees across the Question log, Session register,
- *     Examinee preview page, builder, Assessments list and preview page: a
- *     material-valid not-ready Question previews everywhere, while a
- *     material-invalid Question is blocked everywhere with the same reason.
+ *   - the material-valid gate agrees across the Session register, Examinee preview
+ *     page, builder, Assessments list and preview page: a material-valid not-ready
+ *     Question previews everywhere, while a material-invalid Question is blocked
+ *     everywhere with the same reason. The retired Question log redirects to
+ *     Assessments (#395).
  */
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
@@ -195,16 +196,40 @@ async function addQuestionThroughBuilder(
   page: Page,
   question: { title: string; typeLabel: "Multiple choice" | "Single prompt" | "Conversation"; notReady?: boolean },
 ): Promise<void> {
-  const index = page.getByRole("tablist", { name: "Assessment sections" });
-  await index.getByRole("tab", { name: "Questions", exact: true }).click();
-  const before = await page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem").count();
-  await page
-    .getByLabel("Add a Question")
-    .selectOption({ label: `${question.title} · ${question.typeLabel}${question.notReady ? " · Not ready" : ""}` });
-  await page.getByRole("button", { name: "Add question" }).click();
-  await expect(page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem")).toHaveCount(before + 1);
-  await page.getByRole("button", { name: "Save draft" }).first().click();
-  await expect(page.getByText("Saved just now")).toBeVisible();
+  // Strict Question ownership (#394): the retired Question-log picker is gone, so
+  // this setup attaches the unowned fixture Question to the Assessment through the
+  // admin draft API (the product flow is New question / Import config inside the
+  // builder, covered by rubric-config.spec.ts). The builder then shows it.
+  const assessmentId = Number(page.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
+  expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
+  const client = new Client({ connectionString: databaseUrl() });
+  await client.connect();
+  let questionId: number;
+  try {
+    const result = await client.query<{ id: number }>(
+      "select id from questions where title = $1 order by id desc limit 1",
+      [question.title],
+    );
+    questionId = Number(result.rows[0]?.id);
+  } finally {
+    await client.end();
+  }
+  expect(Number.isInteger(questionId) && questionId > 0, `Question ${question.title} exists`).toBe(true);
+  const current = await apiFetch<{ assessment?: { questionIds?: number[]; questions?: { questionId: number }[] } }>(
+    page,
+    { url: `/api/admin/assessments/${assessmentId}` },
+  );
+  expect(current.status).toBe(200);
+  const existingIds = current.body.assessment?.questionIds ?? current.body.assessment?.questions?.map((q) => q.questionId) ?? [];
+  const patched = await apiFetch(page, {
+    url: `/api/admin/assessments/${assessmentId}`,
+    method: "PATCH",
+    body: { questionIds: [...existingIds, questionId] },
+  });
+  expect(patched.status, JSON.stringify(patched.body)).toBe(200);
+  await page.reload();
+  await page.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Questions", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem").filter({ hasText: question.title })).toHaveCount(1);
 }
 
 async function publishThroughBuilder(page: Page): Promise<void> {
@@ -407,7 +432,7 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
       page.getByRole("img", { name: "This Preview Run's overall score 50.0 out of 100" }),
     ).toBeVisible();
     // Real comparison fallback, honest MCQ-only label and result breakdown.
-    await expect(page.getByText("Not enough completions yet.")).toBeVisible();
+    await expect(page.getByText("No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.")).toBeVisible();
     await expect(page.getByText("No learner label for this Assessment")).toBeVisible();
     await expect(page.getByText("Multiple choice-only Assessment", { exact: true })).toBeVisible();
     await expect(page.getByText("Result breakdown", { exact: true })).toBeVisible();
@@ -502,14 +527,9 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
       page.getByText(/The preview still runs because the material is valid; employees cannot start this Question until it is Ready/),
     ).toBeVisible();
 
-    // Question log: Preview is a live link while the status stays Not ready.
+    // The retired Question log redirects to Assessments (#395).
     await page.goto("/admin/questions?q=" + encodeURIComponent(validNotReadyTitle));
-    const logRow = page.locator("tr").filter({ hasText: validNotReadyTitle }).first();
-    await expect(logRow.getByText("Not ready").last()).toBeVisible();
-    await expect(logRow.getByRole("link", { name: "Preview", exact: true })).toHaveAttribute(
-      "href",
-      `/admin/questions/${validNotReadyKey}/examinee`,
-    );
+    await expect(page).toHaveURL(/\/admin\/assessments$/);
 
     // Session register: the same live Preview action.
     await page.goto(`/admin/questions/${validNotReadyKey}/sessions`);
@@ -563,15 +583,9 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
       "/admin/assessments",
     );
 
-    // Question log: Preview disabled with the same reason; the row's status reason matches.
+    // The retired Question log redirects to Assessments (#395).
     await page.goto("/admin/questions?q=" + encodeURIComponent(invalidTitle));
-    const logRow = page.locator("tr").filter({ hasText: invalidTitle }).first();
-    const blockedLogPreview = logRow.getByText("Preview", { exact: true }).last();
-    await expect(blockedLogPreview).toHaveAttribute("aria-disabled", "true");
-    await expect(blockedLogPreview).toHaveAttribute("title", INVALID_REASON);
-    await expect(
-      logRow.getByText(INVALID_REASON.replace(/\.$/, ""), { exact: true }).last(),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/assessments$/);
 
     // Session register: Preview disabled with the same reason word for word.
     await page.goto(`/admin/questions/${invalidKey}/sessions`);

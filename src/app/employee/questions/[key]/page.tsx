@@ -28,10 +28,10 @@ type RouteIdentity = Awaited<ReturnType<typeof requireEmployeeIdentity>>;
  * newest T-20261214-006 UI).
  *
  * It is deliberately the same Examinee View an admin previews: the same runners,
- * the same engine endpoints, the same evidence. Two delivery paths share it:
+ * the same engine endpoints, the same evidence. The legacy **direct** route
+ * (`/employee/questions/<key>` with no `assessmentId`) now redirects to the
+ * Assessments list (#395); only the delivered path is served:
  *
- * - a **direct** Question (`/employee/questions/<key>`) keeps the pre-Assessment
- *   behaviour — only a Ready Question in this employee's Function is takeable;
  * - a **delivered** Question (`/employee/questions/<key>?assessmentId=<id>&attempt=<n>`)
  *   is **the quiz journey** (#372, extended to every Attempt by #376/#377/#378): the
  *   pinned Attempt's ordering gates what may open, an in-progress Attempt resumes the
@@ -65,6 +65,10 @@ export default async function TakeAssessmentPage({
 }) {
   const { key } = await params;
   const query = await searchParams;
+  // #395: the legacy direct-Question route is retired. An employee reaches a
+  // Question only inside a delivered Assessment; old direct links land on the
+  // Assessments list. Historical direct Sessions stay admin-readable.
+  if (query.assessmentId === undefined) redirect("/employee/assessments");
   const identity = await requireEmployeeIdentity();
   if (query.assessmentId !== undefined) {
     const assessmentId = parsePositiveInteger(query.assessmentId);

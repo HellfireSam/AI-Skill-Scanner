@@ -94,20 +94,23 @@ async function apiFetch<T = Record<string, unknown>>(
 
 /**
  * Creates one deterministic Multiple-choice Question through the admin create
- * seam (`POST /api/questions`, the same call the New question form makes). The
- * answer key marks exactly one option per Question, so the pinned Attempt scores
- * deterministically at Submit with no judge involved.
+ * seam (`POST /api/questions`, with the owning Assessment id so the Question
+ * belongs to that Assessment, #394). The answer key marks exactly one option per
+ * Question, so the pinned Attempt scores deterministically at Submit with no judge
+ * involved.
  */
 async function createMcqQuestion(
   page: Page,
   title: string,
   correctLabel: "A" | "B",
+  assessmentId: number,
 ): Promise<string> {
   const result = await apiFetch<{ ok?: boolean; key?: string; error?: string }>(page, {
     url: "/api/questions",
     method: "POST",
     body: {
       title,
+      assessmentId,
       functionId: null,
       type: "multiple_choice",
       statement: `Which option is the correct answer for ${title}? Select exactly one option.`,
@@ -210,12 +213,6 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       const inviteUrl = (await inviteLink.textContent())?.trim();
       expect(inviteUrl).toBeTruthy();
 
-      // Question 1's answer key is B; Question 2's is A. Both are Ready as soon as
-      // the key is complete (deterministic answer key), so both can be published.
-      questionOneKey = await createMcqQuestion(admin, questionOneTitle, "B");
-      questionTwoKey = await createMcqQuestion(admin, questionTwoTitle, "A");
-      expect(questionOneKey).not.toBe(questionTwoKey);
-
       // The invite is redeemed out of band, exactly as an employee would; the
       // employee must exist before the publish snapshot that delivers to them.
       await employee.goto(inviteUrl!);
@@ -241,16 +238,14 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       await sections.getByRole("tab", { name: "Questions", exact: true }).click();
       const ordered = admin.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem");
 
-      // Question 1 then Question 2, in the order the employee answers them.
-      await admin
-        .getByLabel("Add a Question")
-        .selectOption({ label: `${questionOneTitle} · Multiple choice` });
-      await admin.getByRole("button", { name: "Add question" }).click();
-      await expect(ordered).toHaveCount(1);
-      await admin
-        .getByLabel("Add a Question")
-        .selectOption({ label: `${questionTwoTitle} · Multiple choice` });
-      await admin.getByRole("button", { name: "Add question" }).click();
+      // Strict Question ownership (#394): Question 1 then Question 2 are created
+      // inside this Assessment (answer key B, then A), so they join the ordered
+      // membership at once and are Ready as soon as the key is complete.
+      questionOneKey = await createMcqQuestion(admin, questionOneTitle, "B", assessmentId);
+      questionTwoKey = await createMcqQuestion(admin, questionTwoTitle, "A", assessmentId);
+      expect(questionOneKey).not.toBe(questionTwoKey);
+      await admin.reload();
+      await admin.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Questions", exact: true }).click();
       await expect(ordered).toHaveCount(2);
       await expect(ordered.nth(0)).toContainText(questionOneTitle);
       await expect(ordered.nth(1)).toContainText(questionTwoTitle);

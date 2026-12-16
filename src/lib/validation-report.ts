@@ -10,6 +10,7 @@
  * a score movement is drift rather than a deliberate edit.
  */
 
+import { referenceConversationHasFileTurn } from "./reference-attachments";
 import type {
   DimensionScore,
   DimensionWeights,
@@ -157,10 +158,15 @@ export function executionCertificateNotes(
   questionType: QuestionType,
   capabilities: Pick<QuestionCapabilities, "filesIn" | "skills">,
   availableSkills: readonly CertificateSkill[] = [],
+  referenceConversation: import("./types").ConfigurationReferenceConversation | null = null,
 ): string[] {
   if (questionType !== "conversation") return [];
   const notes: string[] = [];
-  if (capabilities.filesIn) {
+  // The accepted ADR-0031 gap stays only when Files In is enabled and the
+  // Reference Conversation has no file-bearing Turn. A reference Turn with an
+  // attachment exercises the file-input path, so the certificate no longer
+  // claims the gap for it (#391).
+  if (capabilities.filesIn && !referenceConversationHasFileTurn(referenceConversation)) {
     notes.push(
       "Files In is enabled, but Validation replays the text-only Reference Conversation: the certificate does not cover examinee file Turns. This is the accepted gap recorded in ADR-0031.",
     );

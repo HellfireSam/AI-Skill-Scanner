@@ -76,16 +76,13 @@ async function settle(page: Page, key: string): Promise<void> {
 
 /** Creates a structurally valid Conversation and returns its key. */
 async function createConversation(page: Page): Promise<string> {
-  // A fresh title per run: the Question key is derived from it, so repeated runs
-  // against a long-lived dev database create a clean Question each time.
-  const title = `Workspace probe ${Date.now().toString(36)}${Math.random().toString(16).slice(2, 6)}`;
-  await page.goto("/admin/questions/new");
-  await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
-  await page.getByLabel("Question type").selectOption("conversation");
-  await page
-    .getByLabel("Problem statement (shown to examinee)")
-    .fill("Prioritise the open engineering fixes and brief the engineering manager who owns the plan.");
-  await page.getByRole("button", { name: "Create question" }).click();
+  // Strict Question ownership (#394): a fresh Conversation is created inside an
+  // Assessment from the builder; the retired global New question page is gone.
+  await page.goto("/admin/assessments");
+  await page.getByRole("link", { name: "Q3 customer insight", exact: true }).click();
+  await page.getByRole("tab", { name: /^Questions/ }).click();
+  await page.getByLabel("New question type").selectOption("conversation");
+  await page.getByRole("button", { name: "New question", exact: true }).click();
   await page.waitForURL(/\/admin\/questions\/([^/]+)\/config/, { timeout: 120_000 });
   const key = page.url().match(/\/admin\/questions\/([^/]+)\/config/)?.[1] ?? "";
   expect(key).not.toBe("");

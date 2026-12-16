@@ -184,7 +184,7 @@ The design goal is that the instrument can be **tuned without modifying a lot of
 
 ### 9.2 Configuration contract (design shape)
 
-The runtime reads rubric fields from the database; the JSON below is the **catalogue shape**, not a runtime file. The same field shape is what the operator edits through the Scoring tab, one row per field. The committed default lives at `data/instruments/conversation-default.json`: the fixed five prompt rubrics. A per-Question `questions/<key>/rubric.json` is an authored revision the seed applies only when it creates that Question — optional guidance on the fixed five plus case-specific Deliverable rows, never a default or library source.
+The runtime reads rubric fields from the database; the JSON below is the **catalogue shape**, not a runtime file. The same field shape is what the operator edits through the Scoring tab, one row per field. The committed default lives in code at `src/lib/conversation-fixed-rubrics.ts`: the fixed five default Prompting rubrics (#390 derives the catalogue from that one source; the JSON mirror is gone). A per-Question `questions/<key>/rubric.json` is an authored revision the seed applies only when it creates that Question — optional guidance on the five default rubrics plus case-specific Deliverable rows, never a default or library source.
 
 ```json
 {
@@ -214,7 +214,7 @@ Rules that keep tuning safe:
 
 - **Keys are immutable once an Attempt has been scored under them.** Editing wording, target, weight or order is expected; renaming a key breaks the evidence trail. A genuinely new behaviour gets a new key.
 - **Every save appends a Configuration Version with an actor**, and a Session pins the version it started under. A later tune never rewrites the score or evidence of an older Attempt — the existing governance rule.
-- **The default catalogue is data-only, and a Question's revision is authored data.** The constant template lives in `data/instruments/conversation-default.json`; a seeded Question's authored revision lives with its seed material (`questions/<key>/rubric.json`) and is applied only by the seed. The runtime never reads either file, so editing one cannot silently change a live Question.
+- **The default catalogue is code-owned, and a Question's revision is authored data.** The constant template lives in `src/lib/conversation-fixed-rubrics.ts`; a seeded Question's authored revision lives with its seed material (`questions/<key>/rubric.json`) and is applied only by the seed. The runtime never reads the seed files, so editing one cannot silently change a live Question; the Admin's equivalent revision is the Scoring tab editing the stored fields (#390).
 - **Revalidation is automatic in effect:** changing a field, target, weight or the Reference Conversation drops Ready until the replay and its field judgements are re-run (§11.7 of the research note).
 - **Calibration is a tuning loop, not a code change:** edit a field → save → revalidate → re-run the two-rater agreement study → keep, rewrite or drop the field. The κ per field is the evidence that a tune improved or degraded the instrument.
 
@@ -244,4 +244,4 @@ Rules that keep tuning safe:
 
 ## 11. The seed catalogue
 
-The default instrument data is `data/instruments/conversation-default.json` (the fixed five) and each Question's `questions/<key>/rubric.json` (its guidance and Deliverable rows). The readable form of both, generated from source, is [question-bank/instrument-catalogue.md](question-bank/instrument-catalogue.md). Regenerate it with `npm run catalogue:generate`; `npm run catalogue:check` fails when it drifts or a rubric file carries a retired prompt row. Changing the seed files alone does not change a live Question — the runtime reads the database, never the seed (§9.2).
+The default instrument data is `src/lib/conversation-fixed-rubrics.ts` (the fixed five) and each Question's `questions/<key>/rubric.json` (its guidance and Deliverable rows). The readable form of both, generated from source, is [question-bank/instrument-catalogue.md](question-bank/instrument-catalogue.md). Regenerate it with `npm run catalogue:generate`; `npm run catalogue:check` fails when it drifts or a rubric file carries a retired prompt row. Changing the seed files alone does not change a live Question — the runtime reads the database, never the seed (§9.2).

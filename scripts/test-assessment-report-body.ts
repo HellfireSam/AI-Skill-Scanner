@@ -221,6 +221,7 @@ function snapshotOf(
   return {
     name: "Prompt foundations",
     description: "Report body render test.",
+    type: "Foundational AI Skills",
     weights,
     attemptPolicy: POLICY,
     timeLimitSeconds: 1800,
@@ -604,8 +605,8 @@ suite("assessment-report-body", async () => {
     assert(text.includes("Peer 70.0"), "a dimension row prints its peer value");
     assert(text.includes("from 3 employees"), "the comparison names the peer count");
     assert(
-      text.includes("Not enough completions yet to rank you."),
-      "the honest percentile fallback renders",
+      text.includes(report.comparison?.percentileSentence ?? "missing percentile sentence"),
+      "the percentile sentence renders from the three peer Attempts (#392)",
     );
 
     // Strengths, gaps and their Next steps course links.

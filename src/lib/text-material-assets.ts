@@ -69,8 +69,8 @@ export interface AuthoredTextMaterialInput {
   title: string;
   filename: string;
   content: string;
-  /** The two authored channels; download is always allowed, so it is not an input. */
-  disclosure?: { shownToExaminee?: boolean; inAgentContext?: boolean };
+  /** The authored channels: shown to examinee, shared with agent and Allow download. */
+  disclosure?: { shownToExaminee?: boolean; inAgentContext?: boolean; downloadable?: boolean };
 }
 
 /** The file Material Item shape the editor appends; no new Material kind. */
@@ -96,9 +96,8 @@ export interface ReplaceAuthoredTextMaterialInput {
 function normaliseDisclosure(input: AuthoredTextMaterialInput["disclosure"]): MaterialDisclosure {
   return {
     shownToExaminee: input?.shownToExaminee ?? DEFAULT_MATERIAL_DISCLOSURE.shownToExaminee,
-    // Download is always allowed and is no longer authored (#181); a historical
-    // pinned Session keeps whatever its own snapshot stored.
-    downloadable: true,
+    // Allow download is authored per item and defaults off (#389).
+    downloadable: input?.downloadable === true,
     inAgentContext: input?.inAgentContext ?? DEFAULT_MATERIAL_DISCLOSURE.inAgentContext,
   };
 }
@@ -411,8 +410,9 @@ export async function convertLegacyTextMaterialItems(
       kind: "file",
       title: item.title,
       assetId: asset.id,
-      // Download is always allowed on a new saved version (#181).
-      disclosure: { ...item.disclosure, downloadable: true },
+      // The legacy item's authored Disclosure, including Allow download, carries
+      // over unchanged (#389).
+      disclosure: { ...item.disclosure },
     });
     converted += 1;
   }

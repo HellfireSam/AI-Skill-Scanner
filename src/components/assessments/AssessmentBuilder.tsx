@@ -13,6 +13,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   assessmentWeightTotal,
   ASSESSMENT_WEIGHT_DESCRIPTIONS,
@@ -34,6 +35,10 @@ import {
   assessmentTimeLimitError,
   type AssessmentDraft,
 } from "@/lib/assessment-draft";
+import {
+  ASSESSMENT_TYPES,
+  type AssessmentType,
+} from "@/lib/classification-taxonomy";
 import {
   ATTEMPT_AGGREGATIONS,
   ATTEMPT_AGGREGATION_LABELS,
@@ -76,8 +81,9 @@ export interface AssessmentEmployeeOption {
   name: string;
   email: string;
   functionId: number;
-  /** The employee's Department (their Function) and authored job title (#234). */
+  /** The employee's Department (their Function), authored job title and Department name. */
   functionName: string;
+  departmentName?: string;
   jobTitle: string;
 }
 
@@ -113,12 +119,13 @@ const SECTION_LEDES: Record<SectionId, string> = {
   publish:
     "Publishing freezes the Questions and their order, the scoring weights, the time limit, the display-only due date, the Examinee snapshot and the Attempt policy. Review each section, then publish from here or from the bar above.",
   details:
-    "The Assessment name, description and optional due date. Questions, Scoring, Examinees and the Attempt policy are configured in the sections after this one.",
-  questions: "The Examinee answers these in order. Only Ready Questions can be published.",
+    "The Assessment name, required type, description and optional due date. Questions, Scoring, Examinees and the Attempt policy are configured in the sections after this one.",
+  questions:
+    "The Examinee answers these in order. Add a Question inside this Assessment with New question or Import config; only Ready Questions can be published.",
   scoring:
     "One weighting for the whole Assessment. Every Single prompt and Conversation Question is scored with the same Deliverable, Prompting and Token Efficiency split; Multiple choice Questions are scored by their answer key.",
   examinees:
-    "Functions include everyone at publish; named Examinees are added on top. The list is snapshotted when the Assessment is published.",
+    "The selected named Examinees are the exact audience. Function and Department filters are only a convenience for bulk selection; only explicit Examinee ids are saved and snapshotted when the Assessment is published.",
   "attempt-policy":
     "One Attempt policy for the whole Assessment, plus the Attempt's time limit. Each Attempt snapshots the policy it ran under.",
 };
@@ -312,6 +319,7 @@ export function AssessmentBuilder({
     details: <DetailsSection draft={draft} setField={setField} />,
     questions: (
       <QuestionsSection
+        assessmentId={assessment.id}
         draft={draft}
         setDraft={setDraft}
         questionOptions={questionOptions}
@@ -506,6 +514,27 @@ function DetailsSection({
           />
         </div>
         <div>
+          <label className="label" htmlFor="assessment-type">
+            Assessment type
+          </label>
+          <select
+            id="assessment-type"
+            className="select max-w-[280px]"
+            value={draft.type}
+            onChange={(event) => setField("type", event.target.value as AssessmentType)}
+          >
+            {ASSESSMENT_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-[12px] leading-snug text-muted">
+            The Learning category this Assessment belongs to. It groups and filters Assessments and drives the
+            employee dashboard&apos;s progress by type; it does not restrict delivery.
+          </p>
+        </div>
+        <div>
           <label className="label" htmlFor="assessment-description">
             Description
           </label>
@@ -540,20 +569,54 @@ function DetailsSection({
 }
 
 function QuestionsSection({
+  assessmentId,
   draft,
   setDraft,
   questionOptions,
   selectedQuestions,
 }: {
+  assessmentId: number;
   draft: AssessmentDraft;
   setDraft: React.Dispatch<React.SetStateAction<AssessmentDraft>>;
   questionOptions: AssessmentQuestionOption[];
   selectedQuestions: AssessmentQuestionOption[];
 }) {
-  const available = questionOptions
-    .filter((question) => !draft.questionIds.includes(question.id))
-    .sort((a, b) => a.title.localeCompare(b.title));
-  const [picker, setPicker] = useState<string>("");
+  const router = useRouter();
+  const [newType, setNewType] = useState<QuestionType>("open_ended");
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const addQuestion = async (body: Record<string, unknown>) => {
+    setAdding(true);
+    setAddError(null);
+    try {
+      const response = await fetch(`/api/admin/assessments/${assessmentId}/questions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; key?: string; error?: string };
+      if (!response.ok || !data.ok || !data.key) {
+        setAddError(data.error ?? "The Question could not be created.");
+        return;
+      }
+      router.push(`/admin/questions/${encodeURIComponent(data.key)}/config`);
+      router.refresh();
+    } catch (error) {
+      setAddError((error as Error).message);
+    } finally {
+      setAdding(false);
+    }
+  };
+  const importConfig = async (file: File) => {
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      setAddError("The configuration file could not be read.");
+      return;
+    }
+    await addQuestion({ mode: "import", text, byteLength: file.size });
+  };
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= draft.questionIds.length || from === to) return;
@@ -576,12 +639,12 @@ function QuestionsSection({
       <div className="plate-head">
         <SectionHeading
           title="Questions"
-          subtitle="The Examinee answers these in order. Function membership comes from the Examinees tab; only Ready Questions can be published."
+          subtitle="The Examinee answers these in order. Questions belong to this Assessment only; only Ready Questions can be published."
         />
       </div>
       <div className="plate-body">
         {selectedQuestions.length === 0 ? (
-          <EmptyState title="No Questions yet" body="Add Ready Questions from the Question log to build this Assessment." />
+          <EmptyState title="No Questions yet" body="Use New question or Import config to add a Question owned by this Assessment." />
         ) : (
           <ol ref={containerRef} className="space-y-2" aria-label="Ordered Questions" data-reorder-list>
             {selectedQuestions.map((question) => (
@@ -606,7 +669,16 @@ function QuestionsSection({
                   </div>
                   {question.ready ? null : <p className="mt-1 text-[12px] leading-snug text-muted">{question.readyReason}</p>}
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-2">
+                  <Link href={`/admin/questions/${question.key}/config`} className="row-action">
+                    Config
+                  </Link>
+                  <Link href={`/admin/questions/${question.key}/examinee`} className="row-action">
+                    Preview
+                  </Link>
+                  <Link href={`/admin/questions/${question.key}/sessions`} className="row-action">
+                    Sessions
+                  </Link>
                   <button
                     type="button"
                     className="btn btn-quiet p-1 text-signal"
@@ -629,44 +701,57 @@ function QuestionsSection({
           </ol>
         )}
 
-        <div className="mt-5 flex flex-wrap items-end gap-3 border-t border-rule pt-5">
-          <div className="min-w-[280px] flex-1">
-            <label className="label" htmlFor="assessment-add-question">
-              Add a Question
-            </label>
-            <select
-              id="assessment-add-question"
-              className="select"
-              value={picker}
-              onChange={(event) => setPicker(event.target.value)}
+        <div className="mt-5 space-y-3 border-t border-rule pt-5">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-[220px]">
+              <label className="label" htmlFor="assessment-new-question-type">
+                New question type
+              </label>
+              <select
+                id="assessment-new-question-type"
+                className="select"
+                value={newType}
+                onChange={(event) => setNewType(event.target.value as QuestionType)}
+              >
+                <option value="open_ended">{QUESTION_TYPE_LABELS.open_ended}</option>
+                <option value="multiple_choice">{QUESTION_TYPE_LABELS.multiple_choice}</option>
+                <option value="conversation">{QUESTION_TYPE_LABELS.conversation}</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={adding}
+              onClick={() => void addQuestion({ mode: "new", type: newType })}
             >
-              <option value="">Choose from the Question log…</option>
-              {available.map((question) => (
-                <option key={question.id} value={question.id}>
-                  {question.title} · {QUESTION_TYPE_LABELS[question.type]}
-                  {question.ready ? "" : " · Not ready"}
-                </option>
-              ))}
-            </select>
+              <PlusIcon aria-hidden="true" />
+              {adding ? "Creating…" : "New question"}
+            </button>
+            <label className="btn btn-secondary cursor-pointer">
+              Import config
+              <input
+                type="file"
+                accept=".json"
+                className="sr-only"
+                aria-label="Configuration file to import"
+                disabled={adding}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void importConfig(file);
+                }}
+              />
+            </label>
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={picker === ""}
-            onClick={() => {
-              const id = Number(picker);
-              if (!Number.isInteger(id)) return;
-              setDraft((current) =>
-                current.questionIds.includes(id)
-                  ? current
-                  : { ...current, questionIds: [...current.questionIds, id] },
-              );
-              setPicker("");
-            }}
-          >
-            <PlusIcon aria-hidden="true" />
-            Add question
-          </button>
+          <p className="hint">
+            New question asks only for the Question type and opens its Config View. Import config creates and owns a
+            new Question from a saved configuration file.
+          </p>
+          {addError === null ? null : (
+            <p role="alert" className="note note-danger micro">
+              {addError}
+            </p>
+          )}
         </div>
       </div>
     </section>
@@ -762,7 +847,6 @@ function ScoringSection({
 function ExamineesSection({
   draft,
   setDraft,
-  functionOptions,
   employeeOptions,
   examineeCount,
 }: {
@@ -773,118 +857,160 @@ function ExamineesSection({
   examineeCount: number;
 }) {
   const [search, setSearch] = useState("");
-  const covered = new Set<number>();
-  for (const functionId of draft.functionIds) {
-    for (const employee of employeeOptions) if (employee.functionId === functionId) covered.add(employee.id);
-  }
+  const [functionFilter, setFunctionFilter] = useState<string>("");
+  const [departmentFilter, setDepartmentFilter] = useState<string>("");
   const namedEmployees = draft.examineeIds
     .map((id) => employeeOptions.find((employee) => employee.id === id))
     .filter((employee): employee is AssessmentEmployeeOption => employee !== undefined);
   const needle = search.trim().toLowerCase();
-  const candidates = employeeOptions
-    .filter((employee) => !draft.examineeIds.includes(employee.id))
+  const departments = [
+    ...new Set(employeeOptions.map((employee) => employee.departmentName).filter((name): name is string => Boolean(name))),
+  ].sort((left, right) => left.localeCompare(right));
+  const filteredEmployees = employeeOptions
+    .filter((employee) => functionFilter === "" || String(employee.functionId) === functionFilter)
+    .filter((employee) => departmentFilter === "" || employee.departmentName === departmentFilter)
     .filter(
       (employee) =>
         needle === "" ||
         employee.name.toLowerCase().includes(needle) ||
         employee.email.toLowerCase().includes(needle) ||
-        employee.functionName.toLowerCase().includes(needle),
-    )
-    .slice(0, 8);
+        employee.functionName.toLowerCase().includes(needle) ||
+        (employee.departmentName ?? "").toLowerCase().includes(needle),
+    );
+  const candidates = filteredEmployees.slice(0, 8);
+  const selectAllMatching = () =>
+    setDraft((current) => ({
+      ...current,
+      examineeIds: [...new Set([...current.examineeIds, ...filteredEmployees.map((employee) => employee.id)])],
+    }));
+  const clearMatching = () =>
+    setDraft((current) => {
+      const remove = new Set(filteredEmployees.map((employee) => employee.id));
+      return { ...current, examineeIds: current.examineeIds.filter((id) => !remove.has(id)) };
+    });
 
   return (
     <div className="space-y-6">
-      <section className="plate" id="examinees-functions" aria-label="Function membership">
-        <div className="plate-head">
-          <SectionHeading
-            title="Functions"
-            subtitle="Functions include everyone when the Assessment is published."
-            aside={<span className="text-[12.5px] text-muted">{examineeCount} Examinees in total</span>}
-          />
-        </div>
-        <div className="plate-body space-y-2">
-          {functionOptions.length === 0 ? (
-            <EmptyState title="No Functions" body="Create a Function in Manage Accounts before delivering an Assessment." />
-          ) : (
-            functionOptions.map((fn) => {
-              const checked = draft.functionIds.includes(fn.id);
-              return (
-                <label key={fn.id} className="flex items-baseline gap-3 border border-rule px-3 py-2.5">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() =>
-                      setDraft((current) => ({
-                        ...current,
-                        functionIds: checked
-                          ? current.functionIds.filter((id) => id !== fn.id)
-                          : [...current.functionIds, fn.id],
-                      }))
-                    }
-                  />
-                  <span className="text-[13px] font-semibold text-ink">{fn.name}</span>
-                  <span className="text-[12px] text-muted">
-                    {fn.employeeCount} {fn.employeeCount === 1 ? "employee" : "employees"}
-                  </span>
-                </label>
-              );
-            })
-          )}
-        </div>
-      </section>
-
       <section className="plate" id="examinees-named" aria-label="Named Examinees">
         <div className="plate-head">
           <SectionHeading
             title="Named Examinees"
-            subtitle="Added on top of the Function membership, and included in the published snapshot."
+            subtitle="The selected employees are the exact audience, included in the published snapshot."
+            aside={<span className="text-[12.5px] text-muted">{examineeCount} Examinees selected</span>}
           />
         </div>
         <div className="plate-body">
-          <label className="label" htmlFor="examinee-search">
+          <div className="grid gap-3 border border-rule bg-band px-3.5 py-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <div>
+              <label className="label" htmlFor="examinee-function-filter">
+                Filter by Function (convenience)
+              </label>
+              <select
+                id="examinee-function-filter"
+                className="select"
+                value={functionFilter}
+                onChange={(event) => setFunctionFilter(event.target.value)}
+              >
+                <option value="">All Functions</option>
+                {Array.from(new Map(employeeOptions.map((employee) => [employee.functionId, employee.functionName])).entries()).map(
+                  ([id, name]) => (
+                    <option key={id} value={String(id)}>
+                      {name}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="examinee-department-filter">
+                Filter by Department (convenience)
+              </label>
+              <select
+                id="examinee-department-filter"
+                className="select"
+                value={departmentFilter}
+                onChange={(event) => setDepartmentFilter(event.target.value)}
+              >
+                <option value="">All Departments</option>
+                {departments.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={selectAllMatching}
+                disabled={filteredEmployees.length === 0}
+              >
+                Add all matching
+              </button>
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm"
+                onClick={clearMatching}
+                disabled={filteredEmployees.length === 0}
+              >
+                Remove all matching
+              </button>
+            </div>
+            <p className="hint sm:col-span-3">
+              Bulk selection only adds or removes explicit named Examinees. Function and Department are not stored on the
+              Assessment, and adding a newly-created employee later requires publishing a new version.
+            </p>
+          </div>
+
+          <label className="label mt-5" htmlFor="examinee-search">
             Search the directory
           </label>
           <input
             id="examinee-search"
             className="input"
             type="search"
-            placeholder="Search by name, email or Function"
+            placeholder="Search by name, email, Function or Department"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          {needle === "" ? null : (
+          {needle === "" && functionFilter === "" && departmentFilter === "" ? null : (
             <ul className="mt-3 space-y-1.5" aria-label="Search results">
               {candidates.length === 0 ? (
                 <li className="text-[12.5px] text-muted">No employees match.</li>
               ) : (
-                candidates.map((employee) => (
-                  <li key={employee.id} className="flex items-baseline justify-between gap-4 border border-rule px-3 py-2">
-                    <span className="min-w-0">
-                      <span className="text-[13px] text-ink">{employee.name}</span>
-                      <span className="ml-2 text-[12px] text-muted">
-                        {employee.jobTitle} · {employee.functionName} · {employee.email}
+                candidates.map((employee) => {
+                  const selected = draft.examineeIds.includes(employee.id);
+                  return (
+                    <li key={employee.id} className="flex items-baseline justify-between gap-4 border border-rule px-3 py-2">
+                      <span className="min-w-0">
+                        <span className="text-[13px] text-ink">{employee.name}</span>
+                        <span className="ml-2 text-[12px] text-muted">
+                          {employee.jobTitle} · {employee.functionName}
+                          {employee.departmentName ? ` / ${employee.departmentName}` : ""} · {employee.email}
+                        </span>
                       </span>
-                    </span>
-                    {covered.has(employee.id) ? (
-                      <span className="text-[11.5px] uppercase tracking-wide text-faint">Included by Function</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn btn-secondary text-[12px]"
-                        onClick={() => setDraft((current) => ({ ...current, examineeIds: [...current.examineeIds, employee.id] }))}
-                      >
-                        Add
-                      </button>
-                    )}
-                  </li>
-                ))
+                      {selected ? (
+                        <span className="text-[11.5px] uppercase tracking-wide text-faint">Selected</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-secondary text-[12px]"
+                          onClick={() => setDraft((current) => ({ ...current, examineeIds: [...current.examineeIds, employee.id] }))}
+                        >
+                          Add
+                        </button>
+                      )}
+                    </li>
+                  );
+                })
               )}
             </ul>
           )}
 
-          <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-wide text-muted">Added by name</h3>
+          <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-wide text-muted">Selected Examinees</h3>
           {namedEmployees.length === 0 ? (
-            <p className="mt-2 text-[12.5px] text-muted">No named Examinees yet.</p>
+            <p className="mt-2 text-[12.5px] text-muted">No Examinees selected yet.</p>
           ) : (
             <ul className="mt-2 space-y-1.5" aria-label="Named Examinees">
               {namedEmployees.map((employee) => (
@@ -892,7 +1018,8 @@ function ExamineesSection({
                   <span className="min-w-0">
                     <span className="text-[13px] text-ink">{employee.name}</span>
                     <span className="ml-2 text-[12px] text-muted">
-                      {employee.jobTitle} · {employee.functionName} · {employee.email}
+                      {employee.jobTitle} · {employee.functionName}
+                      {employee.departmentName ? ` / ${employee.departmentName}` : ""} · {employee.email}
                     </span>
                   </span>
                   <button
@@ -1085,6 +1212,7 @@ function PublishSection({
         <div className="plate-body">
           <dl className="grid gap-x-8 gap-y-3 text-[13px] sm:grid-cols-2">
             <SummaryItem label="Name">{draft.name.trim() || "Untitled assessment"}</SummaryItem>
+            <SummaryItem label="Type">{draft.type}</SummaryItem>
             <SummaryItem label="Questions">
               {selectedQuestions.length} {selectedQuestions.length === 1 ? "Question" : "Questions"}
               {notReady.length > 0 ? ` · ${notReady.length} not ready` : ""}

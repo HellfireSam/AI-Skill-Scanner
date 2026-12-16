@@ -285,8 +285,6 @@ export function defaultPromptFields(): Omit<RubricField, "sortOrder">[] {
       target: 1,
       weight: 1,
       dimension: "prompt",
-      elicitation: null,
-      sourceRef: null,
     },
     {
       key: "prompt_task",
@@ -297,8 +295,6 @@ export function defaultPromptFields(): Omit<RubricField, "sortOrder">[] {
       target: 1,
       weight: 1,
       dimension: "prompt",
-      elicitation: null,
-      sourceRef: null,
     },
     {
       key: "prompt_role",
@@ -309,8 +305,6 @@ export function defaultPromptFields(): Omit<RubricField, "sortOrder">[] {
       target: 1,
       weight: 1,
       dimension: "prompt",
-      elicitation: null,
-      sourceRef: null,
     },
     {
       key: "prompt_output_format",
@@ -321,8 +315,6 @@ export function defaultPromptFields(): Omit<RubricField, "sortOrder">[] {
       target: 1,
       weight: 1,
       dimension: "prompt",
-      elicitation: null,
-      sourceRef: null,
     },
   ];
 }

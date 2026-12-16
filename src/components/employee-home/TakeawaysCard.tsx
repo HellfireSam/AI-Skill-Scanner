@@ -1,52 +1,74 @@
-import { TAKEAWAYS } from "./static-figures";
+import type { EmployeeDashboardModel } from "../../lib/employee-dashboard";
 import { Icon } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /**
- * Row 3 — "Key takeaways" (full width along the bottom of the grid): what the
- * employee does well and what to improve. The coaching copy is the approved
- * static figures; the revised T-006 home removes the third next-steps column.
- * The card carries the same title size as the four cards above, with the two
- * coaching columns as its sections.
+ * Row 3 — "Key takeaways" (full width along the bottom of the grid): up to two
+ * strengths and two improvements from the most recent completed Attempt that
+ * carries stored field feedback (#397). The wording is the stored field overview
+ * or general tip; nothing is invented. With no feedback-bearing Attempt the
+ * card renders an honest empty state.
  */
-export function TakeawaysCard() {
+export function TakeawaysCard({ takeaways }: { takeaways: EmployeeDashboardModel["takeaways"] }) {
+  const empty = takeaways.strengths.length === 0 && takeaways.improvements.length === 0;
   return (
     <section className={`${styles.card} ${styles.take}`} aria-labelledby="employee-takeaways-title">
       <div className={styles.cardHead}>
         <h2 className={styles.cardTitle} id="employee-takeaways-title">
           Key takeaways
         </h2>
+        {takeaways.sourceAssessmentName === null ? null : (
+          <span className={styles.cardMeta}>
+            From {takeaways.sourceAssessmentName}
+            {takeaways.sourceAttemptNumber === null ? "" : ` · Attempt ${takeaways.sourceAttemptNumber}`}
+          </span>
+        )}
       </div>
 
-      <div className={styles.takeBody}>
-        <div className={styles.takeCol}>
-          <h3 className={`${styles.takeColHeading} ${styles.takeGood}`}>
-            <Icon name="checkCircle" />
-            {TAKEAWAYS.strengths.heading}
-          </h3>
-          <ul className={styles.takeList}>
-            {TAKEAWAYS.strengths.items.map((item) => (
-              <li key={item.lead} className={styles.takeItem}>
-                <b>{item.lead}</b> {item.text}
-              </li>
-            ))}
-          </ul>
+      {empty ? (
+        <div className={styles.emptyState} role="status">
+          <b>No feedback yet</b>
+          Your strengths and improvements appear here once you complete an Assessment with field feedback.
         </div>
+      ) : (
+        <div className={styles.takeBody}>
+          <div className={styles.takeCol}>
+            <h3 className={`${styles.takeColHeading} ${styles.takeGood}`}>
+              <Icon name="checkCircle" />
+              What you do well
+            </h3>
+            {takeaways.strengths.length === 0 ? (
+              <p className={styles.hint}>No strengths were recorded on this Attempt.</p>
+            ) : (
+              <ul className={styles.takeList}>
+                {takeaways.strengths.map((item) => (
+                  <li key={item.lead} className={styles.takeItem}>
+                    <b>{item.lead}</b> {item.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
-        <div className={styles.takeCol}>
-          <h3 className={`${styles.takeColHeading} ${styles.takeWarn}`}>
-            <Icon name="alert" />
-            {TAKEAWAYS.improvements.heading}
-          </h3>
-          <ul className={styles.takeList}>
-            {TAKEAWAYS.improvements.items.map((item) => (
-              <li key={item.lead} className={styles.takeItem}>
-                <b>{item.lead}</b> {item.text}
-              </li>
-            ))}
-          </ul>
+          <div className={styles.takeCol}>
+            <h3 className={`${styles.takeColHeading} ${styles.takeWarn}`}>
+              <Icon name="alert" />
+              What to improve
+            </h3>
+            {takeaways.improvements.length === 0 ? (
+              <p className={styles.hint}>No improvements were recorded on this Attempt.</p>
+            ) : (
+              <ul className={styles.takeList}>
+                {takeaways.improvements.map((item) => (
+                  <li key={item.lead} className={styles.takeItem}>
+                    <b>{item.lead}</b> {item.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

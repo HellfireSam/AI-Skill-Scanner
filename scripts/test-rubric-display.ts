@@ -17,11 +17,15 @@ import {
   SCORING_TYPES,
   fieldScoringRule,
   normaliseFieldTarget,
-  normaliseSourceRef,
-  relatedCourses,
-  sourceRefText,
 } from "../src/lib/rubric-display";
-import { AUTHORED_FIELD_BEHAVIOURS } from "../src/lib/feedback-behaviour";
+import {
+  AUTHORED_FIELD_BEHAVIOURS,
+  CLASSIFICATION_TAXONOMY,
+  courseLibraryHref,
+  coursesForBehaviour,
+  relatedCourseNamesForBehaviour,
+  relatedCourseNamesForField,
+} from "../src/lib/classification-taxonomy";
 import { scoringRuleHint } from "../src/lib/scoring-rules";
 import { peerTrackFor } from "../src/lib/peer-comparison";
 import { RubricFieldEditor } from "../src/components/config/RubricFieldEditor";
@@ -122,9 +126,9 @@ const promptFieldHtml = renderedHtml(
   }),
 );
 assert(
-  !promptFieldHtml.includes('aria-label="Rubric field behaviour"') &&
-    !promptFieldHtml.includes("Default (use the field mapping)"),
-  "a prompt-dimension field shows no Behaviour control",
+  promptFieldHtml.includes('aria-label="Rubric field behaviour"') &&
+    promptFieldHtml.includes("Default (use the field mapping)"),
+  "a Prompting field shows the Behaviour control like a Deliverable field (#390)",
 );
 // Every rule's one-line meaning is shown at once (#222), so an author can compare
 // Yes / No, Full at target and Zero at target without changing the selection.
@@ -176,8 +180,8 @@ const rubricSectionText = renderedText(
   createElement(RubricSection, {
     type: "conversation",
     fields: [
-      { label: "Facts found", description: "Count facts.", kind: "count_at_least", target: 3, weight: 1, dimension: "output", sourceRef: "" },
-      { label: "Legacy defects", description: "Count defects.", kind: "count_at_most", target: 0, weight: 1, dimension: "output", sourceRef: "" },
+      { label: "Facts found", description: "Count facts.", kind: "count_at_least", target: 3, weight: 1 , dimension: "output" },
+      { label: "Legacy defects", description: "Count defects.", kind: "count_at_most", target: 0, weight: 1 , dimension: "output" },
     ],
     updateField: () => undefined,
     removeField: () => undefined,
@@ -209,94 +213,6 @@ assert(
 );
 
 // ---------------------------------------------------------------------------
-console.log("4D source references at every group boundary");
-equal(sourceRefText("4d-indicators@2025#1"), "Anthropic's 4D Framework · Description #1", "indicator 1 is Description");
-equal(sourceRefText("4d-indicators@2025#8"), "Anthropic's 4D Framework · Description #8", "indicator 8 is the last Description");
-equal(sourceRefText("4d-indicators@2025#9"), "Anthropic's 4D Framework · Delegation #9", "indicator 9 is the first Delegation");
-equal(sourceRefText("4d-indicators@2025#15"), "Anthropic's 4D Framework · Delegation #15", "indicator 15 is the last Delegation");
-equal(sourceRefText("4d-indicators@2025#16"), "Anthropic's 4D Framework · Discernment #16", "indicator 16 is the first Discernment");
-equal(sourceRefText("4d-indicators@2025#20"), "Anthropic's 4D Framework · Discernment #20", "indicator 20 is the last Discernment");
-equal(sourceRefText("4d-indicators@2025#21"), "Anthropic's 4D Framework · Diligence #21", "indicator 21 is the first Diligence");
-equal(sourceRefText("4d-indicators@2025#24"), "Anthropic's 4D Framework · Diligence #24", "indicator 24 is the last Diligence");
-
-console.log("named source references and combinations");
-equal(sourceRefText("case-specific"), "This case's brief", "case-specific reads This case's brief");
-equal(sourceRefText("self-designed"), "Self-designed", "self-designed reads Self-designed");
-equal(
-  sourceRefText("self-designed+4d-indicators@2025#9"),
-  "Self-designed + Anthropic's 4D Framework · Delegation #9",
-  "a self-designed + 4D reference joins with +",
-);
-equal(
-  sourceRefText("case-specific+4d-indicators@2025#11"),
-  "This case's brief + Anthropic's 4D Framework · Delegation #11",
-  "a case-specific + 4D reference joins with +",
-);
-equal(
-  sourceRefText("4d-indicators@2025#13,#17"),
-  "Anthropic's 4D Framework · Delegation #13 + Anthropic's 4D Framework · Discernment #17",
-  "several cited indicators map individually and join with +",
-);
-equal(
-  sourceRefText("`4d-indicators@2025#23`"),
-  "Anthropic's 4D Framework · Diligence #23",
-  "a backtick-wrapped reference reads in words",
-);
-equal(sourceRefText(""), "", "a blank reference stays blank");
-equal(sourceRefText(null), "", "an absent reference stays blank");
-
-console.log("plain-word storage is the current form (#166)");
-equal(
-  sourceRefText("Anthropic's 4D Framework · Delegation #9"),
-  "Anthropic's 4D Framework · Delegation #9",
-  "a stored plain-word reference reads as itself",
-);
-equal(sourceRefText("This case's brief"), "This case's brief", "a stored case-brief reference reads as itself");
-equal(sourceRefText("Self-designed"), "Self-designed", "a stored self-designed reference reads as itself");
-equal(
-  sourceRefText("Self-designed + Anthropic's 4D Framework · Delegation #13"),
-  "Self-designed + Anthropic's 4D Framework · Delegation #13",
-  "a stored joined combination reads as itself",
-);
-equal(
-  sourceRefText("Anthropic's 4D Framework · Discernment #16 + Anthropic's 4D Framework · Diligence #23"),
-  "Anthropic's 4D Framework · Discernment #16 + Anthropic's 4D Framework · Diligence #23",
-  "a stored multi-indicator combination reads as itself",
-);
-equal(
-  sourceRefText("anthropic's 4d framework · delegation #13"),
-  "Anthropic's 4D Framework · Delegation #13",
-  "the stored wording is read canonically",
-);
-
-console.log("migrating a legacy value into the stored plain-word form (#166)");
-equal(
-  normaliseSourceRef("self-designed+4d-indicators@2025#13"),
-  "Self-designed + Anthropic's 4D Framework · Delegation #13",
-  "the stored form migrates a legacy combination to joined plain words",
-);
-equal(
-  normaliseSourceRef("`4d-indicators@2025#23`"),
-  "Anthropic's 4D Framework · Diligence #23",
-  "the stored form migrates a backticked legacy reference",
-);
-equal(
-  normaliseSourceRef("Anthropic's 4D Framework · Delegation #9"),
-  "Anthropic's 4D Framework · Delegation #9",
-  "the stored form leaves an already-plain reference unchanged",
-);
-equal(normaliseSourceRef(""), null, "a blank reference stores as null");
-equal(normaliseSourceRef(null), null, "an absent reference stores as null");
-
-console.log("unknown references fall back to raw text");
-equal(sourceRefText("4d-indicators@2025#99"), "4d-indicators@2025#99", "an out-of-range indicator stays raw");
-equal(sourceRefText("legacy-catalogue#2"), "legacy-catalogue#2", "an unrecognised reference stays raw");
-equal(
-  sourceRefText("case-specific+legacy-catalogue#2"),
-  "This case's brief + legacy-catalogue#2",
-  "an unknown half of a combination stays raw while the known half reads in words",
-);
-
 // ---------------------------------------------------------------------------
 console.log("The report's scoring-rule words (#180)");
 equal(fieldScoringRule("boolean", 1), "Yes / No", "a Yes/No field reads without a target");
@@ -305,44 +221,59 @@ equal(fieldScoringRule("count_at_most", 0), "Count at most · target 0", "Count 
 equal(fieldScoringRule("count_at_least", 1), "Full at target · target 1", "a one-item target reads in words");
 
 // ---------------------------------------------------------------------------
-console.log("The Related course placeholder mapping (#180)");
-equal(relatedCourses(null), [], "an absent source reference maps to no course");
-equal(relatedCourses(""), [], "a blank source reference maps to no course");
+console.log("The Related course line derives from the Behaviour mapping (#387/#388)");
+equal(relatedCourseNamesForBehaviour(null), [], "Unclassified maps to no course");
+equal(relatedCourseNamesForBehaviour(""), [], "a blank behaviour maps to no course");
 equal(
-  relatedCourses("Anthropic's 4D Framework · Delegation #9"),
-  ["AI Fluency: Framework and foundations · Delegation"],
-  "a 4D reference maps to its competency's foundation course",
+  relatedCourseNamesForField({ key: "del_required_facts", behaviour: "Evidence discipline" }),
+  ["Grounding AI Output in Source Material", "Prompting for Evidence: Figures, Quotes and Citations"],
+  "an authored Behaviour maps to its mapped Course Library entries",
 );
 equal(
-  relatedCourses("This case's brief"),
-  ["Working from the case brief"],
-  "the case-brief reference maps to its own placeholder course",
+  relatedCourseNamesForField({ key: "unknown_key", behaviour: null }),
+  [],
+  "an unknown key with no Behaviour fails safe to Unclassified",
 );
 equal(
-  relatedCourses("Self-designed"),
-  ["Designing your own prompting approach"],
-  "the self-designed reference maps to its own placeholder course",
+  relatedCourseNamesForField({ key: "conv_prompt_clarity" }),
+  ["Prompting Foundations: Role, Task and Context", "Structuring AI Output: Formats and Sections"],
+  "a default field key maps through the canonical field-key inventory",
 );
 equal(
-  relatedCourses("This case's brief + Anthropic's 4D Framework · Discernment #16"),
-  ["Working from the case brief", "AI Fluency: Framework and foundations · Discernment"],
-  "a joined reference maps each part in order",
+  relatedCourseNamesForField({ key: "conv_prompt_clarity", behaviour: "Unclassified" }),
+  [],
+  "the explicit Unclassified tag suppresses the key mapping",
+);
+assert(
+  relatedCourseNamesForField({ key: "conv_prompt_clarity", behaviour: "Not a real behaviour" }).length === 0,
+  "an unknown behaviour fails safe to Unclassified rather than guessing",
+);
+// The mapping is data: remapping a behaviour or adding one needs no logic change.
+const remappedTaxonomy = {
+  ...CLASSIFICATION_TAXONOMY,
+  behaviourCourseSlugs: {
+    ...CLASSIFICATION_TAXONOMY.behaviourCourseSlugs,
+    "Handling ambiguity": ["token-efficiency"],
+    "New behaviour": ["defining-your-audience"],
+  },
+  feedbackBehaviours: [...CLASSIFICATION_TAXONOMY.feedbackBehaviours, "New behaviour"],
+};
+equal(
+  relatedCourseNamesForBehaviour("Handling ambiguity", remappedTaxonomy),
+  ["Token Efficiency: Doing More with Fewer Tokens"],
+  "a remapped behaviour reads the data, not a hard-coded list",
 );
 equal(
-  relatedCourses("Anthropic's 4D Framework · Discernment #19 + Anthropic's 4D Framework · Discernment #20"),
-  ["AI Fluency: Framework and foundations · Discernment"],
-  "two indicators in one competency share one course line rather than repeating it",
+  relatedCourseNamesForBehaviour("New behaviour", remappedTaxonomy),
+  ["Defining Your Audience in AI Prompts"],
+  "a new behaviour added as data resolves its courses without code changes",
 );
 equal(
-  relatedCourses("legacy-catalogue#2"),
-  ["Prompting practice"],
-  "an unmappable reference falls back to the one generic placeholder, never a raw tag",
+  coursesForBehaviour("Token efficiency").map((entry) => entry.slug),
+  ["token-efficiency"],
+  "Token efficiency maps to its single approved course",
 );
-equal(
-  relatedCourses("This case's brief + legacy-catalogue#2"),
-  ["Working from the case brief"],
-  "a known half of a joined reference keeps its course and the unknown half adds no invented one",
-);
+equal(courseLibraryHref("token-efficiency"), "/employee/course-library#token-efficiency", "course links target the library row anchor");
 
 // ---------------------------------------------------------------------------
 console.log("The report's breakdown titles");
@@ -392,8 +323,8 @@ function breakdown(
   options: {
     peerTrack?: ReturnType<typeof peerTrackFor>;
     dimensionScore?: number | null;
-    fieldAids?: Record<string, { peerTrack: ReturnType<typeof peerTrackFor>; sourceRef: string | null }>;
-    fieldSourceRefs?: Record<string, string>;
+    fieldAids?: Record<string, { peerTrack: ReturnType<typeof peerTrackFor>; relatedCourses: readonly string[] }>;
+    relatedCourses?: Record<string, readonly string[]>;
     variant?: ReportFieldBreakdownVariant;
   } = {},
 ) {
@@ -407,9 +338,9 @@ function breakdown(
     fieldAids:
       options.fieldAids ??
       Object.fromEntries(
-        Object.entries(options.fieldSourceRefs ?? {}).map(([key, sourceRef]) => [
+        Object.entries(options.relatedCourses ?? {}).map(([key, courses]) => [
           key,
-          { peerTrack: null, sourceRef },
+          { peerTrack: null, relatedCourses: courses },
         ]),
       ),
     variant: options.variant ?? "report",
@@ -430,12 +361,16 @@ for (const removed of ["Full marks", "Partial", "Missed", "Not elicited", "Not s
 
 console.log("A stored historical field shows only the content it stored (#180)");
 const historical = fieldResult();
-const historicalHtml = renderedHtml(breakdown([historical], { fieldSourceRefs: { [historical.key]: "This case's brief" } }));
-const historicalText = renderedText(breakdown([historical], { fieldSourceRefs: { [historical.key]: "This case's brief" } }));
+const historicalHtml = renderedHtml(
+  breakdown([historical], { relatedCourses: { [historical.key]: ["Grounding AI Output in Source Material"] } }),
+);
+const historicalText = renderedText(
+  breakdown([historical], { relatedCourses: { [historical.key]: ["Grounding AI Output in Source Material"] } }),
+);
 assert(historicalText.includes("Instructions given to the assessor"), "the stored field description opens the nested disclosure");
 assert(historicalText.includes("Count each material risk the brief names."), "the stored description renders as markdown text");
 assert(historicalText.includes("Two risks were counted: R-1 and R-2."), "the stored flat evidence is shown");
-assert(historicalText.includes("Related course: Working from the case brief (coming soon)"), "the placeholder course maps from the stored source reference");
+assert(historicalText.includes("Related course: Grounding AI Output in Source Material"), "the Related course line maps from the Behaviour classification");
 assert(!historicalText.includes("Scoring Criteria"), "no criteria heading is invented for a historical field");
 assert(!historicalText.includes("Prompting tips:"), "no tip is invented for a historical field");
 assert(!historicalText.includes("No action needed"), "no full-marks line is invented for a historical field");
@@ -446,7 +381,7 @@ assert(
 const historicalWithPeers = renderedText(
   breakdown([historical], {
     fieldAids: {
-      [historical.key]: { peerTrack: peerTrackFor(66.7, { average: 61, count: 24 }), sourceRef: "This case's brief" },
+      [historical.key]: { peerTrack: peerTrackFor(66.7, { average: 61, count: 24 }), relatedCourses: [] },
     },
   }),
 );
@@ -474,7 +409,7 @@ const live = fieldResult({
   tip: "Name the third material risk as well.",
 });
 const liveText = renderedText(
-  breakdown([live], { fieldSourceRefs: { [live.key]: "This case's brief" } }),
+  breakdown([live], { relatedCourses: { [live.key]: ["Grounding AI Output in Source Material"] } }),
 );
 const instructionsAt = liveText.indexOf("Instructions given to the assessor");
 const criteriaAt = liveText.indexOf("Scoring Criteria");
@@ -563,11 +498,15 @@ assert(comparisonText.includes("Peer average 61%"), "the dashed marker is labell
 assert(comparisonText.includes("You 66.7%"), "the track prints the viewed score");
 assert(comparisonText.includes("+5.7 points above peer average"), "the signed delta line renders");
 
-const thinTrack = requiredTrack(peerTrackFor(28.6, { average: 52.4, count: 2 }));
+const thinTrack = requiredTrack(peerTrackFor(28.6, { average: null, count: 0 }));
 const thinText = renderedText(createElement(PeerComparisonTrack, { label: "Peer comparison", view: thinTrack }));
-assert(thinText.includes("Not enough peer attempts yet"), "a thin sample prints the explicit below-threshold state");
-assert(thinText.includes("2 peer attempts"), "the thin sample still prints its count");
-assert(!thinText.includes("Peer average"), "a thin sample never prints an average");
+assert(thinText.includes("No peer attempts yet"), "no peers prints the explicit no-peers state (#392)");
+assert(thinText.includes("0 peer attempts"), "the empty sample still prints its count");
+assert(!thinText.includes("Peer average"), "no peers never prints an average");
+const onePeerTrack = requiredTrack(peerTrackFor(28.6, { average: 52.4, count: 1 }));
+const onePeerText = renderedText(createElement(PeerComparisonTrack, { label: "Peer comparison", view: onePeerTrack }));
+assert(onePeerText.includes("Peer average 52.4%"), "one peer Attempt prints the peer average marker (#392)");
+assert(onePeerText.includes("-23.8 points below peer average"), "one peer Attempt prints the signed delta (#392)");
 
 const overallText = renderedText(
   createElement(PeerComparisonTrack, { label: "Overall peer comparison", view: comparisonTrack, variant: "overall" }),
@@ -579,7 +518,7 @@ const sectionText = renderedText(
   breakdown([historical], {
     peerTrack: comparisonTrack,
     dimensionScore: 31.3,
-    fieldAids: { [historical.key]: { peerTrack: comparisonTrack, sourceRef: "This case's brief" } },
+    fieldAids: { [historical.key]: { peerTrack: comparisonTrack, relatedCourses: [] } },
   }),
 );
 assert(sectionText.includes("Breakdown of Deliverable score"), "the breakdown uses the approved title");
@@ -739,7 +678,7 @@ const replayText = renderedText(
   breakdown([replayLive, replayFixed], {
     variant: "replay",
     peerTrack: comparisonTrack,
-    fieldAids: { [replayLive.key]: { peerTrack: comparisonTrack, sourceRef: "This case's brief" } },
+    fieldAids: { [replayLive.key]: { peerTrack: comparisonTrack, relatedCourses: [] } },
   }),
 );
 const replayInstructionsAt = replayText.indexOf("Instructions given to the assessor");

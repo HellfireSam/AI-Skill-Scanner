@@ -30,7 +30,7 @@
 
 /* ------------------------------------------------------------------ hero */
 
-/* The shared EmployeeTopbar is the 52px chrome above this hero; it is fixed
+/* The shared admin header is the chrome above this hero; it is fixed
    and never scaled. The hero sizes its own content (title, identity, meta,
    context) and the fit loop shrinks the report below it. */
 .dashHero {

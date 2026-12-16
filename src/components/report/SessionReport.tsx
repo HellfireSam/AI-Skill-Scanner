@@ -42,6 +42,7 @@ import { ChatMarkdown } from "@/components/examinee/ChatMarkdown";
 import type { SessionReport as SessionReportModel } from "@/lib/engine/session-report";
 import type { PeerComparison, PeerTrackView } from "@/lib/peer-comparison";
 import { peerTrackFor } from "@/lib/peer-comparison";
+import { relatedCourseNamesForBehaviour, type FeedbackBehaviour } from "@/lib/classification-taxonomy";
 import type {
   ConversationTurnEvidence,
   RecordedGuardrailVerdict,
@@ -544,7 +545,7 @@ function reportPeerTracks(result: EvaluationResult, peers: PeerComparison | null
   for (const field of [...result.fieldResults, ...result.promptFieldResults]) {
     fieldAids[field.key] = {
       peerTrack: peerTrackFor(field.score, peers?.fields[field.key]),
-      sourceRef: null,
+      relatedCourses: [],
     };
   }
   return {
@@ -633,7 +634,7 @@ export function SessionReport({
   assetUrls = {},
   turnEventSeqs,
   peerComparison = null,
-  fieldSourceRefs = {},
+  fieldBehaviours = {},
 }: {
   report: SessionReportModel;
   /** App-signed short-lived download URL per Artifact id, minted by the Session report read model. */
@@ -652,21 +653,25 @@ export function SessionReport({
    */
   peerComparison?: PeerComparison | null;
   /**
-   * Each stored Rubric Field's plain-word source reference from the pinned
-   * configuration, keyed by field key. It only feeds the Related course
-   * placeholder (#180); a field outside the pinned instrument is simply omitted.
+   * Each stored Rubric Field's resolved Behaviour classification from the pinned
+   * configuration, keyed by field key. It only feeds the Related course line
+   * (#387/#388); a field outside the pinned instrument is simply omitted.
    */
-  fieldSourceRefs?: Record<string, string | null | undefined>;
+  fieldBehaviours?: Record<string, FeedbackBehaviour | null | undefined>;
 }) {
   const conversation = report.questionType === "conversation";
   const result = report.result;
   const derived = result ? reportPeerTracks(result, peerComparison) : null;
   const peerTracks = derived?.peers ?? null;
-  // The read model supplies each stored field's pinned source reference separately,
-  // so a historical Attempt maps its Related course line from its own instrument.
+  // The read model supplies each stored field's pinned Behaviour classification
+  // separately, so a historical Attempt maps its Related course line from its
+  // own instrument.
   const fieldAids: Record<string, ReportFieldAids> = {};
   for (const [key, aids] of Object.entries(derived?.fieldAids ?? {})) {
-    fieldAids[key] = { ...aids, sourceRef: fieldSourceRefs[key] ?? null };
+    fieldAids[key] = {
+      ...aids,
+      relatedCourses: relatedCourseNamesForBehaviour(fieldBehaviours[key]),
+    };
   }
   const sections: ReportSectionDefinition[] = [];
 

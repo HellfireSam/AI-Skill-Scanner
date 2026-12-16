@@ -23,6 +23,7 @@ import {
   validateAssessmentWeights,
 } from "./assessment-rules";
 import { stableStringify } from "./canonical";
+import { isAssessmentType, type AssessmentType } from "./classification-taxonomy";
 import {
   MAX_ASSESSMENT_TIME_LIMIT_SECONDS,
   MIN_ASSESSMENT_TIME_LIMIT_SECONDS,
@@ -81,6 +82,8 @@ export function assessmentTimeLimitError(minutes: string): string | null {
 export interface AssessmentDraft {
   name: string;
   description: string;
+  /** The required Assessment type from the Learning categories (#393). */
+  type: AssessmentType;
   weights: DimensionWeights;
   attemptPolicy: AttemptPolicy;
   /** The required time limit in whole minutes (5–180); default 30. */
@@ -88,7 +91,7 @@ export interface AssessmentDraft {
   /** The optional display-only due date (`YYYY-MM-DD`, empty when unset). */
   dueDate: string;
   questionIds: number[];
-  functionIds: number[];
+  /** The explicit named Examinee audience; no Function membership is stored (#393). */
   examineeIds: number[];
 }
 
@@ -97,12 +100,12 @@ export function assessmentDraftFromRecord(assessment: AssessmentRecord): Assessm
   return {
     name: assessment.name,
     description: assessment.description,
+    type: assessment.type,
     weights: { ...assessment.weights },
     attemptPolicy: { ...assessment.attemptPolicy },
     timeLimitMinutes: assessmentTimeLimitMinutesFromSeconds(assessment.timeLimitSeconds),
     dueDate: assessment.dueDate ?? "",
     questionIds: assessment.questions.map((question) => question.questionId),
-    functionIds: [...assessment.functionIds],
     examineeIds: [...assessment.examineeIds],
   };
 }
@@ -119,12 +122,12 @@ export function assessmentDraftSignature(draft: AssessmentDraft): string {
 export interface AssessmentDraftPatch {
   name: string;
   description: string;
+  type: AssessmentType;
   weights: DimensionWeights;
   attemptPolicy: AttemptPolicy;
   timeLimitSeconds: number;
   dueDate: string | null;
   questionIds: number[];
-  functionIds: number[];
   examineeIds: number[];
 }
 
@@ -146,12 +149,12 @@ export function assessmentDraftSavePayload(draft: AssessmentDraft): AssessmentDr
     payload: {
       name: draft.name,
       description: draft.description,
+      type: draft.type,
       weights: draft.weights,
       attemptPolicy: draft.attemptPolicy,
       timeLimitSeconds: assessmentTimeLimitSeconds(draft.timeLimitMinutes),
       dueDate: dueDate.value,
       questionIds: draft.questionIds,
-      functionIds: draft.functionIds,
       examineeIds: draft.examineeIds,
     },
   };
@@ -199,18 +202,17 @@ export interface AssessmentDraftEmployeeOption {
   functionId: number;
 }
 
-/** The resolved delivery-list length for the current draft. */
+/**
+ * The delivered audience length for the current draft: the explicit named
+ * Examinees (#393). Function/Department bulk selection is only an editor
+ * convenience that adds explicit ids; no Function membership is stored or counted.
+ */
 export function assessmentDraftExamineeCount(
-  draft: Pick<AssessmentDraft, "functionIds" | "examineeIds">,
+  draft: Pick<AssessmentDraft, "examineeIds">,
   employeeOptions: readonly AssessmentDraftEmployeeOption[],
 ): number {
-  const included = new Set<number>(draft.examineeIds);
-  for (const functionId of draft.functionIds) {
-    for (const employee of employeeOptions) if (employee.functionId === functionId) included.add(employee.id);
-  }
-  // A named Examinee can be counted twice only if the directory changed; the Set
-  // makes the number the resolved delivery list length.
-  return included.size;
+  const directory = new Set(employeeOptions.map((employee) => employee.id));
+  return new Set(draft.examineeIds.filter((id) => directory.has(id))).size;
 }
 
 // ---------------------------------------------------------------------------
@@ -292,6 +294,12 @@ export function parseDraftUpdate(body: Record<string, unknown>): AssessmentDraft
     if (typeof body.description !== "string") return { error: "The description must be text." };
     update.description = body.description;
   }
+  if (body.type !== undefined) {
+    if (!isAssessmentType(body.type)) {
+      return { error: "The Assessment type must be one of the Learning categories." };
+    }
+    update.type = body.type;
+  }
   if (body.weights !== undefined) {
     if (!isRecord(body.weights)) return { error: "The scoring weights are malformed." };
     update.weights = body.weights as Partial<DimensionWeights>;
@@ -315,10 +323,6 @@ export function parseDraftUpdate(body: Record<string, unknown>): AssessmentDraft
   if (body.questionIds !== undefined) {
     if (!isIdArray(body.questionIds)) return { error: "The Question list is malformed." };
     update.questionIds = body.questionIds;
-  }
-  if (body.functionIds !== undefined) {
-    if (!isIdArray(body.functionIds)) return { error: "The Function list is malformed." };
-    update.functionIds = body.functionIds;
   }
   if (body.examineeIds !== undefined) {
     if (!isIdArray(body.examineeIds)) return { error: "The Examinee list is malformed." };

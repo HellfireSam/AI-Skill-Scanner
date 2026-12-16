@@ -79,7 +79,7 @@ function row(overrides: Partial<EmployeeAssessmentRow> = {}): EmployeeAssessment
     timeLimitSeconds: 1800,
     attemptPolicy: { maxAttempts: 2, unlimitedAttempts: false, attemptAggregation: "highest" },
     weights: { output: 45, prompt: 45, token_efficiency: 10 },
-    functionNames: ["Business"],
+    type: "Foundational AI Skills",
     state: "not_started",
     questionsTotal: 2,
     questionsDone: 0,

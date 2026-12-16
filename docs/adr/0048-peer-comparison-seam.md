@@ -1,6 +1,6 @@
 # ADR-0048: Peer comparison data source, scope and presentation
 
-**Status:** accepted (8 December 2026; tickets #179, #180). Adds one Organization- and Question-scoped read model and one pure presentation formatter consumed by the Session report. It changes no stored score, no aggregate table and no other surface's data.
+**Status:** accepted (8 December 2026; tickets #179, #180). Adds one Organization- and Question-scoped read model and one pure presentation formatter consumed by the Session report. It changes no stored score, no aggregate table and no other surface's data. Amended by [ADR-0069](0069-peer-comparison-and-assessment-type-named-audience.md): one peer Attempt now shows the average and percentile.
 
 ## Context
 

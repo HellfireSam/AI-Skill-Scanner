@@ -1,7 +1,7 @@
 /* ==========================================================================
    Employee Assessments list — ticket #342 / T-20261214-006 (newest design).
 
-   A faithful port of the proposal's own sizes at 1440: the shared 52px employee
+   A faithful port of the proposal's own sizes at 1440: the shared admin
    header, the white hero over the issuer-supplied faceted art, the three tabs,
    and the flat table (variant A, recommended). No scaling transforms and no
    up/down scaling of recurring components. Only canonical tokens from
@@ -136,6 +136,8 @@
   color: var(--ink);
 }
 
+/* One active-state convention (#398): top navigation uses the orange underline,
+   in-page tabs use the admin's black underline — including these Assessments tabs. */
 .tab[aria-selected="true"]::after {
   content: "";
   position: absolute;
@@ -143,7 +145,7 @@
   right: 0;
   bottom: -1px;
   height: 2px;
-  background: var(--orange);
+  background: var(--ink);
 }
 
 .tab:focus-visible {

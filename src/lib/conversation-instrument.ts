@@ -24,7 +24,6 @@ import {
   type ConversationRubricCatalogue,
   type ConversationRubricCatalogueField,
 } from "./developer-material";
-import { fourDCompetencyOf } from "./rubric-library";
 import { validateWeights } from "./scoring";
 import { DEFAULT_WEIGHTS, type DimensionWeights, type RubricField } from "./types";
 
@@ -75,7 +74,8 @@ export function conversationInstrumentFromCatalogue(
       target: field.target,
       weight: field.weight,
       dimension: field.dimension,
-      sourceRef: field.sourceRef ?? null,
+      ...(field.guidance ? { guidance: field.guidance } : {}),
+      ...(field.behaviour ? { behaviour: field.behaviour } : {}),
       sortOrder: index,
     })),
   };
@@ -83,7 +83,7 @@ export function conversationInstrumentFromCatalogue(
 
 /**
  * The constant developer catalogue for a seeded Conversation Question: the five
- * locked prompt rubrics plus whatever case-specific Deliverable rows the caller
+ * default prompt rubrics plus whatever case-specific Deliverable rows the caller
  * supplies. It never depends on the Question key.
  */
 export function conversationInstrumentDefaults(): ConversationInstrumentDefaults {
@@ -102,20 +102,4 @@ export function conversationInstrumentCatalogue(): ConversationInstrumentCatalog
     instrumentVersion: catalogue.instrumentVersion,
     fields: [...catalogue.fields].sort((a, b) => a.sortOrder - b.sortOrder),
   };
-}
-
-/**
- * The Scoring tab's one global library (#188): the fields adapted from Anthropic's
- * 4D AI Fluency Framework behavioural indicators for this platform.
- *
- * It is deliberately not the whole catalogue: the case-specific Deliverable fields
- * ("This case's brief") and a fixed rubric such as `conv_output_validation`
- * stay out, so the library offers framework-derived process fields only, in the
- * same list for every Question Type. The field shape and plain-word provenance
- * travel with the copy unchanged.
- */
-export function fourDLibraryFields(): ConversationRubricCatalogueField[] {
-  return conversationInstrumentCatalogue().fields.filter(
-    (field) => field.dimension === "prompt" && fourDCompetencyOf(field.sourceRef ?? "") !== null,
-  );
 }

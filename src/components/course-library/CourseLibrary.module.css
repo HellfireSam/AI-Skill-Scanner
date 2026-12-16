@@ -5,7 +5,7 @@
 
    A 1:1 port of variant A (grouped-by-category table) from the approved
    proposal `docs/review/tickets/T-20261214-008/proposal/employee-course-library.html`
-   at its base sizes. The shared EmployeeTopbar supplies the 52px white nav;
+   at its base sizes. The shared admin header supplies the white nav;
    this module owns only the hero band, the "All courses" head, the grouped
    table and the empty guard. Shared tokens (--ink, --line, --orange, --sans,
    --serif, …) come from `src/app/styles/tokens.css`; this module never edits

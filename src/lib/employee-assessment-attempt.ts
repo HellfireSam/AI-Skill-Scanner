@@ -36,6 +36,7 @@ import { checkReadiness } from "./readiness";
 import { getLatestValidation, getQuestionByKey } from "./repository";
 import {
   ATTEMPT_AGGREGATION_LABELS,
+  type AllowCopySettings,
   type AssessmentAttemptEntry,
   type AssessmentAttemptState,
   type AssessmentDueDateStatus,
@@ -212,6 +213,8 @@ export interface AttemptQuestionView {
   /** The Session's remaining Attempt seconds at start (or the current remaining). */
   timeLimitSeconds: number;
   options: { id: number; label: string; text: string }[];
+  /** The Question's Allow copying settings (#389). */
+  allowCopy: AllowCopySettings;
 }
 
 /** The delivered take route's resolved view. */
@@ -477,6 +480,7 @@ export async function buildEmployeeAttemptTakeView(args: {
         type: question.type,
         statement: question.statement,
         desiredAnswer: question.desiredAnswer,
+        allowCopy: question.allowCopy,
         timeLimitSeconds: state.remainingSeconds,
         options: question.options.map((option) => ({
           id: option.id,
@@ -609,6 +613,7 @@ export async function buildEmployeeAttemptTakeView(args: {
       type: question.type,
       statement: question.statement,
       desiredAnswer: question.desiredAnswer,
+      allowCopy: question.allowCopy,
       timeLimitSeconds,
       options: question.options.map((option) => ({
         id: option.id,

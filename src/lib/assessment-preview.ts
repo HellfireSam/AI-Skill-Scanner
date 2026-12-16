@@ -64,13 +64,13 @@ export function draftPreviewSnapshot(assessment: AssessmentRecord): AssessmentVe
   return {
     name: assessment.name,
     description: assessment.description,
+    type: assessment.type,
     weights: hasWeighted ? assessment.weights : null,
     attemptPolicy: assessment.attemptPolicy,
     timeLimitSeconds: assessment.timeLimitSeconds,
     dueDate: assessment.dueDate,
     resultRule: ASSESSMENT_RESULT_RULE,
     questions: assessment.questions,
-    functions: [],
     examinees: [],
     publishedAt: assessment.updatedAt,
   };

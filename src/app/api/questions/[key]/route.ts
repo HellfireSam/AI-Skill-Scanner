@@ -11,7 +11,6 @@ import {
 } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
 import { requireAdmin } from "@/lib/auth/session";
-import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 import { ProviderCatalogError } from "@/lib/provider/catalog";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +18,6 @@ export const dynamic = "force-dynamic";
 const logger = createLogger({ component: "web", route: "questions" });
 
 export async function PATCH(request: Request, context: { params: Promise<{ key: string }> }) {
-  if (!isOperatorConsoleEnabled()) return apiError("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   const organizationId = guarded.identity.organizationId;
@@ -61,7 +59,6 @@ export async function PATCH(request: Request, context: { params: Promise<{ key: 
 }
 
 export async function DELETE(request: Request, context: { params: Promise<{ key: string }> }) {
-  if (!isOperatorConsoleEnabled()) return apiError("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   const organizationId = guarded.identity.organizationId;

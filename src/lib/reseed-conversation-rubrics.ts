@@ -45,7 +45,6 @@ export function reseedDeliverableField(): RubricField {
     target: 1,
     weight: 1,
     dimension: "output",
-    sourceRef: "This case's brief",
     guidance: null,
     sortOrder: FIXED_CONVERSATION_KEYS.length,
   };

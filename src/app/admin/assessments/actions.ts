@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createAssessment } from "@/lib/assessment-repository";
+import { isAssessmentType, type AssessmentType } from "@/lib/classification-taxonomy";
 import { requireAdminIdentity } from "@/lib/auth/server";
 
 /**
@@ -20,6 +21,8 @@ export async function createAssessmentAction(formData: FormData): Promise<void> 
   const name = typeof rawName === "string" && rawName.trim() !== "" ? rawName.trim() : "Untitled assessment";
   const rawDescription = formData.get("description");
   const description = typeof rawDescription === "string" ? rawDescription : "";
+  const rawType = formData.get("type");
+  const type: AssessmentType | undefined = isAssessmentType(rawType) ? rawType : undefined;
   const rawTimeLimit = formData.get("timeLimitSeconds");
   const timeLimitSeconds =
     typeof rawTimeLimit === "string" && rawTimeLimit.trim() !== "" ? Number(rawTimeLimit) : undefined;
@@ -28,6 +31,7 @@ export async function createAssessmentAction(formData: FormData): Promise<void> 
   const assessment = await createAssessment(identity.organizationId, {
     name,
     description,
+    ...(type !== undefined ? { type } : {}),
     ...(timeLimitSeconds !== undefined ? { timeLimitSeconds } : {}),
     ...(dueDate !== undefined ? { dueDate } : {}),
   });

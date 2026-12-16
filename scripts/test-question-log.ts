@@ -404,23 +404,28 @@ async function testPilotBank(organizationId: number): Promise<void> {
   console.log("Pilot bank (the default seed)");
   const pilotKeySet = new Set<string>(PILOT_SEED_QUESTION_KEYS);
   const all = await listQuestionSummaries(organizationId);
-  equal(all.length, PILOT_SEED_QUESTION_KEYS.length, "the unfiltered list returns exactly the three pilot Questions");
+  equal(all.length, PILOT_SEED_QUESTION_KEYS.length, "the unfiltered list returns exactly the four pilot Questions");
   assert(
     all.every((row) => pilotKeySet.has(row.key)),
     "no Question outside the pilot bank appears in the pilot Question Log",
   );
+  const pilotTypeCounts = { conversation: 2, open_ended: 1, multiple_choice: 1 } as const;
   for (const seed of seedQuestionsForProfile("pilot")) {
     const rows = await listQuestionSummaries(organizationId, {
       functionSlug: null,
       type: seed.type,
       keyword: "",
     });
-    equal(rows.length, 1, `the ${seed.type} Type facet returns the one pilot ${seed.type} Question`);
+    equal(
+      rows.length,
+      pilotTypeCounts[seed.type],
+      `the ${seed.type} Type facet returns its ${pilotTypeCounts[seed.type]} pilot Question(s)`,
+    );
   }
   equal(
     (await listQuestionSummaries(organizationId, { functionSlug: "business", type: null, keyword: "" })).length,
-    2,
-    "the Business Function facet returns its two pilot Questions",
+    3,
+    "the Business Function facet returns its three pilot Questions",
   );
   equal(
     (await listQuestionSummaries(organizationId, { functionSlug: "it", type: null, keyword: "" })).length,
@@ -462,13 +467,12 @@ async function testPilotBank(organizationId: number): Promise<void> {
     ).some((row) => row.key === "operations-fix-prioritisation-evidence"),
     "the title-named search still matches the Question key (recorded choice)",
   );
-  // #175 folded the demo Functions, so the pilot Open-Ended Question's demo
-  // Attempts now cover the whole Business pool: 20 IT Multiple Choice + 46
-  // Business Open-Ended + 5 Business Conversation = 71.
+  // Four pilot Questions (#396): 20 IT Multiple Choice + 41 Business Single
+  // prompt + 5 Business Conversation + 5 Meeting notes Conversation = 71.
   equal(
     all.reduce((sum, row) => sum + row.attempts, 0),
     71,
-    "the pilot per-Question attempt footnote sums to the 71 pilot demo Attempts (20 + 46 + 5)",
+    "the pilot per-Question attempt footnote sums to the 71 pilot demo Attempts (20 + 41 + 5 + 5)",
   );
 }
 

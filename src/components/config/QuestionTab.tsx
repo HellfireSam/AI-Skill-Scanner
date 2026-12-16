@@ -99,6 +99,29 @@ export function QuestionSection({ draft, section }: Props) {
               onChange={(event) => draft.updateDraft((current) => ({ ...current, desiredAnswer: event.target.value }))}
             />
           </div>
+          <div className="sm:col-span-2 space-y-2">
+            <h3 className="text-[13px] font-bold text-ink">{CONFIG_COPY.questionDesign.allowCopy.title}</h3>
+            <p className="hint">{CONFIG_COPY.questionDesign.allowCopy.subtitle}</p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {CONFIG_COPY.questionDesign.allowCopy.items.map((item) => (
+                <label key={item.key} className="flex items-start gap-2 border border-rule bg-panel px-2.5 py-2 text-[12px] text-graphite">
+                  <input
+                    type="checkbox"
+                    className="checkbox mt-[1px]"
+                    checked={draft.allowCopy[item.key]}
+                    onChange={(event) =>
+                      draft.updateDraft((current) => ({
+                        ...current,
+                        allowCopy: { ...current.allowCopy, [item.key]: event.target.checked },
+                      }))
+                    }
+                  />
+                  <span className="font-medium">{item.label}</span>
+                </label>
+              ))}
+            </div>
+            <p className="hint">{CONFIG_COPY.questionDesign.allowCopy.hint}</p>
+          </div>
         </div>
       </section>
 

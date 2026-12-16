@@ -14,6 +14,10 @@
  */
 
 import {
+  addMissingDefaultConversationRubrics,
+  fixedConversationFields,
+} from "./conversation-fixed-rubrics";
+import {
   conversationTemplateContract,
   conversationTemplateError,
   conversationTemplateVariables,
@@ -32,18 +36,22 @@ import {
   referencePromptFromConfiguration,
   taskRelevanceScopeError,
 } from "./question-config";
-import { normaliseFieldTarget, normaliseSourceRef } from "./rubric-display";
+import { normaliseFieldTarget } from "./rubric-display";
 import { DEFAULT_FIELD_KIND_BY_DIMENSION, defaultFieldTarget } from "./scoring-rules";
 import { resolveTokenGoals, tokenGoalViolationOf } from "./session-limits";
+import type { AuthoredFieldBehaviour } from "./classification-taxonomy";
 import {
   clampMaxAttempts,
+  DEFAULT_ALLOW_COPY,
   DEFAULT_ATTEMPT_POLICY,
   DEFAULT_CAPABILITIES,
+  resolveAllowCopy,
   DEFAULT_EGRESS_POLICY,
   DEFAULT_FILE_CREATION,
   DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_HARNESS_TEMPERATURE,
   normaliseCapabilities,
+  type AllowCopySettings,
   type AttemptAggregation,
   type DimensionWeights,
   type FileCreationPolicy,
@@ -57,6 +65,7 @@ import {
   type QuestionConfigurationDocument,
   type QuestionConfigurationSnapshot,
   type QuestionType,
+  type ReferenceTurnAttachment,
   type RubricField,
 } from "./types";
 
@@ -75,13 +84,6 @@ export interface EditableField {
   target: number;
   weight: number;
   dimension: FieldDimension;
-  /**
-   * The field's provenance in plain words (#166), e.g. "Anthropic's 4D Framework ·
-   * Delegation #9", "This case's brief" or "Self-designed"; blank when the
-   * author has none to record. It is display/legacy data now: the editor does not
-   * author it (#182).
-   */
-  sourceRef: string;
   /** Optional per-Question guidance the assessor receives with the field. */
   guidance?: string;
   /**
@@ -106,6 +108,8 @@ export interface EditableTurn {
   /** Client-only identity so a reordered row keeps its DOM node (T-20261214-001). */
   id: string;
   input: string;
+  /** Reference-only attachments replayed with this Turn (#391). */
+  attachments: ReferenceTurnAttachment[];
 }
 
 /** Every authored value the workbench and New question edit. */
@@ -141,6 +145,8 @@ export interface QuestionDraft {
   fields: EditableField[];
   options: EditableOption[];
   rationale: string;
+  /** The three per-Question Allow copying settings (#389). */
+  allowCopy: AllowCopySettings;
   referencePrompt: string;
   referenceTurns: EditableTurn[];
 }
@@ -165,6 +171,7 @@ export interface QuestionDraftQuestionSource {
   fields: RubricField[];
   options: McOption[];
   rationale?: string;
+  allowCopy?: AllowCopySettings;
   configuration: QuestionConfigurationDocument | null;
 }
 
@@ -180,7 +187,6 @@ export interface NewQuestionDraftDefaults {
     target: number;
     weight: number;
     dimension: FieldDimension;
-    sourceRef?: string;
     guidance?: string;
   }>;
 }
@@ -206,17 +212,7 @@ export function positiveWholeInput(value: string): number {
   return Math.max(1, Math.round(Number(value) || 1));
 }
 
-/**
- * The ordered Material Items as the save path sees them (#181).
- *
- * Download is always allowed and is no longer an authored channel, so the draft
- * normalises it on when a saved configuration is loaded: a Question that still
- * stores `downloadable: false` gains the channel back on its next save. A
- * historical Session's pinned snapshot keeps its stored value and enforcement.
- */
-function withAlwaysDownloadable(items: MaterialItem[]): MaterialItem[] {
-  return items.map((item) => ({ ...item, disclosure: { ...item.disclosure, downloadable: true } }));
-}
+
 
 /** The editable shape of stored Rubric Fields; a legacy tag reads as plain words. */
 export function editableFieldsFrom(fields: readonly RubricField[]): EditableField[] {
@@ -229,7 +225,6 @@ export function editableFieldsFrom(fields: readonly RubricField[]): EditableFiel
     target: field.target,
     weight: field.weight,
     dimension: field.dimension,
-    sourceRef: normaliseSourceRef(field.sourceRef) ?? "",
     guidance: field.guidance ?? "",
     behaviour: field.behaviour ?? "",
   }));
@@ -255,7 +250,6 @@ function editableOptionsFrom(
 function defaultPromptDraftFields(defaults: NewQuestionDraftDefaults): EditableField[] {
   return defaults.defaultPromptFields.map((field) => ({
     ...field,
-    sourceRef: field.sourceRef ?? "",
     guidance: field.guidance ?? "",
     clientId: field.key ?? nextClientId("field"),
   }));
@@ -280,7 +274,7 @@ export function questionDraftFromQuestion(
     statement: question.statement,
     desiredAnswer: question.desiredAnswer,
     nRuns: String(question.nRuns),
-    materialItems: withAlwaysDownloadable(configuration?.materials ?? question.materials),
+    materialItems: configuration?.materials ?? question.materials,
     materialAssets: question.materialAssets,
     materialAssetUrls: question.materialAssetUrls ?? {},
     capabilities: { ...normaliseCapabilities(question.capabilities) },
@@ -312,10 +306,12 @@ export function questionDraftFromQuestion(
     fields: editableFieldsFrom(question.fields),
     options: editableOptionsFrom(question.options),
     rationale: question.rationale ?? "",
+    allowCopy: resolveAllowCopy(question),
     referencePrompt: referencePromptFromConfiguration(configuration),
     referenceTurns: (configuration?.referenceConversation?.turns ?? []).map((turn) => ({
       id: nextReferenceTurnId(),
       input: turn.input,
+      attachments: turn.attachments ?? [],
     })),
   };
 }
@@ -359,6 +355,7 @@ export function questionDraftFromNewQuestion(defaults: NewQuestionDraftDefaults)
       isCorrect: index === 0,
     })),
     rationale: "",
+    allowCopy: { ...DEFAULT_ALLOW_COPY },
     referencePrompt: "",
     referenceTurns: [],
   };
@@ -405,7 +402,7 @@ export interface ImportedAgentConfiguration {
   testCases: { id: string; label: string; input: string; referenceAnswer: string; isLiveCase: boolean }[];
   /** The one Reference prompt the editor authors (T-20261214-001). */
   referencePrompt: string;
-  referenceTurns: { input: string }[];
+  referenceTurns: { input: string; attachments?: ReferenceTurnAttachment[] }[];
   /** Files in the deliverable capability (#324). */
   fileCreation: FileCreationPolicy;
 }
@@ -423,6 +420,8 @@ export interface ImportedConfigurationValues {
   options: EditableOption[];
   /** Multiple Choice Selection only: the optional examinee-facing rationale (#326). */
   rationale: string;
+  /** The imported Allow copying settings (#389); historical files default on. */
+  allowCopy: AllowCopySettings;
   /** Null for an answer-key (Multiple Choice) Question. */
   agent: ImportedAgentConfiguration | null;
 }
@@ -452,6 +451,7 @@ export function importedConfigurationValues(
     fields: editableFieldsFrom(shell.fields),
     options: editableOptionsFrom(shell.options),
     rationale: shell.rationale ?? "",
+    allowCopy: resolveAllowCopy(shell),
     agent:
       configuration === null
         ? null
@@ -478,6 +478,7 @@ export function importedConfigurationValues(
             referencePrompt: referencePromptFromConfiguration(configuration),
             referenceTurns: (configuration.referenceConversation?.turns ?? []).map((turn) => ({
               input: turn.input,
+              ...((turn.attachments?.length ?? 0) > 0 ? { attachments: turn.attachments } : {}),
             })),
             fileCreation: configuration.fileCreation ?? { ...DEFAULT_FILE_CREATION },
           },
@@ -520,6 +521,7 @@ export function applyImportedConfiguration(
       ? {}
       : { options: values.options }),
     ...(options.applyRationale === true ? { rationale: values.rationale } : {}),
+    allowCopy: { ...values.allowCopy },
   };
   if (values.agent === null) return next;
   return {
@@ -546,6 +548,7 @@ export function applyImportedConfiguration(
     referenceTurns: values.agent.referenceTurns.map((turn) => ({
       id: nextReferenceTurnId(),
       input: turn.input,
+      attachments: turn.attachments ?? [],
     })),
   };
 }
@@ -598,11 +601,44 @@ export function addEditableField(draft: QuestionDraft, dimension: FieldDimension
         target: defaultFieldTarget(DEFAULT_FIELD_KIND_BY_DIMENSION[dimension]),
         weight: 1,
         dimension,
-        sourceRef: "",
         guidance: "",
         behaviour: "",
       },
     ],
+  };
+}
+
+/**
+ * **Add default rubrics** (#390): adds only the default five Conversation
+ * Prompting rubrics that are missing, never overwriting an existing row (matched
+ * by its stable default key). No-op when all five are present.
+ */
+export function addDefaultConversationRubrics(draft: QuestionDraft): QuestionDraft {
+  if (draft.type !== "conversation") return draft;
+  const existingKeys = new Set(draft.fields.filter((field) => field.dimension === "prompt").map((field) => field.key));
+  if (fixedConversationFields().every((field) => existingKeys.has(field.key))) return draft;
+  const rebuilt = addMissingDefaultConversationRubrics(
+    draft.fields.map((field) => ({
+      ...field,
+      key: field.key ?? "",
+      behaviour: (field.behaviour ?? null) as AuthoredFieldBehaviour | null,
+    })),
+  );
+  // Keep client-only identities for the rows that already existed; new default
+  // rows get a fresh identity so the keyed reorder list never collides.
+  const existingByKey = new Map(
+    draft.fields
+      .filter((field): field is EditableField & { key: string } => typeof field.key === "string")
+      .map((field) => [field.key, field.clientId ?? field.key]),
+  );
+  return {
+    ...draft,
+    fields: rebuilt.map((field) => ({
+      ...field,
+      clientId: existingByKey.get(field.key) ?? nextClientId("field"),
+      guidance: field.guidance ?? "",
+      behaviour: field.behaviour ?? "",
+    })),
   };
 }
 
@@ -680,7 +716,38 @@ export function updateEditableTurn(
 export function addEditableTurn(draft: QuestionDraft): QuestionDraft {
   return {
     ...draft,
-    referenceTurns: [...draft.referenceTurns, { id: nextReferenceTurnId(), input: "" }],
+    referenceTurns: [...draft.referenceTurns, { id: nextReferenceTurnId(), input: "", attachments: [] }],
+  };
+}
+
+/** Add or remove one reference-only attachment on a Turn (#391). */
+export function addEditableTurnAttachment(
+  draft: QuestionDraft,
+  turnIndex: number,
+  attachment: ReferenceTurnAttachment,
+): QuestionDraft {
+  return {
+    ...draft,
+    referenceTurns: draft.referenceTurns.map((turn, index) =>
+      index === turnIndex && !turn.attachments.some((existing) => existing.id === attachment.id)
+        ? { ...turn, attachments: [...turn.attachments, attachment] }
+        : turn,
+    ),
+  };
+}
+
+export function removeEditableTurnAttachment(
+  draft: QuestionDraft,
+  turnIndex: number,
+  attachmentId: string,
+): QuestionDraft {
+  return {
+    ...draft,
+    referenceTurns: draft.referenceTurns.map((turn, index) =>
+      index === turnIndex
+        ? { ...turn, attachments: turn.attachments.filter((existing) => existing.id !== attachmentId) }
+        : turn,
+    ),
   };
 }
 
@@ -773,6 +840,7 @@ export function questionDraftSignature(draft: QuestionDraft): string {
     fields: draft.fields,
     options: draft.options,
     rationale: draft.rationale,
+    allowCopy: draft.allowCopy,
     referencePrompt: draft.referencePrompt,
     referenceTurns: draft.referenceTurns,
   });
@@ -816,9 +884,9 @@ function editableFieldCore(field: EditableField): Record<string, unknown> {
     target: normaliseFieldTarget(field.kind, Number(field.target) || 0),
     weight: Number(field.weight) || 1,
     dimension: field.dimension,
-    // The Behaviour tag is authored on Deliverable fields only; blank keeps the
+    // The Behaviour tag is authored on any Rubric Field (#390); blank keeps the
     // historical mapping fallback instead of storing a value.
-    ...(field.dimension === "output" && (field.behaviour ?? "").trim() !== ""
+    ...((field.behaviour ?? "").trim() !== ""
       ? { behaviour: (field.behaviour ?? "").trim() }
       : {}),
   };
@@ -829,9 +897,8 @@ function shellFieldsForSave(draft: QuestionDraft): Record<string, unknown>[] {
   return draft.fields.map((field) => ({
     key: field.key,
     ...editableFieldCore(field),
-    // The retired Applies-to declaration (#164) is never authored: every
-    // configured field is required, and only the provenance remains.
-    sourceRef: draft.type === "conversation" && field.sourceRef.trim() !== "" ? field.sourceRef.trim() : null,
+    // The retired Applies-to declaration (#164) and the retired source reference
+    // are never authored: every configured field is required.
     guidance:
       draft.type === "conversation" && (field.guidance ?? "").trim() !== ""
         ? (field.guidance ?? "").trim()
@@ -844,7 +911,6 @@ function shellFieldsForCreate(draft: QuestionDraft): Record<string, unknown>[] {
   return draft.fields.map((field) => ({
     ...(field.key !== undefined ? { key: field.key } : {}),
     ...editableFieldCore(field),
-    ...(field.sourceRef.trim() !== "" ? { sourceRef: field.sourceRef.trim() } : {}),
     ...((field.guidance ?? "").trim() !== "" ? { guidance: (field.guidance ?? "").trim() } : {}),
   }));
 }
@@ -937,7 +1003,10 @@ function rawConfigurationPayload(draft: QuestionDraft, context: QuestionDraftSav
         ? {
             turns: draft.referenceTurns
               .filter((turn) => turn.input.trim() !== "")
-              .map((turn) => ({ input: turn.input })),
+              .map((turn) => ({
+                input: turn.input,
+                ...(turn.attachments.length > 0 ? { attachments: turn.attachments } : {}),
+              })),
           }
         : null,
   };
@@ -955,6 +1024,7 @@ function shellBasePayload(draft: QuestionDraft): Record<string, unknown> {
     dimensionWeights: weightsPayload(draft.weights),
     options: optionsPayload(draft),
     rationale: draft.type === "multiple_choice" ? draft.rationale.trim() : "",
+    allowCopy: resolveAllowCopy(draft),
     // Branching is always available (#181): the draft normalises it on so a save
     // cannot switch editing or retrying an earlier Turn off.
     capabilities: { ...draft.capabilities, branching: true },

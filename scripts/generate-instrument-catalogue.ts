@@ -34,7 +34,6 @@ interface RubricRow {
   target: number;
   weight: number;
   dimension: string;
-  sourceRef?: string;
   sortOrder?: number;
   guidance?: string | null;
 }
@@ -81,11 +80,10 @@ function cell(text: string): string {
 
 function fixedRubricTable(): string[] {
   return [
-    "| Key | Label | Locked description (judge decision rule) | Provenance |",
-    "|---|---|---|---|",
+    "| Key | Label | Locked description (judge decision rule) |",
+    "|---|---|---|",
     ...FIXED_CONVERSATION_RUBRICS.map(
-      (rubric) =>
-        `| \`${rubric.key}\` | ${cell(rubric.label)} | ${cell(rubric.description)} | ${cell(rubric.sourceRef)} |`,
+      (rubric) => `| \`${rubric.key}\` | ${cell(rubric.label)} | ${cell(rubric.description)} |`,
     ),
   ];
 }
@@ -115,19 +113,19 @@ function deliverableRows(rubric: AuthoredRubric | null): string[] {
     return [
       "- Deliverable rows: the seed adds its one demo-authoring fallback row (not a platform default) so this demo Question is Ready:",
       "",
-      "| Key | Label | Kind / target | Description (verbatim judge decision rule) | Provenance |",
-      "|---|---|---|---|---|",
-      `| \`${DEMO_FALLBACK_DELIVERABLE.key}\` | ${cell(DEMO_FALLBACK_DELIVERABLE.label)} | \`${DEMO_FALLBACK_DELIVERABLE.kind}\` / ${DEMO_FALLBACK_DELIVERABLE.target} | ${cell(DEMO_FALLBACK_DELIVERABLE.description)} | ${cell(DEMO_FALLBACK_DELIVERABLE.sourceRef ?? "This case's brief")} |`,
+      "| Key | Label | Kind / target | Description (verbatim judge decision rule) |",
+      "|---|---|---|---|",
+      `| \`${DEMO_FALLBACK_DELIVERABLE.key}\` | ${cell(DEMO_FALLBACK_DELIVERABLE.label)} | \`${DEMO_FALLBACK_DELIVERABLE.kind}\` / ${DEMO_FALLBACK_DELIVERABLE.target} | ${cell(DEMO_FALLBACK_DELIVERABLE.description)} |`,
     ];
   }
   return [
     "- Deliverable rows (case-specific, authored for this Question):",
     "",
-    "| Key | Label | Kind / target | Description (verbatim judge decision rule) | Provenance |",
-    "|---|---|---|---|---|",
+    "| Key | Label | Kind / target | Description (verbatim judge decision rule) |",
+    "|---|---|---|---|",
     ...fields.map(
       (field) =>
-        `| \`${field.key}\` | ${cell(field.label)} | \`${field.kind}\` / ${field.target} | ${cell(field.description)} | ${cell(field.sourceRef ?? "This case's brief")} |`,
+        `| \`${field.key}\` | ${cell(field.label)} | \`${field.kind}\` / ${field.target} | ${cell(field.description)} |`,
     ),
   ];
 }

@@ -123,7 +123,7 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
         employee.getByText(new RegExp(`PwC Hong Kong · ${EMPLOYEE_DEPARTMENT}, ${EMPLOYEE_FUNCTION}`)),
       ).toBeVisible();
 
-      // The shared 52px employee header: Dashboard, Assessments and Course
+      // The shared 56px employee header: Dashboard, Assessments and Course
       // Library; no Insights.
       const primary = employee.getByRole("navigation", { name: "Primary" });
       await expect(primary.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute(

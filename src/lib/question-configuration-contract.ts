@@ -26,6 +26,10 @@ import {
   materialIdentifierContext,
   materialItemsFromLegacyText,
 } from "./material-items";
+import {
+  canonicalReferenceAttachments,
+  normaliseReferenceAttachments,
+} from "./reference-attachments";
 import { alwaysOnGuardrailPolicy } from "./question-config";
 import { goalTokenLimitViolation, resolveSessionTokenLimit } from "./session-limits";
 import {
@@ -343,19 +347,19 @@ function booleanValue(value: unknown, label: string, fallback: boolean): boolean
 }
 
 /**
- * Validates a Material Item's Disclosure. Download is always allowed and is no
- * longer an authored per-item choice (#181): a saved configuration normalises the
- * channel on, so the download and forward-into-a-Turn paths keep working for every
- * item. The stored flag survives on a historical snapshot, where the engine's
- * enforcement gate still reads it, so an old pinned Session keeps the channels it
- * snapshotted.
+ * Validates a Material Item's Disclosure. **Allow download** is an authored
+ * per-item choice defaulting **off** (#389, superseding ADR-0049): when off, the
+ * employee Examinee View and Admin Preview Sessions render no download action,
+ * while admin authoring and the admin Session report still download for review.
+ * A historical snapshot without the flag resolves off, matching the new default;
+ * a stored `true`/`false` is honoured by the pinned Session's enforcement gate.
  */
 function normaliseDisclosure(raw: unknown, label: string): MaterialDisclosure {
   if (raw === undefined || raw === null) return { ...DEFAULT_MATERIAL_DISCLOSURE };
   if (!isPlainObject(raw)) throw new Error(`${label} must be an object with its Disclosure flags.`);
   return {
     shownToExaminee: booleanValue(raw.shownToExaminee, `${label} shown-to-examinee`, DEFAULT_MATERIAL_DISCLOSURE.shownToExaminee),
-    downloadable: true,
+    downloadable: booleanValue(raw.downloadable, `${label} allow-download`, DEFAULT_MATERIAL_DISCLOSURE.downloadable),
     inAgentContext: booleanValue(raw.inAgentContext, `${label} in-agent-context`, DEFAULT_MATERIAL_DISCLOSURE.inAgentContext),
   };
 }
@@ -644,7 +648,10 @@ export function upgradeLegacyMaterials(
   };
 }
 
-function normaliseReferenceConversation(raw: unknown): ConfigurationReferenceConversation | null {
+function normaliseReferenceConversation(
+  raw: unknown,
+  materials: readonly MaterialItem[],
+): ConfigurationReferenceConversation | null {
   if (raw === undefined || raw === null) return null;
   if (!isPlainObject(raw)) throw new Error("Reference Conversation must be an object.");
   if (!Array.isArray(raw.turns) || raw.turns.length === 0) {
@@ -657,7 +664,14 @@ function normaliseReferenceConversation(raw: unknown): ConfigurationReferenceCon
     // that still carries one parses cleanly: the value is tolerated and dropped
     // here, so the normalised document, the canonical fingerprint and the next
     // save are all label-free.
-    return { input };
+    // Reference-only attachments (#391) keep their stable ids and are validated
+    // structurally here; capability/Asset checks run on the save/import path.
+    const attachments = normaliseReferenceAttachments(
+      turn.attachments,
+      materials,
+      `Reference Conversation Turn ${index + 1}`,
+    );
+    return { input, ...(attachments.length > 0 ? { attachments } : {}) };
   });
   // The retired `submission` field (#145) is tolerated and ignored: a legacy stored
   // document that still carries the authored reference submission parses cleanly
@@ -765,7 +779,7 @@ export function normaliseQuestionConfiguration(
       description: stringValue(agentRaw.description ?? "", "Agent description", { allowEmpty: true }).trim(),
     };
     if (context.type === "conversation") {
-      const referenceConversation = normaliseReferenceConversation(raw.referenceConversation);
+      const referenceConversation = normaliseReferenceConversation(raw.referenceConversation, materials);
       return {
         ok: true,
         value: {
@@ -868,7 +882,12 @@ export function canonicalConfigurationDocument(
       ? {
           // The retired per-Turn `label` (#198) is outside the fingerprint, so a
           // legacy document and a label-free one normalise and hash identically.
-          turns: configuration.referenceConversation.turns.map((turn) => ({ input: turn.input })),
+          turns: configuration.referenceConversation.turns.map((turn) => ({
+            input: turn.input,
+            ...((turn.attachments?.length ?? 0) > 0
+              ? { attachments: canonicalReferenceAttachments(turn.attachments, assetHashes) }
+              : {}),
+          })),
         }
       : null,
   };

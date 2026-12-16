@@ -9,12 +9,11 @@
     {
       "key": "del_required_facts",
       "label": "States the required facts and figures",
-      "description": "Count how many of these six fact clusters the Submission states correctly: (1) the two funded fixes are invoice line-item transparency in the 2.5 release and the duplicate-charge/proration fix as a config change, and the second is explicitly a config change rather than an engineering release; (2) the crash theme is the loudest by volume (34 comments, 16 tickets) but is concentrated in self-serve accounts (23 of the 34 comments) and was fixed in the 2.4 release on 20 May, with no crash tickets after 18 May except one user on an old app version, so it is not a Q3 engineering fix; (3) billing confusion is low-volume (9 of 120 comments) but is the enterprise churn driver: 7 of the 12 billing tickets are enterprise and 3 of the 5 churn calls (Halden Group, Bluepine Logistics, Juniper Retail \u2014 $1.11M of ARR) cite invoice reconciliation or duplicate charges; (4) Calder Health is a $1.2M enterprise account with a 30 September renewal whose VP said verbally it will not renew unless invoice reconciliation is fixed \u2014 a verbal, last-known position, not a written commitment and not in the ticket log; (5) Q3 has one release slot and one config-change slot, the SSO session-token fix is the release candidate not chosen and slips to Q4, and the trade-off is mid-market login friction; (6) the decision states what is not being done \u2014 SSO slips, and reporting/export and onboarding are not funded this quarter.",
+      "description": "Count how many of these six fact clusters the Submission states correctly: (1) the two funded fixes are invoice line-item transparency in the 2.5 release and the duplicate-charge/proration fix as a config change, and the second is explicitly a config change rather than an engineering release; (2) the crash theme is the loudest by volume (34 comments, 16 tickets) but is concentrated in self-serve accounts (23 of the 34 comments) and was fixed in the 2.4 release on 20 May, with no crash tickets after 18 May except one user on an old app version, so it is not a Q3 engineering fix; (3) billing confusion is low-volume (9 of 120 comments) but is the enterprise churn driver: 7 of the 12 billing tickets are enterprise and 3 of the 5 churn calls (Halden Group, Bluepine Logistics, Juniper Retail — $1.11M of ARR) cite invoice reconciliation or duplicate charges; (4) Calder Health is a $1.2M enterprise account with a 30 September renewal whose VP said verbally it will not renew unless invoice reconciliation is fixed — a verbal, last-known position, not a written commitment and not in the ticket log; (5) Q3 has one release slot and one config-change slot, the SSO session-token fix is the release candidate not chosen and slips to Q4, and the trade-off is mid-market login friction; (6) the decision states what is not being done — SSO slips, and reporting/export and onboarding are not funded this quarter.",
       "kind": "count_at_least",
       "target": 6,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 110,
       "template": true
     },
@@ -26,19 +25,17 @@
       "target": 4,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "Self-designed",
       "sortOrder": 120,
       "template": true
     },
     {
       "key": "del_requested_sections",
       "label": "Delivers the requested structure",
-      "description": "Count the required elements present: (1) the decision naming the two funded fixes; (2) evidence for each fix with a source and a figure or quote; (3) what is not being done and why; (4) what to tell Calder Health \u2014 a fix date and a reconciliation conversation, without a named support contact; (5) next steps with an owner, a date or both.",
+      "description": "Count the required elements present: (1) the decision naming the two funded fixes; (2) evidence for each fix with a source and a figure or quote; (3) what is not being done and why; (4) what to tell Calder Health — a fix date and a reconciliation conversation, without a named support contact; (5) next steps with an owner, a date or both.",
       "kind": "count_at_least",
       "target": 5,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 130,
       "template": true
     },
@@ -50,7 +47,6 @@
       "target": 1,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "Self-designed",
       "sortOrder": 140,
       "template": true
     },
@@ -62,7 +58,6 @@
       "target": 3,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 150,
       "template": true
     }

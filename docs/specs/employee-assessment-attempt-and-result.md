@@ -53,7 +53,7 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
   the report does not add a per-Question explanation. The glossary's "never a zero" is narrowed to the Session level.
 - **Result package:** an Assessment-level **Assessment comparison** (peer average and percentile) —
   same Organization + same Assessment + same published version, other employees with submitted
-  Attempts, same 0-rule; peer average at **≥3**, percentile at **≥20**, honest fallback below;
+  Attempts, same 0-rule; peer average and percentile from **≥1 peer Attempt**, honest zero-peer fallback only;
   **Learner label** in the four T-005 bands — Foundational [0, 40), Emerging [40, 65), Practicing
   [65, 85), Fluent [85, 100] with the issuer definitions (only when the version has ≥1 weighted
   Question, no rolling profile, can move down); strengths/gaps derived per Rubric Field from the
@@ -325,8 +325,8 @@ feedback, course names only, course catalogue in its notes).
   figure for an unfinished Attempt.
 - **Assessment comparison (new term).** Cohort = same Organization + same Assessment + same published
   version; peers = other employees with a submitted Attempt evaluated under the same 0-rule; self
-  excluded. Peer average at **≥3**, percentile at **≥20**, honest "not enough completions yet"
-  fallback below. Version-scoped; aggregate only, no individual peer data, no small-cell output. The
+  excluded. Peer average and percentile from **≥1 peer Attempt**, honest "No peer attempts yet."
+  fallback only at zero peers. Version-scoped; aggregate only, no individual peer data, no small-cell output. The
   glossary's per-Question **Peer comparison** stays in the Session report; this is the
   Assessment-level term and the glossary's "avoid percentile" applies only to the Session report.
 - **Learner label.** Four T-005 bands — **Foundational** [0, 40), **Emerging** [40, 65),
@@ -376,7 +376,7 @@ feedback, course names only, course catalogue in its notes).
   surface authors it, no API or import/export path requires it and no report reads it
   (T-20261214-003). Historical rows and snapshots are left unchanged; no data migration is
   required. An older payload or file that still carries the field is tolerated.
-- **Courses.** The approved ten-course catalogue (`src/lib/course-catalogue.ts`) is the one source
+- **Courses.** The approved ten-course catalogue (`src/lib/classification-taxonomy.ts`) is the one source
   for the Course Library, the home learning journey and the report's **Next steps**; it is grouped
   under the three learning categories — **Foundational AI Skills** (3), **Using AI Skills** (5) and
   **Building AI Skills** (2). The report's Next steps lists up to three recommended courses with the

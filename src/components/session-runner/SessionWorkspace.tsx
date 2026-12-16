@@ -14,6 +14,7 @@ import { SplitterHandle, useResizableSplit, type ResizableSplit } from "@/compon
 import { ChatRail } from "@/components/examinee/ChatRail";
 import { MaterialViewer } from "@/components/examinee/MaterialViewer";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
+import type { AllowCopySettings } from "@/lib/types";
 import {
   BRIEF_DEFAULT_WIDTH,
   BRIEF_MAX_WIDTH,
@@ -222,6 +223,7 @@ export function SessionWorkspace({
   statement,
   desiredAnswer,
   materialItems,
+  allowCopy,
   forwardable,
   forwardedIds,
   onToggleForward,
@@ -231,6 +233,7 @@ export function SessionWorkspace({
   statement: string;
   desiredAnswer: string;
   materialItems: ExamineeMaterialItem[];
+  allowCopy: AllowCopySettings;
   /** Files In: offer the open downloadable material for forwarding into a Turn. */
   forwardable: boolean;
   forwardedIds: string[];
@@ -260,6 +263,7 @@ export function SessionWorkspace({
         // prompt and Multiple choice sessions too, exactly as Conversation does.
         desiredAnswer={desiredAnswer}
         materials={materialItems}
+        allowCopy={allowCopy}
         activeMaterialId={workspace.activeMaterialId}
         onOpenMaterial={workspace.openMaterial}
         open={workspace.railOpen}
@@ -275,6 +279,7 @@ export function SessionWorkspace({
         onActivate={workspace.activateMaterial}
         onClose={workspace.closeMaterial}
         onReorder={workspace.reorderMaterial}
+        copyAllowed={allowCopy.materials}
         forwardable={forwardable}
         forwardedIds={forwardedIds}
         onToggleForward={onToggleForward}

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { createOwnedMcqQuestion } from "./support/owned-questions";
 import { LEARNER_LABEL_BANDS } from "../src/lib/learner-labels";
 
 /**
@@ -53,7 +54,9 @@ const REVIEW_EMPLOYEE_EMAIL =
 const REVIEW_EMPLOYEE_PASSWORD = process.env.REVIEW_EMPLOYEE_PASSWORD || "ReviewPassword123!";
 const SEEDED_COMPLETED_ASSESSMENT = "Vendor spend audit";
 
-const MCQ_KEY = "it-json-incident-extraction";
+// Strict ownership (#394): the dedicated Assessment owns a fresh Question, so its
+// key is unique per run; the title and option B answer key match the seeded one.
+let MCQ_KEY = "json-incident-extraction-report-pending";
 const MCQ_TITLE = "JSON incident extraction prompt";
 const UNDELIVERED_ASSESSMENT_NAME = "Prompt foundations";
 const EMPLOYEE_NAME = "Report Spec Examiner";
@@ -135,9 +138,16 @@ test("employee Assessment report: states, Final Score context, actions, course a
       expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
 
       const index = admin.getByRole("tablist", { name: "Assessment sections" });
-      await index.getByRole("tab", { name: "Questions", exact: true }).click();
-      await admin.getByLabel("Add a Question").selectOption({ label: `${MCQ_TITLE} Â· Multiple choice` });
-      await admin.getByRole("button", { name: "Add question" }).click();
+      MCQ_KEY = await createOwnedMcqQuestion(admin, {
+        assessmentId,
+        title: MCQ_TITLE,
+        correct: "B",
+      });
+      await admin.reload();
+      await admin
+        .getByRole("tablist", { name: "Assessment sections" })
+        .getByRole("tab", { name: "Questions", exact: true })
+        .click();
       await expect(admin.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem")).toHaveCount(1);
       await admin.getByRole("button", { name: "Save draft" }).first().click();
       await expect(admin.getByText("Saved just now")).toBeVisible();
@@ -277,7 +287,9 @@ test("employee Assessment report: states, Final Score context, actions, course a
       // peer average, per-dimension peer values/markers or peer legend.
       await expect(employee.getByText("Assessment comparison", { exact: true })).toBeVisible();
       await expect(
-        employee.getByText(/The peer average appears once at least 3 employees have submitted this version/),
+        employee.getByText(
+          "No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.",
+        ),
       ).toBeVisible();
       await expect(employee.locator("[data-peer-marker]")).toHaveCount(0);
       await expect(employee.locator("[data-peer-value]")).toHaveCount(0);
@@ -550,7 +562,7 @@ test("seeded completed Assessment report: peer values, markers, legend and 1440Ã
       employee.getByRole("heading", { name: "Assessment report", level: 1 }),
     ).toBeVisible();
 
-    // The shared fixed 52px chrome marks Assessments active.
+    // The shared fixed 56px chrome marks Assessments active.
     await expect(
       employee
         .getByRole("navigation", { name: "Primary" })
@@ -593,7 +605,7 @@ test("seeded completed Assessment report: peer values, markers, legend and 1440Ã
         /You scored higher than \d+% of employees who completed this Assessment\./,
       ),
     ).toBeVisible();
-    await expect(employee.getByText(/^Not enough completions yet/)).toHaveCount(0);
+    await expect(employee.getByText(/^No peer attempts yet/)).toHaveCount(0);
 
     // Per-dimension peer values, markers on the bars and the peer legend.
     const peerValues = employee.locator("[data-peer-value]");

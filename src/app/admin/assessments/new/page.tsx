@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { requireAdminIdentity } from "@/lib/auth/server";
+import { ASSESSMENT_TYPES } from "@/lib/classification-taxonomy";
 import { createAssessmentAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export default async function NewAssessmentPage() {
       </nav>
       <PageHeader
         title="New assessment"
-        subtitle="Name the Assessment and create the draft. Questions, scoring, Examinees and the Attempt policy are configured in the builder."
+        subtitle="Name the Assessment, choose its type and create the draft. Questions, scoring, Examinees and the Attempt policy are configured in the builder."
       />
 
       <form action={createAssessmentAction} className="max-w-[640px] space-y-5 pt-7">
@@ -38,6 +39,22 @@ export default async function NewAssessmentPage() {
             autoFocus
             required
           />
+        </div>
+        <div>
+          <label className="label" htmlFor="assessment-new-type">
+            Assessment type
+          </label>
+          <select id="assessment-new-type" name="type" className="select" defaultValue={ASSESSMENT_TYPES[0]} required>
+            {ASSESSMENT_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-[12px] leading-snug text-muted">
+            The Learning category this Assessment belongs to. It groups and filters Assessments and drives the employee
+            dashboard by type.
+          </p>
         </div>
         <div>
           <label className="label" htmlFor="assessment-new-description">

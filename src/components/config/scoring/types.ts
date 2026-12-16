@@ -33,6 +33,10 @@ export interface RubricSectionProps extends TokenEfficiencyProps {
   addField: (dimension: FieldDimension) => void;
   /** The Material-title identifier assist for Assessment criteria (#216). */
   criteriaTemplate?: CriteriaTemplateAssist;
+  /** Deployment kill switch for Conversation Prompting customisation (#390). */
+  promptingCustomisationEnabled?: boolean;
+  /** Add the missing default Conversation Prompting rubrics (#390). */
+  addDefaultRubrics?: () => void;
 }
 
 export interface AnswerOptionsSectionProps {

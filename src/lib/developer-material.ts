@@ -21,6 +21,12 @@ import path from "node:path";
 import { ACCEPTED_ARTIFACT_TYPES } from "./artifact-validation";
 import { FIELD_KINDS, fieldTargetError, isFieldKind } from "./scoring-rules";
 import { getJudgeWorkerDir, getQuestionsDir } from "./env";
+import { isAuthoredFieldBehaviour } from "./classification-taxonomy";
+import {
+  DEFAULT_CONVERSATION_INSTRUMENT_VERSION,
+  DEFAULT_CONVERSATION_INSTRUMENT_WEIGHTS,
+  FIXED_CONVERSATION_RUBRICS,
+} from "./conversation-fixed-rubrics";
 import { sha256, sha256Bytes } from "./hash";
 import { DEFAULT_GUARDRAIL_POLICY, DEFAULT_EGRESS_POLICY, HARNESS_LIMIT_DEFAULTS } from "./types";
 import { goalTokenLimitViolation, resolveSessionTokenLimit } from "./session-limits";
@@ -97,8 +103,29 @@ function parseManifestMaterials(raw: unknown, dir: string): DeveloperMaterialIte
     if (path.isAbsolute(relative) || relative.startsWith("..")) {
       throw new Error(`materials[${index}].file must stay inside the Question directory.`);
     }
-    if (isTextMaterialFile(file)) {
+    // A text Material is normally an inline text item. `asFile: true` opts into
+    // the file pipeline for a text file (used when a Material must be attachable
+    // to a Reference Turn as a file input, #396): the seed uploads its bytes as an
+    // immutable Question Asset and stores a file Material Item.
+    const asFile = row.asFile === true;
+    if (isTextMaterialFile(file) && !asFile) {
       return { id, title, file, text: readText(resolved, `materials[${index}].file`), disclosure: parsedDisclosure };
+    }
+    if (asFile && isTextMaterialFile(file)) {
+      if (!fs.existsSync(resolved)) {
+        throw new Error(`missing materials[${index}].file at ${path.relative(process.cwd(), resolved) || resolved}`);
+      }
+      const extension = extensionOf(file);
+      const mimeType = extension === "md" ? "text/markdown" : extension === "csv" ? "text/csv" : "text/plain";
+      return {
+        id,
+        title,
+        file,
+        text: "",
+        disclosure: parsedDisclosure,
+        mimeType,
+        bytes: new Uint8Array(fs.readFileSync(resolved)),
+      };
     }
     // A non-text Material file (XLSX/DOCX/PDF/PNG/JPEG) is uploaded as an immutable
     // Question Asset by the seed; the bytes never become part of the configuration
@@ -429,6 +456,36 @@ function parseGoldenScript(file: string): ConversationGoldenScript {
     const input = stringField(row.input, `golden-script.turns[${index}].input`);
     const turn: ConversationGoldenTurn = { input };
     if (typeof row.label === "string" && row.label.trim() !== "") turn.label = row.label;
+    // Reference-conversation attachments (#391/#396): a seeded Golden Script may
+    // forward a Material Item to a Reference Turn. Uploads are not supported from
+    // the seed manifest (they are authored as reference-only Assets in the app).
+    if (row.attachments !== undefined && row.attachments !== null) {
+      if (!Array.isArray(row.attachments)) {
+        throw new Error(`golden-script.turns[${index}].attachments must be an array.`);
+      }
+      const attachments = row.attachments.map((entry, attachmentIndex) => {
+        if (!entry || typeof entry !== "object") {
+          throw new Error(`golden-script.turns[${index}].attachments[${attachmentIndex}] must be an object.`);
+        }
+        const attachment = entry as Record<string, unknown>;
+        if (attachment.source !== "material") {
+          throw new Error(`golden-script.turns[${index}].attachments[${attachmentIndex}] must be a forwarded material.`);
+        }
+        const materialItemId = stringField(
+          attachment.materialItemId,
+          `golden-script.turns[${index}].attachments[${attachmentIndex}].materialItemId`,
+        ).trim();
+        if (materialItemId === "") {
+          throw new Error(`golden-script.turns[${index}].attachments[${attachmentIndex}].materialItemId is required.`);
+        }
+        return {
+          id: `material:${materialItemId}`,
+          source: "material" as const,
+          materialItemId,
+        };
+      });
+      if (attachments.length > 0) turn.attachments = attachments;
+    }
     return turn;
   });
   const expectationsRaw = record.expectations;
@@ -521,8 +578,8 @@ export function loadCustomJudge(questionKey: string): { path: string; hash: stri
 /**
  * The Conversation instrument catalogue (ADR-0036, #59; #164; #165).
  *
- * The **default** is one constant documented template,
- * `data/instruments/conversation-default.json`, independent of any Question. A
+ * The **default** is one canonical code module,
+ * `conversation-fixed-rubrics.ts`, independent of any Question (#390). A
  * `questions/<key>/rubric.json` is a **seed-authored revision** only: the seed
  * applies it when it creates that Question (or, for the demo's original
  * Conversation Question, when it authors the post-instrument version), and it is
@@ -531,7 +588,7 @@ export function loadCustomJudge(questionKey: string): { path: string; hash: stri
  * The seed migrates a catalogue's template fields into `rubric_fields` and the
  * configuration document; the runtime never reads a catalogue file to score, so
  * editing one cannot silently change a live Question. The catalogue is data:
- * wording, targets, weights, ordering, provenance and **template membership**.
+ * wording, targets, weights, ordering and **template membership**.
  */
 export interface ConversationRubricCatalogue {
   instrumentVersion: string;
@@ -539,10 +596,8 @@ export interface ConversationRubricCatalogue {
   fields: ConversationRubricCatalogueField[];
   /**
    * True when the catalogue declares its template explicitly (`template` on at
-   * least one field). False for a legacy authored seed revision that still carries
-   * only the retired `elicitation` key; that key is tolerated for the seed revision
-   * that has not yet been rewritten. The committed default catalogue declares its
-   * template explicitly.
+   * least one field). The committed default catalogue and every authored
+   * revision declare it explicitly.
    */
   templateDeclared: boolean;
 }
@@ -587,8 +642,7 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
     throw new Error('rubric: "fields" must be a non-empty array.');
   }
   // An explicit `template` declaration turns template selection into catalogue
-  // data (#164). A catalogue that declares none is a legacy authored seed revision
-  // whose retired `elicitation` key is tolerated as the transitional fallback.
+  // data (#164).
   const templateDeclared = record.fields.some(
     (entry) => entry !== null && typeof entry === "object" && "template" in (entry as Record<string, unknown>),
   );
@@ -607,24 +661,13 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
     if (typeof row.dimension !== "string" || !RUBRIC_DIMENSIONS.has(row.dimension)) {
       throw new Error(`rubric.fields[${index}].dimension must be output or prompt.`);
     }
-    let template: boolean;
-    if (templateDeclared) {
-      // A catalogue that declares its template explicitly marks its template
-      // members with `template: true`; a field that omits the declaration is
-      // opt-in and is never seeded or selected by default (#166). An explicit
-      // non-boolean is still an authoring error.
-      if (row.template !== undefined && typeof row.template !== "boolean") {
-        throw new Error(`rubric.fields[${index}].template must be a boolean.`);
-      }
-      template = row.template === true;
-    } else {
-      // Legacy tolerance for an authored seed revision only (#164, #165): the
-      // retired `elicitation` key is never validated or stored, but it still
-      // selects the template when the seed applies the revision. The committed
-      // default catalogue declares `template` explicitly, so a default can never
-      // silently fall back to this shape.
-      template = row.elicitation !== "conditional";
+    // A catalogue marks its template members with `template: true`; a field that
+    // omits the declaration is opt-in and is never seeded or selected by default
+    // (#166). An explicit non-boolean is an authoring error.
+    if (row.template !== undefined && typeof row.template !== "boolean") {
+      throw new Error(`rubric.fields[${index}].template must be a boolean.`);
     }
+    const template = row.template === true;
     if (typeof row.target !== "number") {
       throw new Error(`rubric.fields[${index}].target: The Target Value must be a number.`);
     }
@@ -638,6 +681,18 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
     if (row.sortOrder !== undefined && (typeof row.sortOrder !== "number" || !Number.isFinite(row.sortOrder))) {
       throw new Error(`rubric.fields[${index}].sortOrder must be a number.`);
     }
+    let guidance: string | null | undefined;
+    if (row.guidance !== undefined && row.guidance !== null) {
+      if (typeof row.guidance !== "string") throw new Error(`rubric.fields[${index}].guidance must be text.`);
+      guidance = row.guidance.trim() === "" ? null : row.guidance;
+    }
+    let behaviour: RubricField["behaviour"];
+    if (row.behaviour !== undefined && row.behaviour !== null) {
+      if (!isAuthoredFieldBehaviour(row.behaviour)) {
+        throw new Error(`rubric.fields[${index}].behaviour is not a taxonomy behaviour.`);
+      }
+      behaviour = row.behaviour;
+    }
     return {
       key,
       label: stringField(row.label, `rubric.fields[${index}].label`).trim(),
@@ -646,7 +701,8 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
       target: row.target,
       weight: row.weight,
       dimension: row.dimension as RubricField["dimension"],
-      sourceRef: typeof row.sourceRef === "string" && row.sourceRef.trim() !== "" ? row.sourceRef.trim() : null,
+      ...(guidance !== undefined ? { guidance } : {}),
+      ...(behaviour !== undefined ? { behaviour } : {}),
       sortOrder: typeof row.sortOrder === "number" ? row.sortOrder : index * 10,
       template,
     };
@@ -654,13 +710,30 @@ function parseRubricCatalogue(raw: string): ConversationRubricCatalogue {
   return { instrumentVersion, dimensionWeights, fields, templateDeclared };
 }
 
-/** The committed default instrument catalogue (`data/instruments/`), parsed and validated. */
+/**
+ * The default Conversation instrument catalogue, derived from the one canonical
+ * code module (`conversation-fixed-rubrics.ts`, #390): the five default Prompting
+ * rubrics, their wording, rule, target, weight and order live in code, and the
+ * duplicate JSON catalogue is gone. Seed, tests and the catalogue generator all
+ * read this one source.
+ */
 export function loadDefaultConversationRubricCatalogue(): ConversationRubricCatalogue {
-  const file = path.join(process.cwd(), "data", "instruments", "conversation-default.json");
-  if (!fs.existsSync(file)) {
-    throw new Error("The default Conversation instrument (data/instruments/conversation-default.json) is missing.");
-  }
-  return parseRubricCatalogue(fs.readFileSync(file, "utf8"));
+  return {
+    instrumentVersion: DEFAULT_CONVERSATION_INSTRUMENT_VERSION,
+    dimensionWeights: { ...DEFAULT_CONVERSATION_INSTRUMENT_WEIGHTS },
+    fields: FIXED_CONVERSATION_RUBRICS.map((rubric, index) => ({
+      key: rubric.key,
+      label: rubric.label,
+      description: rubric.description,
+      kind: "boolean" as const,
+      target: 1,
+      weight: 1,
+      dimension: "prompt" as const,
+      sortOrder: index * 10,
+      template: true,
+    })),
+    templateDeclared: true,
+  };
 }
 
 /**

@@ -784,6 +784,18 @@ When the final reply is the note you want, use **Submit for evaluation** to fini
       taskRelevance: { enabled: true, action: "block", threshold: 0.7, taskScope: null },
     },
   },
+  {
+    key: "meeting-notes-to-action-list",
+    functionSlug: "business",
+    title: "Meeting notes to action list",
+    type: "conversation",
+    timeLimitSeconds: 1500,
+    statement:
+      "Your colleague Mandy took the rough notes at Project Harbour's weekly check-in (M1).\n\nUse the AI assistant to turn them into an **action list** that Mandy will paste into the team email as it is. Mandy plans to **reuse your instructions** for future meetings, so write them to work beyond this one meeting.\n\nWork with the assistant until you are satisfied, then confirm the final reply.",
+    desiredAnswer: "",
+    fields: [],
+    capabilities: { filesIn: true, imagesIn: false, filesOut: false, skills: [], branching: true },
+  },
 ];
 
 /**
@@ -813,6 +825,7 @@ export const PILOT_SEED_QUESTION_KEYS = [
   "it-json-incident-extraction",
   "finance-vendor-invoice-audit",
   "operations-fix-prioritisation-evidence",
+  "meeting-notes-to-action-list",
 ] as const;
 
 export type PilotSeedQuestionKey = (typeof PILOT_SEED_QUESTION_KEYS)[number];
@@ -834,8 +847,8 @@ export function seedQuestionsForProfile(profile: SeedProfile): SeedQuestion[] {
     const missing = PILOT_SEED_QUESTION_KEYS.filter((key) => !found.has(key));
     throw new Error(`The pilot seed profile is missing Question(s): ${missing.join(", ")}`);
   }
-  if (new Set(pilot.map((question) => question.type)).size !== PILOT_SEED_QUESTION_KEYS.length) {
-    throw new Error("The pilot seed profile must carry exactly one Question per Question Type.");
+  if (new Set(pilot.map((question) => question.type)).size !== 3) {
+    throw new Error("The pilot seed profile must cover all three Question Types.");
   }
   return pilot;
 }
@@ -977,6 +990,30 @@ export const ANSWER_PATTERNS: Record<string, { correct: boolean; timeSpentMs: nu
     { correct: false, timeSpentMs: 88_000 },
     { correct: true, timeSpentMs: 47_000 },
     { correct: false, timeSpentMs: 110_000 },
+  ],
+  "it-prompt-reconciliation-techniques": [
+    { correct: true, timeSpentMs: 62_000 },
+    { correct: false, timeSpentMs: 104_000 },
+    { correct: true, timeSpentMs: 75_000 },
+    { correct: false, timeSpentMs: 132_000 },
+    { correct: true, timeSpentMs: 49_000 },
+    { correct: false, timeSpentMs: 118_000 },
+    { correct: true, timeSpentMs: 68_000 },
+    { correct: false, timeSpentMs: 91_000 },
+    { correct: true, timeSpentMs: 56_000 },
+    { correct: false, timeSpentMs: 126_000 },
+  ],
+  "sales-invented-figures-controls": [
+    { correct: true, timeSpentMs: 70_000 },
+    { correct: false, timeSpentMs: 115_000 },
+    { correct: true, timeSpentMs: 84_000 },
+    { correct: false, timeSpentMs: 140_000 },
+    { correct: true, timeSpentMs: 58_000 },
+    { correct: false, timeSpentMs: 122_000 },
+    { correct: true, timeSpentMs: 77_000 },
+    { correct: false, timeSpentMs: 99_000 },
+    { correct: true, timeSpentMs: 66_000 },
+    { correct: false, timeSpentMs: 134_000 },
   ],
 };
 

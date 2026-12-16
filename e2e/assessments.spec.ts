@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { createOwnedMcqQuestion, createReadyWeightedCopy } from "./support/owned-questions";
 
 /**
  * Browser coverage for the T-R1-242 Assessments feature.
@@ -53,6 +54,7 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
   });
 
   const assessmentName = `E2E assessment ${Date.now()}`;
+  let newAssessmentId = 0;
 
   await test.step("a new Assessment is created through the New assessment form", async () => {
     await page.goto("/admin/assessments");
@@ -61,6 +63,8 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
     await page.getByLabel("Name").fill(assessmentName);
     await page.getByRole("button", { name: "Create assessment" }).click();
     await expect(page).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
+    newAssessmentId = Number(page.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
+    expect(Number.isInteger(newAssessmentId) && newAssessmentId > 0).toBe(true);
     await expect(page.locator("#assessment-bar-title")).toHaveText(assessmentName);
     const index = page.getByRole("tablist", { name: "Assessment sections" });
     for (const label of ["Publish", "Details", "Questions", "Examinees", "Attempt policy"]) {
@@ -131,18 +135,20 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
 
     await index.getByRole("tab", { name: "Questions", exact: true }).click();
     await expect(page.getByText("No Questions yet")).toBeVisible();
-    // Pick the seeded pilot Questions by their visible labels rather than by
-    // option index: other specs add Questions (including Not ready ones) to the
-    // shared stack, and an index pick could add one of those instead.
-    const pickedQuestions = [
-      "JSON incident extraction prompt · Multiple choice",
-      "Vendor invoice discrepancy audit · Single prompt",
-    ];
-    for (const [added, label] of pickedQuestions.entries()) {
-      await page.getByLabel("Add a Question").selectOption({ label });
-      await page.getByRole("button", { name: "Add question" }).click();
-      await expect(page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem")).toHaveCount(added + 1);
-    }
+    // Strict Question ownership (#394): the Assessment owns a fresh Multiple
+    // choice Question and a Ready copy of the seeded Single prompt configuration.
+    await createOwnedMcqQuestion(page, {
+      assessmentId: newAssessmentId,
+      title: "JSON incident extraction prompt",
+      correct: "B",
+    });
+    await createReadyWeightedCopy(page, {
+      assessmentId: newAssessmentId,
+      sourceKey: "finance-vendor-invoice-audit",
+    });
+    await page.reload();
+    await page.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Questions", exact: true }).click();
+    await expect(page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem")).toHaveCount(2);
     await expect(index.getByRole("tab", { name: "Scoring", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Save draft" }).first().click();
     await expect(page.getByText("Saved just now")).toBeVisible();
@@ -162,7 +168,10 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
     await expect(page.getByText("Saved just now")).toBeVisible();
 
     await index.getByRole("tab", { name: "Examinees", exact: true }).click();
-    await expect(page.getByText("46 employees")).toBeVisible();
+    // #393: delivery is to explicit named Examinees; the Function/Department
+    // controls are convenience filters only, not a stored audience.
+    await expect(page.getByText("0 Examinees selected")).toBeVisible();
+    await expect(page.getByLabel("Filter by Function (convenience)")).toBeVisible();
     await page.getByLabel("Search the directory").fill("Maya");
     await page.getByRole("button", { name: "Add", exact: true }).first().click();
     await expect(page.getByRole("list", { name: "Named Examinees" }).getByRole("listitem")).toHaveCount(1);

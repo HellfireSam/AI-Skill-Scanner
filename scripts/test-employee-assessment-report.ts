@@ -13,8 +13,8 @@
  * - weighted-only with one counted 0 → 40.7.
  *
  * And covers the settled behaviours: pending judge → `scoring`, in-progress →
- * `incomplete`, comparison thresholds (average ≥3, percentile ≥20, honest
- * fallback, self excluded, strict-lower percentile), learner label only with a
+ * `incomplete`, comparison thresholds (average and percentile from ≥1 peer
+ * Attempt, honest no-peers-yet fallback, self excluded, strict-lower percentile), learner label only with a
  * weighted Question, field-level feedback from Rubric Field outcomes, explicit
  * behaviour/course mapping and courses ≤3 with Course Library anchors, feedback
  * coverage and legacy fallbacks, the 0-rule wording, the context line with Final
@@ -40,8 +40,8 @@ import {
   type AssessmentReportModel,
 } from "../src/lib/employee-assessment-report";
 import { computeAttemptResult } from "../src/lib/assessment-attempt-result";
-import { COURSE_CATALOGUE, courseLibraryHref } from "../src/lib/course-catalogue";
-import { FEEDBACK_BEHAVIOURS, FIELD_BEHAVIOUR_BY_KEY } from "../src/lib/feedback-behaviour";
+import { COURSE_CATALOGUE, courseLibraryHref } from "../src/lib/classification-taxonomy";
+import { FEEDBACK_BEHAVIOURS, FIELD_BEHAVIOUR_BY_KEY } from "../src/lib/classification-taxonomy";
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
 import type {
   AssessmentAttemptResultInput,
@@ -252,6 +252,7 @@ function buildInput(options: BuildInputOptions): AssessmentAttemptResultInput {
   const snapshot: AssessmentVersionSnapshot = {
     name: "Prompt foundations",
     description: "Worked-example Assessment.",
+    type: "Foundational AI Skills",
     weights,
     attemptPolicy,
     timeLimitSeconds: 1800,
@@ -463,6 +464,43 @@ suite("employee-assessment-report", async () => {
       "50,70,70,70",
       "every cohort peer average comes from the peers' canonical dimension scores",
     );
+
+    // #390: a Conversation with every Prompting field removed stores no Prompting
+    // score. The dimension is unscored (not a zero), is omitted from the report,
+    // and the remaining weights renormalise over Deliverable and Token Efficiency.
+    const zeroPrompt = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          conversationSeed({
+            weightedTotal: 83.6,
+            outputScore: 80,
+            promptScore: null,
+            tokenScore: 100,
+            resultJson: JSON.stringify({
+              fieldResults: [
+                { key: "del_brief", label: "Delivers the brief", dimension: "output", score: 80, elicited: true },
+              ],
+              promptFieldResults: [],
+              dimensions: [
+                { dimension: "output", label: "Deliverable", score: 80, weight: 45, applicable: true, basis: "" },
+                { dimension: "prompt", label: "Prompting", score: null, weight: 45, applicable: false, basis: "No rubric fields configured." },
+                { dimension: "token_efficiency", label: "Token Efficiency", score: 100, weight: 10, applicable: true, basis: "" },
+              ],
+            }),
+          }),
+        ],
+        resultState: "completed",
+      }),
+    );
+    equal(dimensionScore(zeroPrompt, "prompt"), undefined, "an unscored Prompting dimension is omitted from the report");
+    equal(dimensionScore(zeroPrompt, "output"), 80, "Deliverable remains scored");
+    equal(dimensionScore(zeroPrompt, "token_efficiency"), 100, "Token Efficiency remains scored");
+    equal(
+      `${dimensionWeight(zeroPrompt, "output")},${dimensionWeight(zeroPrompt, "token_efficiency")}`,
+      "82,18",
+      "the surviving dimension weights renormalise over the remaining dimensions (#390)",
+    );
+    equal(zeroPrompt.attemptScore, 83.6, "the Attempt score is the stored renormalised weighted total");
 
     // The report renders the canonical result; it never re-derives the score,
     // zero counts or dimension arithmetic from the raw Question outcomes.
@@ -737,29 +775,42 @@ suite("employee-assessment-report", async () => {
       score,
     });
 
+    const none = computeEmployeeAssessmentReport({ ...base, cohort: [] });
+    equal(none.comparison?.average, null, "no peer Attempts: no peer average");
+    equal(none.comparison?.percentile, null, "no peer Attempts: no percentile");
+    equal(none.comparison?.averageAvailable, false, "average unavailable with no peers");
+    equal(none.comparison?.percentileAvailable, false, "percentile unavailable with no peers");
+    equal(
+      none.comparison?.fallback,
+      "No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.",
+      "honest no-peers-yet fallback",
+    );
+    equal(none.comparison?.peerCount, 0, "the peer count is tracked internally");
+
+    // One peer Attempt already shows both the average and the percentile (#392):
+    // a peer scoring below this Attempt gives the 100th percentile.
+    const oneBelow = computeEmployeeAssessmentReport({ ...base, cohort: [peer(1, 60)] });
+    equal(oneBelow.comparison?.averageAvailable, true, "average is shown from one peer Attempt (#392)");
+    equal(oneBelow.comparison?.average, 60, "peer average is the one peer Attempt's score");
+    equal(oneBelow.comparison?.percentileAvailable, true, "percentile is shown from one peer Attempt (#392)");
+    equal(oneBelow.comparison?.percentile, 100, "one strictly-lower peer Attempt yields the 100th percentile");
+    equal(
+      oneBelow.comparison?.percentileSentence,
+      "You scored higher than 100% of employees who completed this Assessment.",
+      "the percentile sentence reads from one peer Attempt",
+    );
+    equal(oneBelow.comparison?.fallback, null, "no fallback once a peer Attempt exists");
+    // A single peer scoring above this Attempt gives the 0th percentile.
+    const oneAbove = computeEmployeeAssessmentReport({ ...base, cohort: [peer(1, 99)] });
+    equal(oneAbove.comparison?.percentile, 0, "one higher peer Attempt yields the 0th percentile");
+
     const two = computeEmployeeAssessmentReport({ ...base, cohort: [peer(1, 60), peer(2, 70)] });
-    equal(two.comparison?.average, null, "below 3 peer Attempts: no peer average");
-    equal(two.comparison?.percentile, null, "below 3 peer Attempts: no percentile");
-    equal(two.comparison?.averageAvailable, false, "average unavailable below 3");
-    equal(two.comparison?.percentileAvailable, false, "percentile unavailable below 20");
-    equal(two.comparison?.fallback, "Not enough completions yet. The peer average appears once at least 3 employees have submitted this version, and the percentile once at least 20 have.", "honest fallback below 3 peer Attempts");
+    equal(two.comparison?.average, 65, "two peer Attempts average their scores");
+    equal(two.comparison?.percentile, 100, "two lower peer Attempts yield the 100th percentile");
     equal(two.comparison?.peerCount, 2, "the peer count is tracked internally");
+    equal(two.comparison?.fallback, null, "both figures show with two peer Attempts");
 
-    const three = computeEmployeeAssessmentReport({ ...base, cohort: [peer(1, 60), peer(2, 70), peer(3, 80)] });
-    equal(three.comparison?.averageAvailable, true, "average is shown at 3 peer Attempts");
-    equal(three.comparison?.average, 70, "peer average is the mean of the cohort");
-    equal(three.comparison?.percentileAvailable, false, "percentile still unavailable at 3 peer Attempts");
-    equal(three.comparison?.percentile, null, "no percentile below 20");
-    equal(three.comparison?.percentileSentence, null, "no percentile sentence below 20");
-    equal(three.comparison?.fallback, "Not enough completions yet to rank you. The percentile appears once at least 20 employees have submitted this version.", "honest percentile fallback between 3 and 19");
-
-    const nineteen = computeEmployeeAssessmentReport({
-      ...base,
-      cohort: Array.from({ length: COMPARISON_PERCENTILE_MIN_ATTEMPTS - 1 }, (_, index) => peer(index, index % 2 === 0 ? 50 : 99)),
-    });
-    equal(nineteen.comparison?.percentile, null, "19 peer Attempts still has no percentile");
-
-    // 20 peers: 10 strictly lower than 78.2, 10 higher → 50th percentile.
+    // Twenty peers: 10 strictly lower than 78.2, 10 higher → 50th percentile.
     const below = Array.from({ length: 10 }, (_, index) => peer(index, 50 + index));
     const above = Array.from({ length: 10 }, (_, index) => peer(100 + index, 90 + index));
     const twenty = computeEmployeeAssessmentReport({ ...base, cohort: [...below, ...above] });
@@ -767,8 +818,8 @@ suite("employee-assessment-report", async () => {
     equal(twenty.comparison?.percentile, 50, "percentile is the share strictly lower (10 of 20 = 50%)");
     equal(twenty.comparison?.percentileSentence, "You scored higher than 50% of employees who completed this Assessment.", "percentile sentence");
     equal(twenty.comparison?.fallback, null, "no fallback when both figures show");
-    equal(COMPARISON_AVERAGE_MIN_ATTEMPTS, 3, "documented average threshold");
-    equal(COMPARISON_PERCENTILE_MIN_ATTEMPTS, 20, "documented percentile threshold");
+    equal(COMPARISON_AVERAGE_MIN_ATTEMPTS, 1, "documented average threshold is one peer Attempt (#392)");
+    equal(COMPARISON_PERCENTILE_MIN_ATTEMPTS, 1, "documented percentile threshold is one peer Attempt (#392)");
 
     // Ties are not "higher than": a cohort of identical scores is 0%.
     equal(percentileRank(78.2, Array.from({ length: 20 }, () => 78.2)), 0, "ties are excluded from the strict-lower percentile");
@@ -784,7 +835,7 @@ suite("employee-assessment-report", async () => {
       ],
     });
     equal(self.comparison?.peerCount, 2, "the viewed employee's own Attempt is excluded from the cohort");
-    equal(self.comparison?.average, null, "self-excluded cohort of 2 has no average");
+    equal(self.comparison?.average, 65, "self-excluded cohort of 2 averages the two real peers");
   }
 
   console.log("Attempts selector: submitted Attempts, Final Score source and return tab");
@@ -897,7 +948,7 @@ suite("employee-assessment-report", async () => {
         peer(3, 80, { multipleChoice: 90, output: 80, prompt: 80, token_efficiency: 90 }),
       ],
     });
-    equal(three.comparison?.averageAvailable, true, "3 peer Attempts unlock the comparison");
+    equal(three.comparison?.averageAvailable, true, "3 peer Attempts show the comparison");
     const peerScore = (key: string): number | null | undefined =>
       three.dimensions.find((dimension) => dimension.key === key)?.peerAverage;
     equal(peerScore("multiple_choice"), 70, "Multiple choice peer average is the mean of peer dimension scores");
@@ -912,9 +963,25 @@ suite("employee-assessment-report", async () => {
         peer(2, 70, { multipleChoice: 70, output: 70, prompt: 70, token_efficiency: 80 }),
       ],
     });
-    assert(
-      two.dimensions.every((dimension) => dimension.peerAverage === null),
-      "below 3 peer Attempts every dimension peer average is null",
+    equal(
+      two.dimensions.find((dimension) => dimension.key === "multiple_choice")?.peerAverage,
+      60,
+      "two peer Attempts still yield the Multiple choice dimension peer average",
+    );
+    equal(
+      two.dimensions.find((dimension) => dimension.key === "output")?.peerAverage,
+      65,
+      "two peer Attempts still yield the Deliverable dimension peer average",
+    );
+    equal(
+      two.dimensions.find((dimension) => dimension.key === "prompt")?.peerAverage,
+      65,
+      "two peer Attempts still yield the Prompting dimension peer average",
+    );
+    equal(
+      two.dimensions.find((dimension) => dimension.key === "token_efficiency")?.peerAverage,
+      75,
+      "two peer Attempts still yield the Token Efficiency dimension peer average",
     );
 
     // Older cohort callers without dimensionScores still yield a peer-average
@@ -1302,19 +1369,32 @@ suite("employee-assessment-report", async () => {
     assert(authored.courses.some((course) => course.slug === "grounding-in-source-material"), "the authored Evidence discipline tag recommends the evidence course");
     assert(!authored.courses.some((course) => course.slug === "structuring-ai-output"), "the authored Unclassified field recommends no structure course");
 
-    // Guard: every authored field in the bank is explicitly mapped or explicitly Unclassified.
-    const bankKeys = new Set<string>();
+    // Guard: every authored field in the bank is explicitly mapped, explicitly
+    // tagged with an authored Behaviour, or explicitly Unclassified (#388/#396).
+    const bankKeys = new Map<string, string | null | undefined>();
     for (const question of SEED_QUESTIONS) {
-      for (const field of question.fields ?? []) bankKeys.add(field.key);
+      for (const field of question.fields ?? []) bankKeys.set(field.key, undefined);
     }
     for (const entry of fs.readdirSync(path.join(process.cwd(), "questions"), { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const rubricPath = path.join(process.cwd(), "questions", entry.name, "rubric.json");
       if (!fs.existsSync(rubricPath)) continue;
-      const rubric = JSON.parse(fs.readFileSync(rubricPath, "utf8")) as { fields?: { key?: string }[] };
-      for (const field of rubric.fields ?? []) if (typeof field.key === "string") bankKeys.add(field.key);
+      const rubric = JSON.parse(fs.readFileSync(rubricPath, "utf8")) as {
+        fields?: { key?: string; behaviour?: string | null }[];
+      };
+      for (const field of rubric.fields ?? []) {
+        if (typeof field.key !== "string") continue;
+        bankKeys.set(field.key, field.behaviour);
+      }
     }
-    for (const key of bankKeys) {
+    for (const [key, authoredBehaviour] of bankKeys) {
+      if (authoredBehaviour !== undefined) {
+        assert(
+          authoredBehaviour === null || FEEDBACK_BEHAVIOURS.includes(authoredBehaviour),
+          `the authored Behaviour on bank field ${key} is a taxonomy behaviour or Unclassified`,
+        );
+        continue;
+      }
       assert(
         Object.prototype.hasOwnProperty.call(FIELD_BEHAVIOUR_BY_KEY, key),
         `the bank field ${key} is explicitly mapped or explicitly Unclassified`,

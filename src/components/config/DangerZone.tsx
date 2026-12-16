@@ -65,7 +65,7 @@ export function DangerZone({ questionKey, archived, attempts, onClose }: Props) 
       if (!response.ok || !data.ok) {
         setError(data.error ?? "Could not delete the question.");
       } else {
-        router.push("/admin/questions");
+        router.push("/admin/assessments");
         router.refresh();
       }
     } catch (caught) {

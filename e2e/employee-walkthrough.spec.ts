@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { createOwnedMcqQuestion } from "./support/owned-questions";
 
 /**
  * The employee walkthrough on a fresh **pilot** seed (#348; settled decisions,
@@ -14,7 +15,7 @@ import type { Page } from "@playwright/test";
  *   the start API refuses with ATTEMPT_LIMIT_REACHED).
  *
  * The seed re-creates the review accounts (`REVIEW_EMPLOYEE_*`). Amara is
- * delivered **Prompt foundations** (two Questions, not started) and has
+ * delivered **Prompt foundations** (one Conversation Question, not started) and has
  * **Vendor spend audit** completed, so the seeded outstanding/completed entries
  * are proved against real seeded state. The seeded Prompt foundations holds the
  * Single prompt and the Conversation, whose live agent exchange is not in the
@@ -24,11 +25,12 @@ import type { Page } from "@playwright/test";
  *
  * The refined UI boundary this spec pins:
  *
- * - the shared 52px employee header: Dashboard / Assessments / Course Library
+ * - the shared 56px employee header: Dashboard / Assessments / Course Library
  *   (no Insights);
  * - home rows simplified to `Assessment · Due …` and `Completed … · Final Score
- *   X · from Attempt N`, the `Key takeaways` section ("What you do well" /
- *   "What to improve") and no Retake;
+ *   X · from Attempt N`, the real analytics cards (#397: Fluent at 100, peer
+ *   percentiles, Assessment journey; Key takeaways honest empty without stored
+ *   feedback) and no Retake;
  * - no Attempt overview: Start / New attempt / Resume resolve straight into the
  *   current Question (or the report once completed);
  * - the Attempt band (Assessment | name | Question X of Y | Attempt N of M |
@@ -51,10 +53,10 @@ const REVIEW_PASSWORD = process.env.REVIEW_EMPLOYEE_PASSWORD || "ReviewPassword1
 
 const PROMPT_FOUNDATIONS = "Prompt foundations";
 const VENDOR_SPEND_AUDIT = "Vendor spend audit";
-const PROMPT_QUESTION_KEY = "finance-vendor-invoice-audit";
-const PROMPT_QUESTION_TITLE = "Vendor invoice discrepancy audit";
+const PROMPT_QUESTION_KEY = "operations-fix-prioritisation-evidence";
+const PROMPT_QUESTION_TITLE = "Prioritisation of engineering fixes supported by evidence";
 
-const MCQ_KEY = "it-json-incident-extraction";
+let MCQ_KEY = "json-incident-extraction-walkthrough-pending";
 const MCQ_TITLE = "JSON incident extraction prompt";
 
 test.use({ viewport: { width: 1440, height: 950 } });
@@ -127,15 +129,10 @@ async function createDedicatedAssessment(
   await admin.getByRole("button", { name: "Save draft" }).first().click();
   await expect(admin.getByText("Saved just now")).toBeVisible();
 
-  // Questions: add the seeded deterministic Multiple-choice Question by title.
-  await sections.getByRole("tab", { name: "Questions", exact: true }).click();
-  const questionSelect = admin.getByLabel("Add a Question");
-  const mcqOption = questionSelect.locator("option").filter({ hasText: MCQ_TITLE });
-  expect(await mcqOption.count()).toBeGreaterThan(0);
-  const questionValue = await mcqOption.first().getAttribute("value");
-  expect(questionValue).toBeTruthy();
-  await questionSelect.selectOption(questionValue!);
-  await admin.getByRole("button", { name: "Add question" }).click();
+  // Questions: a fresh owned deterministic Multiple choice Question (#394), option B correct.
+  MCQ_KEY = await createOwnedMcqQuestion(admin, { assessmentId, title: MCQ_TITLE, correct: "B" });
+  await admin.reload();
+  await admin.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Questions", exact: true }).click();
   await expect(
     admin.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem"),
   ).toHaveCount(1);
@@ -202,7 +199,7 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await signIn(employee, REVIEW_EMAIL, REVIEW_PASSWORD, /\/employee$/);
       await expect(employee.getByRole("heading", { name: /^Welcome back, Amara$/ })).toBeVisible();
 
-      // The shared 52px employee header: Dashboard, Assessments and Course
+      // The shared 56px employee header: Dashboard, Assessments and Course
       // Library; no Insights.
       const primary = employee.getByRole("navigation", { name: "Primary" });
       await expect(primary.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute(
@@ -220,10 +217,14 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       const card = employee.getByRole("region", { name: "Outstanding work" });
       await expect(card).toBeVisible();
 
-      // Seeded Prompt foundations (not started) and the dedicated Assessment are
-      // the two outstanding rows; the live status strip counts them.
+      // Seeded Prompt foundations and Meeting notes to action list (not started)
+      // plus the dedicated Assessment are the three outstanding rows; the live
+      // status strip counts them.
       const status = employee.locator("[data-home-status]");
-      await expect(status).toContainText("2 Assessments outstanding");
+      await expect(status).toContainText("3 Assessments outstanding");
+      const meetingRow = card.locator("[data-home-row]").filter({ hasText: "Meeting notes to action list" });
+      await expect(meetingRow).toHaveCount(1);
+      await expect(meetingRow).toHaveAttribute("data-home-state", "not_started");
 
       const promptRow = card.locator("[data-home-row]").filter({ hasText: PROMPT_FOUNDATIONS });
       await expect(promptRow).toHaveCount(1);
@@ -270,9 +271,10 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(dedicatedRow.locator("[data-due-date]")).toHaveAttribute("data-overdue", "true");
       await expect(dedicatedRow.getByRole("link", { name: /^Start\b/ })).toBeVisible();
 
-      // The four analytics cards keep their headings; the "Key takeaways" region
-      // is the two-column What you do well / What to improve pair (the old
-      // "Key takeaways and next steps" heading is gone). No Retake on the home.
+      // The four analytics cards keep their headings and now show real derived
+      // data (#397): Amara's one completed Assessment (Vendor spend audit) is 100,
+      // Fluent, with real peer percentiles and a Using AI Skills breakdown; the
+      // open-ended fixture has no overview/tip so Key takeaways is honest empty.
       for (const heading of [
         "Your AI fluency",
         "Learning progress",
@@ -286,24 +288,44 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       ).toHaveCount(0);
       const takeaways = employee.getByRole("region", { name: "Key takeaways" });
       await expect(takeaways).toBeVisible();
-      await expect(takeaways.getByRole("heading", { name: "What you do well" })).toBeVisible();
-      await expect(takeaways.getByRole("heading", { name: "What to improve" })).toBeVisible();
-      // Home v2 (#365/#368): four-band standing ladder at Practicing, the
-      // three-category learning journey (1 of 3, 1 of 5, 0 of 2) and Courses
-      // completed (of 10 in the library) — no five-label or Level copy.
-      await expect(employee.getByText("Practicing", { exact: true }).first()).toBeVisible();
+      await expect(takeaways.getByText("No feedback yet")).toBeVisible();
+      const fluency = employee.getByRole("region", { name: "Your AI fluency" });
+      await expect(fluency.getByText("Fluent", { exact: true }).first()).toBeVisible();
+      await expect(
+        fluency.getByRole("img", { name: "AI fluency 100 out of 100, Fluent level." }),
+      ).toBeVisible();
       await expect(
         employee.getByRole("img", {
-          name: "Role level ladder. You are at Practicing, level 3 of 4: Foundational, Emerging, Practicing, Fluent.",
+          name: "Role level ladder. You are at Fluent, level 4 of 4: Foundational, Emerging, Practicing, Fluent.",
         }),
       ).toBeVisible();
+      await expect(fluency.getByText("First completed Assessment")).toBeVisible();
+      await expect(fluency.getByText(/percentile/).first()).toBeVisible();
+      await expect(fluency.getByText(/peers?$/).first()).toBeVisible();
+      const breakdown = employee.getByRole("region", { name: "Score breakdown" });
+      await expect(breakdown.getByText("Using AI Skills", { exact: true }).first()).toBeVisible();
+      await expect(breakdown.getByText(/above target/).first()).toBeVisible();
+      // Learning progress: real Assessment journey (Foundational 0/1, Using 1/2,
+      // Building 0/0); the course journey keeps the static 1/3, 1/5, 0/2 and the
+      // Courses completed counter stays 2 of 10.
       const learning = employee.getByRole("region", { name: "Learning progress" });
+      await expect(learning.getByText("Your assessment journey", { exact: true })).toBeVisible();
+      for (const [category, count] of [
+        ["Foundational AI Skills", "0 of 2"],
+        ["Using AI Skills", "1 of 2"],
+        ["Building AI Skills", "0 of 0"],
+      ] as const) {
+        await expect(learning.getByText(category, { exact: true }).first()).toBeVisible();
+        await expect(
+          learning.getByRole("img", { name: `${category}: ${count} completed` }),
+        ).toBeVisible();
+      }
+      await expect(learning.getByText("Your course journey", { exact: true })).toBeVisible();
       for (const [category, count] of [
         ["Foundational AI Skills", "1 of 3"],
         ["Using AI Skills", "1 of 5"],
         ["Building AI Skills", "0 of 2"],
       ] as const) {
-        await expect(learning.getByText(category, { exact: true })).toBeVisible();
         await expect(learning.getByRole("img", { name: `${category}: ${count}` })).toBeVisible();
       }
       const coursesCompleted = learning
@@ -473,12 +495,12 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
         `/employee/assessments/${assessmentId}/result?attempt=1`,
       );
 
-      // The seeded Prompt foundations is still outstanding; the live status strip
-      // counts the one outstanding Assessment.
+      // Seeded Prompt foundations and Meeting notes to action list are still
+      // outstanding; the live status strip counts the two outstanding Assessments.
       const promptRow = card.locator(`[data-home-row="${seededPromptId}"]`);
       await expect(promptRow).toHaveAttribute("data-home-state", "not_started");
       const status = employee.locator("[data-home-status]");
-      await expect(status).toContainText("1 Assessment outstanding");
+      await expect(status).toContainText("2 Assessments outstanding");
       await expect(status).not.toContainText("in progress");
       expect(await card.innerText()).not.toMatch(/\bRetake\b/);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
@@ -740,7 +762,7 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(employee.getByText("Attempt overview")).toHaveCount(0);
       const promptShell = employee.locator("[data-attempt-shell]");
       await expect(promptShell).toContainText(PROMPT_FOUNDATIONS);
-      await expect(promptShell).toContainText("Question 1 of 2");
+      await expect(promptShell).toContainText("Question 1 of 1");
       await expect(promptShell).toContainText("Attempt 1 of 2");
       await expect(
         employee.getByRole("heading", { name: PROMPT_QUESTION_TITLE }),

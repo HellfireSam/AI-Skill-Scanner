@@ -14,7 +14,6 @@
       "target": 6,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 110,
       "template": true
     },
@@ -26,7 +25,6 @@
       "target": 4,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "Self-designed",
       "sortOrder": 120,
       "template": true
     },
@@ -38,19 +36,17 @@
       "target": 4,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 130,
       "template": true
     },
     {
       "key": "del_fact_vs_inference",
       "label": "Separates confirmed facts from inference",
-      "description": "The Submission separates confirmed facts (capacity sheet, contracts, policy) from uncertainty \u2014 explicitly recording that Riverton's capacity is unconfirmed and that Greyfield's verbal waiver is unwritten and not relied upon.",
+      "description": "The Submission separates confirmed facts (capacity sheet, contracts, policy) from uncertainty — explicitly recording that Riverton's capacity is unconfirmed and that Greyfield's verbal waiver is unwritten and not relied upon.",
       "kind": "boolean",
       "target": 1,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "Self-designed",
       "sortOrder": 140,
       "template": true
     },
@@ -62,7 +58,6 @@
       "target": 3,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 150,
       "template": true
     }

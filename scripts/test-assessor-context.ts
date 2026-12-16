@@ -70,7 +70,6 @@ function deliverableField(criteria?: string): RubricField {
     target: 1,
     weight: 1,
     dimension: "output",
-    sourceRef: "This case's brief",
     guidance: null,
     sortOrder: 5,
   };
@@ -200,6 +199,7 @@ function question(fields: RubricField[]): QuestionRecord {
     options: [],
     configuration: document,
     configurationVersion: 1,
+    allowCopy: { problemStatement: true, expectedOutput: true, materials: true },
     material: developerMaterial(fields),
   };
 }

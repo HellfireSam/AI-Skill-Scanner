@@ -1,0 +1,54 @@
+# Specification: Question ownership and Assessment authoring (#394, #395, #396)
+
+**Status:** implemented 16 December 2026. Decision:
+[ADR-0070](../adr/0070-strict-question-ownership-assessment-authoring-and-question-log-retirement.md).
+
+## Ownership
+
+`questions.owner_assessment_id` (`integer NULL`, FK `assessments(id) ON DELETE CASCADE`, indexed).
+A Question has at most one owner; sharing is refused by `updateAssessmentDraft` with a message
+naming the owning Assessment. An unowned historical Question may be claimed once. Detaching an owned
+Question with no recorded Attempts/Sessions deletes it; with history the save is refused and the
+Assessment itself must be deleted. Forced Assessment deletion removes its owned Questions' direct
+Attempts/Sessions before deleting the Questions and the Assessment. Creating a Question inside an
+Assessment (`ownerAssessmentId`) appends it to the ordered membership.
+
+## Authoring flow
+
+- Assessment builder **Questions**: New question (choose type only) → POST
+  `/api/admin/assessments/[id]/questions` → creates the draft owned by the Assessment with
+  auto-title and opens Config View. **Import config** parses the file, clones Assets, validates
+  reference attachments and creates the Question owned by the Assessment.
+- Config View, Preview and per-Question Sessions are reachable from the owning Assessment; the
+  Config View breadcrumb links to Assessments. The old Question picker, `/admin/questions` list and
+  global `/admin/questions/new` page are retired (both redirect to `/admin/assessments`).
+- The legacy employee direct-Question route (`/employee/questions/<key>` with no `assessmentId`)
+  redirects to `/employee/assessments`; the same route still serves the delivered Attempt journey
+  when `assessmentId` is present. No new direct Sessions are created by the app; existing direct
+  Sessions remain admin-readable.
+
+## Operator gate
+
+Question create/edit/validate/preview/configuration/export/import/materials routes and Config View
+require an Admin session but not the operator-console flag. The operator console still gates
+Platform record, Usage & cost and Configuration register.
+
+## Clean reseed
+
+Every seeded Question is assigned to exactly one seeded Assessment before creation. Drafts publish
+only when every owned Question is Ready. Pilot: Prompt foundations (Conversation),
+Vendor spend audit (Single prompt), Incident response essentials (Multiple choice) and Meeting notes
+to action list (Conversation), plus the Q3 draft. Full: Prompt foundations (3 Single prompt),
+Vendor spend audit (9 Conversation), Incident response essentials (4: 2 MCQ + 2 Conversation),
+Meeting notes (1 Conversation), plus the Q3 draft (2 fixture Questions including the not-ready one
+and the lease Single prompt). No direct Sessions; all seeded Sessions are Assessment Attempts.
+
+## Meeting notes (#396)
+
+`meeting-notes-to-action-list`: Using AI Skills, Business named cohort in both profiles; Meeting
+notes Material created as a file Asset from the old config text with download off; forwarded on
+Reference Turn 1; Files In on; five default Prompting rubrics with their question-specific guidance;
+six Deliverable fields with Behaviour tags (English only → Audience and purpose; separate items →
+Prompt structure; correct owner → Evidence discipline; concise wording → Audience and purpose;
+ordered by due date → Prompt structure; structure and dates → Prompt structure). Golden replay,
+reference-replay verdicts and scored-attempt verdicts are recorded-shape. Root v1 config deleted.

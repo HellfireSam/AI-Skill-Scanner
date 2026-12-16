@@ -14,7 +14,6 @@
       "target": 6,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 110,
       "template": true
     },
@@ -26,7 +25,6 @@
       "target": 4,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "Self-designed",
       "sortOrder": 120,
       "template": true
     },
@@ -38,7 +36,6 @@
       "target": 5,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 130,
       "template": true
     },
@@ -50,7 +47,6 @@
       "target": 1,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "Self-designed",
       "sortOrder": 140,
       "template": true
     },
@@ -62,7 +58,6 @@
       "target": 3,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 150,
       "template": true
     }

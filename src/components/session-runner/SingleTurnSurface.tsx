@@ -699,6 +699,7 @@ export function SingleTurnSurface({
         workspace={workspace}
         statement={question.statement}
         desiredAnswer={question.desiredAnswer}
+        allowCopy={question.allowCopy}
         materialItems={materialItems}
         forwardable={false}
         forwardedIds={[]}

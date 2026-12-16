@@ -64,7 +64,6 @@ type FieldSpec = {
   target: number;
   weight: number;
   dimension: "prompt" | "output";
-  sourceRef: string | null;
 };
 
 const FIXED_FIELDS: FieldSpec[] = FIXED_CONVERSATION_RUBRICS.map((rubric) => ({
@@ -75,7 +74,6 @@ const FIXED_FIELDS: FieldSpec[] = FIXED_CONVERSATION_RUBRICS.map((rubric) => ({
   target: 1,
   weight: 1,
   dimension: "prompt",
-  sourceRef: rubric.sourceRef,
 }));
 
 const DEL_DELIVERS_RESPONSE: FieldSpec = {
@@ -87,7 +85,6 @@ const DEL_DELIVERS_RESPONSE: FieldSpec = {
   target: 1,
   weight: 1,
   dimension: "output",
-  sourceRef: "This case's brief",
 };
 
 /** The semantic source per A1–A5, in order. */
@@ -131,7 +128,6 @@ function outputFieldsFor(questionKey: string): FieldSpec[] {
       target: Number(field.target),
       weight: Number(field.weight),
       dimension: "output" as const,
-      sourceRef: typeof field.sourceRef === "string" ? field.sourceRef : null,
     }));
 }
 
@@ -334,7 +330,6 @@ function transformProtocolFixture(document: Record<string, unknown>): void {
       target: field.target,
       weight: field.weight,
       dimension: field.dimension,
-      sourceRef: field.sourceRef,
     })),
   };
 }

@@ -23,7 +23,7 @@ import {
   COURSE_CATALOGUE,
   COURSE_LIBRARY_PATH,
   courseCategoryCount,
-} from "../src/lib/course-catalogue";
+} from "../src/lib/classification-taxonomy";
 import {
   LEARNER_LABEL_BANDS,
   LEARNER_LABEL_NAMES,
@@ -58,12 +58,17 @@ import {
   type HomeNextWork,
 } from "../src/components/employee-home/presentation";
 import {
-  BREAKDOWN,
-  FLUENCY,
   LEARNING,
   STANDING_BANDS,
-  TAKEAWAYS,
 } from "../src/components/employee-home/static-figures";
+import {
+  EMPLOYEE_SCORE_TARGET,
+  computeEmployeeDashboard,
+  type DashboardCompletedAssessment,
+  type DashboardDeliveredAssessment,
+  type DashboardEmployee,
+  type DashboardFeedbackAttempt,
+} from "../src/lib/employee-dashboard";
 import { assert, equal, suite } from "../tests/harness/index";
 
 suite("employee-home", async () => {
@@ -95,7 +100,7 @@ function row(overrides: Partial<EmployeeAssessmentRow> = {}): EmployeeAssessment
     timeLimitSeconds: 1800,
     attemptPolicy: { maxAttempts: 3, unlimitedAttempts: false, attemptAggregation: "highest" },
     weights: null,
-    functionNames: ["Business"],
+    type: "Using AI Skills",
     state: "not_started",
     questionsTotal: 2,
     questionsDone: 0,
@@ -480,48 +485,16 @@ function testStatusAndNextWork(): void {
 }
 
 function testStaticFigures(): void {
-  console.log("the approved static figures use four learner labels, no provenance label and no retired sections");
-  const rendered = JSON.stringify({ FLUENCY, LEARNING, BREAKDOWN, TAKEAWAYS });
-  assert(!/\bdemo\b/i.test(rendered), "no approved static figure or copy says demo");
-  equal(FLUENCY.score, 78, "the approved AI-fluency score stays 78");
-  equal(FLUENCY.level, "Practicing", "78 sits in the Practicing band (65–84.9)");
-  equal(
-    learnerLabelForScore(FLUENCY.score).name,
-    FLUENCY.level,
-    "the approved standing agrees with the shared learner-label thresholds",
-  );
-  equal(
-    STANDING_BANDS.map((band) => band.name),
-    ["Foundational", "Emerging", "Practicing", "Fluent"],
-    "the standing ladder has the four learner labels in band order",
-  );
-  equal(STANDING_BANDS, LEARNER_LABEL_BANDS, "the home ladder uses the shared band definitions");
+  console.log("the course counters and course journey keep the approved static figures, unlabelled");
+  const rendered = JSON.stringify({ LEARNING });
+  assert(!/\bdemo\b/i.test(rendered), "no approved static figure says demo");
   equal(STANDING_BANDS.length, 4, "the standing ladder has four bands");
-  equal(
-    STANDING_BANDS.findIndex((band) => band.name === FLUENCY.level),
-    2,
-    "Practicing is the third of four bands",
-  );
-  equal(LEARNING.stats.length, 3, "the three learning-progress counters stay");
-  equal(BREAKDOWN.peers.yourScore, 78, "the approved score-breakdown peers stay 78 / 74");
-  equal(BREAKDOWN.types.length, 3, "the three assessment types stay");
-  equal(Object.keys(TAKEAWAYS).sort(), ["improvements", "strengths"], "only the two takeaway columns remain");
-  assert(!("nextSteps" in TAKEAWAYS), "the retired Your next steps column is gone");
-  equal(TAKEAWAYS.improvements.items.length, 2, "two improvement points");
+  equal(STANDING_BANDS, LEARNER_LABEL_BANDS, "the home ladder uses the shared band definitions");
+  equal(LEARNING.coursesCompleted, 2, "Courses completed keeps the approved static figure 2");
+  equal(LEARNING.coursesOutstanding, 2, "the Outstanding course counter keeps the approved static figure 2");
+  equal(LEARNING.courseTotal, COURSE_CATALOGUE.length, "the course total derives from the ten-course catalogue");
 
-  console.log("the learning journey is the three catalogue categories with approved static completion counts");
-  equal(
-    LEARNING.stats[2],
-    {
-      key: "courses",
-      icon: "cap",
-      value: 2,
-      label: "Courses completed",
-      meta: `(of ${COURSE_CATALOGUE.length} in the library)`,
-      tone: "orange",
-    },
-    "Courses completed reads 2 of the ten-course library (total from the catalogue)",
-  );
+  console.log("the course journey is the three catalogue categories with approved static completion counts");
   equal(
     COURSE_CATEGORIES.map((category) => courseCategoryCount(category)),
     [3, 5, 2],
@@ -558,6 +531,155 @@ function testStaticFigures(): void {
     ],
     "the approved journey counts are 1 of 3, 1 of 5 and 0 of 2",
   );
+}
+
+function testDashboardModel(): void {
+  console.log("the dashboard derives AI fluency from the unweighted mean across completed Assessments including MCQ-only");
+  const employees: DashboardEmployee[] = [
+    { id: 1, name: "Amara Okafor", departmentId: 10, departmentName: "Finance", functionId: 100, functionName: "Business" },
+    { id: 2, name: "Bola Adeyemi", departmentId: 10, departmentName: "Finance", functionId: 100, functionName: "Business" },
+    { id: 3, name: "Chen Wei", departmentId: 11, departmentName: "Sales", functionId: 100, functionName: "Business" },
+    { id: 4, name: "Dara Ito", departmentId: 20, departmentName: "IT Service Desk", functionId: 200, functionName: "IT" },
+    { id: 5, name: "Eli Novak", departmentId: 10, departmentName: "Finance", functionId: 100, functionName: "Business" },
+  ];
+  const delivered: DashboardDeliveredAssessment[] = [
+    { assessmentId: 1, name: "Prompt foundations", type: "Foundational AI Skills", examineeIds: [1, 2, 3, 4] },
+    { assessmentId: 2, name: "Vendor spend audit", type: "Using AI Skills", examineeIds: [1, 2] },
+    { assessmentId: 3, name: "Incident response essentials", type: "Foundational AI Skills", examineeIds: [1, 4] },
+    { assessmentId: 4, name: "Q3 customer insight", type: "Building AI Skills", examineeIds: [1, 2] },
+  ];
+  const completed: DashboardCompletedAssessment[] = [
+    // Amara: 60, 80 and an MCQ-only 40 -> unweighted mean 60 (Emerging), all three contribute.
+    { assessmentId: 1, assessmentName: "Prompt foundations", type: "Foundational AI Skills", employeeId: 1, finalScore: 60, completedAt: "2026-11-01T10:00:00.000Z" },
+    { assessmentId: 2, assessmentName: "Vendor spend audit", type: "Using AI Skills", employeeId: 1, finalScore: 80, completedAt: "2026-11-10T10:00:00.000Z" },
+    { assessmentId: 3, assessmentName: "Incident response essentials", type: "Foundational AI Skills", employeeId: 1, finalScore: 40, completedAt: "2026-11-20T10:00:00.000Z" },
+    // Peers with at least one completed Assessment.
+    { assessmentId: 1, assessmentName: "Prompt foundations", type: "Foundational AI Skills", employeeId: 2, finalScore: 70, completedAt: "2026-11-05T10:00:00.000Z" },
+    { assessmentId: 2, assessmentName: "Vendor spend audit", type: "Using AI Skills", employeeId: 2, finalScore: 90, completedAt: "2026-11-06T10:00:00.000Z" },
+    { assessmentId: 1, assessmentName: "Prompt foundations", type: "Foundational AI Skills", employeeId: 3, finalScore: 50, completedAt: "2026-11-07T10:00:00.000Z" },
+    { assessmentId: 3, assessmentName: "Incident response essentials", type: "Foundational AI Skills", employeeId: 4, finalScore: 30, completedAt: "2026-11-08T10:00:00.000Z" },
+    // Employee 5 delivered but no completed Assessment: excluded from peer cohorts.
+    { assessmentId: 4, assessmentName: "Q3 customer insight", type: "Building AI Skills", employeeId: 2, finalScore: 95, completedAt: "2026-11-09T10:00:00.000Z" },
+  ];
+  const feedbackAttempts: DashboardFeedbackAttempt[] = [
+    {
+      assessmentId: 2,
+      assessmentName: "Vendor spend audit",
+      attemptNumber: 1,
+      completedAt: "2026-11-10T10:00:00.000Z",
+      fields: [
+        { key: "a", label: "Checks output", dimension: "output", score: 100, overview: "The reply cites the source.", tip: null },
+        { key: "b", label: "Marks gaps", dimension: "output", score: 0, overview: null, tip: "Say what is missing." },
+      ],
+    },
+    {
+      assessmentId: 1,
+      assessmentName: "Prompt foundations",
+      attemptNumber: 1,
+      completedAt: "2026-11-01T10:00:00.000Z",
+      fields: [
+        { key: "c", label: "Older field", dimension: "output", score: 100, overview: "Older wording.", tip: null },
+        { key: "d", label: "Older gap", dimension: "output", score: 0, overview: "Older gap wording.", tip: null },
+      ],
+    },
+  ];
+  const model = computeEmployeeDashboard({ employee: employees[0]!, employees, delivered, completed, feedbackAttempts });
+  equal(model.fluency.score, 60, "unweighted mean of 60, 80 and 40 is 60 (all completed Assessments count equally)");
+  equal(model.fluency.label?.name, "Emerging", "aggregate 60 sits in the Emerging band");
+  equal(model.fluency.movement?.points, -40, "movement is the latest completed Assessment (40) minus the previous (80) = -40");
+  assert(
+    model.fluency.movement !== null && model.fluency.movement.previousAssessmentName === "Vendor spend audit",
+    "movement compares the latest completed Assessment with the previous one",
+  );
+  equal(model.fluency.percentiles.department.peerCount, 1, "Department peers are the other Finance employees with a completed Assessment (employee 5 has none)");
+  equal(model.fluency.percentiles.department.percentile, 0, "the one Finance peer (85) scored above 60, so 0% scored strictly lower");
+  equal(model.fluency.percentiles.function.peerCount, 2, "Function peers are the other Business employees with a completed Assessment");
+  equal(model.fluency.percentiles.function.percentile, 50, "one of two Business peers (50) scored strictly lower than 60");
+  equal(model.fluency.percentiles.organization.peerCount, 3, "Organization peers are every other employee with a completed Assessment");
+  equal(model.fluency.percentiles.organization.percentile, 67, "2 of 3 peers scored strictly lower than 60");
+  equal(model.learning.assessmentsDelivered, 4, "four Assessments are delivered to Amara");
+  equal(model.learning.assessmentsCompleted, 3, "three delivered Assessments are completed");
+  equal(
+    model.learning.byType.map((entry) => ({ type: entry.type, completed: entry.completed, delivered: entry.delivered })),
+    [
+      { type: "Foundational AI Skills", completed: 2, delivered: 2 },
+      { type: "Using AI Skills", completed: 1, delivered: 1 },
+      { type: "Building AI Skills", completed: 0, delivered: 1 },
+    ],
+    "the journey by Assessment type is real completed of delivered",
+  );
+  equal(model.breakdown.target, EMPLOYEE_SCORE_TARGET, "the breakdown target is 80");
+  equal(
+    model.breakdown.types.map((entry) => ({ type: entry.type, you: entry.yourAverage, peer: entry.peerAverage, n: entry.assessments })),
+    [
+      { type: "Foundational AI Skills", you: 50, peer: 50, n: 2 },
+      { type: "Using AI Skills", you: 80, peer: 90, n: 1 },
+    ],
+    "only completed Assessment types appear, with real peer averages",
+  );
+  equal(model.takeaways.strengths.length, 1, "up to two strengths from stored overview wording");
+  equal(model.takeaways.improvements.length, 1, "up to two improvements from stored tip wording");
+  equal(model.takeaways.strengths[0]?.text, "The reply cites the source.", "the strength uses the stored overview");
+  equal(model.takeaways.improvements[0]?.text, "Say what is missing.", "the improvement uses the stored general tip");
+  equal(model.takeaways.sourceAssessmentName, "Vendor spend audit", "the latest feedback-bearing Attempt supplies the takeaways");
+
+  console.log("a completed Assessment remains in the aggregate even after a later audience change");
+  const historical = computeEmployeeDashboard({
+    employee: employees[0]!,
+    employees,
+    delivered,
+    completed: [
+      ...completed,
+      { assessmentId: 99, assessmentName: "Retired audience assessment", type: "Building AI Skills", employeeId: 1, finalScore: 40, completedAt: "2026-10-01T10:00:00.000Z" },
+    ],
+    feedbackAttempts: [],
+  });
+  equal(historical.fluency.score, 55, "the unweighted mean includes the completed Assessment no longer in the latest audience (60+80+40+40)/4 = 55");
+  equal(historical.learning.assessmentsCompleted, 4, "the completed count includes the historical completed Assessment");
+  equal(historical.learning.assessmentsDelivered, 4, "the delivered count still reflects the latest audience");
+
+  console.log("the dashboard shows honest empty states with no qualifying Attempt or peer");
+  const empty = computeEmployeeDashboard({
+    employee: employees[4]!,
+    employees,
+    delivered,
+    completed,
+    feedbackAttempts: [],
+  });
+  equal(empty.fluency.score, null, "no completed Assessment means no fluency score");
+  equal(empty.fluency.label, null, "no completed Assessment means no learner label");
+  equal(empty.fluency.movement, null, "no completed Assessment means no movement");
+  equal(empty.fluency.percentiles.department.percentile, null, "no peer comparison without a completed Assessment");
+  equal(empty.breakdown.types.length, 0, "no completed type appears in the breakdown");
+  equal(empty.takeaways.strengths.length, 0, "no takeaways without feedback");
+  assert(
+    !JSON.stringify(model).includes("78") && !JSON.stringify(empty).includes("78"),
+    "no static 78 leaks into the derived dashboard",
+  );
+
+  console.log("a single completed Assessment has no movement and a single peer yields a percentile");
+  const salesPeer: DashboardEmployee = {
+    id: 6,
+    name: "Femi Adebayo",
+    departmentId: 11,
+    departmentName: "Sales",
+    functionId: 100,
+    functionName: "Business",
+  };
+  const one = computeEmployeeDashboard({
+    employee: employees[2]!,
+    employees: [...employees, salesPeer],
+    delivered: [...delivered, { assessmentId: 1, name: "Prompt foundations", type: "Foundational AI Skills", examineeIds: [1, 2, 3, 4, 6] }],
+    completed: [
+      ...completed,
+      { assessmentId: 1, assessmentName: "Prompt foundations", type: "Foundational AI Skills", employeeId: 6, finalScore: 20, completedAt: "2026-12-01T10:00:00.000Z" },
+    ],
+    feedbackAttempts: [],
+  });
+  equal(one.fluency.score, 50, "the one completed Assessment is the aggregate");
+  equal(one.fluency.movement, null, "with one completed Assessment there is no previous Assessment to move from");
+  equal(one.fluency.percentiles.department.peerCount, 1, "Sales has one peer with a completed Assessment");
+  equal(one.fluency.percentiles.department.percentile, 100, "one peer lower gives 100th percentile, not a thin-sample empty state");
 }
 
 function testAdminFourLabelBands(): void {
@@ -639,12 +761,44 @@ function testProductCopy(): void {
   equal(hits, [], "no product source names an old five-label level");
 }
 
+function testSharedChromeContract(): void {
+  console.log("the employee header, in-page tabs and orange/black rules follow the shared chrome (#398)");
+  const topbar = fs.readFileSync(path.join(process.cwd(), "src/components/EmployeeTopbar.tsx"), "utf8");
+  assert(topbar.includes("AppTopbar"), "the employee header renders the shared admin chrome");
+  assert(
+    !topbar.includes("SettingsMenu") && !/\bsettings=/i.test(topbar),
+    "the employee header never renders the operator Settings menu",
+  );
+  assert(
+    topbar.includes("Dashboard") && topbar.includes("Assessments") && topbar.includes("Course Library"),
+    "the employee navigation keeps Dashboard / Assessments / Course Library",
+  );
+  const listCss = fs.readFileSync(
+    path.join(process.cwd(), "src/components/employee-assessments/AssessmentsList.module.css"),
+    "utf8",
+  );
+  const activeTab = listCss.slice(listCss.indexOf('.tab[aria-selected="true"]::after'));
+  assert(
+    activeTab.slice(0, 260).includes("background: var(--ink)") &&
+      !activeTab.slice(0, 260).includes("background: var(--orange)"),
+    "the employee Assessments active tab uses the black in-page underline",
+  );
+  const baseCss = fs.readFileSync(path.join(process.cwd(), "src/app/styles/base.css"), "utf8");
+  const band = baseCss.slice(baseCss.indexOf("  .band {"), baseCss.indexOf("  .band {") + 260);
+  assert(
+    band.includes("border-top: 0") && band.includes("border-bottom: 1px solid var(--line)"),
+    "the summary band sits under the orange rule without an opening black rule",
+  );
+}
+
 testRoutesAndNavigation();
 testRowStates();
 testRowMetadata();
 testActions();
 testStatusAndNextWork();
 testStaticFigures();
+testDashboardModel();
+testSharedChromeContract();
 testAdminFourLabelBands();
 testProductCopy();
 

@@ -1,4 +1,5 @@
-import { FLUENCY, STANDING_BANDS } from "./static-figures";
+import type { DashboardFluency } from "../../lib/employee-dashboard";
+import { STANDING_BANDS } from "./static-figures";
 import styles from "./Dashboard.module.css";
 
 /** Colours of the four standing segments; the current band's segment is the solid orange. */
@@ -25,20 +26,48 @@ function ordinal(value: number): string {
  * learner label and movement, the four-band standing ladder (Foundational /
  * Emerging / Practicing / Fluent, with each band's issuer definition as its
  * title) and the Department → Function → Company percentile columns. All
- * figures are the approved static figures; the Department and Function names
- * are the employee's real ones.
+ * figure is the unweighted mean of the employee's per-Assessment Final Scores
+ * across completed Assessments, the label is the aggregate four-band Learner
+ * label, and the percentiles compare against peers with at least one completed
+ * Assessment (#397). With no completed Assessment the card renders an honest
+ * empty state, never a static 78.
  */
 export function FluencyCard({
   organizationName,
   departmentName,
   functionName,
+  fluency,
 }: {
   organizationName: string;
   departmentName: string | null;
   functionName: string | null;
+  fluency: DashboardFluency;
 }) {
-  const percentile = ordinal(FLUENCY.percentile);
-  const currentLevel = STANDING_BANDS.findIndex((band) => band.name === FLUENCY.level);
+  if (fluency.score === null || fluency.label === null) {
+    return (
+      <section className={styles.card} aria-labelledby="employee-fluency-title">
+        <div className={styles.cardHead}>
+          <h2 className={styles.cardTitle} id="employee-fluency-title">
+            Your AI fluency
+          </h2>
+        </div>
+        <div className={styles.emptyState} role="status">
+          <b>No completed Assessments yet</b>
+          Your AI fluency score, learner label, movement and percentiles appear once you complete an Assessment.
+        </div>
+      </section>
+    );
+  }
+  const score = fluency.score;
+  const label = fluency.label;
+  const currentLevel = STANDING_BANDS.findIndex((band) => band.name === label.name);
+  const departmentPercentile = fluency.percentiles.department;
+  const percentile =
+    departmentPercentile.percentile === null ? null : ordinal(departmentPercentile.percentile);
+  const peerCopy = (entry: typeof departmentPercentile) =>
+    entry.percentile === null
+      ? "No peer comparison yet"
+      : `${ordinal(entry.percentile)} percentile · ${entry.peerCount} peer${entry.peerCount === 1 ? "" : "s"}`;
   /*
    * The proposal's sentence names the Department and the Organization. Real
    * Department names are longer than the proposal's "Finance", and the standing
@@ -47,24 +76,23 @@ export function FluencyCard({
    * (the Company column beside it still names the Organization).
    */
   const fullPercentileSentence =
-    departmentName !== null
-      ? `You are in the ${percentile} percentile in ${departmentName} at ${organizationName}`
-      : `You are in the ${percentile} percentile at ${organizationName}`;
+    percentile === null
+      ? departmentName !== null
+        ? `Not enough peers in ${departmentName} yet`
+        : "Not enough peers yet"
+      : departmentName !== null
+        ? `You are in the ${percentile} percentile in ${departmentName} at ${organizationName}`
+        : `You are in the ${percentile} percentile at ${organizationName}`;
   const percentileSentence =
-    departmentName !== null && fullPercentileSentence.length > 50
+    percentile !== null && departmentName !== null && fullPercentileSentence.length > 50
       ? `You are in the ${percentile} percentile in ${departmentName}`
       : fullPercentileSentence;
 
-  const ranks = FLUENCY.ranks.map((rank) => ({
-    label: rank.label,
-    name:
-      rank.key === "department"
-        ? (departmentName ?? "—")
-        : rank.key === "function"
-          ? (functionName ?? "—")
-          : organizationName,
-    percentile: rank.percentile,
-  }));
+  const ranks = [
+    { label: "Department", name: departmentName ?? "—", entry: fluency.percentiles.department },
+    { label: "Function", name: functionName ?? "—", entry: fluency.percentiles.function },
+    { label: "Organization", name: organizationName, entry: fluency.percentiles.organization },
+  ];
 
   return (
     <section className={styles.card} aria-labelledby="employee-fluency-title">
@@ -79,7 +107,7 @@ export function FluencyCard({
           <svg
             viewBox="0 0 200 200"
             role="img"
-            aria-label={`AI fluency ${FLUENCY.score} out of ${FLUENCY.scoreOutOf}, ${FLUENCY.level} level.`}
+            aria-label={`AI fluency ${score} out of 100, ${label.name} level.`}
           >
             <circle cx="100" cy="100" r="78" fill="none" stroke="#f0f2f4" strokeWidth="16" />
             <circle
@@ -91,22 +119,27 @@ export function FluencyCard({
               strokeWidth="16"
               strokeLinecap="butt"
               pathLength={100}
-              strokeDasharray={`${FLUENCY.score} ${100 - FLUENCY.score}`}
+              strokeDasharray={`${score} ${100 - score}`}
               transform="rotate(-90 100 100)"
             />
           </svg>
           <div className={styles.dialCenter}>
             <span className={`${styles.score} ${styles.num}`}>
-              <b className={styles.scoreValue}>{FLUENCY.score}</b>
-              <small className={styles.scoreOutOf}>/{FLUENCY.scoreOutOf}</small>
+              <b className={styles.scoreValue}>{score}</b>
+              <small className={styles.scoreOutOf}>/100</small>
             </span>
             <span className={styles.scoreLabel}>Score</span>
           </div>
         </div>
 
         <div className={styles.level}>
-          <div className={styles.levelName}>{FLUENCY.level}</div>
-          <div className={styles.levelPct}>{percentile} percentile</div>
+          <div className={styles.levelName}>{label.name}</div>
+          <div className={styles.levelPct}>{percentile === null ? "No peer comparison yet" : `${percentile} percentile`}</div>
+          <div className={styles.movement}>
+            {fluency.movement === null
+              ? "First completed Assessment"
+              : `${fluency.movement.points > 0 ? "+" : ""}${fluency.movement.points} points since ${fluency.movement.previousAssessmentName}`}
+          </div>
         </div>
 
         <div className={styles.standing}>
@@ -126,7 +159,7 @@ export function FluencyCard({
             <div
               className={styles.ladderBand}
               role="img"
-              aria-label={`Role level ladder. You are at ${FLUENCY.level}, level ${currentLevel + 1} of ${STANDING_BANDS.length}: ${STANDING_BANDS.map((band) => band.name).join(", ")}.`}
+              aria-label={`Role level ladder. You are at ${label.name}, level ${currentLevel + 1} of ${STANDING_BANDS.length}: ${STANDING_BANDS.map((band) => band.name).join(", ")}.`}
             >
               {STANDING_BANDS.map((band, index) => (
                 <i key={band.name} style={{ background: SEGMENT_COLOURS[index] }} />
@@ -143,8 +176,16 @@ export function FluencyCard({
                   {rank.name}
                 </div>
                 <div className={`${styles.rankScore} ${styles.num}`}>
-                  <span className={styles.rankValue}>{ordinal(rank.percentile)}</span>
-                  <span className={styles.rankP}>percentile</span>
+                  {rank.entry.percentile === null ? (
+                    <span className={styles.rankP}>{peerCopy(rank.entry)}</span>
+                  ) : (
+                    <>
+                      <span className={styles.rankValue}>{ordinal(rank.entry.percentile)}</span>
+                      <span className={styles.rankP}>
+                        percentile · {rank.entry.peerCount} peer{rank.entry.peerCount === 1 ? "" : "s"}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
             ))}

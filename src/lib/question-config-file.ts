@@ -19,7 +19,7 @@
  * refuses a file that cannot be that contract's snapshot.
  */
 
-import { isAuthoredFieldBehaviour } from "./feedback-behaviour";
+import { isAuthoredFieldBehaviour } from "./classification-taxonomy";
 import {
   QUESTION_TYPE_LABELS,
   type QuestionConfigurationSnapshot,
@@ -156,16 +156,24 @@ function shellShapeError(shell: unknown, questionType: QuestionType): string | n
   if (typeof shell.attemptAggregation !== "string") return invalid;
   if (!Array.isArray(shell.fields)) return invalid;
   if (!Array.isArray(shell.options)) return invalid;
+  // The optional Allow copying settings (#389): historical files omit them and
+  // resolve all three on; a present value must carry its three Booleans.
+  if (shell.allowCopy !== undefined && shell.allowCopy !== null) {
+    if (!isRecord(shell.allowCopy)) return invalid;
+    for (const key of ["problemStatement", "expectedOutput", "materials"] as const) {
+      const value = shell.allowCopy[key];
+      if (value !== undefined && typeof value !== "boolean") return invalid;
+    }
+  }
   for (const field of shell.fields) {
     if (!isRecord(field)) return invalid;
     if (typeof field.label !== "string" || typeof field.description !== "string") return invalid;
     if (typeof field.kind !== "string" || typeof field.dimension !== "string") return invalid;
     if (!isFiniteNumber(field.weight)) return invalid;
-    // The optional authored Behaviour tag (#385) is Deliverable-only and must be
-    // one of the six behaviours or the explicit Unclassified value.
+    // The optional authored Behaviour tag (#385/#390) may sit on any field and
+    // must be one of the taxonomy's behaviours or the explicit Unclassified value.
     if (field.behaviour !== undefined && field.behaviour !== null) {
       if (typeof field.behaviour !== "string" || !isAuthoredFieldBehaviour(field.behaviour)) return invalid;
-      if (field.dimension !== "output") return invalid;
     }
   }
   for (const option of shell.options) {
@@ -277,6 +285,23 @@ function configurationShapeError(configuration: unknown, questionType: QuestionT
     const reference = configuration.referenceConversation;
     if (!isRecord(reference) || !Array.isArray(reference.turns)) return invalid;
     if (!reference.turns.every((turn) => isRecord(turn) && typeof turn.input === "string")) return invalid;
+    // Reference-only Turn attachments (#391): optional on a text-only Turn; when
+    // present each is an upload referencing a Question Asset id or a forwarded
+    // Material Item id. The save/import path checks capabilities and ownership.
+    for (const turn of reference.turns as Record<string, unknown>[]) {
+      if (turn.attachments === undefined || turn.attachments === null) continue;
+      if (!Array.isArray(turn.attachments)) return invalid;
+      for (const attachment of turn.attachments) {
+        if (!isRecord(attachment)) return invalid;
+        if (attachment.source !== "upload" && attachment.source !== "material") return invalid;
+        if (attachment.id !== undefined && !isNonEmptyString(attachment.id)) return invalid;
+        if (attachment.source === "upload") {
+          if (!Number.isInteger(attachment.assetId) || (attachment.assetId as number) <= 0) return invalid;
+        } else if (!isNonEmptyString(attachment.materialItemId)) {
+          return invalid;
+        }
+      }
+    }
   }
 
   const guardrails = configuration.guardrails;

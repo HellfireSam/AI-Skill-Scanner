@@ -29,7 +29,7 @@ import {
   type PreviewSessionRecord,
 } from "../src/lib/assessment-preview";
 import { computeEmployeeAssessmentReport } from "../src/lib/employee-assessment-report";
-import { courseLibraryHref } from "../src/lib/course-catalogue";
+import { courseLibraryHref } from "../src/lib/classification-taxonomy";
 import type {
   AssessmentQuestionSummary,
   AssessmentRecord,
@@ -65,6 +65,7 @@ function snapshotOf(questions: AssessmentQuestionSummary[]): AssessmentVersionSn
   return {
     name: "Preview foundations",
     description: "Preview report test.",
+    type: "Foundational AI Skills",
     weights: WEIGHTS,
     attemptPolicy: POLICY,
     timeLimitSeconds: 1800,
@@ -416,12 +417,12 @@ suite("assessment-preview", async () => {
       name: "Draft check",
       description: "A draft preview.",
       status: "draft",
+      type: "Using AI Skills",
       weights: WEIGHTS,
       attemptPolicy: POLICY,
       timeLimitSeconds: 1800,
       dueDate: "2027-01-15",
       questions: [question(1, "mcq", "multiple_choice", 0)],
-      functionIds: [],
       examineeIds: [],
       publishedVersion: null,
       publishedAt: null,

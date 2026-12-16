@@ -51,6 +51,7 @@ interface TextMaterialDraft {
   content: string;
   shownToExaminee: boolean;
   inAgentContext: boolean;
+  downloadable: boolean;
 }
 
 /** The replace form's draft (#291): new content for an existing text-authored Material. */
@@ -145,10 +146,10 @@ function ChannelToggle({
  * Item and no new Material kind exists. Pre-#285 inline text items keep rendering
  * and saving as they are.
  *
- * Each item keeps its title and ordered controls, but the two channels are only
- * **Shown to examinee** and **Shared with agent**: download is always allowed and
- * is no longer a per-item choice, the `{{material_N}}` chip and the View/Preview
- * text affordances are gone, and the one prompt preview lives on the Agent tab.
+ * Each item keeps its title and ordered controls: **Shown to examinee**,
+ * **Shared with agent** and the per-item **Allow download** permission (default
+ * off, #389); the `{{material_N}}` chip and the View/Preview text affordances are
+ * gone, and the one prompt preview lives on the Agent tab.
  */
 export function MaterialsEditor({
   questionKey,
@@ -175,7 +176,11 @@ export function MaterialsEditor({
     onChange(items.map((item, current) => (current === index ? { ...item, ...patch } : item)));
   };
 
-  const updateDisclosure = (index: number, channel: "shownToExaminee" | "inAgentContext", value: boolean) => {
+  const updateDisclosure = (
+    index: number,
+    channel: "shownToExaminee" | "inAgentContext" | "downloadable",
+    value: boolean,
+  ) => {
     update(index, { disclosure: { ...items[index].disclosure, [channel]: value } });
   };
 
@@ -206,6 +211,7 @@ export function MaterialsEditor({
       content: "",
       shownToExaminee: true,
       inAgentContext: !examineeOnly,
+      downloadable: false,
     });
     setTextError(null);
   };
@@ -279,6 +285,7 @@ export function MaterialsEditor({
           disclosure: {
             shownToExaminee: draft.shownToExaminee,
             inAgentContext: examineeOnly ? false : draft.inAgentContext,
+            downloadable: draft.downloadable,
           },
         }),
       });
@@ -592,6 +599,13 @@ export function MaterialsEditor({
                   />
                 </div>
               )}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <ChannelToggle
+                  label={CONFIG_COPY.materials.downloadLabel}
+                  checked={draft.downloadable}
+                  onChange={(value) => updateDraft({ downloadable: value })}
+                />
+              </div>
               {textError === null ? null : (
                 <p role="alert" className="note note-danger micro">
                   {textError}
@@ -712,6 +726,16 @@ export function MaterialsEditor({
                           ? " · image"
                           : ` · ${asset.extraction?.characterCount ?? 0} characters extracted`}
                       </span>
+                      {assetUrls[asset.id] ? (
+                        <a
+                          href={assetUrls[asset.id]}
+                          className="link text-[11.5px]"
+                          download={asset.filename}
+                          aria-label={`Download ${asset.filename}`}
+                        >
+                          Download
+                        </a>
+                      ) : null}
                     </div>
                     {isImageMimeType(asset.mimeType) && assetUrls[asset.id] ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -802,6 +826,16 @@ export function MaterialsEditor({
                     />
                   </div>
                 )}
+                <div className="space-y-1">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <ChannelToggle
+                      label={CONFIG_COPY.materials.downloadLabel}
+                      checked={item.disclosure.downloadable}
+                      onChange={(value) => updateDisclosure(index, "downloadable", value)}
+                    />
+                  </div>
+                  <p className="hint">{CONFIG_COPY.materials.downloadHint}</p>
+                </div>
               </div>
             </div>
           );

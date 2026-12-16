@@ -57,13 +57,13 @@
  *   (`course-catalogue.ts`, never duplicated here) chosen from the gap fields'
  *   mapped behaviours (then an MCQ gap) and linked to their Course Library row
  *   anchors, with the category and length shown beside each title.
- * - **Assessment comparison.** Peer average at ≥3 other employees' completed
- *   submitted Attempts at the same Assessment and pinned version (self excluded,
- *   same 0-rule, Preview Runs never enter), percentile at ≥20, honest fallback
- *   below. The percentile is defined as the share of peer Attempts scoring
- *   **strictly lower** than this Attempt's score, rounded to the nearest whole
- *   percent (ties are not "higher than"); aggregate only, no individual peer
- *   data or small-cell output.
+ * - **Assessment comparison.** Peer average and percentile from ≥1 other
+ *   employee's completed submitted Attempts at the same Assessment and pinned
+ *   version (self excluded, same 0-rule, Preview Runs never enter); the honest
+ *   no-peers-yet state when none exist. The percentile is defined as the share of
+ *   peer Attempts scoring **strictly lower** than this Attempt's score, rounded to
+ *   the nearest whole percent (ties are not "higher than"); aggregate only, no
+ *   individual peer data or small-cell output.
  * - **States.** `scoring` (a judge is still pending — no figures, refresh),
  *   `completed`, `incomplete` (an in-progress Attempt — no fabricated completed
  *   figures, offers Continue back to the Attempt entry route). Completion date
@@ -77,17 +77,16 @@
  */
 
 import {
-  COURSE_CATALOGUE,
+  CLASSIFICATION_TAXONOMY,
   courseLibraryHref,
+  coursesForBehaviour,
+  mcqCourse,
+  resolveFieldBehaviour,
+  type ClassificationTaxonomy,
   type CourseCatalogueEntry,
   type CourseCategory,
-} from "./course-catalogue";
-import {
-  BEHAVIOUR_COURSE_TAGS,
-  FEEDBACK_BEHAVIOURS,
-  resolveFieldBehaviour,
   type FeedbackBehaviour,
-} from "./feedback-behaviour";
+} from "./classification-taxonomy";
 import { formatScore } from "./format";
 import {
   LEARNER_LABEL_BANDS,
@@ -273,14 +272,14 @@ export interface AssessmentReportCourse {
 export interface AssessmentReportComparison {
   /** Peer Attempts in the cohort (always ≥0). UI only prints it when available. */
   peerCount: number;
-  /** Mean of peer Attempt scores, one decimal; null below the ≥3 threshold. */
+  /** Mean of peer Attempt scores, one decimal; null with no peer Attempts (#392). */
   average: number | null;
   averageAvailable: boolean;
-  /** Share of peer Attempts scoring strictly lower, whole percent; null below ≥20. */
+  /** Share of peer Attempts scoring strictly lower, whole percent; null with no peers (#392). */
   percentile: number | null;
   percentileAvailable: boolean;
   percentileSentence: string | null;
-  /** The honest below-threshold fallback, or null when every figure is shown. */
+  /** The honest no-peers-yet state, or null once a peer Attempt exists. */
   fallback: string | null;
 }
 
@@ -444,10 +443,10 @@ export const MCQ_NOT_APPLICABLE_COPY = {
 // Comparison and behaviour thresholds (documented and tested)
 // ---------------------------------------------------------------------------
 
-/** Show the peer average once at least this many peer Attempts exist. */
-export const COMPARISON_AVERAGE_MIN_ATTEMPTS = 3;
-/** Show the percentile once at least this many peer Attempts exist. */
-export const COMPARISON_PERCENTILE_MIN_ATTEMPTS = 20;
+/** Show the peer average once at least this many peer Attempts exist (#392: ≥1). */
+export const COMPARISON_AVERAGE_MIN_ATTEMPTS = 1;
+/** Show the percentile once at least this many peer Attempts exist (#392: ≥1). */
+export const COMPARISON_PERCENTILE_MIN_ATTEMPTS = 1;
 
 /**
  * Token Efficiency is a Scoring Dimension, not a Rubric Field: it keeps the
@@ -483,9 +482,6 @@ const TOKEN_EFFICIENCY_COPY = {
     detail: "to use fewer tokens.",
   },
 } as const;
-
-/** The catalogue behaviour tag that maps Multiple choice performance to a course. */
-const MCQ_COURSE_BEHAVIOUR = "MCQ concept knowledge";
 
 // ---------------------------------------------------------------------------
 // Small pure helpers
@@ -583,13 +579,12 @@ function buildComparison(
   const percentileAvailable = peerCount >= COMPARISON_PERCENTILE_MIN_ATTEMPTS;
   const average = averageAvailable ? roundOneDecimal(mean(peerScores)) : null;
   const percentile = percentileAvailable ? percentileRank(attemptScore, peerScores) : null;
-  let fallback: string | null = null;
-  if (!averageAvailable) {
-    fallback =
-      "Not enough completions yet. The peer average appears once at least 3 employees have submitted this version, and the percentile once at least 20 have.";
-  } else if (!percentileAvailable) {
-    fallback = "Not enough completions yet to rank you. The percentile appears once at least 20 employees have submitted this version.";
-  }
+  // #392: with ≥1 peer Attempt both the average and the percentile show; the
+  // only fallback is the honest no-peers-yet state.
+  const fallback =
+    peerCount === 0
+      ? "No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment."
+      : null;
   return {
     peerCount,
     average,
@@ -670,6 +665,7 @@ function nonEmptyText(value: string | null | undefined): string | null {
 function collectFieldOutcomes(
   questions: readonly AssessmentAttemptQuestionResult[],
   activeDimensions: ActiveDimensions,
+  taxonomy: ClassificationTaxonomy,
 ): CollectedFieldOutcomes {
   const occurrences: FieldOccurrence[] = [];
   let fieldsNotElicited = 0;
@@ -709,7 +705,7 @@ function collectFieldOutcomes(
         met: field.score >= 100,
         overview: nonEmptyText(field.overview),
         tip: nonEmptyText(field.tip),
-        behaviour: resolveFieldBehaviour(field),
+        behaviour: resolveFieldBehaviour(field, taxonomy),
       });
     }
   });
@@ -829,6 +825,7 @@ function fieldFeedbackLead(args: {
 function buildFieldPoints(
   occurrences: readonly FieldOccurrence[],
   scoredQuestions: number,
+  taxonomy: ClassificationTaxonomy,
 ): InternalFeedbackPoint[] {
   const groups = new Map<string, { key: string; label: string; occurrences: FieldOccurrence[] }>();
   for (const occurrence of occurrences) {
@@ -873,14 +870,19 @@ function buildFieldPoints(
       point,
       sortScore: mean(represented.map((occurrence) => occurrence.score)),
       taxonomyIndex:
-        behaviour === null ? FEEDBACK_BEHAVIOURS.length : FEEDBACK_BEHAVIOURS.indexOf(behaviour),
+        behaviour === null
+          ? taxonomy.feedbackBehaviours.length
+          : taxonomy.feedbackBehaviours.indexOf(behaviour),
     });
   }
   return internal;
 }
 
 /** Token Efficiency keeps its dimension-level point and approved copy. */
-function buildTokenPoint(tokenScores: readonly number[]): InternalFeedbackPoint | null {
+function buildTokenPoint(
+  tokenScores: readonly number[],
+  taxonomy: ClassificationTaxonomy,
+): InternalFeedbackPoint | null {
   if (tokenScores.length === 0) return null;
   const score = mean(tokenScores);
   const met = score >= TOKEN_EFFICIENCY_STRENGTH_THRESHOLD;
@@ -892,14 +894,14 @@ function buildTokenPoint(tokenScores: readonly number[]): InternalFeedbackPoint 
       lead: copy.lead,
       detail: copy.detail,
       tip: null,
-      behaviour: "Token efficiency",
+      behaviour: taxonomy.tokenEfficiencyBehaviour as FeedbackBehaviour,
       met,
       questionNumbers: [],
       occurrences: 1,
       missed: met ? 0 : 1,
     },
     sortScore: score,
-    taxonomyIndex: FEEDBACK_BEHAVIOURS.indexOf("Token efficiency"),
+    taxonomyIndex: taxonomy.feedbackBehaviours.indexOf(taxonomy.tokenEfficiencyBehaviour),
   };
 }
 
@@ -1065,7 +1067,7 @@ function recommendCourses(args: {
   gaps: readonly AssessmentReportFeedbackPoint[];
   questions: readonly AssessmentAttemptQuestionResult[];
   composition: AssessmentReportComposition;
-  catalogue: readonly CourseCatalogueEntry[];
+  taxonomy: ClassificationTaxonomy;
   activeDimensions: ActiveDimensions;
 }): AssessmentReportCourse[] {
   const chosen: CourseCatalogueEntry[] = [];
@@ -1074,10 +1076,7 @@ function recommendCourses(args: {
     if (chosen.some((existing) => existing.slug === entry.slug)) return;
     chosen.push(entry);
   };
-  const matching = (behaviour: FeedbackBehaviour) => {
-    const tags = BEHAVIOUR_COURSE_TAGS[behaviour];
-    return args.catalogue.filter((entry) => tags.includes(entry.behaviour));
-  };
+  const matching = (behaviour: FeedbackBehaviour) => coursesForBehaviour(behaviour, args.taxonomy);
 
   // First pass: one course per gap, worst gap first, so three gaps spread across
   // three behaviours rather than three courses for the first gap. Unclassified
@@ -1109,20 +1108,23 @@ function recommendCourses(args: {
   const mcqBelowFull =
     args.composition.multipleChoice > 0 &&
     args.questions.some((question) => question.type === "multiple_choice" && (question.value ?? 0) < 100);
-  if (chosen.length < 3 && mcqBelowFull && mcqAllowed) {
-    add(args.catalogue.find((entry) => entry.behaviour === MCQ_COURSE_BEHAVIOUR));
-  }
+  const mcq = mcqCourse(args.taxonomy);
+  if (chosen.length < 3 && mcqBelowFull && mcqAllowed) add(mcq);
+  const tokenCourse = args.taxonomy.courses.find(
+    (entry) =>
+      entry.slug === args.taxonomy.behaviourCourseSlugs[args.taxonomy.tokenEfficiencyBehaviour]?.[0],
+  );
 
   // A zero-weight dimension contributes no related course: never offer the
   // Token Efficiency or MCQ course when that dimension is inactive.
   const tokenAllowed = dimensionIsActive(args.activeDimensions, "token_efficiency");
   return chosen
-    .filter((entry) => tokenAllowed || entry.behaviour !== "Token efficiency")
-    .filter((entry) => mcqAllowed || entry.behaviour !== MCQ_COURSE_BEHAVIOUR)
+    .filter((entry) => tokenAllowed || entry.slug !== tokenCourse?.slug)
+    .filter((entry) => mcqAllowed || entry.slug !== mcq?.slug)
     .map((entry) => ({
       slug: entry.slug,
       name: entry.name,
-      category: entry.category,
+      category: entry.category as CourseCategory,
       lengthMinutes: entry.lengthMinutes,
       behaviour: entry.behaviour,
       href: courseLibraryHref(entry.slug),
@@ -1140,7 +1142,9 @@ export interface ComputeEmployeeAssessmentReportOptions {
    * facts (completion date included), so nothing here depends on wall time.
    */
   now?: string;
-  /** Resolved catalogue entries; defaults to the one approved catalogue. */
+  /** Resolved taxonomy (behaviours, types, courses and mapping); defaults to the canonical one. */
+  taxonomy?: ClassificationTaxonomy;
+  /** Resolved catalogue entries; defaults to the taxonomy's courses. */
   courses?: readonly CourseCatalogueEntry[];
 }
 
@@ -1296,9 +1300,13 @@ export function computeEmployeeAssessmentReport(
     ? "The score is the answer-key share across all Questions. There are no weighted dimension rows for this Assessment, so no dimension breakdown is shown."
     : null;
 
+  const taxonomy: ClassificationTaxonomy = options.taxonomy ?? {
+    ...CLASSIFICATION_TAXONOMY,
+    ...(options.courses === undefined ? {} : { courses: options.courses }),
+  };
   const questions = result.questions;
   const questionCounts = countQuestionCoverage(questions);
-  const collected = collectFieldOutcomes(questions, activeDimensions);
+  const collected = collectFieldOutcomes(questions, activeDimensions, taxonomy);
   const coverage = buildFeedbackCoverage({
     questions,
     state,
@@ -1307,9 +1315,13 @@ export function computeEmployeeAssessmentReport(
     collected,
   });
   const fieldPoints =
-    state === "completed" ? buildFieldPoints(collected.occurrences, questionCounts.questionsScored) : [];
+    state === "completed"
+      ? buildFieldPoints(collected.occurrences, questionCounts.questionsScored, taxonomy)
+      : [];
   const tokenPoint =
-    state === "completed" ? buildTokenPoint(collectTokenScores(questions, activeDimensions)) : null;
+    state === "completed"
+      ? buildTokenPoint(collectTokenScores(questions, activeDimensions), taxonomy)
+      : null;
   const internalPoints = [...fieldPoints, ...(tokenPoint === null ? [] : [tokenPoint])];
   const strengths = sortFeedbackPoints(
     internalPoints.filter((entry) => entry.point.met),
@@ -1332,9 +1344,8 @@ export function computeEmployeeAssessmentReport(
   // not-elicited or all outcome-less Attempt does not get a silent gap.
   const feedbackCoverage = state === "completed" ? feedbackCoverageNote(coverage, "Attempt") : null;
 
-  const catalogue = options.courses ?? COURSE_CATALOGUE;
   const courses = state === "completed"
-    ? recommendCourses({ gaps, questions, composition, catalogue, activeDimensions })
+    ? recommendCourses({ gaps, questions, composition, taxonomy, activeDimensions })
     : [];
 
   const zeroNote =

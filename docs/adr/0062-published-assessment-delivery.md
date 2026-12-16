@@ -6,7 +6,7 @@
 and amends the per-Question Attempt Policy / Final Score model of
 [ADR-0017](0017-attempt-policy.md) for delivered Sessions. Amended by
 [ADR-0065](0065-assessment-level-attempt-model.md) (delivered work runs inside Assessment-level
-Attempts with one Assessment clock and a per-Attempt Assessment report).
+Attempts with one Assessment clock and a per-Attempt Assessment report). Amended by [ADR-0069](0069-peer-comparison-and-assessment-type-named-audience.md) (named Examinees replace Function targeting) and [ADR-0070](0070-strict-question-ownership-assessment-authoring-and-question-log-retirement.md) (strict Question ownership).
 
 ## Context
 

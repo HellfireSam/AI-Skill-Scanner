@@ -110,8 +110,8 @@ equal(
 );
 
 // ---------------------------------------------------------------------------
-console.log("The explicit thin-sample state");
-equal(PEER_COMPARISON_MIN_ATTEMPTS, 3, "the threshold lives at one small documented value");
+console.log("The explicit no-peers state (#392)");
+equal(PEER_COMPARISON_MIN_ATTEMPTS, 1, "the threshold lives at one small documented value: one peer Attempt");
 equal(
   buildPeerTrackPresentation({ you: 28.6, peerAverage: 52.4, peerCount: PEER_COMPARISON_MIN_ATTEMPTS }),
   {
@@ -120,19 +120,9 @@ equal(
     markerPercent: 52.4,
     delta: -23.8,
     deltaLine: "-23.8 points below peer average",
-    peerCountLabel: "3 peer attempts",
+    peerCountLabel: "1 peer attempt",
   },
-  "a sample exactly at the threshold still presents the comparison",
-);
-equal(
-  buildPeerTrackPresentation({ you: 28.6, peerAverage: 52.4, peerCount: PEER_COMPARISON_MIN_ATTEMPTS - 1 }),
-  {
-    state: "below-threshold",
-    fillPercent: 28.6,
-    peerCountLabel: "2 peer attempts",
-    message: "Not enough peer attempts yet",
-  },
-  "a sample below the threshold reports the explicit thin-sample state instead of a comparison",
+  "a single peer Attempt at the threshold presents the comparison and delta",
 );
 equal(
   buildPeerTrackPresentation({ you: 28.6, peerAverage: null, peerCount: 0 }),
@@ -140,9 +130,9 @@ equal(
     state: "below-threshold",
     fillPercent: 28.6,
     peerCountLabel: "0 peer attempts",
-    message: "Not enough peer attempts yet",
+    message: "No peer attempts yet",
   },
-  "no peer attempts still reads as a count and a state, never a fabricated average",
+  "no peer attempts reads as a count and the explicit no-peers state, never a fabricated average",
 );
 
 // ---------------------------------------------------------------------------
@@ -338,17 +328,17 @@ equal(
 );
 
 // ---------------------------------------------------------------------------
-console.log("A sample with a thin count is raw data the presentation helper decides");
-const thinComparison: PeerComparison = aggregatePeerComparison([fact(2, 80, 80, 80)], 1, fieldKeys("a"));
-assert(thinComparison.overall.average === 80, "the aggregate still reports the stored average for a thin sample");
+console.log("A sample with one peer Attempt is enough for the comparison (#392)");
+const singleComparison: PeerComparison = aggregatePeerComparison([fact(2, 80, 80, 80)], 1, fieldKeys("a"));
+assert(singleComparison.overall.average === 80, "the aggregate reports the stored average from one peer Attempt");
 equal(
   buildPeerTrackPresentation({
     you: 50,
-    peerAverage: thinComparison.overall.average,
-    peerCount: thinComparison.overall.count,
+    peerAverage: singleComparison.overall.average,
+    peerCount: singleComparison.overall.count,
   }).state,
-  "below-threshold",
-  "one peer Attempt is the explicit thin-sample state, never a comparison",
+  "comparison",
+  "one peer Attempt presents the comparison, never the thin-sample state",
 );
 
 // ---------------------------------------------------------------------------
@@ -370,18 +360,20 @@ equal(
   "a stored score and a supported peer sample become one report-ready track",
 );
 equal(
-  peerTrackFor(28.6, { average: 52.4, count: 2 }),
+  peerTrackFor(28.6, { average: 52.4, count: 1 }),
   {
     you: 28.6,
     youLabel: "28.6%",
     track: {
-      state: "below-threshold",
+      state: "comparison",
       fillPercent: 28.6,
-      peerCountLabel: "2 peer attempts",
-      message: "Not enough peer attempts yet",
+      markerPercent: 52.4,
+      delta: -23.8,
+      deltaLine: "-23.8 points below peer average",
+      peerCountLabel: "1 peer attempt",
     },
   },
-  "a thin peer sample keeps the viewed score but presents the explicit below-threshold state",
+  "one peer Attempt shows the comparison track (#392)",
 );
 equal(
   peerTrackFor(0, { average: null, count: 0 }),
@@ -392,7 +384,7 @@ equal(
       state: "below-threshold",
       fillPercent: 0,
       peerCountLabel: "0 peer attempts",
-      message: "Not enough peer attempts yet",
+      message: "No peer attempts yet",
     },
   },
   "a zero score with no peers still draws the viewed fill and no invented average",
@@ -437,7 +429,7 @@ equal(
       state: "below-threshold",
       fillPercent: 50,
       peerCountLabel: "0 peer attempts",
-      message: "Not enough peer attempts yet",
+      message: "No peer attempts yet",
     },
   },
   "an explicit empty sample is the below-threshold state, not an omission",

@@ -7,6 +7,7 @@ import { EmptyState, PageHeader, Stamp } from "@/components/ui";
 import { EditIcon } from "@/components/icons";
 import { AssessmentDeleteButton } from "@/components/assessments/AssessmentDeleteButton";
 import type { AssessmentStatus } from "@/lib/types";
+import { ASSESSMENT_TYPES, isAssessmentType, type AssessmentType } from "@/lib/classification-taxonomy";
 
 
 export const dynamic = "force-dynamic";
@@ -17,9 +18,10 @@ const STATUS_TABS: { id: AssessmentStatus | null; label: string }[] = [
   { id: "draft", label: "Draft" },
 ];
 
-function listHref(status: AssessmentStatus | null, query: string): string {
+function listHref(status: AssessmentStatus | null, type: AssessmentType | null, query: string): string {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
+  if (type) params.set("type", type);
   if (query) params.set("q", query);
   const search = params.toString();
   return search ? `/admin/assessments?${search}` : "/admin/assessments";
@@ -39,6 +41,8 @@ export default async function AssessmentsPage({
   const query = typeof params.q === "string" ? params.q.trim() : "";
   const rawStatus = typeof params.status === "string" ? params.status : "";
   const status: AssessmentStatus | null = rawStatus === "draft" || rawStatus === "published" ? rawStatus : null;
+  const rawType = typeof params.type === "string" ? params.type : "";
+  const type: AssessmentType | null = isAssessmentType(rawType) ? rawType : null;
   const { organizationId } = await requireAdminIdentity();
 
   const assessments = await listAssessments(organizationId);
@@ -46,6 +50,7 @@ export default async function AssessmentsPage({
   const filtered = assessments.filter(
     (assessment) =>
       (status === null || assessment.status === status) &&
+      (type === null || assessment.type === type) &&
       (needle === "" || assessment.name.toLowerCase().includes(needle)),
   );
   // The preview gate is material-valid (not Ready, not Published): the same
@@ -60,7 +65,7 @@ export default async function AssessmentsPage({
     <div>
       <PageHeader
         title="Assessments"
-        subtitle="Assessments delivered to Functions and named Examinees, with one shared Attempt policy."
+        subtitle="Assessments delivered to named Examinees, each with one required type and one shared Attempt policy."
         actions={
           <Link href="/admin/assessments/new" className="btn btn-primary">
             New assessment
@@ -71,6 +76,7 @@ export default async function AssessmentsPage({
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3 pt-7">
         <form method="get" action="/admin/assessments" role="search" className="flex items-baseline gap-2">
           {status ? <input type="hidden" name="status" value={status} /> : null}
+          {type ? <input type="hidden" name="type" value={type} /> : null}
           <label className="sr-only" htmlFor="assessment-search">
             Search assessments
           </label>
@@ -88,7 +94,7 @@ export default async function AssessmentsPage({
         </form>
         <nav aria-label="Assessment status" className="flex items-baseline gap-x-5 text-[13px]">
           {STATUS_TABS.map((tab) => {
-            const href = listHref(tab.id, query);
+            const href = listHref(tab.id, type, query);
             const active = status === tab.id;
             return (
               <Link
@@ -103,6 +109,21 @@ export default async function AssessmentsPage({
           })}
         </nav>
       </div>
+      <nav aria-label="Assessment type" className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px]">
+        {[null, ...ASSESSMENT_TYPES].map((candidate) => {
+          const active = type === candidate;
+          return (
+            <Link
+              key={candidate ?? "all"}
+              href={listHref(status, candidate, query)}
+              aria-current={active ? "page" : undefined}
+              className={active ? "filter-link filter-link-active" : "filter-link"}
+            >
+              {candidate ?? "All types"}
+            </Link>
+          );
+        })}
+      </nav>
       <hr className="mt-4 border-0 border-t border-rule" />
 
       <p className="mt-5 text-[12.5px] text-muted" role="status">
@@ -114,14 +135,14 @@ export default async function AssessmentsPage({
         <div className="mt-2">
           <EmptyState
             title="No assessments yet"
-            body="Create an Assessment to group Questions, set the assessment-wide scoring and Attempt policy, and deliver it to Functions and named Examinees."
+            body="Create an Assessment to group Questions, set its type, scoring and Attempt policy, and deliver it to named Examinees."
           />
         </div>
       ) : filtered.length === 0 ? (
         <div className="mt-2">
-          <EmptyState title="No assessments match" body="Clear the search or the status filter to see the whole list." />
+          <EmptyState title="No assessments match" body="Clear the search or the filters to see the whole list." />
           <p className="mt-4">
-            <Link className="btn btn-secondary" href={listHref(status, "")}>
+            <Link className="btn btn-secondary" href={listHref(status, type, "")}>
               Clear search
             </Link>
           </p>
@@ -157,8 +178,8 @@ export default async function AssessmentsPage({
                   <Link className="font-semibold text-ink underline-offset-2 hover:underline" href={`/admin/assessments/${assessment.id}`}>
                     {assessment.name}
                   </Link>
-                  <div className="mt-0.5 text-[12px] text-muted">
-                    {assessment.functionNames.length > 0 ? assessment.functionNames.join(" · ") : "No Functions selected"}
+                  <div className="mt-0.5 text-[12px] text-muted" data-assessment-type={assessment.type}>
+                    {assessment.type}
                   </div>
                 </td>
                 <td className="py-3.5 pr-4 text-right tabular-nums">{assessment.examineeCount}</td>

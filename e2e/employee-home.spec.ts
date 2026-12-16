@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { createOwnedMcqQuestion } from "./support/owned-questions";
 
 /**
  * Browser coverage for the Employee home (#345; settled T-20261214-006 refined
@@ -12,10 +13,10 @@ import type { Page } from "@playwright/test";
  *    display-only due date and 2 Attempts — the fresh employee was created after
  *    every published snapshot, so the home has exactly this one delivered
  *    Assessment;
- * 2. the employee signs in to the home: real identity, shared 52px employee
- *    header (Dashboard, Assessments, Course Library, no Insights), the four
- *    analytics cards and the two-column Key takeaways region (no retired
- *    "Key takeaways and next steps", no cycle line, no demo wording);
+ * 2. the employee signs in to the home: real identity, the shared admin header
+ *    chrome (Dashboard, Assessments, Course Library, no Insights, orange top-nav
+ *    underline), the four analytics cards with honest empty states for a fresh
+ *    employee (no static 78 or invented coaching), and the static course journey;
  * 3. the Outstanding work row carries the simplified newest treatment —
  *    `Not started` + `Assessment · Due 3 days ago`, the muted overdue due date,
  *    Start -> the Attempt entry route and the live status strip — with no
@@ -28,7 +29,7 @@ import type { Page } from "@playwright/test";
  *    the Completed tab;
  * 5. the home fits the single screen at 1440×900 (no page scroll, no clipped
  *    row/action) and stays full-bleed at 1920×1080 with the 1440 design type
- *    sizes (no 1450px frame and no proportional scaling); the shared 52px header
+ *    sizes (no 1450px frame and no proportional scaling); the shared 56px header
  *    stays fixed;
  * 6. a fresh **Business** employee (created after every published snapshot) has
  *    nothing delivered and sees the empty state, whose All Assessments and
@@ -42,7 +43,7 @@ import type { Page } from "@playwright/test";
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "admin";
 
-const MCQ_KEY = "it-json-incident-extraction";
+let MCQ_KEY = "json-incident-extraction-home-pending";
 const MCQ_TITLE = "JSON incident extraction prompt";
 const EMPLOYEE_PASSWORD = "employee-home-password";
 const EMPLOYEE_JOB_TITLE = "Senior Consultant";
@@ -120,15 +121,10 @@ async function createDedicatedAssessment(
   await admin.getByRole("button", { name: "Save draft" }).first().click();
   await expect(admin.getByText("Saved just now")).toBeVisible();
 
-  // Questions: add the seeded Multiple-choice Question by its visible title.
-  await sections.getByRole("tab", { name: "Questions", exact: true }).click();
-  const questionSelect = admin.getByLabel("Add a Question");
-  const mcqOption = questionSelect.locator("option").filter({ hasText: MCQ_TITLE });
-  expect(await mcqOption.count()).toBeGreaterThan(0);
-  const questionValue = await mcqOption.first().getAttribute("value");
-  expect(questionValue).toBeTruthy();
-  await questionSelect.selectOption(questionValue!);
-  await admin.getByRole("button", { name: "Add question" }).click();
+  // Questions: a fresh owned Multiple choice Question (#394) with option B correct.
+  MCQ_KEY = await createOwnedMcqQuestion(admin, { assessmentId, title: MCQ_TITLE, correct: "B" });
+  await admin.reload();
+  await admin.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Questions", exact: true }).click();
   await expect(
     admin.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem"),
   ).toHaveCount(1);
@@ -163,7 +159,7 @@ async function createDedicatedAssessment(
   return assessmentId;
 }
 
-/** The home's computed sizing/fit facts (full-width content + the fixed 52px chrome). */
+/** The home's computed sizing/fit facts (full-width content + the fixed 56px chrome). */
 async function homeMetrics(page: Page) {
   return page.evaluate(() => {
     const root = document.getElementById("employee-home-root");
@@ -239,7 +235,7 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await redeemAndSignIn(employee, inviteUrl, employeeEmail);
     });
 
-    await test.step("the home shows the real identity, shared 52px nav, refined cards and no retired copy", async () => {
+    await test.step("the home shows the real identity, shared 56px nav, refined cards and no retired copy", async () => {
       await expect(
         employee.getByRole("heading", { name: `Welcome back, ${employeeName.split(" ")[0]}` }),
       ).toBeVisible();
@@ -259,60 +255,43 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
         employee.getByRole("heading", { name: "Key takeaways and next steps" }),
       ).toHaveCount(0);
       expect(await employee.getByRole("heading", { name: "Key takeaways", level: 2 }).count()).toBe(1);
+
+      // A fresh employee has only the dedicated not-started Assessment delivered:
+      // the real dashboard (#397) shows honest empty states — no static 78, no
+      // invented coaching, no peers yet.
+      const fluency = employee.getByRole("region", { name: "Your AI fluency" });
+      await expect(fluency.getByText("No completed Assessments yet")).toBeVisible();
+      await expect(fluency.getByRole("img", { name: /AI fluency 78/ })).toHaveCount(0);
+      const breakdown = employee.getByRole("region", { name: "Score breakdown" });
+      await expect(breakdown.getByText("No scores yet")).toBeVisible();
       const takeaways = employee.getByRole("region", { name: "Key takeaways" });
-      await expect(takeaways).toBeVisible();
-      await expect(takeaways.getByRole("heading", { name: "What you do well" })).toBeVisible();
-      await expect(takeaways.getByRole("heading", { name: "What to improve" })).toBeVisible();
+      await expect(takeaways.getByText("No feedback yet")).toBeVisible();
 
-      // The four-band standing ladder (#365/#368): Foundational, Emerging,
-      // Practicing (active at 78) and Fluent — no five-label copy.
-      await expect(employee.getByText("Practicing", { exact: true }).first()).toBeVisible();
-      await expect(employee.getByText("Your standing", { exact: true })).toBeVisible();
-      for (const [label, definition] of [
-        [
-          "Foundational",
-          "A foundational AI user knows basic AI concepts, experiments with AI tools and understands AI outputs need checking.",
-        ],
-        [
-          "Emerging",
-          "An emerging AI user crafts clear, context-based prompts, knows AI's limits, and reviews AI outputs critically.",
-        ],
-        [
-          "Practicing",
-          "A practicing AI user plans and evaluates AI outputs carefully, designs safe and reusable AI prompts, and builds simple workflows incorporating human oversight.",
-        ],
-        [
-          "Fluent",
-          "A fluent AI user leads responsible AI projects with strong governance, data and access controls, and continually monitors AI performance.",
-        ],
-      ] as const) {
-        const band = employee.getByTitle(definition);
-        await expect(band).toBeVisible();
-        await expect(band).toHaveText(label);
-      }
-      await expect(
-        employee.getByRole("img", {
-          name: "Role level ladder. You are at Practicing, level 3 of 4: Foundational, Emerging, Practicing, Fluent.",
-        }),
-      ).toBeVisible();
-      await expect(
-        employee.getByRole("img", { name: "AI fluency 78 out of 100, Practicing level." }),
-      ).toBeVisible();
-
-      // The learning journey is the three learning categories with their
-      // catalogue totals and approved completion counts (1 of 3, 1 of 5, 0 of 2).
+      // Learning progress: the Assessment journey is real (one Foundational
+      // Assessment delivered, none completed); the course counter and course
+      // journey keep the approved static figures (2 of 10; 1/3, 1/5, 0/2).
       const progress = employee.getByRole("region", { name: "Learning progress" });
-      await expect(progress.getByText("Your learning journey", { exact: true })).toBeVisible();
+      await expect(progress.getByText("Your assessment journey", { exact: true })).toBeVisible();
+      for (const [category, count] of [
+        ["Foundational AI Skills", "0 of 1"],
+        ["Using AI Skills", "0 of 0"],
+        ["Building AI Skills", "0 of 0"],
+      ] as const) {
+        await expect(
+          progress.getByRole("img", { name: `${category}: ${count} completed` }),
+        ).toBeVisible();
+      }
+      await expect(progress.getByText("Your course journey", { exact: true })).toBeVisible();
       for (const [category, count] of [
         ["Foundational AI Skills", "1 of 3"],
         ["Using AI Skills", "1 of 5"],
         ["Building AI Skills", "0 of 2"],
       ] as const) {
-        await expect(progress.getByText(category, { exact: true })).toBeVisible();
+        await expect(progress.getByText(category, { exact: true }).first()).toBeVisible();
         await expect(
           progress.getByRole("img", { name: `${category}: ${count}` }),
         ).toBeVisible();
-        await expect(progress.getByText(count, { exact: true })).toBeVisible();
+        await expect(progress.getByText(count, { exact: true }).first()).toBeVisible();
       }
       // Courses completed: 2, labelled "Courses completed", meta "(of 10 in the library)".
       const coursesCompleted = progress
@@ -422,7 +401,7 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
     await test.step("the home fits 1440×900 and stays full-bleed at 1920×1080 without scaling type", async () => {
       await employee.setViewportSize({ width: 1440, height: 900 });
       const narrow = await homeMetrics(employee);
-      expect(narrow.headerHeight).toBe(52);
+      expect(narrow.headerHeight).toBe(56);
       expect(narrow.mainWidth).toBeCloseTo(1440, 0);
       expect(narrow.pageScrolls).toBe(false);
       expect(narrow.rootClips).toBe(false);
@@ -441,7 +420,7 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       expect(wide.mainLeft).toBeCloseTo(0, 0);
       expect(wide.titleFont).toBeCloseTo(narrow.titleFont, 2);
       expect(wide.cardWidth).toBeGreaterThan(narrow.cardWidth);
-      expect(wide.headerHeight).toBe(52);
+      expect(wide.headerHeight).toBe(56);
       expect(wide.pageScrolls).toBe(false);
       expect(wide.rootClips).toBe(false);
       expect(wide.dueScrolls).toBe(false);
@@ -541,6 +520,30 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await expect(status.locator("b")).toHaveText(
         /^completed \d{1,2} [A-Z][a-z]{2} \d{4}$/,
       );
+
+      // #397: the real dashboard updates on the new completed Attempt. It is an
+      // MCQ-only Assessment: aggregate 100 (Fluent), no movement (first completion),
+      // real peer percentiles with peer counts, a Foundational breakdown against
+      // the 80 target, real Assessment progress, and an honest empty Key takeaways
+      // because a Multiple choice Attempt stores no field overview/tip.
+      const fluency = employee.getByRole("region", { name: "Your AI fluency" });
+      await expect(fluency.getByText("Fluent", { exact: true }).first()).toBeVisible();
+      await expect(
+        fluency.getByRole("img", { name: "AI fluency 100 out of 100, Fluent level." }),
+      ).toBeVisible();
+      await expect(fluency.getByText("First completed Assessment")).toBeVisible();
+      await expect(fluency.getByText(/percentile/).first()).toBeVisible();
+      await expect(fluency.getByText(/peers?$/).first()).toBeVisible();
+      const breakdown = employee.getByRole("region", { name: "Score breakdown" });
+      await expect(breakdown.getByText("Foundational AI Skills", { exact: true })).toBeVisible();
+      await expect(breakdown.getByText("Your score", { exact: true })).toBeVisible();
+      await expect(breakdown.getByText(/above target/).first()).toBeVisible();
+      const progress = employee.getByRole("region", { name: "Learning progress" });
+      await expect(
+        progress.getByRole("img", { name: "Foundational AI Skills: 1 of 1 completed" }),
+      ).toBeVisible();
+      const takeaways = employee.getByRole("region", { name: "Key takeaways" });
+      await expect(takeaways.getByText("No feedback yet")).toBeVisible();
 
       // With nothing outstanding the report is reachable from the row's own
       // View report action (no duplicated head action) and the All Assessments

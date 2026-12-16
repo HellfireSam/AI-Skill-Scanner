@@ -37,6 +37,7 @@ import {
   type QuestionInstrumentShell,
   type QuestionType,
   type RubricField,
+  resolveAllowCopy,
 } from "./types";
 
 export type {
@@ -112,6 +113,10 @@ function instrumentShell(type: QuestionType, shell: QuestionInstrumentShell) {
     // appends a version and drops Ready, exactly as an option edit does. Absent
     // for every existing Question, so their fingerprints are unchanged.
     ...(shell.rationale ? { rationale: shell.rationale } : {}),
+    // The three Allow copying settings are instrument inputs (#389): an edit
+    // appends a configuration version and drops Ready. Historical shells resolve
+    // all three on, so the hash includes the resolved shape.
+    allowCopy: resolveAllowCopy(shell),
     fields: [...shell.fields]
       .map((field) => ({
         key: field.key,
@@ -121,11 +126,9 @@ function instrumentShell(type: QuestionType, shell: QuestionInstrumentShell) {
         target: field.target,
         weight: field.weight,
         dimension: field.dimension,
-        // The Conversation instrument's surviving authoring column is the source
-        // reference (ADR-0036, #59). The retired Applies-to value (#164) is never
-        // read: a historical snapshot that still carries it hashes exactly as if it
-        // did not, so the retired concept cannot move a fingerprint.
-        ...(field.sourceRef ? { sourceRef: field.sourceRef } : {}),
+        // The retired Applies-to value (#164) and source reference are never read:
+        // a historical snapshot that still carries either hashes exactly as if it
+        // did not, so the retired concepts cannot move a fingerprint.
         ...(field.guidance ? { guidance: field.guidance } : {}),
         // The authored Behaviour tag is an instrument input (#385): editing it
         // appends a configuration version and drops Ready. Absent on every
@@ -221,7 +224,10 @@ export function referenceConversationToScript(
     // The authored Turn is unlabelled since #198; Validation's Turn cases fall
     // back to `Turn N`. The Golden Script `label` itself is untouched (a
     // developer-material replay can still author one).
-    turns: referenceConversation.turns.map((turn) => ({ input: turn.input })),
+    turns: referenceConversation.turns.map((turn) => ({
+      input: turn.input,
+      ...((turn.attachments?.length ?? 0) > 0 ? { attachments: turn.attachments } : {}),
+    })),
     expectations: {
       // Derived, never hand-edited (user story 17): the replay completes within
       // limits, records no guardrail block, and checks the Files Out Tool

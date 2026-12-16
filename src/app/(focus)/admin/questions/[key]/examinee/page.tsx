@@ -17,8 +17,8 @@ export const dynamic = "force-dynamic";
  * Both Question types preview in focus mode with the app chrome absent: the
  * Conversation preview is the chatbot surface, and a Multiple choice or Single
  * prompt preview is the single-turn workspace on the same three-column shell
- * (T-R1-271). The back link returns to the Question log and the config view is
- * one link away from the not-ready plate.
+ * (T-R1-271). The back link returns to Assessments and the config view is one
+ * link away from the not-ready plate.
  */
 export default async function ExamineePage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
@@ -36,7 +36,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
   const preview = previewMaterialValid(question);
   const previewWarning = readiness.status === "ready" ? null : readiness.reason;
   const previewable = preview.ok;
-  const backHref = "/admin/questions";
+  const backHref = "/admin/assessments";
   const exitHref = `/admin/questions/${question.key}/config`;
 
   if (!previewable) {
@@ -46,7 +46,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
           <div className="session-header-inner">
             <Link className="session-back" href={backHref}>
               <ArrowLeftIcon aria-hidden="true" />
-              Question log
+              Assessments
             </Link>
             <div className="session-title">
               <div className="name">{question.title}</div>
@@ -93,7 +93,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
                     Open config view
                   </Link>
                   <Link href={backHref} className="btn btn-secondary">
-                    Back to question log
+                    Back to Assessments
                   </Link>
                 </div>
               </div>
@@ -118,7 +118,7 @@ export default async function ExamineePage({ params }: { params: Promise<{ key: 
         scope: "question",
         warning: previewWarning,
         backHref,
-        backLabel: "Question log",
+        backLabel: "Assessments",
         exitHref,
       }}
     />

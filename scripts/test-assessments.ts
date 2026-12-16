@@ -49,7 +49,19 @@ import {
 import { closeDb, getDb } from "../src/lib/db/client";
 import * as schema from "../src/lib/db/schema";
 import { checkReadiness } from "../src/lib/readiness";
-import { getLatestValidations, listEmployees, listFunctions, listQuestions } from "../src/lib/repository";
+import {
+  createQuestion,
+  getLatestValidation,
+  getLatestValidations,
+  getQuestionByKey,
+  listEmployees,
+  listFunctions,
+  listQuestions,
+} from "../src/lib/repository";
+import { configurationFromDeveloperMaterial } from "../src/lib/configuration-service";
+import { validateQuestionPipeline } from "../src/lib/validation";
+import { createRecordedValidationSeams } from "../src/lib/fixture-replay";
+import { loadFixtures } from "../src/lib/fixtures";
 import { DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS, type DimensionWeights } from "../src/lib/types";
 import { suite, assert, database } from "../tests/harness/index";
 
@@ -163,7 +175,8 @@ suite("assessments", async () => {
       "the default split is 45/45/10",
     );
     assert(created.attemptPolicy.maxAttempts === 1 && created.attemptPolicy.attemptAggregation === "highest", "the default Attempt policy is one attempt / highest");
-    assert(created.questions.length === 0 && created.functionIds.length === 0 && created.examineeIds.length === 0, "a new Assessment starts empty");
+    assert(created.questions.length === 0 && created.examineeIds.length === 0, "a new Assessment starts empty");
+    assert(created.type === "Foundational AI Skills", "a new Assessment defaults to the first Learning category as its type");
     assert(created.publishedVersion === null, "a new Assessment has no published version");
     assert(created.timeLimitSeconds === 1800, "a new Assessment defaults to the required 30-minute time limit");
     assert(created.dueDate === null, "a new Assessment has no due date by default");
@@ -171,22 +184,79 @@ suite("assessments", async () => {
     console.log("builder save round-trips settings, ordering and memberships");
     const seededFunctions = await listFunctions(organizationId);
     const seededEmployees = await listEmployees(organizationId);
-    const orderedQuestionIds = readyQuestions
-      .slice(0, 2)
-      .map((question) => question.id)
-      .reverse();
+    // Strict Question ownership (#394): a new Assessment can no longer borrow
+    // seeded Questions owned by another Assessment. Author two fresh Questions
+    // inside this Assessment (a validated open-ended copy and a deterministic
+    // Multiple choice) so the draft has its own ordered membership.
+    const actor = { userId: null, name: "Test Admin" };
+    const sourceQuestion = await getQuestionByKey(organizationId, "finance-vendor-invoice-audit");
+    if (!sourceQuestion?.material) throw new Error("The seeded open-ended fixture Question is missing.");
+    const validationFixture = (loadFixtures()?.validations ?? []).find(
+      (entry) => entry.questionKey === "finance-vendor-invoice-audit",
+    );
+    if (!validationFixture) throw new Error("The seeded open-ended validation fixture is missing.");
+    const ownedOpen = await createQuestion(organizationId, {
+      ownerAssessmentId: created.id,
+      functionId: null,
+      title: "Owned open-ended question",
+      type: "open_ended",
+      statement: sourceQuestion.statement,
+      desiredAnswer: sourceQuestion.desiredAnswer,
+      timeLimitSeconds: sourceQuestion.timeLimitSeconds,
+      nRuns: sourceQuestion.nRuns,
+      dimensionWeights: sourceQuestion.dimensionWeights,
+      capabilities: sourceQuestion.capabilities,
+      fields: sourceQuestion.fields,
+      configuration: configurationFromDeveloperMaterial(
+        { type: "open_ended", materials: "" },
+        sourceQuestion.material,
+      ),
+    }, { actor });
+    await validateQuestionPipeline(organizationId, ownedOpen, {
+      ...createRecordedValidationSeams(sourceQuestion.material, validationFixture),
+      actor,
+    });
+    const ownedMcq = await createQuestion(organizationId, {
+      ownerAssessmentId: created.id,
+      functionId: null,
+      title: "Owned multiple-choice question",
+      type: "multiple_choice",
+      statement: "Which option is correct?",
+      desiredAnswer: "",
+      timeLimitSeconds: 300,
+      nRuns: 1,
+      dimensionWeights: { output: 100, prompt: 0, token_efficiency: 0 },
+      capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+      fields: [],
+      options: [
+        { label: "A", text: "The correct answer", isCorrect: true },
+        { label: "B", text: "A wrong answer", isCorrect: false },
+      ],
+    }, { actor });
+    const ownedOpenAfter = await getQuestionByKey(organizationId, ownedOpen.key);
+    const ownedOpenValidation = ownedOpenAfter ? await getLatestValidation(organizationId, ownedOpenAfter.id) : null;
+    assert(
+      ownedOpenAfter !== null && checkReadiness(ownedOpenAfter, ownedOpenValidation).status === "ready",
+      "the fresh owned open-ended Question is Ready through the recorded fixture",
+    );
+    const ownedMcqReadiness = checkReadiness(ownedMcq, null);
+    assert(
+      ownedMcqReadiness.status === "ready",
+      `the fresh owned Multiple choice Question is Ready deterministically (${ownedMcqReadiness.reason})`,
+    );
+    const orderedQuestionIds = [ownedMcq.id, ownedOpen.id];
     const functionId = seededFunctions[0].id;
     const namedEmployee = seededEmployees.find((employee) => employee.functionId !== functionId) ?? seededEmployees[0];
     const weights: DimensionWeights = { output: 50, prompt: 40, token_efficiency: 10 };
     const updated = await updateAssessmentDraft(organizationId, created.id, {
       name: "Prompt foundations v2",
       description: "A short check of prompt foundations.",
+      type: "Using AI Skills",
       weights,
       attemptPolicy: { maxAttempts: 2, unlimitedAttempts: false, attemptAggregation: "latest" },
       timeLimitSeconds: 2400,
       dueDate: "2026-12-20",
       questionIds: orderedQuestionIds,
-      functionIds: [functionId],
       examineeIds: [namedEmployee.id],
     });
     assert(updated !== null, "the draft save returns the updated Assessment");
@@ -198,6 +268,11 @@ suite("assessments", async () => {
     assert(updated!.weights.output === 50 && updated!.weights.prompt === 40, "the weights round-trip");
     assert(updated!.attemptPolicy.maxAttempts === 2 && updated!.attemptPolicy.attemptAggregation === "latest", "the Attempt policy round-trips");
     assert(updated!.timeLimitSeconds === 2400 && updated!.dueDate === "2026-12-20", "the time limit and due date round-trip on the draft");
+    assert(updated!.type === "Using AI Skills", "the Assessment type round-trips on the draft (#393)");
+    assert(
+      updated!.examineeIds.join(",") === String(namedEmployee.id),
+      "only the explicit named Examinee is stored; no Function membership is saved (#393)",
+    );
 
     console.log("an invalid time limit or due date is refused on save");
     let badTimeLimitRejected = false;
@@ -225,10 +300,8 @@ suite("assessments", async () => {
     const row = listed.find((entry) => entry.id === created.id);
     assert(row !== undefined, "the created Assessment appears on the list");
     assert(row!.status === "draft" && row!.questionCount === 2, "the list reports the draft status and Question count");
-    const functionEmployees = seededEmployees.filter((employee) => employee.functionId === functionId);
-    const expectedExaminees = new Set([...functionEmployees.map((employee) => employee.id), namedEmployee.id]);
-    assert(row!.examineeCount === expectedExaminees.size, "the Examinee count is the Function membership plus named Examinees");
-    assert(row!.functionNames.length === 1 && row!.functionNames[0] === seededFunctions[0].name, "the Function name is reported");
+    assert(row!.examineeCount === 1, "the Examinee count is the explicit named Examinee only (#393)");
+    assert(row!.type === "Using AI Skills", "the list summary carries the Assessment type (#393)");
     assert(row!.startedCount === 0, "nothing has started before delivery lands");
 
     console.log("publish freezes an immutable version");
@@ -243,14 +316,24 @@ suite("assessments", async () => {
       assert(published.version.snapshot.weights?.output === 50, "the snapshot carries the weights");
       assert(published.version.snapshot.timeLimitSeconds === 2400, "the snapshot freezes the Assessment time limit");
       assert(published.version.snapshot.dueDate === "2026-12-20", "the snapshot freezes the display-only due date");
+      assert(published.version.snapshot.type === "Using AI Skills", "the snapshot freezes the Assessment type (#393)");
+      assert(
+        published.version.snapshot.examinees.length === 1 &&
+          published.version.snapshot.examinees[0]?.employeeId === namedEmployee.id,
+        "the snapshot freezes the exact named Examinee audience (#393)",
+      );
+      assert(
+        !("functions" in published.version.snapshot) || (published.version.snapshot.functions ?? []).length === 0,
+        "a new snapshot carries no Function membership",
+      );
       assert(published.version.snapshot.resultRule === "equal-question@1", "the snapshot freezes the result rule");
       assert(
         published.version.snapshot.questions.map((question) => question.questionId).join(",") === orderedQuestionIds.join(","),
         "the snapshot carries the Question order",
       );
       assert(
-        published.version.snapshot.examinees.length === expectedExaminees.size,
-        "the snapshot carries the resolved Examinee snapshot",
+        published.version.snapshot.examinees.length === 1,
+        "the snapshot carries the exact named Examinee snapshot",
       );
     }
     const afterPublish = await getAssessment(organizationId, created.id);
@@ -298,12 +381,28 @@ suite("assessments", async () => {
     assert(partialBlocker !== null && partialBlocker.includes("100"), "the incomplete split blocks publishing");
 
     console.log("a Multiple-choice-only Assessment publishes without stored weights");
-    const mcOnlyQuestion = readyQuestions.find((question) => question.type === "multiple_choice");
-    if (mcOnlyQuestion) {
-      const mcOnly = await createAssessment(organizationId, { name: "MCQ only" });
+    const mcOnly = await createAssessment(organizationId, { name: "MCQ only" });
+    {
+      const mcOnlyQuestion = await createQuestion(organizationId, {
+        ownerAssessmentId: mcOnly.id,
+        functionId: null,
+        title: "MCQ-only question",
+        type: "multiple_choice",
+        statement: "Which option is correct?",
+        desiredAnswer: "",
+        timeLimitSeconds: 300,
+        nRuns: 1,
+        dimensionWeights: { output: 100, prompt: 0, token_efficiency: 0 },
+        capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
+        fields: [],
+        options: [
+          { label: "A", text: "The correct answer", isCorrect: true },
+          { label: "B", text: "A wrong answer", isCorrect: false },
+        ],
+      }, { actor });
       const mcUpdated = await updateAssessmentDraft(organizationId, mcOnly.id, {
         questionIds: [mcOnlyQuestion.id],
-        functionIds: mcOnlyQuestion.functionId === null ? [] : [mcOnlyQuestion.functionId],
+        examineeIds: [namedEmployee.id],
       });
       const mcPublished = await publishAssessment(organizationId, mcOnly.id, { userId: null, name: "Test Admin" });
       assert("version" in mcPublished, `an MCQ-only Assessment publishes (${JSON.stringify(mcPublished)})`);
@@ -398,8 +497,9 @@ suite("assessments", async () => {
         legacyResolved.version === 99 &&
         legacyResolved.snapshot.timeLimitSeconds === 1800 &&
         legacyResolved.snapshot.dueDate === null &&
-        legacyResolved.snapshot.resultRule === "equal-question@1",
-      "an old stored snapshot resolves the 30-minute default, no due date and equal-question@1",
+        legacyResolved.snapshot.resultRule === "equal-question@1" &&
+        legacyResolved.snapshot.type === "Foundational AI Skills",
+      "an old stored snapshot resolves the 30-minute default, no due date, equal-question@1 and the default type",
     );
     const [legacyRow] = await getDb()
       .select({ snapshotJson: schema.assessmentVersions.snapshotJson })

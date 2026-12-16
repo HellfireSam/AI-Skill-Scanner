@@ -198,6 +198,13 @@ export const questions = pgTable(
      * readable for historical seeds/direct delivery; it is never authored.
      */
     functionId: integer("function_id").references(() => functions.id),
+    /**
+     * The one Assessment that owns this Question (#394). Null only on historical
+     * rows awaiting the clean reseed; a new Question is created inside its owning
+     * Assessment, and sharing a Question across Assessments is impossible. Deleting
+     * the Assessment cascades its owned Questions.
+     */
+    ownerAssessmentId: integer("owner_assessment_id").references(() => assessments.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     type: text("type").notNull(),
     statement: text("statement").notNull().default(""),
@@ -239,6 +246,7 @@ export const questions = pgTable(
     check("questions_time_limit_check", sql`${table.timeLimitSeconds} > 0`),
     uniqueIndex("questions_org_key_unique").on(table.organizationId, table.key),
     index("idx_questions_function").on(table.functionId),
+    index("idx_questions_owner_assessment").on(table.ownerAssessmentId),
     index("idx_questions_organization").on(table.organizationId),
   ],
 );
@@ -273,28 +281,17 @@ export const rubricFields = pgTable(
     weight: doublePrecision("weight").notNull().default(1),
     dimension: text("dimension").notNull(),
     /**
-     * Conversation instrument authoring (ADR-0036, #59): `required` fields must
-     * be elicited by the Reference Conversation for the certificate to pass;
-     * `conditional` fields are opt-in. Null for legacy and Open-Ended fields.
-     */
-    elicitation: text("elicitation"),
-    /**
-     * The field's provenance in plain words (#166), e.g. `Anthropic's 4D Framework ·
-     * Delegation #9`, `This case's brief` or `Self-designed`. Legacy machine tags
-     * may still be stored on a historical row and are resolved for display.
-     */
-    sourceRef: text("source_ref"),
-    /**
      * Optional per-Question question-specific guidance for this rubric field
      * (confirmed review ticket T-20261210-002). Empty/null means the assessor
      * sees only the locked description and the conversation.
      */
     questionGuidance: text("question_guidance"),
     /**
-     * Authored Behaviour tag on a Deliverable Rubric Field (#385): one of the six
+     * Authored Behaviour tag on a Rubric Field (#385/#390): one of the taxonomy's
      * feedback behaviours or the explicit Unclassified value. Null on untagged
-     * historical fields and on every prompt-dimension field, which fall back to
-     * the explicit bank mapping.
+     * fields, which fall back to the explicit bank mapping. The allowed-value list
+     * is taxonomy data (no database check), so adding a behaviour needs no
+     * migration (#388).
      */
     behaviour: text("behaviour"),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -307,11 +304,6 @@ export const rubricFields = pgTable(
     // this list drifts from the canonical `FIELD_KINDS`.
     check("rubric_fields_kind_check", sql`${table.kind} in ('count_at_least', 'count_at_most', 'boolean', 'zero_at_target')`),
     check("rubric_fields_dimension_check", sql`${table.dimension} in ('output', 'prompt')`),
-    check("rubric_fields_elicitation_check", sql`${table.elicitation} is null or ${table.elicitation} in ('required', 'conditional')`),
-    check(
-      "rubric_fields_behaviour_check",
-      sql`${table.behaviour} is null or ${table.behaviour} in ('Prompt structure', 'AI output validation', 'Evidence discipline', 'Audience and purpose', 'Token efficiency', 'Handling ambiguity', 'Unclassified')`,
-    ),
     uniqueIndex("rubric_fields_question_key_unique").on(table.questionId, table.key),
     index("idx_rubric_fields_question").on(table.questionId),
   ],
@@ -738,6 +730,13 @@ export const assessments = pgTable(
     name: text("name").notNull(),
     description: text("description").notNull().default(""),
     status: text("status").notNull().default("draft"),
+    /**
+     * The required Assessment type, chosen from the taxonomy's Learning categories
+     * (#393). Stored as plain text with no allowed-value check: the taxonomy is data
+     * (#388), so a new category/type needs no migration. Historical rows resolve the
+     * default type on read; new saves always write the chosen type.
+     */
+    assessmentType: text("assessment_type").notNull().default("Foundational AI Skills"),
     /** Assessment-wide dimension weights: whole percentages that must total 100. */
     outputWeight: integer("output_weight").notNull().default(45),
     promptWeight: integer("prompt_weight").notNull().default(45),
@@ -758,12 +757,6 @@ export const assessments = pgTable(
      * and never enforced. Null when the Assessment has no due date.
      */
     dueDate: date("due_date", { mode: "string" }),
-    /**
-     * Retired report-granularity JSON (T-20261214-003). The employee report has
-     * one fixed granularity; nothing authors, reads or validates this column, and
-     * historical rows keep their stored value inert (no rewrite, no migration).
-     */
-    reportGranularity: text("report_granularity").notNull().default("{}"),
     publishedAt: timestamp("published_at", { withTimezone: true, mode: "string" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).notNull(),
@@ -801,25 +794,7 @@ export const assessmentQuestions = pgTable(
   ],
 );
 
-/** Functions whose employees are included when the Assessment is published (T-R1-242). */
-export const assessmentFunctions = pgTable(
-  "assessment_functions",
-  {
-    id: serial("id").primaryKey(),
-    assessmentId: integer("assessment_id")
-      .notNull()
-      .references(() => assessments.id, { onDelete: "cascade" }),
-    functionId: integer("function_id")
-      .notNull()
-      .references(() => functions.id, { onDelete: "cascade" }),
-  },
-  (table) => [
-    uniqueIndex("assessment_functions_assessment_function_unique").on(table.assessmentId, table.functionId),
-    index("idx_assessment_functions_assessment").on(table.assessmentId),
-  ],
-);
-
-/** Named Examinees added on top of the Function membership (T-R1-242). */
+/** The exact audience of an Assessment: its selected named Examinees (#393). */
 export const assessmentExaminees = pgTable(
   "assessment_examinees",
   {
@@ -1083,7 +1058,6 @@ export type QuestionAssetRow = typeof questionAssets.$inferSelect;
 export type AttemptRow = typeof attempts.$inferSelect;
 export type AssessmentRow = typeof assessments.$inferSelect;
 export type AssessmentQuestionRow = typeof assessmentQuestions.$inferSelect;
-export type AssessmentFunctionRow = typeof assessmentFunctions.$inferSelect;
 export type AssessmentExamineeRow = typeof assessmentExaminees.$inferSelect;
 export type AssessmentVersionRow = typeof assessmentVersions.$inferSelect;
 export type AssessmentAttemptRow = typeof assessmentAttempts.$inferSelect;

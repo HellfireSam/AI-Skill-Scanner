@@ -724,6 +724,7 @@ export function ConversationSurface({
         workspace={workspace}
         statement={question.statement}
         desiredAnswer={question.desiredAnswer}
+        allowCopy={question.allowCopy}
         materialItems={materialItems}
         forwardable={filesIn}
         forwardedIds={forwardedIds}

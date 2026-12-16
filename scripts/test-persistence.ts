@@ -39,6 +39,8 @@ import {
   buildEmployeeAssessmentsList,
   buildEmployeeHomeData,
 } from "../src/lib/assessment-attempt-reads";
+import { buildEmployeeDashboard } from "../src/lib/employee-home";
+import { learnerLabelForScore } from "../src/lib/learner-labels";
 import { computeEmployeeAssessmentReport } from "../src/lib/employee-assessment-report";
 import {
   countAttempts,
@@ -97,29 +99,33 @@ async function assertSeededAssessmentAttempts(args: {
     profile === "pilot"
       ? SEED_DEMO_BREAKDOWN.pilotPromptFoundationsAttempts +
         SEED_DEMO_BREAKDOWN.pilotVendorSpendAttempts +
-        SEED_DEMO_BREAKDOWN.incidentResponseAttempts
+        SEED_DEMO_BREAKDOWN.incidentResponseAttempts +
+        SEED_DEMO_BREAKDOWN.pilotMeetingNotesAttempts
       : SEED_DEMO_BREAKDOWN.fullPromptFoundationsAttempts +
         SEED_DEMO_BREAKDOWN.fullVendorSpendAttempts +
-        SEED_DEMO_BREAKDOWN.incidentResponseAttempts;
+        SEED_DEMO_BREAKDOWN.incidentResponseAttempts +
+        SEED_DEMO_BREAKDOWN.fullMeetingNotesAttempts;
   equal(counts.assessmentAttempts, expectedAssessmentAttempts, `${profile}: the canonical Assessment Attempt count sums its Assessments`);
   const expectedLinkedSessions =
     profile === "pilot"
-      ? SEED_DEMO_BREAKDOWN.pilotPromptFoundationsAttempts * 2 +
+      ? SEED_DEMO_BREAKDOWN.pilotPromptFoundationsAttempts +
         SEED_DEMO_BREAKDOWN.pilotVendorSpendAttempts +
-        SEED_DEMO_BREAKDOWN.incidentResponseAttempts
-      : SEED_DEMO_BREAKDOWN.fullPromptFoundationsAttempts * 2 +
-        SEED_DEMO_BREAKDOWN.fullVendorSpendAttempts * 7 +
-        SEED_DEMO_BREAKDOWN.incidentResponseAttempts;
-  const expectedLegacySessions = profile === "full" ? SEED_DEMO_BREAKDOWN.fullLegacyDirectSessions : 0;
-  equal(expectedLinkedSessions + expectedLegacySessions, counts.attempts, `${profile}: the Session records split into Attempt Sessions and legacy direct Sessions`);
+        SEED_DEMO_BREAKDOWN.incidentResponseAttempts +
+        SEED_DEMO_BREAKDOWN.pilotMeetingNotesAttempts
+      : SEED_DEMO_BREAKDOWN.fullPromptFoundationsAttempts * 3 +
+        SEED_DEMO_BREAKDOWN.fullVendorSpendAttempts * 9 +
+        SEED_DEMO_BREAKDOWN.incidentResponseAttempts * 4 +
+        SEED_DEMO_BREAKDOWN.fullMeetingNotesAttempts;
+  const expectedLegacySessions = 0;
+  equal(expectedLinkedSessions + expectedLegacySessions, counts.attempts, `${profile}: every Session record is an Attempt Session; no direct Sessions remain`);
 
   const db = getDb();
   const assessmentRows = await db.select().from(assessmentsTable).where(eq(assessmentsTable.organizationId, organizationId));
-  assert(assessmentRows.length === counts.assessments, `${profile}: the seed authors its four Assessments`);
+  assert(assessmentRows.length === counts.assessments, `${profile}: the seed authors its five Assessments`);
   equal(
     assessmentRows.filter((row) => row.status === "published").map((row) => row.name).sort(),
-    ["Incident response essentials", "Prompt foundations", "Vendor spend audit"],
-    `${profile}: the three seeded Assessments publish and Q3 customer insight stays a draft`,
+    ["Incident response essentials", "Meeting notes to action list", "Prompt foundations", "Vendor spend audit"],
+    `${profile}: the four seeded Assessments publish and Q3 customer insight stays a draft`,
   );
 
   const attemptRows = await db.select().from(assessmentAttempts).where(eq(assessmentAttempts.organizationId, organizationId));
@@ -205,31 +211,23 @@ async function assertSeededAssessmentAttempts(args: {
     legacyAttemptRows.every((row) => row.sessionId !== null),
     `${profile}: every per-Question Session record links its Session`,
   );
-  assert(
-    attemptRows.length !== legacyAttemptRows.length,
-    `${profile}: the Assessment-level Attempt count is not the per-Question Session-row count`,
-  );
-
   if (profile === "full") {
-    const legacyQuestionIds = new Set<number>();
-    for (const key of ["sales-northwind-client-brief", "it-aurora-incident-postmortem", "it-saas-licence-rationalisation-workbook"]) {
-      const question = await getQuestionByKey(organizationId, key);
-      if (!question) throw new Error(`The seeded legacy Question ${key} is missing.`);
-      legacyQuestionIds.add(question.id);
-    }
     assert(
-      direct.every((row) => legacyQuestionIds.has(row.questionId)),
-      "full: the direct Sessions belong to the legacy Northwind and IT workbook Conversations only",
+      attemptRows.length !== legacyAttemptRows.length,
+      "full: the Assessment-level Attempt count is not the per-Question Session-row count",
     );
-    assert(
-      new Set(direct.map((row) => row.questionId)).size === legacyQuestionIds.size,
-      "full: every legacy Conversation keeps its seeded direct Sessions",
-    );
-    assert(
-      direct.every((row) => row.assessmentId === null && row.assessmentVersionId === null),
-      "full: the legacy direct Sessions carry no Assessment link",
+  } else {
+    equal(
+      attemptRows.length,
+      legacyAttemptRows.length,
+      "pilot: every Attempt carries one Question, so the two counts coincide while staying different tables",
     );
   }
+
+  assert(
+    direct.length === 0,
+    `${profile}: the clean reseed creates no direct Session records (#394/#395)`,
+  );
 
   console.log("seeded employees see their Attempt history through the real read models");
   const seededEmployees = await listEmployees(organizationId);
@@ -244,10 +242,14 @@ async function assertSeededAssessmentAttempts(args: {
   const amaraPrompt = amaraList.find((row) => row.name === "Prompt foundations");
   const amaraVendor = amaraList.find((row) => row.name === "Vendor spend audit");
   assert(amaraPrompt !== undefined && amaraVendor !== undefined, `${profile}: Amara is delivered both Business Assessments`);
+  assert(
+    amaraList.some((row) => row.name === "Meeting notes to action list"),
+    `${profile}: Amara is delivered the Meeting notes to action list Assessment (#396)`,
+  );
   if (profile === "pilot") {
     assert(
-      amaraPrompt!.state === "not_started" && amaraPrompt!.questionsTotal === 2 && amaraPrompt!.attemptsUsed === 0 && amaraPrompt!.canStart,
-      "pilot: Amara's Prompt foundations (two Questions) is not started and startable",
+      amaraPrompt!.state === "not_started" && amaraPrompt!.questionsTotal === 1 && amaraPrompt!.attemptsUsed === 0 && amaraPrompt!.canStart,
+      "pilot: Amara's Prompt foundations (one Question) is not started and startable",
     );
     assert(
       amaraVendor!.state === "completed" && amaraVendor!.questionsTotal === 1 && amaraVendor!.attemptsUsed === 1,
@@ -258,12 +260,12 @@ async function assertSeededAssessmentAttempts(args: {
     equal(amaraVendor!.attempts[0]!.score, 100, "pilot: the Attempt row carries its own derived score");
   } else {
     assert(
-      amaraPrompt!.state === "completed" && amaraPrompt!.questionsTotal === 2 && amaraPrompt!.attemptsUsed === 1 && amaraPrompt!.remainingAttempts === 1,
-      "full: Amara's Prompt foundations (two Single prompt Questions) is completed with one of two Attempts used",
+      amaraPrompt!.state === "completed" && amaraPrompt!.questionsTotal === 3 && amaraPrompt!.attemptsUsed === 1 && amaraPrompt!.remainingAttempts === 1,
+      "full: Amara's Prompt foundations (three Single prompt Questions) is completed with one of two Attempts used",
     );
     assert(
-      amaraVendor!.state === "not_started" && amaraVendor!.questionsTotal === 7 && amaraVendor!.attemptsUsed === 0,
-      "full: Amara's Vendor spend audit (seven Questions) is not started",
+      amaraVendor!.state === "not_started" && amaraVendor!.questionsTotal === 9 && amaraVendor!.attemptsUsed === 0,
+      "full: Amara's Vendor spend audit (nine Questions) is not started",
     );
     assert(typeof amaraPrompt!.finalScore === "number", "full: Amara's completed Attempt resolves a Final Score");
   }
@@ -279,22 +281,120 @@ async function assertSeededAssessmentAttempts(args: {
     amaraHome.nextWork?.kind === "start_attempt" && amaraHome.nextWork.assessmentName === amaraOutstanding,
     `${profile}: Amara's next work starts her outstanding Assessment`,
   );
+  // The real Employee dashboard backend (#397): Amara's aggregate, cohort
+  // percentiles, Assessment journey, type breakdown and honest takeaways.
+  const amaraDashboard = await buildEmployeeDashboard(organizationId, amara.id);
+  assert(amaraDashboard.fluency.score !== null, `${profile}: Amara's dashboard derives a real AI fluency score`);
+  equal(
+    amaraDashboard.fluency.score,
+    Math.round(amaraDashboard.fluency.score! * 10) / 10,
+    `${profile}: Amara's aggregate is rounded to one decimal place`,
+  );
+  equal(
+    amaraDashboard.fluency.label?.name,
+    learnerLabelForScore(amaraDashboard.fluency.score!).name,
+    `${profile}: Amara's aggregate Learner label uses the shared four-band thresholds`,
+  );
+  equal(
+    amaraDashboard.learning.assessmentsDelivered,
+    3,
+    `${profile}: Amara is delivered three Assessments (Prompt foundations, Vendor spend audit, Meeting notes)`,
+  );
+  equal(
+    amaraDashboard.learning.assessmentsCompleted,
+    profile === "pilot" ? 1 : 1,
+    `${profile}: Amara has one completed Assessment`,
+  );
+  for (const key of ["department", "function", "organization"] as const) {
+    const cohort = amaraDashboard.fluency.percentiles[key];
+    assert(
+      cohort.peerCount > 0 && cohort.percentile !== null && cohort.percentile >= 0 && cohort.percentile <= 100,
+      `${profile}: Amara's ${key} percentile is derived against ${cohort.peerCount} peers with a completed Assessment`,
+    );
+  }
+  assert(
+    amaraDashboard.breakdown.types.length > 0 &&
+      amaraDashboard.breakdown.target === 80 &&
+      amaraDashboard.breakdown.types.every((entry) => entry.peerAverage !== null),
+    `${profile}: Amara's score breakdown shows only completed types with real peer averages against the 80 target`,
+  );
+  if (profile === "pilot") {
+    equal(amaraDashboard.fluency.score, 100, "pilot: Amara's fluency is the unweighted mean of her one completed Assessment (100)");
+    equal(amaraDashboard.fluency.label?.name, "Fluent", "pilot: aggregate 100 sits in the Fluent band");
+    equal(amaraDashboard.fluency.movement, null, "pilot: one completed Assessment means no previous-completion movement");
+    equal(
+      amaraDashboard.learning.byType.map((entry) => `${entry.type}:${entry.completed}/${entry.delivered}`),
+      ["Foundational AI Skills:0/1", "Using AI Skills:1/2", "Building AI Skills:0/0"],
+      "pilot: Amara's Assessment journey by type is real completed of delivered",
+    );
+    equal(
+      amaraDashboard.breakdown.types.map((entry) => entry.type),
+      ["Using AI Skills"],
+      "pilot: only the completed Assessment type appears in the breakdown",
+    );
+    equal(
+      amaraDashboard.takeaways.strengths.length + amaraDashboard.takeaways.improvements.length,
+      0,
+      "pilot: the open-ended fixture carries no overview/tip, so Key takeaways is an honest empty state",
+    );
+  } else {
+    equal(
+      amaraDashboard.fluency.score,
+      amaraPrompt!.finalScore,
+      "full: Amara's fluency is the Final Score of her one completed Assessment (Prompt foundations)",
+    );
+    equal(amaraDashboard.fluency.movement, null, "full: one completed Assessment means no previous-completion movement");
+    equal(
+      amaraDashboard.learning.byType.map((entry) => `${entry.type}:${entry.completed}/${entry.delivered}`),
+      ["Foundational AI Skills:1/1", "Using AI Skills:0/2", "Building AI Skills:0/0"],
+      "full: Amara's Assessment journey by type is real completed of delivered",
+    );
+    equal(
+      amaraDashboard.breakdown.types.map((entry) => entry.type),
+      ["Foundational AI Skills"],
+      "full: only the completed Assessment type appears in the breakdown",
+    );
+  }
 
   const keikoList = await buildEmployeeAssessmentsList({ organizationId, employeeId: keiko.id, now: nowIso });
   const keikoIncident = keikoList.find((row) => row.name === "Incident response essentials");
   assert(
     keikoIncident !== undefined &&
       keikoIncident.state === "completed" &&
-      keikoIncident.questionsTotal === 1 &&
+      keikoIncident.questionsTotal === (profile === "pilot" ? 1 : 4) &&
       keikoIncident.attemptsUsed === 1 &&
       typeof keikoIncident.finalScore === "number",
-    `${profile}: Keiko's Incident response essentials (one Multiple choice Question) is completed with a derived Final Score`,
+    `${profile}: Keiko's Incident response essentials is completed with a derived Final Score`,
   );
   const keikoHome = await buildEmployeeHomeData({ organizationId, employeeId: keiko.id, now: nowIso });
   assert(
     keikoHome.outstanding.length === 0 && keikoHome.completed.some((row) => row.name === "Incident response essentials"),
     `${profile}: Keiko's home shows the completed Incident response essentials and no outstanding work`,
   );
+  const keikoDashboard = await buildEmployeeDashboard(organizationId, keiko.id);
+  assert(
+    keikoDashboard.fluency.score !== null &&
+      keikoDashboard.fluency.label !== null &&
+      keikoDashboard.fluency.percentiles.organization.peerCount > 0,
+    `${profile}: Keiko's dashboard derives a score, label and peer cohort including her MCQ-only (pilot) or mixed (full) Assessment`,
+  );
+  equal(
+    keikoDashboard.learning.assessmentsCompleted,
+    1,
+    `${profile}: Keiko has one completed Assessment`,
+  );
+  equal(
+    keikoDashboard.learning.assessmentsDelivered,
+    1,
+    `${profile}: Keiko is delivered one Assessment`,
+  );
+  if (profile === "pilot") {
+    equal(
+      keikoDashboard.breakdown.types.map((entry) => entry.type),
+      ["Foundational AI Skills"],
+      "pilot: the MCQ-only Incident response essentials contributes to the score breakdown",
+    );
+  }
 
   const weightedRow = profile === "pilot" ? amaraVendor! : amaraPrompt!;
   const weightedInput = await buildAssessmentAttemptResultInput({
@@ -358,15 +458,34 @@ async function assertSeededAssessmentAttempts(args: {
     now: nowIso,
   });
   if (!brunoInput) throw new Error(`${profile}: Bruno Mbeki's result input is missing.`);
-  equal(brunoInput.result.score, 0, `${profile}: a wrong Multiple choice Attempt derives a 0`);
-  equal(brunoInput.result.zeroFlag, true, `${profile}: the 0-rule flags the counted-as-zero Question`);
-  equal(brunoInput.result.countedAsZeroQuestionIds.length, 1, `${profile}: the wrong Question is counted as zero`);
   const brunoReport = computeEmployeeAssessmentReport(brunoInput);
-  equal(brunoReport.zeroQuestionCount, 1, `${profile}: the report counts the zero Question without per-Question explanation`);
-  equal(brunoReport.learnerLabel, null, `${profile}: an MCQ-only Attempt has no learner label`);
-  equal(brunoReport.labelAvailable, false, `${profile}: the MCQ-only label is unavailable`);
-  equal(brunoReport.dimensions.length, 0, `${profile}: an MCQ-only Attempt has no dimension rows`);
-  equal(brunoReport.gaps.length, 0, `${profile}: the MCQ-only 0 invents no behaviour gap`);
+  if (profile === "pilot") {
+    // The pilot Incident response essentials is MCQ-only: a wrong answer is a
+    // genuinely scored 0 with no learner label or invented behaviour feedback.
+    equal(brunoInput.result.score, 0, "pilot: a wrong Multiple choice Attempt derives a 0");
+    equal(brunoInput.result.zeroFlag, true, "pilot: the 0-rule flags the counted-as-zero Question");
+    equal(brunoInput.result.countedAsZeroQuestionIds.length, 1, "pilot: the wrong Question is counted as zero");
+    equal(brunoReport.zeroQuestionCount, 1, "pilot: the report counts the zero Question without per-Question explanation");
+    equal(brunoReport.learnerLabel, null, "pilot: an MCQ-only Attempt has no learner label");
+    equal(brunoReport.labelAvailable, false, "pilot: the MCQ-only label is unavailable");
+    equal(brunoReport.dimensions.length, 0, "pilot: an MCQ-only Attempt has no dimension rows");
+    equal(brunoReport.gaps.length, 0, "pilot: the MCQ-only 0 invents no behaviour gap");
+  } else {
+    // The full Incident response essentials mixes two Multiple choice Questions
+    // with two Conversations: the wrong MCQ still counts as 0 for its Question,
+    // while the weighted Questions contribute their dimensions and label.
+    assert(
+      brunoInput.result.zeroFlag === true && brunoInput.result.countedAsZeroQuestionIds.length === 2,
+      "full: both wrong Multiple choice Questions are counted as zero inside the mixed Attempt",
+    );
+    assert(
+      brunoInput.result.score !== null && brunoInput.result.score > 0 && brunoInput.result.score < 100,
+      "full: the mixed Attempt's score combines the zero Question with the weighted Questions",
+    );
+    equal(brunoReport.zeroQuestionCount, 2, "full: the report counts the two zero Questions without per-Question explanation");
+    assert(brunoReport.learnerLabel !== null && brunoReport.labelAvailable, "full: the mixed weighted Attempt carries a learner label");
+    equal(brunoReport.dimensions.length, 4, "full: the mixed Attempt carries its Multiple choice row plus the three weighted dimensions");
+  }
 }
 
 
@@ -410,17 +529,17 @@ async function main(): Promise<void> {
     new Set(pilotEmployees.map((employee) => employee.departmentId)).size === pilotDepartments.length,
     "the seeded Employees are spread across every Department",
   );
-  assert(pilot.questions === 3, "the pilot seed creates exactly three Questions");
+  assert(pilot.questions === 4, "the pilot seed creates exactly four Questions (#396 adds Meeting notes)");
   const pilotSeeds = seedQuestionsForProfile("pilot");
   assert(
-    pilotSeeds.length === 3 && new Set(pilotSeeds.map((seed) => seed.type)).size === 3,
-    "the pilot profile definition carries three Questions, one per Question Type",
+    pilotSeeds.length === 4 && new Set(pilotSeeds.map((seed) => seed.type)).size === 3,
+    "the pilot profile definition carries four Questions covering all three Question Types",
   );
   const pilotKeySet = new Set<string>(PILOT_SEED_QUESTION_KEYS);
   const pilotQuestions = await listQuestions(pilot.organization.id);
   assert(
-    pilotQuestions.length === 3 && pilotQuestions.every((question) => pilotKeySet.has(question.key)),
-    "the pilot bank is exactly the three pilot Question keys",
+    pilotQuestions.length === 4 && pilotQuestions.every((question) => pilotKeySet.has(question.key)),
+    "the pilot bank is exactly the four pilot Question keys",
   );
   const pilotTypes = new Map<string, string[]>();
   for (const question of pilotQuestions) {
@@ -428,34 +547,33 @@ async function main(): Promise<void> {
   }
   assert(
     pilotTypes.size === 3 &&
-      (["multiple_choice", "open_ended", "conversation"] as const).every(
-        (type) => pilotTypes.get(type)?.length === 1,
-      ),
-    "the pilot bank carries one Question per Question Type",
+      pilotTypes.get("multiple_choice")?.length === 1 &&
+      pilotTypes.get("open_ended")?.length === 1 &&
+      pilotTypes.get("conversation")?.length === 2,
+    "the pilot bank carries one Multiple choice, one Open-Ended and two Conversation Questions",
   );
   assert(
     pilotQuestions.find((question) => question.type === "multiple_choice")?.key === "it-json-incident-extraction" &&
       pilotQuestions.find((question) => question.type === "open_ended")?.key === "finance-vendor-invoice-audit" &&
-      pilotQuestions.find((question) => question.type === "conversation")?.key ===
-        "operations-fix-prioritisation-evidence",
-    "the pilot bank is the retained Multiple Choice, Open-Ended and Conversation Question",
+      pilotQuestions.filter((question) => question.type === "conversation").map((question) => question.key).sort().join(",") ===
+        "meeting-notes-to-action-list,operations-fix-prioritisation-evidence",
+    "the pilot bank is the retained Multiple Choice, Open-Ended and two Conversation Questions",
   );
-  assert(pilot.readiness.length === 3, "the pilot seed reports readiness for all three pilot Questions");
+  assert(pilot.readiness.length === 4, "the pilot seed reports readiness for all four pilot Questions");
   assert(
     pilot.readiness.every((entry) => entry.state.status === "ready"),
-    "every pilot Question is Ready (answer key, Open-Ended certificate, Conversation certificate)",
+    "every pilot Question is Ready (answer key, Open-Ended certificate, Conversation certificates)",
   );
   assert(
-    pilot.validations === 2,
-    "the pilot seed stores two Validation certificates (the Open-Ended and Conversation Questions)",
+    pilot.validations === 3,
+    "the pilot seed stores three Validation certificates (one Open-Ended and two Conversation Questions)",
   );
-  // One demo Attempt per employee in the Question's Function: 20 IT Multiple
-  // Choice + 46 Business Open-Ended = 66 scored, plus the pilot Conversation's
-  // five scored demo Attempts replayed through the engine from the committed
-  // scored-Attempt fixture (#169) = 71.
+  // All 71 pilot Session records are Assessment-level Attempts: Prompt foundations
+  // (5 conversation cohort), Vendor spend audit (41 Business outside the cohort),
+  // Incident response essentials (20 IT) and Meeting notes to action list (5 cohort).
   assert(
     pilot.attempts === 71,
-    "the pilot seed replays 71 offline Evaluate Attempts (20 + 46 + 5 scored)",
+    "the pilot seed replays 71 offline Attempts (all Assessment-level Sessions)",
   );
   equal(
     pilot.assessmentAttempts,
@@ -476,8 +594,12 @@ async function main(): Promise<void> {
     "the Multiple Choice pilot Question carries its 20 demo Attempts",
   );
   assert(
-    pilotAttempts.filter((row) => row.questionId === pilotQuestionsByKey.get("finance-vendor-invoice-audit")).length === 46,
-    "the Open-Ended pilot Question carries its 46 demo Attempts",
+    pilotAttempts.filter((row) => row.questionId === pilotQuestionsByKey.get("finance-vendor-invoice-audit")).length === 41,
+    "the Open-Ended pilot Question carries its 41 non-cohort demo Attempts",
+  );
+  assert(
+    pilotAttempts.filter((row) => row.questionId === pilotQuestionsByKey.get("meeting-notes-to-action-list")).length === 5,
+    "the Meeting notes pilot Question carries its own five cohort Attempts (#396)",
   );
   // #169: the default (pilot) seed carries scored demo Conversation Attempts, so
   // the demo's Session report, transcript and judging-evidence surfaces still
@@ -546,8 +668,8 @@ async function main(): Promise<void> {
   assert(pilotDashboard.kpis.attempts === 71, "the pilot dashboard analyses the 71 scored Attempts");
   assert(pilotDashboard.kpis.awaitingAssessment === 0, "the pilot dashboard has no awaiting-assessment Attempts");
   assert(
-    pilotDashboard.questionUsage.length === 3,
-    "the pilot dashboard's Question record covers exactly the three pilot Questions",
+    pilotDashboard.questionUsage.length === 4,
+    "the pilot dashboard's Question record covers exactly the four pilot Questions",
   );
   assert(
     pilotDashboard.finalScores.filter(
@@ -583,17 +705,14 @@ async function main(): Promise<void> {
       !("executionScore" in attemptFacts[0]),
     "the Attempt read model carries no retired dimension scores",
   );
-  // 58 Phase 3 Attempts + 4 instrumented Northwind + 40 question-bank/file-work
-  // demo Attempts + 5 pilot-Conversation Attempts (#169) = 107 scored, plus the 8
-  // pre-instrument Conversation Attempts. #175 folded Sales/Finance/Operations
-  // into Business, so the two Business Open-Ended Questions seed one Attempt per
-  // Business employee (46) instead of per retired Function: 107 + 26 + 28 = 161
-  // scored, plus the 8 pre-instrument Conversation Attempts = 169.
-  const expectedAttempts = 169;
-  const expectedScoredAttempts = 161;
+  // Clean reseed (#394/#396): every Session record is an Assessment-level Attempt.
+  // 46 Business x 3 Prompt foundations + 5 cohort x 9 Vendor spend + 20 IT x 4
+  // Incident response + 5 cohort x 1 Meeting notes = 268 scored Sessions.
+  const expectedAttempts = 268;
+  const expectedScoredAttempts = 268;
   assert(
     summary.attempts === expectedAttempts,
-    `the seed replays ${expectedAttempts} offline Attempts (${expectedScoredAttempts} scored + 8 awaiting assessment)`,
+    `the seed replays ${expectedAttempts} offline Attempts (all scored, no direct Sessions)`,
   );
   equal(
     summary.assessmentAttempts,
@@ -613,10 +732,10 @@ async function main(): Promise<void> {
   ).map((seed) => seed.key);
   const conversationKeys = SEED_QUESTIONS.filter((seed) => seed.type === "conversation").map((seed) => seed.key);
   const expectedValidationKeys = [...validatedOpenEndedKeys, ...conversationKeys];
-  const expectedValidations = expectedValidationKeys.length + 1;
+  const expectedValidations = expectedValidationKeys.length;
   assert(
     summary.validations === expectedValidations,
-    `the seed stores ${expectedValidations} Validation records (${expectedValidationKeys.join(", ")} plus the second demo-conversation certificate)`,
+    `the seed stores ${expectedValidations} Validation records (${expectedValidationKeys.join(", ")})`,
   );
   assert(
     summary.readiness.find((entry) => entry.key === "it-json-incident-extraction")?.state.status === "ready",
@@ -652,6 +771,10 @@ async function main(): Promise<void> {
       "not_ready",
     "the Open-Ended Question without developer material is Not Ready",
   );
+  assert(
+    summary.readiness.find((entry) => entry.key === "meeting-notes-to-action-list")?.state.status === "ready",
+    "the Meeting notes Question is Ready from its offline Reference Conversation replay (#396)",
+  );
 
   console.log("demo evidence is produced through the Session Engine");
   const db = getDb();
@@ -672,11 +795,11 @@ async function main(): Promise<void> {
     scoredAttempts.every((row) => row.sessionId !== null && row.resultJson !== null && row.scoredAt !== null),
     "every scored demo Attempt is scored and linked to its Session",
   );
-  assert(unscoredAttempts.length === 8, "the seed creates 8 unscored pre-instrument Conversation Attempts awaiting assessment");
+  assert(unscoredAttempts.length === 0, "the clean reseed creates no unscored pre-instrument Conversation Attempts (#394)");
   const scoredConversationAttempts = attemptRows.filter((row) => row.questionId === conversationQuestion.id && row.status === "scored");
   assert(
-    scoredConversationAttempts.length === 4,
-    "the seed creates 4 scored Conversation Attempts through the protocol v4 path",
+    scoredConversationAttempts.length === 5,
+    "the seed creates 5 scored Northwind Conversation Attempts through the protocol v4 path",
   );
   assert(
     scoredConversationAttempts.every((row) => {
@@ -728,19 +851,6 @@ async function main(): Promise<void> {
     }),
     "each pilot Conversation Attempt stores its five Conversation and five Deliverable field verdicts with evidence",
   );
-  assert(
-    unscoredAttempts.every(
-      (row) => row.sessionId !== null && row.evidenceJson !== null && row.weightedTotal === null && row.scoredAt === null,
-    ),
-    "every seeded Conversation Attempt is unscored, linked to its Session and carries evidence",
-  );
-  assert(
-    unscoredAttempts.every((row) => {
-      const evidence = JSON.parse(row.evidenceJson ?? "null") as { submission?: { text?: string } | null } | null;
-      return (evidence?.submission?.text?.length ?? 0) > 0;
-    }),
-    "every seeded Conversation Attempt stores its Submission in the frozen evidence",
-  );
   const eventRows = await db.select().from(events).where(eq(events.organizationId, summary.organization.id));
   assert(eventRows.length > expectedAttempts * 3, "every demo Session has a multi-event, hash-chained log");
   const sampleEvents = await getSessionEvents(summary.organization.id, sessionRows[0].id);
@@ -764,7 +874,6 @@ async function main(): Promise<void> {
     storedValidationCounts.set(key, (storedValidationCounts.get(key) ?? 0) + 1);
   }
   const expectedValidationCounts = new Map(expectedValidationKeys.map((key) => [key, 1]));
-  expectedValidationCounts.set("sales-northwind-client-brief", 2);
   assert(
     [...expectedValidationCounts.entries()].every(
       ([key, count]) => storedValidationCounts.get(key) === count,
@@ -814,7 +923,7 @@ async function main(): Promise<void> {
     dashboard.kpis.attempts === expectedScoredAttempts,
     `the dashboard analyses all ${expectedScoredAttempts} seeded scored Attempts`,
   );
-  assert(dashboard.kpis.awaitingAssessment === 8, "the dashboard counts the 8 seeded Conversation Attempts awaiting assessment");
+  assert(dashboard.kpis.awaitingAssessment === 0, "the clean reseed has no awaiting-assessment Attempts");
   assert(
       dashboard.questionUsage.length === SEED_QUESTIONS.length,
       "the dashboard's Question record covers every seeded Question",
@@ -822,10 +931,10 @@ async function main(): Promise<void> {
   assert(dashboard.functions.length === 2, "the dashboard groups by the 2 Functions");
   assert(dashboard.filteredFunction === null, "no Function filter is applied by default");
   const business = await buildDashboard(summary.organization.id, "business");
-  assert(business.kpis.attempts === 131, "the Business filter narrows the dashboard to 131 scored Attempts");
-  assert(business.kpis.awaitingAssessment === 8, "the Business filter keeps the awaiting-assessment Attempts");
+  assert(business.kpis.attempts === 188, "the Business filter narrows the dashboard to 188 scored Sessions");
+  assert(business.kpis.awaitingAssessment === 0, "the Business filter has no awaiting-assessment Attempts");
   const itDashboard = await buildDashboard(summary.organization.id, "it");
-  assert(itDashboard.kpis.attempts === 30, "the IT filter narrows the dashboard to 30 scored Attempts");
+  assert(itDashboard.kpis.attempts === 80, "the IT filter narrows the dashboard to 80 scored Sessions");
   assert(itDashboard.kpis.awaitingAssessment === 0, "the IT filter has no awaiting-assessment Attempts");
   const summaries = await listQuestionSummaries(summary.organization.id);
   const it = summaries.find((entry) => entry.key === "it-json-incident-extraction");

@@ -35,11 +35,13 @@ import {
   dimensionEntry,
 } from "../src/lib/scoring";
 import { mcCorrectnessScore } from "../src/lib/engine/multiple-choice-scoring";
-import { AUTHORED_FIELD_BEHAVIOURS } from "../src/lib/feedback-behaviour";
+import { AUTHORED_FIELD_BEHAVIOURS } from "../src/lib/classification-taxonomy";
 import { scoreOpenEndedAttempt } from "../src/lib/engine/open-ended-scoring";
+import { scoreConversationAttempt } from "../src/lib/engine/conversation-scoring";
 import { explainField, explainReportScore, explainScore } from "../src/lib/score-explanation";
 import {
   DEFAULT_WEIGHTS,
+  type QuestionRecord,
   type Dimension,
   type DimensionScore,
   type EvaluationResult,
@@ -574,21 +576,16 @@ assert(
 const conversationField = field({
   key: "conv_goal_before_work",
   dimension: "prompt",
-  sourceRef: "Anthropic's 4D Framework · Delegation #9",
 });
-assert(
-  !/4d-indicators@/.test(conversationField.sourceRef ?? ""),
-  "the current Conversation instrument stores plain-word provenance (#166)",
-);
 assert(
   conversationInstrumentError([conversationField], DEFAULT_WEIGHTS.conversation) === null,
   "a well-formed Conversation instrument passes the authoring contract",
 );
 assert(
   conversationInstrumentError(
-    // A historical field that still carries the retired Applies-to value is just
-    // a field: the value neither authorises nor blocks the instrument (#164).
-    [{ ...conversationField, elicitation: "conditional" }],
+    // A historical field object that still carries the retired Applies-to value at
+    // runtime is just a field: the value neither authorises nor blocks it (#164).
+    [Object.assign({}, conversationField, { elicitation: "conditional" }) as typeof conversationField],
     DEFAULT_WEIGHTS.conversation,
   ) === null,
   "the retired Applies-to value no longer appears in the authoring contract",
@@ -613,6 +610,54 @@ assert(
     { output: 45, prompt: 45, token_efficiency: 9 },
   ) !== null,
   "invalid dimension weights are refused",
+);
+
+console.log("Conversation with every Prompting field removed (#390)");
+const zeroPromptFields = [
+  field({ key: "del_brief", label: "Delivers the brief", kind: "boolean", target: 1, dimension: "output" }),
+];
+assert(
+  conversationInstrumentError(zeroPromptFields, DEFAULT_WEIGHTS.conversation) === null,
+  "a Conversation with zero Prompting fields and one Deliverable field passes the authoring contract",
+);
+const zeroPromptQuestion = {
+  key: "zero-prompt",
+  title: "Zero Prompting",
+  fields: zeroPromptFields,
+  dimensionWeights: DEFAULT_WEIGHTS.conversation,
+  timeLimitSeconds: 600,
+} as unknown as QuestionRecord;
+const zeroPromptResult = scoreConversationAttempt({
+  question: zeroPromptQuestion,
+  session: { startedAt: "2026-01-01T00:00:00.000Z", modelId: "deepseek-flash", origin: "examinee" },
+  turns: [{ id: 1, tokensTotal: 100, agentDurationMs: null }],
+  verdicts: {
+    del_brief: { value: true, elicited: true, evidence: "The brief is present.", overview: "Delivered." },
+  },
+  timeSpentMs: 1000,
+  tokenBudget: 1000,
+  now: "2026-01-01T00:01:00.000Z",
+});
+const zeroPromptDimension = zeroPromptResult.dimensions.find((entry) => entry.dimension === "prompt");
+equal(
+  zeroPromptDimension?.score,
+  null,
+  "the Prompting dimension is unscored when no Prompting fields are configured",
+);
+equal(
+  zeroPromptDimension?.applicable,
+  false,
+  "an unscored Prompting dimension is not applicable to the weighted total",
+);
+equal(
+  zeroPromptResult.weightedTotal,
+  100,
+  "the weighted total renormalises over Deliverable and Token Efficiency",
+);
+equal(
+  zeroPromptResult.promptFieldResults.length,
+  0,
+  "no Prompting field results are invented for an empty Prompting instrument",
 );
 
 console.log("mcCorrectnessScore");
@@ -809,24 +854,25 @@ for (const kind of FIELD_KINDS) {
   );
 }
 
-// The authored Behaviour values are the second intentional SQL duplicate (#385):
-// SQL cannot be derived from TypeScript, so the canonical list and the applied
-// constraint must stay in step (a migration is needed when a behaviour is added).
-const behaviourCheck = schemaSource.match(/rubric_fields_behaviour_check"\s*,\s*sql`([^`]+)`/);
-assert(behaviourCheck !== null, "the database behaviour constraint is declared");
-const appliedBehaviourConstraint = migrationFiles
+// The authored Behaviour values are taxonomy data, not a database check (#388):
+// adding a behaviour must be a data change with no hand-written allowed-value
+// migration. The schema declares no check and the migration history drops the
+// retired hard-coded constraint.
+assert(
+  !schemaSource.includes("rubric_fields_behaviour_check"),
+  "the database does not hard-code the taxonomy's behaviour values in a check (#388)",
+);
+const behaviourConstraintMigrations = migrationFiles
   .map((name) => fs.readFileSync(path.join(process.cwd(), "drizzle", name), "utf8"))
-  .filter((sql) => sql.includes("rubric_fields_behaviour_check"))
-  .pop();
-assert(appliedBehaviourConstraint !== undefined, "a migration carries the database behaviour constraint");
+  .filter((sql) => sql.includes("rubric_fields_behaviour_check"));
+assert(
+  behaviourConstraintMigrations.some((sql) => sql.includes('DROP CONSTRAINT "rubric_fields_behaviour_check"')),
+  "the retired hard-coded behaviour check is dropped by a migration (#388)",
+);
 for (const behaviour of AUTHORED_FIELD_BEHAVIOURS) {
   assert(
-    (behaviourCheck?.[1] ?? "").includes(`'${behaviour}'`),
-    `the database behaviour constraint carries the canonical "${behaviour}" value (a migration is needed when this fails)`,
-  );
-  assert(
-    (appliedBehaviourConstraint ?? "").includes(`'${behaviour}'`),
-    `the applied migration carries the canonical "${behaviour}" value`,
+    typeof behaviour === "string" && behaviour.length > 0,
+    "the canonical authored Behaviour values remain taxonomy data",
   );
 }
 

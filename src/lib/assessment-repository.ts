@@ -17,7 +17,6 @@ import { getDb } from "./db/client";
 import {
   assessmentAttempts,
   assessmentExaminees,
-  assessmentFunctions,
   assessmentQuestions,
   assessmentVersions,
   assessments,
@@ -31,6 +30,12 @@ import {
   type AssessmentVersionRow,
 } from "./db/schema";
 import { getLatestValidations, getQuestionById } from "./repository";
+import {
+  defaultAssessmentType,
+  isAssessmentType,
+  normaliseAssessmentType,
+  type AssessmentType,
+} from "./classification-taxonomy";
 import { checkReadiness } from "./readiness";
 import {
   assessmentPublishBlocker,
@@ -72,6 +77,7 @@ export interface AssessmentActor {
  */
 export function defaultAssessmentDraft(name = "Untitled assessment"): {
   name: string;
+  type: AssessmentType;
   weights: DimensionWeights;
   attemptPolicy: AttemptPolicy;
   timeLimitSeconds: number;
@@ -79,6 +85,7 @@ export function defaultAssessmentDraft(name = "Untitled assessment"): {
 } {
   return {
     name,
+    type: defaultAssessmentType(),
     weights: { ...DEFAULT_ASSESSMENT_WEIGHTS },
     attemptPolicy: { ...DEFAULT_ASSESSMENT_ATTEMPT_POLICY },
     timeLimitSeconds: DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS,
@@ -147,7 +154,6 @@ function assessmentRowToRecord(
   row: AssessmentRow,
   parts: {
     questions: AssessmentQuestionSummary[];
-    functionIds: number[];
     examineeIds: number[];
     publishedVersion: number | null;
   },
@@ -158,6 +164,7 @@ function assessmentRowToRecord(
     name: row.name,
     description: row.description,
     status: row.status as AssessmentStatus,
+    type: normaliseAssessmentType(row.assessmentType),
     weights: assessmentWeightsFromColumns(row),
     attemptPolicy: {
       maxAttempts: row.maxAttempts,
@@ -167,7 +174,6 @@ function assessmentRowToRecord(
     timeLimitSeconds: row.timeLimitSeconds,
     dueDate: row.dueDate ?? null,
     questions: parts.questions,
-    functionIds: parts.functionIds,
     examineeIds: parts.examineeIds,
     publishedVersion: parts.publishedVersion,
     publishedAt: row.publishedAt,
@@ -206,12 +212,8 @@ export async function getAssessment(organizationId: number, id: number): Promise
     .where(and(eq(assessments.organizationId, organizationId), eq(assessments.id, id)))
     .limit(1);
   if (!row) return null;
-  const [questionRows, functionRows, examineeRows, versions] = await Promise.all([
+  const [questionRows, examineeRows, versions] = await Promise.all([
     loadAssessmentQuestions(id),
-    getDb()
-      .select({ functionId: assessmentFunctions.functionId })
-      .from(assessmentFunctions)
-      .where(eq(assessmentFunctions.assessmentId, id)),
     getDb()
       .select({ employeeId: assessmentExaminees.employeeId })
       .from(assessmentExaminees)
@@ -220,7 +222,6 @@ export async function getAssessment(organizationId: number, id: number): Promise
   ]);
   return assessmentRowToRecord(row, {
     questions: questionRows,
-    functionIds: functionRows.map((entry) => entry.functionId),
     examineeIds: examineeRows.map((entry) => entry.employeeId),
     publishedVersion: versions.get(id) ?? null,
   });
@@ -239,54 +240,19 @@ export async function listAssessments(organizationId: number): Promise<Assessmen
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
 
-  const [questionRows, functionRows, examineeRows] = await Promise.all([
+  const [questionRows, examineeRows] = await Promise.all([
     getDb()
       .select({ assessmentId: assessmentQuestions.assessmentId })
       .from(assessmentQuestions)
       .where(inArray(assessmentQuestions.assessmentId, ids)),
-    getDb()
-      .select({
-        assessmentId: assessmentFunctions.assessmentId,
-        functionId: assessmentFunctions.functionId,
-        name: functions.name,
-      })
-      .from(assessmentFunctions)
-      .innerJoin(functions, eq(functions.id, assessmentFunctions.functionId))
-      .where(inArray(assessmentFunctions.assessmentId, ids)),
     getDb()
       .select({ assessmentId: assessmentExaminees.assessmentId, employeeId: assessmentExaminees.employeeId })
       .from(assessmentExaminees)
       .where(inArray(assessmentExaminees.assessmentId, ids)),
   ]);
 
-  // Function membership includes every employee of every selected Function.
-  const functionIds = [...new Set(functionRows.map((row) => row.functionId))];
-  const employeeRows =
-    functionIds.length > 0
-      ? await getDb()
-          .select({ id: employees.id, functionId: employees.functionId })
-          .from(employees)
-          .where(and(eq(employees.organizationId, organizationId), inArray(employees.functionId, functionIds)))
-      : [];
-  const employeesByFunction = new Map<number, number[]>();
-  for (const employee of employeeRows) {
-    const list = employeesByFunction.get(employee.functionId) ?? [];
-    list.push(employee.id);
-    employeesByFunction.set(employee.functionId, list);
-  }
-
   const questionCounts = new Map<number, number>();
   for (const row of questionRows) questionCounts.set(row.assessmentId, (questionCounts.get(row.assessmentId) ?? 0) + 1);
-
-  const functionNames = new Map<number, string[]>();
-  const functionIdsByAssessment = new Map<number, number[]>();
-  for (const row of functionRows) {
-    functionNames.set(row.assessmentId, [...(functionNames.get(row.assessmentId) ?? []), row.name]);
-    functionIdsByAssessment.set(row.assessmentId, [
-      ...(functionIdsByAssessment.get(row.assessmentId) ?? []),
-      row.functionId,
-    ]);
-  }
 
   const examineeIdsByAssessment = new Map<number, number[]>();
   for (const row of examineeRows) {
@@ -301,19 +267,15 @@ export async function listAssessments(organizationId: number): Promise<Assessmen
   const monitoring = await loadAssessmentMonitoringCounts(organizationId, ids);
 
   return rows.map((row) => {
-    const included = new Set<number>(examineeIdsByAssessment.get(row.id) ?? []);
-    for (const functionId of functionIdsByAssessment.get(row.id) ?? []) {
-      for (const employeeId of employeesByFunction.get(functionId) ?? []) included.add(employeeId);
-    }
     const counts = monitoring.get(row.id);
     return {
       id: row.id,
       name: row.name,
       description: row.description,
       status: row.status as AssessmentStatus,
+      type: normaliseAssessmentType(row.assessmentType),
       questionCount: questionCounts.get(row.id) ?? 0,
-      examineeCount: included.size,
-      functionNames: functionNames.get(row.id) ?? [],
+      examineeCount: new Set(examineeIdsByAssessment.get(row.id) ?? []).size,
       startedCount: counts?.startedCount ?? 0,
       inProgressAttempts: counts?.inProgressAttempts ?? 0,
       submittedAttempts: counts?.submittedAttempts ?? 0,
@@ -398,6 +360,8 @@ export async function createAssessment(
   input: {
     name: string;
     description?: string;
+    /** The required Assessment type; defaults to the first Learning category. */
+    type?: AssessmentType;
     /** The required Assessment-level time limit in seconds (default 1800). */
     timeLimitSeconds?: number;
     /** The display-only due date (`YYYY-MM-DD`), or null. */
@@ -406,6 +370,10 @@ export async function createAssessment(
 ): Promise<AssessmentRecord> {
   const timestamp = nowIso();
   const draft = defaultAssessmentDraft(input.name.trim() || "Untitled assessment");
+  if (input.type !== undefined) {
+    if (!isAssessmentType(input.type)) throw new Error("The Assessment type must be one of the Learning categories.");
+    draft.type = input.type;
+  }
   let timeLimitSeconds = draft.timeLimitSeconds;
   if (input.timeLimitSeconds !== undefined) {
     const validation = validateAssessmentTimeLimit(input.timeLimitSeconds);
@@ -425,6 +393,7 @@ export async function createAssessment(
       name: draft.name,
       description: input.description ?? "",
       status: "draft",
+      assessmentType: draft.type,
       outputWeight: draft.weights.output,
       promptWeight: draft.weights.prompt,
       tokenEfficiencyWeight: draft.weights.token_efficiency,
@@ -439,7 +408,6 @@ export async function createAssessment(
     .returning();
   return assessmentRowToRecord(row, {
     questions: [],
-    functionIds: [],
     examineeIds: [],
     publishedVersion: null,
   });
@@ -457,16 +425,6 @@ async function assertQuestionIds(organizationId: number, ids: number[]): Promise
     .from(questions)
     .where(and(eq(questions.organizationId, organizationId), inArray(questions.id, unique)));
   if (rows.length !== unique.length) throw new Error("One or more Question ids do not belong to this Organization.");
-}
-
-async function assertFunctionIds(organizationId: number, ids: number[]): Promise<void> {
-  if (ids.length === 0) return;
-  const unique = [...new Set(ids)];
-  const rows = await getDb()
-    .select({ id: functions.id })
-    .from(functions)
-    .where(and(eq(functions.organizationId, organizationId), inArray(functions.id, unique)));
-  if (rows.length !== unique.length) throw new Error("One or more Function ids do not belong to this Organization.");
 }
 
 async function assertEmployeeIds(organizationId: number, ids: number[]): Promise<void> {
@@ -495,8 +453,64 @@ export async function updateAssessmentDraft(
   if (!existing) return null;
 
   if (update.questionIds) await assertQuestionIds(organizationId, update.questionIds);
-  if (update.functionIds) await assertFunctionIds(organizationId, update.functionIds);
   if (update.examineeIds) await assertEmployeeIds(organizationId, update.examineeIds);
+
+  // Strict Question ownership (#394): a Question belongs to exactly one Assessment
+  // and can never be shared. A draft may list only Questions it owns, or claim a
+  // historical unowned Question once; a Question owned by another Assessment is
+  // refused. Removing an owned Question from the list deletes it when it has no
+  // recorded history, and is refused when it does.
+  let claimedQuestionIds: number[] = [];
+  let removedQuestionIds: number[] = [];
+  if (update.questionIds) {
+    const unique = [...new Set(update.questionIds)];
+    const rows =
+      unique.length === 0
+        ? []
+        : await getDb()
+            .select({ id: questions.id, key: questions.key, ownerAssessmentId: questions.ownerAssessmentId })
+            .from(questions)
+            .where(and(eq(questions.organizationId, organizationId), inArray(questions.id, unique)));
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    for (const questionId of unique) {
+      const row = byId.get(questionId);
+      if (!row) continue;
+      if (row.ownerAssessmentId !== null && row.ownerAssessmentId !== assessmentId) {
+        throw new Error(
+          `Question "${row.key}" already belongs to another Assessment; Questions cannot be shared between Assessments.`,
+        );
+      }
+      if (row.ownerAssessmentId === null) claimedQuestionIds.push(questionId);
+    }
+    const nextIds = new Set(unique);
+    for (const existingQuestion of existing.questions) {
+      if (nextIds.has(existingQuestion.questionId)) continue;
+      const [owned] = await getDb()
+        .select({ id: questions.id, key: questions.key, ownerAssessmentId: questions.ownerAssessmentId })
+        .from(questions)
+        .where(and(eq(questions.organizationId, organizationId), eq(questions.id, existingQuestion.questionId)))
+        .limit(1);
+      if (owned && owned.ownerAssessmentId === assessmentId) {
+        // A Question with recorded history cannot silently lose its owner.
+        const attemptRows = await getDb()
+          .select({ id: attempts.id })
+          .from(attempts)
+          .where(and(eq(attempts.organizationId, organizationId), eq(attempts.questionId, owned.id)))
+          .limit(1);
+        const sessionRows = await getDb()
+          .select({ id: sessions.id })
+          .from(sessions)
+          .where(and(eq(sessions.organizationId, organizationId), eq(sessions.questionId, owned.id)))
+          .limit(1);
+        if (attemptRows.length > 0 || sessionRows.length > 0) {
+          throw new Error(
+            `Question "${owned.key}" has recorded history and cannot be removed from its owning Assessment. Delete the Assessment instead.`,
+          );
+        }
+        removedQuestionIds.push(owned.id);
+      }
+    }
+  }
 
   const weights = update.weights ? normaliseAssessmentWeights({ ...existing.weights, ...update.weights }) : null;
   const policy = update.attemptPolicy
@@ -527,6 +541,10 @@ export async function updateAssessmentDraft(
 
   const name = update.name === undefined ? null : update.name.trim();
   if (name !== null && name === "") throw new Error("The Assessment needs a name.");
+  if (update.type !== undefined && !isAssessmentType(update.type)) {
+    throw new Error("The Assessment type must be one of the Learning categories.");
+  }
+  const type = update.type ?? null;
 
   // A published Assessment that is edited becomes a Draft again: publishing is the
   // freeze point, and later edits are a new draft until they are published. A
@@ -534,6 +552,7 @@ export async function updateAssessmentDraft(
   const draftChanged =
     (name !== null && name !== existing.name) ||
     (update.description !== undefined && update.description !== existing.description) ||
+    (type !== null && type !== existing.type) ||
     (weights !== null && !sameWeights(weights, existing.weights)) ||
     (policy !== null &&
       (policy.maxAttempts !== existing.attemptPolicy.maxAttempts ||
@@ -543,16 +562,26 @@ export async function updateAssessmentDraft(
     (dueDate !== undefined && dueDate !== existing.dueDate) ||
     (update.questionIds !== undefined &&
       update.questionIds.join(",") !== existing.questions.map((question) => question.questionId).join(",")) ||
-    (update.functionIds !== undefined &&
-      [...update.functionIds].sort().join(",") !== [...existing.functionIds].sort().join(",")) ||
     (update.examineeIds !== undefined &&
       [...update.examineeIds].sort().join(",") !== [...existing.examineeIds].sort().join(","));
 
   await db.transaction(async (tx) => {
+    if (claimedQuestionIds.length > 0) {
+      await tx
+        .update(questions)
+        .set({ ownerAssessmentId: assessmentId })
+        .where(and(eq(questions.organizationId, organizationId), inArray(questions.id, claimedQuestionIds)));
+    }
+    if (removedQuestionIds.length > 0) {
+      await tx
+        .delete(questions)
+        .where(and(eq(questions.organizationId, organizationId), inArray(questions.id, removedQuestionIds)));
+    }
     await tx
       .update(assessments)
       .set({
         ...(name !== null ? { name } : {}),
+        ...(type !== null ? { assessmentType: type } : {}),
         ...(update.description !== undefined ? { description: update.description } : {}),
         ...(weights
           ? {
@@ -582,13 +611,6 @@ export async function updateAssessmentDraft(
         await tx.insert(assessmentQuestions).values(
           questionIds.map((questionId, index) => ({ assessmentId, questionId, sortOrder: index })),
         );
-      }
-    }
-    if (update.functionIds) {
-      const functionIds = [...new Set(update.functionIds)];
-      await tx.delete(assessmentFunctions).where(eq(assessmentFunctions.assessmentId, assessmentId));
-      if (functionIds.length > 0) {
-        await tx.insert(assessmentFunctions).values(functionIds.map((functionId) => ({ assessmentId, functionId })));
       }
     }
     if (update.examineeIds) {
@@ -644,10 +666,36 @@ export async function removeAssessment(
     .select({ id: attempts.id })
     .from(attempts)
     .where(and(eq(attempts.organizationId, organizationId), eq(attempts.assessmentId, assessmentId)));
-  const hasRecordedHistory = attemptIds.length > 0 || sessionIds.length > 0 || recordedAttempts.length > 0;
+  // An Assessment owns its Questions (#394): its history rule also covers any
+  // direct Attempts/Sessions stored against an owned Question.
+  const ownedQuestionRows = await db
+    .select({ id: questions.id, key: questions.key })
+    .from(questions)
+    .where(and(eq(questions.organizationId, organizationId), eq(questions.ownerAssessmentId, assessmentId)));
+  const ownedQuestionIds = ownedQuestionRows.map((row) => row.id);
+  const ownedQuestionAttempts =
+    ownedQuestionIds.length > 0
+      ? await db
+          .select({ id: attempts.id })
+          .from(attempts)
+          .where(and(eq(attempts.organizationId, organizationId), inArray(attempts.questionId, ownedQuestionIds)))
+      : [];
+  const ownedQuestionSessions =
+    ownedQuestionIds.length > 0
+      ? await db
+          .select({ id: sessions.id })
+          .from(sessions)
+          .where(and(eq(sessions.organizationId, organizationId), inArray(sessions.questionId, ownedQuestionIds)))
+      : [];
+  const allSessionIds = [...new Set([...sessionIds, ...ownedQuestionSessions.map((row) => row.id)])];
+  const hasRecordedHistory =
+    attemptIds.length > 0 ||
+    allSessionIds.length > 0 ||
+    recordedAttempts.length > 0 ||
+    ownedQuestionAttempts.length > 0;
   if (hasRecordedHistory && options.force !== true) {
     const attemptCount = Math.max(attemptIds.length, recordedAttempts.length);
-    const sessionCount = sessionIds.length;
+    const sessionCount = allSessionIds.length;
     return {
       deleted: false,
       requiresForce: true,
@@ -659,17 +707,25 @@ export async function removeAssessment(
   let deleted = false;
   await db.transaction(async (tx) => {
     if (options.force === true) {
-      if (sessionIds.length > 0) {
+      if (allSessionIds.length > 0) {
         await tx
           .delete(events)
-          .where(and(eq(events.organizationId, organizationId), inArray(events.sessionId, sessionIds)));
+          .where(and(eq(events.organizationId, organizationId), inArray(events.sessionId, allSessionIds)));
         await tx
           .delete(sessions)
-          .where(and(eq(sessions.organizationId, organizationId), inArray(sessions.id, sessionIds)));
+          .where(and(eq(sessions.organizationId, organizationId), inArray(sessions.id, allSessionIds)));
       }
       await tx
         .delete(attempts)
         .where(and(eq(attempts.organizationId, organizationId), eq(attempts.assessmentId, assessmentId)));
+      if (ownedQuestionIds.length > 0) {
+        await tx
+          .delete(attempts)
+          .where(and(eq(attempts.organizationId, organizationId), inArray(attempts.questionId, ownedQuestionIds)));
+        await tx
+          .delete(questions)
+          .where(and(eq(questions.organizationId, organizationId), inArray(questions.id, ownedQuestionIds)));
+      }
       await tx
         .delete(assessmentAttempts)
         .where(
@@ -688,7 +744,10 @@ export async function removeAssessment(
   return {
     deleted,
     ...(options.force === true
-      ? { deletedAttempts: Math.max(attemptIds.length, recordedAttempts.length), deletedSessions: sessionIds.length }
+      ? {
+          deletedAttempts: Math.max(attemptIds.length, recordedAttempts.length, ownedQuestionAttempts.length),
+          deletedSessions: allSessionIds.length,
+        }
       : {}),
     ...(deleted ? {} : { reason: "Assessment not found." }),
   };
@@ -752,20 +811,11 @@ export async function publishAssessment(
   const blocker = await getAssessmentPublishBlocker(organizationId, assessment);
   if (blocker) return { error: blocker };
 
-  const functionRows =
-    assessment.functionIds.length > 0
-      ? await getDb()
-          .select({ id: functions.id, slug: functions.slug, name: functions.name })
-          .from(functions)
-          .where(and(eq(functions.organizationId, organizationId), inArray(functions.id, assessment.functionIds)))
-      : [];
-  // The published Examinee snapshot is the resolved delivery list: every employee
-  // in a selected Function, plus the named Examinees added on top.
-  const examineeScopes = [];
-  if (assessment.functionIds.length > 0) examineeScopes.push(inArray(employees.functionId, assessment.functionIds));
-  if (assessment.examineeIds.length > 0) examineeScopes.push(inArray(employees.id, assessment.examineeIds));
+  // The published Examinee snapshot is the exact audience: the selected named
+  // Examinees only (#393). Function membership is gone; adding an employee to a
+  // published Assessment is done by publishing a new version.
   const examineeRows =
-    examineeScopes.length > 0
+    assessment.examineeIds.length > 0
       ? await getDb()
           .select({
             employeeId: employees.id,
@@ -776,13 +826,19 @@ export async function publishAssessment(
           })
           .from(employees)
           .innerJoin(functions, eq(functions.id, employees.functionId))
-          .where(and(eq(employees.organizationId, organizationId), or(...examineeScopes)))
+          .where(
+            and(
+              eq(employees.organizationId, organizationId),
+              inArray(employees.id, assessment.examineeIds),
+            ),
+          )
       : [];
 
   const publishedAt = nowIso();
   const snapshot: AssessmentVersionSnapshot = {
     name: assessment.name,
     description: assessment.description,
+    type: assessment.type,
     // An Assessment with no weighted Question has no Scoring surface, so the
     // published snapshot records no weights; Multiple choice is answer-key scored.
     weights: hasWeightedQuestions(assessment.questions) ? assessment.weights : null,
@@ -793,7 +849,6 @@ export async function publishAssessment(
     dueDate: assessment.dueDate,
     resultRule: ASSESSMENT_RESULT_RULE,
     questions: assessment.questions,
-    functions: functionRows,
     examinees: examineeRows,
     publishedAt,
   };

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { createOwnedMcqQuestion } from "./support/owned-questions";
 import { Client } from "pg";
 
 /**
@@ -29,7 +30,8 @@ import { Client } from "pg";
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "admin";
 
-const MCQ_KEY = "it-json-incident-extraction";
+// Strict ownership (#394): the dedicated Assessment owns a fresh Question.
+let MCQ_KEY = "json-incident-extraction-deadline-pending";
 const MCQ_TITLE = "JSON incident extraction prompt";
 const EMPLOYEE_PASSWORD = "deadline-employee-password";
 const EMPLOYEE_JOB_TITLE = "Senior Consultant";
@@ -112,11 +114,16 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
       expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
 
       const sections = admin.getByRole("tablist", { name: "Assessment sections" });
-      await sections.getByRole("tab", { name: "Questions", exact: true }).click();
+      MCQ_KEY = await createOwnedMcqQuestion(admin, {
+        assessmentId,
+        title: MCQ_TITLE,
+        correct: "B",
+      });
+      await admin.reload();
       await admin
-        .getByLabel("Add a Question")
-        .selectOption({ label: `${MCQ_TITLE} · Multiple choice` });
-      await admin.getByRole("button", { name: "Add question" }).click();
+        .getByRole("tablist", { name: "Assessment sections" })
+        .getByRole("tab", { name: "Questions", exact: true })
+        .click();
       await expect(
         admin.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem"),
       ).toHaveCount(1);

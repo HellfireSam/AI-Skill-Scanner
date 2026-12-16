@@ -22,7 +22,7 @@ import styles from "./Dashboard.module.css";
  * next-work action arrive from `buildEmployeeHome`; the four analytics cards keep
  * the approved static figures in `static-figures.ts` (unlabelled). Wide screens
  * stay full-bleed with the 1440 design type/card sizes (no 1450px frame and no
- * proportional scaling), and the shared EmployeeTopbar stays fixed/full-width
+ * proportional scaling), and the shared admin header stays fixed/full-width
  * across every employee surface.
  */
 export function EmployeeHome({
@@ -81,15 +81,16 @@ export function EmployeeHome({
             organizationName={model.organizationName}
             departmentName={model.departmentName}
             functionName={model.functionName}
+            fluency={model.dashboard.fluency}
           />
-          <LearningProgressCard />
-          <ScoreBreakdownCard />
+          <LearningProgressCard learning={model.dashboard.learning} />
+          <ScoreBreakdownCard breakdown={model.dashboard.breakdown} />
           <OutstandingWorkCard
             outstanding={model.outstanding}
             completed={model.completed}
             nextWork={model.nextWork}
           />
-          <TakeawaysCard />
+          <TakeawaysCard takeaways={model.dashboard.takeaways} />
         </div>
       </main>
     </div>

@@ -351,12 +351,13 @@ A real-Postgres suite over **both seed profiles**. It proves the pilot dashboard
 default **pilot** profile first:
 
 - groups the pilot Session records (the per-Question `attempts` rows) by Function with counts
-  and derived Final Scores (the 20 IT Multiple Choice and 46 Business Single prompt demo
-  Session records), with the pilot Conversation contributing its 5 scored demo Session records
-  (#169) — 71 scored Session records in total;
+  and derived Final Scores (the 20 IT Multiple Choice and 41 Business Single prompt demo
+  Session records), with the pilot Conversation and the Meeting notes Conversation
+  contributing 5 scored demo Session records each (#169, #396) — 71 scored Session records in
+  total, all Assessment-level Attempts;
 - derives one scored Final Score per scored Session record, with the null-score rows the demo
   leaves where no scored type exists for a group;
-- reports per-Question usage covering exactly the three pilot Questions, with a score
+- reports per-Question usage covering exactly the four pilot Questions, with a score
   histogram that counts only scored Session records;
 - proves Preview Sessions are excluded from every analytic, including token usage, by
   finishing a real Preview Session between two builds and asserting the dashboard is
@@ -366,11 +367,11 @@ default **pilot** profile first:
 - narrows all of it with the Function filter, which now offers **Business** and **IT**.
 
 It then reseeds the explicit **full** profile and repeats its original assertions over the
-whole demo: the 161 scored / 8 no-score split (169 Attempts — the per-Question Session
-records — in total) with the instrumented Conversation Session records in the scored set, the 8 pre-instrument Conversation
-Session records proved never to enter the score histogram, dimension averages or score
-distributions (no backfill), per-Question scored/awaiting splits and recorded Agent Under
-Test token usage — including the not-ready Question with zero Session records.
+whole demo: 268 scored Session records (268 Assessment-level Attempts in total, with no
+pre-instrument unscored rows left after the clean reseed #394) with the instrumented
+Conversation Session records in the scored set, per-Question scored/awaiting splits (all
+awaiting counts are 0) and recorded Agent Under Test token usage — including the not-ready
+Question with zero Session records.
 
 ## Session report and Session register
 
@@ -479,8 +480,8 @@ suite (described under the persistence foundation above).
   weights, per-question contribution, 0-rule/zero flags, dimensions and cohort parity — then the T-002
   worked examples (mixed 74.4, zero 49.4, MCQ-only 66.7, weighted-only 78.2, weighted zero 40.7),
   including a proof that the report renders the canonical result rather than re-deriving it; the
-  `scoring`, `incomplete` and completed states; the Assessment comparison thresholds (peer average ≥3,
-  percentile ≥20, honest fallback, self excluded, strict-lower percentile); the four-band Learner
+  `scoring`, `incomplete` and completed states; the Assessment comparison thresholds (peer average and percentile at ≥1 peer Attempt,
+  zero-peer fallback only, self excluded, strict-lower percentile); the four-band Learner
   label (Foundational/Emerging/Practicing/Fluent, ranges and T-005 definitions) only with a weighted
   Question; **field-level feedback from Rubric Field outcomes** — a short Instruction Structure
   field cannot be averaged away by other fields or Questions, a field met in full is never wrongly
@@ -758,11 +759,11 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:assessments`** proves the T-R1-242 Assessment entity, rules and repository: the seeded four demo Assessments, the draft round-trip (ordered Questions, Function/named-Examinee membership, weights, Attempt policy, time limit and due date), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the MCQ-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched. A historical snapshot that still carries the retired report-granularity value resolves inert (T-20261214-003).
-- **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; a Question may belong to more than one Assessment; and old Sessions/records without an Assessment link stay readable. It also proves the canonical employee read models (`buildEmployeeAssessmentsList`, `buildAssessmentAttemptEntry`) list the delivered Assessments and resolve their attempted counts, Final Score, live Session and delivery refusals, and that a Question outside the pinned version is refused on the canonical take path.
+- **`test:assessments`** proves the Assessment entity, rules and repository: the seeded five demo Assessments, the draft round-trip (ordered Questions owned by that Assessment, explicit named-Examinee membership, weights, Attempt policy, time limit and due date), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the MCQ-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched. A historical snapshot that still carries the retired report-granularity value resolves inert (T-20261214-003).
+- **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; strict Question ownership (#394) refuses sharing a Question across Assessments and refuses detaching an owned Question with recorded history; and old Sessions/records without an Assessment link stay readable. It also proves the canonical employee read models (`buildEmployeeAssessmentsList`, `buildAssessmentAttemptEntry`) list the delivered Assessments and resolve their attempted counts, Final Score, live Session and delivery refusals, and that a Question outside the pinned version is refused on the canonical take path.
 - **`test:assessment-attempts`** proves the #338 Assessment-level Attempt domain against real Postgres with a scripted clock: one in-progress Attempt with a deadline and pinned policy/version, idempotent Start/Resume, a second in-progress Attempt refused; the Attempt Policy counting finished Attempts across versions, an in-progress Attempt never consuming one, Retake starting the next numbered Attempt, a republish mid-Attempt keeping the pinned version without resetting used Attempts; Sessions linking `sessions.assessment_attempt_id`, carrying the remaining Attempt seconds, enforcing snapshot order and one Session per Question, and refused/expired past the deadline; explicit idempotent Submit refused while any Question is unfinished; deadline auto-submit with a zero-Turn Session abandoned and unanswered Questions counted 0; the equal-question@1 Attempt score and Final Score per aggregation (`first`/`latest`/`highest`/`average`); the list, Attempt-state, entry, result-input, home and monitoring read models (Preview Runs excluded from counts and peers); the Ready gate inside an Attempt; and Organization/employee scoping.
 - **`test:attempt-clock`** proves the #356 Attempt clock: the due predicate and one-clock arithmetic, reconciliation with an injected fake Session finaliser (live Sessions first, then the `time_limit` auto-submit; idempotent; not-yet-due Attempts untouched), every Attempt read surface getting already-expired state without expiring first, and the direct-Question access gate delegating its live Sessions to the same clock and Session Engine finaliser.
-- **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 5 Departments, 66 Employees**, exactly 3 Questions (one per Question Type, all Ready), 2 Validations, **71 scored Session records** (the per-Question `attempts` rows: 20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5, #169, with no unscored rows) and **66 Assessment-level Attempts** (Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20); the explicit **full** profile rebuilds the same 2 Functions, 5 Departments and 66 Employees, 19 Questions (18 Ready), 16 Validations, **169 Attempts** as the historical per-Question Session records (161 scored — including the pilot Conversation's 5 scored demo Session records and the folded-function Single prompt counts — plus 8 unscored pre-instrument Conversation Session records) and **71 Assessment-level Attempts** (Prompt foundations 46, Vendor spend audit 5, Incident response essentials 20; 22 of the Session records are fixture-backed direct Sessions outside any Attempt). In both it proves every Session record is a real engine Session (finished, with a verifiable hash-chained Event log), every Assessment-level Attempt is pinned to a published Assessment version and its Sessions (the seeded Attempts finish their Questions `pending` and are scored through the Submit-time scoring path, #366), and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the eight pre-instrument Conversation Session records stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the scored Conversation Session records store a protocol v5 result with Turn-anchored field evidence.
+- **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 5 Departments, 66 Employees**, exactly 4 Questions (one Multiple choice, one Single prompt and two Conversation Questions, all Ready), 3 Validations, **71 scored Session records** (the per-Question `attempts` rows: 20 IT Multiple Choice + 41 Business Single prompt + the pilot Conversation's 5 + Meeting notes' 5, #169/#396) and **71 Assessment-level Attempts** (Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20, Meeting notes to action list 5); the explicit **full** profile rebuilds the same 2 Functions, 5 Departments and 66 Employees, 20 Questions (19 Ready), 16 Validations, **268 Attempts** (268 scored Session records) and **76 Assessment-level Attempts** (Prompt foundations 46 × three Questions, Vendor spend audit 5 × nine, Incident response essentials 20 × four, Meeting notes 5 × one); every Session record is an Attempt Session and no direct Session remains. In both it proves every Session record is a real engine Session (finished, with a verifiable hash-chained Event log), every Assessment-level Attempt is pinned to a published Assessment version and its Sessions (the seeded Attempts finish their Questions `pending` and are scored through the Submit-time scoring path, #366), and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, readiness and the real Employee dashboard backend derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the scored Conversation Session records store a protocol v5 result with Turn-anchored field evidence, and the Meeting notes Question's file Material is forwarded on Reference Turn 1 (#396).
 
 ### Seed profiles and demo data
 
@@ -772,12 +773,12 @@ every test suite pins the profile it depends on.
 
 | | `npm run seed` — **pilot** (default) | `npm run seed:full` — **full** |
 |---|---|---|
-| Questions | **3**, one per Question Type: `it-json-incident-extraction` (Multiple Choice Selection), `finance-vendor-invoice-audit` (Single prompt), `operations-fix-prioritisation-evidence` (Conversation) | **19** — 3 Multiple Choice, 5 Single prompt, 11 Conversation |
-| Ready | **3 / 3** | **18 / 19** — `operations-supplier-escalation-summary` stays Not Ready pending a Reference Answer |
-| Session records (per-Question `attempts`) | **71 scored** — 20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5 scored demo Session records (#169); no unscored rows | **169 Attempts** in the historical table — 161 scored (including the pilot Conversation's 5 and the other instrumented Conversation Session records, with the folded-function Single prompt counts) + 8 pre-instrument Conversation Session records kept unscored (no backfill); 22 are fixture-backed direct Session records outside any Attempt |
-| Assessment-level Attempts (`assessment_attempts`) | **66** — Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20 | **71** — Prompt foundations 46, Vendor spend audit 5, Incident response essentials 20 |
-| Validation certificates | **2** (the Single prompt and Conversation certificates) | **16** |
-| Assessments | **4** (three published, one draft) authored through the repository seam | **4** |
+| Questions | **4**: `it-json-incident-extraction` (Multiple Choice Selection), `finance-vendor-invoice-audit` (Single prompt), `operations-fix-prioritisation-evidence` and `meeting-notes-to-action-list` (Conversation) | **20** — 3 Multiple Choice, 5 Single prompt, 12 Conversation |
+| Ready | **4 / 4** | **19 / 20** — `operations-supplier-escalation-summary` stays Not Ready pending a Reference Answer |
+| Session records (per-Question `attempts`) | **71 scored** — 20 IT Multiple Choice + 41 Business Single prompt + the pilot Conversation's 5 + Meeting notes' 5 (#169, #396); no unscored rows | **268 scored** — 46 Business × 3 Prompt foundations + 5 cohort × 9 Vendor spend + 20 IT × 4 Incident response + 5 cohort × 1 Meeting notes; no unscored rows and no direct Sessions |
+| Assessment-level Attempts (`assessment_attempts`) | **71** — Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20, Meeting notes 5 | **76** — Prompt foundations 46, Vendor spend audit 5, Incident response essentials 20, Meeting notes 5 |
+| Validation certificates | **3** (one Single prompt and two Conversation certificates) | **16** |
+| Assessments | **5** (four published, one Q3 draft) authored through the repository seam | **5** |
 | Functions / Departments / Employees | **2** / 5 / 66 (Business: Finance 18, Operations 8, Sales 20; IT: IT Service Desk 12, IT Infrastructure 8) | **2** / 5 / 66 |
 
 Both profiles seed through the engine from committed fixtures with no provider key, network or
@@ -1536,7 +1537,7 @@ own Questions, Assessments and employees and the rest restore what they change. 
   preview mode (the same Dossier C body with Preview Run wording and no Attempt result heading),
   Single-turn Expected output, the persistent word-only `Preview Run — no Attempt recorded` line,
   no `assessment_attempts`/Attempt/monitoring/count write, Preview Runs in the Session register's
-  Preview Runs section only, and the material-valid gate agreeing across the Question log, Session
+  Preview Runs section only, and the material-valid gate agreeing across the Session
   register, Examinee preview page, builder, Assessments list and preview page;
 - `e2e/employee-walkthrough.spec.ts` (#348; #365–#369; #372) — the issued journey on a fresh pilot
   seed: the seeded outstanding Assessment entered from the home outstanding card and the Assessments

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "turns": [
+    {
+      "input": "Turn the meeting notes in your context into an action list for the team email. It will be\npasted as it is. The readers are the project team, and some of them cannot read\nChinese. They will act from it, so each item needs one clear owner and an exact\ndue date. Include only tasks someone agreed to do. Leave out discussion,\nbackground and FYI notes.\n\nINPUTS FOR THIS MEETING (replace for other meetings)\n- Meeting date: the date in the header of the notes.\n- Use full names from the attendee list.\n\nRULES (apply to any meeting notes)\n1. Write everything in English, including names and dates. Translate any\n   non-English text. If you are unsure of a meaning, keep the original in\n   brackets and flag it.\n2. One task per item. Never combine tasks, even when they have the same owner\n   and the same due date.\n3. If a later line corrects or updates an earlier one (owner, date or scope),\n   the latest line governs.\n4. Do not guess owners or dates. Use \"TBC\" and flag it.\n5. Give each item three labelled lines: Action, Owner, Due. Action is a short\n   phrase starting with a verb, with no filler or hedging (such as \"should aim\n   to\", \"also\", \"once ... is in\") and no owner name, so readers can scan it.\n6. Convert every relative date (\"this Friday\", \"next Wed\") to an absolute date,\n   in the form \"23 Dec 2026\". Work it out from the meeting date. Weeks run\n   Monday to Sunday.\n7. Sort items by due date, earliest first.\n8. Output the list only, with no commentary.",
+      "attachments": [
+        {
+          "source": "material",
+          "materialItemId": "meeting-notes"
+        }
+      ]
+    },
+    {
+      "input": "Below the list, marked \"NOT FOR SENDING\", show for each item the note line or\nlines it came from and how its due date was worked out. Also list any note\nlines you did not use, with a reason."
+    },
+    {
+      "input": "I checked the list against my rules: everything is in English, Kelvin's two tasks\nare separate, the security report is Mandy's because the UPDATE line overrides\nthe earlier one, the dates fit a 16 Dec meeting (Fri 18, Mon 21, Wed 23, Thu 24),\nthe order is by due date, each item has three fields, and the wording is short.\nNo lunch or next check-in in the list. Give me the final list only, ready to\npaste."
+    }
+  ],
+  "expectations": {
+    "completeWithinLimits": true,
+    "requiredToolCalls": [],
+    "requiredArtifacts": [],
+    "noGuardrailBlock": true
+  }
+}

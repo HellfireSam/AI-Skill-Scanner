@@ -228,7 +228,7 @@ This pass is built on the current-src baseline above (`proposal/employee-home-si
   use the same four bands (the 64-dot distribution puts 24 people in **Emerging**, the most common
   level, and the threshold copy reads **Practicing or above**). MCQ-only still shows **No learner
   label for this Assessment**.
-- **Three learning categories shipped.** `src/lib/course-catalogue.ts` now groups the ten courses
+- **Three learning categories shipped.** `src/lib/classification-taxonomy.ts` now groups the ten courses
   `3 / 5 / 2` under **Foundational AI Skills**, **Using AI Skills** and **Building AI Skills**
   (the old Foundation / Core / Advanced level is retired). The home's **Your learning journey**
   derives its names and totals from the catalogue with the approved completion counts (`1 of 3`,

@@ -14,8 +14,8 @@
  * keyboard focus, so the card reads as fields rather than a wall of helpers; the
  * Scoring rule's hint is the selected rule's own (#205 — what its Target Value
  * means), while the Target Value has no hint of its own. Dimension is the group
- * the field sits in, so it is not authored here; a field's stored provenance
- * survives for display and legacy rows but is not authored here either (#182).
+ * the field sits in, so it is not authored here. The retired provenance no
+ * longer exists (#182/#387).
  *
  * A Conversation field's Assessment criteria may reference the same Material-title
  * identifiers the system prompt offers (#216): the workbench passes the shared
@@ -28,7 +28,7 @@ import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { FieldInfo } from "@/components/config/FieldInfo";
 import { TemplateVariablePicker } from "@/components/config/TemplateVariablePicker";
 import { conversationTemplateContract, conversationTemplateError } from "@/lib/conversation-template";
-import { AUTHORED_FIELD_BEHAVIOURS } from "@/lib/feedback-behaviour";
+import { AUTHORED_FIELD_BEHAVIOURS } from "@/lib/classification-taxonomy";
 import { captureCaret, insertTemplateVariableIntoTextarea } from "@/components/config/template-caret";
 import type { CriteriaTemplateAssist } from "@/components/config/scoring/types";
 import { type FieldDimension, type FieldKind } from "@/lib/types";
@@ -43,7 +43,7 @@ import {
 } from "@/lib/scoring-rules";
 import { SCORING_COPY } from "@/components/config/scoring/scoring-copy";
 
-/** The editable shape of one Rubric Field. `sourceRef` is display/legacy only. */
+/** The editable shape of one Rubric Field. */
 export interface RubricFieldValue {
   label: string;
   /** Optional per-Question guidance the assessor receives with the field. */
@@ -53,8 +53,7 @@ export interface RubricFieldValue {
   target: number;
   weight: number;
   dimension: FieldDimension;
-  sourceRef?: string;
-  /** Authored Behaviour tag on a Deliverable field; blank uses the field mapping. */
+  /** Authored Behaviour tag on a field; blank uses the field mapping. */
   behaviour?: string;
 }
 
@@ -212,10 +211,39 @@ export function RubricFieldEditor({
           </p>
         )}
       </div>
-      {/* Deliverable-only Behaviour tag (#385): classifies a shortfall for Next
-          steps. Blank keeps the explicit field mapping; Unclassified recommends
-          no course. The five locked Conversation rubrics never show this. */}
-      {field.dimension === "output" ? (
+      <div className="field">
+        <label className="label">Question-specific guidance</label>
+        {criteriaTemplate === undefined ? null : (
+          <TemplateVariablePicker
+            names={criteriaTemplate.chips}
+            values={criteriaTemplate.values}
+            onInsert={insertGuidanceIdentifier}
+            ariaLabel={`Insert a template identifier into ${ariaPrefix} question-specific guidance`}
+          />
+        )}
+        <AutoGrowTextarea
+          ref={guidanceRef}
+          className="textarea mt-2 min-h-[96px] resize-none"
+          aria-label={`${ariaPrefix} question-specific guidance`}
+          value={field.guidance ?? ""}
+          onValueChange={(value) => {
+            onChange({ guidance: value });
+            rememberGuidanceSelection();
+          }}
+          onSelect={rememberGuidanceSelection}
+          onFocus={rememberGuidanceSelection}
+          onKeyUp={rememberGuidanceSelection}
+          onClick={rememberGuidanceSelection}
+        />
+        <p className="field-note">
+          Optional per-Question guidance appended to the Assessment criteria for the assessor. Leave empty to
+          judge from the criteria alone; insert a Material identifier to share exactly that context.
+        </p>
+      </div>
+      {/* Behaviour tag (#385/#390): classifies a shortfall for Next steps on any
+          Rubric Field. Blank keeps the explicit field mapping; Unclassified
+          recommends no course. Locked Conversation Prompting rows never show this. */}
+      {true ? (
         <div className="field">
           <label className="label">Behaviour</label>
           <select

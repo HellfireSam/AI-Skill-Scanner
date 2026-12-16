@@ -859,9 +859,12 @@
   }
 
   /* summary band --------------------------------------------------- */
+  /* A summary band directly under the page title sits under the long orange
+     rule; its opening black rule is removed so no black line renders immediately
+     below an orange one (#398). The closing rule stays. */
   .band {
     background: var(--grey-50);
-    border-top: 1px solid var(--line);
+    border-top: 0;
     border-bottom: 1px solid var(--line);
   }
   .band-inner {

@@ -40,6 +40,22 @@ export function isEgressRelevanceEnabled(env: NodeJS.ProcessEnv = process.env): 
   return flagEnabled(env.EGRESS_RELEVANCE_ENABLED);
 }
 
+/**
+ * True when Conversation Prompting Rubric Fields stay editable (#390).
+ *
+ * Defaults **on**. When off, the Config View returns to the locked default five
+ * with guidance-only editing, and the save path reduces submitted Prompting rows
+ * to those five while preserving their guidance; historical snapshots remain
+ * readable. This is the single seam for retiring Prompting customisation later
+ * without touching the report or scoring code.
+ */
+export function isPromptingCustomisationEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  loadEnv();
+  const raw = env.PROMPTING_CUSTOMISATION_ENABLED;
+  if (raw === undefined || raw.trim() === "") return true;
+  return flagEnabled(raw);
+}
+
 /** True when this deployment may create file Materials and accept uploads. */
 export function isFileCapabilitiesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   loadEnv();

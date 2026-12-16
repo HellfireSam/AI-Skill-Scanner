@@ -454,10 +454,10 @@ function ComparisonSide({ comparison }: { comparison: AssessmentReportComparison
     comparison.percentile !== null &&
     comparison.percentileSentence !== null;
 
-  // Below the peer-average threshold the whole comparison is the honest
-  // fallback block (no peer number, no percentile sentence).
+  // With no peer Attempts the whole comparison is the honest no-peers-yet block
+  // (no peer number, no percentile sentence).
   if (!showAverage) {
-    const fallback = comparison.fallback ?? "Not enough completions yet.";
+    const fallback = comparison.fallback ?? "No peer attempts yet.";
     return (
       <div className={styles.fallback}>
         <div className={styles.overline}>Assessment comparison</div>
@@ -490,7 +490,7 @@ function ComparisonSide({ comparison }: { comparison: AssessmentReportComparison
           </p>
         ) : (
           <p>
-            <FallbackSentence text={comparison.fallback ?? "Not enough completions yet."} />
+            <FallbackSentence text={comparison.fallback ?? "No peer attempts yet."} />
           </p>
         )}
       </div>

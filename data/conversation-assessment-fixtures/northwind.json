@@ -28,8 +28,7 @@
           "kind": "boolean",
           "target": 1,
           "weight": 1,
-          "dimension": "prompt",
-          "sourceRef": "Anthropic's 4D Framework · Delegation #9"
+          "dimension": "prompt"
         },
         {
           "key": "conv_context_sufficiency",
@@ -38,8 +37,7 @@
           "kind": "boolean",
           "target": 1,
           "weight": 1,
-          "dimension": "prompt",
-          "sourceRef": "Anthropic's 4D Framework · Description #1"
+          "dimension": "prompt"
         },
         {
           "key": "conv_instruction_structure",
@@ -48,8 +46,7 @@
           "kind": "boolean",
           "target": 1,
           "weight": 1,
-          "dimension": "prompt",
-          "sourceRef": "Anthropic's 4D Framework · Description #2"
+          "dimension": "prompt"
         },
         {
           "key": "conv_output_validation",
@@ -58,8 +55,7 @@
           "kind": "boolean",
           "target": 1,
           "weight": 1,
-          "dimension": "prompt",
-          "sourceRef": "Anthropic's 4D Framework · Discernment #16 + #17"
+          "dimension": "prompt"
         },
         {
           "key": "conv_audience_defined",
@@ -68,8 +64,7 @@
           "kind": "boolean",
           "target": 1,
           "weight": 1,
-          "dimension": "prompt",
-          "sourceRef": "Anthropic's 4D Framework · Description #1 + #2"
+          "dimension": "prompt"
         },
         {
           "key": "del_delivers_response",
@@ -78,8 +73,7 @@
           "kind": "boolean",
           "target": 1,
           "weight": 1,
-          "dimension": "output",
-          "sourceRef": "This case's brief"
+          "dimension": "output"
         }
       ]
     },

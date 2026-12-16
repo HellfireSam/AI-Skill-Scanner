@@ -74,6 +74,8 @@ interface Props {
   workbench: ConfigurationWorkbench;
   /** Deployment allowlist; the Agent section may only choose from these models. */
   approvedModels: string[];
+  /** Deployment kill switch for Conversation Prompting customisation (#390). */
+  promptingCustomisationEnabled?: boolean;
   /** The Validation rail, rendered in the sticky third column. */
   children?: ReactNode;
 }
@@ -83,7 +85,12 @@ interface SectionRequest {
   plateId?: string;
 }
 
-export function ConfigEditor({ workbench, approvedModels, children }: Props) {
+export function ConfigEditor({
+  workbench,
+  approvedModels,
+  promptingCustomisationEnabled = true,
+  children,
+}: Props) {
   const question = workbench.question;
   const sections = configSectionsFor(question.type);
   const draft = useConfigurationDraft({ workbench, approvedModels });
@@ -135,7 +142,13 @@ export function ConfigEditor({ workbench, approvedModels, children }: Props) {
       return <QuestionSection draft={draft} section={activeSection} />;
     }
     if (activeSection === "rubric-fields" || activeSection === "answer-options") {
-      return <ScoringSection draft={draft} section={activeSection} />;
+      return (
+        <ScoringSection
+          draft={draft}
+          section={activeSection}
+          promptingCustomisationEnabled={promptingCustomisationEnabled}
+        />
+      );
     }
     if (activeSection === "agent-configuration" || activeSection === "limits") {
       return <AgentSection draft={draft} approvedModels={approvedModels} section={activeSection} />;

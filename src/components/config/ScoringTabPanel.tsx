@@ -20,6 +20,7 @@ import { RubricSection } from "@/components/config/scoring/RubricSection";
 import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
 import {
+  addDefaultConversationRubrics,
   addEditableField,
   addEditableOption,
   moveEditableField,
@@ -34,9 +35,11 @@ interface Props {
   draft: ConfigurationDraft;
   /** The section the workbench Index has open (T-R1-273 #318). */
   section: ConfigSectionId;
+  /** Deployment kill switch for Conversation Prompting customisation (#390). */
+  promptingCustomisationEnabled: boolean;
 }
 
-export function ScoringSection({ draft, section }: Props) {
+export function ScoringSection({ draft, section, promptingCustomisationEnabled }: Props) {
   const type = draft.question.type;
   const updateField = (index: number, patch: Parameters<typeof updateEditableField>[2]) =>
     draft.updateDraft((current) => updateEditableField(current, index, patch));
@@ -45,6 +48,8 @@ export function ScoringSection({ draft, section }: Props) {
     draft.updateDraft((current) => addEditableField(current, dimension));
   const moveField = (from: number, to: number) =>
     draft.updateDraft((current) => moveEditableField(current, from, to));
+  const addDefaultRubrics = () =>
+    draft.updateDraft((current) => addDefaultConversationRubrics(current));
   const updateOption = (index: number, patch: Parameters<typeof updateEditableOption>[2]) =>
     draft.updateDraft((current) => updateEditableOption(current, index, patch));
   const removeOption = (index: number) => draft.updateDraft((current) => removeEditableOption(current, index));
@@ -75,6 +80,8 @@ export function ScoringSection({ draft, section }: Props) {
         goalTokens={draft.resolvedGoalTokens}
         sessionTokenLimit={draft.limits.maxSessionTokens}
         onGoalChange={draft.onGoalEdited}
+        promptingCustomisationEnabled={promptingCustomisationEnabled}
+        addDefaultRubrics={addDefaultRubrics}
         />
       </>
     );

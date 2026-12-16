@@ -158,6 +158,7 @@ function acceptanceScenario(): { question: QuestionRecord; material: DeveloperMa
     options: [],
     configuration,
     configurationVersion: 1,
+    allowCopy: { problemStatement: true, expectedOutput: true, materials: true },
     material,
   };
   return { question, material };

@@ -27,6 +27,7 @@ import {
   type RubricField,
 } from "../src/lib/types";
 import { suite, assert } from "../tests/harness/index";
+import { equal } from "../tests/harness/index";
 
 suite("questions", async () => {
 
@@ -80,6 +81,7 @@ const mcRecord: QuestionRecord = {
   ),
   configuration: null,
   configurationVersion: null,
+  allowCopy: { problemStatement: true, expectedOutput: true, materials: true },
   material: null,
 };
 
@@ -111,67 +113,94 @@ const conversationRecord: QuestionRecord = {
   capabilities: { filesIn: false, imagesIn: false, filesOut: false, skills: [], branching: true },
 };
 
-console.log("conversation instrument authoring (ADR-0036, #59)");
-const conversationFields = parseQuestionBody(
-  {
-    type: "conversation",
-    fields: [
-      {
-        key: "conv_prompt_clarity",
-        label: "Clarifies the goal before asking for work",
-        description: "The examinee states the goal first.",
-        kind: "boolean",
-        target: 1,
-        weight: 1,
-        dimension: "prompt",
-        elicitation: "conditional",
-        sourceRef: "Anthropic's 4D Framework · Delegation #9",
-      },
-      {
-        label: "Delivers the requested structure",
-        kind: "count_at_least",
-        target: 3,
-        dimension: "output",
-        sourceRef: "This case's brief",
-        behaviour: "Prompt structure",
-      },
-    ],
-  },
-  conversationRecord,
-);
-assert(conversationFields.ok, "a Conversation rubric parses");
+console.log("conversation instrument authoring (ADR-0036, #59; editable Prompting #390)");
+const conversationBody = {
+  type: "conversation",
+  fields: [
+    {
+      key: "conv_prompt_clarity",
+      label: "Clarifies the goal before asking for work",
+      description: "The examinee states the goal first.",
+      kind: "boolean",
+      target: 1,
+      weight: 1,
+      dimension: "prompt",
+      guidance: "Point at the goal sentence.",
+      behaviour: "Audience and purpose",
+    },
+    {
+      label: "Delivers the requested structure",
+      kind: "count_at_least",
+      target: 3,
+      dimension: "output",
+      behaviour: "Prompt structure",
+    },
+  ],
+};
+const conversationFields = parseQuestionBody(conversationBody, conversationRecord);
+assert(conversationFields.ok, "a Conversation rubric parses with Prompting customisation on");
 if (conversationFields.ok) {
-  // Confirmed review ticket T-20261210-002 (#281): the five Conversation rubrics
-  // are fixed; the submitted prompt row is reduced to its guidance and the
-  // authored Deliverable row is kept.
+  // #390: with the default flag on, Prompting rows are edited like Deliverable
+  // rows: the authored title, description, guidance and Behaviour tag survive,
+  // and a new field gets a stable generated key.
   assert(
-    conversationFields.value.fields.length === 6,
-    "the five fixed Conversation fields plus the authored Deliverable field are kept",
-  );
-  assert(
-    conversationFields.value.fields.slice(0, 5).every((field) => field.dimension === "prompt"),
-    "the five fixed prompt fields lead the instrument",
+    conversationFields.value.fields.length === 2,
+    "the authored Prompting row and the authored Deliverable row are kept",
   );
   assert(
     conversationFields.value.fields[0].key === "conv_prompt_clarity" &&
-      conversationFields.value.fields[0].label === "Prompt Clarity",
-    "the fixed title and key win over the submitted prompt row",
+      conversationFields.value.fields[0].label === "Clarifies the goal before asking for work",
+    "an authored Prompting title and its stable key round-trip",
   );
   assert(
-    conversationFields.value.fields[5].sourceRef === "This case's brief",
-    "a supplied plain-word source reference is preserved on an authored Deliverable field (#166)",
+    conversationFields.value.fields[0].guidance === "Point at the goal sentence.",
+    "the Prompting question-specific guidance round-trips",
   );
   assert(
-    conversationFields.value.fields[5].behaviour === "Prompt structure",
+    conversationFields.value.fields[0].behaviour === "Audience and purpose",
+    "an authored Behaviour tag is preserved on a Prompting field (#390)",
+  );
+  assert(
+    !conversationFields.value.fields.some((field) => "sourceRef" in field),
+    "a supplied source reference is tolerated and ignored (#387)",
+  );
+  assert(
+    conversationFields.value.fields[1].behaviour === "Prompt structure",
     "an authored Behaviour tag is preserved on a Deliverable field (#385)",
-  );
-  assert(
-    conversationFields.value.fields[0].behaviour === null,
-    "the five fixed Conversation rubrics carry no authored Behaviour tag",
   );
   assert(
     !("elicitation" in conversationFields.value.fields[0]),
     "a supplied Applies-to value is tolerated but never parsed into the field",
+  );
+}
+
+// The deployment kill switch returns the old locked five: submitted Prompting
+// rows reduce to the default five, preserving only their guidance (#390).
+process.env.PROMPTING_CUSTOMISATION_ENABLED = "off";
+const lockedConversation = parseQuestionBody(conversationBody, conversationRecord);
+delete process.env.PROMPTING_CUSTOMISATION_ENABLED;
+assert(lockedConversation.ok, "a Conversation rubric parses with Prompting customisation off");
+if (lockedConversation.ok) {
+  assert(
+    lockedConversation.value.fields.length === 6,
+    "the five fixed Conversation fields plus the authored Deliverable field are kept when locked",
+  );
+  assert(
+    lockedConversation.value.fields.slice(0, 5).every((field) => field.dimension === "prompt"),
+    "the five fixed prompt fields lead the instrument when locked",
+  );
+  assert(
+    lockedConversation.value.fields[0].key === "conv_prompt_clarity" &&
+      lockedConversation.value.fields[0].label === "Prompt Clarity",
+    "the fixed title and key win over the submitted prompt row when locked",
+  );
+  assert(
+    lockedConversation.value.fields[0].guidance === "Point at the goal sentence.",
+    "the locked five keep the authored question-specific guidance",
+  );
+  assert(
+    lockedConversation.value.fields[0].behaviour === null,
+    "the fixed five carry no authored Behaviour tag when locked",
   );
 }
 
@@ -236,8 +265,8 @@ const promptBehaviour = parseQuestionBody(
   openRecord,
 );
 assert(
-  !promptBehaviour.ok && promptBehaviour.error.includes("only valid on a Deliverable field"),
-  "a Behaviour tag on a prompt-dimension field is refused, matching the configuration-file validator",
+  promptBehaviour.ok && promptBehaviour.value.fields[0]?.behaviour === "Evidence discipline",
+  "a Behaviour tag on a Prompting field is accepted (#390)",
 );
 
 const behaviourShell = (behaviour?: string): QuestionInstrumentShell => ({
@@ -258,7 +287,6 @@ const behaviourShell = (behaviour?: string): QuestionInstrumentShell => ({
       target: 1,
       weight: 1,
       dimension: "output",
-      sourceRef: null,
       guidance: null,
       sortOrder: 0,
       ...(behaviour === undefined ? {} : { behaviour: behaviour as RubricField["behaviour"] }),
@@ -465,9 +493,8 @@ if (libraryCopies.ok) {
     "the independent copies keep the default's title",
   );
   assert(
-    libraryCopies.value.fields[0].sourceRef === "Anthropic's 4D Framework · Description #1" &&
-      libraryCopies.value.fields[1].sourceRef === null,
-    "an added default's plain-word provenance travels with its copy",
+    !libraryCopies.value.fields.some((field) => "sourceRef" in field),
+    "the retired source reference is never stored on a copy (#387)",
   );
 }
 
@@ -645,6 +672,51 @@ assert(
   preservedTimeLimit.ok && preservedTimeLimit.value.timeLimitSeconds === conversationRecord.timeLimitSeconds,
   "an existing Question keeps its stored historical time limit unchanged",
 );
+
+console.log("Allow copying controls (#389)");
+const copyControls = parseQuestionBody({
+  title: "Copy controls",
+  functionId: 3,
+  type: "multiple_choice",
+  statement: "Choose the best option from the list below.",
+  dimensionWeights: mcWeights,
+  options: options([0]),
+  allowCopy: { problemStatement: false, expectedOutput: true, materials: false },
+});
+assert(copyControls.ok, "allowCopy parses with the shell");
+if (copyControls.ok) {
+  equal(
+    copyControls.value.allowCopy,
+    { problemStatement: false, expectedOutput: true, materials: false },
+    "the three allow-copy settings round-trip",
+  );
+}
+const defaultCopy = parseQuestionBody({
+  title: "Default copy controls",
+  functionId: 3,
+  type: "multiple_choice",
+  statement: "Choose the best option from the list below.",
+  dimensionWeights: mcWeights,
+  options: options([0]),
+});
+assert(defaultCopy.ok, "a payload without allowCopy parses");
+if (defaultCopy.ok) {
+  equal(
+    defaultCopy.value.allowCopy,
+    { problemStatement: true, expectedOutput: true, materials: true },
+    "historical payloads resolve all three copy channels on",
+  );
+}
+const badCopy = parseQuestionBody({
+  title: "Bad copy controls",
+  functionId: 3,
+  type: "multiple_choice",
+  statement: "Choose the best option from the list below.",
+  dimensionWeights: mcWeights,
+  options: options([0]),
+  allowCopy: { problemStatement: "no", expectedOutput: true, materials: true },
+});
+assert(!badCopy.ok && badCopy.error.includes("allowCopy.problemStatement"), "a non-Boolean copy setting is refused");
 
 console.log("Assessment time-limit authoring (#341)");
 assert(

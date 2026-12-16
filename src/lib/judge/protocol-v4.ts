@@ -77,7 +77,6 @@ export interface ConversationJudgeFieldSpec {
   target: number;
   weight: number;
   dimension: FieldDimension;
-  sourceRef: string | null;
 }
 
 /** Computed evidence inputs: the numbers the engine already measures. */
@@ -471,6 +470,5 @@ export function conversationFieldSpecs(fields: RubricField[]): ConversationJudge
     target: field.target,
     weight: field.weight,
     dimension: field.dimension,
-    sourceRef: field.sourceRef ?? null,
   }));
 }

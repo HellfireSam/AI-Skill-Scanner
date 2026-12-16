@@ -1,19 +1,40 @@
-import { BREAKDOWN, SCORE_TARGET } from "./static-figures";
+import type { EmployeeDashboardModel } from "../../lib/employee-dashboard";
 import styles from "./Dashboard.module.css";
 
 /** The y-axis steps and gridlines, top label first (the proposal prints 100 → 0). */
 const Y_AXIS = [100, 80, 60, 40, 20, 0];
 
 /**
- * Card 3 — "Score breakdown": the employee's score against the peer average, and
- * the grouped bar chart of the three assessment types against peer averages and
- * the 80 target. All figures are approved static figures; the chart is a
- * labelled image so its meaning survives a screen reader.
+ * Card 3 — "Score breakdown": the employee's average Final Score by Assessment
+ * type against the peer average, and the grouped bar chart against the 80
+ * target (#397). Only Assessment types the employee has completed appear; a
+ * type with no peer yet shows the employee's bar and "No peer average yet"
+ * beside the peer average slot. With no completed Assessment the card renders an
+ * honest empty state.
  */
-export function ScoreBreakdownCard() {
+export function ScoreBreakdownCard({ breakdown }: { breakdown: EmployeeDashboardModel["breakdown"] }) {
+  const target = breakdown.target;
+  if (breakdown.types.length === 0) {
+    return (
+      <section className={styles.card} aria-labelledby="employee-breakdown-title">
+        <div className={styles.cardHead}>
+          <h2 className={styles.cardTitle} id="employee-breakdown-title">
+            Score breakdown
+          </h2>
+        </div>
+        <div className={styles.emptyState} role="status">
+          <b>No scores yet</b>
+          Your average by Assessment type and the peer average appear once you complete an Assessment.
+        </div>
+      </section>
+    );
+  }
   const chartLabel = [
-    `Mean of completed assessments by type against the peer average and the ${SCORE_TARGET} target.`,
-    ...BREAKDOWN.types.map((type) => `${type.name}: you ${type.you}, peers ${type.peer}.`),
+    `Mean of completed assessments by type against the peer average and the ${target} target.`,
+    ...breakdown.types.map(
+      (type) =>
+        `${type.type}: you ${type.yourAverage}, ${type.peerAverage === null ? "no peer average yet" : `peers ${type.peerAverage}`}.`,
+    ),
   ].join(" ");
 
   return (
@@ -31,18 +52,21 @@ export function ScoreBreakdownCard() {
             <div className={styles.peer}>
               <div className={styles.peerLabel}>Your score</div>
               <div className={`${styles.peerValue} ${styles.num}`}>
-                {BREAKDOWN.peers.yourScore}
+                {breakdown.overall.yourAverage}
                 <small>/100</small>
               </div>
             </div>
             <div className={styles.peer}>
               <div className={styles.peerLabel}>Peer average</div>
               <div className={`${styles.peerValue} ${styles.num}`}>
-                {BREAKDOWN.peers.average}
-                <small>/100</small>
+                {breakdown.overall.peerAverage === null ? "—" : breakdown.overall.peerAverage}
+                {breakdown.overall.peerAverage === null ? null : <small>/100</small>}
               </div>
             </div>
           </div>
+          {breakdown.overall.peerAverage === null ? (
+            <p className={styles.hint}>No peer average yet — it appears once another employee completes an Assessment.</p>
+          ) : null}
         </div>
 
         <div className={styles.chart}>
@@ -69,33 +93,40 @@ export function ScoreBreakdownCard() {
               {Y_AXIS.map((value) => (
                 <i key={`grid-${value}`} className={styles.gridline} style={{ bottom: `${value}%` }} aria-hidden="true" />
               ))}
-              <i className={styles.targetLine} style={{ bottom: `${SCORE_TARGET}%` }} aria-hidden="true" />
+              <i className={styles.targetLine} style={{ bottom: `${target}%` }} aria-hidden="true" />
               <div className={styles.groups} aria-hidden="true">
-                {BREAKDOWN.types.map((type) => (
-                  <div key={type.name} className={styles.group}>
+                {breakdown.types.map((type) => (
+                  <div key={type.type} className={styles.group}>
                     <div className={styles.bars}>
                       <div
                         className={`${styles.barColumn} ${styles.barColumnYou}`}
-                        style={{ height: `${type.you}%` }}
+                        style={{ height: `${type.yourAverage}%` }}
                       >
-                        <span className={`${styles.barValue} ${styles.num}`}>{type.you}</span>
+                        <span className={`${styles.barValue} ${styles.num}`}>{type.yourAverage}</span>
                       </div>
-                      <div
-                        className={`${styles.barColumn} ${styles.barColumnPeer}`}
-                        style={{ height: `${type.peer}%` }}
-                      >
-                        <span className={`${styles.barValue} ${styles.num}`}>{type.peer}</span>
-                      </div>
+                      {type.peerAverage === null ? null : (
+                        <div
+                          className={`${styles.barColumn} ${styles.barColumnPeer}`}
+                          style={{ height: `${type.peerAverage}%` }}
+                        >
+                          <span className={`${styles.barValue} ${styles.num}`}>{type.peerAverage}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
             </div>
             <div className={styles.xRow}>
-              {BREAKDOWN.types.map((type) => (
-                <div key={type.name} className={styles.xCell}>
-                  <b>{type.name}</b>
-                  <span>{type.note}</span>
+              {breakdown.types.map((type) => (
+                <div key={type.type} className={styles.xCell}>
+                  <b>{type.type}</b>
+                  <span>
+                    {type.assessments} assessment{type.assessments === 1 ? "" : "s"} ·{" "}
+                    {type.yourAverage >= target
+                      ? `${Math.round((type.yourAverage - target) * 10) / 10} above target`
+                      : `${Math.round((target - type.yourAverage) * 10) / 10} below target`}
+                  </span>
                 </div>
               ))}
             </div>

@@ -46,6 +46,7 @@ import {
   type MaterialViewerKind,
 } from "@/lib/material-workspace";
 import { ChatMarkdown } from "./ChatMarkdown";
+import { CopyGuard } from "./CopyGuard";
 
 interface MaterialViewerProps {
   materials: ExamineeMaterialItem[];
@@ -56,6 +57,8 @@ interface MaterialViewerProps {
   onClose: (materialItemId: string) => void;
   /** Commits a pointer/keyboard reorder; the index excludes the dragged tab. */
   onReorder: (materialItemId: string, toIndex: number) => void;
+  /** The Question's Materials Allow copying setting (#389). */
+  copyAllowed: boolean;
   /** Files In: offer the open downloadable material for forwarding into a Turn. */
   forwardable: boolean;
   forwardedIds: string[];
@@ -90,8 +93,8 @@ interface TabDrag {
  * tabs FLIP into place) or by Alt/Ctrl/Cmd + ArrowLeft/Right on the focused tab.
  * The strip scrolls horizontally when it overflows; no HTML5 drag is used.
  *
- * Rendering is read-only and copyable: Markdown through the product's sanitising
- * renderer, TXT with a line-number gutter, CSV and the XLSX extraction text as
+ * Rendering is read-only and, while the Question allows copying Materials,
+ * copyable: Markdown through the product's sanitising renderer, TXT with a line-number gutter, CSV and the XLSX extraction text as
  * data grids (client-side, no workbook binary), and images through their signed
  * preview URL. PDF and other formats are listed and downloaded, never rendered.
  * Every frame is `width: 100%` so content fits the resizable column.
@@ -108,6 +111,7 @@ export function MaterialViewer({
   onActivate,
   onClose,
   onReorder,
+  copyAllowed,
   forwardable,
   forwardedIds,
   onToggleForward,
@@ -299,6 +303,7 @@ export function MaterialViewer({
   /* --------------------------------------------------------- copy action */
 
   const copyViewerContent = useCallback(async () => {
+    if (!copyAllowed) return;
     const selected = window.getSelection()?.toString().trim() ?? "";
     const text = selected !== "" ? selected : (contentRef.current?.innerText.trim() ?? "");
     if (text === "") {
@@ -311,7 +316,7 @@ export function MaterialViewer({
     } catch {
       flashCopyNotice("Copy is unavailable in this browser");
     }
-  }, [flashCopyNotice]);
+  }, [copyAllowed, flashCopyNotice]);
 
   /* ------------------------------------------------------------- render */
 
@@ -437,9 +442,11 @@ export function MaterialViewer({
                   {forwarded ? "Attached to prompt" : "Attach to prompt"}
                 </button>
               ) : null}
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copyViewerContent()}>
-                Copy
-              </button>
+              {copyAllowed ? (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copyViewerContent()}>
+                  Copy
+                </button>
+              ) : null}
               {downloadUrl ? (
                 <a
                   className="btn btn-secondary btn-sm viewer-download"
@@ -451,12 +458,19 @@ export function MaterialViewer({
                 </a>
               ) : null}
               <span className="viewer-copy-note" role="status" aria-live="polite">
-                {copyNotice}
+                {copyAllowed ? copyNotice : "Copying is turned off for this Assessment."}
               </span>
             </span>
           </div>
           <div className="viewer-content" ref={contentRef} role="tabpanel" aria-label={materialDisplayName(activeMaterial)}>
-            <MaterialPanel key={activeMaterial.id} material={activeMaterial} kind={viewerKind ?? "unsupported"} />
+            <CopyGuard allowed={copyAllowed} label="Material text">
+              <MaterialPanel
+                key={activeMaterial.id}
+                material={activeMaterial}
+                kind={viewerKind ?? "unsupported"}
+                copyAllowed={copyAllowed}
+              />
+            </CopyGuard>
           </div>
         </>
       ) : (
@@ -471,7 +485,15 @@ export function MaterialViewer({
 
 /* ------------------------------------------------------------- panels */
 
-function MaterialPanel({ material, kind }: { material: ExamineeMaterialItem; kind: MaterialViewerKind }) {
+function MaterialPanel({
+  material,
+  kind,
+  copyAllowed,
+}: {
+  material: ExamineeMaterialItem;
+  kind: MaterialViewerKind;
+  copyAllowed: boolean;
+}) {
   const text = material.kind === "text" ? (material.text ?? "") : (material.extractedText ?? "");
   switch (kind) {
     case "markdown":
@@ -479,9 +501,9 @@ function MaterialPanel({ material, kind }: { material: ExamineeMaterialItem; kin
     case "text":
       return <TextPanel material={material} text={text} />;
     case "csv":
-      return <CsvPanel material={material} text={text} />;
+      return <CsvPanel material={material} text={text} copyAllowed={copyAllowed} />;
     case "xlsx":
-      return <XlsxPanel material={material} text={text} />;
+      return <XlsxPanel material={material} text={text} copyAllowed={copyAllowed} />;
     case "image":
       return <ImagePanel material={material} />;
     default:
@@ -550,6 +572,8 @@ interface GridSurfaceProps {
   label: string;
   /** What an empty file or sheet says instead of a grid. */
   emptyText: string;
+  /** False when the Question disables copying the Materials text (#389). */
+  copyAllowed: boolean;
 }
 
 /**
@@ -563,7 +587,7 @@ interface GridSurfaceProps {
  * Paging replaces the old hard 200-row cap: a long workbook is always one page
  * of DOM, every row is reachable, and the status line says which slice is up.
  */
-function GridSurface({ rows, columns, label, emptyText }: GridSurfaceProps) {
+function GridSurface({ rows, columns, label, emptyText, copyAllowed }: GridSurfaceProps) {
   const [pageIndex, setPageIndex] = useState(0);
   const page = gridPage(rows.length, pageIndex);
   const [selection, setSelection] = useState<GridSelection | null>(null);
@@ -591,7 +615,7 @@ function GridSurface({ rows, columns, label, emptyText }: GridSurfaceProps) {
   }, []);
 
   const copySelection = useCallback(async () => {
-    if (!selection) return;
+    if (!copyAllowed || !selection) return;
     const selected = cellRangeFrom(selection.anchor, selection.focus);
     const tsv = serialiseCellRange(rows, selected);
     if (tsv === "") {
@@ -604,7 +628,7 @@ function GridSurface({ rows, columns, label, emptyText }: GridSurfaceProps) {
     } catch {
       flash("Copy is unavailable in this browser");
     }
-  }, [flash, rows, selection]);
+  }, [copyAllowed, flash, rows, selection]);
 
   /* --------------------------------------------------- range selection */
 
@@ -650,7 +674,7 @@ function GridSurface({ rows, columns, label, emptyText }: GridSurfaceProps) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c") {
       if (!selection) return;
       event.preventDefault();
-      void copySelection();
+      if (copyAllowed) void copySelection();
       return;
     }
     if (event.key === "Escape") {
@@ -758,14 +782,16 @@ function GridSurface({ rows, columns, label, emptyText }: GridSurfaceProps) {
             <span className="dv-selection-ref" title={`Selected range ${reference}`}>
               {reference}
             </span>
-            <button
-              type="button"
-              className="dv-copy"
-              onClick={() => void copySelection()}
-              aria-label={`Copy selection ${reference} as TSV`}
-            >
-              Copy selection
-            </button>
+            {copyAllowed ? (
+              <button
+                type="button"
+                className="dv-copy"
+                onClick={() => void copySelection()}
+                aria-label={`Copy selection ${reference} as TSV`}
+              >
+                Copy selection
+              </button>
+            ) : null}
           </span>
         ) : (
           <span className="dv-hint">drag or Shift-click to select cells</span>
@@ -825,7 +851,15 @@ function GridSurface({ rows, columns, label, emptyText }: GridSurfaceProps) {
   );
 }
 
-function CsvPanel({ material, text }: { material: ExamineeMaterialItem; text: string }) {
+function CsvPanel({
+  material,
+  text,
+  copyAllowed,
+}: {
+  material: ExamineeMaterialItem;
+  text: string;
+  copyAllowed: boolean;
+}) {
   const name = materialDisplayName(material);
   const rows = useMemo(() => normaliseTableRows(parseDelimitedText(text)), [text]);
   const columns = rows.reduce((widest, row) => Math.max(widest, row.length), 0);
@@ -838,12 +872,26 @@ function CsvPanel({ material, text }: { material: ExamineeMaterialItem; text: st
         </span>
         <span className="dv-tag">Read-only</span>
       </div>
-      <GridSurface rows={rows} columns={columns} label={`${name} data`} emptyText="This file has no rows." />
+      <GridSurface
+        rows={rows}
+        columns={columns}
+        label={`${name} data`}
+        emptyText="This file has no rows."
+        copyAllowed={copyAllowed}
+      />
     </div>
   );
 }
 
-function XlsxPanel({ material, text }: { material: ExamineeMaterialItem; text: string }) {
+function XlsxPanel({
+  material,
+  text,
+  copyAllowed,
+}: {
+  material: ExamineeMaterialItem;
+  text: string;
+  copyAllowed: boolean;
+}) {
   const name = materialDisplayName(material);
   const sheets = useMemo(() => parseWorkbookText(text), [text]);
   const [sheetIndex, setSheetIndex] = useState(0);
@@ -866,6 +914,7 @@ function XlsxPanel({ material, text }: { material: ExamineeMaterialItem; text: s
         columns={columns}
         label={`${name} · ${sheet.name}`}
         emptyText="This sheet has no rows."
+        copyAllowed={copyAllowed}
       />
       <div className="xl-sheetbar">
         {sheets.length > 1 ? (

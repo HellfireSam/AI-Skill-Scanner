@@ -39,16 +39,13 @@ export function isConvertedInlineTextAsset(
 }
 
 /**
- * The default Disclosure for a Material Item: visible and in the Agent context,
- * and always downloadable (#181).
- *
- * Download is no longer an authored per-item choice: every new and saved
- * configuration allows the original file to be downloaded. The stored flag is
- * kept so a historical pinned Session still enforces the channels it snapshotted.
+ * The default Disclosure for a new Material Item: visible and in the Agent
+ * context, and **Allow download off** (#389, superseding ADR-0049's
+ * always-downloadable rule).
  */
 export const DEFAULT_MATERIAL_DISCLOSURE: MaterialDisclosure = {
   shownToExaminee: true,
-  downloadable: true,
+  downloadable: false,
   inAgentContext: true,
 };
 
@@ -57,10 +54,9 @@ export const DEFAULT_MATERIAL_DISCLOSURE: MaterialDisclosure = {
  * (ADR-0028): one text Material Item per declared entry, in authored order, with
  * its Disclosure. Used by the seed migration only; the runtime reads the database.
  *
- * A committed manifest predates #181 and may still declare `downloadable: false`.
- * The migration normalises every item's download channel on, so a re-seed produces
- * the new saved shape (and a new material hash) even though the manifest is
- * untouched.
+ * A manifest's authored Disclosure is preserved verbatim, including its
+ * per-item **Allow download** choice (#389): the seed declares what the item
+ * allows, and a manifest that omits the flag resolves the default (off).
  */
 export function materialItemsFromDeveloperItems(
   items: DeveloperMaterialItem[],
@@ -79,7 +75,7 @@ export function materialItemsFromDeveloperItems(
         kind: "file",
         title: item.title,
         assetId,
-        disclosure: { ...item.disclosure, downloadable: true },
+        disclosure: { ...item.disclosure },
       };
     }
     return {
@@ -87,7 +83,7 @@ export function materialItemsFromDeveloperItems(
       kind: "text",
       title: item.title,
       text: item.text,
-      disclosure: { ...item.disclosure, downloadable: true },
+      disclosure: { ...item.disclosure },
     };
   });
 }

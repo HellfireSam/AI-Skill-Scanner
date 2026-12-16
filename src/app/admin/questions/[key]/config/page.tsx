@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countAttempts } from "@/lib/repository";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { isOperatorConsoleEnabled, approvedAgentModels } from "@/lib/operator-console";
+import { approvedAgentModels } from "@/lib/operator-console";
+import { isPromptingCustomisationEnabled } from "@/lib/feature-flags";
 import { buildConfigurationWorkbench } from "@/lib/configuration-service";
 import { ConfigEditor } from "@/components/config/ConfigEditor";
 import { configLedeFor } from "@/lib/question-config";
@@ -28,7 +29,6 @@ export const dynamic = "force-dynamic";
  * share the tab state (#181, #183).
  */
 export default async function ConfigPage({ params }: { params: Promise<{ key: string }> }) {
-  if (!isOperatorConsoleEnabled()) notFound();
   const { key } = await params;
   const { organizationId } = await requireAdminIdentity();
   const workbench = await buildConfigurationWorkbench(organizationId, key);
@@ -46,7 +46,9 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   return (
     <div>
       <nav className="breadcrumb" aria-label="Breadcrumb">
-        <Link href="/admin/questions">Question log</Link>
+        <Link href="/admin/assessments">Assessments</Link>
+        <span>/</span>
+        <span>Question configuration</span>
       </nav>
 
       <PageHeader
@@ -116,6 +118,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
         key={workbenchRevision}
         workbench={workbench}
         approvedModels={approvedAgentModels()}
+        promptingCustomisationEnabled={isPromptingCustomisationEnabled()}
       >
         <ValidatePanel
           questionKey={question.key}

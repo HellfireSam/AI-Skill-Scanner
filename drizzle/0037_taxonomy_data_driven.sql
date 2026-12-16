@@ -1,0 +1,1 @@
+ALTER TABLE "rubric_fields" DROP CONSTRAINT "rubric_fields_behaviour_check";

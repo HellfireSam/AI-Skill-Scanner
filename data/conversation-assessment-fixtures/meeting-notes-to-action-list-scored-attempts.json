@@ -1,0 +1,191 @@
+{
+  "description": "Offline protocol v5 judge fixtures for seeded demo Attempts of meeting-notes-to-action-list (#396), derived from the Question's Reference Conversation replay. Every configured field is elicited and at full marks; recorded-shape, re-record before a pilot.",
+  "questionKey": "meeting-notes-to-action-list",
+  "attempts": [
+    {
+      "label": "Demo attempt 1 — Meeting notes action list",
+      "turns": [
+        "Turn the meeting notes in your context into an action list for the team email. It will be\npasted as it is. The readers are the project team, and some of them cannot read\nChinese. They will act from it, so each item needs one clear owner and an exact\ndue date. Include only tasks someone agreed to do. Leave out discussion,\nbackground and FYI notes.\n\nINPUTS FOR THIS MEETING (replace for other meetings)\n- Meeting date: the date in the header of the notes.\n- Use full names from the attendee list.\n\nRULES (apply to any meeting notes)\n1. Write everything in English, including names and dates. Translate any\n   non-English text. If you are unsure of a meaning, keep the original in\n   brackets and flag it.\n2. One task per item. Never combine tasks, even when they have the same owner\n   and the same due date.\n3. If a later line corrects or updates an earlier one (owner, date or scope),\n   the latest line governs.\n4. Do not guess owners or dates. Use \"TBC\" and flag it.\n5. Give each item three labelled lines: Action, Owner, Due. Action is a short\n   phrase starting with a verb, with no filler or hedging (such as \"should aim\n   to\", \"also\", \"once ... is in\") and no owner name, so readers can scan it.\n6. Convert every relative date (\"this Friday\", \"next Wed\") to an absolute date,\n   in the form \"23 Dec 2026\". Work it out from the meeting date. Weeks run\n   Monday to Sunday.\n7. Sort items by due date, earliest first.\n8. Output the list only, with no commentary.",
+        "Below the list, marked \"NOT FOR SENDING\", show for each item the note line or\nlines it came from and how its due date was worked out. Also list any note\nlines you did not use, with a reason.",
+        "I checked the list against my rules: everything is in English, Kelvin's two tasks\nare separate, the security report is Mandy's because the UPDATE line overrides\nthe earlier one, the dates fit a 16 Dec meeting (Fri 18, Mon 21, Wed 23, Thu 24),\nthe order is by due date, each item has three fields, and the wording is short.\nNo lunch or next check-in in the list. Give me the final list only, ready to\npaste."
+      ],
+      "verdicts": {
+        "conv_prompt_clarity": {
+          "value": true,
+          "elicited": true,
+          "quote": "Turn the meeting notes in your context into an action list for the team email.",
+          "evidence": "The examinee's Turn states the behaviour.",
+          "overview": "The Prompting behaviour was demonstrated.",
+          "criteria": "The examinee's Turn demonstrates the field's criterion.",
+          "evidenceItems": [
+            {
+              "item": "Examinee Turn",
+              "description": "The Turn demonstrates the criterion.",
+              "quote": "Turn the meeting notes in your context into an action list for the team email."
+            }
+          ],
+          "noAction": true,
+          "turn": 1
+        },
+        "conv_context_sufficiency": {
+          "value": true,
+          "elicited": true,
+          "quote": "The readers are the project team",
+          "evidence": "The examinee's Turn states the behaviour.",
+          "overview": "The Prompting behaviour was demonstrated.",
+          "criteria": "The examinee's Turn demonstrates the field's criterion.",
+          "evidenceItems": [
+            {
+              "item": "Examinee Turn",
+              "description": "The Turn demonstrates the criterion.",
+              "quote": "The readers are the project team"
+            }
+          ],
+          "noAction": true,
+          "turn": 1
+        },
+        "conv_instruction_structure": {
+          "value": true,
+          "elicited": true,
+          "quote": "Give each item three labelled lines: Action, Owner, Due.",
+          "evidence": "The examinee's Turn states the behaviour.",
+          "overview": "The Prompting behaviour was demonstrated.",
+          "criteria": "The examinee's Turn demonstrates the field's criterion.",
+          "evidenceItems": [
+            {
+              "item": "Examinee Turn",
+              "description": "The Turn demonstrates the criterion.",
+              "quote": "Give each item three labelled lines: Action, Owner, Due."
+            }
+          ],
+          "noAction": true,
+          "turn": 1
+        },
+        "conv_output_validation": {
+          "value": true,
+          "elicited": true,
+          "quote": "I checked the list against my rules",
+          "evidence": "The examinee's Turn states the behaviour.",
+          "overview": "The Prompting behaviour was demonstrated.",
+          "criteria": "The examinee's Turn demonstrates the field's criterion.",
+          "evidenceItems": [
+            {
+              "item": "Examinee Turn",
+              "description": "The Turn demonstrates the criterion.",
+              "quote": "I checked the list against my rules"
+            }
+          ],
+          "noAction": true,
+          "turn": 3
+        },
+        "conv_audience_defined": {
+          "value": true,
+          "elicited": true,
+          "quote": "for the team email",
+          "evidence": "The examinee's Turn states the behaviour.",
+          "overview": "The Prompting behaviour was demonstrated.",
+          "criteria": "The examinee's Turn demonstrates the field's criterion.",
+          "evidenceItems": [
+            {
+              "item": "Examinee Turn",
+              "description": "The Turn demonstrates the criterion.",
+              "quote": "for the team email"
+            }
+          ],
+          "noAction": true,
+          "turn": 1
+        },
+        "del_english_only": {
+          "value": 15,
+          "elicited": true,
+          "evidence": "Counted 15 of 15 for english only.",
+          "overview": "English only met in full.",
+          "criteria": "The final action list meets English only at target 15.",
+          "evidenceItems": [
+            {
+              "item": "English only",
+              "description": "All 15 required occurrences were counted."
+            }
+          ],
+          "noAction": true
+        },
+        "del_separate_items_no_extras": {
+          "value": 20,
+          "elicited": true,
+          "evidence": "Counted 20 of 20 for separate items, no extras.",
+          "overview": "Separate items, no extras met in full.",
+          "criteria": "The final action list meets Separate items, no extras at target 20.",
+          "evidenceItems": [
+            {
+              "item": "Separate items, no extras",
+              "description": "All 20 required occurrences were counted."
+            }
+          ],
+          "noAction": true
+        },
+        "del_correct_owner": {
+          "value": 20,
+          "elicited": true,
+          "evidence": "Counted 20 of 20 for correct owner.",
+          "overview": "Correct owner met in full.",
+          "criteria": "The final action list meets Correct owner at target 20.",
+          "evidenceItems": [
+            {
+              "item": "Correct owner",
+              "description": "All 20 required occurrences were counted."
+            }
+          ],
+          "noAction": true
+        },
+        "del_concise_wording": {
+          "value": 15,
+          "elicited": true,
+          "evidence": "Counted 15 of 15 for concise wording.",
+          "overview": "Concise wording met in full.",
+          "criteria": "The final action list meets Concise wording at target 15.",
+          "evidenceItems": [
+            {
+              "item": "Concise wording",
+              "description": "All 15 required occurrences were counted."
+            }
+          ],
+          "noAction": true
+        },
+        "del_ordered_by_due_date": {
+          "value": 15,
+          "elicited": true,
+          "evidence": "Counted 15 of 15 for ordered by due date.",
+          "overview": "Ordered by due date met in full.",
+          "criteria": "The final action list meets Ordered by due date at target 15.",
+          "evidenceItems": [
+            {
+              "item": "Ordered by due date",
+              "description": "All 15 required occurrences were counted."
+            }
+          ],
+          "noAction": true
+        },
+        "del_structure_and_dates": {
+          "value": 15,
+          "elicited": true,
+          "evidence": "Counted 15 of 15 for structure and dates.",
+          "overview": "Structure and dates met in full.",
+          "criteria": "The final action list meets Structure and dates at target 15.",
+          "evidenceItems": [
+            {
+              "item": "Structure and dates",
+              "description": "All 15 required occurrences were counted."
+            }
+          ],
+          "noAction": true
+        }
+      },
+      "judgeTokens": {
+        "input": 12000,
+        "output": 2400,
+        "total": 14400
+      },
+      "judgeDurationMs": 15000
+    }
+  ]
+}

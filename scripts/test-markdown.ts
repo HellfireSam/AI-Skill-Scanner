@@ -89,6 +89,7 @@ function main(): void {
         statement: "Read the case file.",
         desiredAnswer: "",
         materials,
+        allowCopy: { problemStatement: true, expectedOutput: true, materials: true },
       }),
     );
 

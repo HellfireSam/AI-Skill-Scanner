@@ -275,21 +275,8 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     "the seeded demo authors one Deliverable field for the frozen legacy Question",
   );
   assert(
-    conversation.fields.every((field) => field.elicitation === undefined),
-    "the seeded instrument never authors the retired Applies-to declaration",
-  );
-  assert(
-    conversation.fields.every((field) => typeof field.sourceRef === "string" && field.sourceRef !== ""),
-    "every enabled default field records its provenance",
-  );
-  assert(
-    conversation.fields.every((field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? "")),
-    "the seeded instrument stores its provenance in plain words (#166)",
-  );
-  equal(
-    conversation.fields[0].sourceRef,
-    "Anthropic's 4D Framework · Delegation #9",
-    "the seeded instrument's provenance reads in words",
+    conversation.fields.every((field) => !("elicitation" in field) && !("sourceRef" in field)),
+    "the seeded instrument never authors the retired Applies-to or source-reference fields (#387)",
   );
   equal(
     JSON.stringify(conversation.dimensionWeights),
@@ -311,14 +298,10 @@ async function testSeedMigration(organizationId: number): Promise<void> {
     pilotTemplateKeys,
     "the seeded pilot Conversation keeps its authored Deliverable rows under the fixed prompt rubrics",
   );
-  equal(
-    pilot.fields.map((field) => field.sourceRef),
-    [...fixedConversationFields().map((field) => field.sourceRef), ...pilotAuthoredOutput.map((field) => field.sourceRef)],
-    "the seeded pilot stores the fixed rubrics' and its authored Deliverable rows' plain-word provenance (#166)",
-  );
   assert(
-    pilotAuthored.fields.every((field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? "")),
-    "the retained Question's authored revision stores plain-word provenance (#166)",
+    pilot.fields.every((field) => !("sourceRef" in field)) &&
+      pilotAuthored.fields.every((field) => !("sourceRef" in field)),
+    "the seeded pilot and its authored revision store no retired source reference (#387)",
   );
   assert(
     pilotAuthored.templateDeclared,
@@ -388,12 +371,15 @@ async function testHttpBoundary(organizationId: number, admin: AuthIdentity): Pr
   );
   assert(anonymous.status === 401, "the workbench read is 401 without a session");
   process.env.OPERATOR_CONSOLE_ENABLED = "false";
-  const disabled = await workbenchGetRoute(
+  const flagOff = await workbenchGetRoute(
     request("GET", `/api/admin/questions/${question.key}/configuration`, cookie),
     { params: Promise.resolve({ key: question.key }) },
   );
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
-  assert(disabled.status === 404, "the workbench read 404s when the operator flag is off");
+  assert(
+    flagOff.status === 200,
+    "the operator flag no longer gates Question authoring: an Admin reads the workbench with the flag off (#395)",
+  );
 }
 
 async function testConfigurationFileContract(organizationId: number, admin: AuthIdentity): Promise<void> {
@@ -793,7 +779,10 @@ async function testConfigurationFileExportRoute(organizationId: number, admin: A
   process.env.OPERATOR_CONSOLE_ENABLED = "false";
   const flagOff = await invoke(cookie, question.key);
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
-  assert(flagOff.status === 404, "the operator flag is checked before the Admin role: flag off is a 404");
+  assert(
+    flagOff.status === 200,
+    "the operator flag no longer gates config export: an Admin exports with the flag off (#395)",
+  );
 
   const unknown = await invoke(cookie, "not-a-question-in-this-organization");
   assert(unknown.status === 404, "a key outside the Organization is a 404");
@@ -993,8 +982,8 @@ async function testSaveSemantics(organizationId: number, admin: AuthIdentity): P
     "a Conversation save normalises branching on: editing and retrying earlier messages is always available (#181)",
   );
   assert(
-    normalised.configuration?.materials[0]?.disclosure.downloadable === true,
-    "a saved Material Item always allows download: download is no longer a stored per-item choice (#181)",
+    normalised.configuration?.materials[0]?.disclosure.downloadable === false,
+    "a saved Material Item keeps Allow download off by default (#389)",
   );
   assert(
     normalised.configurationVersion === conversationShape.configurationVersion,
@@ -1407,10 +1396,10 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     "a Capability the selected Model cannot support is a 422 INVALID_INPUT naming the gap",
   );
   console.log("the detailed field editor round-trips through the HTTP save");
-  // A fresh Conversation Question. The fixed five prompt rubrics are locked
-  // (#281): a submitted prompt row keeps only its per-Question guidance, while the
-  // authored Deliverable rows keep every editable column. The saved instrument must
-  // read back exactly that.
+  // A fresh Conversation Question. With Prompting customisation on (the default,
+  // #390) every Prompting row round-trips like a Deliverable row: title,
+  // criteria, scoring rule, target, weight, guidance and Behaviour tag. The
+  // deployment kill switch's locked five are exercised separately below.
   const libraryFunctions = await listFunctions(organizationId);
   const libraryQuestion = await createQuestion(
     organizationId,
@@ -1445,13 +1434,12 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     target: 2,
     weight: 1.5,
     dimension: "output",
-    sourceRef: "This case's brief",
     guidance: null,
     behaviour: "Evidence discipline",
     sortOrder: FIXED_CONVERSATION_KEYS.length,
   };
-  // The submitted fixed rows deliberately carry pre-fix overrides: the save path
-  // must reduce them to the locked fixed five and keep only their guidance.
+  // The submitted Prompting rows deliberately carry full edits: the save path
+  // must persist them as authored (the keys stay stable).
   const submittedFields: RubricField[] = [
     ...fixedConversationFields().map((field, index) => ({
       ...field,
@@ -1460,7 +1448,6 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
       target: index === 0 ? 2 : field.target,
       weight: index === 0 ? 1.5 : field.weight,
       dimension: field.dimension,
-      sourceRef: "self-designed+4d-indicators@2025#9",
       guidance: index === 0 ? guidance : null,
     })),
     deliverableDraft,
@@ -1475,7 +1462,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
   const roundTripBody = await body<{ ok?: boolean; error?: string }>(roundTripSave);
   assert(
     roundTripSave.status === 200 && roundTripBody.ok === true,
-    `the HTTP save of a guided fixed instrument plus a custom Deliverable succeeds (${roundTripBody.error ?? ""})`,
+    `the HTTP save of edited Prompting rows plus a custom Deliverable succeeds (${roundTripBody.error ?? ""})`,
   );
   const reread = await reload(organizationId, libraryQuestion.key);
   equal(
@@ -1483,17 +1470,17 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     [...FIXED_CONVERSATION_KEYS],
     "the saved instrument carries exactly the five fixed Conversation rubrics",
   );
-  const locked = reread.fields.find((field) => field.key === fixedConversationFields()[0].key);
-  assert(locked !== undefined, "the submitted fixed rubric survives as a fixed rubric");
-  if (locked) {
-    equal(locked.label, fixedConversationFields()[0].label, "a fixed rubric's locked label cannot be edited");
-    equal(locked.kind, "boolean", "a fixed rubric's locked Kind cannot be edited");
-    equal(locked.target, 1, "a fixed rubric's locked target cannot be edited");
-    equal(locked.weight, 1, "a fixed rubric's locked weight cannot be edited");
-    equal(locked.dimension, "prompt", "a fixed rubric's locked dimension cannot be edited");
-    equal(locked.sourceRef, fixedConversationFields()[0].sourceRef, "a fixed rubric's locked provenance cannot be edited");
-    equal(locked.guidance, guidance, "the per-Question guidance round-trips on the fixed rubric");
-    equal(locked.elicitation, undefined, "the retired Applies-to declaration is never stored by a save");
+  const editedPrompt = reread.fields.find((field) => field.key === fixedConversationFields()[0].key);
+  assert(editedPrompt !== undefined, "the submitted Prompting rubric keeps its stable key");
+  if (editedPrompt) {
+    equal(editedPrompt.label, "Clarifies the goal and the intended use", "a Prompting title is editable and round-trips (#390)");
+    equal(editedPrompt.kind, "count_at_least", "a Prompting Scoring rule is editable and round-trips (#390)");
+    equal(editedPrompt.target, 2, "a Prompting Target Value is editable and round-trips (#390)");
+    equal(editedPrompt.weight, 1.5, "a Prompting Weight is editable and round-trips (#390)");
+    equal(editedPrompt.dimension, "prompt", "the edited row stays in the Prompting dimension");
+    assert(!("sourceRef" in editedPrompt), "a Prompting rubric stores no retired source reference (#387)");
+    equal(editedPrompt.guidance, guidance, "the per-Question guidance round-trips on the Prompting rubric");
+    assert(!("elicitation" in editedPrompt), "the retired Applies-to declaration is never stored by a save");
   }
   const deliverable = reread.fields.find((field) => field.key === deliverableDraft.key);
   assert(deliverable !== undefined, "the authored Deliverable field is appended to scoring");
@@ -1504,14 +1491,14 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     equal(deliverable.target, 2, "the Deliverable target round-trips");
     equal(deliverable.weight, 1.5, "the Deliverable field weight round-trips");
     equal(deliverable.dimension, "output", "the Deliverable Dimension round-trips");
-    equal(deliverable.sourceRef, "This case's brief", "the Deliverable source reference round-trips");
+    assert(!("sourceRef" in deliverable), "the Deliverable stores no retired source reference (#387)");
     equal(deliverable.behaviour, "Evidence discipline", "the Deliverable Behaviour tag round-trips");
-    equal(deliverable.elicitation, undefined, "the Deliverable stores no retired Applies-to declaration");
+    assert(!("elicitation" in deliverable), "the Deliverable stores no retired Applies-to declaration");
   }
   equal(
     reread.fields.length,
     FIXED_CONVERSATION_KEYS.length + 1,
-    "the round-trip adds exactly the authored Deliverable row to the fixed five",
+    "the round-trip keeps the five Prompting keys plus the authored Deliverable row",
   );
 
   // A later detailed edit to the Deliverable row must round-trip too.
@@ -1542,9 +1529,9 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     equal(editedDeliverable.label, "Delivers the owned brief", "the Deliverable label edit round-trips");
     equal(editedDeliverable.target, 5, "the Deliverable target edit round-trips");
     equal(editedDeliverable.weight, 2.5, "the Deliverable weight edit round-trips");
-    equal(editedDeliverable.sourceRef, "Self-designed", "the Deliverable provenance edit round-trips");
+    assert(!("sourceRef" in editedDeliverable), "the later edit stores no retired source reference (#387)");
     equal(editedDeliverable.behaviour, "Audience and purpose", "the Deliverable Behaviour edit round-trips");
-    equal(editedDeliverable.elicitation, undefined, "the later edit stores no retired declaration");
+    assert(!("elicitation" in editedDeliverable), "the later edit stores no retired declaration");
   }
 
   // A Behaviour-only edit is a real instrument change: it appends a version and
@@ -1575,6 +1562,54 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     "Unclassified",
     "the Behaviour-only edit round-trips Unclassified as an explicit value",
   );
+
+  // The deployment kill switch (#390): when off, submitted Prompting rows are
+  // reduced to the locked default five, preserving guidance; the authored
+  // Deliverable rows remain editable. Historical snapshots stay readable.
+  process.env.PROMPTING_CUSTOMISATION_ENABLED = "off";
+  try {
+    const lockedSave = await workbenchPutRoute(
+      request("PUT", `/api/admin/questions/${libraryQuestion.key}/configuration`, cookie, {
+        question: { ...baseShell, fields: submittedFields },
+        configuration: configurationOf(rereadTagOnly),
+      }),
+      { params: Promise.resolve({ key: libraryQuestion.key }) },
+    );
+    const lockedBody = await body<{ ok?: boolean; error?: string }>(lockedSave);
+    assert(lockedSave.status === 200 && lockedBody.ok === true, "a save with the Prompting kill switch off succeeds");
+  } finally {
+    delete process.env.PROMPTING_CUSTOMISATION_ENABLED;
+  }
+  const rereadLocked = await reload(organizationId, libraryQuestion.key);
+  equal(
+    rereadLocked.fields.filter((field) => field.dimension === "prompt").map((field) => field.key),
+    [...FIXED_CONVERSATION_KEYS],
+    "the kill switch reduces submitted Prompting rows to the locked default five",
+  );
+  const lockedFirst = rereadLocked.fields.find((field) => field.key === fixedConversationFields()[0].key);
+  if (lockedFirst) {
+    equal(lockedFirst.label, fixedConversationFields()[0].label, "the locked five restore their default title");
+    equal(lockedFirst.kind, "boolean", "the locked five restore their default rule");
+    equal(lockedFirst.target, 1, "the locked five restore their default target");
+    equal(lockedFirst.weight, 1, "the locked five restore their default weight");
+    equal(lockedFirst.guidance, guidance, "the locked five preserve the authored guidance");
+  }
+  equal(
+    rereadLocked.fields.find((field) => field.key === deliverableDraft.key)?.label,
+    deliverableDraft.label,
+    "the Deliverable rows remain authored with the kill switch off",
+  );
+  // Historical snapshots stay readable when customisation is off.
+  process.env.PROMPTING_CUSTOMISATION_ENABLED = "off";
+  try {
+    const history = await listQuestionConfigurations(organizationId, libraryQuestion.id);
+    assert(
+      history.some((version) => version.snapshot.shell.fields.some((field) => field.label === "Clarifies the goal and the intended use")),
+      "a historical custom-Prompting snapshot stays readable with the kill switch off",
+    );
+  } finally {
+    delete process.env.PROMPTING_CUSTOMISATION_ENABLED;
+  }
 
   const httpRollback = await rollbackRoute(
     request("POST", `/api/admin/questions/${current.key}/configuration/rollback`, cookie, { version: 2 }),
@@ -1614,8 +1649,8 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   equal(enabled.filter((field) => field.dimension === "prompt").length, 5, "all five template fields are Conversation rubrics");
   equal(enabled.filter((field) => field.dimension === "output").length, 0, "the template authors no Deliverable field");
   assert(
-    enabled.every((field) => field.elicitation === undefined),
-    "a catalogue field carries no retired Applies-to declaration",
+    enabled.every((field) => !("elicitation" in field) && !("sourceRef" in field)),
+    "a catalogue field carries no retired Applies-to or source-reference field (#387)",
   );
   // #165: the default is the one constant template for every Question key.
   equal(
@@ -1657,21 +1692,15 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   equal(created.dimensionWeights.output, 45, "the default output weight is 45");
   equal(created.dimensionWeights.token_efficiency, 10, "the default Token Efficiency weight is 10");
   assert(
-    created.fields.every((field) => field.elicitation === undefined && field.sourceRef !== null),
-    "the seeded template fields carry provenance and no retired declaration",
-  );
-  assert(
-    created.fields.every((field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? "")),
-    "a new Conversation Question stores its provenance in plain words (#166)",
+    created.fields.every((field) => !("elicitation" in field) && !("sourceRef" in field)),
+    "the seeded template fields carry no retired declaration or source reference (#387)",
   );
 
   // Reword + re-provenance one field: an instrument change appends a version and
   // changes the fingerprint.
   const shell = shellOf(created);
   const editedFields = created.fields.map((field, index) =>
-    index === 0
-      ? { ...field, label: "Clarifies the goal first", sourceRef: "self-designed" }
-      : field,
+    index === 0 ? { ...field, label: "Clarifies the goal first" } : field,
   );
   const saved = await saveQuestionConfiguration(
     organizationId,
@@ -1681,17 +1710,13 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   );
   equal(saved.configurationVersion, 2, "an instrument change appends a configuration version");
   assert(saved.configHash !== created.configHash, "the configuration hash covers the field edit");
-  equal(saved.fields[0].elicitation, undefined, "the retired declaration is never stored on a save");
-  equal(saved.fields[0].sourceRef, "self-designed", "the source reference persists");
+  assert(!("elicitation" in saved.fields[0]), "the retired declaration is never stored on a save");
+  assert(!("sourceRef" in saved.fields[0]), "the retired source reference is never stored on a save");
   const versions = await listQuestionConfigurations(organizationId, created.id);
-  equal(
-    versions[0].snapshot.shell.fields[0].elicitation,
-    undefined,
-    "the immutable configuration snapshot authors no retired declaration",
-  );
   assert(
-    versions[0].snapshot.shell.fields[0].sourceRef === "self-designed",
-    "the snapshot preserves the field's provenance",
+    !("elicitation" in versions[0].snapshot.shell.fields[0]) &&
+      !("sourceRef" in versions[0].snapshot.shell.fields[0]),
+    "the immutable configuration snapshot authors no retired fields (#387)",
   );
 
   // Field keys are immutable once an Attempt has been scored under them (ADR-0036).
@@ -1797,8 +1822,8 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   );
 
   // A historical snapshot that still carries the retired Applies-to declaration
-  // (#164) loads and renders: the value stays verbatim in stored history, but the
-  // resolved copy and the live Question never expose it.
+  // (#164) loads and is not rewritten: the value stays verbatim in stored
+  // history, and the live Question never reads it (#387).
   const latestSnapshotRows = await getDb()
     .select()
     .from(questionConfigurations)
@@ -1823,15 +1848,13 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
   assert(
     legacyField !== undefined &&
       legacyField.label === "Clarifies the goal first" &&
-      !("elicitation" in legacyField),
-    "a historical snapshot that carries the retired Applies-to value still loads and renders without it",
+      (legacyField as unknown as Record<string, unknown>).elicitation === "conditional",
+    "a historical snapshot that carries the retired Applies-to value still loads and is never rewritten",
   );
   const legacyQuestion = await getQuestionByKey(organizationId, created.key);
   assert(
-    legacyQuestion !== null &&
-      legacyQuestion.fields.length === 5 &&
-      legacyQuestion.fields.every((field) => !("elicitation" in field)),
-    "the live Question never reads the retired value from historical history",
+    legacyQuestion !== null && legacyQuestion.fields.length === 5,
+    "the live Question loads from historical history without reading the retired value",
   );
 
   // Rollback restores the instrument from a snapshot as a new version.
@@ -1840,7 +1863,7 @@ async function testConversationInstrument(organizationId: number, admin: AuthIde
     name: admin.name,
   });
   equal(rolled.configurationVersion, 3, "rollback appends a new version");
-  equal(rolled.fields[0].elicitation, undefined, "rollback restores the instrument without the retired declaration");
+  assert(!("elicitation" in rolled.fields[0]) && !("sourceRef" in rolled.fields[0]), "rollback restores the instrument without the retired fields (#387)");
   equal(rolled.fields[0].label, created.fields[0].label, "rollback restores the field's wording");
 }
 

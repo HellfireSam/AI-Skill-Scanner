@@ -10,7 +10,7 @@ This document exists for one job: **an author — human or model — who has nev
 | [template-conversation-question-config.json](template-conversation-question-config.json) | A structurally valid fill-in skeleton with one Material and two Rubric Fields. Its Reference Conversation is `null` by design. | Start a new file from scratch by replacing the placeholders. |
 | [example-conversation-question-config.json](example-conversation-question-config.json) | A complete, realistic worked example: the Halberd renewal decision. Structurally valid and self-consistent. | Learn the shape from a whole file, or copy its structure. |
 
-Related repository material: [the configuration pipeline contract](../pipeline-contract.md), [the configuration console plan](../question-configuration-console.md), [CONTEXT.md vocabulary authority](../../CONTEXT.md), and the [default Conversation instrument](../../data/instruments/conversation-default.json).
+Related repository material: [the configuration pipeline contract](../pipeline-contract.md), [the configuration console plan](../question-configuration-console.md), [CONTEXT.md vocabulary authority](../../CONTEXT.md), and the code-owned [default Conversation instrument](../../src/lib/conversation-fixed-rubrics.ts).
 
 ---
 
@@ -19,8 +19,8 @@ Related repository material: [the configuration pipeline contract](../pipeline-c
 A configuration file is an **immutable snapshot of one saved configuration version** of one Conversation Question, wrapped in provenance. The platform produces it with **Export config**, and consumes it with **Import config**:
 
 - **Export config** writes the last saved configuration version as `<question-key>-config-v<version>.json`. The body is composed server-side from the saved version, never from the editor, so two Admins exporting the same version get byte-identical files.
-- **Import config** lives on the **New question** page: it parses a candidate file against the shared contract, prefills the new Question's shell, and on **Create** clones the full saved configuration (agent document, Reference, Materials, rubric fields and guidance) into the new Question as configuration version 1. Create is still the only writer. File Material Items are copied from the source Question's immutable Assets into new Asset rows owned by the new Question.
-- After an import the Admin reviews the prefilled shell and presses **Create**. Create normalises and validates the imported configuration with the same contract as Save, computes fresh fingerprints, and stores version 1. The new Question then proceeds to Validation like any other.
+- **Import config** lives on the owning **Assessment** (#394/#395 removed the global New question page): the **Import config** action parses a candidate file against the shared contract and creates a new Question owned by that Assessment as configuration version 1, cloning the full saved configuration (agent document, Reference, Materials, rubric fields and guidance). Create is still the only writer. File Material Items are copied from the source Question's immutable Assets into new Asset rows owned by the new Question. Imported reference attachments keep their forwarded Material or copied upload Asset on the new Question.
+- After an import the Admin opens the new Question's Config View to review and validate it. Create normalises and validates the imported configuration with the same contract as Save, computes fresh fingerprints, and stores version 1. The new Question then proceeds to Validation like any other.
 
 Consequences an author must internalise:
 
@@ -448,6 +448,6 @@ Any draft-07 validator works (`ajv-cli validate --spec=draft7`, Python `jsonsche
 - [ADR-0055: Material titles are the prompt identifiers](../adr/0055-material-title-identifiers.md) — the `{{Title}}` contract this guide relies on
 - [Developer material / seed pipeline contract](../pipeline-contract.md)
 - [Question Configuration Console plan](../question-configuration-console.md)
-- [Default Conversation developer catalogue](../../data/instruments/conversation-default.json) — the five locked prompt rubrics the seed starts from (a seed source, not an authoring default); the current per-Question instrument is generated in [the instrument catalogue](../question-bank/instrument-catalogue.md)
+- [Default Conversation catalogue](../../src/lib/conversation-fixed-rubrics.ts) — the five Prompting rubrics the seed starts from (a code-owned seed source; editable from #390 when customisation is on); the current per-Question instrument is generated in [the instrument catalogue](../question-bank/instrument-catalogue.md)
 - ADRs: [0026 database-backed configuration](../adr/0026-db-backed-question-configuration.md), [0028 Material Items and Assets](../adr/0028-material-items-assets-and-pinning.md), [0036 Conversation instrument](../adr/0036-conversation-assessment-instrument.md), [0042 two independent guardrails](../adr/0042-two-independent-guardrails.md), [0043 single Session token limit](../adr/0043-single-session-token-limit.md), [0044 two token numbers](../adr/0044-two-token-numbers-session-limit-and-goal.md), [0045 confirm-and-submit](../adr/0045-conversation-confirm-and-submit.md), [0049 always-downloadable Materials](../adr/0049-always-downloadable-materials.md), [0050 always-available branching](../adr/0050-always-available-branching.md), [0054 three scoring rules](../adr/0054-three-scoring-rules.md)
 - [CONTEXT.md](../../CONTEXT.md) — the vocabulary authority

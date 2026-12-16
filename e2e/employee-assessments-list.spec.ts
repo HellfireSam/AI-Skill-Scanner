@@ -1,15 +1,16 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { createOwnedMcqQuestion } from "./support/owned-questions";
 
 /**
  * Browser coverage for the employee **Assessments list** (#342; newest
  * T-20261214-006 design: white hero, three tabs, flat table variant A).
  *
  * Against the seeded pilot stack:
- * 1. an admin creates a fresh Business employee and republishes the two seeded
- *    Business Assessments (`Prompt foundations`, two Questions, max 2 Attempts;
- *    `Vendor spend audit`, one Question, max 1 Attempt) so the new account is in
- *    their frozen Examinee snapshots;
+ * 1. an admin creates a fresh Business employee, adds them by name to the two
+ *    seeded Business Assessments (`Prompt foundations`, one Question, max 2
+ *    Attempts; `Vendor spend audit`, one Question, max 1 Attempt — #393 named
+ *    Examinees) and republishes so the new account is in their frozen snapshots;
  * 2. the admin creates a dedicated one-Question Assessment delivered to that
  *    employee by name, with a display-only past due date and max 2 Attempts;
  * 3. the list opens on Outstanding with its three tabs, never shows question
@@ -41,7 +42,7 @@ const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "admin";
 
 const PROMPT_FOUNDATIONS = "Prompt foundations";
 const VENDOR_SPEND_AUDIT = "Vendor spend audit";
-const MCQ_KEY = "it-json-incident-extraction";
+let MCQ_KEY = "json-incident-extraction-list-pending";
 const MCQ_TITLE = "JSON incident extraction prompt";
 const EMPLOYEE_PASSWORD = "assessments-list-employee-password";
 const EMPLOYEE_JOB_TITLE = "Senior Consultant";
@@ -106,15 +107,25 @@ async function employeePost(
   );
 }
 
-/** Republish a seeded Assessment through the admin builder so it snapshots a new Examinee. */
-async function republishSeededAssessment(admin: Page, name: string): Promise<void> {
+/**
+ * Add a named Examinee to a seeded Assessment and republish through the admin
+ * builder (#393): delivery is by explicit name, so a new employee is not in a
+ * seeded snapshot until the admin adds them.
+ */
+async function republishSeededAssessment(admin: Page, name: string, examineeEmail: string): Promise<void> {
   await admin.goto("/admin/assessments");
   await admin.getByRole("link", { name, exact: true }).click();
-  await admin
-    .getByRole("tablist", { name: "Assessment sections" })
-    .getByRole("tab", { name: "Publish", exact: true })
-    .click();
-  const publish = admin.getByRole("button", { name: "Publish new version" });
+  const sections = admin.getByRole("tablist", { name: "Assessment sections" });
+  await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
+  await admin.getByLabel("Search the directory").fill(examineeEmail);
+  const results = admin.getByRole("list", { name: "Search results" });
+  await results.getByRole("button", { name: "Add", exact: true }).click();
+  await admin.getByRole("button", { name: "Save draft" }).first().click();
+  await expect(admin.getByText("Saved just now")).toBeVisible();
+  await sections.getByRole("tab", { name: "Publish", exact: true }).click();
+  // A saved draft on a previously published Assessment reads "Publish assessment";
+  // either label appends the new frozen version.
+  const publish = admin.getByRole("button", { name: /^Publish (new version|assessment)$/ });
   await expect(publish).toBeEnabled();
   await publish.click();
   await expect(admin.getByText(/Published as version/)).toBeVisible();
@@ -145,15 +156,10 @@ async function createDedicatedAssessment(
   await admin.getByRole("button", { name: "Save draft" }).first().click();
   await expect(admin.getByText("Saved just now")).toBeVisible();
 
-  // Questions: add the seeded Multiple-choice Question by its visible title.
-  await sections.getByRole("tab", { name: "Questions", exact: true }).click();
-  const questionSelect = admin.getByLabel("Add a Question");
-  const mcqOption = questionSelect.locator("option").filter({ hasText: MCQ_TITLE });
-  expect(await mcqOption.count()).toBeGreaterThan(0);
-  const questionValue = await mcqOption.first().getAttribute("value");
-  expect(questionValue).toBeTruthy();
-  await questionSelect.selectOption(questionValue!);
-  await admin.getByRole("button", { name: "Add question" }).click();
+  // Questions: a fresh owned Multiple choice Question (#394), option B correct.
+  MCQ_KEY = await createOwnedMcqQuestion(admin, { assessmentId, title: MCQ_TITLE, correct: "B" });
+  await admin.reload();
+  await admin.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Questions", exact: true }).click();
   await expect(
     admin.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem"),
   ).toHaveCount(1);
@@ -258,8 +264,8 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
 
       // Publishing is the delivery freeze point: the new employee is included by
       // republishing both seeded Business Assessments before the snapshot closes.
-      await republishSeededAssessment(admin, PROMPT_FOUNDATIONS);
-      await republishSeededAssessment(admin, VENDOR_SPEND_AUDIT);
+      await republishSeededAssessment(admin, PROMPT_FOUNDATIONS, employeeEmail);
+      await republishSeededAssessment(admin, VENDOR_SPEND_AUDIT, employeeEmail);
 
       dedicatedId = await createDedicatedAssessment(admin, {
         name: dedicatedName,
@@ -308,7 +314,7 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
         outstanding.getByRole("table", { name: "Outstanding Assessments" }),
       ).toBeVisible();
 
-      // Seeded Prompt foundations: two Questions, max 2 Attempts, not started.
+      // Seeded Prompt foundations: one Question, max 2 Attempts, not started.
       const promptRow = assessmentRow(employee, PROMPT_FOUNDATIONS);
       await expect(promptRow).toBeVisible();
       await expect(promptRow).toHaveAttribute("data-state", "not_started");
@@ -594,7 +600,7 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
         emptyOutstanding.getByRole("heading", { name: "No Assessments in this view" }),
       ).toBeVisible();
       await expect(emptyOutstanding).toContainText(
-        "Nothing is waiting in this tab right now. When an Assessment is delivered to your Function or to you by name, it appears here.",
+        "Nothing is waiting in this tab right now. When an Assessment is delivered to you by name, it appears here.",
       );
       await expect(emptyEmployee.locator("[data-assessment-row]")).toHaveCount(0);
       await expect(emptyEmployee.getByRole("link", { name: "Back to home" })).toHaveAttribute(

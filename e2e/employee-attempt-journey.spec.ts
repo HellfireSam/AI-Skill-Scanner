@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { createOwnedMcqQuestion } from "./support/owned-questions";
 
 /**
  * Browser coverage for the employee **Attempt journey** (#343, T-20261214-006;
@@ -43,7 +44,8 @@ import type { Page } from "@playwright/test";
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "admin";
 
-const MCQ_KEY = "it-json-incident-extraction";
+// Strict ownership (#394): the dedicated Assessment owns a fresh Question.
+let MCQ_KEY = "json-incident-extraction-journey-pending";
 const MCQ_TITLE = "JSON incident extraction prompt";
 const EMPLOYEE_NAME = "Attempt Journey Examiner";
 const EMPLOYEE_PASSWORD = "attempt-journey-employee-password";
@@ -127,9 +129,16 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       await admin.getByLabel("Due date").fill("2020-01-01");
 
       const index = admin.getByRole("tablist", { name: "Assessment sections" });
-      await index.getByRole("tab", { name: "Questions", exact: true }).click();
-      await admin.getByLabel("Add a Question").selectOption({ label: `${MCQ_TITLE} · Multiple choice` });
-      await admin.getByRole("button", { name: "Add question" }).click();
+      MCQ_KEY = await createOwnedMcqQuestion(admin, {
+        assessmentId,
+        title: MCQ_TITLE,
+        correct: "B",
+      });
+      await admin.reload();
+      await admin
+        .getByRole("tablist", { name: "Assessment sections" })
+        .getByRole("tab", { name: "Questions", exact: true })
+        .click();
       await expect(admin.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem")).toHaveCount(1);
       await admin.getByRole("button", { name: "Save draft" }).first().click();
       await expect(admin.getByText("Saved just now")).toBeVisible();

@@ -31,6 +31,7 @@ import {
   type SessionFinaliser,
 } from "./assessment-attempt-clock";
 import { getAssessment, getAssessmentVersion, getLatestAssessmentVersion } from "./assessment-repository";
+import { normaliseAssessmentType } from "./classification-taxonomy";
 import {
   aggregateFinalScore,
   computeAttemptResult,
@@ -1001,12 +1002,7 @@ export async function loadEmployeeAssessments(
       timeLimitSeconds: entry.snapshot.timeLimitSeconds,
       attemptPolicy: policy,
       weights: entry.snapshot.weights,
-      functionNames: [
-        ...new Set([
-          ...(entry.snapshot.functions ?? []).map((fn) => fn.name),
-          ...(entry.snapshot.examinees ?? []).map((examinee) => examinee.functionName),
-        ]),
-      ],
+      type: entry.snapshot.type,
       state,
       questionsTotal: focusSnapshot.questions.length,
       questionsDone,

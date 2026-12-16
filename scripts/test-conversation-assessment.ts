@@ -228,7 +228,6 @@ function fixtureQuestion(): QuestionRecord {
       target: configured.target,
       weight: configured.weight,
       dimension,
-      sourceRef: configured.sourceRef,
       sortOrder: 0,
     };
   };
@@ -294,6 +293,7 @@ function fixtureQuestion(): QuestionRecord {
       referenceConversation: null,
     },
     configurationVersion: 1,
+    allowCopy: { problemStatement: true, expectedOutput: true, materials: true },
     material: null,
   };
 }
@@ -345,14 +345,13 @@ async function testPayloadBuilder(): Promise<void> {
     !("elicitation" in payload.configuration.fields[0]),
     "the retired Applies-to declaration never enters the judge payload (#164)",
   );
-  equal(
-    payload.configuration.fields[0].sourceRef,
-    "Anthropic's 4D Framework · Delegation #9",
-    "the field's plain-word provenance travels with the payload (#166)",
+  assert(
+    payload.configuration.fields.every((field) => !("sourceRef" in field)),
+    "the retired source reference never enters the judge payload (#387)",
   );
   assert(
-    fixture.payload.configuration.fields.every((field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? "")),
-    "the committed fixture stores plain-word provenance (#166)",
+    fixture.payload.configuration.fields.every((field) => !("sourceRef" in field)),
+    "the committed fixture stores no retired source reference (#387)",
   );
   assert(
     !("statement" in payload.configuration) && !("materials" in payload.configuration),
@@ -543,7 +542,6 @@ async function testHistoricalPrefixReader(): Promise<void> {
               target: 1,
               weight: 1,
               dimension: "prompt",
-              sourceRef: null,
             },
           ],
         },
@@ -1047,7 +1045,6 @@ async function testZeroAtTargetParity(): Promise<void> {
       target: 4,
       weight: 1,
       dimension: "output",
-      sourceRef: null,
     };
     const request = {
       ...requestFor(fixture, {
@@ -1601,7 +1598,6 @@ async function testConversationScoringMath(): Promise<void> {
         target: 1,
         weight: 1,
         dimension: "prompt" as const,
-        sourceRef: "Anthropic's 4D Framework · Delegation #9",
         sortOrder: 0,
       },
       {
@@ -1612,7 +1608,6 @@ async function testConversationScoringMath(): Promise<void> {
         target: 1,
         weight: 1,
         dimension: "prompt" as const,
-        sourceRef: null,
         sortOrder: 1,
       },
       {
@@ -1623,7 +1618,6 @@ async function testConversationScoringMath(): Promise<void> {
         target: 3,
         weight: 1,
         dimension: "output" as const,
-        sourceRef: "This case's brief",
         sortOrder: 2,
       },
     ],
@@ -1709,7 +1703,6 @@ async function testConversationScoringMath(): Promise<void> {
         target: 0,
         weight: 1,
         dimension: "output" as const,
-        sourceRef: null,
         sortOrder: 3,
       },
     ],
@@ -2370,18 +2363,18 @@ async function partB(): Promise<void> {
   const conversationUsage = dashboard.questionUsage.find((row) => row.questionKey === question.key);
   equal(
     conversationUsage?.scoredAttempts,
-    5,
-    "the dashboard counts the four seeded scored Conversation Attempts plus this one",
+    6,
+    "the dashboard counts the five seeded scored Conversation Attempts (clean reseed, #394) plus this one",
   );
-  equal(conversationUsage?.awaitingAttempts, 8, "the pre-instrument Attempts stay not assessed");
+  equal(conversationUsage?.awaitingAttempts, 0, "the clean reseed leaves no pre-instrument Attempts unassessed");
   equal(
     dashboard.finalScores.filter(
       (row) => row.questionKey === question.key && row.scoredAttemptCount > 0,
     ).length,
-    5,
+    6,
     "the dashboard derives a scored Final Score row for each scored Conversation Attempt",
   );
-  // The Business Function: the folded Open-Ended Attempts + the four seeded scored
+  // The Business Function: the folded Open-Ended Attempts + the five seeded scored
   // Conversations + this scored Conversation.
   assert(
     dashboard.kpis.attempts >= 25,

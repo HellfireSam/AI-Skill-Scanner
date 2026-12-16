@@ -136,6 +136,7 @@ export default async function AssessmentPreviewPage({
         type: question.type,
         statement: question.statement,
         desiredAnswer: question.desiredAnswer,
+        allowCopy: question.allowCopy,
         timeLimitSeconds: context.snapshot.timeLimitSeconds,
         options: question.options.map((option) => ({
           id: option.id,

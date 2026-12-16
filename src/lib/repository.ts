@@ -12,6 +12,8 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql 
 import { getDb, type AppDatabase } from "./db/client";
 import {
   assessmentAttempts,
+  assessmentQuestions,
+  assessments,
   attempts,
   departments,
   employees,
@@ -35,6 +37,7 @@ import { sha256 } from "./hash";
 import { slugify } from "./question-config";
 import { loadCustomJudge } from "./developer-material";
 import { conversationInstrumentDefaults } from "./conversation-instrument";
+import { configurationReferenceAssetIds } from "./reference-attachments";
 import { normaliseProblemStatementReferences } from "./conversation-template";
 import { assertModelSupportsCapabilities } from "./provider/catalog";
 import { hasImageInAgentContext } from "./material-images";
@@ -85,7 +88,10 @@ import type {
 } from "./types";
 import {
   clampMaxAttempts,
+  type AllowCopySettings,
+  DEFAULT_ALLOW_COPY,
   DEFAULT_CAPABILITIES,
+  resolveAllowCopy,
   isWeightedQuestionType,
   DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_EGRESS_POLICY,
@@ -349,9 +355,6 @@ async function insertFields(executor: Executor, questionId: number, fields: Rubr
       target: field.target,
       weight: field.weight,
       dimension: field.dimension,
-      // The retired Applies-to column (#164) is legacy history: kept nullable in
-      // the schema, never written by a new save.
-      sourceRef: field.sourceRef ?? null,
       questionGuidance: field.guidance ?? null,
       behaviour: field.behaviour ?? null,
       sortOrder: index,
@@ -390,9 +393,6 @@ async function loadFields(questionId: number): Promise<RubricField[]> {
     target: row.target,
     weight: row.weight,
     dimension: row.dimension as RubricField["dimension"],
-    // The retired Applies-to column (#164) is never read: it remains nullable
-    // legacy history in the database, and every loaded field is required.
-    sourceRef: row.sourceRef ?? null,
     behaviour: (row.behaviour as RubricField["behaviour"]) ?? null,
     sortOrder: row.sortOrder,
   }));
@@ -526,14 +526,19 @@ function materialAssetIdsFrom(materials: readonly MaterialItem[]): number[] {
   );
 }
 
-/** Loads the Asset rows a Material list references, Organization- and Question-scoped. */
-async function loadMaterialAssetRows(
+/** The Asset ids a configuration references: Material files plus reference-only uploads (#391). */
+function configurationAssetIds(configuration: QuestionConfigurationDocument | null): number[] {
+  if (!configuration) return [];
+  return Array.from(new Set([...materialAssetIdsFrom(configuration.materials), ...configurationReferenceAssetIds(configuration)]));
+}
+
+/** Loads the Asset rows a set of ids references, Organization- and Question-scoped. */
+async function loadAssetRows(
   executor: Executor,
   organizationId: number,
   questionId: number,
-  materials: readonly MaterialItem[],
+  ids: readonly number[],
 ): Promise<QuestionAssetRow[]> {
-  const ids = materialAssetIdsFrom(materials);
   if (ids.length === 0) return [];
   return executor
     .select()
@@ -547,14 +552,14 @@ async function loadMaterialAssetRows(
     );
 }
 
-/** Loads the Assets a Material list references, shaped for the runtime and the UI. */
-async function loadMaterialAssets(
+/** Loads the Assets a set of ids references, shaped for the runtime and the UI. */
+async function loadQuestionAssetRecords(
   executor: Executor,
   organizationId: number,
   questionId: number,
-  materials: readonly MaterialItem[],
+  ids: readonly number[],
 ): Promise<QuestionAssetRecord[]> {
-  const rows = await loadMaterialAssetRows(executor, organizationId, questionId, materials);
+  const rows = await loadAssetRows(executor, organizationId, questionId, ids);
   return rows.map(questionAssetRowToRecord);
 }
 
@@ -611,11 +616,11 @@ async function materialAssetRecords(
   executor: Executor,
   organizationId: number,
   questionId: number,
-  materials: readonly MaterialItem[],
+  assetIds: readonly number[],
 ): Promise<QuestionAssetRecord[]> {
-  const ids = materialAssetIdsFrom(materials);
+  const ids = [...new Set(assetIds)];
   if (ids.length === 0) return [];
-  const rows = await loadMaterialAssetRows(executor, organizationId, questionId, materials);
+  const rows = await loadAssetRows(executor, organizationId, questionId, ids);
   const found = new Set(rows.map((row) => row.id));
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) {
@@ -626,28 +631,6 @@ async function materialAssetRecords(
   return rows.map(questionAssetRowToRecord);
 }
 
-/**
- * Normalises a stored configuration snapshot. Immutable snapshots written before
- * the Conversation instrument (ADR-0036, #59) carry no `sourceRef` on their rubric
- * fields; a null is the honest value for a legacy field, and the configuration
- * hash omits nulls so those certificates stay valid. A snapshot's retired
- * Applies-to value (#164) is dropped from the resolved copy: it stays verbatim in
- * the stored JSON as history, but nothing in the runtime reads it.
- */
-function normaliseSnapshot(snapshot: QuestionConfigurationSnapshot | null): QuestionConfigurationSnapshot | null {
-  if (!snapshot) return null;
-  return {
-    ...snapshot,
-    shell: {
-      ...snapshot.shell,
-      fields: (snapshot.shell.fields ?? []).map((field) => {
-        const { elicitation: _retired, ...rest } = field as RubricField & { elicitation?: unknown };
-        return { ...rest, sourceRef: (field as Partial<RubricField>).sourceRef ?? null };
-      }),
-    },
-  };
-}
-
 /** The immutable configuration row shaped for the runtime. */
 function configurationRowToEffective(row: QuestionConfigurationRow): EffectiveQuestionConfiguration {
   return {
@@ -655,7 +638,7 @@ function configurationRowToEffective(row: QuestionConfigurationRow): EffectiveQu
     actorName: row.actorName,
     actorUserId: row.actorUserId,
     createdAt: row.createdAt,
-    snapshot: normaliseSnapshot(JSON.parse(row.snapshotJson) as QuestionConfigurationSnapshot) as QuestionConfigurationSnapshot,
+    snapshot: JSON.parse(row.snapshotJson) as QuestionConfigurationSnapshot,
     configHash: row.configHash,
     harnessHash: row.harnessHash,
     materialHash: row.materialHash,
@@ -733,7 +716,7 @@ async function questionRowToRecord(
     configurationRowOverride ??
     (await loadLatestConfigurationRow(getDb(), row.organizationId, row.id));
   const snapshot = configurationRow
-    ? normaliseSnapshot(JSON.parse(configurationRow.snapshotJson) as QuestionConfigurationSnapshot)
+    ? (JSON.parse(configurationRow.snapshotJson) as QuestionConfigurationSnapshot)
     : null;
   const shell = snapshot?.shell ?? null;
   const type = (shell?.type ?? row.type) as QuestionType;
@@ -757,7 +740,10 @@ async function questionRowToRecord(
   // answer-key Question has no document, so it freezes them at the snapshot top
   // level (#265). Either way the resolved list is what the screen and Session see.
   const materials: MaterialItem[] = configuration?.materials ?? snapshot?.materials ?? [];
-  const materialAssets = await loadMaterialAssets(getDb(), row.organizationId, row.id, materials);
+  const materialAssetIds = configuration
+    ? configurationAssetIds(configuration)
+    : materialAssetIdsFrom(materials);
+  const materialAssets = await loadQuestionAssetRecords(getDb(), row.organizationId, row.id, materialAssetIds);
   const assetHashes = Object.fromEntries(materialAssets.map((asset) => [asset.id, asset.contentHash]));
   const material =
     configurationRow && configuration
@@ -778,6 +764,7 @@ async function questionRowToRecord(
     functionId: row.functionId,
     functionSlug: row.functionSlug,
     functionName: row.functionName,
+    ownerAssessmentId: row.ownerAssessmentId ?? null,
     title: row.title,
     type,
     statement: shell?.statement ?? row.statement,
@@ -804,6 +791,7 @@ async function questionRowToRecord(
     configuration,
     configurationVersion: configurationRow?.version ?? null,
     material,
+    allowCopy: resolveAllowCopy(shell),
   };
 }
 
@@ -814,6 +802,7 @@ function selectQuestionWithFunction() {
       organizationId: questions.organizationId,
       key: questions.key,
       functionId: questions.functionId,
+      ownerAssessmentId: questions.ownerAssessmentId,
       title: questions.title,
       type: questions.type,
       statement: questions.statement,
@@ -1049,6 +1038,8 @@ export interface QuestionWriteInput {
   key?: string;
   /** Null for a Function-free Question (#325): delivery comes from an Assessment. */
   functionId: number | null;
+  /** The owning Assessment (#394); a new Question is created inside its Assessment. */
+  ownerAssessmentId?: number | null;
   title: string;
   type: QuestionType;
   statement: string;
@@ -1065,6 +1056,8 @@ export interface QuestionWriteInput {
   options?: { label: string; text: string; isCorrect: boolean }[];
   /** Multiple choice only: the optional examinee-facing rationale (#326). */
   rationale?: string;
+  /** The three per-Question Allow copying settings (#389). */
+  allowCopy?: AllowCopySettings;
   /** The complete configuration document; already normalised by the caller. */
   configuration?: QuestionConfigurationDocument | null;
   /**
@@ -1137,6 +1130,7 @@ function shellFromValues(values: {
   fields: RubricField[];
   options: Array<{ label: string; text: string; isCorrect: boolean }> | McOption[];
   rationale?: string;
+  allowCopy?: AllowCopySettings;
 }): QuestionInstrumentShell {
   // The optional rationale enters the snapshot only when authored, so a Question
   // without one hashes exactly as before (#326).
@@ -1159,6 +1153,7 @@ function shellFromValues(values: {
       ...(field.guidance ? { guidance: normaliseProblemStatementReferences(field.guidance) } : {}),
     })),
     ...(rationale !== "" ? { rationale } : {}),
+    allowCopy: resolveAllowCopy(values),
     options: values.options.map((option, index) => ({
       id: "id" in option && typeof option.id === "number" ? option.id : index + 1,
       label: option.label,
@@ -1178,6 +1173,15 @@ export async function createQuestion(
     const scopedFunction = await getFunctionById(organizationId, input.functionId);
     if (!scopedFunction) throw new Error("Function not found in this Organization.");
   }
+  const ownerAssessmentId = input.ownerAssessmentId ?? null;
+  if (ownerAssessmentId !== null) {
+    const [owner] = await getDb()
+      .select({ id: assessments.id })
+      .from(assessments)
+      .where(and(eq(assessments.organizationId, organizationId), eq(assessments.id, ownerAssessmentId)))
+      .limit(1);
+    if (!owner) throw new Error("The owning Assessment was not found in this Organization.");
+  }
   const key =
     input.key && input.key.trim() ? input.key.trim() : await generateUniqueKey(organizationId, input.title);
   if (await questionKeyExists(organizationId, key)) {
@@ -1194,7 +1198,7 @@ export async function createQuestion(
   assertRegisteredSkills(capabilities.skills);
   assertCapabilitiesMatchModel(capabilities, configuration);
   const configuredMaterialIds = configuration
-    ? materialAssetIdsFrom(configuration.materials)
+    ? configurationAssetIds(configuration)
     : materialAssetIdsFrom(answerKeyMaterials);
   let importedSourceAssets: QuestionAssetRecord[] = [];
   if (configuredMaterialIds.length > 0) {
@@ -1256,6 +1260,7 @@ export async function createQuestion(
         organizationId,
         key,
         functionId: input.functionId,
+        ownerAssessmentId,
         title: input.title,
         type: input.type,
         statement: input.statement,
@@ -1309,7 +1314,28 @@ export async function createQuestion(
           return mapped === undefined ? item : { ...item, assetId: mapped };
         });
       if (finalConfiguration) {
-        finalConfiguration = { ...finalConfiguration, materials: remapMaterials(finalConfiguration.materials) };
+        const remappedReference = finalConfiguration.referenceConversation
+          ? {
+              ...finalConfiguration.referenceConversation,
+              turns: finalConfiguration.referenceConversation.turns.map((turn) => ({
+                ...turn,
+                ...(turn.attachments
+                  ? {
+                      attachments: turn.attachments.map((attachment) => {
+                        if (attachment.source !== "upload" || attachment.assetId === undefined) return attachment;
+                        const mapped = remap.get(attachment.assetId);
+                        return mapped === undefined ? attachment : { ...attachment, assetId: mapped };
+                      }),
+                    }
+                  : {}),
+              })),
+            }
+          : null;
+        finalConfiguration = {
+          ...finalConfiguration,
+          materials: remapMaterials(finalConfiguration.materials),
+          referenceConversation: remappedReference,
+        };
       }
       finalAnswerKeyMaterials = remapMaterials(finalAnswerKeyMaterials);
     }
@@ -1322,6 +1348,21 @@ export async function createQuestion(
           modelId: "",
         };
     await tx.update(questions).set({ configHash: hashes.configHash }).where(eq(questions.id, row.id));
+    if (ownerAssessmentId !== null) {
+      // A Question created inside its Assessment joins the ordered membership at
+      // once, so the owning Assessment can open its Config View immediately (#394).
+      const [last] = await tx
+        .select({ sortOrder: assessmentQuestions.sortOrder })
+        .from(assessmentQuestions)
+        .where(eq(assessmentQuestions.assessmentId, ownerAssessmentId))
+        .orderBy(desc(assessmentQuestions.sortOrder))
+        .limit(1);
+      await tx.insert(assessmentQuestions).values({
+        assessmentId: ownerAssessmentId,
+        questionId: row.id,
+        sortOrder: (last?.sortOrder ?? -1) + 1,
+      });
+    }
     await insertFields(tx, row.id, fields);
     await insertOptions(tx, row.id, input.options ?? []);
     await insertConfigurationVersion(tx, {
@@ -1371,7 +1412,7 @@ export async function updateQuestion(
     getDb(),
     organizationId,
     existing.id,
-    configuration ? configuration.materials : answerKeyMaterials,
+    configuration ? configurationAssetIds(configuration) : materialAssetIdsFrom(answerKeyMaterials),
   );
   assertCapabilitiesMatchModel(
     capabilities,
@@ -1400,6 +1441,7 @@ export async function updateQuestion(
     fields,
     options: optionsForShell,
     rationale: patch.rationale ?? existing.rationale,
+    allowCopy: patch.allowCopy ?? existing.allowCopy,
   });
   const assetHashes = Object.fromEntries(materialAssets.map((asset) => [asset.id, asset.contentHash]));
   const hashes = configuration

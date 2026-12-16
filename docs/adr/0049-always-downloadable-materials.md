@@ -1,6 +1,6 @@
 # ADR-0049: Materials are always downloadable — two channels, not three
 
-**Status:** accepted (8 December 2026; ticket #181, part of the UI-refresh wave #173–#185). Narrows the Disclosure model of [ADR-0028](0028-material-items-assets-and-pinning.md) to two authored channels; the stored shape keeps its frozen field for compatibility and historical enforcement.
+**Status:** accepted (8 December 2026; ticket #181, part of the UI-refresh wave #173–#185). Narrows the Disclosure model of [ADR-0028](0028-material-items-assets-and-pinning.md) to two authored channels; the stored shape keeps its frozen field for compatibility and historical enforcement. Superseded by [ADR-0067](0067-question-content-controls-and-editable-prompting-rubrics.md) (16 December 2026): Allow download is per Material and defaults off.
 
 ## Context
 

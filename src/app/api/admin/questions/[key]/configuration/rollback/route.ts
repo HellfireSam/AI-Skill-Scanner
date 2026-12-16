@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { apiError, internalError, invalidInput } from "@/lib/api-error";
 import { requireAdmin } from "@/lib/auth/session";
 import { createLogger } from "@/lib/logging";
-import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 import { getQuestionByKey } from "@/lib/repository";
 import {
   ConfigurationSaveError,
@@ -22,7 +21,6 @@ const logger = createLogger({ component: "web", route: "admin-question-configura
  * and Ready drops until the restored instrument is revalidated (user story 39).
  */
 export async function POST(request: Request, context: { params: Promise<{ key: string }> }) {
-  if (!isOperatorConsoleEnabled()) return apiError("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   const organizationId = guarded.identity.organizationId;

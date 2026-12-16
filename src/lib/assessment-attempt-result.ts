@@ -95,23 +95,59 @@ function makeupFor(composition: AssessmentAttemptResultComposition): AssessmentA
   return composition.multipleChoice > 0 ? "mcq" : "weighted";
 }
 
-/** One dimension's per-Question value under the 0-rule. */
+/**
+ * One dimension's per-Question value under the 0-rule.
+ *
+ * A Question that was not answered or not scored counts 0. A scored Question
+ * whose pinned instrument configures no field for a dimension (for example a
+ * Conversation with every Prompting field removed, #390) stores no score for
+ * that dimension: it returns `null` so the dimension is unscored rather than
+ * counted as a zero, and the remaining dimensions carry the weighted total.
+ */
 function dimensionValue(
   fact: AssessmentAttemptSessionFact | null,
   key: AssessmentAttemptResultDimension["key"],
-): number {
+): number | null {
   if (fact === null || !isAttemptSessionDone(fact) || isPendingJudge(fact)) return 0;
   const outcome = fact.outcome;
   if (outcome === null || outcome.status !== "scored") return 0;
-  const score =
-    key === "multiple_choice"
+  if (key === "multiple_choice") {
+    return typeof outcome.weightedTotal === "number" && Number.isFinite(outcome.weightedTotal)
       ? outcome.weightedTotal
-      : key === "output"
-        ? outcome.outputScore
-        : key === "prompt"
-          ? outcome.promptScore
-          : outcome.tokenScore;
-  return typeof score === "number" && Number.isFinite(score) ? score : 0;
+      : 0;
+  }
+  const score =
+    key === "output"
+      ? outcome.outputScore
+      : key === "prompt"
+        ? outcome.promptScore
+        : outcome.tokenScore;
+  if (typeof score === "number" && Number.isFinite(score)) return score;
+  // A null scalar means the dimension may be unscored (no fields configured in
+  // the pinned instrument, #390) rather than a zero. The stored result's own
+  // dimension entry decides: a numeric score is used; a null score or an absent
+  // entry leaves the dimension unscored.
+  if (outcome.resultJson) {
+    try {
+      const parsed = JSON.parse(outcome.resultJson) as {
+        dimensions?: Array<{ dimension?: string; score?: number | null }>;
+      };
+      const entry = parsed.dimensions?.find((dimension) => dimension.dimension === key);
+      if (entry !== undefined && typeof entry.score === "number" && Number.isFinite(entry.score)) {
+        return entry.score;
+      }
+    } catch {
+      // A malformed historical result contributes no score for the dimension.
+    }
+  }
+  return null;
+}
+
+/** The mean of the dimension values that carry a score; null when none does. */
+function meanScored(values: readonly (number | null)[]): number | null {
+  const scored = values.filter((value): value is number => value !== null);
+  if (scored.length === 0) return null;
+  return roundOneDecimal(mean(scored));
 }
 
 function computeDimensions(args: {
@@ -128,14 +164,17 @@ function computeDimensions(args: {
   const mcqValues = mcqQuestions.map((question) =>
     dimensionValue(selectAttemptSession(facts, question.questionId), "multiple_choice"),
   );
-  const weightedValues = (key: "output" | "prompt" | "token_efficiency"): number[] =>
+  const weightedValues = (key: "output" | "prompt" | "token_efficiency"): (number | null)[] =>
     weightedQuestions.map((question) => dimensionValue(selectAttemptSession(facts, question.questionId), key));
-  const mcqScore = mcqQuestions.length === 0 ? null : roundOneDecimal(mean(mcqValues));
+  const mcqScore =
+    mcqQuestions.length === 0
+      ? null
+      : roundOneDecimal(mean(mcqValues.filter((value): value is number => value !== null)));
   const weightedScores = {
-    output: weightedQuestions.length === 0 ? null : roundOneDecimal(mean(weightedValues("output"))),
-    prompt: weightedQuestions.length === 0 ? null : roundOneDecimal(mean(weightedValues("prompt"))),
+    output: weightedQuestions.length === 0 ? null : meanScored(weightedValues("output")),
+    prompt: weightedQuestions.length === 0 ? null : meanScored(weightedValues("prompt")),
     token_efficiency:
-      weightedQuestions.length === 0 ? null : roundOneDecimal(mean(weightedValues("token_efficiency"))),
+      weightedQuestions.length === 0 ? null : meanScored(weightedValues("token_efficiency")),
   };
   const dimensionScores: AssessmentCohortDimensionScores = {
     multipleChoice: mcqScore,
@@ -158,14 +197,24 @@ function computeDimensions(args: {
       });
     }
     const weightedShare = weightedQuestions.length / total;
-    for (const key of ["output", "prompt", "token_efficiency"] as const) {
+    // A dimension with no fields configured in any weighted Question is unscored
+    // (#390): it is omitted from the display rows and the remaining dimension
+    // weights renormalise over the surviving ones, matching the per-Question
+    // weighted total's renormalisation.
+    const survivingKeys = (["output", "prompt", "token_efficiency"] as const).filter(
+      (key) => weightedScores[key] !== null,
+    );
+    const survivingWeightTotal = survivingKeys.reduce((sum, key) => sum + (weights[key] ?? 0), 0);
+    for (const key of survivingKeys) {
       const score = weightedScores[key];
       if (score === null) continue;
+      const weightShare =
+        survivingWeightTotal > 0 ? (weights[key] ?? 0) / survivingWeightTotal : 0;
       dimensions.push({
         key,
         label: ASSESSMENT_WEIGHT_LABELS[key],
         score,
-        weight: Math.round(weightedShare * (weights[key] ?? 0)),
+        weight: Math.round(weightedShare * weightShare * 100),
       });
     }
   }

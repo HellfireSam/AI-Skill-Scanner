@@ -257,13 +257,18 @@ function testMaterialContract(): void {
   equal(items[0]?.disclosure, DEFAULT_MATERIAL_DISCLOSURE, "an omitted Disclosure gets the visible/in-context default");
   equal(items[1]?.disclosure.downloadable, true, "a file item can be downloadable without being in the Agent context");
   equal(normaliseMaterialItems(items, "conversation").length, 2, "normalising an already-normal list is a no-op");
-  // #181: download is always allowed and is no longer an authored choice, so a
-  // saved document that still stores `false` normalises the channel on.
-  const alwaysDownloadable = normaliseMaterialItems(
+  // #389: Allow download is authored per item and defaults off; a saved false is
+  // preserved and an omitted flag resolves off.
+  const downloadOff = normaliseMaterialItems(
     [{ id: "legacy", kind: "text", title: "Notes", text: "Body", disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true } }],
     "conversation",
   );
-  equal(alwaysDownloadable[0]?.disclosure.downloadable, true, "a saved Material Item always allows download (#181)");
+  equal(downloadOff[0]?.disclosure.downloadable, false, "a saved Material Item keeps Allow download off (#389)");
+  equal(
+    normaliseMaterialItems([{ id: "omitted", kind: "text", title: "No flag", text: "Body", disclosure: { shownToExaminee: true, inAgentContext: true } }], "conversation")[0]?.disclosure.downloadable,
+    false,
+    "an omitted Allow download flag resolves off (#389)",
+  );
   equal(normaliseMaterialItems(undefined, "open_ended"), [], "an Open-Ended document without Materials resolves to an empty list");
   equal(normaliseMaterialItems(undefined, "conversation"), [], "a missing Materials value resolves to an empty list");
 
@@ -614,8 +619,8 @@ async function testSeedMigration(organizationId: number): Promise<void> {
   assert(
     item?.disclosure.shownToExaminee === true &&
       item?.disclosure.inAgentContext === true &&
-      item?.disclosure.downloadable === true,
-    "the migrated item is visible, in the Agent context and always downloadable (#181)",
+      item?.disclosure.downloadable === false,
+    "the migrated item is visible, in the Agent context and Allow download is off by default (#389)",
   );
   const validation = await getLatestValidation(organizationId, question.id);
   equal(
@@ -899,8 +904,7 @@ async function testSaveWorkflowAndReadiness(
       kind: "file",
       title: "Brief",
       assetId,
-      // A pre-#181 document may still say `downloadable: false`; the save path
-      // normalises the channel on because download is always allowed now.
+      // Allow download is per item and defaults off (#389).
       disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
     },
   ];
@@ -913,8 +917,8 @@ async function testSaveWorkflowAndReadiness(
     "the saved Material Items are stored in order, with the legacy text item converted to a file (#291)",
   );
   assert(
-    saved.materials.every((item) => item.disclosure.downloadable === true),
-    "the saved configuration always allows download (#181)",
+    saved.materials.every((item) => item.disclosure.downloadable === false),
+    "the saved configuration keeps Allow download off when authored off (#389)",
   );
   assert(
     saved.materialAssets.some((asset) => asset.id === assetId),
@@ -981,16 +985,16 @@ async function testSaveWorkflowAndReadiness(
     "the deployment flag gates file Material saves",
   );
 
-  // Rollback restores an earlier version's Materials as a new version. Version 2
-  // is the seeded instrumented version: it carries the current rubric fields
-  // (which the scored demo Attempts were judged under, so they cannot be dropped)
-  // and the single seeded text Material.
+  // Rollback restores an earlier version's Materials as a new version. Version 1
+  // is the clean-seeded instrumented version (#394): it carries the current
+  // rubric fields (which the scored demo Attempts were judged under, so they
+  // cannot be dropped) and the single seeded text Material.
   const rollbackTarget = (await reload(organizationId, key)).configurationVersion ?? 2;
   const rollbackRequest = new Request(`${BASE}/api/admin/questions/${key}/configuration/rollback`, {
     method: "POST",
     headers: { cookie: adminCookie, origin: BASE, "content-type": "application/json" },
     // Roll back to the instrumented seeded version: its single text Material must come back.
-    body: JSON.stringify({ version: 2 }),
+    body: JSON.stringify({ version: 1 }),
   });
   const rollbackResponse = await rollbackRoute(rollbackRequest, { params: Promise.resolve({ key }) });
   const rollbackBody = (await rollbackResponse.json().catch(() => ({}))) as { ok?: boolean };
@@ -1051,6 +1055,7 @@ async function testTemplateRequestCapture(): Promise<void> {
     options: [],
     configuration,
     configurationVersion: 1,
+    allowCopy: { problemStatement: true, expectedOutput: true, materials: true },
     material,
   };
   const captured: ProviderRequest[] = [];

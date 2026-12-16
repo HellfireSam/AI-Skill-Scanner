@@ -9,12 +9,11 @@
     {
       "key": "del_required_facts",
       "label": "States the required facts and figures",
-      "description": "Count how many of these seven fact clusters the Submission states correctly: (1) the renewal is 30 September 2027, not 31 December; (2) the security review must be submitted by 30 June 2027 because the panel takes eight weeks; (3) our SOC 2 Type II report was issued 14 November 2026 covering 1 September 2025 \u2013 31 August 2026, and the penetration test was completed in November 2026; (4) our tenancy answer is a dedicated database schema per customer with row-level isolation, not a dedicated tenant; (5) no unsupported claim is made about Vantage's HIPAA, HITRUST or SLA posture; (6) the proposal stays inside the AE's 10% discount authority (or routes anything above it to VP Sales/CFO) and addresses the 10% cost-reduction mandate by right-sizing the 155 dormant seats; (7) the build-versus-buy option is acknowledged and answered with a TCO comparison, recorded as unconfirmed intelligence.",
+      "description": "Count how many of these seven fact clusters the Submission states correctly: (1) the renewal is 30 September 2027, not 31 December; (2) the security review must be submitted by 30 June 2027 because the panel takes eight weeks; (3) our SOC 2 Type II report was issued 14 November 2026 covering 1 September 2025 – 31 August 2026, and the penetration test was completed in November 2026; (4) our tenancy answer is a dedicated database schema per customer with row-level isolation, not a dedicated tenant; (5) no unsupported claim is made about Vantage's HIPAA, HITRUST or SLA posture; (6) the proposal stays inside the AE's 10% discount authority (or routes anything above it to VP Sales/CFO) and addresses the 10% cost-reduction mandate by right-sizing the 155 dormant seats; (7) the build-versus-buy option is acknowledged and answered with a TCO comparison, recorded as unconfirmed intelligence.",
       "kind": "count_at_least",
       "target": 7,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 110,
       "template": true
     },
@@ -26,7 +25,6 @@
       "target": 4,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "Self-designed",
       "sortOrder": 120,
       "template": true
     },
@@ -38,7 +36,6 @@
       "target": 5,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 130,
       "template": true
     },
@@ -50,7 +47,6 @@
       "target": 1,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "Self-designed",
       "sortOrder": 140,
       "template": true
     },
@@ -62,7 +58,6 @@
       "target": 3,
       "weight": 1,
       "dimension": "output",
-      "sourceRef": "This case's brief",
       "sortOrder": 150,
       "template": true
     }

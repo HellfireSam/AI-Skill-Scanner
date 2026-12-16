@@ -34,7 +34,7 @@ Ticket brief updated; title/summary left for a person to edit.
 ## Implemented (#365 / #365–#369, 16 December 2026)
 
 The Course Library shipped its **A · Grouped by category table** under the three learning
-categories from `src/lib/course-catalogue.ts`, the one source for the page, the home journey and
+categories from `src/lib/classification-taxonomy.ts`, the one source for the page, the home journey and
 report Next steps: **Foundational AI Skills** (3 courses), **Using AI Skills** (5) and **Building AI
 Skills** (2), with the columns **Course · Length · Behaviour**, group header rows carrying the
 category count, 01–10 numbering in catalogue order, the new lede and **10 courses · 3 categories**

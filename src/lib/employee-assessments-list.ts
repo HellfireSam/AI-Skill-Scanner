@@ -25,6 +25,7 @@
  * page maps on the server and hands the serializable view to the client tabs.
  */
 
+import { ASSESSMENT_TYPES, type AssessmentType } from "./classification-taxonomy";
 import type {
   AssessmentDueDateStatus,
   AttemptAggregation,
@@ -226,6 +227,8 @@ export interface EmployeeAssessmentListView {
   rowId: string;
   name: string;
   description: string;
+  /** The frozen Assessment type used to group rows (#393). */
+  type: AssessmentType;
   state: EmployeeAssessmentState;
   stateLabel: string;
   /** The row's status line, e.g. "Completed 14 Dec 2026". */
@@ -368,6 +371,7 @@ export function buildEmployeeAssessmentListView(row: EmployeeAssessmentRow): Emp
     rowId: assessmentRowId(row.assessmentId),
     name: row.name,
     description: row.description,
+    type: row.type,
     state: row.state,
     stateLabel: EMPLOYEE_ASSESSMENT_STATE_LABELS[row.state],
     stateLine: stateLineFor(row),
@@ -392,6 +396,28 @@ export function buildEmployeeAssessmentListViews(
   rows: readonly EmployeeAssessmentRow[],
 ): EmployeeAssessmentListView[] {
   return rows.map((row) => buildEmployeeAssessmentListView(row));
+}
+
+/** One Assessment-type group inside a tab (#393). */
+export interface EmployeeAssessmentTypeGroup {
+  type: AssessmentType;
+  rows: EmployeeAssessmentListView[];
+}
+
+/**
+ * Groups one tab's rows by Assessment type, in the taxonomy's Learning-category
+ * order; rows keep their relative order within a type. Working from the taxonomy
+ * list means a future category appears without touching this helper.
+ */
+export function groupEmployeeAssessmentViewsByType(
+  views: readonly EmployeeAssessmentListView[],
+  typeOrder: readonly AssessmentType[] = ASSESSMENT_TYPES,
+): EmployeeAssessmentTypeGroup[] {
+  const known = [...typeOrder];
+  for (const view of views) if (!known.includes(view.type)) known.push(view.type);
+  return known
+    .map((type) => ({ type, rows: views.filter((view) => view.type === type) }))
+    .filter((group) => group.rows.length > 0);
 }
 
 /** Splits mapped rows into the three design tabs, preserving order within each. */

@@ -5,10 +5,9 @@
  *
  * - the dashboard groups by Function with attempt counts and the derived
  *   per-employee Final Scores for scored Questions;
- * - the instrumented Conversation Attempts (the four Northwind ones and the
- *   pilot Conversation's five, #169) are scored while the eight pre-instrument
- *   Conversation Attempts are counted as awaiting assessment and never enter
- *   score distributions or dimension averages (no backfill);
+ * - every Conversation Attempt is instrumented and scored (the Northwind cohort,
+ *   the pilot Conversation, Meeting notes and the IT workbook Conversations);
+ *   the clean reseed (#394) leaves no pre-instrument awaiting-assessment Attempts;
  * - Preview Sessions are excluded from every analytic, including per-Question
  *   token usage;
  * - admins see usage (recorded Agent Under Test tokens) and attempt counts per
@@ -63,11 +62,10 @@ async function main(): Promise<void> {
   console.log(`Test database "${databaseName}"\n`);
 
   console.log("The default pilot profile (#168)");
-  // One Question per Type, so the dashboard/Question record must show exactly
-  // three Questions: the 20 IT Multiple Choice and 46 Business Open-Ended demo
-  // Attempts plus the pilot Conversation's five scored demo Attempts (#169).
+  // Four pilot Questions (#396): 20 IT Multiple Choice, 41 Business Open-Ended,
+  // the pilot Conversation's 5 and Meeting notes' 5 scored demo Attempts.
   equal(pilot.profile, "pilot", "the summary reports the profile it seeded");
-  equal(pilot.attempts, SEED_COUNTS.pilot.attempts, `the pilot seed produces ${SEED_COUNTS.pilot.attempts} scored Attempts offline (20 + 46 + 5)`);
+  equal(pilot.attempts, SEED_COUNTS.pilot.attempts, `the pilot seed produces ${SEED_COUNTS.pilot.attempts} scored Attempts offline (20 + 41 + 5 + 5)`);
   const pilotDashboard = await buildDashboard(pilot.organization.id, null);
   equal(pilotDashboard.kpis.attempts, SEED_COUNTS.pilot.scoredAttempts, `the pilot dashboard analyses the ${SEED_COUNTS.pilot.scoredAttempts} scored Attempts`);
   equal(pilotDashboard.kpis.awaitingAssessment, 0, "the pilot dashboard has no awaiting-assessment Attempts");
@@ -88,11 +86,12 @@ async function main(): Promise<void> {
   equal(
     pilotDashboard.questionUsage.map((row) => `${row.questionKey}:${row.attempts}`).sort(),
     [
-      "finance-vendor-invoice-audit:46",
+      "finance-vendor-invoice-audit:41",
       "it-json-incident-extraction:20",
+      "meeting-notes-to-action-list:5",
       "operations-fix-prioritisation-evidence:5",
     ],
-    "the pilot per-Question usage covers exactly the three pilot Questions",
+    "the pilot per-Question usage covers exactly the four pilot Questions",
   );
   equal(
     pilotDashboard.finalScores.filter((row) => row.finalScore !== null).length,
@@ -168,15 +167,15 @@ async function main(): Promise<void> {
   );
   equal(
     business?.awaitingAttempts,
-    SEEDED_AWAITING_ATTEMPTS,
-    "Business shows the 8 pre-instrument Conversation Attempts awaiting assessment",
+    0,
+    "Business has no awaiting-assessment Attempts in the clean reseed",
   );
   equal(it?.attempts, SEEDED_IT_SCORED_ATTEMPTS, "IT scores its Multiple Choice and file-work Conversation Attempts");
   equal(it?.awaitingAttempts, 0, "IT has no awaiting-assessment Attempts");
   equal(
     dashboard.functions.filter((fn) => fn.awaitingAttempts > 0).map((fn) => fn.slug),
-    ["business"],
-    "only Business carries awaiting-assessment counts",
+    [],
+    "no Function carries awaiting-assessment counts",
   );
   const histogramTotal = dashboard.histogram.reduce((sum, bin) => sum + bin.total, 0);
   equal(histogramTotal, SEEDED_SCORED_ATTEMPTS, "the score histogram contains only the scored Attempts");
@@ -198,7 +197,7 @@ async function main(): Promise<void> {
   equal(
     scoredConversationFinals.length,
     SEEDED_CONVERSATION_SCORED,
-    "the four instrumented Conversation Attempts carry a Final Score",
+    "the instrumented Conversation Attempts carry a Final Score",
   );
   assert(
     scoredConversationFinals.every(
@@ -209,7 +208,7 @@ async function main(): Promise<void> {
   equal(
     conversationFinalScores.filter((row) => row.finalScore === null && row.scoredAttemptCount === 0).length,
     SEEDED_AWAITING_ATTEMPTS,
-    "the pre-instrument Conversation Attempts stay unscored — no fabricated score",
+    "no pre-instrument Conversation Attempt remains unscored in the clean reseed",
   );
   const scoredFinalScores = dashboard.finalScores.filter((row) => row.finalScore !== null);
   equal(
@@ -245,9 +244,9 @@ async function main(): Promise<void> {
   equal(
     conversationUsage?.scoredAttempts,
     SEEDED_CONVERSATION_SCORED,
-    "the Conversation Question reports its four instrumented scored Attempts",
+    "the Conversation Question reports its five instrumented scored Attempts",
   );
-  equal(conversationUsage?.awaitingAttempts, SEEDED_AWAITING_ATTEMPTS, "the Conversation Question keeps its pre-instrument Attempts with no score");
+  equal(conversationUsage?.awaitingAttempts, 0, "the Conversation Question has no pre-instrument Attempts left unscored");
   equal(
     conversationUsage?.attempts,
     SEEDED_CONVERSATION_TOTAL,

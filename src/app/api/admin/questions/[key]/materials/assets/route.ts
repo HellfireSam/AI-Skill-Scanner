@@ -3,7 +3,6 @@ import { apiError, internalError, invalidInput } from "@/lib/api-error";
 import { createQuestionAssetDownloadUrl } from "@/lib/artifact-url";
 import { requireAdmin } from "@/lib/auth/session";
 import { createLogger } from "@/lib/logging";
-import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 import { QuestionAssetError, uploadQuestionAsset } from "@/lib/question-assets";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +19,6 @@ const logger = createLogger({ component: "web", route: "admin-material-assets" }
  * immutable Asset metadata and a short-lived signed download URL.
  */
 export async function POST(request: Request, context: { params: Promise<{ key: string }> }) {
-  if (!isOperatorConsoleEnabled()) return apiError("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   const { key } = await context.params;

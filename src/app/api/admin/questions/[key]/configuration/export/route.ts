@@ -3,7 +3,6 @@ import { requireAdmin } from "@/lib/auth/session";
 import { configurationHistory } from "@/lib/configuration-service";
 import { attachmentResponse } from "@/lib/download-response";
 import { createLogger } from "@/lib/logging";
-import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 import { buildQuestionConfigFile, questionConfigFileName, serialiseQuestionConfigFile } from "@/lib/question-config-file";
 import { getQuestionByKey } from "@/lib/repository";
 
@@ -25,7 +24,6 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ key: string }> },
 ): Promise<Response> {
-  if (!isOperatorConsoleEnabled()) return apiError("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   const { key } = await context.params;

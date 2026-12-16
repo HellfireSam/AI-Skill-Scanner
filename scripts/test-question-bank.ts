@@ -117,7 +117,6 @@ const customRubric = {
       weight: 1,
       dimension: "prompt",
       template: true,
-      sourceRef: "case-specific",
       sortOrder: 10,
     },
     {
@@ -129,46 +128,12 @@ const customRubric = {
       weight: 1,
       dimension: "output",
       template: false,
-      sourceRef: "case-specific",
       sortOrder: 20,
     },
   ],
 };
 
 seedDir("conv-multi", { materials: multiDisclosure, rubric: customRubric });
-// A legacy authored seed revision that still carries only the retired Applies-to
-// key: tolerated (#164) and used as the transitional template fallback until #165.
-const legacyRubric = {
-  instrumentVersion: "question-bank-legacy@0.1",
-  dimensionWeights: { output: 45, prompt: 45, token_efficiency: 10 },
-  fields: [
-    {
-      key: "bank_legacy_field",
-      label: "Legacy field",
-      description: "A field from a legacy seed catalogue.",
-      kind: "boolean",
-      target: 1,
-      weight: 1,
-      dimension: "prompt",
-      elicitation: "required",
-      sourceRef: "case-specific",
-      sortOrder: 10,
-    },
-    {
-      key: "bank_legacy_optional",
-      label: "Legacy optional field",
-      description: "An opt-in field from a legacy seed catalogue.",
-      kind: "boolean",
-      target: 1,
-      weight: 1,
-      dimension: "output",
-      elicitation: "conditional",
-      sourceRef: "case-specific",
-      sortOrder: 20,
-    },
-  ],
-};
-seedDir("conv-legacy-rubric", { rubric: legacyRubric });
 // The current authored-revision shape (#166): template members declare it,
 // opt-in fields carry no declaration, and provenance is stored in plain words.
 const plainWordRubric = {
@@ -183,7 +148,6 @@ const plainWordRubric = {
       target: 1,
       weight: 1,
       dimension: "prompt",
-      sourceRef: "Anthropic's 4D Framework · Delegation #9",
       sortOrder: 10,
       template: true,
     },
@@ -195,7 +159,6 @@ const plainWordRubric = {
       target: 1,
       weight: 1,
       dimension: "output",
-      sourceRef: "This case's brief",
       sortOrder: 20,
     },
   ],
@@ -319,12 +282,12 @@ async function main(): Promise<void> {
       mapped[1].disclosure.inAgentContext === false,
     "the pure mapping preserves ids, bodies, order and Disclosure",
   );
-  // #181: download is always allowed and is no longer a stored per-item choice,
-  // so a manifest that still declares it produces the new saved shape.
+  // #389: a manifest's per-item Allow download permission is preserved verbatim,
+  // defaulting off when omitted.
   assert(
-    mapped.every((item) => item.disclosure.downloadable === true) &&
-      migrated.materials.every((item) => item.disclosure.downloadable === true),
-    "the seed migration normalises every Material Item's download channel on (#181)",
+    mapped.every((item) => item.disclosure.downloadable === false) &&
+      migrated.materials.every((item) => item.disclosure.downloadable === false),
+    "the seed migration preserves each Material Item's Allow download permission (#389)",
   );
 
   const badDisclosure = loadDeveloperMaterial("conv-bad-disclosure");
@@ -519,27 +482,15 @@ async function main(): Promise<void> {
     "the seed applies the authored revision's template field when creating that Question",
   );
   assert(seededRevision.dimensionWeights.output === 45, "the seed applies the authored revision's dimension weights");
-  const legacyCatalogue = loadQuestionRubricCatalogue("conv-legacy-rubric");
-  assert(
-    legacyCatalogue !== null && !legacyCatalogue.templateDeclared,
-    "a legacy seed revision declares no template and is tolerated (#164)",
-  );
-  const legacySeeded = conversationInstrumentFromCatalogue(legacyCatalogue!);
-  assert(
-    legacySeeded.fields.length === 1 && legacySeeded.fields[0].key === "bank_legacy_field",
-    "a legacy seed revision still resolves its required field as the template for the seed",
-  );
   assert(
     loadQuestionRubricCatalogue("conv-legacy") === null,
     "a Question with no committed revision has no authored catalogue; the constant default applies",
   );
-  // #166: the catalogue's stored shape is plain words, and an explicit-template
-  // catalogue marks only its template members (an unmarked field is opt-in).
+  // #166: an explicit-template catalogue marks only its template members (an
+  // unmarked field is opt-in).
   assert(
-    loadDefaultConversationRubricCatalogue().fields.every(
-      (field) => !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef ?? ""),
-    ),
-    "the constant default catalogue stores plain-word provenance (#166)",
+    loadDefaultConversationRubricCatalogue().fields.every((field) => !("sourceRef" in field)),
+    "the constant default catalogue stores no retired source reference (#387)",
   );
   const plainCatalogue = loadQuestionRubricCatalogue("conv-plain-rubric");
   assert(
@@ -554,40 +505,34 @@ async function main(): Promise<void> {
     "the seed applies only the declared template fields (#166)",
   );
   assert(
-    plainSeeded.fields[0].sourceRef === "Anthropic's 4D Framework · Delegation #9",
-    "the seed keeps the authored plain-word provenance (#166)",
+    !("sourceRef" in plainSeeded.fields[0]),
+    "the seed keeps no retired source reference (#387)",
   );
 
-  // The committed authored revisions themselves store plain words and the
-  // current template declaration (#166).
+  // The committed authored revisions themselves carry no retired fields and
+  // declare their template the current way (#166).
   const repoQuestions = path.join(process.cwd(), "questions");
   const authoredKeys = fs
     .readdirSync(repoQuestions, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(repoQuestions, entry.name, "rubric.json")))
     .map((entry) => entry.name);
-  equalBinary(authoredKeys.length, 10, "ten authored revisions are committed");
-  let plainProvenance = true;
-  let noRetiredDeclaration = true;
+  equalBinary(authoredKeys.length, 11, "eleven authored revisions are committed (Meeting notes added by #396)");
+  let noRetiredField = true;
   let templateDeclared = true;
   for (const authoredKey of authoredKeys) {
     const doc = JSON.parse(
       fs.readFileSync(path.join(repoQuestions, authoredKey, "rubric.json"), "utf8"),
     ) as { fields: Array<Record<string, unknown>> };
     for (const field of doc.fields) {
-      if (typeof field.sourceRef === "string" && /4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef)) plainProvenance = false;
-      if ("elicitation" in field) noRetiredDeclaration = false;
+      if ("elicitation" in field || "sourceRef" in field) noRetiredField = false;
     }
     if (!doc.fields.some((field) => field.template === true)) templateDeclared = false;
   }
-  assert(plainProvenance, "every committed authored revision stores plain-word provenance (#166)");
-  assert(noRetiredDeclaration, "no committed authored revision keeps the retired Applies-to declaration (#166)");
+  assert(noRetiredField, "no committed authored revision keeps a retired field (#387)");
   assert(templateDeclared, "every committed authored revision declares its template the current way (#166)");
-  const defaultDoc = JSON.parse(
-    fs.readFileSync(path.join(process.cwd(), "data", "instruments", "conversation-default.json"), "utf8"),
-  ) as { fields: Array<Record<string, unknown>> };
   assert(
-    defaultDoc.fields.every((field) => typeof field.sourceRef === "string" && !/4d-indicators@|(^|\+)(case-specific|self-designed)(\+|$)/.test(field.sourceRef)),
-    "the committed default template stores plain-word provenance (#166)",
+    defaultCatalogue.fields.every((field) => !("sourceRef" in field) && !("elicitation" in field)),
+    "the default catalogue derives from the canonical code module and stores no retired field (#387/#390)",
   );
 
   // #206: the authored catalogue migrated its defect-count fields from Count at
@@ -646,8 +591,8 @@ async function main(): Promise<void> {
   assert(!authoredUnmigratedRule, "no committed authored revision uses the retired Count at most rule");
   equalBinary(
     authoredZeroTargets,
-    authoredKeys.length,
-    "every authored revision's former target-0 field is Zero at target at target 4",
+    10,
+    "the ten revisions with a former target-0 field keep it as Zero at target at target 4 (Meeting notes has none, #396)",
   );
   const { SEED_QUESTIONS } = await import("../src/lib/seed-content");
   const seedFields = SEED_QUESTIONS.flatMap((question) => question.fields);

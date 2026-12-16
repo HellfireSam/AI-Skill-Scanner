@@ -15,7 +15,7 @@
  *   text, the same `--- File: name (mime) ---` block and the same `{{materials}}` /
  *   `{{<title>}}` values, so the Agent-facing identifier contract is unchanged;
  * - the editor's Material Item shape: `kind: "file"` with the Asset id and the two
- *   channels (download always on), never a new Material kind;
+ *   channels (Allow download off by default, #389), never a new Material kind;
  * - legacy inline text Material Items still load, render and save alongside an
  *   authored file.
  *
@@ -515,9 +515,9 @@ async function testAuthoredAsset(
       kind: "file",
       title: "Utilisation Brief",
       assetId: markdown.asset.id,
-      disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+      disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
     },
-    "the route returns a file Material Item with download always on (no new kind)",
+    "the route returns a file Material Item with Allow download off by default (no new kind)",
   );
   assert(markdown.downloadUrl.includes("/api/question-assets/"), "the response carries a signed Asset link");
 

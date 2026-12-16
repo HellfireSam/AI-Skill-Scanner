@@ -47,7 +47,7 @@ import {
 import { reportTranscriptEntries, turnEventSeqsFromEvents } from "../src/lib/report-transcript";
 import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../src/lib/judge";
 import { peerTrackFor, type PeerComparison } from "../src/lib/peer-comparison";
-import { relatedCourses } from "../src/lib/rubric-display";
+import { resolveFieldBehaviour } from "../src/lib/classification-taxonomy";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import type { JudgeDispatcher } from "../src/lib/engine";
 import type { JudgeJobData } from "../src/lib/queue/judge";
@@ -154,12 +154,12 @@ async function main(): Promise<void> {
   const conversationAttemptRows = conferenceRows.filter((row) => row.origin === "examinee");
   equal(
     conversationAttemptRows.length,
-    12,
-    "the Session register lists the 8 pre-instrument and 4 scored seeded Conversation Attempts",
+    5,
+    "the Session register lists the 5 scored seeded Conversation Attempts (clean reseed, #394)",
   );
   equal(conferenceRows.filter((row) => row.origin === "preview").length, 0, "no Preview Session exists for the seeded Conversation yet");
-  const conversationAttempt = conversationAttemptRows.find((row) => row.attemptStatus === "unscored");
-  if (!conversationAttempt) throw new Error("The seeded pre-instrument Conversation Attempt is missing.");
+  const conversationAttempt = conversationAttemptRows.find((row) => row.attemptStatus === "scored");
+  if (!conversationAttempt) throw new Error("A seeded scored Conversation Attempt is missing.");
   assert(conversationAttempt.attemptId !== null, "a Conversation evidence row carries its Attempt id");
   const conversationReport = await getSessionReport(organizationId, conversationAttempt.sessionId);
   assert(conversationReport.preview === false, "an employee Attempt is not flagged as a Preview");
@@ -172,8 +172,8 @@ async function main(): Promise<void> {
     "the evidence carries the Examinee's Department",
   );
   assert((conversationReport.employee?.name.length ?? 0) > 0, "the evidence names the employee who took the Attempt");
-  equal(conversationReport.attempt?.status, "unscored", "the Conversation Attempt is unscored");
-  assert(conversationReport.result === null, "an unscored Conversation has no fabricated EvaluationResult");
+  equal(conversationReport.attempt?.status, "scored", "the seeded Conversation Attempt is scored through the engine");
+  assert(conversationReport.result !== null, "a scored Conversation stores its real EvaluationResult");
   assert(conversationReport.conversation !== null, "the frozen Conversation evidence is present");
   const conversation = conversationReport.conversation;
   assert((conversation?.activePathTurnIds.length ?? 0) > 0, "the evidence records the active path");
@@ -359,18 +359,18 @@ async function main(): Promise<void> {
   const storedConversationKeys = [...scoredOutputFields, ...scoredPromptFields].map((field) => field.key);
   assert(
     storedConversationKeys.every((key) => pinnedFields.some((field) => field.key === key)),
-    "every stored field key resolves to the pinned instrument, so its source reference is known",
+    "every stored field key resolves to the pinned instrument, so its behaviour is known",
   );
   assert(
-    pinnedFields.some((field) => typeof field.sourceRef === "string" && field.sourceRef.trim() !== ""),
-    "the pinned instrument carries plain-word source references for the Related course placeholder",
+    pinnedFields.every((field) => !("sourceRef" in field)),
+    "the pinned instrument carries no retired source reference (#387)",
   );
   assert(
-    storedConversationKeys
-      .map((key) => pinnedFields.find((field) => field.key === key)?.sourceRef ?? null)
-      .filter((sourceRef) => sourceRef !== null)
-      .every((sourceRef) => relatedCourses(sourceRef).length > 0),
-    "every pinned source reference maps to at least one placeholder course",
+    storedConversationKeys.some((key) => {
+      const field = pinnedFields.find((candidate) => candidate.key === key);
+      return field !== undefined && resolveFieldBehaviour(field) !== null;
+    }),
+    "the pinned instrument resolves behaviours for the Related course line (#388)",
   );
   // A stored result recorded before the v4 commentary still has its flat evidence,
   // which is exactly what the degraded row falls back to; nothing is invented.
@@ -1009,20 +1009,20 @@ async function main(): Promise<void> {
     if (pinnedVersion === null) throw new Error("The scored Conversation Session pins no configuration version.");
     const editableField = conversationQuestion.fields.find((field) => field.dimension === "output");
     if (!editableField) throw new Error("The seeded Conversation Question has no Deliverable field to edit.");
-    const originalSourceRef = editableField.sourceRef ?? null;
+    const originalBehaviour = resolveFieldBehaviour(editableField);
     equal(
-      originalView.fieldSourceRefs[editableField.key],
-      originalSourceRef,
-      "the view sources the pinned field reference",
+      originalView.fieldBehaviours[editableField.key],
+      originalBehaviour,
+      "the view resolves the pinned field behaviour",
     );
 
     const current = await getQuestionByKey(organizationId, conversationQuestion.key);
     if (!current?.configuration) throw new Error("The seeded Conversation configuration is missing.");
-    const editedSourceRef = "Edited case source reference";
+    const editedBehaviour = "Audience and purpose" as const;
     const editedShell = {
       ...configurationShell(current),
       fields: current.fields.map((field) =>
-        field.key === editableField.key ? { ...field, sourceRef: editedSourceRef } : field,
+        field.key === editableField.key ? { ...field, behaviour: editedBehaviour } : field,
       ),
     };
     const pinActor = { userId: null, name: "Report read test" };
@@ -1037,9 +1037,9 @@ async function main(): Promise<void> {
     );
     assert(
       edited.fields.some(
-        (field) => field.key === editableField.key && field.sourceRef === editedSourceRef,
+        (field) => field.key === editableField.key && field.behaviour === editedBehaviour,
       ),
-      "the edited configuration carries the changed field source reference",
+      "the edited configuration carries the changed Behaviour tag",
     );
 
     // A stored Session stays at its pinned configuration version while the live
@@ -1053,13 +1053,13 @@ async function main(): Promise<void> {
       "a later edit never moves a stored Session off its pinned configuration version",
     );
     equal(
-      storedDuringEdit.fieldSourceRefs[editableField.key],
-      originalSourceRef,
-      "a stored Session keeps its pinned field source reference while the live Question differs",
+      storedDuringEdit.fieldBehaviours[editableField.key],
+      originalBehaviour,
+      "a stored Session keeps its pinned field behaviour while the live Question differs",
     );
     assert(
-      originalSourceRef !== editedSourceRef,
-      "the live Question's source reference differs from the stored Session's pinned one",
+      originalBehaviour !== editedBehaviour,
+      "the live Question's behaviour differs from the stored Session's pinned one",
     );
 
     // A Preview Session started at the edited version pins it.
@@ -1100,9 +1100,9 @@ async function main(): Promise<void> {
       "a Preview Session's report reads the version it pinned",
     );
     equal(
-      previewView.fieldSourceRefs[editableField.key],
-      editedSourceRef,
-      "the Preview Session's field reference comes from its pinned version",
+      previewView.fieldBehaviours[editableField.key],
+      editedBehaviour,
+      "the Preview Session's field behaviour comes from its pinned version",
     );
     assert(
       Object.keys(previewView.turnEventSeqs).length > 0,
@@ -1132,9 +1132,9 @@ async function main(): Promise<void> {
       "later edits and rollback never move a stored Session off its pinned version",
     );
     equal(
-      storedAfter.fieldSourceRefs[editableField.key],
-      originalSourceRef,
-      "the stored Session keeps its pinned field source reference",
+      storedAfter.fieldBehaviours[editableField.key],
+      originalBehaviour,
+      "the stored Session keeps its pinned field behaviour",
     );
     const previewAfter = await getSessionReportView(organizationId, previewAtEdited.id, {
       peerComparisonLoader: unscoredPreviewPeers,
@@ -1145,13 +1145,13 @@ async function main(): Promise<void> {
       "rollback never moves a Preview Session off its pinned version",
     );
     equal(
-      previewAfter.fieldSourceRefs[editableField.key],
-      editedSourceRef,
-      "the Preview Session keeps its pinned field source reference",
+      previewAfter.fieldBehaviours[editableField.key],
+      editedBehaviour,
+      "the Preview Session keeps its pinned field behaviour",
     );
 
     // Missing pinned version row: fall back to the current Question for identity,
-    // never borrowing the current configuration version's field source references.
+    // never borrowing the current configuration version's field classifications.
     await getDb()
       .update(sessions)
       .set({ configurationVersion: 999_999 })
@@ -1169,7 +1169,7 @@ async function main(): Promise<void> {
       rolledBack.configurationVersion,
       "a missing pinned version row falls back to the current Question",
     );
-    equal(fallbackView.fieldSourceRefs, {}, "the fallback never borrows field source references");
+    equal(fallbackView.fieldBehaviours, {}, "the fallback never borrows field behaviours");
   }
 
   console.log("Evidence reads the pinned Goal token usage, never the live configuration (ADR-0044)");

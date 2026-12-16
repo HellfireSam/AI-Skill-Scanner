@@ -77,7 +77,6 @@ function legacyInstrumentFields(): RubricField[] {
       target: 1,
       weight: 1,
       dimension: "prompt" as const,
-      sourceRef: null,
       sortOrder: sortOrder++,
     })),
     ...output.map(([key, label, kind, target]) => ({
@@ -88,7 +87,6 @@ function legacyInstrumentFields(): RubricField[] {
       target,
       weight: 1,
       dimension: "output" as const,
-      sourceRef: "This case's brief",
       sortOrder: sortOrder++,
     })),
   ];
@@ -182,7 +180,6 @@ async function main(): Promise<void> {
     target: 1,
     weight: 1,
     dimension: "output",
-    sourceRef: "This case's brief",
     guidance: null,
     sortOrder: migratedFields.length,
   });

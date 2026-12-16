@@ -8,6 +8,7 @@
  * same validation.
  */
 
+import { normaliseAssessmentType } from "./classification-taxonomy";
 import {
   ASSESSMENT_RESULT_RULE,
   clampMaxAttempts,
@@ -234,6 +235,9 @@ export function normaliseAssessmentVersionSnapshot(raw: unknown): AssessmentVers
   const resultRule: AssessmentResultRule = ASSESSMENT_RESULT_RULE;
   return {
     ...(snapshot as AssessmentVersionSnapshot),
+    // Historical published snapshots predate the required Assessment type (#393);
+    // they resolve the default type on read and are never rewritten.
+    type: normaliseAssessmentType(snapshot.type),
     timeLimitSeconds,
     dueDate: normaliseAssessmentDueDate(snapshot.dueDate),
     resultRule,

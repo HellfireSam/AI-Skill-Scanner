@@ -39,7 +39,19 @@ import {
   normaliseMaterialItems,
   normaliseQuestionConfiguration,
 } from "./question-configuration";
-import { isEgressRelevanceEnabled, isFileCapabilitiesEnabled, isSkillExecutionEnabled } from "./feature-flags";
+import {
+  isEgressRelevanceEnabled,
+  isFileCapabilitiesEnabled,
+  isPromptingCustomisationEnabled,
+  isSkillExecutionEnabled,
+} from "./feature-flags";
+import { withFixedConversationRubrics } from "./conversation-fixed-rubrics";
+import {
+  configurationReferenceAssetIds,
+  hasReferenceUploadAttachments,
+  referenceAttachmentCapabilityError,
+  referenceConversationAttachments,
+} from "./reference-attachments";
 import { QuestionAssetError } from "./question-assets";
 import {
   TextMaterialError,
@@ -136,6 +148,17 @@ function assertEgressModelDeclared(configuration: QuestionConfigurationDocument 
   assertPolicyModelDeclared(configuration?.egress.modelId ?? null, "Egress relevance");
 }
 
+function attachAssetIds(configuration: QuestionConfigurationDocument): number[] {
+  return [
+    ...new Set([
+      ...configuration.materials
+        .filter((item) => item.kind === "file" && typeof item.assetId === "number")
+        .map((item) => item.assetId as number),
+      ...configurationReferenceAssetIds(configuration),
+    ]),
+  ];
+}
+
 /**
  * The seed's single Materials string as one text Material Item (ADR-0028). The
  * text is preserved exactly so a migrated Question renders (and replays) the same
@@ -191,7 +214,10 @@ export function configurationFromDeveloperMaterial(
           // The authored Reference Turn is unlabelled since #198: the Golden
           // Script's own `label` stays a developer-material field and is not
           // migrated into the configured Turn.
-          turns: material.goldenScript.turns.map((turn) => ({ input: turn.input })),
+          turns: material.goldenScript.turns.map((turn) => ({
+            input: turn.input,
+            ...((turn.attachments?.length ?? 0) > 0 ? { attachments: turn.attachments } : {}),
+          })),
           // The retired authored submission is not migrated (#145): the judged
           // deliverable is the replayed Active Path's own final reply.
           // Only present when declared, so existing migrated Questions keep their
@@ -317,7 +343,11 @@ export function prepareImportedQuestionConfiguration(
   const normalised = normaliseQuestionConfiguration(snapshot.configuration, { type });
   if (!normalised.ok) throw new ConfigurationSaveError("INVALID_CONFIGURATION", normalised.error);
   const configuration = pinHiddenEgressPolicy(normalised.value);
-  if (!isFileCapabilitiesEnabled() && (configuration?.materials ?? []).some((item) => item.kind === "file")) {
+  if (
+    !isFileCapabilitiesEnabled() &&
+    ((configuration?.materials ?? []).some((item) => item.kind === "file") ||
+      hasReferenceUploadAttachments(configuration))
+  ) {
     throw new ConfigurationSaveError(
       "INVALID_CONFIGURATION",
       "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED), so this configuration cannot be imported.",
@@ -341,8 +371,48 @@ export async function saveQuestionConfiguration(
 ): Promise<QuestionRecord> {
   const existing = await getQuestionByKey(organizationId, key);
   if (!existing) throw new ConfigurationSaveError("QUESTION_NOT_FOUND", "Question not found.");
+  // Prompting customisation kill switch (#390): when off, the save path reduces
+  // submitted Conversation Prompting rows to the locked default five, preserving
+  // their guidance. When on (the default), Prompting rows are authored freely.
+  if (input.shell.type === "conversation" && !isPromptingCustomisationEnabled()) {
+    input = {
+      ...input,
+      shell: { ...input.shell, fields: withFixedConversationRubrics(input.shell.fields) },
+    };
+  }
   let configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
   const answerKeyMaterials = resolveAnswerKeyMaterials(existing, input.shell, input.materials);
+  // Reference-conversation attachments (#391): the same capability and eligibility
+  // gates as examinee Turn inputs. A save carrying them when the matching
+  // capability is off is refused; a forwarded Material must be a clean file
+  // Material on this Question; an upload is a reference-only Question Asset.
+  if (configuration && input.shell.type === "conversation") {
+    const attachments = referenceConversationAttachments(configuration.referenceConversation);
+    if (attachments.length > 0) {
+      if (!isFileCapabilitiesEnabled() && hasReferenceUploadAttachments(configuration)) {
+        throw new ConfigurationSaveError(
+          "INVALID_CONFIGURATION",
+          "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED), so reference uploads cannot be saved.",
+        );
+      }
+      const assetIds = [
+        ...attachAssetIds(configuration),
+      ];
+      const assets =
+        assetIds.length === 0
+          ? []
+          : await getQuestionAssetsByIds(organizationId, existing.id, assetIds);
+      const attachmentError = referenceAttachmentCapabilityError({
+        attachments,
+        capabilities: input.shell.capabilities ?? existing.capabilities,
+        materialItems: configuration.materials,
+        assets,
+      });
+      if (attachmentError !== null) {
+        throw new ConfigurationSaveError("INVALID_CONFIGURATION", attachmentError);
+      }
+    }
+  }
   // #291: the file-only model for new versions. A legacy inline text Material Item
   // is converted into an immutable text-authored Question Asset on this save,
   // keeping its id, title and channels (so its identifier and Agent context stay
@@ -498,6 +568,12 @@ export async function rollbackQuestionConfiguration(
     }
   }
   const { options: shellOptions, ...shellRest } = snapshot.shell;
+  // The Prompting customisation kill switch (#390) also governs rollback: an old
+  // custom Prompting snapshot is readable, and when the deployment currently has
+  // customisation off the restored version keeps the locked five's guidance.
+  if (shellRest.type === "conversation" && !isPromptingCustomisationEnabled()) {
+    shellRest.fields = withFixedConversationRubrics(shellRest.fields);
+  }
   const skillError = skillWhitelistError(shellRest.capabilities.skills);
   if (skillError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", skillError);
   // A restored snapshot may predate a catalog change; refuse a screening Model
@@ -707,7 +783,12 @@ export async function buildConfigurationWorkbench(
     previousValidation,
     referenceScore: referenceScoreOfValidation(validation),
     drift: validation ? referenceDrift(validation, previousValidation) : null,
-    certificateNotes: executionCertificateNotes(question.type, question.capabilities, listSkills()),
+    certificateNotes: executionCertificateNotes(
+      question.type,
+      question.capabilities,
+      listSkills(),
+      question.configuration?.referenceConversation ?? null,
+    ),
     versions: versions.map((entry) => ({
       version: entry.version,
       actorName: entry.actorName,

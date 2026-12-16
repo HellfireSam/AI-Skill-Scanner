@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { createOwnedMcqQuestion, createReadyWeightedCopy } from "./support/owned-questions";
 
 /**
  * Browser coverage for the **all-assessment quiz journey** on a mixed Assessment
@@ -7,9 +8,10 @@ import type { Page } from "@playwright/test";
  * Question, both under the quiz band arrows and the header's one Submit
  * assessment.
  *
- *   admin creates and publishes a two-Question Assessment (seeded MCQ +
- *     seeded Single prompt) delivered to the **IT review Employee**; the Single
- *     prompt's Agent response is replayed from the committed provider fixture
+ *   admin creates and publishes a two-Question Assessment owning a fresh MCQ and
+ *     a Ready copy of the seeded Single prompt configuration (#394), delivered to
+ *     the **IT review Employee**; the Single prompt's Agent response is replayed
+ *     from the committed provider fixture
  *   → employee enters from the home Outstanding row, answers Question 1 with the
  *     Next arrow recording it (no per-Question submit), reviews it with Previous
  *     (saved selection shown), returns to Question 2
@@ -74,17 +76,26 @@ test("mixed MCQ + Single prompt Attempt: arrows, saved answers, no early judging
 
       const sections = admin.getByRole("tablist", { name: "Assessment sections" });
       await sections.getByRole("tab", { name: "Questions", exact: true }).click();
+      // Strict Question ownership (#394): own a fresh MCQ and a Ready copy of the
+      // seeded Single prompt configuration, in the order the employee answers them.
+      await createOwnedMcqQuestion(admin, {
+        assessmentId,
+        title: MCQ_TITLE,
+        correct: "B",
+      });
+      await createReadyWeightedCopy(admin, {
+        assessmentId,
+        sourceKey: "finance-vendor-invoice-audit",
+      });
+      await admin.reload();
+      await admin
+        .getByRole("tablist", { name: "Assessment sections" })
+        .getByRole("tab", { name: "Questions", exact: true })
+        .click();
       const ordered = admin.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem");
-      await admin
-        .getByLabel("Add a Question")
-        .selectOption({ label: `${MCQ_TITLE} · Multiple choice` });
-      await admin.getByRole("button", { name: "Add question" }).click();
-      await expect(ordered).toHaveCount(1);
-      await admin
-        .getByLabel("Add a Question")
-        .selectOption({ label: `${SINGLE_PROMPT_TITLE} · Single prompt` });
-      await admin.getByRole("button", { name: "Add question" }).click();
       await expect(ordered).toHaveCount(2);
+      await expect(ordered.nth(0)).toContainText(MCQ_TITLE);
+      await expect(ordered.nth(1)).toContainText(SINGLE_PROMPT_TITLE);
       await admin.getByRole("button", { name: "Save draft" }).first().click();
       await expect(admin.getByText("Saved just now")).toBeVisible();
 

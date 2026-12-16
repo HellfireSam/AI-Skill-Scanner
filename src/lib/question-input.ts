@@ -1,6 +1,8 @@
 import {
   clampMaxAttempts,
+  type AllowCopySettings,
   type AttemptAggregation,
+  DEFAULT_ALLOW_COPY,
   DEFAULT_CAPABILITIES,
   DEFAULT_WEIGHTS,
   isAttemptAggregation,
@@ -18,8 +20,9 @@ import { fieldTargetError, isFieldKind, SCORING_RULES } from "./scoring-rules";
 import { slugify } from "./question-config";
 import { skillWhitelistError } from "./skills/registry";
 import { withFixedConversationRubrics } from "./conversation-fixed-rubrics";
+import { isPromptingCustomisationEnabled } from "./feature-flags";
 import { normaliseProblemStatementReferences } from "./conversation-template";
-import { isAuthoredFieldBehaviour, type AuthoredFieldBehaviour } from "./feedback-behaviour";
+import { isAuthoredFieldBehaviour, type AuthoredFieldBehaviour } from "./classification-taxonomy";
 
 export interface ParsedField {
   key: string;
@@ -29,8 +32,6 @@ export interface ParsedField {
   target: number;
   weight: number;
   dimension: FieldDimension;
-  /** The field's provenance; null when the author left it blank. */
-  sourceRef: string | null;
   /** Optional per-Question guidance the assessor receives with the field. */
   guidance: string | null;
   /** Authored Behaviour tag on a Deliverable field; null on untagged/other fields. */
@@ -68,6 +69,8 @@ export interface ParsedQuestion {
   options?: ParsedOption[];
   /** Multiple choice only: the optional examinee-facing rationale (#326). */
   rationale: string;
+  /** The three per-Question Allow copying settings (#389). */
+  allowCopy: AllowCopySettings;
   archived?: boolean;
 }
 
@@ -94,8 +97,7 @@ function parseFields(
   existingFields: RubricField[] = [],
 ): { ok: true; value: ParsedField[] } | { ok: false; error: string } {
   // Multiple Choice is scored by an answer key and has no rubric fields. Open-Ended
-  // and Conversation both author rubric fields; a Conversation field also carries
-  // its provenance (`sourceRef`, ADR-0036).
+  // and Conversation both author rubric fields.
   if (type === "multiple_choice") return { ok: true, value: [] };
   if (raw === undefined || raw === null) return { ok: true, value: [] };
   if (!Array.isArray(raw)) return { ok: false, error: "fields must be an array." };
@@ -134,18 +136,15 @@ function parseFields(
     if (targetError !== null) return { ok: false, error: `fields[${index}].target: ${targetError}` };
     const weight = asNumber(row.weight) ?? 1;
     if (weight <= 0) return { ok: false, error: `fields[${index}].weight must be greater than zero.` };
-    // The retired Applies-to value (#164) is tolerated on an old save payload and
-    // ignored: every configured field is required and it is never stored again.
-    const sourceRef = asTrimmed(row.sourceRef);
+    // The retired Applies-to value (#164) and the retired source reference are
+    // tolerated on an old save payload and ignored: portability keeps old files
+    // readable, but neither is stored or written again.
     const guidance = asTrimmed(row.guidance);
-    // The authored Behaviour tag is Deliverable-only (#385). A value on another
-    // dimension is refused here, matching the configuration-file validator.
+    // The authored Behaviour tag applies to any Rubric Field (#385/#390): the
+    // taxonomy owns the allowed values, so a new behaviour needs no parser edit.
     let behaviour: AuthoredFieldBehaviour | null = null;
     const rawBehaviour = asTrimmed(row.behaviour);
     if (rawBehaviour !== null && rawBehaviour !== "") {
-      if (row.dimension !== "output") {
-        return { ok: false, error: `fields[${index}].behaviour is only valid on a Deliverable field.` };
-      }
       if (!isAuthoredFieldBehaviour(rawBehaviour)) {
         return { ok: false, error: `fields[${index}].behaviour is invalid.` };
       }
@@ -159,7 +158,6 @@ function parseFields(
       target,
       weight,
       dimension: row.dimension,
-      sourceRef: sourceRef && sourceRef !== "" ? sourceRef : null,
       guidance: guidance && guidance !== "" ? guidance : null,
       behaviour,
     });
@@ -194,15 +192,34 @@ function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
     target: field.target,
     weight: field.weight,
     dimension: field.dimension,
-    sourceRef: field.sourceRef ?? null,
     guidance: field.guidance ?? null,
     behaviour: field.behaviour ?? null,
   }));
 }
 
+function parseAllowCopy(
+  raw: unknown,
+  existing: AllowCopySettings,
+): { ok: true; value: AllowCopySettings } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, value: { ...existing } };
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, error: "allowCopy must be an object with its three Boolean settings." };
+  }
+  const row = raw as Record<string, unknown>;
+  const value = { ...existing };
+  for (const key of ["problemStatement", "expectedOutput", "materials"] as const) {
+    if (row[key] === undefined) continue;
+    if (typeof row[key] !== "boolean") {
+      return { ok: false, error: `allowCopy.${key} must be true or false.` };
+    }
+    value[key] = row[key];
+  }
+  return { ok: true, value };
+}
+
 export function parseQuestionBody(
   body: Body,
-  existing?: { type: QuestionType; title: string; functionId: number | null; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; maxAttempts: number; unlimitedAttempts?: boolean; attemptAggregation: AttemptAggregation; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; rationale?: string; archived: boolean },
+  existing?: { type: QuestionType; title: string; functionId: number | null; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; maxAttempts: number; unlimitedAttempts?: boolean; attemptAggregation: AttemptAggregation; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; rationale?: string; allowCopy?: AllowCopySettings; archived: boolean },
 ): { ok: true; value: ParsedQuestion } | { ok: false; error: string } {
   const typeRaw = body.type ?? existing?.type;
   if (typeRaw !== "open_ended" && typeRaw !== "multiple_choice" && typeRaw !== "conversation") {
@@ -257,14 +274,14 @@ export function parseQuestionBody(
     existing?.fields ?? [],
   );
   if (!fieldsResult.ok) return { ok: false, error: fieldsResult.error };
-  // Confirmed review ticket T-20261210-002 (#281): a Conversation Question always
-  // carries exactly the five fixed Conversation rubrics. Submitted prompt rows are
-  // reduced to their per-Question guidance; titles, descriptions, rules and
-  // weights come from the fixed default. Deliverable rows stay authorable.
+  // Prompting customisation (#390): by default the Conversation's Prompting
+  // Rubric Fields are authored like Deliverable fields (including zero Prompting
+  // fields). When the deployment kill switch is off, the fixed five remain
+  // locked: submitted prompt rows reduce to the default five with only their
+  // guidance preserved (the #281/#289 normalisation). Deliverable rows are
+  // always authored.
   let parsedFields = fieldsResult.value;
-  if (type === "conversation") {
-    // The one shared normalisation (#281, #289): the fixed five prompt rubrics
-    // (each with its per-Question guidance) plus the authored Deliverable rows.
+  if (type === "conversation" && !isPromptingCustomisationEnabled()) {
     parsedFields = withFixedConversationRubrics(parsedFields).map((field) => ({
       key: field.key,
       label: field.label,
@@ -273,7 +290,6 @@ export function parseQuestionBody(
       target: field.target,
       weight: field.weight,
       dimension: field.dimension,
-      sourceRef: field.sourceRef ?? null,
       guidance: field.guidance ?? null,
       behaviour: field.behaviour ?? null,
     }));
@@ -330,6 +346,9 @@ export function parseQuestionBody(
     ? body.attemptAggregation
     : existing?.attemptAggregation ?? "highest";
 
+  const allowCopyResult = parseAllowCopy(body.allowCopy, existing?.allowCopy ?? DEFAULT_ALLOW_COPY);
+  if (!allowCopyResult.ok) return { ok: false, error: allowCopyResult.error };
+
   const archived = typeof body.archived === "boolean" ? body.archived : existing?.archived ?? false;
 
   return {
@@ -350,6 +369,7 @@ export function parseQuestionBody(
       fields: parsedFields,
       options,
       rationale,
+      allowCopy: allowCopyResult.value,
       archived,
     },
   };

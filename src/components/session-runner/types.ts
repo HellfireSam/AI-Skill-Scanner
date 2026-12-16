@@ -8,7 +8,7 @@
 
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import type { SessionDelivery } from "@/lib/session-runner";
-import type { QuestionType } from "@/lib/types";
+import type { AllowCopySettings, QuestionType } from "@/lib/types";
 
 /** The take surface's context facts above the workspace. */
 export interface ContextBanner {
@@ -28,6 +28,8 @@ export interface SessionRunnerQuestion {
   timeLimitSeconds: number;
   /** Answer options for Multiple choice; empty for Conversation and Single prompt. */
   options: { id: number; label: string; text: string }[];
+  /** The three Allow copying settings the Examinee View enforces (#389). */
+  allowCopy: AllowCopySettings;
 }
 
 /** Normalises a stored Question into the tight shape the Session runner takes. */
@@ -44,6 +46,7 @@ export function toSessionRunnerQuestion(question: SessionRunnerQuestion): Sessio
       label: option.label,
       text: option.text,
     })),
+    allowCopy: { ...question.allowCopy },
   };
 }
 

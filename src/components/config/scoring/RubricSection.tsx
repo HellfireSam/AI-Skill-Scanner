@@ -89,6 +89,7 @@ function RubricGroup({
   updateField,
   moveField,
   criteriaTemplate,
+  promptingCustomisationEnabled,
 }: {
   dimension: FieldDimension;
   rows: { field: EditableField; index: number }[];
@@ -99,6 +100,7 @@ function RubricGroup({
   updateField: (index: number, patch: Partial<EditableField>) => void;
   moveField: (from: number, to: number) => void;
   criteriaTemplate?: RubricSectionProps["criteriaTemplate"];
+  promptingCustomisationEnabled: boolean;
 }) {
   const { containerRef, liveMessage } = useReorder({
     onMove: (from, to) => {
@@ -113,10 +115,12 @@ function RubricGroup({
     <div ref={containerRef} className="border border-rule bg-paper" data-reorder-list>
       {rows.map(({ field, index }, rowIndex) => {
         const isOpen = expanded.includes(index);
-        // The five Conversation rubrics are fixed: only their optional
-        // question-specific guidance is authored, never the title, description,
-        // rule, target or weight (confirmed review ticket T-20261210-002).
-        const locked = type === "conversation" && field.dimension === "prompt";
+        // With Prompting customisation off the five Conversation rubrics are
+        // locked: only their optional question-specific guidance is authored.
+        // With it on (the default, #390) Prompting rows are authored like
+        // Deliverable rows.
+        const locked =
+          type === "conversation" && field.dimension === "prompt" && !promptingCustomisationEnabled;
         const rowTitle = field.label.trim() === "" ? "Untitled field" : field.label.trim();
         const rule = SCORING_RULES[field.kind];
         const rowLabel = field.label.trim() || "Untitled field";
@@ -148,12 +152,10 @@ function RubricGroup({
                         label={SCORING_COPY.rubric.weightLabel}
                         value={<span className="num">{field.weight}</span>}
                       />
-                      {field.dimension === "output" ? (
-                        <RuleMeta
-                          label="Behaviour"
-                          value={(field.behaviour ?? "").trim() === "" ? "Default" : field.behaviour}
-                        />
-                      ) : null}
+                      <RuleMeta
+                        label="Behaviour"
+                        value={(field.behaviour ?? "").trim() === "" ? "Default" : field.behaviour}
+                      />
                     </div>
                   )}
                 </div>
@@ -244,6 +246,8 @@ export function RubricSection({
   goalTokens,
   sessionTokenLimit,
   onGoalChange,
+  promptingCustomisationEnabled = true,
+  addDefaultRubrics,
 }: RubricSectionProps) {
   const [activeDimension, setActiveDimension] = useState<FieldDimension | null>("output");
   const [expanded, setExpanded] = useState<number[]>([]);
@@ -275,7 +279,20 @@ export function RubricSection({
     if (rows.length === 0) {
       return <p className="rubric-empty">{SCORING_COPY.rubric.empty(fieldDimensionLabel(type, dimension))}</p>;
     }
-    return <RubricGroup dimension={dimension} rows={rows} type={type} expanded={expanded} toggleExpanded={toggleExpanded} remove={remove} updateField={updateField} moveField={moveField} criteriaTemplate={criteriaTemplate} />;
+    return (
+      <RubricGroup
+        dimension={dimension}
+        rows={rows}
+        type={type}
+        expanded={expanded}
+        toggleExpanded={toggleExpanded}
+        remove={remove}
+        updateField={updateField}
+        moveField={moveField}
+        criteriaTemplate={criteriaTemplate}
+        promptingCustomisationEnabled={promptingCustomisationEnabled}
+      />
+    );
   };
 
   // Each tab label carries its group's field count in parentheses, so the
@@ -309,8 +326,11 @@ export function RubricSection({
   return (
     <section className="plate scroll-mt-20" id="rubric">
       <ScoringSectionHead title={SCORING_COPY.rubric.title} subtitle={SCORING_COPY.rubric.subtitle}>
-        {/* Icon-only + (#198): Browse defaults is retired from this view (#320). */}
-        {activeDimension !== null && !(type === "conversation" && activeDimension === "prompt") ? (
+        {/* Icon-only + (#198): Browse defaults is retired from this view (#320).
+            Prompting customisation (#390): when on, Prompting rows add like
+            Deliverable rows and Add default rubrics restores missing defaults;
+            when off the five stay locked with guidance-only editing. */}
+        {activeDimension !== null && !(type === "conversation" && activeDimension === "prompt" && !promptingCustomisationEnabled) ? (
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -319,6 +339,15 @@ export function RubricSection({
             onClick={() => addBlank(activeDimension)}
           >
             <PlusIcon className="icon-sm" />
+          </button>
+        ) : null}
+        {type === "conversation" && activeDimension === "prompt" && promptingCustomisationEnabled && addDefaultRubrics ? (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={addDefaultRubrics}
+          >
+            Add default rubrics
           </button>
         ) : null}
       </ScoringSectionHead>

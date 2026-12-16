@@ -6,7 +6,7 @@ import {
   COURSE_CATEGORIES,
   COURSE_CATALOGUE,
   coursesInCategory,
-} from "@/lib/course-catalogue";
+} from "@/lib/classification-taxonomy";
 import { CourseLibraryAnchor } from "./CourseLibraryAnchor";
 import styles from "./CourseLibrary.module.css";
 

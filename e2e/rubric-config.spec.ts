@@ -6,15 +6,14 @@ import type { Page } from "@playwright/test";
  *
  * Three surfaces are exercised against the seeded pilot bank:
  *
- * 1. **Read-only fixed rubrics** — the five locked Conversation rubrics render with
- *    the labelled Criteria / Question-specific guidance anatomy (#320), no remove
- *    control, and a pencil whose accessible name says only the guidance is editable.
- * 2. **Guidance save** — the pencil opens a guidance-only editor; saving the
- *    canonical guidance round-trips, shows the saved note and drops Ready with the
- *    configuration-changed reason (the fixed five's wording/rule/weight never move).
- * 3. **The zero-Deliverable Ready block** — a fresh Conversation with a Reference
- *    conversation Turn but no Deliverable field reads the gate's exact reason, and
- *    adding one Deliverable field moves the reason on to "Not validated".
+ * 1. **Editable Prompting rubrics** — by default (#390) the five Conversation
+ *    Prompting rows are editable like Deliverable rows: rule/weight/Behaviour
+ *    metadata, remove, reorder and Add field, plus Add default rubrics.
+ * 2. **Prompting save** — editing a Prompting row's guidance round-trips and drops
+ *    Ready with the configuration-changed reason.
+ * 3. **The zero-Deliverable Ready block** — a fresh Conversation created inside an
+ *    Assessment has a Reference conversation Turn but no Deliverable field, reads
+ *    the gate's exact reason, and adding one Deliverable moves it to "Not validated".
  * 4. **Token Efficiency** — the group shows the authored Target token usage beside
  *    the read-only Session token limit and its rule hint.
  */
@@ -54,12 +53,12 @@ async function saveConfiguration(page: Page, key: string): Promise<void> {
   ]);
 }
 
-test("rubric read/edit model: locked five, guidance save, Ready gate and Token Efficiency", async ({ page }) => {
+test("rubric read/edit model: editable Prompting, guidance save, Ready gate and Token Efficiency", async ({ page }) => {
   test.setTimeout(360_000);
   await signIn(page);
 
   // -------------------------------------------------------------------------
-  await test.step("the five fixed Conversation rubrics are read-only rule blocks", async () => {
+  await test.step("the five Conversation Prompting rubrics are editable by default", async () => {
     await page.goto(`/admin/questions/${CONVERSATION_KEY}/config`);
     await openRubricFields(page);
     const scoring = page.locator("#rubric");
@@ -74,44 +73,34 @@ test("rubric read/edit model: locked five, guidance save, Ready gate and Token E
     ]) {
       await expect(scoring.getByText(label, { exact: true })).toBeVisible();
     }
-    // A locked row carries the guidance pencil and no remove control.
-    const guidancePencils = scoring.getByRole("button", {
-      name: /^Edit question-specific guidance for /,
-    });
-    await expect(guidancePencils).toHaveCount(5);
-    await expect(scoring.getByRole("button", { name: "Remove rubric field" })).toHaveCount(0);
-    // The confirmed labelled anatomy (#320): a Criteria block over the
-    // platform-owned wording and a Question-specific guidance block under a rule.
-    await expect(scoring.getByText("Criteria", { exact: true })).toHaveCount(5);
-    await expect(scoring.getByText("Question-specific guidance", { exact: true })).toHaveCount(5);
-    // The locked row offers no editable rule/weight metadata.
-    await expect(scoring.getByText("Scoring rule", { exact: true })).toHaveCount(0);
-    await expect(scoring.getByText("Weight", { exact: true })).toHaveCount(0);
-    // Browse defaults is retired from this view (#320).
+    // Prompting rows are editable like Deliverable rows (#390): the pencil edits
+    // the full field, remove and reorder are offered, and the rule metadata shows.
+    const pencils = scoring.getByRole("button", { name: /^Edit / });
+    await expect(pencils).toHaveCount(5);
+    await expect(scoring.getByRole("button", { name: "Edit Prompt Clarity" })).toBeVisible();
+    await expect(scoring.getByRole("button", { name: "Remove rubric field" })).toHaveCount(5);
+    await expect(scoring.getByText("Scoring rule", { exact: true })).toHaveCount(5);
+    await expect(scoring.getByText("Weight", { exact: true })).toHaveCount(5);
+    await expect(scoring.getByText("Behaviour", { exact: true })).toHaveCount(5);
+    // Browse defaults stays retired; the prompt group offers Add field and Add default rubrics.
     await expect(scoring.getByRole("button", { name: /^Browse defaults/ })).toHaveCount(0);
-    // The empty-guidance state is stated, not implied.
-    await expect(
-      scoring.getByText(/No question-specific guidance — the assessor sees only this description and the conversation/).first(),
-    ).toBeVisible();
-    // The prompt group offers no Add field: the five are fixed.
-    await expect(scoring.getByRole("button", { name: "Add field" })).toHaveCount(0);
+    await expect(scoring.getByRole("button", { name: "Add field" })).toBeVisible();
+    await expect(scoring.getByRole("button", { name: "Add default rubrics" })).toBeVisible();
   });
 
   // -------------------------------------------------------------------------
-  await test.step("the pencil opens a guidance-only editor and the save round-trips", async () => {
+  await test.step("the pencil opens the full editor and the guidance save round-trips", async () => {
     const scoring = page.locator("#rubric");
-    const pencil = scoring.getByRole("button", {
-      name: "Edit question-specific guidance for Prompt Clarity",
-    });
+    const pencil = scoring.getByRole("button", { name: "Edit Prompt Clarity" });
     await pencil.click();
     await expect(pencil).toHaveAttribute("aria-expanded", "true");
     const editor = scoring.locator(".rubric-editor-card").first();
-    // Only the guidance control is offered: no Title, Assessment criteria, rule,
-    // target, weight or dimension controls on a locked rubric.
+    // Prompting customisation is on by default: the full editor offers Title,
+    // Assessment criteria, rule, target, weight, Behaviour and guidance.
     const guidance = editor.getByRole("textbox", { name: /question-specific guidance/ });
     await expect(guidance).toBeVisible();
-    await expect(editor.getByLabel(/ assessment criteria$/)).toHaveCount(0);
-    await expect(editor.getByLabel(/ title$/)).toHaveCount(0);
+    await expect(editor.getByRole("textbox", { name: / assessment criteria$/ })).toBeVisible();
+    await expect(editor.getByRole("textbox", { name: / title$/ })).toBeVisible();
 
     const guidanceText =
       "State what the fix is for and which engineering manager will read the prioritised list.";
@@ -129,10 +118,13 @@ test("rubric read/edit model: locked five, guidance save, Ready gate and Token E
     await openRubricFields(page);
     const reread = page.locator("#rubric");
     await reread.getByRole("tab", { name: /^Prompting \(5\)$/ }).click();
-    await expect(reread.getByText("Question-specific guidance", { exact: true }).first()).toBeVisible();
-    await expect(reread.getByText(guidanceText, { exact: false })).toBeVisible();
-    // Saving guidance is an instrument change: the fixed rubric's wording did not
-    // move, and Ready drops with the configuration-changed reason.
+    await expect(reread.getByRole("button", { name: "Edit Prompt Clarity" })).toBeVisible();
+    await reread.getByRole("button", { name: "Edit Prompt Clarity" }).click();
+    await expect(
+      page.locator("#rubric .rubric-editor-card").first().getByRole("textbox", { name: /question-specific guidance/ }),
+    ).toHaveValue(guidanceText);
+    // Saving the Prompting edit is an instrument change, so Ready drops with the
+    // configuration-changed reason.
     await expect(reread.getByText("Prompt Clarity", { exact: true })).toBeVisible();
     await expect(page.getByText("Not ready", { exact: true }).first()).toBeVisible();
     await expect(
@@ -142,15 +134,25 @@ test("rubric read/edit model: locked five, guidance save, Ready gate and Token E
 
   // -------------------------------------------------------------------------
   await test.step("a Conversation with no Deliverable field is Not Ready for that reason", async () => {
-    const title = `Rubric gate probe ${Date.now().toString(36)}`;
-    await page.goto("/admin/questions/new");
-    await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
-    await page.getByLabel("Question type").selectOption("conversation");
-    await page
-      .getByLabel("Problem statement (shown to examinee)")
-      .fill("Draft a prioritised engineering fix list for the next planning round.");
-    await page.getByRole("button", { name: "Create question" }).click();
+    // Strict Question ownership (#394): a new Question is created inside an
+    // Assessment from the builder; the global New question page is retired.
+    await page.goto("/admin/assessments");
+    await page.getByRole("link", { name: "Q3 customer insight", exact: true }).click();
+    await page.getByRole("tab", { name: /^Questions/ }).click();
+    await page.getByLabel("New question type").selectOption("conversation");
+    await page.getByRole("button", { name: "New question", exact: true }).click();
     await page.waitForURL(/\/admin\/questions\/.+\/config/, { timeout: 120_000 });
+
+    // The Conversation needs its Problem statement and a Reference Turn before the
+    // Deliverable gate can be the one reported (task relevance requires a scope).
+    await page.getByRole("textbox", { name: "Problem statement", exact: true }).fill(
+      "Draft a prioritised engineering fix list for the next planning round.",
+    );
+    await page.getByRole("tab", { name: "Guardrails", exact: true }).click();
+    await page
+      .locator("#guardrails")
+      .getByLabel(/task-relevant/i)
+      .fill("Draft a prioritised engineering fix list for the next planning round.");
 
     // A Reference conversation Turn is what the structural gate needs first.
     await page.getByRole("tab", { name: "Reference conversation" }).click();

@@ -3,7 +3,6 @@ import { apiError, internalError, invalidInput } from "@/lib/api-error";
 import { createQuestionAssetDownloadUrl } from "@/lib/artifact-url";
 import { requireAdmin } from "@/lib/auth/session";
 import { createLogger } from "@/lib/logging";
-import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 import { QuestionAssetError } from "@/lib/question-assets";
 import { TextMaterialError, replaceAuthoredTextMaterial } from "@/lib/text-material-assets";
 
@@ -22,7 +21,6 @@ const logger = createLogger({ component: "web", route: "admin-text-material-repl
  * the returned Asset and saves a new configuration version.
  */
 export async function POST(request: Request, context: { params: Promise<{ key: string }> }) {
-  if (!isOperatorConsoleEnabled()) return apiError("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   const { key } = await context.params;

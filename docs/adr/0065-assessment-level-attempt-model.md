@@ -13,7 +13,7 @@ Supersedes the per-Question attempt parts of [ADR-0017](0017-attempt-policy.md) 
 [ADR-0023](0023-attempt-policy-snapshots-and-final-score.md); amends
 [ADR-0059](0059-assessment-container-owned-scoring.md) (the required time limit moves from the
 Question to the Assessment) and [ADR-0062](0062-published-assessment-delivery.md) (delivered work
-runs inside an Assessment-level Attempt).
+runs inside an Assessment-level Attempt). Amended by [ADR-0070](0070-strict-question-ownership-assessment-authoring-and-question-log-retirement.md) (clean reseed: no direct Sessions).
 
 ## Context
 
@@ -79,7 +79,7 @@ Assessment-level Attempts.
    behaviours, **Next steps** (up to three catalogue courses with category and length, linked to
    Course Library rows; any zero-weight dimension is removed from the report along with its gap
    and course), and the **Assessment comparison** against other employees' submitted Attempts at
-   the same Assessment and published version (peer average at ≥3, percentile at ≥20, honest
+   the same Assessment and published version (peer average and percentile at ≥1 peer Attempt, honest
    fallback below; aggregate only, self excluded, Preview Runs never contribute). At Submit (or
    the deadline auto-submit) each Question's Session scoring outcome is written once (Multiple
    choice scored; weighted Questions become `scoring` with their judge job enqueued; a no-rubric

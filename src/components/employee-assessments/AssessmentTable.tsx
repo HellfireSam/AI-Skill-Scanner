@@ -1,7 +1,8 @@
 import Link from "next/link";
-import type {
-  EmployeeAssessmentListView,
-  EmployeeAssessmentTab,
+import {
+  groupEmployeeAssessmentViewsByType,
+  type EmployeeAssessmentListView,
+  type EmployeeAssessmentTab,
 } from "@/lib/employee-assessments-list";
 import styles from "./AssessmentsList.module.css";
 
@@ -32,8 +33,8 @@ export function AssessmentTable({
         <div className={styles.emptyPanel}>
           <h2 className={styles.emptyTitle}>No Assessments in this view</h2>
           <p className={styles.emptyCopy}>
-            Nothing is waiting in this tab right now. When an Assessment is delivered to your
-            Function or to you by name, it appears here.
+            Nothing is waiting in this tab right now. When an Assessment is delivered to you by
+            name, it appears here.
           </p>
         </div>
       </section>
@@ -56,11 +57,18 @@ export function AssessmentTable({
             </th>
           </tr>
         </thead>
-        <tbody>
-          {rows.map((view) => (
-            <AssessmentRow key={view.assessmentId} view={view} tab={tab} />
-          ))}
-        </tbody>
+        {groupEmployeeAssessmentViewsByType(rows).map((group) => (
+          <tbody key={group.type} data-assessment-type-group={group.type}>
+            <tr className={styles.typeGroupRow}>
+              <th scope="rowgroup" colSpan={tab === "completed" ? 6 : 5}>
+                <span data-assessment-type-heading>{group.type}</span>
+              </th>
+            </tr>
+            {group.rows.map((view) => (
+              <AssessmentRow key={view.assessmentId} view={view} tab={tab} />
+            ))}
+          </tbody>
+        ))}
       </table>
     </div>
   );
@@ -78,6 +86,7 @@ function AssessmentRow({
       id={view.rowId}
       data-assessment-row
       data-assessment-id={view.assessmentId}
+      data-assessment-type={view.type}
       data-state={view.state}
       data-tab={tab}
     >

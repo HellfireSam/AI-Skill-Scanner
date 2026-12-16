@@ -93,7 +93,7 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
         <nav className="breadcrumb" aria-label="Breadcrumb">
           {admin ? (
             <>
-              <Link href="/admin/questions">Question log</Link>
+              <Link href="/admin/assessments">Assessments</Link>
               <span>/</span>
               <Link href={`/admin/questions/${report.questionKey}/sessions`}>Sessions</Link>
               <span>/</span>
@@ -142,7 +142,7 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
           assetUrls={view.assetUrls}
           turnEventSeqs={view.turnEventSeqs}
           peerComparison={view.peerComparison}
-          fieldSourceRefs={view.fieldSourceRefs}
+          fieldBehaviours={view.fieldBehaviours}
         />
       </main>
     </div>

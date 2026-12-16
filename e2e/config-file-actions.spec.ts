@@ -3,19 +3,19 @@ import type { Page } from "@playwright/test";
 import fs from "node:fs/promises";
 
 /**
- * Browser coverage for the T-R1-273 file actions (#319).
+ * Browser coverage for the T-R1-273 file actions (#319), adapted for #394/#395:
  *
  * 1. Export config lives in the config page head as an icon-only download
  *    (accessible name `Export configuration`) and downloads the saved version.
- * 2. Import config no longer appears on the config page.
- * 3. The New question page offers Import config: a malformed file is refused
- *    inline, a real saved configuration prefills the new Question while keeping
- *    Create as the only writer.
+ * 2. Import config no longer appears on the config page. It lives inside the
+ *    owning Assessment's builder (#394): malformed files are refused inline and
+ *    a real saved configuration creates a new owned Question and opens its config.
  */
 
 const ADMIN_EMAIL = "admin@hk.pwc.com";
 const ADMIN_PASSWORD = "admin";
 const SINGLE_PROMPT_KEY = "finance-vendor-invoice-audit";
+const DRAFT_ASSESSMENT = "Q3 customer insight";
 
 test.use({ viewport: { width: 1440, height: 950 } });
 
@@ -27,7 +27,14 @@ async function signIn(page: Page): Promise<void> {
   await page.waitForURL(/\/admin\/dashboard/, { timeout: 120_000 });
 }
 
-test("file actions: Export in the page head and Import on New question", async ({ page }) => {
+async function openDraftBuilderQuestions(page: Page): Promise<void> {
+  await page.goto("/admin/assessments");
+  await page.getByRole("link", { name: DRAFT_ASSESSMENT, exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/assessments\/\d+/);
+  await page.getByRole("tab", { name: /^Questions/ }).click();
+}
+
+test("file actions: Export in the page head and Import inside the Assessment builder", async ({ page }) => {
   test.setTimeout(300_000);
   await signIn(page);
   await page.goto(`/admin/questions/${SINGLE_PROMPT_KEY}/config`);
@@ -56,32 +63,32 @@ test("file actions: Export in the page head and Import on New question", async (
     await expect(page.getByText("Import config", { exact: true })).toHaveCount(0);
   });
 
-  await test.step("New question refuses a malformed configuration file inline", async () => {
-    await page.goto("/admin/questions/new");
-    // Question-level time-limit authoring is retired (#341): the Assessment owns it.
+  await test.step("Import config inside the Assessment builder refuses a malformed file inline", async () => {
+    await openDraftBuilderQuestions(page);
+    // The Question type is chosen in the builder, not the retired global New question page.
+    await expect(page.getByLabel("New question type")).toBeVisible();
     await expect(page.getByLabel("Time limit (minutes)")).toHaveCount(0);
-    await expect(page.locator("#new-time")).toHaveCount(0);
     await page.getByLabel("Configuration file to import").setInputFiles({
       name: "bad-config.json",
       mimeType: "application/json",
       buffer: Buffer.from("{ this is not json"),
     });
-    await expect(page.getByText("Import failed")).toBeVisible();
-    await expect(page.getByText("This file is not valid JSON.")).toBeVisible();
+    await expect(page.locator("p[role='alert']")).toContainText("This file is not valid JSON.");
+    // A refused import creates no Question and leaves the builder in place.
+    await expect(page).toHaveURL(/\/admin\/assessments\/\d+/);
   });
 
-  await test.step("a saved configuration prefills the new Question", async () => {
-    const exportLink = page.getByRole("link", { name: "Export configuration" });
+  await test.step("a saved configuration creates an owned Question and opens its Config View", async () => {
     await page.goto(`/admin/questions/${SINGLE_PROMPT_KEY}/config`);
+    const exportLink = page.getByRole("link", { name: "Export configuration" });
     const downloadPromise = page.waitForEvent("download");
     await exportLink.click();
     const path = await (await downloadPromise).path();
-    await page.goto("/admin/questions/new");
+    await openDraftBuilderQuestions(page);
     await page.getByLabel("Configuration file to import").setInputFiles(path!);
-    // The clone derives a readable title from the source key and carries the shell.
-    await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Finance vendor invoice audit");
-    await expect(page.getByLabel("Question type")).toHaveValue("open_ended");
-    await expect(page.getByLabel("Problem statement (shown to examinee)")).not.toHaveValue("");
-    await expect(page.getByText("Import failed")).toHaveCount(0);
+    // Import creates the Question inside the Assessment and opens its Config View (#394).
+    await page.waitForURL(/\/admin\/questions\/[^/]+\/config/, { timeout: 120_000 });
+    await expect(page.getByRole("link", { name: "Export configuration" })).toBeVisible();
+    await expect(page.getByText("Finance vendor invoice audit", { exact: false }).first()).toBeVisible();
   });
 });

@@ -4,24 +4,25 @@
  * Pure and view-model only: no database, browser or network. It turns the viewed
  * score and one peer sample into the data the report renders — the 0–100 track
  * fill, the dashed peer-average marker, the signed delta line and its wording, and
- * the explicit thin-sample state — so the view never formats a comparison of its
+ * the explicit no-peers state — so the view never formats a comparison of its
  * own.
  *
  * The threshold is deliberately in one place and is a presentation cutoff, not a
- * stored benchmark. The delta line matches the approved prototype comp: the signed
- * number plus the direction word (`+5.7 points above peer average`,
+ * stored benchmark (#392: one peer Attempt is enough to show the average and
+ * delta). The delta line matches the approved prototype comp: the signed number
+ * plus the direction word (`+5.7 points above peer average`,
  * `-23.8 points below peer average`), and level reads in words.
  */
 
 /**
- * The smallest peer-Attempt count the report will present as an average. Below it
- * the track shows the explicit "Not enough peer attempts yet" state rather than an
- * average a thin sample cannot support.
+ * The smallest peer-Attempt count the report will present as an average (#392:
+ * **1**). Zero peers shows the explicit "No peer attempts yet" state; one peer
+ * Attempt already shows the average and the signed delta.
  */
-export const PEER_COMPARISON_MIN_ATTEMPTS = 3;
+export const PEER_COMPARISON_MIN_ATTEMPTS = 1;
 
-/** The thin-sample state's one wording (interface copy: no terminal full stop). */
-export const PEER_TRACK_BELOW_THRESHOLD_MESSAGE = "Not enough peer attempts yet";
+/** The no-peers state's one wording (interface copy: no terminal full stop). */
+export const PEER_TRACK_BELOW_THRESHOLD_MESSAGE = "No peer attempts yet";
 
 /** The 0–100 track's inputs: the viewed score, the peer mean and its sample size. */
 export interface PeerTrackInput {
@@ -53,9 +54,9 @@ export interface PeerTrackBelowThreshold {
   state: "below-threshold";
   /** The viewed score's fill still renders. */
   fillPercent: number;
-  /** The peer-Attempt count that was too thin, e.g. `2 peer attempts`. */
+  /** The peer-Attempt count, e.g. `0 peer attempts`. */
   peerCountLabel: string;
-  /** `Not enough peer attempts yet`. */
+  /** `No peer attempts yet`. */
   message: string;
 }
 

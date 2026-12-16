@@ -141,9 +141,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     await route.continue();
   });
   let employeeSessionId: string | null = null;
-  const conversationAssessmentName = `Pilot acceptance Conversation ${Date.now()}.${Math.random()
-    .toString(16)
-    .slice(2, 8)}`;
+  const conversationAssessmentName = "Prompt foundations";
   let conversationAssessmentId = 0;
 
   try {
@@ -168,7 +166,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       expect(await admin.locator("body").innerText()).not.toMatch(/\bdemo\b/i);
       const primaryNav = admin.getByRole("navigation", { name: "Primary" });
       await expect(primaryNav.getByRole("link", { name: "Dashboard" })).toBeVisible();
-      await expect(primaryNav.getByRole("link", { name: "Question log" })).toBeVisible();
+      await expect(primaryNav.getByRole("link", { name: "Assessments" })).toBeVisible();
+      // #395: the Question log is retired from the primary navigation.
+      await expect(primaryNav.getByRole("link", { name: "Question log" })).toHaveCount(0);
       // #219/#220: the account surface is called what it does.
       await expect(primaryNav.getByRole("link", { name: "Manage Accounts" })).toBeVisible();
       // #122: three dimensions only — the retired time dimensions never render.
@@ -540,24 +540,37 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(
         employee.getByRole("heading", { name: "Key takeaways and next steps" }),
       ).toHaveCount(0);
-      // Four-band ladder: Practicing at 78 (3 of 4), no old five-label copy.
-      await expect(employee.getByText("Practicing", { exact: true }).first()).toBeVisible();
-      await expect(
-        employee.getByRole("img", {
-          name: "Role level ladder. You are at Practicing, level 3 of 4: Foundational, Emerging, Practicing, Fluent.",
-        }),
-      ).toBeVisible();
-      // Learning journey categories with their catalogue totals: 1 of 3, 1 of 5, 0 of 2.
+      // A fresh employee has nothing delivered, so the real dashboard shows honest
+      // empty states — no static 78, no invented coaching copy (#397).
+      const fluency = employee.getByRole("region", { name: "Your AI fluency" });
+      await expect(fluency.getByText("No completed Assessments yet")).toBeVisible();
+      const breakdown = employee.getByRole("region", { name: "Score breakdown" });
+      await expect(breakdown.getByText("No scores yet")).toBeVisible();
+      const takeaways = employee.getByRole("region", { name: "Key takeaways" });
+      await expect(takeaways.getByText("No feedback yet")).toBeVisible();
+      // Learning progress keeps the approved static course counter and course
+      // journey (1 of 3, 1 of 5, 0 of 2; 2 of 10 courses) while the Assessment
+      // journey is real (0 of 0 delivered for this fresh employee).
+      const learning = employee.getByRole("region", { name: "Learning progress" });
+      await expect(learning.getByText("Your assessment journey", { exact: true })).toBeVisible();
+      for (const [category, count] of [
+        ["Foundational AI Skills", "0 of 0"],
+        ["Using AI Skills", "0 of 0"],
+        ["Building AI Skills", "0 of 0"],
+      ] as const) {
+        await expect(
+          learning.getByRole("img", { name: `${category}: ${count} completed` }),
+        ).toBeVisible();
+      }
+      await expect(learning.getByText("Your course journey", { exact: true })).toBeVisible();
       for (const [category, count] of [
         ["Foundational AI Skills", "1 of 3"],
         ["Using AI Skills", "1 of 5"],
         ["Building AI Skills", "0 of 2"],
       ] as const) {
-        await expect(employee.getByText(category, { exact: true })).toBeVisible();
-        await expect(employee.getByRole("img", { name: `${category}: ${count}` })).toBeVisible();
+        await expect(learning.getByRole("img", { name: `${category}: ${count}` })).toBeVisible();
       }
       // Courses completed: 2 of 10 in the library.
-      const learning = employee.getByRole("region", { name: "Learning progress" });
       const coursesCompleted = learning.getByText("Courses completed", { exact: true }).locator("..");
       await expect(coursesCompleted.getByText("2", { exact: true })).toBeVisible();
       await expect(
@@ -598,8 +611,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(
         employee.getByRole("link", { name: "Start assessment", exact: true }),
       ).toHaveCount(0);
+      // #395: the legacy direct-Question route now lands on the Assessments list.
       await employee.goto(`/employee/questions/${CONVERSATION_KEY}`);
-      await expect(employee.getByText("This Question is not available yet")).toBeVisible();
+      await expect(employee).toHaveURL(/\/employee\/assessments$/);
+      await expect(employee.getByRole("heading", { name: "Assessments", level: 1 })).toBeVisible();
     });
 
     await test.step("admin replays the Reference conversation validation and Ready is restored", async () => {
@@ -738,27 +753,17 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // Assessment is published. Taking the Conversation inside this delivered
       // Assessment is the Assessment-level Attempt journey: Submit assessment
       // lands on the per-Attempt Assessment report, never a per-Question report.
+      // The seeded Prompt foundations Assessment already owns the seeded
+      // Conversation Question (#394 strict ownership). Deliver it to this fresh
+      // employee by name and republish: the employee takes the seeded Question key
+      // and its committed replay fixture.
       await admin.goto("/admin/assessments");
-      await admin.getByRole("link", { name: "New assessment" }).click();
-      await expect(admin.getByRole("heading", { name: "New assessment", exact: true })).toBeVisible();
-      await admin.getByLabel("Name").fill(conversationAssessmentName);
-      await admin.getByRole("button", { name: "Create assessment" }).click();
-      await expect(admin).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
-      conversationAssessmentId = Number(new URL(admin.url()).pathname.split("/").pop());
+      await admin.getByRole("link", { name: conversationAssessmentName, exact: true }).click();
+      await expect(admin).toHaveURL(/\/admin\/assessments\/\d+/);
+      conversationAssessmentId = Number(admin.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
       expect(Number.isInteger(conversationAssessmentId) && conversationAssessmentId > 0).toBe(true);
 
       const sections = admin.getByRole("tablist", { name: "Assessment sections" });
-      await sections.getByRole("tab", { name: "Questions", exact: true }).click();
-      await admin
-        .getByLabel("Add a Question")
-        .selectOption({ label: `${CONVERSATION_TITLE} · Conversation` });
-      await admin.getByRole("button", { name: "Add question" }).click();
-      await expect(
-        admin.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem"),
-      ).toHaveCount(1);
-      await admin.getByRole("button", { name: "Save draft" }).first().click();
-      await expect(admin.getByText("Saved just now")).toBeVisible();
-
       await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
       await admin.getByLabel("Search the directory").fill(employeeEmail);
       const searchResults = admin.getByRole("list", { name: "Search results" });
@@ -775,7 +780,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText("Saved just now")).toBeVisible();
 
       await sections.getByRole("tab", { name: "Publish", exact: true }).click();
-      await admin.getByRole("button", { name: "Publish assessment" }).click();
+      const publishExisting = admin.getByRole("button", { name: /Publish (new version|assessment)/ });
+      await expect(publishExisting).toBeEnabled();
+      await publishExisting.click();
       await expect(admin.getByText(/Published as version/)).toBeVisible();
     });
 

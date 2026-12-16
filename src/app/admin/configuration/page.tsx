@@ -123,7 +123,7 @@ export default async function ConfigurationRegisterPage({
           {register.rows.length === 0 ? (
             <EmptyState
               title="No Questions match this view"
-              body="Create a Question in the Question log, or clear the Function and readiness filters"
+              body="Create a Question inside an Assessment, or clear the Function and readiness filters"
             />
           ) : (
             <>

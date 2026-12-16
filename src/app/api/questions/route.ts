@@ -6,8 +6,13 @@ import { parseQuestionBody } from "@/lib/question-input";
 import { ConfigurationSaveError, prepareImportedQuestionConfiguration } from "@/lib/configuration-service";
 import { parseQuestionConfigFile } from "@/lib/question-config-file";
 import { requireAdmin } from "@/lib/auth/session";
-import { isOperatorConsoleEnabled } from "@/lib/operator-console";
 import { ProviderCatalogError } from "@/lib/provider/catalog";
+import { getQuestionAssetsByIds } from "@/lib/repository";
+import {
+  configurationReferenceAssetIds,
+  referenceAttachmentCapabilityError,
+  referenceConversationAttachments,
+} from "@/lib/reference-attachments";
 import type { MaterialItem, QuestionConfigurationDocument } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +20,6 @@ export const dynamic = "force-dynamic";
 const logger = createLogger({ component: "web", route: "questions" });
 
 export async function POST(request: Request) {
-  if (!isOperatorConsoleEnabled()) return apiError("NOT_FOUND", "Not found.", 404);
   const guarded = await requireAdmin(request);
   if (!guarded.ok) return guarded.response;
   const organizationId = guarded.identity.organizationId;
@@ -32,6 +36,17 @@ export async function POST(request: Request) {
       // A cross-tenant Function and a missing Function are deliberately the same
       // 422 INVALID_INPUT response, so the route never reveals another tenant's id.
       return invalidInput("Function not found.");
+    }
+    // A Question created inside an Assessment is owned by it (#394). The owning
+    // Assessment id is optional for legacy callers, but when present it must be a
+    // positive integer in this Organization; createQuestion enforces the rest.
+    let ownerAssessmentId: number | null = null;
+    if (body.assessmentId !== undefined && body.assessmentId !== null) {
+      const candidate = Number(body.assessmentId);
+      if (!Number.isInteger(candidate) || candidate <= 0) {
+        return invalidInput("The owning Assessment id is invalid.");
+      }
+      ownerAssessmentId = candidate;
     }
     // Import config (#319): a new Question created from a saved configuration
     // file receives the whole imported document, not only the shell. File
@@ -54,11 +69,13 @@ export async function POST(request: Request) {
         throw error;
       }
       const importedFileAssetIds = [
-        ...(prepared.configuration?.materials ?? []),
-        ...prepared.materials,
-      ]
-        .filter((item) => item.kind === "file" && typeof item.assetId === "number")
-        .map((item) => item.assetId as number);
+        ...new Set([
+          ...[...(prepared.configuration?.materials ?? []), ...prepared.materials]
+            .filter((item) => item.kind === "file" && typeof item.assetId === "number")
+            .map((item) => item.assetId as number),
+          ...configurationReferenceAssetIds(prepared.configuration),
+        ]),
+      ];
       if (importedFileAssetIds.length > 0) {
         const source = await getQuestionByKey(organizationId, importedFile.file.questionKey);
         if (!source) {
@@ -67,12 +84,35 @@ export async function POST(request: Request) {
           );
         }
         cloneMaterialAssetsFromQuestionId = source.id;
+        // Reference attachments (#391) are gated by the importing Question's own
+        // capabilities and must refer to clean Assets on the source Question.
+        if (prepared.configuration) {
+          const attachments = referenceConversationAttachments(prepared.configuration.referenceConversation);
+          if (attachments.length > 0) {
+            const assets = await getQuestionAssetsByIds(organizationId, source.id, importedFileAssetIds);
+            const attachmentError = referenceAttachmentCapabilityError({
+              attachments,
+              capabilities: parsed.value.capabilities,
+              materialItems: prepared.configuration.materials,
+              assets,
+            });
+            if (attachmentError !== null) return invalidInput(attachmentError);
+          }
+        }
+      } else if (prepared.configuration) {
+        const attachments = referenceConversationAttachments(prepared.configuration.referenceConversation);
+        if (attachments.length > 0) {
+          return invalidInput(
+            "Reference attachments need their source Question's Assets; the file does not name an importable source Question.",
+          );
+        }
       }
       importedConfiguration = prepared.configuration;
       importedMaterials = parsed.value.type === "multiple_choice" ? prepared.materials : undefined;
     }
     const question = await createQuestion(organizationId, {
       functionId: parsed.value.functionId,
+      ownerAssessmentId,
       title: parsed.value.title,
       type: parsed.value.type,
       statement: parsed.value.statement,

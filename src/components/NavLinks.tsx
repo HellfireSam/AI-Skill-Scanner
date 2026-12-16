@@ -5,10 +5,9 @@ import { usePathname } from "next/navigation";
 import { ChevronRightIcon, SlidersIcon } from "@/components/icons";
 import { Menu } from "@/components/Menu";
 
-/** Primary navigation: four places, no operator corners in the top level. */
+/** Primary navigation: three places, no operator corners in the top level. */
 const LINKS = [
   { href: "/admin/dashboard", label: "Dashboard" },
-  { href: "/admin/questions", label: "Question log" },
   { href: "/admin/assessments", label: "Assessments" },
   { href: "/admin/people", label: "Manage Accounts" },
 ];

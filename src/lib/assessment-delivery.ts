@@ -197,11 +197,11 @@ export async function assessmentContextsForQuestions(
     // Old snapshots without the Assessment-level time limit/due date/result rule
     // resolve their defaults; the stored JSON is never rewritten.
     const snapshot = normaliseAssessmentVersionSnapshot(JSON.parse(row.snapshotJson));
+    // Delivery audiences are the selected named Examinees (#393): a Question's
+    // reader-facing Function is derived from those Examinees' own Functions,
+    // never from a retired Assessment-level Function membership.
     const functionNames = [
-      ...new Set([
-        ...(snapshot.functions ?? []).map((fn) => fn.name),
-        ...(snapshot.examinees ?? []).map((examinee) => examinee.functionName),
-      ]),
+      ...new Set((snapshot.examinees ?? []).map((examinee) => examinee.functionName)),
     ];
     for (const question of snapshot.questions ?? []) {
       if (!wanted.has(question.questionId)) continue;
@@ -246,7 +246,7 @@ export function deliveryFunctionName(
   if (!context) return legacyFunctionName ?? "Unassigned";
   const examinee = (context.version.snapshot.examinees ?? []).find((entry) => entry.employeeId === employeeId);
   if (examinee) return examinee.functionName;
-  const functions = [...new Set((context.version.snapshot.functions ?? []).map((entry) => entry.name))];
+  const functions = [...new Set((context.version.snapshot.examinees ?? []).map((entry) => entry.functionName))];
   if (functions.length > 0) return functions.join(" · ");
   return "Unassigned";
 }

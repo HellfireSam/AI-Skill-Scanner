@@ -10,7 +10,7 @@ The shared foundation (`src/lib/assessment-attempt-clock.ts`,
 `src/lib/assessment-attempts.ts`, `src/lib/assessment-attempt-reads.ts`,
 `src/lib/assessment-attempt-runtime.ts`, `src/lib/assessment-monitoring.ts`,
 `src/lib/assessment-delivery.ts`, `src/lib/assessment-repository.ts`,
-`src/lib/learner-labels.ts`, `src/lib/course-catalogue.ts`,
+`src/lib/learner-labels.ts`, `src/lib/classification-taxonomy.ts`,
 `src/lib/types.ts`,
 `src/lib/attempt-policy.ts`, `src/lib/repository.ts`,
 `src/lib/engine/**`, `src/lib/db/schema.ts`) is the seam; surface tickets consume
@@ -262,7 +262,7 @@ started work and are reported separately.
 - **Assessment comparison cohort.** `AssessmentAttemptResultInput.cohort` holds
   other employees' **completed submitted** Attempts at the same Assessment and the
   **same pinned version**, self excluded, each scored under the same 0-rule. #344
-  applies the thresholds (peer average at ≥3, percentile at ≥20, honest fallback
+  applies the thresholds (peer average and percentile at ≥1 peer Attempt, honest zero-peer fallback
   below) and never exposes individual peer data. Preview Runs cannot contribute.
 - **Due date.** Display-only (`YYYY-MM-DD`); `describeAssessmentDueDate` yields
   `none` / `upcoming` / `due_today` / `overdue` with the label (`Due 3 days ago`).

@@ -21,6 +21,7 @@ import type { ConversationAgentRunner } from "./engine/ports";
 import { composeConversationSubmission, type ComposableArtifact, type ComposableTurn } from "./engine/submission";
 import type { SubmissionSnapshot } from "./engine/types";
 import { createLocalExtractionPort } from "./extraction";
+import { getObjectStorage } from "./storage";
 import { findCatalogModel, resolveProviderCatalog } from "./provider/catalog";
 import type { ProviderContentPart } from "./provider/types";
 import { InMemoryObjectStorage } from "./storage/memory";
@@ -28,6 +29,11 @@ import { createDocumentToolkit } from "./tools/create-document";
 import type { DocumentToolkit } from "./tools/create-document";
 import { buildConversationFieldResults } from "./engine/conversation-scoring";
 import { isFixedConversationRubric } from "./conversation-fixed-rubrics";
+import { planReferenceTurnAttachments } from "./reference-attachments-replay";
+import { turnUserMessageContent } from "./engine/turn-inputs";
+import type { ObjectStorage } from "./storage/types";
+import type { ConversationMessage } from "./provider/types";
+import type { ValidationReplayInputEvidence } from "./types";
 import {
   buildConversationJudgeRequest,
   conversationFieldSpecs,
@@ -80,6 +86,8 @@ export interface ConversationReplayOptions {
    * network or token spend is needed.
    */
   conversationJudgeRunner?: (request: ConversationJudgeRequest) => Promise<ConversationJudgeWorkerRun>;
+  /** Object storage for reference-only attachment bytes; defaults to the process adapter. */
+  objectStorage?: ObjectStorage;
 }
 
 /**
@@ -127,7 +135,7 @@ export async function evaluateConversationGoldenScript(
     turns: script.turns.map((turn) => turn.input),
   };
   const results: ValidationCaseResult[] = [];
-  const messages: { role: "user" | "assistant"; content: string }[] = [];
+  const messages: ConversationMessage[] = [];
 
   // Files Out: the replay offers the same built-in document Tool a live Turn
   // offers, so the certificate proves the Agent can produce the file deliverable
@@ -147,10 +155,22 @@ export async function evaluateConversationGoldenScript(
 
   for (const [index, turn] of script.turns.entries()) {
     if (blockedReason) break;
-    messages.push({ role: "user", content: turn.input });
     const label = turn.label ?? `Turn ${index + 1}`;
     const generatedBefore = toolkit ? toolkit.pendingArtifacts().length : 0;
+    let turnInputs: ValidationReplayInputEvidence[] = [];
     try {
+      // Reference attachments (#391): build the same Turn-input plan an examinee
+      // Turn builds (text blocks or native image parts) and freeze its evidence.
+      const planned = await planReferenceTurnAttachments({
+        question,
+        turn,
+        storage: options.objectStorage ?? getObjectStorage(),
+      });
+      turnInputs = planned.evidence;
+      messages.push({
+        role: "user",
+        content: turnUserMessageContent(turn.input, planned.plan),
+      });
       const run = await options.conversationRunner({
         question,
         material,
@@ -201,6 +221,7 @@ export async function evaluateConversationGoldenScript(
         label,
         passed: error === null,
         replayInput: { ...replayInput, turns: replayInput.turns.slice(0, index + 1) },
+        ...(turnInputs.length > 0 ? { inputs: turnInputs } : {}),
         agentOutput: run.agentOutput,
         fields: [],
         promptFields: [],
@@ -484,8 +505,13 @@ async function assessReferenceConversation(
   });
   const replayLog: ValidationReplayTurn[] = [];
   for (const [index, turn] of (material.goldenScript?.turns ?? []).entries()) {
-    replayLog.push({ role: "examinee", turn: index + 1, content: turn.input });
     const turnResult = replayResults.find((result) => result.testCaseId === `turn-${index + 1}`);
+    replayLog.push({
+      role: "examinee",
+      turn: index + 1,
+      content: turn.input,
+      ...(turnResult?.inputs !== undefined && turnResult.inputs.length > 0 ? { inputs: turnResult.inputs } : {}),
+    });
     if (turnResult?.agentOutput) replayLog.push({ role: "agent", turn: index + 1, content: turnResult.agentOutput });
   }
   const missingLabels = missing.map((field) => `"${field.label}"`);

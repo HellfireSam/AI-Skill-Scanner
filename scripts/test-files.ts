@@ -35,7 +35,7 @@ import { GET as artifactDownloadRoute } from "../src/app/api/artifacts/[id]/down
 import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
 import { authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
-import { saveQuestionConfiguration } from "../src/lib/configuration-service";
+import { configurationHistory, saveQuestionConfiguration } from "../src/lib/configuration-service";
 import {
   finishSession,
   getSession,
@@ -62,10 +62,19 @@ import {
   turnInputTextBlock,
   turnUserMessageContent,
 } from "../src/lib/engine/turn-inputs";
-import { getQuestionByKey, insertQuestionAsset, updateQuestion } from "../src/lib/repository";
+import { createQuestion, getQuestionByKey, insertQuestionAsset, updateQuestion } from "../src/lib/repository";
+import {
+  buildQuestionConfigFile,
+  parseQuestionConfigFile,
+  serialiseQuestionConfigFile,
+} from "../src/lib/question-config-file";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { executionCertificateNotes } from "../src/lib/validation-report";
+import { evaluateQuestionPipeline } from "../src/lib/validation";
+import { ConfigurationSaveError } from "../src/lib/configuration-service";
+import { examineeMaterials } from "../src/lib/examinee-view";
+import { referenceConversationHasFileTurn } from "../src/lib/reference-attachments";
 import { defaultQuestionConfiguration } from "../src/lib/question-configuration";
 import { suite, assert, equal, database, withEnvAsync, startStubProvider } from "../tests/harness/index";
 
@@ -990,10 +999,9 @@ async function testForwardedImage(organizationId: number, imageAssetId: number):
       (error: { code?: string }) => error.code ?? null,
     );
 
-  // #181: download is always allowed, so authoring can no longer produce a
-  // non-downloadable Material. A requested false is normalised on at save time and
-  // the forward proceeds — Images In is the only capability gate left. (The engine
-  // keeps its historical gate for an already-pinned non-downloadable config.)
+  // #389: Allow download is authored per Material Item and defaults off. The
+  // forwarding gate reads the item's own permission, so a non-downloadable image
+  // is refused with CAPABILITY_DISABLED.
   const requestedNonDownload = await configureImageMaterial(organizationId, imageAssetId, {
     inAgentContext: false,
     downloadable: false,
@@ -1001,16 +1009,20 @@ async function testForwardedImage(organizationId: number, imageAssetId: number):
   const normalisedQuestion = await reload(organizationId);
   equal(
     normalisedQuestion.materials.find((item) => item.id === requestedNonDownload)?.disclosure.downloadable,
-    true,
-    "a requested non-downloadable Material is normalised downloadable (#181)",
+    false,
+    "a requested non-downloadable Material keeps Allow download off (#389)",
   );
   const normalisedSession = await startSession(
     organizationId,
     { questionKey: QUESTION_KEY, origin: "preview" },
     { conversationAgentRunner: runner },
   );
-  equal(await forward(normalisedSession.id), null, "the normalised downloadable Material can be forwarded");
-  equal((await getSession(organizationId, normalisedSession.id)).turns.length, 1, "the forward records one Turn");
+  equal(
+    await forward(normalisedSession.id),
+    "CAPABILITY_DISABLED",
+    "a non-downloadable Material cannot be forwarded into a Turn",
+  );
+  equal((await getSession(organizationId, normalisedSession.id)).turns.length, 0, "the refused forward records no Turn");
 
   // Images In off.
   const noImagesIn = await configureImageMaterial(organizationId, imageAssetId, {
@@ -1135,6 +1147,221 @@ async function testForwardedImage(organizationId: number, imageAssetId: number):
   void asset;
 }
 
+/** Reference-conversation attachments (#391): save, capability gate, replay evidence. */
+async function testReferenceConversationAttachments(
+  organizationId: number,
+  adminCookie: string,
+  materialAssetId: number,
+): Promise<void> {
+  console.log("Reference conversation attachments (#391)");
+  // A reference-only upload Asset, not added to the Question's Materials.
+  const referenceUpload = await materialAssetRoute(
+    multipartRequest(
+      adminCookie,
+      `${BASE}/api/admin/questions/${QUESTION_KEY}/materials/assets`,
+      "reference-only.csv",
+      "text/csv",
+      new TextEncoder().encode("reference only body\n"),
+    ),
+    { params: Promise.resolve({ key: QUESTION_KEY }) },
+  );
+  const referenceBody = await body<{ asset?: { id: number }; error?: string }>(referenceUpload);
+  if (!referenceBody.asset) throw new Error(`the reference upload failed: ${referenceBody.error ?? referenceUpload.status}`);
+  const referenceAssetId = referenceBody.asset.id;
+
+  const question = await reload(organizationId);
+  const base = withCapabilities(question, true, true);
+  const fileItem: MaterialItem = {
+    id: "reference-material",
+    kind: "file",
+    title: "Reference source",
+    assetId: materialAssetId,
+    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, shownToExaminee: true, inAgentContext: true },
+  };
+  base.configuration.materials = [fileItem];
+  base.configuration.referenceConversation = {
+    turns: [
+      {
+        input: "Use the attached brief and the forwarded source.",
+        attachments: [
+          { id: "upload:" + referenceAssetId, source: "upload", assetId: referenceAssetId },
+          { id: "material:reference-material", source: "material", materialItemId: "reference-material" },
+        ],
+      },
+      { input: "Now give the short version." },
+    ],
+  };
+  const savedBefore = question.configHash;
+  await saveQuestionConfiguration(
+    organizationId,
+    QUESTION_KEY,
+    { userId: null, name: "operator" },
+    { shell: base.shell as never, configuration: base.configuration },
+  );
+  const reloaded = await reload(organizationId);
+  assert(reloaded.configHash !== savedBefore, "reference attachments are an instrument input in the fingerprint");
+  const turns = reloaded.configuration?.referenceConversation?.turns ?? [];
+  equal(
+    turns[0]?.attachments?.map((attachment) => attachment.source),
+    ["upload", "material"],
+    "the reference-only upload and forwarded Material round-trip on the Turn",
+  );
+  equal(turns[1]?.attachments, undefined, "a text-only reference Turn stores no attachments field");
+  assert(
+    referenceConversationHasFileTurn(reloaded.configuration?.referenceConversation),
+    "the stored Reference Conversation is recognised as file-bearing",
+  );
+  assert(
+    reloaded.materialAssets.some((asset) => asset.id === referenceAssetId),
+    "the reference upload Asset resolves on the Question for replay",
+  );
+  assert(
+    reloaded.materials.every((item) => item.assetId !== referenceAssetId),
+    "the reference-only Asset is never a Material Item shown to examinees",
+  );
+  const examineeViews = examineeMaterials(reloaded, organizationId);
+  assert(
+    !examineeViews.some((item) => item.filename === "reference-only.csv"),
+    "the reference-only Asset never appears in the examinee Materials view",
+  );
+
+  // Export/import carries the attachments, and a cross-Question clone remaps the
+  // reference-only upload to the new Question's own Asset row.
+  const [latestVersion] = await configurationHistory(organizationId, reloaded.id);
+  if (!latestVersion) throw new Error("the configured Question has no version to export");
+  const configText = serialiseQuestionConfigFile(
+    buildQuestionConfigFile({
+      questionKey: reloaded.key,
+      questionType: reloaded.type,
+      version: latestVersion.version,
+      createdAt: latestVersion.createdAt,
+      actor: { userId: latestVersion.actorUserId, name: latestVersion.actorName },
+      hashes: {
+        configHash: latestVersion.configHash,
+        harnessHash: latestVersion.harnessHash,
+        materialHash: latestVersion.materialHash,
+      },
+      snapshot: latestVersion.snapshot,
+    }),
+  );
+  const parsedFile = parseQuestionConfigFile(configText, {
+    questionKey: QUESTION_KEY,
+    questionType: "conversation",
+  });
+  assert(parsedFile.ok, "the exported configuration file parses with reference attachments");
+  if (parsedFile.ok) {
+    equal(
+      parsedFile.file.snapshot.configuration?.referenceConversation?.turns[0]?.attachments?.map((entry) => entry.source),
+      ["upload", "material"],
+      "export/import preserves the reference-only attachments",
+    );
+  }
+  const cloned = await createQuestion(
+    organizationId,
+    {
+      key: "reference-attachment-clone",
+      functionId: reloaded.functionId,
+      title: "Cloned reference attachments",
+      type: "conversation",
+      statement: reloaded.statement,
+      desiredAnswer: reloaded.desiredAnswer,
+      timeLimitSeconds: reloaded.timeLimitSeconds,
+      nRuns: reloaded.nRuns,
+      dimensionWeights: reloaded.dimensionWeights,
+      capabilities: reloaded.capabilities,
+      fields: reloaded.fields,
+      configuration: structuredClone(reloaded.configuration),
+    },
+    {
+      cloneMaterialAssetsFromQuestionId: reloaded.id,
+      actor: { userId: null, name: "operator" },
+    },
+  );
+  const clonedUpload = cloned.configuration?.referenceConversation?.turns[0]?.attachments?.find(
+    (attachment) => attachment.source === "upload",
+  );
+  assert(
+    clonedUpload?.assetId !== undefined && clonedUpload.assetId !== referenceAssetId,
+    "the cloned Question owns its own reference-only Asset row",
+  );
+  assert(
+    cloned.materialAssets.some((asset) => asset.id === clonedUpload?.assetId),
+    "the cloned reference-only Asset resolves on the new Question",
+  );
+  assert(
+    !cloned.materials.some((item) => item.assetId === clonedUpload?.assetId),
+    "the cloned reference-only Asset is never a Material Item",
+  );
+
+  // The certificate gap is claimed only while no reference Turn carries a file.
+  equal(
+    executionCertificateNotes("conversation", { filesIn: true, skills: [] }, [], reloaded.configuration?.referenceConversation ?? null),
+    [],
+    "a file-bearing Reference Conversation does not claim the accepted Files In gap (#391)",
+  );
+  assert(
+    executionCertificateNotes("conversation", { filesIn: true, skills: [] }, [], { turns: [{ input: "Text only." }] }).length === 1,
+    "a text-only Reference Conversation still records the accepted gap",
+  );
+
+  // A save carrying attachments when Files In is off is refused.
+  const noFiles = withCapabilities(reloaded, false, false);
+  noFiles.configuration.referenceConversation = reloaded.configuration?.referenceConversation ?? null;
+  const refused = await saveQuestionConfiguration(
+    organizationId,
+    QUESTION_KEY,
+    { userId: null, name: "operator" },
+    { shell: noFiles.shell as never, configuration: noFiles.configuration },
+  ).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert(
+    refused instanceof ConfigurationSaveError && refused.message.includes("does not accept files"),
+    "a save carrying reference attachments with Files In off is refused",
+  );
+
+  // Validation replay: the agent sees the uploaded document text and the
+  // forwarded Material text; the replay evidence records both input Artifacts.
+  const unpinned = await reload(organizationId);
+  assert(unpinned.configuration?.referenceConversation !== undefined, "the saved Reference Conversation is readable");
+  const zeroFieldQuestion: QuestionRecord = {
+    ...unpinned,
+    fields: [],
+    material: unpinned.material
+      ? { ...unpinned.material, manifest: { ...unpinned.material.manifest, supportedFields: [] } }
+      : null,
+  };
+  const captured = capturedRunner();
+  const outcome = await evaluateQuestionPipeline(zeroFieldQuestion, {
+    conversationRunner: captured.runner,
+  });
+  assert(outcome.passed, `the reference replay with attachments passes (${outcome.error ?? ""})`);
+  const firstTurnMessage = contentText(captured.captured[0]?.messages[0]?.content ?? "");
+  assert(
+    firstTurnMessage.includes("--- Attachment: reference-only.csv (text/csv) ---"),
+    "the replay sends the uploaded reference Turn attachment to the Agent",
+  );
+  assert(
+    firstTurnMessage.includes("--- Forwarded material: reference-only.csv (text/csv) ---") ||
+      firstTurnMessage.includes("--- Forwarded material: sample.csv (text/csv) ---"),
+    "the replay sends the forwarded Material to the Agent",
+  );
+  const firstCase = outcome.results.find((result) => result.testCaseId === "turn-1");
+  equal(firstCase?.inputs?.length, 2, "the replay evidence records both Turn-input Artifacts");
+  equal(
+    firstCase?.inputs?.map((input) => input.source).join(","),
+    "upload,material",
+    "the evidence keeps the upload and forwarded-Material provenance",
+  );
+  assert(
+    (firstCase?.inputs?.[0]?.extractedCharacterCount ?? 0) > 0,
+    "the document evidence records the extracted character count",
+  );
+  const secondCase = outcome.results.find((result) => result.testCaseId === "turn-2");
+  equal(secondCase?.inputs, undefined, "a text-only reference Turn records no input Artifacts");
+}
+
 async function main(): Promise<void> {
   console.log("Files In / Images In Turn inputs (ticket #35, ADR-0031)\n");
   process.env.OPERATOR_CONSOLE_ENABLED = "true";
@@ -1193,6 +1420,7 @@ async function main(): Promise<void> {
   await testProviderPayloadForImageContext(organizationId, imageAssetId);
   await testForwardedInContextDedupe(organizationId, imageAssetId);
   await testForwardedImage(organizationId, imageAssetId);
+  await testReferenceConversationAttachments(organizationId, adminCookie, assetId);
 
   await closeQueueClient().catch(() => undefined);
   await closeDb();

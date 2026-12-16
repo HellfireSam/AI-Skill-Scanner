@@ -92,6 +92,7 @@ export async function evaluateQuestionPipeline(
       conversationRunner: options.conversationRunner ?? defaultConversationAgentRunner,
       materialImages,
       conversationJudgeRunner: options.conversationJudgeRunner,
+      objectStorage: options.objectStorage,
     });
     return {
       passed: outcome.passed,

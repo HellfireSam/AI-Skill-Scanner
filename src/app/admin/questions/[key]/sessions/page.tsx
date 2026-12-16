@@ -81,9 +81,9 @@ export default async function SessionRegisterPage({
   return (
     <div>
       <nav className="breadcrumb" aria-label="Breadcrumb">
-        <Link href="/admin/questions">Question log</Link>
+        <Link href="/admin/assessments">Assessments</Link>
         <span>/</span>
-        <Link href={`/admin/questions/${question.key}/config`}>{question.functionName}</Link>
+        <Link href={`/admin/questions/${question.key}/config`}>{question.title}</Link>
         <span>/</span>
         <span>Sessions</span>
       </nav>
