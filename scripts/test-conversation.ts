@@ -56,6 +56,7 @@ import { POST as finishSessionRoute } from "../src/app/api/sessions/[id]/finish/
 import { GET as eventsRoute } from "../src/app/api/sessions/[id]/events/route";
 import { streamEndFrame } from "../src/lib/engine/sse";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
+import { createAssessment } from "../src/lib/assessment-repository";
 import { DEFAULT_WEIGHTS } from "../src/lib/types";
 import { DEFAULT_MATERIAL_DISCLOSURE } from "../src/lib/material-items";
 import { createEmployeeAccount, exchangeInvite, authenticateUser, type AuthIdentity } from "../src/lib/auth/identity";
@@ -622,9 +623,13 @@ async function main(): Promise<void> {
   assert((await getSession(organizationId, concurrent.id)).turns.length === 1, "the conflict leaves exactly one recorded Turn");
 
   console.log("Capabilities authoring through the admin API");
+  const capabilityAssessment = await createAssessment(organizationId, {
+    name: "Authored Conversation capability probe",
+  });
   const createdConversation = await createQuestionRoute(
     jsonRequest(adminCookie, "/api/questions", {
       title: "Authored Conversation capability probe",
+      assessmentId: capabilityAssessment.id,
       functionId: salesFunctionId,
       type: "conversation",
       statement: "Work with the agent across several Turns to produce a brief.",

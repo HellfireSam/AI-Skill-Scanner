@@ -356,7 +356,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.locator("#time")).toHaveCount(0);
       // #138: the worked-example field is labelled for what the admin authors, and
       // the section-head stamps that repeated their own controls are gone.
-      await expect(admin.getByLabel("Expected output")).toBeVisible();
+      await expect(admin.getByRole("textbox", { name: "Expected output (optional)" })).toBeVisible();
       await expect(admin.getByText("Desired answer — worked example")).toHaveCount(0);
       // #138/#181: the Materials plate carries the simple heading and its item
       // count, the supporting-materials line, the two head actions and only the
@@ -772,10 +772,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
         .filter({ hasText: employeeEmail })
         .first();
       await expect(employeeResult).toBeVisible();
+      const namedExaminees = admin.getByRole("list", { name: "Named Examinees" });
+      const namedBefore = await namedExaminees.getByRole("listitem").count();
       await employeeResult.getByRole("button", { name: "Add", exact: true }).click();
-      await expect(
-        admin.getByRole("list", { name: "Named Examinees" }).getByRole("listitem"),
-      ).toHaveCount(1);
+      await expect(namedExaminees.getByRole("listitem")).toHaveCount(namedBefore + 1);
       await admin.getByRole("button", { name: "Save draft" }).first().click();
       await expect(admin.getByText("Saved just now")).toBeVisible();
 
@@ -851,7 +851,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
         conversationAssessmentName,
       );
       await expect(employee.locator("[data-attempt-shell]")).toContainText("Question 1 of 1");
-      await expect(employee.locator("[data-attempt-shell]")).toContainText("Attempt 1 of 1");
+      await expect(employee.locator("[data-attempt-shell]")).toContainText("Attempt 1 of 2");
       // The quiz band carries Previous/Next arrows (both inert on one Question) and
       // the header carries the single Submit assessment — no Submit conversation.
       await expect(
@@ -958,11 +958,11 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // the scoring panel or settle with the failed Session counted 0 — either
       // way never a per-Question report, score before Submit or Retake.
       await expect(
-        employee.getByText(/Attempt 1 of 1 · highest score · Final Score (?:pending|\d+(?:\.\d+)?)/),
+        employee.getByText(/Attempt 1 of 2 · highest score · Final Score (?:pending|\d+(?:\.\d+)?)/),
       ).toBeVisible();
       await expect(
         employee.getByText(
-          new RegExp(`^${escapeRegExp(conversationAssessmentName)} · Attempt 1 of 1 · (?:Completed|Submitted) `),
+          new RegExp(`^${escapeRegExp(conversationAssessmentName)} · Attempt 1 of 2 · (?:Completed|Submitted) `),
         ),
       ).toBeVisible();
       await expect(

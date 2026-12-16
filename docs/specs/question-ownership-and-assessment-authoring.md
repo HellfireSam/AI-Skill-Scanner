@@ -6,12 +6,14 @@
 ## Ownership
 
 `questions.owner_assessment_id` (`integer NULL`, FK `assessments(id) ON DELETE CASCADE`, indexed).
-A Question has at most one owner; sharing is refused by `updateAssessmentDraft` with a message
-naming the owning Assessment. An unowned historical Question may be claimed once. Detaching an owned
-Question with no recorded Attempts/Sessions deletes it; with history the save is refused and the
-Assessment itself must be deleted. Forced Assessment deletion removes its owned Questions' direct
-Attempts/Sessions before deleting the Questions and the Assessment. Creating a Question inside an
-Assessment (`ownerAssessmentId`) appends it to the ordered membership.
+Every new Question belongs to exactly one owning Assessment: the creation API
+(`POST /api/questions`) requires `assessmentId` and refuses an ownerless request with
+`422 INVALID_INPUT`. Sharing is refused by `updateAssessmentDraft` with a message naming the owning
+Assessment. Only historical rows may be unowned, and an unowned historical Question may be claimed
+once. Detaching an owned Question with no recorded Attempts/Sessions deletes it; with history the
+save is refused and the Assessment itself must be deleted. Forced Assessment deletion removes its
+owned Questions' direct Attempts/Sessions before deleting the Questions and the Assessment.
+Creating a Question inside an Assessment (`ownerAssessmentId`) appends it to the ordered membership.
 
 ## Authoring flow
 

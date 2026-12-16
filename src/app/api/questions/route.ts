@@ -37,16 +37,15 @@ export async function POST(request: Request) {
       // 422 INVALID_INPUT response, so the route never reveals another tenant's id.
       return invalidInput("Function not found.");
     }
-    // A Question created inside an Assessment is owned by it (#394). The owning
-    // Assessment id is optional for legacy callers, but when present it must be a
-    // positive integer in this Organization; createQuestion enforces the rest.
-    let ownerAssessmentId: number | null = null;
-    if (body.assessmentId !== undefined && body.assessmentId !== null) {
-      const candidate = Number(body.assessmentId);
-      if (!Number.isInteger(candidate) || candidate <= 0) {
-        return invalidInput("The owning Assessment id is invalid.");
-      }
-      ownerAssessmentId = candidate;
+    // Every Question lives inside one owning Assessment (#394). The creation API
+    // refuses a Question without its owner; historical unowned rows can only be
+    // claimed once through the Assessment draft update path.
+    if (body.assessmentId === undefined || body.assessmentId === null) {
+      return invalidInput("A Question is created inside its owning Assessment; assessmentId is required.");
+    }
+    const ownerAssessmentId = Number(body.assessmentId);
+    if (!Number.isInteger(ownerAssessmentId) || ownerAssessmentId <= 0) {
+      return invalidInput("The owning Assessment id is invalid.");
     }
     // Import config (#319): a new Question created from a saved configuration
     // file receives the whole imported document, not only the shell. File

@@ -28,6 +28,7 @@
 import { GET as workbenchGetRoute, PUT as workbenchPutRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
 import { GET as exportConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/export/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
+import { createAssessment } from "../src/lib/assessment-repository";
 import { POST as rollbackRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
 import {
   authenticateUser,
@@ -836,9 +837,31 @@ async function testConfigurationFileClone(organizationId: number, admin: AuthIde
     .map((item) => item.assetId as number);
   assert(sourceFileAssetIds.length > 0, "the source Conversation carries file Materials to clone");
 
+  console.log("Strict Question ownership at the creation API");
+  const ownerless = await createQuestionRoute(
+    request("POST", "/api/questions", cookie, {
+      title: "Ownerless creation probe",
+      functionId: null,
+      type: "open_ended",
+      statement: "A Question created through the API must belong to an Assessment.",
+      desiredAnswer: "",
+      timeLimitSeconds: 60,
+      nRuns: 1,
+      dimensionWeights: defaultWeights("open_ended"),
+      fields: [],
+    }),
+  );
+  const ownerlessBody = (await ownerless.json()) as { error?: string };
+  assert(
+    ownerless.status === 422 && /Assessment|assessmentId/i.test(ownerlessBody.error ?? ""),
+    `creating a Question without its owning Assessment is refused (${ownerless.status}: ${ownerlessBody.error ?? ""})`,
+  );
+
+  const importAssessment = await createAssessment(organizationId, { name: "Imported configuration assessment" });
   const response = await createQuestionRoute(
     request("POST", "/api/questions", cookie, {
       title: "Imported margin bridge clone",
+      assessmentId: importAssessment.id,
       functionId: null,
       type: source.type,
       statement: snapshot.shell.statement,

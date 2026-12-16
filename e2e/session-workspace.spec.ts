@@ -87,6 +87,17 @@ async function createConversation(page: Page): Promise<string> {
   const key = page.url().match(/\/admin\/questions\/([^/]+)\/config/)?.[1] ?? "";
   expect(key).not.toBe("");
 
+  // The Conversation needs its Problem statement and task-relevance scope before
+  // a save can post (the builder creates the shell only).
+  await page.getByRole("textbox", { name: "Problem statement", exact: true }).fill(
+    "Prioritise the open engineering fixes and brief the engineering manager who owns the plan.",
+  );
+  await page.getByRole("tab", { name: "Guardrails", exact: true }).click();
+  await page
+    .locator("#guardrails")
+    .getByLabel(/task-relevant/i)
+    .fill("Prioritise the open engineering fixes and brief the engineering manager who owns the plan.");
+
   // One Reference conversation Turn and one Deliverable field satisfy the ready gate.
   await page.getByRole("tab", { name: "Reference conversation" }).click();
   await page.getByRole("button", { name: "Add turn" }).click();
@@ -101,6 +112,7 @@ async function createConversation(page: Page): Promise<string> {
   await page
     .getByRole("textbox", { name: /assessment criteria$/ })
     .fill("The submission delivers the requested prioritised list, in the requested form.");
+  await page.getByRole("textbox", { name: / title$/ }).fill("Prioritised fix list");
   await save(page, key);
   await settle(page, key);
   return key;
@@ -122,6 +134,11 @@ async function uploadMaterials(page: Page, key: string): Promise<void> {
     const uploaded = await response;
     expect([200, 201], `upload ${path.basename(file)}`).toContain(uploaded.status());
   }
+  // #389: Allow download defaults off; enable it on the PDF so the viewer proves
+  // the download-only fallback for a non-previewable file.
+  const downloadToggles = materials.getByRole("checkbox", { name: "Allow download" });
+  await expect(downloadToggles).toHaveCount(3);
+  await downloadToggles.last().check();
   await save(page, key);
 }
 

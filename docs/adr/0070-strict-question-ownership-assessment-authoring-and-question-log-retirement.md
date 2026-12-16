@@ -22,7 +22,8 @@ with no direct Sessions left behind.
 
 1. **One owning Assessment per Question.** `questions.owner_assessment_id` is a nullable FK to
    `assessments.id` with `ON DELETE CASCADE` and an index; new Questions created inside an
-   Assessment store it. The Assessment draft save claims historical unowned Questions once, refuses
+   Assessment store it, and the creation API refuses a request without `assessmentId`. The
+   Assessment draft save claims historical unowned Questions once, refuses
    any Question owned by another Assessment (sharing is impossible), and refuses detaching an owned
    Question that has recorded Attempts/Sessions. Deleting an Assessment cascades its owned Questions
    and their history under the existing force-delete rule.

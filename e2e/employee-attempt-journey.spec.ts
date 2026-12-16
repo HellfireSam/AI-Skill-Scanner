@@ -127,6 +127,8 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
 
       // The due date is display-only and the past date reads "Due N days ago".
       await admin.getByLabel("Due date").fill("2020-01-01");
+      await admin.getByRole("button", { name: "Save draft" }).first().click();
+      await expect(admin.getByText("Saved just now")).toBeVisible();
 
       const index = admin.getByRole("tablist", { name: "Assessment sections" });
       MCQ_KEY = await createOwnedMcqQuestion(admin, {

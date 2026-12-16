@@ -26,6 +26,7 @@ import { getDb } from "../../src/lib/db/client";
 import { functions, organizations } from "../../src/lib/db/schema";
 import { GET as sessionRoute } from "../../src/app/api/session/route";
 import { POST as createQuestionRoute } from "../../src/app/api/questions/route";
+import { createAssessment } from "../../src/lib/assessment-repository";
 import { DELETE as deleteQuestionRoute, PATCH as patchQuestionRoute } from "../../src/app/api/questions/[key]/route";
 import { POST as createEmployeeRoute } from "../../src/app/api/admin/employees/route";
 import { POST as exchangeInviteRoute } from "../../src/app/api/invite/[token]/route";
@@ -49,9 +50,10 @@ function inviteTokenOf(url: string): string {
   return new URL(url).pathname.split("/").filter(Boolean).pop() ?? "";
 }
 
-function questionBody(functionId: number, title: string): Record<string, unknown> {
+function questionBody(functionId: number, title: string, assessmentId = 1): Record<string, unknown> {
   return {
     title,
+    assessmentId,
     functionId,
     type: "open_ended",
     statement: "Write a prompt.",
@@ -223,8 +225,9 @@ export async function runAuthTenancyScenario(organizationId: number): Promise<vo
   console.log("admin actions and Organization-derived scope");
   const adminSession = await sessionRoute(request("/api/session", { cookie: admin }));
   assert(adminSession.status === 200, "the admin session reads through the same route");
+  const authProbeAssessment = await createAssessment(organizationId, { name: "Auth probe assessment" });
   const createdQuestion = await createQuestionRoute(
-    jsonRequest(admin, questionBody(await businessFunctionId(organizationId), "Auth probe question")),
+    jsonRequest(admin, questionBody(await businessFunctionId(organizationId), "Auth probe question", authProbeAssessment.id)),
   );
   const createdQuestionBody = await jsonBody<{ ok: boolean; key: string }>(createdQuestion);
   assert(createdQuestion.status === 200 && createdQuestionBody.ok === true, "the admin creates a question");
@@ -253,12 +256,13 @@ export async function runAuthTenancyScenario(organizationId: number): Promise<vo
     { params: Promise.resolve({ key: "other-org-question" }) },
   );
   assert(crossTenantPatch.status === 404, "another Organization's question is 404 for the demo admin");
+  const otherTenantAssessment = await createAssessment(otherOrganizationId, { name: "Other org assessment" });
   const crossTenantCreate = await createQuestionRoute(
-    jsonRequest(admin, questionBody(otherFunctionId, "Cross tenant write")),
+    jsonRequest(admin, questionBody(otherFunctionId, "Cross tenant write", otherTenantAssessment.id)),
   );
   assert(crossTenantCreate.status === 422, "an admin cannot create a question in another Organization's Function");
   const missingFunctionCreate = await createQuestionRoute(
-    jsonRequest(admin, questionBody(999_999, "Missing function write")),
+    jsonRequest(admin, questionBody(999_999, "Missing function write", authProbeAssessment.id)),
   );
   assert(
     crossTenantCreate.status === missingFunctionCreate.status &&

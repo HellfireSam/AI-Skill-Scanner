@@ -36,7 +36,7 @@ const EMPLOYEE_EMAIL = process.env.REVIEW_IT_EMPLOYEE_EMAIL?.trim() || "keiko.du
 const EMPLOYEE_PASSWORD = process.env.REVIEW_IT_EMPLOYEE_PASSWORD || "ReviewPassword123!";
 
 const MCQ_TITLE = "JSON incident extraction prompt";
-const SINGLE_PROMPT_TITLE = "Vendor invoice discrepancy audit";
+const SINGLE_PROMPT_TITLE = "Finance Vendor Invoice Audit";
 // The committed provider fixture is keyed to this exact prompt for the seeded
 // Single prompt Question (see data/provider-fixtures/acceptance.json).
 const PROMPT = "Reconcile the invoice lines to the contract and list each discrepancy with its source row.";

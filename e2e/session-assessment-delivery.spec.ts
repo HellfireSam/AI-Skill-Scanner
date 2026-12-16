@@ -92,13 +92,21 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       // snapshot that will deliver to them is written.
       await admin.goto("/admin/assessments");
       await admin.getByRole("link", { name: ASSESSMENT_NAME, exact: true }).click();
+      const sections = admin.getByRole("tablist", { name: "Assessment sections" });
+      // #393: delivery is by explicit named Examinee, so add the new IT account
+      // before publishing the snapshot that will deliver to them.
+      await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
+      await admin.getByLabel("Search the directory").fill(employeeEmail);
       await admin
-        .getByRole("tablist", { name: "Assessment sections" })
-        .getByRole("tab", { name: "Publish" })
+        .getByRole("list", { name: "Search results" })
+        .getByRole("button", { name: "Add", exact: true })
         .click();
+      await admin.getByRole("button", { name: "Save draft" }).first().click();
+      await expect(admin.getByText("Saved just now")).toBeVisible();
+      await sections.getByRole("tab", { name: "Publish", exact: true }).click();
       // The seeded Assessment is already published under version 1; publishing
       // again appends a new frozen version that includes the new account.
-      const publish = admin.getByRole("button", { name: "Publish new version" });
+      const publish = admin.getByRole("button", { name: /^Publish (new version|assessment)$/ });
       await expect(publish).toBeEnabled();
       await publish.click();
       await expect(admin.getByText(/Published as version/)).toBeVisible();

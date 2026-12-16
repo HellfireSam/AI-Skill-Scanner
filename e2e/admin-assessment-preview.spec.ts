@@ -80,12 +80,14 @@ async function createMcqQuestion(
   page: Page,
   title: string,
   correctIsA: boolean,
+  assessmentId: number,
 ): Promise<string> {
   const result = await apiFetch<{ ok?: boolean; key?: string; error?: string }>(page, {
     url: "/api/questions",
     method: "POST",
     body: {
       title,
+      assessmentId,
       functionId: null,
       type: "multiple_choice",
       statement: `Which option is correct for ${title}? Pick exactly one answer.`,
@@ -103,12 +105,17 @@ async function createMcqQuestion(
   return result.body.key!;
 }
 
-async function createInvalidOpenEndedQuestion(page: Page, title: string): Promise<string> {
+async function createInvalidOpenEndedQuestion(
+  page: Page,
+  title: string,
+  assessmentId: number,
+): Promise<string> {
   const result = await apiFetch<{ ok?: boolean; key?: string; error?: string }>(page, {
     url: "/api/questions",
     method: "POST",
     body: {
       title,
+      assessmentId,
       functionId: null,
       type: "open_ended",
       statement: `Write a prompt for ${title}. This Question has no output rubric yet.`,
@@ -126,7 +133,11 @@ async function createInvalidOpenEndedQuestion(page: Page, title: string): Promis
  * Question has no Validation certificate, so employees stay gated while an
  * admin preview runs.
  */
-async function createMaterialValidNotReadyQuestion(page: Page, title: string): Promise<string> {
+async function createMaterialValidNotReadyQuestion(
+  page: Page,
+  title: string,
+  assessmentId: number,
+): Promise<string> {
   const seeded = await apiFetch<{
     ok?: boolean;
     question?: Record<string, unknown> & { configuration?: unknown; fields?: unknown };
@@ -141,6 +152,7 @@ async function createMaterialValidNotReadyQuestion(page: Page, title: string): P
     method: "POST",
     body: {
       title,
+      assessmentId,
       functionId: null,
       type: "open_ended",
       statement: source.statement,
@@ -196,10 +208,10 @@ async function addQuestionThroughBuilder(
   page: Page,
   question: { title: string; typeLabel: "Multiple choice" | "Single prompt" | "Conversation"; notReady?: boolean },
 ): Promise<void> {
-  // Strict Question ownership (#394): the retired Question-log picker is gone, so
-  // this setup attaches the unowned fixture Question to the Assessment through the
-  // admin draft API (the product flow is New question / Import config inside the
-  // builder, covered by rubric-config.spec.ts). The builder then shows it.
+  // Strict Question ownership (#394): the retired Question-log picker is gone. The
+  // fixture Question is created owned by this Assessment through the creation API;
+  // the builder shows it once it is an ordered member. The product flow (New
+  // question / Import config inside the builder) is covered by rubric-config.spec.ts.
   const assessmentId = Number(page.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
   expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
   const client = new Client({ connectionString: databaseUrl() });
@@ -221,12 +233,14 @@ async function addQuestionThroughBuilder(
   );
   expect(current.status).toBe(200);
   const existingIds = current.body.assessment?.questionIds ?? current.body.assessment?.questions?.map((q) => q.questionId) ?? [];
-  const patched = await apiFetch(page, {
-    url: `/api/admin/assessments/${assessmentId}`,
-    method: "PATCH",
-    body: { questionIds: [...existingIds, questionId] },
-  });
-  expect(patched.status, JSON.stringify(patched.body)).toBe(200);
+  if (!existingIds.includes(questionId)) {
+    const patched = await apiFetch(page, {
+      url: `/api/admin/assessments/${assessmentId}`,
+      method: "PATCH",
+      body: { questionIds: [...existingIds, questionId] },
+    });
+    expect(patched.status, JSON.stringify(patched.body)).toBe(200);
+  }
   await page.reload();
   await page.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Questions", exact: true }).click();
   await expect(page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem").filter({ hasText: question.title })).toHaveCount(1);
@@ -336,21 +350,29 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
 
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
 
-  await test.step("prepare its own Questions (two MCQ, one material-valid not-ready, one material-invalid)", async () => {
-    q1Key = await createMcqQuestion(page, q1Title, true);
-    q2Key = await createMcqQuestion(page, q2Title, false);
-    validNotReadyKey = await createMaterialValidNotReadyQuestion(page, validNotReadyTitle);
-    invalidKey = await createInvalidOpenEndedQuestion(page, invalidTitle);
+  await test.step("prepare its own Assessments and their owned Questions (two MCQ, one material-valid not-ready, one material-invalid)", async () => {
+    // Every Question is created inside its owning Assessment (#394); create the
+    // three shells first so each fixture Question has exactly one owner.
+    journeyId = await createAssessment(page, journeyName);
+    draftValidId = await createAssessment(page, draftValidName);
+    invalidAssessmentId = await createAssessment(page, invalidAssessmentName);
+    validNotReadyKey = await createMaterialValidNotReadyQuestion(page, validNotReadyTitle, draftValidId);
+    invalidKey = await createInvalidOpenEndedQuestion(page, invalidTitle, invalidAssessmentId);
   });
 
   await test.step("builder bar Preview opens the Draft journey; an empty Assessment blocks with its reason", async () => {
-    journeyId = await createAssessment(page, journeyName);
+    await page.goto(`/admin/assessments/${journeyId}`);
     const bar = page.locator("#assessment-bar");
     const blockedPreview = bar.getByText("Preview assessment", { exact: true });
     await expect(blockedPreview).toBeVisible();
     await expect(blockedPreview).toHaveAttribute("aria-disabled", "true");
     await expect(blockedPreview).toHaveAttribute("title", "Add at least one Question before previewing this Assessment.");
 
+    // The two MCQ fixtures are created after the empty-Assessment blocker so the
+    // journey starts genuinely empty; each is owned by this Assessment on creation.
+    q1Key = await createMcqQuestion(page, q1Title, true, journeyId);
+    q2Key = await createMcqQuestion(page, q2Title, false, journeyId);
+    await page.goto(`/admin/assessments/${journeyId}`);
     await addQuestionThroughBuilder(page, { title: q1Title, typeLabel: "Multiple choice" });
     await addQuestionThroughBuilder(page, { title: q2Title, typeLabel: "Multiple choice" });
 
@@ -502,7 +524,7 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
 
   await test.step("material-valid not-ready Question previews on every surface and in the Assessment preview", async () => {
     // Builder: material-valid even though the Question is Not Ready and the Assessment is a Draft.
-    draftValidId = await createAssessment(page, draftValidName);
+    await page.goto(`/admin/assessments/${draftValidId}`);
     await addQuestionThroughBuilder(page, {
       title: validNotReadyTitle,
       typeLabel: "Single prompt",
@@ -551,7 +573,7 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
 
   await test.step("material-invalid Question blocks every surface with the same reason", async () => {
     // Builder: the Preview action is disabled with the material reason.
-    invalidAssessmentId = await createAssessment(page, invalidAssessmentName);
+    await page.goto(`/admin/assessments/${invalidAssessmentId}`);
     await addQuestionThroughBuilder(page, {
       title: invalidTitle,
       typeLabel: "Single prompt",
