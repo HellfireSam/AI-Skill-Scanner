@@ -71,6 +71,13 @@ x-app: &app
     # same values in its Playwright journey.
     SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@hk.pwc.com}
     SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-admin}
+    # Seeded review employee logins (demo data only). Passed through so the compose
+    # acceptance stack seeds the same accounts the Playwright journey signs in as.
+    # Empty by default: with no review environment no Employee login is created.
+    REVIEW_EMPLOYEE_EMAIL: ${REVIEW_EMPLOYEE_EMAIL:-}
+    REVIEW_EMPLOYEE_PASSWORD: ${REVIEW_EMPLOYEE_PASSWORD:-}
+    REVIEW_IT_EMPLOYEE_EMAIL: ${REVIEW_IT_EMPLOYEE_EMAIL:-}
+    REVIEW_IT_EMPLOYEE_PASSWORD: ${REVIEW_IT_EMPLOYEE_PASSWORD:-}
     LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
     LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
     LLM_API_KEY: ${LLM_API_KEY:-}

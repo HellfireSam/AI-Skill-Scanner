@@ -259,6 +259,13 @@ jobs:
       # The seeded demo admin the acceptance journey signs in with.
       SEED_ADMIN_EMAIL: admin@hk.pwc.com
       SEED_ADMIN_PASSWORD: admin
+      # The seeded review Employees the employee report and walkthrough journeys
+      # sign in with; the seed creates these logins only when the REVIEW_* values
+      # are configured, and compose passes them into the seed container.
+      REVIEW_EMPLOYEE_EMAIL: amara.okafor@hk.pwc.com
+      REVIEW_EMPLOYEE_PASSWORD: ReviewPassword123!
+      REVIEW_IT_EMPLOYEE_EMAIL: keiko.duarte@hk.pwc.com
+      REVIEW_IT_EMPLOYEE_PASSWORD: ReviewPassword123!
       # The compose stack is seeded explicitly below; skip Playwright's local
       # fixture globalSetup seed so the stack seed stays authoritative.
       E2E_SKIP_SEED: "1"
