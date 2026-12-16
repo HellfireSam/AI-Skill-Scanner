@@ -15,10 +15,10 @@ const logger = createLogger({ component: "web", route: "admin-question-configura
  *
  * The body is composed server-side from the immutable saved version — never from
  * the editor — so two Admins exporting the same version get byte-identical files.
- * The route is the same operator power as the workbench: the deployment flag is
- * checked before the Admin role, and the lookup is Organization-scoped, so it can
- * never cross tenants. The response reuses the shared attachment convention for
- * its filename sanitisation and anti-sniffing headers.
+ * The route is an Organization Admin capability like the workbench (#395): the
+ * operator deployment flag does not gate it, and the lookup is Organization-scoped,
+ * so it can never cross tenants. The response reuses the shared attachment
+ * convention for its filename sanitisation and anti-sniffing headers.
  */
 export async function GET(
   request: Request,

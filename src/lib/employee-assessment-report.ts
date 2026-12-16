@@ -173,7 +173,7 @@ export interface AssessmentReportDimension {
   weight: number;
   /**
    * Peer average for this dimension (one decimal), shown beside the bar once
-   * the cohort has at least 3 peer Attempts; null otherwise.
+   * the cohort has at least one peer Attempt; null otherwise (#392).
    */
   peerAverage: number | null;
 }

@@ -21,8 +21,9 @@ export const dynamic = "force-dynamic";
  *
  * Four tabs — Question, Scoring, Agent and Reference conversation (#183) — under
  * one action bar, with the execution certificate fixed in the aside. The page is
- * an operator surface: the deployment flag is checked before the Admin role, so a
- * customer-Organization Admin can never inherit the instrument console.
+ * an Organization Admin capability inside Assessments (#395): the operator
+ * deployment flag does not gate Question authoring; Platform, Usage & cost and
+ * the Configuration Register remain operator-gated.
  *
  * The workbench client shell owns the active tab and renders the Validation rail
  * as its aside child, so the rail, the workbench and the replay log's edit links

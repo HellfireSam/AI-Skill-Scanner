@@ -19,9 +19,9 @@ const logger = createLogger({ component: "web", route: "admin-question-configura
  *
  * GET returns the workbench read model; PUT saves the shell fields and the
  * configuration document in one atomic operation and appends an immutable version
- * when an instrument input changed. Both are operator powers: the deployment flag
- * is checked server-side before the role, so a customer-Organization Admin never
- * inherits them.
+ * when an instrument input changed. Question authoring is an Organization Admin
+ * capability (#395): the operator deployment flag does not gate it, and the
+ * lookup is Organization-scoped.
  */
 export async function GET(request: Request, context: { params: Promise<{ key: string }> }) {
   const guarded = await requireAdmin(request);
