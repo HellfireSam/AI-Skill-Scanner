@@ -622,8 +622,9 @@ ran under (a legacy direct Session is refused). It never offers an action, never
 and never fabricates one.
 
 - The page header owns the Session's state (a finished Session reads **Finished** whether it finished
-  explicitly or hit its time limit; abandoned reads Abandoned; the "Not calibrated — evidence attached"
-  label). The report does not restate its own read-only nature: the closing read-only sentence and the
+  explicitly or hit its time limit; a `pending` Session record in an in-progress Attempt reads
+  **Pending scoring** until Submit assessment scores it; abandoned reads Abandoned; the
+  "Not calibrated — evidence attached" label). The report does not restate its own read-only nature: the closing read-only sentence and the
   page footer are retired. The active-session screen keeps its own "Session report is frozen at finish"
   footer, which explains a different state.
 - The record is **sectioned, not one long scroll**: `ReportSections` renders **Scoring · Transcript ·

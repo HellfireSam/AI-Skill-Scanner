@@ -513,6 +513,26 @@ test("multi-Question Attempt: handoff-only Question finishes, early-Submit refus
       expect(settled?.resultState).toBe("completed");
       expect(settled?.score).toBe(100);
 
+      // A repeat Submit is idempotent: it succeeds, keeps the same single
+      // submitted Attempt and does not re-score or change the completed result.
+      const repeatedSubmit = await employee.evaluate(
+        async ({ url }) => {
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+        },
+        { url: `/api/employee/assessments/${assessmentId}/attempts/1/submit` },
+      );
+      expect(repeatedSubmit.status).toBe(200);
+      expect(repeatedSubmit.body.ok).toBe(true);
+      const afterRepeat = await readAttemptState(employee, assessmentId, 1);
+      expect(afterRepeat?.status).toBe("submitted");
+      expect(afterRepeat?.resultState).toBe("completed");
+      expect(afterRepeat?.score).toBe(100);
+
       // Attempts selector: this Attempt, selected, carrying the Highest score flag.
       const attempts = employee.getByRole("group", { name: "Attempts" });
       await expect(attempts).toBeVisible();

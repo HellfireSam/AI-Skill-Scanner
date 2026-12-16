@@ -115,7 +115,9 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
               <TypeMark type={report.questionType} />
               <Stamp tone={SESSION_STATUS_COPY[report.status].tone}>{SESSION_STATUS_COPY[report.status].label}</Stamp>
               {report.result === null ? (
-                report.judgeStatus === "pending" ? (
+                report.attempt?.status === "pending" ? (
+                  <Stamp tone={ATTEMPT_STATUS_COPY.pending.tone}>{ATTEMPT_STATUS_COPY.pending.label}</Stamp>
+                ) : report.judgeStatus === "pending" ? (
                   <Stamp tone={ATTEMPT_STATUS_COPY.scoring.tone}>{ATTEMPT_STATUS_COPY.scoring.label}</Stamp>
                 ) : report.judgeStatus === "failed" ? (
                   <Stamp tone={ATTEMPT_STATUS_COPY.failed.tone}>{ATTEMPT_STATUS_COPY.failed.label}</Stamp>

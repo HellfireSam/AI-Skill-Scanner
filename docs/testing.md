@@ -1495,8 +1495,9 @@ own Questions, Assessments and employees and the rest restore what they change. 
   Question 1 shows only the handoff (**Stay on this question** reveals no score) and **Next
   question** opens Question 2; an early submit is refused (`ATTEMPT_INCOMPLETE`); finishing the
   last Question shows the Submit confirmation with no score before **Submit assessment**; Submit
-  opens exactly one consolidated report, MCQ-only scoring completes, and the home, Assessments
-  list, Final Score and report links reflect the finished Attempt; no `/sessions/...` link;
+  opens exactly one consolidated report, MCQ-only scoring completes, a repeat Submit stays an
+  idempotent 200 with the same completed score, and the home, Assessments list, Final Score and
+  report links reflect the finished Attempt; no `/sessions/...` link;
 - `e2e/employee-attempt-journey.spec.ts` (#343; #366) — the Attempt entry resolving straight into
   the current Question, the one Assessment clock across Exit/Resume, Single-turn **Expected output**
   visible throughout, the handoff with no per-Question score/result before Submit, refused

@@ -8,9 +8,10 @@
  * session (`src/lib/auth/`) and never accepted from the caller.
  */
 
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { getDb, type AppDatabase } from "./db/client";
 import {
+  assessmentAttempts,
   attempts,
   departments,
   employees,
@@ -2215,13 +2216,25 @@ export async function listFinalScoreFacts(organizationId: number): Promise<Final
     .from(attempts)
     .innerJoin(questions, eq(questions.id, attempts.questionId))
     .leftJoin(functions, eq(functions.id, questions.functionId))
+    .leftJoin(sessions, eq(sessions.id, attempts.sessionId))
+    .leftJoin(
+      assessmentAttempts,
+      and(
+        eq(assessmentAttempts.id, sessions.assessmentAttemptId),
+        eq(assessmentAttempts.organizationId, organizationId),
+      ),
+    )
     .where(
       and(
         eq(attempts.organizationId, organizationId),
         eq(questions.organizationId, organizationId),
-        // A `pending` Session record belongs to an in-progress Assessment Attempt
-        // awaiting Submit assessment (#366); it is not a final score fact yet.
-        ne(attempts.status, "pending"),
+        // A `pending` Session record in an in-progress Assessment Attempt is not
+        // a final score fact yet; once the Attempt is submitted it stays in the
+        // facts and counts 0 under the 0-rule if it is still pending (#366).
+        or(
+          ne(attempts.status, "pending"),
+          eq(assessmentAttempts.status, "submitted"),
+        ),
       ),
     )
     .orderBy(asc(attempts.createdAt), asc(attempts.id));

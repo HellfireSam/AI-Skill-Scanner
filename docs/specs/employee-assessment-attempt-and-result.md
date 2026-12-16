@@ -245,8 +245,8 @@ feedback, course names only, course catalogue in its notes).
   evidence (shipped scoring unchanged; in an employee Attempt the scoring outcome is calculated at
   Submit assessment / deadline auto-submit, see §2). A Question with no scored Session (unanswered,
   failed judge, unscored Conversation or a still-pending score) counts as **0** in the Attempt result;
-  its Session still reads **No score** / **Assessment failed** / **Scoring in progress**; the report
-  counts it 0 without a per-Question explanation (round 3, answer C).
+  its Session still reads **Pending scoring** (before Submit) / **No score** / **Assessment failed** /
+  **Scoring in progress**; the report counts it 0 without a per-Question explanation (round 3, answer C).
 - **Attempt result.** Every Question in the version counts equally (1/N). Multiple choice uses its
   answer-key score and takes its share with no weighted dimensions; weighted Questions use the
   published weights for their Question score, and each displayed dimension is the equal-weight mean
