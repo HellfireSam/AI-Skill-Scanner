@@ -19,16 +19,16 @@ Related repository material: [the configuration pipeline contract](../pipeline-c
 A configuration file is an **immutable snapshot of one saved configuration version** of one Conversation Question, wrapped in provenance. The platform produces it with **Export config**, and consumes it with **Import config**:
 
 - **Export config** writes the last saved configuration version as `<question-key>-config-v<version>.json`. The body is composed server-side from the saved version, never from the editor, so two Admins exporting the same version get byte-identical files.
-- **Import config** parses a candidate file against the shared contract and, on success, loads its snapshot into the Config View as an **unsaved draft**. It changes nothing by itself.
-- After an import, the Admin reviews the draft and presses **Save** (or **Save & validate**). Save normalises the draft, validates it, appends a new immutable configuration version if any instrument input changed, and **recomputes every fingerprint**. Only Save&nbsp;+&nbsp;Validation makes a Question **Ready**.
+- **Import config** lives on the **New question** page: it parses a candidate file against the shared contract, prefills the new Question's shell, and on **Create** clones the full saved configuration (agent document, Reference, Materials, rubric fields and guidance) into the new Question as configuration version 1. Create is still the only writer. File Material Items are copied from the source Question's immutable Assets into new Asset rows owned by the new Question.
+- After an import the Admin reviews the prefilled shell and presses **Create**. Create normalises and validates the imported configuration with the same contract as Save, computes fresh fingerprints, and stores version 1. The new Question then proceeds to Validation like any other.
 
 Consequences an author must internalise:
 
 | The file... | Detail |
 | --- | --- |
-| **Is same-Question only** | Import refuses a file whose `questionKey` or `questionType` differs from the Question it is imported into. A Question's key and type are fixed at creation; a cross-Question copy is a clone, not an import. File Material Items reference Question-scoped Asset ids, which is the other reason a file does not travel. |
-| **Carries no display metadata** | Title, Function and Expected output are *not* in a versioned snapshot. A file can never set or rewrite them. They live on the Question row, not in this document. |
-| **Is a draft seed, not a trusted write** | Import checks the file's *shape* only. Save re-validates semantics (template placeholders, weights, model allowlist, capability/model compatibility, Material titles, field targets, and so on) and recomputes `hashes`. A file may pass Import and still be refused by Save, with a readable reason. |
+| **Clones into a new Question** | Import starts a new Question with its own key; the file's `questionKey` is provenance and the source of file Material Assets, not the new key. Importing into an existing Question from the editor is not offered; rollback restores that Question's own versions. |
+| **Carries no display metadata** | Title, Function and Expected output are *not* in a versioned snapshot. A clone derives a title from the source key and leaves Expected output for the author. They live on the Question row, not in this document. |
+| **Is a draft seed, not a trusted write** | Import checks the file's *shape* only. Create re-validates semantics (template placeholders, weights, model allowlist, capability/model compatibility, Material titles, field targets, and so on) and recomputes `hashes`. A file may pass Import and still be refused by Create, with a readable reason. |
 | **Is capped at 1 MiB** | Checked before parsing. |
 | **Is deterministic, not hand-owned** | Real exports are byte-identical for the same version. The `hashes`, `version`, `createdAt` and `actor` are server provenance. For a file authored from scratch they may be plausible placeholders; Import does not verify them and Save recomputes them. |
 
@@ -421,7 +421,7 @@ console.log("valid against the schema");
 
 Any draft-07 validator works (`ajv-cli validate --spec=draft7`, Python `jsonschema`, and so on). The schema cannot check the cross-field rules in §6 — it only proves the shape.
 
-**The repository contract (semantics).** The definitive check is the code the import button runs: `parseQuestionConfigFile` (in `src/lib/question-config-file.ts`) followed by `normaliseQuestionConfiguration` (in `src/lib/question-configuration.ts`) on Save. In practice the cheapest check is: open the target Conversation Question's Config View, use **Import config**, read any alert, then **Save** and read any refusal. A refusal is always a readable sentence naming the field and the reason, and it changes nothing.
+**The repository contract (semantics).** The definitive check is the code the import button runs: `parseQuestionConfigFile` (in `src/lib/question-config-file.ts`) followed by `prepareImportedQuestionConfiguration` (in `src/lib/configuration-service.ts`) on Create. In practice the cheapest check is: open **New question**, use **Import config**, read any alert, fill the title, then **Create** and read any refusal. A refusal is always a readable sentence naming the field and the reason, and it changes nothing.
 
 ---
 

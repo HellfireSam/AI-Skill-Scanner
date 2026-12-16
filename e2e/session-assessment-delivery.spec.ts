@@ -2,24 +2,36 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 /**
- * Employee Assessment delivery (#336) — the surface an Examinee actually uses.
+ * Employee Assessment delivery (#336) on the Assessment-level Attempt model
+ * (refined T-20261214-006 UI).
  *
- * The pilot stack seeds the published Assessment **Incident response essentials**
- * (IT Function, the deterministic Multiple choice Question) through the normal
- * publish seam. This journey:
+ * The pilot stack seeds the published Assessment **Incident response
+ * essentials** (IT Function, the deterministic Multiple choice Question)
+ * through the normal publish seam. This journey:
  *
  * 1. invites an IT employee and republishes that Assessment so its frozen
  *    Examinee snapshot includes the new account (delivery is frozen at publish);
- * 2. checks the employee home's **My Assessments** section: the published Attempt
- *    policy and scoring context, the Question, and the legacy direct-delivery list
- *    still working beside it;
- * 3. starts the Question from the Assessment, proving the take surface shows the
- *    Assessment context and the Session start body carries `assessmentId`;
- * 4. answers, finishes, and reads the Assessment-scoped Attempts and Final Score
- *    back on the employee home plus the Session report's Function row.
+ * 2. checks the employee home's live **Outstanding work**: the delivered
+ *    Assessment's simplified row (status + name + `Assessment`, no Question or
+ *    Attempt counts), its Start action, the shared nav and a page head without
+ *    duplicated action buttons;
+ * 3. starts Attempt 1 from the home Outstanding row and lands straight on
+ *    Question 1 of 1 — the entry links resolve directly into the Question (no
+ *    Attempt overview). The session header owns Employee home and the one Time
+ *    remaining clock; the Attempt band names the Assessment, Question 1 of 1,
+ *    Attempt 1 of 1 and Exit assessment; Expected output stays in the rail and
+ *    the Materials viewer starts closed;
+ * 4. finishing the Question posts `assessmentId` and `attempt` on the Session
+ *    start, the last-Question Submit confirmation opens the per-Attempt
+ *    Assessment report, and the Final Score/context reach the home and the
+ *    Assessments list — the 1-Attempt policy is exhausted and the start API
+ *    refuses another Attempt;
+ * 5. the admin's Session register still finds the employee's Session and its
+ *    Session details carry the employee's Department and Job title.
  *
- * It runs after the pilot journey because it adds an Attempt to the shared
- * fixture database (the pilot asserts the seeded Attempt total).
+ * It runs against the shared pilot stack; every account it creates is fresh,
+ * and the republished seeded Assessment is the one the seed already delivers to
+ * the IT Function.
  */
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
@@ -28,13 +40,16 @@ const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "admin";
 const ASSESSMENT_NAME = "Incident response essentials";
 const MCQ_KEY = "it-json-incident-extraction";
 const MCQ_TITLE = "JSON incident extraction prompt";
-const EMPLOYEE_NAME = "Assessment Examiner";
 const EMPLOYEE_PASSWORD = "assessment-employee-password";
 const EMPLOYEE_JOB_TITLE = "Senior Consultant";
 const EMPLOYEE_FUNCTION = "IT";
 const EMPLOYEE_DEPARTMENT = "IT Service Desk";
 
 test.use({ viewport: { width: 1440, height: 950 } });
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 async function signIn(page: Page, email: string, password: string, landing: RegExp): Promise<void> {
   await page.goto("/login");
@@ -44,123 +59,396 @@ async function signIn(page: Page, email: string, password: string, landing: RegE
   await page.waitForURL(landing, { timeout: 120_000 });
 }
 
-test("employee Assessments: my Assessments, the take surface and Assessment-scoped Attempts (#336)", async ({
+test("employee Assessments delivery: home, direct Question, Assessment report, updated home, list and refusal (#336)", async ({
   browser,
 }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(420_000);
   const baseURL = test.info().project.use.baseURL;
   const adminContext = await browser.newContext({ baseURL });
   const admin = await adminContext.newPage();
   const employeeContext = await browser.newContext({ baseURL });
   const employee = await employeeContext.newPage();
-  const employeeEmail = `assessment.${Date.now()}.${Math.random().toString(16).slice(2, 8)}@hk.pwc.com`;
+  const stamp = `${Date.now()}.${Math.random().toString(16).slice(2, 8)}`;
+  const employeeEmail = `assessment.${stamp}@hk.pwc.com`;
+  const employeeName = `Assessment Examiner ${stamp}`;
 
-  await test.step("admin signs in, invites an IT employee and republishes the seeded Assessment", async () => {
-    await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
+  try {
+    await test.step("admin signs in, invites an IT employee and republishes the seeded Assessment", async () => {
+      await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
 
-    await admin.goto("/admin/people");
-    await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
-    await admin.getByLabel("Email").fill(employeeEmail);
-    await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
-    await admin.getByLabel("Function").selectOption({ label: EMPLOYEE_FUNCTION });
-    await admin.getByLabel("Department").selectOption({ label: EMPLOYEE_DEPARTMENT });
-    await admin.getByRole("button", { name: "Create account & invite" }).click();
-    const inviteLink = admin.locator("code").filter({ hasText: "/invite/" }).first();
-    await expect(inviteLink).toBeVisible();
-    const inviteUrl = (await inviteLink.textContent())?.trim();
-    expect(inviteUrl).toBeTruthy();
+      await admin.goto("/admin/people");
+      await admin.getByLabel("Name").fill(employeeName);
+      await admin.getByLabel("Email").fill(employeeEmail);
+      await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
+      await admin.getByLabel("Function").selectOption({ label: EMPLOYEE_FUNCTION });
+      await admin.getByLabel("Department").selectOption({ label: EMPLOYEE_DEPARTMENT });
+      await admin.getByRole("button", { name: "Create account & invite" }).click();
+      const inviteLink = admin.locator("code").filter({ hasText: "/invite/" }).first();
+      await expect(inviteLink).toBeVisible();
+      const inviteUrl = (await inviteLink.textContent())?.trim();
+      expect(inviteUrl).toBeTruthy();
 
-    // Publishing is the freeze point, so the employee must exist before the
-    // snapshot that will deliver to them is written.
-    await admin.goto("/admin/assessments");
-    await admin.getByRole("link", { name: ASSESSMENT_NAME, exact: true }).click();
-    await admin.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Publish" }).click();
-    // The seeded Assessment is already published under version 1; publishing
-    // again appends a new frozen version that includes the new account.
-    const publish = admin.getByRole("button", { name: "Publish new version" });
-    await expect(publish).toBeEnabled();
-    await publish.click();
-    await expect(admin.getByText(/Published as version/)).toBeVisible();
-    await admin.reload();
-    await expect(admin.getByText(/Published · version/)).toBeVisible();
+      // Publishing is the freeze point, so the employee must exist before the
+      // snapshot that will deliver to them is written.
+      await admin.goto("/admin/assessments");
+      await admin.getByRole("link", { name: ASSESSMENT_NAME, exact: true }).click();
+      await admin
+        .getByRole("tablist", { name: "Assessment sections" })
+        .getByRole("tab", { name: "Publish" })
+        .click();
+      // The seeded Assessment is already published under version 1; publishing
+      // again appends a new frozen version that includes the new account.
+      const publish = admin.getByRole("button", { name: "Publish new version" });
+      await expect(publish).toBeEnabled();
+      await publish.click();
+      await expect(admin.getByText(/Published as version/)).toBeVisible();
+      await admin.reload();
+      await expect(admin.getByText(/Published · version/)).toBeVisible();
 
-    // Redeem the invite out of band, exactly as an employee would.
-    await employee.goto(inviteUrl!);
-    await employee.locator('input[name="password"]').fill(EMPLOYEE_PASSWORD);
-    await employee.locator('input[name="confirm"]').fill(EMPLOYEE_PASSWORD);
-    await employee.getByRole("button", { name: "Set password" }).click();
-    await expect(employee).toHaveURL(/\/login\?invited=1/);
-    await signIn(employee, employeeEmail, EMPLOYEE_PASSWORD, /\/employee$/);
-    await expect(employee).toHaveURL(/\/employee$/);
-  });
-
-  await test.step("the employee home is the dashboard and wires the published Assessment", async () => {
-    // T-20261211-001: the agreed static dashboard, with the employee's real identity
-    // in its sub-line. One action is real — it points at the next takeable piece of
-    // work, here the delivered Assessment's Multiple choice Question.
-    await expect(employee.getByRole("heading", { name: /^Welcome back, / })).toBeVisible();
-    await expect(employee.getByRole("heading", { name: "Your AI fluency", level: 2 })).toBeVisible();
-    await expect(employee.getByRole("link", { name: "Continue learning" })).toHaveAttribute(
-      "href",
-      new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=\\d+$`),
-    );
-  });
-
-  await test.step("a Question starts a Session in the Assessment's context", async () => {
-    await employee.getByRole("link", { name: "Continue learning" }).click();
-    await expect(employee).toHaveURL(new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=\\d+$`));
-
-    // The take surface names the Assessment and its published context.
-    await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible();
-    await expect(employee.getByText(ASSESSMENT_NAME).first()).toBeVisible();
-    await expect(employee.getByText(/^Published · version \d+$/)).toBeVisible();
-    await expect(employee.getByText(/1 attempt per Question/)).toBeVisible();
-    await expect(employee.getByText(/Answer-key scored/)).toBeVisible();
-
-    // The first submit starts the Session and the body carries the Assessment.
-    const sessionRequest = employee.waitForRequest(
-      (request) => request.url().endsWith("/api/sessions") && request.method() === "POST",
-    );
-    // Option B is the seeded correct prompt: the score below is deterministic.
-    await employee.getByRole("button", { name: /^B\b/ }).click();
-    await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-    const startBody = (await sessionRequest).postDataJSON() as {
-      questionKey?: string;
-      assessmentId?: unknown;
-    };
-    expect(startBody.questionKey).toBe(MCQ_KEY);
-    expect(typeof startBody.assessmentId).toBe("number");
-  });
-
-  await test.step("the Attempt and Final Score are scoped to the Assessment", async () => {
-    await expect(employee.getByText("Attempt recorded — the Session report is read-only")).toBeVisible({
-      timeout: 60_000,
+      // Redeem the invite out of band, exactly as an employee would.
+      await employee.goto(inviteUrl!);
+      await employee.locator('input[name="password"]').fill(EMPLOYEE_PASSWORD);
+      await employee.locator('input[name="confirm"]').fill(EMPLOYEE_PASSWORD);
+      await employee.getByRole("button", { name: "Set password" }).click();
+      await expect(employee).toHaveURL(/\/login\?invited=1/);
+      await signIn(employee, employeeEmail, EMPLOYEE_PASSWORD, /\/employee$/);
+      await expect(employee).toHaveURL(/\/employee$/);
     });
-    await employee.getByRole("link", { name: "View report" }).click();
-    await expect(employee).toHaveURL(/\/sessions\/\d+$/);
-    // The report's Function row resolves for the delivered Session.
-    await employee.getByRole("tab", { name: "Session details" }).click();
-    // #234: the report carries the authored job title and the Employee's
-    // Department (a Department under the delivering Assessment's Function).
-    const jobTitleRow = employee.locator(".kv-row").filter({ hasText: "Job title" });
-    await expect(jobTitleRow.getByText(EMPLOYEE_JOB_TITLE, { exact: true })).toBeVisible();
-    const departmentRow = employee.locator(".kv-row").filter({ hasText: "Department" });
-    await expect(departmentRow.getByText(EMPLOYEE_DEPARTMENT, { exact: true })).toBeVisible();
 
-    // Back on the dashboard: the Assessment-scoped attempt limit (1 of 1) is
-    // exhausted. The dashboard's next-work resolver then falls back to the legacy
-    // direct-delivery route for the same Question (no assessmentId) — the direct
-    // path this Function also has, with its own policy. Whether a delivered
-    // Question should keep offering the direct path while a delivering Assessment
-    // exists is a delivery-model decision, not something this test invents.
-    await employee.goto("/employee");
-    await expect(employee.getByRole("heading", { name: /^Welcome back, / })).toBeVisible();
-    await expect(employee.getByRole("link", { name: "Continue learning" })).toHaveAttribute(
-      "href",
-      `/employee/questions/${MCQ_KEY}`,
-    );
-  });
+    let assessmentId = 0;
 
-  await adminContext.close();
-  await employeeContext.close();
+    await test.step("the employee home shows the delivered Assessment as simplified outstanding work", async () => {
+      await expect(employee.getByRole("heading", { name: /^Welcome back, / })).toBeVisible();
+      await expect(
+        employee.getByText(new RegExp(`PwC Hong Kong · ${EMPLOYEE_DEPARTMENT}, ${EMPLOYEE_FUNCTION}`)),
+      ).toBeVisible();
+
+      // The shared 52px employee header: Dashboard, Assessments and Course
+      // Library; no Insights.
+      const primary = employee.getByRole("navigation", { name: "Primary" });
+      await expect(primary.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      await expect(primary.getByRole("link", { name: "Assessments", exact: true })).toHaveAttribute(
+        "href",
+        "/employee/assessments",
+      );
+      await expect(
+        primary.getByRole("link", { name: "Course Library", exact: true }),
+      ).toHaveAttribute("href", "/employee/course-library");
+      await expect(primary.getByText("Insights", { exact: true })).toHaveCount(0);
+
+      const card = employee.getByRole("region", { name: "Outstanding work" });
+      await expect(card).toBeVisible();
+      const row = card.locator("[data-home-row]").filter({ hasText: ASSESSMENT_NAME });
+      await expect(row).toHaveCount(1);
+      await expect(row).toHaveAttribute("data-home-state", "not_started");
+      await expect(row).toContainText("Not started");
+      await expect(row).toContainText("Assessment");
+      // The refined outstanding row shows no Question or Attempt counts.
+      await expect(row).not.toContainText("Questions");
+      await expect(row).not.toContainText("Attempts");
+      await expect(row.locator("[data-questions-done]")).toHaveCount(0);
+      await expect(row.locator("[data-attempts-used]")).toHaveCount(0);
+
+      const rowId = await row.getAttribute("data-home-row");
+      expect(rowId).toBeTruthy();
+      assessmentId = Number(rowId);
+      expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
+
+      // The row's Start action resolves into the Attempt journey (entry route or
+      // the direct Question route).
+      await expect(row.getByRole("link", { name: /^Start\b/ })).toBeVisible();
+      await expect(row.getByRole("link", { name: /^Resume\b/ })).toHaveCount(0);
+
+      // The page head has no duplicated actions: Course Library is in the shared
+      // navigation and Start lives on the Outstanding work row.
+      await expect(
+        employee.getByRole("link", { name: "Continue learning", exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        employee.getByRole("link", { name: "Start assessment", exact: true }),
+      ).toHaveCount(0);
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      const homeText = await employee.locator("body").innerText();
+      expect(homeText).not.toMatch(/\bdemo\b/i);
+      expect(homeText).not.toContain("Assessment result");
+      expect(homeText).not.toMatch(/highest counts|average counts/i);
+    });
+
+    await test.step("starting the Attempt enters directly at Question 1 and the Session start posts assessmentId + attempt", async () => {
+      await employee
+        .getByRole("region", { name: "Outstanding work" })
+        .locator(`[data-home-row="${assessmentId}"]`)
+        .getByRole("link", { name: /^Start\b/ })
+        .click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
+      );
+
+      // No Attempt overview: the entry resolves straight into the Question.
+      await expect(employee.getByText("Attempt overview")).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: "Start assessment", exact: true })).toHaveCount(
+        0,
+      );
+
+      // The session header owns Employee home and the one Time remaining clock.
+      await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible();
+      await expect(
+        employee.getByRole("link", { name: "Employee home", exact: true }),
+      ).toHaveAttribute("href", "/employee");
+      await expect(employee.getByText("Time remaining", { exact: true })).toHaveCount(1);
+      await expect(employee.locator("[data-attempt-clock]")).toHaveText(/^\d+:\d{2}$/);
+
+      // The Attempt band names the Assessment, Question, Attempt and Exit
+      // assessment (button, not an Exit link; no clock; no Previous question).
+      const shell = employee.locator("[data-attempt-shell]");
+      await expect(shell).toBeVisible();
+      await expect(shell).toContainText("Assessment");
+      await expect(shell).toContainText(ASSESSMENT_NAME);
+      await expect(shell).toContainText("Question 1 of 1");
+      await expect(shell).toContainText("Attempt 1 of 1");
+      await expect(shell.getByRole("button", { name: "Exit assessment", exact: true })).toBeVisible();
+      await expect(shell.getByRole("link", { name: "Exit", exact: true })).toHaveCount(0);
+      await expect(shell.locator("[data-attempt-clock]")).toHaveCount(0);
+      await expect(employee.getByRole("link", { name: /previous question/i })).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: /previous question/i })).toHaveCount(0);
+
+      // Materials viewer closed by default; Expected output stays in the rail.
+      await expect(
+        employee.locator(
+          '.chat-shell [role="tablist"][aria-label="Open materials"] [role="tab"]',
+        ),
+      ).toHaveCount(0);
+      await expect(employee.locator(".chat-shell")).toHaveClass(/is-two-col/);
+      await expect(employee.getByText("Expected output", { exact: true })).toBeVisible();
+
+      // The first submit starts the Session and the body carries the Assessment
+      // and its Attempt number (the same lifecycle call every delivered Question uses).
+      const sessionRequest = employee.waitForRequest(
+        (request) => request.url().endsWith("/api/sessions") && request.method() === "POST",
+      );
+      // Option B is the seeded correct prompt: the score below is deterministic.
+      await employee.getByRole("button", { name: /^B\b/ }).click();
+      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
+      const startBody = (await sessionRequest).postDataJSON() as {
+        questionKey?: string;
+        assessmentId?: unknown;
+        attempt?: unknown;
+      };
+      expect(startBody.questionKey).toBe(MCQ_KEY);
+      expect(startBody.assessmentId).toBe(assessmentId);
+      expect(startBody.attempt).toBe(1);
+
+      // The last Question opens the Submit confirmation overlay, never a
+      // per-Question report link or a score before Submit (#366).
+      const dialog = employee.getByRole("dialog", { name: `Submit ${ASSESSMENT_NAME}?` });
+      await expect(dialog).toBeVisible({ timeout: 120_000 });
+      await expect(dialog.getByText("All Questions finished", { exact: true })).toBeVisible();
+      await expect(dialog).toContainText("1 of 1 finished");
+      await expect(dialog).toContainText("Attempt 1 of 1");
+      await expect(dialog.getByRole("button", { name: "Keep working", exact: true })).toBeVisible();
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      await expect(employee.locator('a[href*="/result"]')).toHaveCount(0);
+      for (const absent of [
+        "Final Score",
+        "This Attempt's overall score",
+        "Your learner label",
+        "Result breakdown",
+        "What you did well",
+        "What to work on",
+        "Measurement certificate",
+        "Weighted total",
+      ]) {
+        await expect(employee.getByText(absent)).toHaveCount(0);
+      }
+    });
+
+    await test.step("Submit assessment opens the per-Attempt report and the Final Score reaches the home", async () => {
+      await employee
+        .getByRole("dialog", { name: `Submit ${ASSESSMENT_NAME}?` })
+        .getByRole("button", { name: "Submit assessment", exact: true })
+        .click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
+        { timeout: 60_000 },
+      );
+      await expect(employee.getByRole("heading", { name: "Assessment report", level: 1 })).toBeVisible();
+      await expect(
+        employee.getByText("Attempt 1 of 1 · average score · Final Score 100"),
+      ).toBeVisible();
+      await expect(
+        employee.getByText(new RegExp(`^${escapeRegExp(ASSESSMENT_NAME)} · Attempt 1 of 1 · Completed `)),
+      ).toBeVisible();
+      await expect(
+        employee.getByRole("img", { name: "This Attempt's overall score 100.0 out of 100" }),
+      ).toBeVisible();
+
+      // v5 Dossier C: Next steps replaces Recommended courses; a full-marks
+      // MCQ-only Attempt shows the honest fallback, no learner label and no
+      // per-Question result heading.
+      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
+      await expect(
+        employee.getByText("No recommended next steps for this Attempt.", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        employee.getByText(
+          "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
+      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
+      await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
+      await expect(employee.getByText("Multiple choice-only Assessment", { exact: true })).toBeVisible();
+
+      // The report's Attempts selector and actions: Back to home + Return to
+      // Assessments only (its tab follows the state); no View Attempts, no Retake.
+      const attempts = employee.getByRole("group", { name: "Attempts" });
+      await expect(attempts).toBeVisible();
+      const attempt1 = attempts.getByRole("link", { name: /^Attempt 1\b/ });
+      await expect(attempt1).toHaveAttribute("aria-pressed", "true");
+      await expect(attempt1).toHaveAttribute(
+        "href",
+        `/employee/assessments/${assessmentId}/result?attempt=1`,
+      );
+      await expect(employee.getByRole("link", { name: "Back to home", exact: true })).toHaveAttribute(
+        "href",
+        "/employee",
+      );
+      await expect(
+        employee.getByRole("link", { name: "Return to Assessments", exact: true }),
+      ).toHaveAttribute("href", "/employee/assessments?tab=completed");
+      await expect(employee.getByRole("link", { name: /View Attempts/i })).toHaveCount(0);
+      await expect(employee.getByRole("link", { name: /Retake|New attempt/i })).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: /Retake|New attempt/i })).toHaveCount(0);
+      const reportText = await employee.locator("body").innerText();
+      expect(reportText).not.toMatch(/\bdemo\b/i);
+      expect(reportText).not.toContain("Assessment result");
+      expect(reportText).not.toMatch(/highest counts|average counts/i);
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+
+      await employee.getByRole("link", { name: "Back to home", exact: true }).click();
+      await expect(employee).toHaveURL(/\/employee$/);
+      const card = employee.getByRole("region", { name: "Outstanding work" });
+      const row = card.locator(`[data-home-row="${assessmentId}"]`);
+      await expect(row).toHaveAttribute("data-home-state", "completed");
+      await expect(row).toContainText(
+        /Assessment · Completed \d{1,2} [A-Z][a-z]{2} \d{4} · Final Score 100 · across 1 Attempt/,
+      );
+      await expect(row.getByRole("link", { name: /^(Start|Resume)\b/ })).toHaveCount(0);
+      await expect(row.getByRole("link", { name: /^View report\b/ })).toHaveAttribute(
+        "href",
+        `/employee/assessments/${assessmentId}/result?attempt=1`,
+      );
+      // The status strip now names the completed Assessment and its date.
+      const status = employee.locator("[data-home-status]");
+      await expect(status).toContainText(
+        new RegExp(`${escapeRegExp(ASSESSMENT_NAME)} completed \\d{1,2} [A-Z][a-z]{2} \\d{4}`),
+      );
+      await expect(status).not.toContainText("outstanding");
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      const homeText = await employee.locator("body").innerText();
+      expect(homeText).not.toMatch(/\bdemo\b/i);
+      expect(homeText).not.toContain("Assessment result");
+    });
+
+    await test.step("the Assessments list shows the Completed row and the 1-Attempt policy refuses another Attempt", async () => {
+      await employee
+        .getByRole("navigation", { name: "Primary" })
+        .getByRole("link", { name: "Assessments", exact: true })
+        .click();
+      await expect(employee).toHaveURL(/\/employee\/assessments$/);
+      await expect(employee.getByRole("heading", { name: "Assessments", level: 1 })).toBeVisible();
+
+      // The list opens on Outstanding; this employee has nothing outstanding, so
+      // the tab shows its honest empty state and never borrows the completed row.
+      const outstandingPanel = employee.getByRole("tabpanel", { name: "Outstanding", exact: true });
+      await expect(outstandingPanel).toBeVisible();
+      await expect(
+        outstandingPanel.getByRole("heading", { name: "No Assessments in this view" }),
+      ).toBeVisible();
+      await expect(
+        outstandingPanel.locator(`[data-assessment-row][data-assessment-id="${assessmentId}"]`),
+      ).toHaveCount(0);
+
+      await employee.getByRole("tab", { name: "Completed", exact: true }).click();
+      await expect(employee).toHaveURL(/\/employee\/assessments\?tab=completed$/);
+      const completedPanel = employee.getByRole("tabpanel", { name: "Completed", exact: true });
+      await expect(completedPanel).toBeVisible();
+      await expect(completedPanel.getByRole("table", { name: "Completed Assessments" })).toBeVisible();
+      const row = completedPanel.locator(
+        `[data-assessment-row][data-assessment-id="${assessmentId}"]`,
+      );
+      await expect(row).toHaveAttribute("data-state", "completed");
+      await expect(row.locator("[data-state-line]")).toHaveText(
+        /^Completed \d{1,2} [A-Z][a-z]{2} \d{4}$/,
+      );
+      await expect(row.locator("[data-attempts-used]")).toHaveText("1 of 1 used");
+      await expect(row.locator("[data-time-limit]")).toHaveText("30 min");
+      await expect(row.locator("[data-due-date]")).toHaveText("No due date");
+      await expect(row.locator("[data-due-date]")).toHaveAttribute("data-due-status", "none");
+      const finalScore = row.locator("[data-final-score]");
+      await expect(finalScore).toContainText("Final Score");
+      await expect(finalScore).toContainText("100");
+      await expect(finalScore).toContainText("average of 1 scored Attempt");
+      await expect(row.getByRole("link", { name: /^View report\b/ })).toHaveAttribute(
+        "href",
+        `/employee/assessments/${assessmentId}/result?attempt=1`,
+      );
+      await expect(row.getByRole("link", { name: /^New attempt\b/ })).toHaveCount(0);
+      await expect(row.getByRole("link", { name: /^Retake\b/ })).toHaveCount(0);
+      await expect(row.getByRole("button")).toHaveCount(0);
+      await expect(row.locator("[data-questions-done]")).toHaveCount(0);
+      await expect(employee.locator("[data-attempts-region]")).toHaveCount(0);
+
+      const listText = await employee.locator("body").innerText();
+      expect(listText).not.toMatch(/\bdemo\b/i);
+      expect(listText).not.toContain("Assessment result");
+      expect(listText).not.toMatch(/highest counts|average counts/i);
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+
+      const refusal = await employee.evaluate(
+        async ({ url }) => {
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+        },
+        { url: `/api/employee/assessments/${assessmentId}/attempts` },
+      );
+      expect(refusal.status).toBe(409);
+      expect(refusal.body.code).toBe("ATTEMPT_LIMIT_REACHED");
+      expect(refusal.body.maxAttempts).toBe(1);
+      expect(refusal.body.attemptsUsed).toBe(1);
+    });
+
+    await test.step("the admin Session register finds the employee's Session and its Department/Job title facts", async () => {
+      await admin.goto(`/admin/questions/${MCQ_KEY}/sessions`);
+      await expect(admin.getByRole("heading", { name: "Employee Sessions", exact: true })).toBeVisible();
+      await expect(admin.getByRole("heading", { name: "Preview Runs", exact: true })).toBeVisible();
+      const sessionRow = admin
+        .locator('section[aria-label="Employee Sessions"] tbody tr')
+        .filter({ hasText: employeeName })
+        .first();
+      await expect(sessionRow).toBeVisible();
+      await sessionRow.getByRole("link", { name: "Report" }).click();
+      await expect(admin).toHaveURL(/\/sessions\/\d+$/);
+
+      // The admin Session report keeps the per-Question evidence, including the
+      // employee's authored Job title and their Department under the Function.
+      await admin.getByRole("tab", { name: "Session details" }).click();
+      const jobTitleRow = admin.locator(".kv-row").filter({ hasText: "Job title" });
+      await expect(jobTitleRow.getByText(EMPLOYEE_JOB_TITLE, { exact: true })).toBeVisible();
+      const departmentRow = admin.locator(".kv-row").filter({ hasText: "Department" });
+      await expect(departmentRow.getByText(EMPLOYEE_DEPARTMENT, { exact: true })).toBeVisible();
+    });
+  } finally {
+    await adminContext.close();
+    await employeeContext.close();
+  }
 });

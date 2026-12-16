@@ -6,7 +6,7 @@
  * behaviour. Selection by Question Type through the registry.
  */
 
-import type { ProviderContentPart, ProviderTool, ToolExecutor } from "../../provider/types";
+import type { ProviderContentPart, ProviderMessageContent, ProviderTool, ToolExecutor } from "../../provider/types";
 import type { DeveloperMaterial, QuestionRecord, QuestionType } from "../../types";
 import type { AgentRunner, ConversationAgentRunner } from "../ports";
 import type { TurnInputPlan } from "../turn-inputs";
@@ -51,6 +51,12 @@ export interface StrategyTurnContext {
   maxSteps?: number;
   /** Files In / Images In: the resolved inputs for this Turn (ADR-0031). */
   turnInputs?: TurnInputPlan;
+  /**
+   * Completed Turns' recorded file inputs rebuilt as provider content, keyed by
+   * Turn id. The provider is stateless, so a document attached or Material
+   * forwarded on an earlier Turn is re-sent in the chat history (ADR-0031).
+   */
+  historyInputContents?: ReadonlyMap<number, ProviderMessageContent>;
   /** In-Agent-context image Materials as native parts (ticket #44). */
   materialImages?: ProviderContentPart[];
   /** Cancels the pending model run for the examinee's Stop control (#108). */

@@ -197,6 +197,67 @@ export async function planTurnInputs(args: {
   return plan;
 }
 
+/**
+ * Rebuilds request content for a completed Turn's recorded file inputs. The
+ * provider is stateless, so a document attached or a Material forwarded on an
+ * earlier Turn must be re-sent in the chat history (ADR-0031): otherwise the
+ * Agent can see it only in the Turn that carried it. Text comes from the stored
+ * extraction / Question Asset; images come from object storage as data URLs.
+ */
+export async function resolveRecordedTurnInputs(args: {
+  question: QuestionRecord;
+  artifacts: ArtifactSnapshot[];
+  inputs: readonly TurnInputEvidence[];
+  storage: ObjectStorage;
+  extraction?: ExtractionPort;
+  /** Images already delivered every Turn (in-Agent-context Materials) are not re-sent here. */
+  excludeQuestionAssetIds?: ReadonlySet<number>;
+}): Promise<TurnInputPlan> {
+  const textBlocks: string[] = [];
+  const imageParts: ProviderContentPart[] = [];
+  const inputs = [...args.inputs];
+  if (inputs.length === 0) return { inputs, textBlocks, imageParts, artifacts: [] };
+  const byArtifactId = new Map(args.artifacts.map((artifact) => [artifact.id, artifact]));
+  const extraction = args.extraction ?? createLocalExtractionPort();
+  for (const input of inputs) {
+    if (input.kind === "image") {
+      if (input.source === "material" && input.questionAssetId !== null) {
+        if (args.excludeQuestionAssetIds?.has(input.questionAssetId)) continue;
+        const asset = args.question.materialAssets.find((candidate) => candidate.id === input.questionAssetId);
+        if (!asset) {
+          throw new SessionEngineError("QUESTION_ASSET_NOT_FOUND", `The file behind "${input.filename}" is missing.`);
+        }
+        const object = await args.storage.getObject(asset.storageKey);
+        if (!object) throw new SessionEngineError("STORAGE_FAILED", `"${input.filename}" could not be read.`);
+        imageParts.push({ type: "image_url", imageUrl: imageDataUrl(asset.mimeType, object.body) });
+      } else if (input.source === "upload" && input.artifactId !== null) {
+        const artifact = byArtifactId.get(input.artifactId);
+        if (!artifact) {
+          throw new SessionEngineError("ARTIFACT_NOT_FOUND", `"${input.filename}" is no longer on this Session.`);
+        }
+        imageParts.push({ type: "image_url", imageUrl: await storedImageDataUrl(artifact, args.storage) });
+      }
+      continue;
+    }
+    let text = "";
+    if (input.source === "upload" && input.artifactId !== null) {
+      const artifact = byArtifactId.get(input.artifactId);
+      if (!artifact) {
+        throw new SessionEngineError("ARTIFACT_NOT_FOUND", `"${input.filename}" is no longer on this Session.`);
+      }
+      text = await documentText(artifact.extractedText, artifact, extraction, args.storage);
+    } else if (input.source === "material" && input.questionAssetId !== null) {
+      const asset = args.question.materialAssets.find((candidate) => candidate.id === input.questionAssetId);
+      if (!asset) {
+        throw new SessionEngineError("QUESTION_ASSET_NOT_FOUND", `The file behind "${input.filename}" is missing.`);
+      }
+      text = asset.extractedText ?? "";
+    }
+    textBlocks.push(turnInputTextBlock(input, text));
+  }
+  return { inputs, textBlocks, imageParts, artifacts: [] };
+}
+
 async function storedImageDataUrl(artifact: ArtifactSnapshot, storage: ObjectStorage): Promise<string> {
   const object = await storage.getObject(artifact.storageKey);
   if (!object) throw new SessionEngineError("STORAGE_FAILED", `"${artifact.filename}" could not be read.`);

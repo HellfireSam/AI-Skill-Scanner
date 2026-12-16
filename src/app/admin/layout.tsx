@@ -1,6 +1,8 @@
 import { AppTopbar } from "@/components/AppTopbar";
 import { PrimaryNav } from "@/components/NavLinks";
 import { requireAdminIdentity } from "@/lib/auth/server";
+import "../styles/admin.css";
+import "../styles/report.css";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // Role check at the layout boundary: an employee never renders an admin page.

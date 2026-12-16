@@ -1,6 +1,6 @@
 {
   "id": "T-20261214-002",
-  "title": "Examinee report — the result an employee sees when an Assessment finishes",
+  "title": "Assessment report \u2014 the report an employee sees for a finished Attempt",
   "status": "implemented",
   "target": "uiux",
   "issuedBy": "HellfireSam",
@@ -9,10 +9,10 @@
     "admin-session-report-single",
     "admin-session-report-conversation"
   ],
-  "brief": "Design the report an Examinee sees when they finish an Assessment. Today the employee lands on the same Session report an admin reads: app chrome, page head, the Overview / Transcript / Scoring tabs and the full evidence tables — a compliance record, not a result the employee can act on. Design the employee-facing result surface for the three Question types (Multiple choice, Single prompt, Conversation) under a published Assessment, covering: the score and what it means (scale, level or band, comparison to own history or Function only where honest); the dimension breakdown the Question measures; the specific evidence behind the score (rubric field outcomes, transcript moments, material use); clearly worded strengths and gaps; the Attempt context (attempt N of M, aggregation rule, the other attempts); one clear next step (retry, next Question, or learning); and the way back to the employee home. Handle the finish states: scored, scoring, failed, and one attempt within a multi-attempt Assessment. Propose 2–3 coherent directions over the same data (for example A · Result-first, B · Evidence-led, C · Coaching-first) for the issuer to choose. Keep product copy truthful — never invent a score; UIUX only, and any analytics / percentile / coaching data model needed goes to a one-page docs/specs draft linked from notes. Source truth: docs/review/src/pages/admin-session-report-*.html and src/components/report/*. Out of scope: changing scoring, storage, or the admin report.",
-  "summary": "Per-Assessment examinee report in four switchable design options: Current (retained), A · Warm panels, B · Editorial, and a full-screen Dashboard that mirrors the supplied reference and fits the viewport without scrolling (uses the issuer-supplied hero PNG from the employee home view). Content: overall score donut with peer average and percentile, learner label with the Novice–Expert scale, dimension breakdown with peer markers/weights by Assessment make-up (MCQ-only excludes Deliverable/Prompting/Token Efficiency; mixed shows all four), general AI-fluency strengths/gaps, recommended courses, Back to home / Return to Assessments only. States: completed, scoring in progress and not finished (polished pending cards with question progress ring), one unscorable Question counted as 0.",
+  "brief": "Design the report an Examinee sees when they finish an Assessment. Today the employee lands on the same Session report an admin reads: app chrome, page head, the Overview / Transcript / Scoring tabs and the full evidence tables \u2014 a compliance record, not a result the employee can act on. Design the employee-facing result surface for the three Question types (Multiple choice, Single prompt, Conversation) under a published Assessment, covering: the score and what it means (scale, level or band, comparison to own history or Function only where honest); the dimension breakdown the Question measures; the specific evidence behind the score (rubric field outcomes, transcript moments, material use); clearly worded strengths and gaps; the Attempt context (attempt N of M, aggregation rule, the other attempts); one clear next step (retry, next Question, or learning); and the way back to the employee home. Handle the finish states: scored, scoring, failed, and one attempt within a multi-attempt Assessment. Propose 2\u20133 coherent directions over the same data (for example A \u00b7 Result-first, B \u00b7 Evidence-led, C \u00b7 Coaching-first) for the issuer to choose. Keep product copy truthful \u2014 never invent a score; UIUX only, and any analytics / percentile / coaching data model needed goes to a one-page docs/specs draft linked from notes. Source truth: docs/review/src/pages/admin-session-report-*.html and src/components/report/*. Out of scope: changing scoring, storage, or the admin report.",
+  "summary": "Per-Attempt employee Assessment report (renamed from 'examinee report'/'Assessment result' on 14 Dec 2026; per Attempt following the round-2 answer). The issuer chose the full-screen Dashboard design and it shipped. Content: overall score, learner label, dimension breakdown by Assessment make-up, Assessment comparison (peer average/percentile), general AI-fluency strengths/gaps, recommended courses, Back to home / Return to Assessments; states completed, scoring, incomplete, one unscorable counted as 0. Each finished Attempt has its own report; the Final Score is the Assessment-level aggregate. It is the only report designed for examinees; no per-Question report for examinees.",
   "createdAt": "2026-12-14T03:06:09.724Z",
-  "updatedAt": "2026-12-14T11:18:43.416Z",
+  "updatedAt": "2026-12-14T13:55:00.000Z",
   "confirmedAt": "2026-12-14T09:47:19.510Z",
   "implementedAt": "2026-12-14T11:18:43.416Z",
   "proposal": {
@@ -24,8 +24,8 @@
     },
     "nodes": {
       "employee-assessment-result": {
-        "label": "Assessment result · Examinee",
-        "group": "Employee · Results"
+        "label": "Assessment report \u00b7 Examinee",
+        "group": "Employee \u00b7 Results"
       }
     },
     "groups": null

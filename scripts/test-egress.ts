@@ -98,9 +98,9 @@ import {
 } from "../src/lib/skills";
 import type { SkillPackage, SkillToolContext } from "../src/lib/skills";
 import { webResearchSkill } from "../src/lib/skills/web-research";
-import { suite, assert, equal, database, withEnvAsync } from "../tests/harness/index";
+import { case as testCase, suite, assert, equal, database, withEnvAsync } from "../tests/harness/index";
 
-suite("egress", async () => {
+suite("egress", () => {
 
 
 async function throwsEgress(
@@ -219,7 +219,6 @@ function base64(value: string): string {
 // ---------------------------------------------------------------------------
 
 async function urlAndAddressTests(): Promise<void> {
-  console.log("\nURL and address validation");
   equal(validateEgressUrl("https://example.com/a?b=1").hostname, "example.com", "an HTTPS URL is accepted");
   for (const [url, code] of [
     ["http://example.com", "insecure_scheme"],
@@ -280,7 +279,6 @@ async function urlAndAddressTests(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function searchTests(): Promise<void> {
-  console.log("\nSearch through the provider-agnostic seam");
   {
     const transport = scriptedTransport([
       { status: 200, headers: { "content-type": "application/json" }, body: braveBody },
@@ -454,7 +452,6 @@ async function searchTests(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function fetchTests(): Promise<void> {
-  console.log("\nPage fetch transport rules");
   {
     const transport = scriptedTransport([
       { status: 200, headers: { "content-type": "text/html; charset=utf-8" }, body: "<html><body>Report</body></html>" },
@@ -616,7 +613,6 @@ async function fetchTests(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function budgetTests(): Promise<void> {
-  console.log("\nCall budgets");
   const searchResponse = { status: 200, headers: { "content-type": "application/json" }, body: braveBody };
   {
     const transport = scriptedTransport([searchResponse]);
@@ -671,7 +667,6 @@ async function budgetTests(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function fixtureTests(): Promise<void> {
-  console.log("\nFixture replay");
   clearEgressFixtureCache();
   const config = testConfig({ mode: "fixture", searchCredentialConfigured: false });
   const searchUrl = braveSearchProvider.buildRequest({
@@ -744,7 +739,6 @@ function committedFixtures(): EgressFixtureStore {
 }
 
 async function webResearchTests(): Promise<void> {
-  console.log("\nweb-research package (search_web + fetch_page)");
   const pack = getSkillPackage("web-research");
   assert(pack !== null, "the web-research package is registered read-only");
   equal(pack?.network, true, "web-research declares governed network use");
@@ -980,7 +974,6 @@ function guardedPort(options: {
 }
 
 async function guardrailTests(): Promise<void> {
-  console.log("\nGuarded egress: untrusted-content screening and advisory relevance (#54)");
 
   {
     const { guard } = guardedPort({});
@@ -1180,9 +1173,11 @@ async function guardrailTests(): Promise<void> {
 // Deployment configuration and boot validation
 // ---------------------------------------------------------------------------
 
+function testEnv(values: Record<string, string | undefined>): NodeJS.ProcessEnv {
+  return values as NodeJS.ProcessEnv;
+}
+
 async function configTests(): Promise<void> {
-  console.log("\nDeployment configuration");
-  const testEnv = (values: Record<string, string | undefined>): NodeJS.ProcessEnv => values as NodeJS.ProcessEnv;
   const defaults = resolveEgressConfig(testEnv({}));
   equal(defaults.enabled, false, "network egress defaults off");
   equal(defaults.mode, "live", "egress mode defaults live");
@@ -1258,8 +1253,9 @@ async function configTests(): Promise<void> {
     unknownProvider = error instanceof EgressConfigError ? error : null;
   }
   assert((unknownProvider?.message ?? "").includes("ghost"), "boot fails on a provider with no adapter");
+}
 
-  console.log("\nPlatform record (masked)");
+async function platformRecordTests(): Promise<void> {
   const recordEnv = testEnv({
     NETWORK_EGRESS_ENABLED: "true",
     PFE_EGRESS_MODE: "live",
@@ -1335,7 +1331,6 @@ function testPackage(overrides: Partial<SkillPackage> = {}): SkillPackage {
 }
 
 async function skillTests(): Promise<void> {
-  console.log("\nSkill contract");
   const asyncPackage = testPackage({
     name: "test-async",
     tools: [
@@ -1609,7 +1604,6 @@ function configWithEgress(
 }
 
 async function databaseTests(): Promise<void> {
-  console.log("\nPersisted policy, recorded warning, refusals and usage (#54, real Postgres)");
   const env = {
     OPERATOR_CONSOLE_ENABLED: "true",
     ARTIFACT_URL_SECRET: "egress-test-signing-secret",
@@ -2306,19 +2300,15 @@ function nearCost(actual: number, expected: number, message: string): void {
 
 // ---------------------------------------------------------------------------
 
-async function main(): Promise<void> {
-  console.log("Governed network egress (ADR-0037, ticket #50)");
-  await urlAndAddressTests();
-  await searchTests();
-  await fetchTests();
-  await budgetTests();
-  await fixtureTests();
-  await webResearchTests();
-  await guardrailTests();
-  await configTests();
-  await skillTests();
-  await databaseTests();
-}
-
-await main();
+testCase("URL and address validation", urlAndAddressTests);
+testCase("Search through the provider-agnostic seam", searchTests);
+testCase("Page fetch transport rules", fetchTests);
+testCase("Call budgets", budgetTests);
+testCase("Fixture replay", fixtureTests);
+testCase("web-research package (search_web + fetch_page)", webResearchTests);
+testCase("Guarded egress: untrusted-content screening and advisory relevance (#54)", guardrailTests);
+testCase("Deployment configuration", configTests);
+testCase("Platform record (masked)", platformRecordTests);
+testCase("Skill contract", skillTests);
+testCase("Persisted policy, recorded warning, refusals and usage (#54, real Postgres)", databaseTests);
 });

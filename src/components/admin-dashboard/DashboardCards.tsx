@@ -23,13 +23,12 @@ import {
  * chart library, no client JavaScript, and they render with JS disabled.
  */
 
-/** Dot colour steps by level band; the tone only supports the labelled bands. */
+/** Dot colour steps by the four learner label bands. */
 const DOT_LEVEL_CLASS: Record<LevelName, string> = {
-  Novice: styles.dotNovice,
-  Explorer: styles.dotExplorer,
-  Practitioner: styles.dotPractitioner,
-  Advanced: styles.dotAdvanced,
-  Expert: styles.dotExpert,
+  Foundational: styles.dotFoundational,
+  Emerging: styles.dotEmerging,
+  Practicing: styles.dotPracticing,
+  Fluent: styles.dotFluent,
 };
 
 /** Symmetric stack offsets 1–3 map to the module's up/down classes. */
@@ -124,7 +123,7 @@ export function CapabilityOverviewCard() {
 
         <div className={styles.plot}>
           <div className={styles.plotArea} role="img" aria-label={PLOT_LABEL}>
-            {/* Shaded Novice → Expert level bands, threshold-true (40/20/20/10/10). */}
+            {/* Shaded Foundational → Fluent learner-label bands, threshold-true (40/25/20/15). */}
             {LEVEL_BANDS.map((band, index) => (
               <div
                 key={band.name}
@@ -225,7 +224,7 @@ export function AreaProgressCard() {
           Area progress at a glance
         </h2>
       </div>
-      <p className={styles.cardSub}>Share of employees at Practitioner or above.</p>
+      <p className={styles.cardSub}>Share of employees at Practicing or above.</p>
       <ul className={styles.areaRings}>
         {AREAS.map((area) => (
           <Gauge key={area.name} area={area} />
@@ -279,7 +278,7 @@ export function HeatMapCard() {
       <div className={styles.heatWrap}>
         <table className={styles.heatTable}>
           <caption className="sr-only">
-            Share of employees at Practitioner or above, by Function and team, across AI Essentials,
+            Share of employees at Practicing or above, by Function and team, across AI Essentials,
             Role-based Simulations, Prompting and Overall. The colour scale runs from under 35% to 65% and
             over; every cell prints its value.
           </caption>

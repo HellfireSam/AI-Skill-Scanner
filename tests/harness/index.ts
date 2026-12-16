@@ -9,11 +9,19 @@
  *
  * The harness sits on Node 24's built-in `node:test`, so filtering, watch mode,
  * per-test timeouts and the reporter come from the runtime, not a dependency.
+ * Converted suites declare their scenarios with `case()` (exported under the
+ * reserved-word alias, so suites import `case as testCase`); each case is a
+ * nested `node:test` subtest with its own name, timeout and failure result.
  */
 
 export { AssertionFailure, assert, close, equal, matches, rejects, throws } from "./assertions";
-export { suite, closeHarnessResources, DEFAULT_SUITE_TIMEOUT_MS } from "./lifecycle";
-export type { SuiteOptions } from "./lifecycle";
+export {
+  registerCase as case,
+  suite,
+  closeHarnessResources,
+  DEFAULT_SUITE_TIMEOUT_MS,
+} from "./lifecycle";
+export type { CaseOptions, SuiteOptions } from "./lifecycle";
 export { database, rebaselineCertificate, resetTestDatabase, resolveTestDatabaseUrl } from "./database";
 export type { SeedProfile, TestDatabase } from "./database";
 export { withEnv, withEnvAsync } from "./env";

@@ -1,19 +1,20 @@
-import { TAKEAWAYS } from "./demo-data";
+import { TAKEAWAYS } from "./static-figures";
 import { Icon } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /**
- * Card 5 — "Key takeaways and next steps" (full width along the bottom of the
- * grid): what the employee does well, what to improve and the dated next steps.
- * The coaching copy and its dimension scores are the agreed static demo data.
+ * Row 3 — "Key takeaways" (full width along the bottom of the grid): what the
+ * employee does well and what to improve. The coaching copy is the approved
+ * static figures; the revised T-006 home removes the third next-steps column.
+ * The card carries the same title size as the four cards above, with the two
+ * coaching columns as its sections.
  */
 export function TakeawaysCard() {
   return (
     <section className={`${styles.card} ${styles.take}`} aria-labelledby="employee-takeaways-title">
-      <div className={styles.takeHead}>
-        <Icon name="bulb" className={styles.takeHeadIcon} />
+      <div className={styles.cardHead}>
         <h2 className={styles.cardTitle} id="employee-takeaways-title">
-          Key takeaways and next steps
+          Key takeaways
         </h2>
       </div>
 
@@ -44,23 +45,6 @@ export function TakeawaysCard() {
               </li>
             ))}
           </ul>
-        </div>
-
-        <div className={styles.takeCol}>
-          <h3 className={`${styles.takeColHeading} ${styles.takeNext}`}>
-            <Icon name="next" />
-            {TAKEAWAYS.nextSteps.heading}
-          </h3>
-          <div className={styles.next}>
-            {TAKEAWAYS.nextSteps.items.map((item) => (
-              <div key={item.action} className={styles.nextRow}>
-                <span className={`${styles.nextDate} ${styles.num}`}>{item.date}</span>
-                <span className={styles.nextText}>
-                  <b>{item.action}</b> · {item.meta}
-                </span>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
     </section>

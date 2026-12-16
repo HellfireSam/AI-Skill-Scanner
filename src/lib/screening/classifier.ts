@@ -168,7 +168,8 @@ export function createCatalogScreeningClassifier(): ScreeningClassifier {
           messages: [{ role: "user", content: classifierUserMessage(source, task) }],
           model: resolved.providerModelId,
           temperature: 0,
-          maxTokens: 400,
+          maxTokens: 600,
+          reasoningEffort: "none",
         })) {
           if (event.type === "token") output += event.text;
           if (event.type === "done") {

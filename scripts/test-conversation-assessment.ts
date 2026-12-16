@@ -46,7 +46,6 @@ import {
 import { scoreConversationAttempt, type ConversationVerdict } from "../src/lib/engine/conversation-scoring";
 import { fieldMeetsTarget } from "../src/lib/scoring";
 import { fullMarksFieldValue } from "../src/lib/scoring-rules";
-import { closeDb } from "../src/lib/db/client";
 import { prepareConversationJudgePayload } from "../src/lib/judge/conversation-payload";
 import { buildPlatformRecord } from "../src/lib/platform-record";
 import type { QuestionRecord } from "../src/lib/types";
@@ -85,9 +84,9 @@ import {
   KAPPA_THRESHOLD,
   worksheetCsv,
 } from "../src/lib/calibration";
-import { suite, assert, equal, database, rejects } from "../tests/harness/index";
+import { case as testCase, suite, assert, equal, database, rejects } from "../tests/harness/index";
 
-suite("conversation-assessment", async () => {
+suite("conversation-assessment", () => {
 
 
 // ---------------------------------------------------------------------------
@@ -320,7 +319,6 @@ function turnsForFixture(): Parameters<typeof prepareConversationJudgePayload>[0
 // ---------------------------------------------------------------------------
 
 async function testPayloadBuilder(): Promise<void> {
-  console.log("payload builder (pinned evidence only)");
   const fixture = loadFixture();
   const question = fixtureQuestion();
   const payload = prepareConversationJudgePayload({
@@ -464,7 +462,6 @@ async function testPayloadBuilder(): Promise<void> {
  * replay seam invents a verdict for a rubric the recording never judged.
  */
 async function testHistoricalPrefixReader(): Promise<void> {
-  console.log("versioned historical reader: pre-fix protocol v4 Attempts stay readable (#287)");
   const file = path.join(
     process.cwd(),
     "data",
@@ -556,21 +553,10 @@ async function testHistoricalPrefixReader(): Promise<void> {
 }
 
 async function testWorkerAndInjection(): Promise<void> {
-  console.log("protocol v5 against the real judge-only Python worker (loopback stub)");
   const fixture = loadFixture();
-  // The protocol fixture is a passing recording; derive a not-elicited variant so
-  // the contract's missing-occasion path is exercised without a committed
-  // fixture inventing an unelicited verdict.
-  const unelicitedWorkerFields = structuredClone(fixture.response.fields)!;
-  unelicitedWorkerFields.conv_audience_defined = {
-    value: false,
-    elicited: false,
-    elicitReason: "The reference conversation never states the audience and does not tailor the output.",
-    overview: "No Turn states the intended audience for the output.",
-  };
   const stub = await startStubServer();
   try {
-    stub.setContent(JSON.stringify({ fields: unelicitedWorkerFields }));
+    stub.setContent(JSON.stringify({ fields: fixture.response.fields }));
     const workbookText = "[Sheet: Bridge]\nLine\tPoints\nPrice\t-0.8\nMix\t-1.1";
     const request = requestFor(fixture, {
       llm: {
@@ -603,10 +589,10 @@ async function testWorkerAndInjection(): Promise<void> {
       (verdicts.conv_prompt_clarity.quote ?? "").includes("renewal brief for Northwind Traders"),
       "a positive prompt verdict carries a verbatim quote",
     );
-    equal(verdicts.conv_audience_defined.elicited, false, "a not-elicited field keeps its state");
+    equal(verdicts.conv_audience_defined.elicited, true, "an elicited fixed rubric keeps its state");
     assert(
-      (verdicts.conv_audience_defined.elicitReason ?? "").includes("never states the audience"),
-      "a not-elicited field carries its reason",
+      (verdicts.conv_audience_defined.quote ?? "").includes("short executive summary for the account team"),
+      "a positive fixed-rubric verdict carries its verbatim quote",
     );
     const deliverableEvidence = verdicts.del_delivers_response?.evidence ?? "";
     assert(deliverableEvidence.length > 0, "an elicited Deliverable verdict carries its Submission evidence note");
@@ -622,8 +608,8 @@ async function testWorkerAndInjection(): Promise<void> {
     );
     equal(
       unelicitedFields(request.configuration.fields, verdicts).map((field) => field.key),
-      ["conv_audience_defined"],
-      "the proof names every configured field the task did not elicit (#164)",
+      [],
+      "every configured field with an occasion is elicited",
     );
     equal(run.response.judgeTokens?.total, 36, "judge tokens are summed across the two passes");
     equal(run.response.judgeModel, "stub-judge-model", "the judge model identity is returned");
@@ -654,13 +640,42 @@ async function testWorkerAndInjection(): Promise<void> {
     equal(liveVerdicts.del_delivers_response.noAction, undefined, "a field short of its target never claims no action is needed");
     assert(
       liveVerdicts.conv_audience_defined.overview !== undefined &&
-        liveVerdicts.conv_audience_defined.noAction === undefined &&
+        liveVerdicts.conv_audience_defined.noAction === true &&
         liveVerdicts.conv_audience_defined.tip === undefined,
-      "a not-elicited field explains itself but carries no performance signal",
+      "a fixed rubric met in full explains itself and carries its no-action signal",
     );
 
     // The real worker made the two passes against the local stub.
     assert(stub.requests.length === 2, "the worker made one call per pass");
+
+    // A genuinely missing occasion (an empty Submission for a Deliverable field)
+    // still stays not elicited with its reason; only a field with material is
+    // scored for an unmet criterion.
+    const noSubmissionFields = structuredClone(fixture.response.fields)!;
+    noSubmissionFields.del_delivers_response = {
+      value: false,
+      elicited: false,
+      elicitReason: "No Submission text or attachment was available to judge.",
+      overview: "No Submission was available for the Deliverable field.",
+    };
+    stub.setContent(JSON.stringify({ fields: noSubmissionFields }));
+    const noSubmissionRequest = requestFor(fixture, {
+      llm: { ...requestFor(fixture).llm, baseUrl: stub.baseUrl, apiKey: "stub-key" },
+      submission: { text: "", attachments: [] },
+    });
+    const noSubmissionRun = await runConversationJudgeWorker(noSubmissionRequest);
+    const noSubmissionVerdicts = validateConversationJudgeResponse(noSubmissionRequest, noSubmissionRun.response).verdicts;
+    equal(noSubmissionVerdicts.del_delivers_response.elicited, false, "an empty Submission leaves the Deliverable not elicited");
+    assert(
+      (noSubmissionVerdicts.del_delivers_response.elicitReason ?? "").includes("No Submission"),
+      "a genuinely missing occasion carries its reason",
+    );
+    equal(
+      unelicitedFields(noSubmissionRequest.configuration.fields, noSubmissionVerdicts).map((field) => field.key),
+      ["del_delivers_response"],
+      "the elicitation proof names only the genuinely unoccasioned field",
+    );
+
     const first = stub.requests[0];
     assert(
       first.authorization === "Bearer stub-key",
@@ -687,6 +702,12 @@ async function testWorkerAndInjection(): Promise<void> {
     // #176: the worker prompt asks for the report's per-field material.
     assert(user.includes('"overview"') && user.includes('"criteria"'), "the judge prompt asks for the overview and criteria");
     assert(user.includes('"evidenceItems"') && user.includes('"tip"') && user.includes('"noAction"'), "the judge prompt asks for structured items and the performance signal");
+    assert(
+      user.includes("ALWAYS have an occasion") &&
+        user.includes("the field scores 0") &&
+        user.includes('NEVER use "elicited": false'),
+      "the judge prompt distinguishes an unmet criterion (score 0) from a missing occasion",
+    );
     // #193: the tip is general prompting guidance, not a field-specific correction.
     assert(
       /general prompting guidance/i.test(user),
@@ -751,7 +772,6 @@ async function testWorkerAndInjection(): Promise<void> {
 }
 
 async function testMalformedReplies(): Promise<void> {
-  console.log("response validation (never silently scored)");
   const fixture = loadFixture();
   const stub = await startStubServer();
   try {
@@ -860,7 +880,6 @@ async function testMalformedReplies(): Promise<void> {
 }
 
 async function testFieldCommentaryContract(): Promise<void> {
-  console.log("protocol v4/v5 per-field commentary (#176)");
   const fixture = loadFixture();
   const request = requestFor(fixture);
 
@@ -1017,7 +1036,6 @@ async function testFieldCommentaryContract(): Promise<void> {
 }
 
 async function testZeroAtTargetParity(): Promise<void> {
-  console.log("zero_at_target full-marks parity (TypeScript curve vs judge worker, ADR-0054)");
   const fixture = loadFixture();
   const stub = await startStubServer();
   try {
@@ -1090,7 +1108,6 @@ async function testZeroAtTargetParity(): Promise<void> {
 }
 
 async function testIndependentPasses(): Promise<void> {
-  console.log("repeat-pass aggregation");
   const fixture = loadFixture();
   const stub = await startStubServer();
   try {
@@ -1146,7 +1163,6 @@ function stubLlmFor(fixture: AssessmentFixture, baseUrl: string, overrides: Part
 }
 
 async function testJudgeCallRetry(): Promise<void> {
-  console.log("assessor resilience: transient and cut-off replies are retried (ADR-0053)");
   const fixture = loadFixture();
   const fieldCount = fixture.payload.configuration.fields.length;
   const valid = () => JSON.stringify({ fields: fixture.response.fields });
@@ -1201,7 +1217,6 @@ async function testJudgeCallRetry(): Promise<void> {
 }
 
 async function testContractRepair(): Promise<void> {
-  console.log("assessor resilience: contract violations are repaired (ADR-0053)");
   const fixture = loadFixture();
   const valid = () => JSON.stringify({ fields: fixture.response.fields });
   const stub = await startStubServer();
@@ -1272,13 +1287,54 @@ async function testContractRepair(): Promise<void> {
       filled.response.fields?.conv_output_validation !== undefined,
       "the repaired reply returns the omitted field",
     );
+
+    // A fixed Conversation rubric marked "not elicited" is repaired into an
+    // elicited failing verdict with its value held: an unmet criterion is a 0
+    // score, not a missing occasion and not a certificate failure.
+    const unmetFixed = structuredClone(fixture.response.fields)!;
+    unmetFixed.conv_output_validation = {
+      value: false,
+      elicited: false,
+      elicitReason: "No Turn asks the AI to validate its output.",
+      overview: "No Turn requests verification of the AI's work.",
+      criteria: "No examinee Turn requests verification against a source or challenges the AI's figures.",
+      evidenceItems: [
+        {
+          item: "No validation request",
+          description: "No examinee Turn asks the agent to check its figures or conclusions against a source.",
+        },
+      ],
+      tip: "Ask the agent to verify a load-bearing fact against a source before relying on the output.",
+    };
+    stub.setContent(JSON.stringify({ fields: unmetFixed }));
+    before = stub.requests.length;
+    const scoredZero = await runConversationJudgeWorker(request());
+    equal(stub.requests.length - before, 2, "a fixed rubric marked not elicited is repaired");
+    equal(
+      scoredZero.response.fields?.conv_output_validation.elicited,
+      true,
+      "a fixed Conversation rubric is always elicited",
+    );
+    equal(
+      scoredZero.response.fields?.conv_output_validation.value,
+      false,
+      "the repair keeps the failing value rather than moving the judgement",
+    );
+    equal(
+      scoredZero.response.fields?.conv_output_validation.elicitReason,
+      undefined,
+      "an elicited verdict carries no elicit reason",
+    );
+    assert(
+      (scoredZero.response.warnings ?? []).some((warning) => warning.includes("repaired")),
+      "the worker reports the elicitation repair",
+    );
   } finally {
     await stub.close();
   }
 }
 
 async function testRepairExhaustion(): Promise<void> {
-  console.log("assessor resilience: an unrepaired reply fails honestly and is not cached (ADR-0053)");
   const fixture = loadFixture();
   const valid = () => JSON.stringify({ fields: fixture.response.fields });
   const legacy = () => JSON.stringify({ fields: legacyFieldsOf(fixture) });
@@ -1333,7 +1389,6 @@ async function testRepairExhaustion(): Promise<void> {
 }
 
 function testJudgeModelSeparation(): void {
-  console.log("separate judge Model (ADR-0036, #57)");
   const fixture = loadFixture();
   const previous = process.env.JUDGE_MODEL;
   try {
@@ -1375,7 +1430,6 @@ function testJudgeModelSeparation(): void {
 }
 
 function testSanitisedQueuePayload(): void {
-  console.log("queued payload carries no credential");
   const fixture = loadFixture();
   const request = requestFor(fixture);
   request.llm.apiKey = "sk-super-secret";
@@ -1384,26 +1438,30 @@ function testSanitisedQueuePayload(): void {
   equal(sanitized.llm.modelId, request.llm.modelId, "the queued request keeps the catalog Model id");
 }
 
-async function main(): Promise<void> {
-  console.log("Conversation assessment protocol v5 and scoring (ADR-0036)\n");
-  await testPayloadBuilder();
-  await testHistoricalPrefixReader();
-  await testWorkerAndInjection();
-  await testMalformedReplies();
-  await testFieldCommentaryContract();
-  await testZeroAtTargetParity();
-  await testIndependentPasses();
-  await testJudgeCallRetry();
-  await testContractRepair();
-  await testRepairExhaustion();
-  testJudgeModelSeparation();
-  testSanitisedQueuePayload();
-  await testConversationScoringMath();
-  testCalibrationArithmetic();
-  await partB();
-  await closeDb();
-}
-
+testCase("payload builder (pinned evidence only)", testPayloadBuilder);
+testCase("versioned historical reader: pre-fix protocol v4 Attempts stay readable (#287)", testHistoricalPrefixReader);
+testCase("protocol v5 against the real judge-only Python worker (loopback stub)", testWorkerAndInjection);
+testCase("response validation (never silently scored)", testMalformedReplies);
+testCase("protocol v4/v5 per-field commentary (#176)", testFieldCommentaryContract);
+testCase("zero_at_target full-marks parity (TypeScript curve vs judge worker, ADR-0054)", testZeroAtTargetParity);
+testCase("repeat-pass aggregation", testIndependentPasses);
+testCase("assessor resilience: transient and cut-off replies are retried (ADR-0053)", testJudgeCallRetry);
+testCase("assessor resilience: contract violations are repaired (ADR-0053)", testContractRepair);
+testCase("assessor resilience: an unrepaired reply fails honestly and is not cached (ADR-0053)", testRepairExhaustion);
+testCase("separate judge Model (ADR-0036, #57)", testJudgeModelSeparation);
+testCase("queued payload carries no credential", testSanitisedQueuePayload);
+testCase("Conversation scoring math (pure)", testConversationScoringMath);
+testCase("calibration tooling (ADR-0036, #62)", testCalibrationArithmetic);
+testCase("Conversation execution certificate (ADR-0036, #60)", certificateScenario);
+testCase(
+  "Validation judges the replayed Conversation's composed deliverable (#145)",
+  validationComposedReplayScenario,
+);
+testCase("Conversation scoring path (real Postgres)", partB);
+testCase(
+  "Token Efficiency is scored against a Goal token usage below the cap (ADR-0044)",
+  tokenEfficiencyScenario,
+);
 
 // ---------------------------------------------------------------------------
 // Part B: the engine scoring path (real Postgres, offline)
@@ -1532,7 +1590,6 @@ async function finishConversationSession(args: {
 }
 
 async function testConversationScoringMath(): Promise<void> {
-  console.log("Conversation scoring math (pure)");
   const question = {
     ...fixtureQuestion(),
     fields: [
@@ -1741,7 +1798,6 @@ function certificationFixture(): NonNullable<ReturnType<typeof loadConversationA
 }
 
 async function testCertificate(organizationId: number, question: QuestionRecord): Promise<void> {
-  console.log("Conversation execution certificate (ADR-0036, #60)");
   const replay = replayRunner(question.key);
   // The pinned material carries no authored submission (#145): Validation judges
   // the replay's own final reply.
@@ -1818,12 +1874,13 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
     "the low Reference Score is still recorded",
   );
 
-  // A configured field the reference never elicits is a named Not-Ready reason.
+  // A configured non-fixed field the reference genuinely never elicits is still
+  // a named Not-Ready reason (#164).
   const unelicited = certificationFixture();
   const blockedFields: NonNullable<typeof unelicited.fields> = {};
   for (const [key, verdict] of Object.entries(unelicited.fields ?? {})) {
-    blockedFields[key] = key === "conv_audience_defined"
-      ? { value: false, elicited: false, elicitReason: "The reference never corrects an error." }
+    blockedFields[key] = key === "del_delivers_response"
+      ? { value: false, elicited: false, elicitReason: "The reference produced no deliverable to judge." }
       : verdict;
   }
   const rejected = await evaluateQuestionPipeline(question, {
@@ -1835,8 +1892,34 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
     (rejected.error ?? "").includes("does not elicit field") &&
       !(rejected.error ?? "").includes("required") &&
       !(rejected.error ?? "").includes("conditional") &&
-      (rejected.error ?? "").includes("Audience Defined"),
+      (rejected.error ?? "").includes("Delivers the requested response"),
     "the failure names the unelicited field without required/conditional wording (#164)",
+  );
+
+  // A fixed Conversation rubric the reference did not meet is scored 0, not
+  // treated as a missing occasion: every fixed rubric always has an occasion in
+  // a Conversation, so the certificate still passes with a lower Reference Score.
+  const unmetFixed = certificationFixture();
+  const unmetFixedFields: NonNullable<typeof unmetFixed.fields> = {
+    ...unmetFixed.fields,
+    conv_output_validation: {
+      value: false,
+      elicited: false,
+      elicitReason: "The reference never challenges the AI's figures.",
+    },
+  };
+  const scoredZero = await evaluateQuestionPipeline(question, {
+    conversationRunner: replay,
+    conversationJudgeRunner: recordedJudgeRun({ ...unmetFixed, fields: unmetFixedFields }),
+  });
+  assert(scoredZero.passed, "an unmet fixed rubric scores 0 instead of failing the certificate");
+  const zeroAssessment = scoredZero.results.find((result) => result.testCaseId === "reference-assessment");
+  const zeroField = zeroAssessment?.promptFields?.find((field) => field.key === "conv_output_validation");
+  equal(zeroField?.elicited, true, "the fixed rubric is recorded as elicited");
+  equal(zeroField?.score, 0, "the unmet fixed rubric scores 0");
+  assert(
+    (zeroAssessment?.referenceScore ?? 100) < 100,
+    "the Reference Score reflects the unmet fixed rubric instead of failing Validation",
   );
 
   // A missing judgement fails the certificate per field, never silently scored.
@@ -1885,7 +1968,6 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
  * authored submission anywhere in the replay.
  */
 async function testValidationJudgesComposedReplay(organizationId: number): Promise<void> {
-  console.log("Validation judges the replayed Conversation's composed deliverable (#145)");
   const key = "finance-gross-margin-bridge-workbook";
   const question = await getQuestionByKey(organizationId, key);
   if (!question) throw new Error(`The seeded Question ${key} is missing.`);
@@ -1937,7 +2019,6 @@ async function testValidationJudgesComposedReplay(organizationId: number): Promi
 }
 
 function testCalibrationArithmetic(): void {
-  console.log("calibration tooling (ADR-0036, #62)");
   const agreements = fieldAgreementAcrossPasses([
     {
       conv_prompt_clarity: { value: true, elicited: true },
@@ -1995,17 +2076,144 @@ function testCalibrationArithmetic(): void {
   assert(csv.split("\n")[0].startsWith("attemptId,employee,questionKey"), "the worksheet has a header row");
 }
 
-async function partB(): Promise<void> {
-  console.log("\nConversation scoring path (real Postgres)");
-  const { databaseName, summary } = await database("full");
-  console.log(`Assessment test against database "${databaseName}"`);
-  const organizationId = summary.organization.id;
-  const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
-  if (!question) throw new Error("The seeded Conversation Question is missing.");
-  assert(question.fields.length === 6, "the seeded Question resolves the fixed five Conversation rubrics plus one authored Deliverable field");
-  const employees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "business");
+interface PartBContext {
+  organizationId: number;
+  question: QuestionRecord;
+  employees: Awaited<ReturnType<typeof listEmployees>>;
+}
+
+let partBContext: PartBContext | null = null;
+
+async function setupPartB(): Promise<PartBContext> {
+  if (partBContext === null) {
+    const { databaseName, summary } = await database("full");
+    console.log(`Assessment test against database "${databaseName}"`);
+    const organizationId = summary.organization.id;
+    const question = await getQuestionByKey(organizationId, "sales-northwind-client-brief");
+    if (!question) throw new Error("The seeded Conversation Question is missing.");
+    assert(question.fields.length === 6, "the seeded Question resolves the fixed five Conversation rubrics plus one authored Deliverable field");
+    const employees = (await listEmployees(organizationId)).filter((employee) => employee.functionSlug === "business");
+    partBContext = { organizationId, question, employees };
+  }
+  return partBContext;
+}
+
+async function certificateScenario(): Promise<void> {
+  const { organizationId, question } = await setupPartB();
   await testCertificate(organizationId, question);
+}
+
+async function validationComposedReplayScenario(): Promise<void> {
+  const { organizationId } = await setupPartB();
   await testValidationJudgesComposedReplay(organizationId);
+}
+
+async function tokenEfficiencyScenario(): Promise<void> {
+  const { organizationId, question } = await setupPartB();
+  const captured: Parameters<JudgeDispatcher["enqueue"]>[1][] = [];
+  const dispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      captured.push(data);
+    },
+  };
+  const goalQuestion = await getQuestionByKey(organizationId, question.key);
+  if (!goalQuestion?.configuration) throw new Error("The seeded Conversation configuration is missing.");
+  const goalLimit = goalQuestion.configuration.harness.limits.maxSessionTokens;
+  const goal = Math.min(90, goalLimit);
+  if (goal >= goalLimit) throw new Error("The goal scenario needs a configured limit above its goal.");
+  const goalConfiguration = structuredClone(goalQuestion.configuration);
+  goalConfiguration.harness.limits.goalSessionTokens = goal;
+  const goalSaved = await saveQuestionConfiguration(
+    organizationId,
+    goalQuestion.key,
+    { userId: null, name: "Goal test" },
+    {
+      shell: {
+        functionId: goalQuestion.functionId,
+        title: goalQuestion.title,
+        type: goalQuestion.type,
+        statement: goalQuestion.statement,
+        desiredAnswer: goalQuestion.desiredAnswer,
+        timeLimitSeconds: goalQuestion.timeLimitSeconds,
+        nRuns: goalQuestion.nRuns,
+        dimensionWeights: goalQuestion.dimensionWeights,
+        capabilities: goalQuestion.capabilities,
+        maxAttempts: goalQuestion.maxAttempts,
+        unlimitedAttempts: goalQuestion.unlimitedAttempts === true,
+        attemptAggregation: goalQuestion.attemptAggregation,
+        fields: goalQuestion.fields,
+        options: goalQuestion.options.map((option) => ({
+          label: option.label,
+          text: option.text,
+          isCorrect: option.isCorrect,
+        })),
+      },
+      configuration: goalConfiguration,
+    },
+  );
+  equal(
+    goalSaved.configuration?.harness.limits.goalSessionTokens,
+    goal,
+    "the Question records a goal below its Session token limit",
+  );
+  const goalClock = scriptedClock(Date.now());
+  const goalOptions = {
+    clock: goalClock.clock,
+    conversationAgentRunner: conversationAgentRunnerFixture(),
+    judgeDispatcher: dispatcher,
+  };
+  const goalPreview = await startSession(
+    organizationId,
+    { questionKey: goalQuestion.key, origin: "preview" },
+    goalOptions,
+  );
+  const pinnedGoals = (
+    JSON.parse((await getSessionProjectionSnapshot(organizationId, goalPreview.id)).session.rubricSnapshot) as {
+      tokenGoals?: { goalSessionTokens?: number; goalRecorded?: boolean } | null;
+    }
+  ).tokenGoals;
+  equal(
+    pinnedGoals ?? null,
+    { goalSessionTokens: goal, goalRecorded: true },
+    "the Session snapshots the authored goal at start",
+  );
+  goalClock.advance(60_000);
+  await submitTurn(
+    organizationId,
+    goalPreview.id,
+    { examineeInput: "Please check the seat count against the notes.", clientRequestId: "goal-turn-1" },
+    goalOptions,
+  );
+  goalClock.advance(10_000);
+  const jobsBeforeGoal = captured.length;
+  await finishSession(organizationId, goalPreview.id, goalOptions);
+  equal(captured.length, jobsBeforeGoal + 1, "the goal-scored Preview queues exactly one judge job");
+  const goalJob = captured[captured.length - 1];
+  await beginJudging(goalJob.metadata, { clock: goalClock.clock });
+  await applyJudgeOutcome(goalJob.metadata, judgeRunFor(goalJob.request as ConversationJudgeRequest), {
+    clock: goalClock.clock,
+  });
+  const goalState = await getSession(organizationId, goalPreview.id, { clock: goalClock.clock });
+  const tokenDimension = goalState.result?.dimensions.find(
+    (dimension) => dimension.dimension === "token_efficiency",
+  );
+  equal(
+    tokenDimension?.basis,
+    "180 of 90 goal tokens (200% used)",
+    "the stored basis reads X of Y goal tokens (Z% used)",
+  );
+  equal(tokenDimension?.score, 50, "the score is goal / actual x 100, not the cap's full marks");
+  const goalReport = await getSessionReport(organizationId, goalPreview.id);
+  equal(goalReport.tokenGoal, goal, "the Session report reads the pinned goal, not the Session limit");
+  equal(goalReport.tokenLimit, goalLimit, "the Overview Session tokens cell still measures against the Session token limit");
+  assert(
+    tokenDimension?.score !== 100,
+    "staying far inside the Session limit no longer guarantees full Token Efficiency",
+  );
+}
+
+async function partB(): Promise<void> {
+  const { organizationId, question, employees } = await setupPartB();
 
   // #176: the seeded pilot certificate replays recorded v4 commentary, so the
   // stored Reference Conversation judgement carries the same per-field material
@@ -2333,106 +2541,7 @@ async function partB(): Promise<void> {
   equal(rolledBack.judgeStatus, null, "a dispatch failure leaves no pending judge state");
   void failDispatch;
 
-  // 10. Token Efficiency is scored against the Goal token usage, not the Session
-  // token limit (ADR-0044). A goal below the cap moves the score while the cap
-  // still bounds the run and the basis names the goal.
-  console.log("Token Efficiency is scored against a Goal token usage below the cap (ADR-0044)");
-  const goalQuestion = await getQuestionByKey(organizationId, question.key);
-  if (!goalQuestion?.configuration) throw new Error("The seeded Conversation configuration is missing.");
-  const goalLimit = goalQuestion.configuration.harness.limits.maxSessionTokens;
-  const goal = Math.min(90, goalLimit);
-  if (goal >= goalLimit) throw new Error("The goal scenario needs a configured limit above its goal.");
-  const goalConfiguration = structuredClone(goalQuestion.configuration);
-  goalConfiguration.harness.limits.goalSessionTokens = goal;
-  const goalSaved = await saveQuestionConfiguration(
-    organizationId,
-    goalQuestion.key,
-    { userId: null, name: "Goal test" },
-    {
-      shell: {
-        functionId: goalQuestion.functionId,
-        title: goalQuestion.title,
-        type: goalQuestion.type,
-        statement: goalQuestion.statement,
-        desiredAnswer: goalQuestion.desiredAnswer,
-        timeLimitSeconds: goalQuestion.timeLimitSeconds,
-        nRuns: goalQuestion.nRuns,
-        dimensionWeights: goalQuestion.dimensionWeights,
-        capabilities: goalQuestion.capabilities,
-        maxAttempts: goalQuestion.maxAttempts,
-        unlimitedAttempts: goalQuestion.unlimitedAttempts === true,
-        attemptAggregation: goalQuestion.attemptAggregation,
-        fields: goalQuestion.fields,
-        options: goalQuestion.options.map((option) => ({
-          label: option.label,
-          text: option.text,
-          isCorrect: option.isCorrect,
-        })),
-      },
-      configuration: goalConfiguration,
-    },
-  );
-  equal(
-    goalSaved.configuration?.harness.limits.goalSessionTokens,
-    goal,
-    "the Question records a goal below its Session token limit",
-  );
-  const goalClock = scriptedClock(Date.now());
-  const goalOptions = {
-    clock: goalClock.clock,
-    conversationAgentRunner: conversationAgentRunnerFixture(),
-    judgeDispatcher: dispatcher,
-  };
-  const goalPreview = await startSession(
-    organizationId,
-    { questionKey: goalQuestion.key, origin: "preview" },
-    goalOptions,
-  );
-  const pinnedGoals = (
-    JSON.parse((await getSessionProjectionSnapshot(organizationId, goalPreview.id)).session.rubricSnapshot) as {
-      tokenGoals?: { goalSessionTokens?: number; goalRecorded?: boolean } | null;
-    }
-  ).tokenGoals;
-  equal(
-    pinnedGoals ?? null,
-    { goalSessionTokens: goal, goalRecorded: true },
-    "the Session snapshots the authored goal at start",
-  );
-  goalClock.advance(60_000);
-  await submitTurn(
-    organizationId,
-    goalPreview.id,
-    { examineeInput: "Please check the seat count against the notes.", clientRequestId: "goal-turn-1" },
-    goalOptions,
-  );
-  goalClock.advance(10_000);
-  const jobsBeforeGoal = captured.length;
-  await finishSession(organizationId, goalPreview.id, goalOptions);
-  equal(captured.length, jobsBeforeGoal + 1, "the goal-scored Preview queues exactly one judge job");
-  const goalJob = captured[captured.length - 1];
-  await beginJudging(goalJob.metadata, { clock: goalClock.clock });
-  await applyJudgeOutcome(goalJob.metadata, judgeRunFor(goalJob.request as ConversationJudgeRequest), {
-    clock: goalClock.clock,
-  });
-  const goalState = await getSession(organizationId, goalPreview.id, { clock: goalClock.clock });
-  const tokenDimension = goalState.result?.dimensions.find(
-    (dimension) => dimension.dimension === "token_efficiency",
-  );
-  equal(
-    tokenDimension?.basis,
-    "180 of 90 goal tokens (200% used)",
-    "the stored basis reads X of Y goal tokens (Z% used)",
-  );
-  equal(tokenDimension?.score, 50, "the score is goal / actual x 100, not the cap's full marks");
-  const goalReport = await getSessionReport(organizationId, goalPreview.id);
-  equal(goalReport.tokenGoal, goal, "the Session report reads the pinned goal, not the Session limit");
-  equal(goalReport.tokenLimit, goalLimit, "the Overview Session tokens cell still measures against the Session token limit");
-  assert(
-    tokenDimension?.score !== 100,
-    "staying far inside the Session limit no longer guarantees full Token Efficiency",
-  );
+
 }
 
-
-await main();
 });

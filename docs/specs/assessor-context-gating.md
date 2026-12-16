@@ -48,9 +48,11 @@ criteria (Deliverable fields).
 - Committed conversation/replay fixtures embed the old global shape. They need
   regeneration (or a tolerant replay path) before the offline suites can replay.
   Fixture regeneration is an explicit implementation task, not a side effect.
-- Validation continues to require every configured field to be elicited. An empty guidance
-  box on a context-dependent rubric will normally surface as a `not elicited` failure;
-  there is no second hard gate (no "must insert an identifier" check at Ready).
+- Validation continues to require every configured field to be elicited, except that a
+  fixed Conversation rubric — which always has an occasion — is scored 0 when the assessor
+  marks it `not elicited` instead of failing the certificate (ADR-0053 amendment). An empty
+  guidance box on a context-dependent rubric will normally surface as a `not elicited`
+  failure; there is no second hard gate (no "must insert an identifier" check at Ready).
 
 ## Alternatives rejected
 

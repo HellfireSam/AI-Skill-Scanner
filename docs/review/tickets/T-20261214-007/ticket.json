@@ -1,0 +1,29 @@
+{
+  "id": "T-20261214-007",
+  "title": "Admin preview \u2014 walk through an Assessment and reach its report",
+  "status": "consideration",
+  "target": "both",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "admin-assessment-preview"
+  ],
+  "brief": "Admin preview of an Assessment: the admin starts a preview, walks through every Question in delivery order, and reaches the Assessment report view \u2014 the same journey shape as the employee attempt (T-20261214-006), marked as a Preview Session (never an Attempt). Today an admin can preview only one Question at a time (`admin-demo-*` via /admin/questions/<key>/examinee); there is no Assessment-level preview.\n\nDesign one new node `admin-assessment-preview` (label \"Assessment preview \u00b7 Admin\", group \"Admin \u00b7 Assessments\"):\n1. Entry \u2014 from the Assessments list and/or builder; propose 2\u20133 variants (e.g. Preview action on the list row/builder, an overview page with Start preview) and recommend one.\n2. The preview shell around the existing Examinee View runners (shared with the employee attempt): Assessment name, Question X of N, Preview context (Preview Session \u2014 no Attempt recorded), exit back to admin, Next/Submit preview.\n3. Finish \u2192 the Assessment report view for the preview, and return paths to Assessments / Session register / builder.\n4. The not-ready / partial states where the employee journey is gated by Ready, and the cross-type inconsistency the review found (Question log disables Preview unless Ready, Session register is always live, a not-ready Conversation is previewable) \u2014 make the preview gate agree.\n\nReuse the existing preview runners (`admin-demo-mcq/single/conversation`) and do not redesign them. Backend semantics are in docs/specs/employee-assessment-attempt-and-result.md (draft). Keep the journey chrome consistent with T-20261214-006 so employee attempt and admin preview share one shell, distinguished only by Preview context. Constraints: 1440 desktop, kit + captured.css, no iframe-specific CSS/JS, variants switch via data-kit-set. Out of scope: redesigning the admin Session report (separate ticket), backend, the employee Assessments list (T-20261214-006).",
+  "summary": "Admin Assessment preview: entry variants A list row Preview + builder action (recommended) / B overview page / C publish area; shared journey shell with the compact attempt bar and the Preview Session \u2014 no Attempt recorded line; finish on the Assessment report in preview mode with return paths; preview gate = material-valid (Ready gates employees only) surfaced across list, register, preview page and builder; disclosure variants A shell line (recommended, word-only) / B runner sub-line / C none.",
+  "createdAt": "2026-12-14T12:55:20.000Z",
+  "updatedAt": "2026-12-14T13:18:00.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "admin-assessment-preview": "proposal/admin-assessment-preview.html"
+    },
+    "nodes": {
+      "admin-assessment-preview": {
+        "label": "Assessment preview \u00b7 Admin",
+        "group": "Admin \u00b7 Assessments"
+      }
+    },
+    "groups": null
+  },
+  "notes": ""
+}

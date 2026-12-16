@@ -275,7 +275,7 @@ export const DEFAULT_EGRESS_POLICY: EgressPolicy = {
 /** One stored Attempt's score facts, used to derive a Final Score. */
 export interface AttemptScoreFact {
   id: number;
-  status: "scored" | "scoring" | "failed" | "unscored";
+  status: "pending" | "scored" | "scoring" | "failed" | "unscored";
   weightedTotal: number | null;
   /** The Attempt Policy aggregation snapshotted on the Attempt (#334); absent on legacy rows. */
   attemptAggregation?: AttemptAggregation;
@@ -1320,6 +1320,53 @@ export interface FunctionSummary {
 
 export type AssessmentStatus = "draft" | "published";
 
+/**
+ * The Assessment-level time limit (settled 14 Dec 2026): one clock for the whole
+ * Attempt, required on authoring and frozen in every published version. The
+ * default is 30 minutes; the accepted range is 5 minutes–3 hours.
+ */
+export const DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS = 1800;
+export const MIN_ASSESSMENT_TIME_LIMIT_SECONDS = 300;
+export const MAX_ASSESSMENT_TIME_LIMIT_SECONDS = 10800;
+
+/**
+ * The result rule a published snapshot freezes (spec §4): every Question counts
+ * equally (1/N), MCQ takes its answer-key share and weighted Questions use their
+ * published weights with equal-weight mean dimension rows.
+ */
+export const ASSESSMENT_RESULT_RULE = "equal-question@1" as const;
+export type AssessmentResultRule = typeof ASSESSMENT_RESULT_RULE;
+
+/** The stored Assessment-level Attempt states (spec §1). */
+export type AssessmentAttemptStatus = "in_progress" | "submitted";
+
+/** Why a finished Attempt ended: explicit Submit or the Assessment deadline. */
+export type AssessmentAttemptSubmissionReason = "employee" | "time_limit";
+
+/**
+ * One stored Assessment-level Attempt (spec §1): the anchor for the Attempt
+ * Policy count, the single time limit and Submit. Its Questions are Sessions
+ * linked through `sessions.assessment_attempt_id`; the per-Question `attempts`
+ * rows stay Session records and are not Attempts.
+ */
+export interface AssessmentAttemptRecord {
+  id: number;
+  organizationId: number;
+  assessmentId: number;
+  assessmentVersionId: number;
+  employeeId: number;
+  /** One-based attempt number per employee per Assessment (counts across versions). */
+  attemptNumber: number;
+  status: AssessmentAttemptStatus;
+  startedAt: string;
+  deadlineAt: string;
+  submittedAt: string | null;
+  submissionReason: AssessmentAttemptSubmissionReason | null;
+  /** The Attempt Policy snapshot pinned when the Attempt started. */
+  attemptPolicy: AttemptPolicy;
+  createdAt: string;
+}
+
 /** Report areas the Assessment sets a granularity level for. */
 export const ASSESSMENT_REPORT_AREAS = ["score", "assessor", "tips", "courses", "peer_performance"] as const;
 export type AssessmentReportArea = (typeof ASSESSMENT_REPORT_AREAS)[number];
@@ -1357,6 +1404,10 @@ export interface AssessmentRecord {
   /** The assessment-wide scoring weights, in the `DimensionWeights` envelope. */
   weights: DimensionWeights;
   attemptPolicy: AttemptPolicy;
+  /** The required Assessment-level time limit in seconds (default 1800, 300–10800). */
+  timeLimitSeconds: number;
+  /** The display-only due date (`YYYY-MM-DD`), or null when none is set. */
+  dueDate: string | null;
   reportGranularity: AssessmentReportGranularity;
   questions: AssessmentQuestionSummary[];
   functionIds: number[];
@@ -1377,8 +1428,17 @@ export interface AssessmentSummary {
   questionCount: number;
   examineeCount: number;
   functionNames: string[];
-  /** Examinees who have started at least one Session for the Assessment (0 until delivery lands). */
+  /**
+   * Distinct employees who have started the Assessment: an Assessment-level
+   * Attempt or an examinee Session under it. Preview Runs never count.
+   */
   startedCount: number;
+  /** Assessment-level Attempts currently in progress (one per employee at most). */
+  inProgressAttempts: number;
+  /** Finished (submitted) Assessment-level Attempts, including auto-submitted ones. */
+  submittedAttempts: number;
+  /** Preview Runs linked to this Assessment; never counted in `startedCount`. */
+  previewRunCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -1394,6 +1454,12 @@ export interface AssessmentVersionSnapshot {
   /** Null when the Assessment has no weighted Question (Multiple choice only). */
   weights: DimensionWeights | null;
   attemptPolicy: AttemptPolicy;
+  /** The frozen Assessment-level time limit in seconds; old snapshots resolve 1800. */
+  timeLimitSeconds: number;
+  /** The frozen display-only due date (`YYYY-MM-DD`), or null. */
+  dueDate: string | null;
+  /** The frozen result rule; old snapshots resolve `equal-question@1`. */
+  resultRule: AssessmentResultRule;
   reportGranularity: AssessmentReportGranularity;
   questions: AssessmentQuestionSummary[];
   functions: { id: number; slug: string; name: string }[];
@@ -1408,4 +1474,342 @@ export interface AssessmentVersionRecord {
   actorName: string;
   snapshot: AssessmentVersionSnapshot;
   createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Assessment-level Attempt read models (settled 14 Dec 2026, #338)
+// ---------------------------------------------------------------------------
+
+/** The derived state of a delivered Assessment on the employee's Assessments list. */
+export type EmployeeAssessmentState = "not_started" | "in_progress" | "scoring" | "completed";
+
+/** A finished Attempt's result state: `scoring` while a judged Question is pending. */
+export type AssessmentAttemptResultState = "scoring" | "completed";
+
+export type AssessmentDueDateStatus = "none" | "upcoming" | "due_today" | "overdue";
+
+/** One finished/in-progress Attempt on the Assessments list, with its report link. */
+export interface EmployeeAssessmentAttemptSummary {
+  attemptId: number;
+  attemptNumber: number;
+  status: AssessmentAttemptStatus;
+  /** Null while the Attempt is in progress; `scoring` while a judge is pending. */
+  resultState: AssessmentAttemptResultState | null;
+  /** This Attempt's own result (0–100, one decimal); null while in progress or scoring. */
+  score: number | null;
+  startedAt: string;
+  deadlineAt: string;
+  submittedAt: string | null;
+  submissionReason: AssessmentAttemptSubmissionReason | null;
+  /** The per-Attempt Assessment report; a bare route opens the latest Attempt. */
+  reportHref: string;
+}
+
+/** The Final Score and its Attempt context (always labelled with the Attempts behind it). */
+export interface AssessmentFinalScoreContext {
+  aggregation: AttemptAggregation;
+  /** Attempts that were in progress are never counted here. */
+  attemptsUsed: number;
+  scoredAttempts: number;
+  /** The Attempt the Final Score came from; null for `average` or no scored Attempt. */
+  sourceAttemptId: number | null;
+  sourceAttemptNumber: number | null;
+}
+
+/** One delivered Assessment row on `/employee/assessments`. */
+export interface EmployeeAssessmentRow {
+  assessmentId: number;
+  name: string;
+  description: string;
+  versionId: number;
+  version: number;
+  publishedAt: string;
+  dueDate: string | null;
+  dueDateStatus: AssessmentDueDateStatus;
+  /** Display text for the muted due date, e.g. "Due 3 days ago" when overdue. */
+  dueDateLabel: string | null;
+  timeLimitSeconds: number;
+  attemptPolicy: AttemptPolicy;
+  /** The published version's frozen weights; null for an MCQ-only Assessment. */
+  weights: DimensionWeights | null;
+  reportGranularity: AssessmentReportGranularity;
+  /** The Functions the published version delivers to. */
+  functionNames: string[];
+  state: EmployeeAssessmentState;
+  questionsTotal: number;
+  questionsDone: number;
+  /** The latest published snapshot's Questions in delivery order. */
+  questions: AssessmentQuestionSummary[];
+  /** The Question the employee would open next (current unfinished, or first on Start/Retake). */
+  currentQuestionKey: string | null;
+  /** Finished Attempts only; an in-progress Attempt never consumes an Attempt. */
+  attemptsUsed: number;
+  maxAttempts: number;
+  unlimitedAttempts: boolean;
+  /** Null when Unlimited; otherwise max(0, maxAttempts - attemptsUsed). */
+  remainingAttempts: number | null;
+  /** Start or resume is allowed now (policy permits and no other Attempt is in progress). */
+  canStart: boolean;
+  /** Completed/scoring with Attempts remaining: Retake is offered on the list only. */
+  canRetake: boolean;
+  /** True while an in-progress Attempt exists. */
+  resuming: boolean;
+  /** The in-progress Attempt when present, else the latest Attempt. */
+  currentAttemptId: number | null;
+  currentAttemptNumber: number | null;
+  liveSessionId: number | null;
+  liveQuestionKey: string | null;
+  /** The Assessment's Final Score across finished Attempts; null until a scored Attempt exists. */
+  finalScore: number | null;
+  finalScoreContext: AssessmentFinalScoreContext;
+  /** Completed-row View report, pointing at the Final Score source (or latest) Attempt. */
+  finalReportHref: string | null;
+  /** Latest finished Attempt's report, if any. */
+  reportHref: string | null;
+  attempts: EmployeeAssessmentAttemptSummary[];
+  /** "View Attempts" target: the Assessments list expanded to this row. */
+  viewAttemptsHref: string;
+  /** The Attempt entry/journey page. */
+  entryHref: string;
+}
+
+/** One Question's derived state inside an in-progress (or finished) Attempt. */
+export interface AssessmentAttemptQuestionState {
+  questionId: number;
+  questionKey: string;
+  title: string;
+  type: QuestionType;
+  sortOrder: number;
+  state: "not_started" | "in_progress" | "finished" | "unavailable";
+  /** The live Question is Ready, so a new Session can start. */
+  available: boolean;
+  /** The Session chosen for this Question in the Attempt (active or done), if any. */
+  sessionId: number | null;
+  activeSessionId: number | null;
+  finishedSessionId: number | null;
+  /** True when the employee can open it now (resume a live Session or start the current Question). */
+  canOpen: boolean;
+}
+
+/** Read model for one Attempt's journey state (`GET /api/employee/assessments/:id/attempts/:n`). */
+export interface AssessmentAttemptState {
+  attemptId: number;
+  attemptNumber: number;
+  assessmentId: number;
+  assessmentName: string;
+  versionId: number;
+  version: number;
+  attemptPolicy: AttemptPolicy;
+  timeLimitSeconds: number;
+  status: AssessmentAttemptStatus;
+  startedAt: string;
+  deadlineAt: string;
+  submittedAt: string | null;
+  submissionReason: AssessmentAttemptSubmissionReason | null;
+  serverNow: string;
+  /** Whole seconds remaining on the one Assessment clock; 0 once the deadline passed. */
+  remainingSeconds: number;
+  deadlinePassed: boolean;
+  questions: AssessmentAttemptQuestionState[];
+  questionsTotal: number;
+  questionsDone: number;
+  unansweredCount: number;
+  currentQuestionId: number | null;
+  currentQuestionKey: string | null;
+  liveSessionId: number | null;
+  /** True only when in progress, before the deadline and every Question is finished. */
+  submitEligible: boolean;
+  resultState: AssessmentAttemptResultState | null;
+  score: number | null;
+  reportHref: string;
+}
+
+export interface AssessmentAttemptEntry {
+  assessmentId: number;
+  assessmentName: string;
+  row: EmployeeAssessmentRow;
+  /** The in-progress Attempt, else the latest Attempt, else null. */
+  state: AssessmentAttemptState | null;
+  nextAction: "start" | "resume" | "retake" | "view_report" | null;
+  /** Where the next action goes. */
+  nextActionHref: string | null;
+}
+
+/** One Session linked to an Attempt, with its per-Question stored outcome (`attempts` row). */
+export interface AssessmentAttemptSessionFact {
+  sessionId: number;
+  questionId: number;
+  status: "active" | "finished" | "expired" | "abandoned";
+  startedAt: string;
+  endedAt: string | null;
+  judgeStatus: "pending" | "completed" | "failed" | null;
+  judgeError: string | null;
+  outcome: {
+    id: number;
+    /**
+     * `pending`: a finished Question inside an in-progress Assessment Attempt
+     * awaiting Submit assessment (#366); it counts 0 and never holds the Attempt
+     * in `scoring` (only `scoring` does).
+     */
+    status: "pending" | "scored" | "scoring" | "failed" | "unscored";
+    weightedTotal: number | null;
+    outputScore: number | null;
+    promptScore: number | null;
+    tokenScore: number | null;
+    resultJson: string | null;
+    scoredAt: string | null;
+    error: string | null;
+  } | null;
+}
+
+/** One Question in an Attempt's result input, with whether it counted as 0. */
+export interface AssessmentAttemptQuestionResult {
+  questionId: number;
+  questionKey: string;
+  title: string;
+  type: QuestionType;
+  sortOrder: number;
+  session: AssessmentAttemptSessionFact | null;
+  /** True when this Question contributes 0 to the Attempt result (0-rule). */
+  countedAsZero: boolean;
+  /** The value this Question contributes to the equal-weight mean (0–100). */
+  value: number | null;
+}
+
+/**
+ * One peer Attempt's dimension scores for the Assessment comparison cohort.
+ * Each key is null when the pinned version has no Question of that makeup
+ * (Multiple choice-only versions have no weighted dimensions; weighted-only
+ * versions have no Multiple choice row).
+ */
+export interface AssessmentCohortDimensionScores {
+  multipleChoice: number | null;
+  output: number | null;
+  prompt: number | null;
+  token_efficiency: number | null;
+}
+
+/** One peer Attempt's computed score for the Assessment comparison cohort. */
+export interface AssessmentCohortScore {
+  attemptId: number;
+  employeeId: number;
+  attemptNumber: number;
+  score: number;
+  /** Per-dimension score under the same 0-rule; optional for older callers. */
+  dimensionScores?: AssessmentCohortDimensionScores;
+}
+
+/** The Attempt's Question composition; also decides its display makeup. */
+export type AssessmentAttemptMakeup = "mcq" | "weighted" | "mixed";
+
+export interface AssessmentAttemptResultComposition {
+  total: number;
+  multipleChoice: number;
+  singlePrompt: number;
+  conversation: number;
+}
+
+/** One display dimension of an Attempt result with its whole-percent share. */
+export interface AssessmentAttemptResultDimension {
+  key: "multiple_choice" | "output" | "prompt" | "token_efficiency";
+  label: string;
+  /** Equal-weight mean of the Questions in this dimension, one decimal (0–100). */
+  score: number;
+  /** Share of the whole result as a whole percent. */
+  weight: number;
+}
+
+/**
+ * The canonical Attempt result computed once by `assessment-attempt-result.ts`
+ * (#357): the equal-question@1 score, per-question contribution and 0-rule, the
+ * zero flags, the display dimensions/weights and the cohort dimension scores.
+ * The employee report, the preview report and the comparison cohort consume
+ * this model rather than re-deriving any of it.
+ */
+export interface AssessmentAttemptResultModel {
+  resultState: AssessmentAttemptResultState | "in_progress";
+  /** This Attempt's own result (0–100, one decimal); null while in progress or scoring. */
+  score: number | null;
+  zeroFlag: boolean;
+  /** Questions that contributed 0 under the 0-rule (including genuinely scored zeros). */
+  zeroQuestionCount: number;
+  /** Counted-as-zero Questions with no scored Session (unanswered, unscored or failed). */
+  unscoredZeroQuestionCount: number;
+  countedAsZeroQuestionIds: number[];
+  unansweredQuestionIds: number[];
+  /** Questions with a finished or expired Session. */
+  questionsDone: number;
+  /** Questions with a stored scored outcome. */
+  questionsScored: number;
+  makeup: AssessmentAttemptMakeup;
+  composition: AssessmentAttemptResultComposition;
+  /** The per-question result model, in pinned snapshot order. */
+  questions: AssessmentAttemptQuestionResult[];
+  /** Display dimensions; empty unless the result is completed and has weighted Questions. */
+  dimensions: AssessmentAttemptResultDimension[];
+  /** Raw dimension scores for the comparison cohort (null when absent or not completed). */
+  dimensionScores: AssessmentCohortDimensionScores;
+}
+
+/**
+ * Everything the Assessment report computation (#344) reads for one Attempt:
+ * the Attempt, its pinned snapshot, the canonical `result` (#357), the Session
+ * facts and the cohort input. Preview Runs never appear here.
+ */
+export interface AssessmentAttemptResultInput {
+  assessmentId: number;
+  assessmentName: string;
+  description: string;
+  attempt: AssessmentAttemptRecord;
+  version: { id: number; version: number; snapshot: AssessmentVersionSnapshot };
+  /** The canonical result computed by `assessment-attempt-result.ts` (#357). */
+  result: AssessmentAttemptResultModel;
+  sessions: AssessmentAttemptSessionFact[];
+  completedAt: string | null;
+  finalScore: number | null;
+  finalScoreContext: AssessmentFinalScoreContext;
+  finalScoreReportHref: string | null;
+  /** Other employees' completed submitted Attempts at the same Assessment + pinned version. */
+  cohort: AssessmentCohortScore[];
+  attemptScores: {
+    attemptNumber: number;
+    attemptId: number;
+    score: number | null;
+    resultState: AssessmentAttemptResultState;
+    /** When the Attempt finished; used by the report's Attempts selector. */
+    submittedAt?: string | null;
+    /** The per-Attempt Assessment report link for the Attempts selector. */
+    reportHref?: string;
+  }[];
+  reportHref: string;
+  viewAttemptsHref: string;
+  courseLibraryHref: string;
+}
+
+/** The real home read model: outstanding/completed rows and the one next-work action. */
+export interface EmployeeHomeData {
+  outstanding: EmployeeAssessmentRow[];
+  completed: EmployeeAssessmentRow[];
+  /**
+   * In-progress Session resume → in-progress Attempt resume → next not-started
+   * Assessment. No Retake from the home; null when nothing is outstanding.
+   */
+  nextWork: {
+    kind: "resume_session" | "resume_attempt" | "start_attempt";
+    href: string;
+    assessmentId: number;
+    assessmentName: string;
+    questionKey: string | null;
+    attemptNumber: number | null;
+  } | null;
+  courseLibraryHref: string;
+}
+
+/** Real per-Assessment monitoring counts for the admin read models. */
+export interface AssessmentMonitoringCounts {
+  assessmentId: number;
+  startedCount: number;
+  inProgressAttempts: number;
+  submittedAttempts: number;
+  previewRunCount: number;
 }

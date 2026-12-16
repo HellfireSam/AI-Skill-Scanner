@@ -7,6 +7,14 @@ attempts). Accepted with the T-R1-242 confirmation; implementation is tracked on
 issues raised from that confirmation. The durable decision is recorded in
 [ADR-0059](../adr/0059-assessment-container-owned-scoring.md).
 
+> **Revision 14 December 2026 (accepted; implementation in flight):** the issuer has settled that **Attempts and the
+> Attempt Policy are Assessment-level** — an Attempt is a journey through the Assessment, not a
+> finished Session of one Question; the per-Question attempt counting described below is
+> superseded. The time limit also moves from the Question to the Assessment. See the accepted
+> [Employee Assessment attempt, completion and report](employee-assessment-attempt-and-result.md)
+> (T-20261214-006/T-007); implementation follows on issues #337–#349 and the superseding
+> ADR follows once the model ships.
+
 ## Decision
 
 Scoring weights and the Attempt policy move from the **Question** to the **Assessment**. An

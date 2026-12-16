@@ -1,4 +1,7 @@
 import crypto from "node:crypto";
+import { stableStringify } from "./canonical";
+
+export { stableStringify };
 
 export function sha256(input: string): string {
   return crypto.createHash("sha256").update(input).digest("hex");
@@ -11,19 +14,4 @@ export function sha256Bytes(bytes: Uint8Array): string {
 
 export function shortHash(input: string, length = 10): string {
   return sha256(input).slice(0, length);
-}
-
-export function stableStringify(value: unknown): string {
-  return JSON.stringify(sortValue(value));
-}
-
-function sortValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortValue);
-  if (value && typeof value === "object") {
-    const obj = value as Record<string, unknown>;
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(obj).sort()) out[key] = sortValue(obj[key]);
-    return out;
-  }
-  return value;
 }

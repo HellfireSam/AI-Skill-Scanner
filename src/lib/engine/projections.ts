@@ -52,6 +52,7 @@ export function sessionRowToSnapshot(row: SessionRow): SessionSnapshot {
     questionId: row.questionId,
     assessmentId: row.assessmentId ?? null,
     assessmentVersionId: row.assessmentVersionId ?? null,
+    assessmentAttemptId: row.assessmentAttemptId ?? null,
     employeeId: row.employeeId,
     origin: row.origin as SessionSnapshot["origin"],
     status: row.status as SessionSnapshot["status"],
@@ -205,6 +206,36 @@ export function reduceSessionEvents(events: SessionEvent[]): ProjectionState {
         };
         resultJson = (event.payload.resultJson as string | null | undefined) ?? null;
         attempt = (event.payload.attempt as AttemptSnapshot | null | undefined) ?? attempt;
+        break;
+      }
+      case "session_scored": {
+        // Deferred Assessment Attempt scoring (#366): Submit assessment applied a
+        // synchronous answer-key result to a pending Multiple choice Session
+        // record. The result and the scored Session-record snapshot replay; the
+        // Session's `judgeStatus` is unchanged because no judge ran.
+        if (!session) throw new SessionEngineError("EVENT_LOG_CORRUPT", "session_scored precedes session_started.");
+        const scoredAttempt = event.payload.attempt as AttemptSnapshot | null | undefined;
+        if (scoredAttempt !== undefined) attempt = scoredAttempt;
+        resultJson = (event.payload.resultJson as string | null | undefined) ?? null;
+        break;
+      }
+      case "scoring_requested": {
+        // Deferred Assessment Attempt scoring (#366): Submit assessment moved a
+        // pending Session record into its settled scoring state. `judgeStatus` is
+        // explicit: "pending" after enqueuing a per-Question judge, or null when
+        // an uninstrumented Conversation settles `unscored`. The judge outcome
+        // itself lands later through the existing `judging_completed` Event.
+        if (!session) throw new SessionEngineError("EVENT_LOG_CORRUPT", "scoring_requested precedes session_started.");
+        const dispatchedAttempt = event.payload.attempt as AttemptSnapshot | null | undefined;
+        if (dispatchedAttempt !== undefined) attempt = dispatchedAttempt;
+        if (Object.prototype.hasOwnProperty.call(event.payload, "judgeStatus")) {
+          const dispatchCurrent: SessionSnapshot = session;
+          session = {
+            ...dispatchCurrent,
+            judgeStatus: event.payload.judgeStatus as SessionSnapshot["judgeStatus"],
+            judgeError: null,
+          };
+        }
         break;
       }
       case "judging_completed": {

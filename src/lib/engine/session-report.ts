@@ -1,12 +1,12 @@
 /**
- * Session report read model for stored Attempts and Preview Sessions (ticket #22).
+ * The Session report model for stored Attempts and Preview Sessions (ticket #22).
  *
  * The Session report is a read-only view over what the engine already froze:
  * a Conversation Attempt keeps its `ConversationEvidence` JSON, a scored Attempt
  * keeps its `EvaluationResult`, and a Preview Session keeps the same projections
  * plus the Session result. This module holds the client-safe types and the pure
- * decode/assemble logic so the database loader in `engine/index.ts` and the
- * server-rendered report share one shape.
+ * decode/assemble logic so the database read model in `session-report-read.ts`
+ * (#359) and the server-rendered report share one shape.
  */
 
 import type { EvaluationResult, MaterialItem, QuestionAssetRecord, QuestionType } from "../types";

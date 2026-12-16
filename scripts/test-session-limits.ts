@@ -98,9 +98,14 @@ function main(): void {
       "a large limit funds the internal allowance and its bounded retry",
     );
     equal(
-      resolveCompletionBudgets(6_000, 0),
-      { initial: PROVIDER_COMPLETION_ALLOWANCE, retry: 6_000 },
+      resolveCompletionBudgets(PROVIDER_COMPLETION_ALLOWANCE + 6_000, 0),
+      { initial: PROVIDER_COMPLETION_ALLOWANCE, retry: PROVIDER_COMPLETION_ALLOWANCE + 6_000 },
       "the retry is bounded by the Session tokens that remain",
+    );
+    equal(
+      resolveCompletionBudgets(6_000, 0),
+      { initial: 6_000, retry: null },
+      "a Session smaller than the first allowance leaves no retry headroom",
     );
     equal(
       resolveCompletionBudgets(3_000, 0),

@@ -1,0 +1,1161 @@
+/* ==========================================================================
+   Assessment report body (#358; T-20261214-006 C · Dossier).
+
+   One card implementation for the Assessment report model, shared by the
+   employee Assessment report page frame and the Assessment report in preview
+   mode. C · Dossier is the shipped layout: a 440px left rail (score ring, peer
+   comparison, learner label and its four definitions) and a right column with
+   Next steps, Result breakdown rows and the two-up feedback cards.
+
+   Every length scales with the page frame's `--rep-dh` factor: the employee
+   frame fits it to the viewport (0.6–1.02), and the preview frame sets it to 1.
+   The final C sizing tokens and floors are from the v9 adaptive-sizing pass.
+
+   Design tokens `--ink`, `--muted`, `--orange`, `--success`, … come from
+   `src/app/styles/tokens.css`; the report-local type scale and three text
+   colours live on `.repGrid` so both page frames share them.
+   ========================================================================== */
+
+/* ------------------------------------------------------- attempts selector */
+
+.attempts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(8px * var(--rep-dh)) calc(8px * var(--rep-dh));
+  margin-top: calc(8px * var(--rep-dh));
+  margin-bottom: calc(10px * var(--rep-dh));
+}
+
+.attemptsLabel {
+  margin-right: calc(4px * var(--rep-dh));
+  font-size: max(11px, calc(11.5px * var(--rep-dh)));
+  font-weight: 700;
+  color: #3f3a35;
+  white-space: nowrap;
+}
+
+/* Attempt chips: one aligned row (name · score · date · flag) with the selected
+   chip carrying an ink edge and the Final Score source its aggregation flag. */
+.attempt {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8px * var(--rep-dh));
+  min-height: calc(34px * var(--rep-dh));
+  padding: calc(5px * var(--rep-dh)) calc(10px * var(--rep-dh));
+  border: 1px solid #d8d2cb;
+  border-radius: calc(6px * var(--rep-dh));
+  background: #fff;
+  font-family: var(--sans);
+  font-size: calc(12px * var(--rep-dh));
+  line-height: 1;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.attempt:hover {
+  border-color: #b5aea5;
+  background: #fffdfb;
+  color: var(--ink);
+}
+
+.attempt[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: #fff;
+  color: var(--ink);
+}
+
+.attemptN {
+  font-size: max(11px, calc(12px * var(--rep-dh)));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.attemptScore {
+  min-width: calc(44px * var(--rep-dh));
+  margin-left: calc(2px * var(--rep-dh));
+  padding-left: calc(9px * var(--rep-dh));
+  border-left: 1px solid #c9c2ba;
+  font-family: var(--sans);
+  font-size: max(11px, calc(15.5px * var(--rep-dh)));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.attemptDate {
+  font-size: max(11px, calc(11.5px * var(--rep-dh)));
+  line-height: 1;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.attemptFlag {
+  display: inline-flex;
+  align-items: center;
+  height: calc(20px * var(--rep-dh));
+  padding: 0 calc(7px * var(--rep-dh));
+  border: 1px solid #f0d4bd;
+  border-radius: 999px;
+  background: var(--orange-wash);
+  font-size: max(11px, calc(10.5px * var(--rep-dh)));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--orange-deep);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ dossier grid */
+
+.repGrid {
+  /* Report-local type scale (C · Dossier final sizing) and three text colours. */
+  --rp-ink: #000000;
+  --rp-muted: #4c5056;
+  --rp-accent: #c52b09;
+  --rp-line: #e7e1da;
+  --rp-line-soft: #ece7e1;
+  --rp-wash: #fff5ed;
+  --rp-orange: #fd5108;
+  --rp-success: #059669;
+  --t-xl: max(32px, calc(48px * var(--rep-dh)));
+  --t-lg: max(18px, calc(26px * var(--rep-dh)));
+  --t-md: max(13px, calc(18px * var(--rep-dh)));
+  --t-sm: max(12px, calc(16px * var(--rep-dh)));
+  --t-xs: max(11px, calc(14px * var(--rep-dh)));
+  --t-aux: max(12.5px, calc(14.5px * var(--rep-dh)));
+
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-areas:
+    "rail next next"
+    "rail breakdown breakdown"
+    "rail well work";
+  grid-template-rows: auto auto auto;
+  align-content: stretch;
+  align-items: stretch;
+  gap: calc(10px * var(--rep-dh));
+  margin-top: 0;
+  color: var(--rp-ink);
+}
+
+/* Multiple choice-only completed reports sit at the top of the sheet: no
+   dimension rows, and the rail matches the three stacked cards beside it. */
+.mcqGrid {
+  align-content: start;
+}
+
+.repCard {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rp-line);
+  border-radius: calc(8px * var(--rep-dh));
+  background: #fff;
+  padding: calc(11px * var(--rep-dh)) calc(18px * var(--rep-dh)) calc(12px * var(--rep-dh));
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 18px rgba(16, 24, 40, 0.04);
+}
+
+/* ---------------------------------------------------------- dossier rail */
+
+.railCard {
+  grid-area: rail;
+  gap: calc(7px * var(--rep-dh));
+  padding: calc(14px * var(--rep-dh)) calc(18px * var(--rep-dh));
+}
+
+.scoreBody {
+  display: flex;
+  align-items: center;
+  gap: calc(14px * var(--rep-dh));
+  text-align: left;
+}
+
+.gauge {
+  flex: none;
+  width: max(120px, calc(180px * var(--rep-dh)));
+  text-align: center;
+}
+
+.gaugeWrap {
+  position: relative;
+  width: max(120px, calc(180px * var(--rep-dh)));
+  height: max(120px, calc(180px * var(--rep-dh)));
+  margin: 0 auto;
+}
+
+.gaugeWrap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gaugeArc {
+  stroke-linecap: round;
+}
+
+.gaugeCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.gaugeNum {
+  font-family: var(--sans);
+  font-size: var(--t-xl);
+  font-weight: 700;
+  color: var(--rp-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.gaugeOut {
+  margin-top: 4px;
+  font-size: max(11px, calc(14px * var(--rep-dh)));
+  color: var(--rp-muted);
+}
+
+.compareBlock {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(7px * var(--rep-dh));
+  text-align: left;
+}
+
+.compareHead {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.overline {
+  font-size: var(--t-aux);
+  line-height: 1.4;
+  color: var(--rp-muted);
+}
+
+.peerNum {
+  margin-top: 1px;
+  font-family: var(--sans);
+  font-size: max(26px, calc(36px * var(--rep-dh)));
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--rp-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.peerNum span {
+  font-size: var(--t-aux);
+  font-weight: 400;
+  color: var(--rp-muted);
+}
+
+.peerFrom {
+  margin-top: 2px;
+  font-size: var(--t-aux);
+  line-height: 1.4;
+  color: var(--rp-muted);
+  white-space: nowrap;
+}
+
+.percentile {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.percentileIcon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  color: var(--rp-accent);
+}
+
+.percentile p {
+  margin: 0;
+  font-size: var(--t-aux);
+  line-height: 1.4;
+  color: var(--rp-muted);
+}
+
+.percentile b {
+  font-weight: 700;
+  color: var(--rp-ink);
+}
+
+/* Below the peer-average threshold the whole comparison is the honest
+   fallback: "Assessment comparison" overline + the full sentence. */
+.fallback {
+  min-width: 0;
+}
+
+.fallback p {
+  margin: calc(5px * var(--rep-dh)) 0 0;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--rp-ink);
+}
+
+.fallback b {
+  font-weight: 700;
+}
+
+.topRule {
+  height: 1px;
+  margin: calc(10px * var(--rep-dh)) 0;
+  border: 0;
+  background: var(--rp-line-soft);
+}
+
+/* learner label */
+.labelBlock {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.labelHead {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(10px * var(--rep-dh));
+  margin-bottom: calc(6px * var(--rep-dh));
+}
+
+.eyebrow {
+  font-family: var(--sans);
+  font-size: max(12px, calc(15px * var(--rep-dh)));
+  font-weight: 700;
+  color: var(--rp-muted);
+}
+
+.labelName {
+  font-family: var(--sans);
+  font-size: max(22px, calc(32px * var(--rep-dh)));
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--rp-ink);
+}
+
+/* The four label definitions fill the rail to its bottom padding. */
+.labelCards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(4px * var(--rep-dh)) calc(10px * var(--rep-dh));
+  flex: 1 1 auto;
+  align-content: space-between;
+}
+
+.labelCard {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: calc(5px * var(--rep-dh)) calc(9px * var(--rep-dh));
+  border: 0;
+  border-radius: calc(6px * var(--rep-dh));
+  background: transparent;
+}
+
+.labelCardCurrent {
+  background: var(--rp-wash);
+}
+
+.lcardTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.lcardName {
+  font-size: max(12px, calc(18px * var(--rep-dh)));
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--rp-ink);
+}
+
+.lcardRange {
+  font-size: max(11px, calc(15px * var(--rep-dh)));
+  color: var(--rp-muted);
+  white-space: nowrap;
+}
+
+.lcardCopy {
+  display: block;
+  font-size: max(12px, calc(18px * var(--rep-dh)));
+  line-height: 1.36;
+  color: var(--rp-muted);
+  text-wrap: pretty;
+}
+
+.labelCardCurrent .lcardCopy {
+  color: var(--rp-ink);
+}
+
+.labelNa {
+  margin-top: 0;
+}
+
+.naHelper {
+  display: block;
+  margin-bottom: 4px;
+  font-size: max(12px, calc(18px * var(--rep-dh)));
+  font-weight: 700;
+  color: var(--rp-ink);
+}
+
+.naCopy {
+  margin: 0;
+  max-width: 64ch;
+  font-size: max(12px, calc(18px * var(--rep-dh)));
+  line-height: 1.36;
+  color: var(--rp-muted);
+}
+
+/* The preview's own-result caveat sits under the learner label; the employee
+   report omits it. */
+.caveat {
+  flex: none;
+  margin-top: calc(10px * var(--rep-dh));
+  border-top: 1px solid var(--line);
+  padding-top: calc(8px * var(--rep-dh));
+  font-size: calc(12px * var(--rep-dh));
+  line-height: 1.45;
+  color: var(--rp-muted);
+}
+
+/* --------------------------------------------------------------- next steps */
+
+.nextCard {
+  grid-area: next;
+  padding: calc(12px * var(--rep-dh)) calc(18px * var(--rep-dh)) calc(12px * var(--rep-dh));
+}
+
+.cardHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--rep-dh));
+  margin-bottom: calc(7px * var(--rep-dh));
+}
+
+.cardHead::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  height: calc(16px * var(--rep-dh));
+  background: var(--rp-orange);
+  border-radius: 2px;
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: var(--t-md);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--rp-ink);
+}
+
+.nextHead {
+  margin-bottom: calc(4px * var(--rep-dh));
+}
+
+.nextHead::before,
+.feedbackHead::before {
+  display: none;
+}
+
+.nextList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  justify-content: space-evenly;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(11px * var(--rep-dh));
+  padding: calc(8px * var(--rep-dh)) 0;
+  border-bottom: 1px solid var(--rp-line-soft);
+}
+
+.step:last-child {
+  border-bottom: 0;
+}
+
+/* Plain 1 2 3 numerals in the step-title face, accent colour. */
+.stepNum {
+  flex: none;
+  font-family: var(--sans);
+  font-size: var(--t-md);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--rp-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.stepMain {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stepTitle {
+  font-size: var(--t-md);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--rp-ink);
+  text-decoration: none;
+}
+
+.stepTitle:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.stepMeta {
+  font-size: var(--t-xs);
+  line-height: 1.3;
+  color: var(--rp-muted);
+}
+
+.stepArrow {
+  flex: none;
+  display: inline-flex;
+  width: calc(16px * var(--rep-dh));
+  height: calc(16px * var(--rep-dh));
+  color: var(--rp-accent);
+}
+
+.stepArrow svg,
+.nextFooterArrow svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.nextFooter {
+  margin-top: auto;
+  padding-top: calc(8px * var(--rep-dh));
+  font-size: var(--t-sm);
+  font-weight: 700;
+  color: var(--rp-accent);
+  text-decoration: none;
+}
+
+.nextFooter:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nextFooterArrow {
+  display: inline-flex;
+  width: calc(16px * var(--rep-dh));
+  height: calc(16px * var(--rep-dh));
+  margin-left: 3px;
+  vertical-align: -2px;
+}
+
+.nextEmpty {
+  margin: auto 0;
+  max-width: 34ch;
+}
+
+.emptyTitle {
+  margin: 0 0 calc(4px * var(--rep-dh));
+  font-size: var(--t-md);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--rp-ink);
+}
+
+.nextEmpty .note {
+  font-size: var(--t-xs);
+}
+
+/* Short screens (laptop / ticket viewer): keep Next steps on-screen by dropping
+   its footer link and tightening the rows; the course titles remain the links. */
+@media (max-height: 800px) {
+  .nextFooter {
+    display: none;
+  }
+  .step {
+    padding: calc(4px * var(--rep-dh)) 0;
+  }
+  .nextHead {
+    margin-bottom: calc(2px * var(--rep-dh));
+  }
+  .nextList {
+    justify-content: space-evenly;
+  }
+}
+
+/* ------------------------------------------------------------ result breakdown */
+
+.breakdownCard {
+  grid-area: breakdown;
+}
+
+.bdHead {
+  justify-content: flex-start;
+  margin-bottom: calc(6px * var(--rep-dh));
+}
+
+.bdHead .legend {
+  margin-left: auto;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4px * var(--rep-dh)) calc(16px * var(--rep-dh));
+}
+
+.legend span {
+  font-size: var(--t-xs);
+  color: var(--rp-muted);
+}
+
+.key {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+}
+
+.keyYou {
+  background: var(--rp-orange);
+}
+
+.keyPeer {
+  background: var(--rp-ink);
+  transform: rotate(45deg);
+}
+
+.brows {
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--rp-line);
+  flex: 1 1 auto;
+}
+
+.brow {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1.25fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: calc(12px * var(--rep-dh));
+  padding: calc(5px * var(--rep-dh)) 0;
+  border: 0;
+  border-bottom: 1px solid var(--rp-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.browHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: calc(8px * var(--rep-dh));
+}
+
+.browLabel {
+  font-size: var(--t-md);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--rp-ink);
+  white-space: nowrap;
+}
+
+.browScore {
+  font-size: var(--t-xs);
+  color: var(--rp-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.browScore b {
+  font-size: var(--t-lg);
+  font-weight: 700;
+  color: var(--rp-ink);
+}
+
+.browScore small {
+  font-size: var(--t-xs);
+}
+
+.bar {
+  position: relative;
+  height: calc(9px * var(--rep-dh));
+  border-radius: 999px;
+  background: #efe9e2;
+}
+
+.barFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: var(--rp-orange);
+}
+
+.barPeer {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--rp-ink);
+}
+
+.browMeta {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(10px * var(--rep-dh));
+  font-size: var(--t-xs);
+  line-height: 1.3;
+  color: var(--rp-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.browMeta b {
+  color: var(--rp-ink);
+}
+
+.browPeer,
+.browWeight {
+  white-space: nowrap;
+}
+
+.browWeight {
+  text-align: right;
+}
+
+.breakdownNa {
+  margin-top: calc(2px * var(--rep-dh));
+}
+
+.note {
+  margin: calc(3px * var(--rep-dh)) 0 0;
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  color: var(--rp-muted);
+  text-wrap: pretty;
+}
+
+.note b {
+  color: var(--rp-ink);
+}
+
+/* --------------------------------------------------------------- feedback */
+
+.feedbackCard {
+  padding: calc(12px * var(--rep-dh)) calc(18px * var(--rep-dh)) calc(13px * var(--rep-dh));
+}
+
+.wellCard {
+  grid-area: well;
+}
+
+.workCard {
+  grid-area: work;
+}
+
+.feedbackHead {
+  gap: calc(8px * var(--rep-dh));
+  margin-bottom: calc(4px * var(--rep-dh));
+}
+
+.feedbackIcon {
+  flex: none;
+  display: block;
+  width: calc(22px * var(--rep-dh));
+  height: calc(22px * var(--rep-dh));
+}
+
+.feedbackIconWell {
+  color: var(--rp-success);
+}
+
+.feedbackIconWork {
+  color: var(--rp-orange);
+}
+
+.points {
+  list-style: disc;
+  margin: calc(2px * var(--rep-dh)) 0 0;
+  padding: 0 0 0 19px;
+}
+
+.points li {
+  margin: 0 0 calc(4px * var(--rep-dh));
+  font-size: var(--t-sm);
+  line-height: 1.42;
+  color: var(--rp-muted);
+  text-wrap: pretty;
+}
+
+.points li:last-child {
+  margin-bottom: 0;
+}
+
+.points b {
+  font-weight: 700;
+  color: var(--rp-ink);
+}
+
+.emptyNote {
+  margin-top: calc(2px * var(--rep-dh));
+}
+
+/* ------------------------------------------------- finish-state panels */
+
+.statePanel {
+  width: min(920px, 100%);
+  max-width: 920px;
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: calc(10px * var(--rep-dh));
+  background: #fff;
+  padding: calc(26px * var(--rep-dh)) calc(32px * var(--rep-dh)) calc(28px * var(--rep-dh));
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px rgba(16, 24, 40, 0.05);
+}
+
+.statePending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(156px * var(--rep-dh));
+  gap: calc(34px * var(--rep-dh));
+  align-items: center;
+}
+
+.stateNote {
+  width: min(780px, 100%);
+  max-width: 780px;
+}
+
+.pendingBody {
+  min-width: 0;
+}
+
+.pendingPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(26px * var(--rep-dh));
+  padding: 0 calc(11px * var(--rep-dh));
+  border-radius: 999px;
+  background: var(--orange-wash);
+  color: var(--orange-deep);
+  font-family: var(--sans);
+  font-size: calc(12.5px * var(--rep-dh));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.pendingPillIdle {
+  background: var(--grey-50);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.pendingDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--orange);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.pendingPillIdle .pendingDot {
+  background: var(--muted);
+  animation: none;
+}
+
+.pendingRing {
+  position: relative;
+  width: calc(156px * var(--rep-dh));
+  height: calc(156px * var(--rep-dh));
+  justify-self: end;
+}
+
+.pendingRing svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ringTrack {
+  fill: none;
+  stroke: #f1eeea;
+  stroke-width: 10;
+}
+
+.ringArc {
+  fill: none;
+  stroke: var(--orange);
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s ease;
+}
+
+.pendingRingText {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.pendingRingText b {
+  font-family: var(--sans);
+  font-size: calc(34px * var(--rep-dh));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.pendingRingText span {
+  font-size: calc(11.5px * var(--rep-dh));
+  line-height: 1.2;
+  color: var(--muted);
+}
+
+.pendingProgress {
+  margin-top: calc(22px * var(--rep-dh));
+  max-width: 440px;
+}
+
+.pendingRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: calc(12.5px * var(--rep-dh));
+  color: var(--muted);
+}
+
+.pendingRow b {
+  font-size: calc(13px * var(--rep-dh));
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pendingTrack {
+  position: relative;
+  height: calc(8px * var(--rep-dh));
+  margin-top: calc(8px * var(--rep-dh));
+  border-radius: 999px;
+  background: #f1eeea;
+  overflow: hidden;
+}
+
+.pendingTrack > span {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--orange);
+  overflow: hidden;
+  transition: width 0.5s ease;
+}
+
+.pendingTrack > span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-100%);
+  animation: sweep 1.8s ease-in-out infinite;
+}
+
+.stateIdle .pendingTrack > span::after {
+  animation: none;
+}
+
+.pendingLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: calc(10px * var(--rep-dh));
+  font-size: calc(12px * var(--rep-dh));
+  color: var(--muted);
+}
+
+.pendingLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pendingKey {
+  display: inline-block;
+  width: calc(8px * var(--rep-dh));
+  height: calc(8px * var(--rep-dh));
+  border-radius: 50%;
+}
+
+.pendingKeyDone {
+  background: var(--orange);
+}
+
+.pendingKeyWait {
+  background: #d9d4cd;
+}
+
+.stateTitle {
+  margin: calc(12px * var(--rep-dh)) 0 0;
+  font-family: var(--serif);
+  font-size: calc(30px * var(--rep-dh));
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.stateCopy {
+  margin: calc(9px * var(--rep-dh)) 0 0;
+  max-width: 58ch;
+  font-size: calc(13.5px * var(--rep-dh));
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.stateHelp {
+  margin-top: calc(13px * var(--rep-dh));
+  font-size: calc(12.5px * var(--rep-dh));
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.stateActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8px * var(--rep-dh));
+  margin-top: calc(16px * var(--rep-dh));
+}
+
+.stateActions :global(.btn) {
+  text-decoration: none;
+}
+
+/* The not-applicable panel's helper line (the report cards use .naHelper). */
+.helper {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  60%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pendingDot,
+  .pendingTrack > span::after {
+    animation: none;
+  }
+  .pendingTrack > span {
+    transition: none;
+  }
+}
+
+/* ----------------------------------------------------- narrow screens */
+
+@media (max-width: 1100px) {
+  .repGrid {
+    display: flex;
+    flex-direction: column;
+  }
+  .repCard {
+    overflow: visible;
+  }
+  .scoreBody {
+    flex-wrap: wrap;
+  }
+  .labelCards {
+    align-content: start;
+  }
+  .brow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: calc(5px * var(--rep-dh));
+  }
+  .browLabel {
+    white-space: normal;
+  }
+  .brow .bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .browMeta {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .statePending {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+  .pendingRing {
+    justify-self: start;
+    width: 112px;
+    height: 112px;
+  }
+}

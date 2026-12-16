@@ -2,37 +2,46 @@
  * Offline demo seed for Postgres.
  *
  * Rebuilds the demo Organization, Functions, Departments, Employees, Questions,
- * Validations and Attempts from the committed fixture bundle and the
- * developer-owned material.
+ * Validations, Assessments and their history from the committed fixture bundle
+ * and the developer-owned material.
  *
- * The demo is produced **through the Session Engine**, not by writing projection
- * rows directly: every Attempt is a real Session (start → Turn → finish) with the
- * recorded Agent Under Test output and judged evidence injected as the engine's
- * agent/judge seams, so the Event log, Repeat Count aggregation and scoring math
- * all run. Validation replays each Golden Answer through the same harness and
- * judge seams as the queued Validation worker. The Conversation Question is seeded
- * twice on the time axis: eight historical pre-instrument Attempts stay unscored
- * (no backfill), then the instrument is authored as the next configuration version
- * and four later Attempts are scored through the protocol v4 path from committed
- * judge fixtures. No provider key, network, Python or token spend is needed.
+ * The delivered Assessments' history is **Assessment-level Attempts** (#347): each
+ * Attempt is started through the real Attempt lifecycle, pinned to its Assessment's
+ * published version and policy snapshot, runs its Questions as finished Sessions in
+ * snapshot order through the Session Engine (`sessions.assessment_attempt_id`),
+ * and is submitted by the employee, so the read models, Final Score and Assessment
+ * report derive from real engine rows. The engine's per-Question `attempts` rows
+ * remain Session records (start → Turn → finish with the recorded Agent Under Test
+ * output and judged evidence injected as the engine's agent/judge seams), so the
+ * Event log, Repeat Count aggregation and scoring math all run. Fixture-backed
+ * Questions no delivered Assessment carries (the legacy Northwind Conversation,
+ * the IT workbook Conversations) stay direct Session records and are never
+ * presented as Attempts. Validation replays each Golden Answer through the same
+ * harness and judge seams as the queued Validation worker. The Conversation
+ * Question is seeded twice on the time axis: eight historical pre-instrument
+ * Sessions stay unscored (no backfill), then the instrument is authored as the
+ * next configuration version and four later Sessions are scored through the
+ * protocol v5 path from committed judge fixtures. No provider key, network, Python
+ * or token spend is needed.
  *
  * The seed is scoped to the demo Organization: it deletes and recreates only that
  * tenant's rows, so another Organization's data is never touched.
  *
  * The seed has two explicit profiles (#168). `pilot`, the default, creates the
  * trimmed pilot bank — exactly one Question per Question Type, each Ready with its
- * Validation certificate and demo Attempts. `full` recreates the complete seeded
- * demo catalogue (every Question, Attempt and certificate, including the
- * historical pre-instrument Conversation Attempts) so the other Question packs,
- * fixtures and the Playwright acceptance stack keep working. There is no implicit
- * profile: every caller passes one.
+ * Validation certificate and the Assessments' demo Attempts. `full` recreates the
+ * complete seeded demo catalogue (every Question, Session history and certificate,
+ * including the historical pre-instrument Conversation Sessions) so the other
+ * Question packs, fixtures and the Playwright acceptance stack keep working. There
+ * is no implicit profile: every caller passes one.
  */
 
 import fs from "node:fs";
 import path from "node:path";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "./db/client";
 import {
+  assessmentAttempts,
   assessments,
   attempts,
   departments,
@@ -61,9 +70,14 @@ import {
 } from "./repository";
 import {
   createAssessment,
+  getLatestAssessmentVersion,
   publishAssessment,
   updateAssessmentDraft,
 } from "./assessment-repository";
+import {
+  startOrResumeAssessmentAttemptWithSessions,
+  submitAssessmentAttemptWithSessions,
+} from "./assessment-attempt-runtime";
 import { configurationFromDeveloperMaterial } from "./configuration-service";
 import { uploadQuestionAsset } from "./question-assets";
 import { getObjectStorage } from "./storage";
@@ -74,6 +88,7 @@ import {
 } from "./conversation-instrument";
 import { DEMO_FALLBACK_DELIVERABLE, fixedConversationFields } from "./conversation-fixed-rubrics";
 import { ensureAdminIdentity } from "./auth/identity";
+import { hashPassword } from "./auth/passwords";
 import { loadEnv } from "./env";
 import {
   loadConversationReplays,
@@ -208,7 +223,10 @@ export interface SeedSummary {
   departments: number;
   employees: number;
   questions: number;
+  /** Per-Question Session records (the engine's `attempts` rows). */
   attempts: number;
+  /** Assessment-level Attempts (`assessment_attempts`) the delivered Assessments carry. */
+  assessmentAttempts: number;
   validations: number;
   adminEmail: string;
   readiness: { key: string; functionName: string; state: Readiness }[];
@@ -217,6 +235,25 @@ export interface SeedSummary {
 /** The explicit seed profile a caller must choose (#168). */
 export interface SeedOptions {
   profile: SeedProfile;
+}
+
+type SeededEmployee = Awaited<ReturnType<typeof listEmployees>>[number];
+
+/** The demo's scored-Conversation cohort size: five employees carry the recorded fixtures. */
+const DEMO_ATTEMPT_COHORT_SIZE = 5;
+
+/**
+ * The fixed slice of a Function's employees that carries the recorded
+ * Conversation fixtures (and the forecast-handover demo history). It mirrors
+ * `seedScoredConversationAttempts`: the first eight accounts stay fresh for live
+ * demo runs and the test suites.
+ */
+function scoredConversationCohort(employees: readonly SeededEmployee[], count: number): SeededEmployee[] {
+  const offset = Math.min(
+    DEMO_SCORED_CONVERSATION_EMPLOYEE_OFFSET,
+    Math.max(0, employees.length - count),
+  );
+  return employees.slice(offset, offset + count);
 }
 
 async function ensureDemoOrganization(): Promise<ActiveOrganization> {
@@ -267,7 +304,11 @@ async function resetDemoData(organizationId: number): Promise<void> {
   // The Event log is the root and has no foreign key to Sessions, so delete it
   // explicitly; deleting Sessions cascades to Turns.
   await db.delete(events).where(eq(events.organizationId, organizationId));
+  // Sessions reference their Assessment-level Attempt (`sessions.assessment_attempt_id`),
+  // so the Sessions go before the Attempts; the Attempts reference the Assessment and
+  // its version, so they go before the Assessments.
   await db.delete(sessions).where(eq(sessions.organizationId, organizationId));
+  await db.delete(assessmentAttempts).where(eq(assessmentAttempts.organizationId, organizationId));
   await db.delete(assessments).where(eq(assessments.organizationId, organizationId));
   await db.delete(validations).where(eq(validations.organizationId, organizationId));
   // Deleting questions cascades to rubric fields and Multiple Choice options.
@@ -308,11 +349,14 @@ type SeedAttemptTurn =
   | { kind: "open_ended"; examineeInput: string; fixture: AttemptFixture };
 
 /**
- * Produces one demo Attempt through the real engine lifecycle.
+ * Produces one directly-delivered demo Session through the real engine lifecycle
+ * for a fixture-backed Question no delivered Assessment carries. (An Assessment's
+ * history is seeded as Assessment-level Attempts; this helper's engine `attempts`
+ * row is the per-Question Session record, never an Attempt.)
  *
  * Multiple Choice scores synchronously at finish. Open-Ended creates a `scoring`
- * Attempt and dispatches a judge job; the seed captures that job and applies the
- * recorded judgement through the engine, exactly as the queue worker would.
+ * Session record and dispatches a judge job; the seed captures that job and applies
+ * the recorded judgement through the engine, exactly as the queue worker would.
  */
 async function seedAttemptThroughEngine(args: {
   organizationId: number;
@@ -531,7 +575,7 @@ async function driveDemoConversationAttempt(
   return { judgeJobs, finishedClock: clock };
 }
 
-/** Multiple Choice demo Attempts: real Sessions, synchronous answer-key scoring. */
+/** Direct Multiple Choice demo Sessions (fixture-backed Questions outside a delivered Assessment): synchronous answer-key scoring. */
 async function seedMultipleChoiceAttempts(args: {
   organizationId: number;
   question: QuestionRecord;
@@ -562,7 +606,7 @@ async function seedMultipleChoiceAttempts(args: {
   return count;
 }
 
-/** Open-Ended demo Attempts: recorded agent runs + recorded judgement through the engine. */
+/** Direct Open-Ended demo Sessions (fixture-backed Questions outside a delivered Assessment): recorded agent runs + recorded judgement through the engine. */
 async function seedOpenEndedAttempts(args: {
   organizationId: number;
   question: QuestionRecord;
@@ -766,95 +810,527 @@ async function seedScoredConversationAttempts(args: {
   return count;
 }
 
+/** How a delivered Assessment's seeded Attempts pick their employees. */
+type SeedAssessmentHistoryCohort = "all" | "conversation-cohort" | "outside-conversation-cohort";
+
+interface SeedAssessmentPlan {
+  name: string;
+  description: string;
+  functionSlug: string;
+  questionKeys: string[];
+  maxAttempts: number;
+  aggregation: "highest" | "average";
+  publish: boolean;
+  timeLimitSeconds?: number;
+  /** The delivered Assessment's seeded Attempt cohort (absent on the draft). */
+  history?: SeedAssessmentHistoryCohort;
+}
+
+export interface SeededAssessment {
+  id: number;
+  name: string;
+  functionSlug: string;
+  published: boolean;
+  questionKeys: string[];
+  history?: SeedAssessmentHistoryCohort;
+}
+
 /**
- * The four seeded demo Assessments (T-R1-242). Each one is built through the
- * same repository seam an admin uses, so its publish state and frozen versions
- * are real rows rather than a special-case fixture. Only Assessments whose
- * Questions are all Ready are published; a draft stays a draft.
+ * The four seeded demo Assessments (T-R1-242), composed from the fixture-backed
+ * Questions the profile creates so every published Assessment can carry real
+ * Assessment-level Attempts (#347). Each one is authored through the same
+ * repository seam an admin uses; only Assessments whose Questions are all Ready
+ * are published and a draft stays a draft.
+ *
+ * The pilot profile keeps the two pilot Business Assessments from the walkthrough
+ * design: **Prompt foundations** carries two Questions (the Single prompt and the
+ * pilot Conversation) and **Vendor spend audit** carries the Single prompt.
+ * **Incident response essentials** carries the deterministic Multiple choice
+ * Question for IT. The full catalogue splits the demo fixtures the same way: the
+ * two whole-Function Single prompt Questions compose Prompt foundations for every
+ * Business employee, while the recorded Conversation/workbook cohort (plus the
+ * forecast-handover prompt) composes Vendor spend audit. The legacy Northwind
+ * Conversation, the IT workbook Conversations and the remaining fixture-backed
+ * Sessions stay as direct Session records (they are not presented as Attempts).
  */
-async function seedDemoAssessments(args: {
-  organizationId: number;
-  questions: Map<string, QuestionRecord>;
-  functionIds: Map<string, number>;
-  readiness: SeedSummary["readiness"];
-}): Promise<number> {
-  const ready = new Set(
-    args.readiness.filter((entry) => entry.state.status === "ready").map((entry) => entry.key),
-  );
-  const questions = [...args.questions.values()];
-  const ofFunction = (slug: string) => questions.filter((question) => question.functionSlug === slug);
-  const business = ofFunction("business");
-  const it = ofFunction("it");
-  const singlePrompt = business.filter((question) => question.type === "open_ended");
-  const plans: {
-    name: string;
-    description: string;
-    functionSlug: string;
-    questions: QuestionRecord[];
-    maxAttempts: number;
-    aggregation: "highest" | "average";
-    publish: boolean;
-  }[] = [
+function seedAssessmentPlans(profile: SeedProfile, questions: Map<string, QuestionRecord>): SeedAssessmentPlan[] {
+  const business = [...questions.values()]
+    .filter((question) => question.functionSlug === "business")
+    .map((question) => question.key);
+  const pilot = profile === "pilot";
+  return [
     {
       name: "Prompt foundations",
       description: "A short check of prompt foundations for the customer operations team.",
       functionSlug: "business",
-      questions: business,
+      questionKeys: pilot
+        ? ["finance-vendor-invoice-audit", "operations-fix-prioritisation-evidence"]
+        : ["sales-northwind-risk-register", "finance-vendor-invoice-audit"],
       maxAttempts: 2,
       aggregation: "highest",
       publish: true,
+      history: pilot ? "conversation-cohort" : "all",
     },
     {
       name: "Vendor spend audit",
       description: "Prompt practice grounded in the vendor-spend material.",
       functionSlug: "business",
-      questions: singlePrompt.length > 0 ? singlePrompt : business.slice(0, 1),
+      questionKeys: pilot
+        ? ["finance-vendor-invoice-audit"]
+        : [
+            "operations-harbor-supplier-replan",
+            "sales-kestrel-save-plan",
+            "operations-forecast-handover-audit",
+            "finance-gross-margin-bridge-workbook",
+            "sales-pipeline-commit-model-workbook",
+            "operations-depot-maintenance-schedule",
+            "operations-fix-prioritisation-evidence",
+          ],
       maxAttempts: 1,
       aggregation: "highest",
       publish: true,
+      // Seven Questions (an Open-Ended prompt plus six recorded Conversations) need
+      // a longer clock than the 30-minute default; 90 minutes stays inside 5 min–3 h.
+      ...(pilot ? {} : { timeLimitSeconds: 5400 }),
+      history: pilot ? "outside-conversation-cohort" : "conversation-cohort",
     },
     {
       name: "Incident response essentials",
       description: "Deterministic incident-response knowledge check for platform engineers.",
       functionSlug: "it",
-      questions: it,
+      questionKeys: ["it-json-incident-extraction"],
       maxAttempts: 1,
       aggregation: "average",
       publish: true,
+      history: "all",
     },
     {
       name: "Q3 customer insight",
       description: "Quarterly customer-insight review, still being authored.",
       functionSlug: "business",
-      questions: business,
+      questionKeys: business,
       maxAttempts: 1,
       aggregation: "highest",
       publish: false,
     },
   ];
+}
 
-  let count = 0;
+async function seedDemoAssessments(args: {
+  organizationId: number;
+  profile: SeedProfile;
+  questions: Map<string, QuestionRecord>;
+  functionIds: Map<string, number>;
+  readiness: SeedSummary["readiness"];
+}): Promise<SeededAssessment[]> {
+  const ready = new Set(
+    args.readiness.filter((entry) => entry.state.status === "ready").map((entry) => entry.key),
+  );
+  const plans = seedAssessmentPlans(args.profile, args.questions);
+  const seeded: SeededAssessment[] = [];
   for (const plan of plans) {
     const functionId = args.functionIds.get(plan.functionSlug);
-    if (functionId === undefined || plan.questions.length === 0) continue;
+    if (functionId === undefined) continue;
+    const missing = plan.questionKeys.filter((key) => !args.questions.has(key));
+    if (missing.length > 0) {
+      throw new Error(
+        `The seeded Assessment "${plan.name}" references Question(s) the ${args.profile} profile does not create: ${missing.join(", ")}.`,
+      );
+    }
+    const planQuestions = plan.questionKeys.map((key) => args.questions.get(key)!);
+    if (planQuestions.length === 0) continue;
     const assessment = await createAssessment(args.organizationId, {
       name: plan.name,
       description: plan.description,
+      ...(plan.timeLimitSeconds !== undefined ? { timeLimitSeconds: plan.timeLimitSeconds } : {}),
     });
     await updateAssessmentDraft(args.organizationId, assessment.id, {
-      questionIds: plan.questions.map((question) => question.id),
+      questionIds: planQuestions.map((question) => question.id),
       functionIds: [functionId],
       attemptPolicy: { maxAttempts: plan.maxAttempts, unlimitedAttempts: false, attemptAggregation: plan.aggregation },
     });
-    if (plan.publish && plan.questions.every((question) => ready.has(question.key))) {
-      const published = await publishAssessment(args.organizationId, assessment.id, SEED_CONFIGURATION_ACTOR);
-      if ("error" in published) {
-        console.warn(`  Seeded Assessment "${plan.name}" could not publish: ${published.error}`);
+    let published = false;
+    if (plan.publish && planQuestions.every((question) => ready.has(question.key))) {
+      const result = await publishAssessment(args.organizationId, assessment.id, SEED_CONFIGURATION_ACTOR);
+      if ("error" in result) {
+        console.warn(`  Seeded Assessment "${plan.name}" could not publish: ${result.error}`);
+      } else {
+        published = true;
       }
     }
-    count += 1;
+    seeded.push({
+      id: assessment.id,
+      name: plan.name,
+      functionSlug: plan.functionSlug,
+      published,
+      questionKeys: planQuestions.map((question) => question.key),
+      ...(plan.history ? { history: plan.history } : {}),
+    });
   }
-  return count;
+  return seeded;
+}
+
+/**
+ * Seeds one finished Assessment Attempt through the real Attempt lifecycle:
+ * start the Attempt (pinned version, policy snapshot and deadline), run every
+ * pinned Question's Session in snapshot order with the committed fixtures, then
+ * submit the Attempt explicitly as the employee. No provider key, network or
+ * Python is touched.
+ */
+async function seedAssessmentAttemptThroughEngine(args: {
+  organizationId: number;
+  assessmentId: number;
+  employeeId: number;
+  /** Index within the Attempt cohort (drives the per-cohort fixture choice). */
+  planIndex: number;
+  /** Index within the Function's alphabetical employee list (drives the per-Function history). */
+  functionIndex: number;
+  questions: QuestionRecord[];
+  fixtures: AttemptFixture[];
+  replays: ConversationReplayFixture[];
+  scoredConversations: ScoredConversationAttemptBundle[];
+  startedAt: number;
+}): Promise<void> {
+  const {
+    organizationId,
+    assessmentId,
+    employeeId,
+    planIndex,
+    functionIndex,
+    questions,
+    fixtures,
+    replays,
+    scoredConversations,
+    startedAt,
+  } = args;
+  const started = await startOrResumeAssessmentAttemptWithSessions({
+    organizationId,
+    assessmentId,
+    employeeId,
+    now: new Date(startedAt).toISOString(),
+  });
+  if (!started.created) {
+    throw new Error(`Assessment ${assessmentId} already has an Attempt for employee ${employeeId}; the seed expects a fresh rebuild.`);
+  }
+  const attemptNumber = started.attempt.attemptNumber;
+  const clock = seedClock(Date.parse(started.attempt.startedAt));
+
+  // One fixture dispatcher collects the judge jobs Submit assessment enqueues
+  // for every weighted Question (#366): finishing a Question inside the Attempt
+  // records only a pending Session record, so the recorded judge outcomes are
+  // applied from the submit-time jobs once the Attempt has submitted.
+  const jobs: JudgeJobData[] = [];
+  const dispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      jobs.push(data);
+    },
+  };
+  const baseOptions = { clock: clock.clock, judgeDispatcher: dispatcher };
+  const openEndedFixtures = new Map<string, AttemptFixture>();
+  const conversationFixtures = new Map<string, ScoredConversationAttemptFixture>();
+
+  for (const question of questions) {
+    const startInput = {
+      questionKey: question.key,
+      origin: "examinee" as const,
+      employeeId,
+      assessmentId,
+      assessmentAttemptNumber: attemptNumber,
+    };
+
+    if (question.type === "multiple_choice") {
+      const patterns = ANSWER_PATTERNS[question.key] ?? [];
+      if (patterns.length === 0) {
+        throw new Error(`No Multiple Choice answer pattern exists for ${question.key}.`);
+      }
+      const pattern = patterns[functionIndex % patterns.length];
+      const correctIds = question.options.filter((option) => option.isCorrect).map((option) => option.id);
+      const wrongIds = question.options.filter((option) => !option.isCorrect).map((option) => option.id);
+      if (correctIds.length === 0 || wrongIds.length === 0) {
+        throw new Error(`The seeded Multiple Choice Question ${question.key} needs a correct and a wrong option.`);
+      }
+      const selected = pattern.correct ? [correctIds[0]] : [wrongIds[functionIndex % wrongIds.length]];
+      const timeSpentMs = Math.round(pattern.timeSpentMs * deterministicJitter(`${employeeId}:${question.key}`));
+      const session = await startSession(organizationId, startInput, baseOptions);
+      clock.advance(timeSpentMs);
+      await submitTurn(
+        organizationId,
+        session.id,
+        { selectedOptionIds: selected, timeSpentMs },
+        baseOptions,
+      );
+      clock.advance(1_000);
+      const finished = await finishSession(organizationId, session.id, baseOptions);
+      if (finished.status !== "finished") {
+        throw new Error(`The seeded Multiple Choice Session for ${question.key} did not finish (${finished.status}).`);
+      }
+      continue;
+    }
+
+    if (question.type === "open_ended") {
+      const candidates = fixtures.filter((entry) => entry.questionKey === question.key);
+      if (candidates.length === 0) {
+        throw new Error(`No recorded Attempt fixture exists for ${question.key}.`);
+      }
+      // Finance and the risk register keep the per-Function fixture rotation they
+      // always had; forecast-handover is seeded on the demo cohort, so it rotates
+      // across that cohort.
+      const fixtureIndex =
+        question.key === "operations-forecast-handover-audit" ? planIndex : functionIndex;
+      const fixture = candidates[fixtureIndex % candidates.length];
+      openEndedFixtures.set(question.key, fixture);
+      const timeSpentMs = Math.round(
+        fixture.baseTimeSpentMs * deterministicJitter(`${employeeId}:${question.key}:${fixture.variantId}`),
+      );
+      const options = { ...baseOptions, agentRunner: recordedAgentRunner(fixture) };
+      const session = await startSession(organizationId, startInput, options);
+      clock.advance(timeSpentMs);
+      await submitTurn(organizationId, session.id, { examineeInput: fixture.prompt, timeSpentMs }, options);
+      clock.advance(1_000);
+      const finished = await finishSession(organizationId, session.id, options);
+      if (finished.status !== "finished") {
+        throw new Error(`The seeded Single prompt Session for ${question.key} did not finish (${finished.status}).`);
+      }
+      continue;
+    }
+
+    const replay = replays.find((entry) => entry.questionKey === question.key);
+    const scored = scoredConversations.find((entry) => entry.questionKey === question.key);
+    if (!replay || !scored || scored.attempts.length === 0) {
+      throw new Error(`No committed Conversation fixture exists for ${question.key}.`);
+    }
+    const fixture = scored.attempts[planIndex % scored.attempts.length];
+    if (fixture.turns.length === 0) {
+      throw new Error(`The scored-Attempt fixture "${fixture.label}" for ${question.key} has no Turns.`);
+    }
+    conversationFixtures.set(question.key, fixture);
+    const material = question.material;
+    if (!material) throw new Error(`The seeded Conversation ${question.key} has no configuration.`);
+    const runner = createRecordedConversationRunner(material, replay);
+    const options = {
+      ...baseOptions,
+      conversationAgentRunner: runner,
+      screeningClassifier: createFixtureScreeningClassifier(),
+    };
+    const session = await startSession(organizationId, startInput, options);
+    for (const [turnIndex, examineeInput] of fixture.turns.entries()) {
+      clock.advance(90_000);
+      await submitTurn(
+        organizationId,
+        session.id,
+        {
+          examineeInput,
+          clientRequestId: `seed-attempt-${assessmentId}-${employeeId}-${question.key}-${turnIndex}`,
+        },
+        options,
+      );
+    }
+    clock.advance(50_000);
+    const finished = await finishSession(organizationId, session.id, options);
+    if (finished.status !== "finished") {
+      throw new Error(`The seeded Conversation Session for ${question.key} did not finish (${finished.status}).`);
+    }
+  }
+
+  const submitted = await submitAssessmentAttemptWithSessions({
+    organizationId,
+    assessmentId,
+    employeeId,
+    attemptNumber,
+    now: clock.clock(),
+    // Submit assessment scores the Multiple choice Questions and enqueues the
+    // weighted Questions' judge jobs through the scoring port; the fixture
+    // dispatcher captures them so the recorded judge outcomes can be applied.
+    engineOptions: { clock: clock.clock, judgeDispatcher: dispatcher },
+  });
+  if (submitted.status !== "submitted" || submitted.submissionReason !== "employee") {
+    throw new Error(
+      `The seeded Attempt for employee ${employeeId} on Assessment ${assessmentId} did not submit cleanly (${submitted.status}/${submitted.submissionReason ?? "none"}).`,
+    );
+  }
+
+  const expectedJudgeKeys = new Set([...openEndedFixtures.keys(), ...conversationFixtures.keys()]);
+  const dispatchedKeys = new Set(jobs.map((job) => String(job.metadata.questionKey)));
+  for (const key of expectedJudgeKeys) {
+    if (!dispatchedKeys.has(key)) {
+      throw new Error(
+        `Submitting the seeded Attempt for employee ${employeeId} on Assessment ${assessmentId} did not enqueue the judge job for ${key}.`,
+      );
+    }
+  }
+  const judgeOptions = { clock: clock.clock, judgeDispatcher: dispatcher };
+  for (const job of jobs) {
+    const questionKey = String(job.metadata.questionKey);
+    const openEndedFixture = openEndedFixtures.get(questionKey);
+    if (openEndedFixture) {
+      await beginJudging(job.metadata, judgeOptions);
+      await applyJudgeOutcome(
+        job.metadata,
+        recordedJudgeRun(openEndedFixture, (job.request as JudgeWorkerRequest).agentOutputs),
+        judgeOptions,
+      );
+      continue;
+    }
+    const conversationFixture = conversationFixtures.get(questionKey);
+    if (!conversationFixture) {
+      throw new Error(
+        `The submit-time judge job for ${questionKey} has no recorded fixture for employee ${employeeId}.`,
+      );
+    }
+    const request = job.request as ConversationJudgeRequest;
+    if (request.protocolVersion !== CONVERSATION_JUDGE_PROTOCOL_VERSION) {
+      throw new Error(`The scored Conversation Session for ${questionKey} did not dispatch a protocol v5 job.`);
+    }
+    await beginJudging(job.metadata, judgeOptions);
+    await applyJudgeOutcome(
+      job.metadata,
+      conversationJudgeRunFor(conversationFixture, request),
+      judgeOptions,
+    );
+  }
+}
+
+/**
+ * Seeds the delivered Assessments' Attempt history. Every Attempt is a real
+ * employee Submit: its Questions run in the pinned version's order, one finished
+ * Session per Question, and its Sessions link `sessions.assessment_attempt_id`.
+ * Returns the Assessment Attempt and Session-record counts it created.
+ */
+async function seedAssessmentAttemptHistory(args: {
+  organizationId: number;
+  assessments: SeededAssessment[];
+  employees: SeededEmployee[];
+  questions: Map<string, QuestionRecord>;
+  fixtures: AttemptFixture[];
+  replays: ConversationReplayFixture[];
+  scoredConversations: ScoredConversationAttemptBundle[];
+  now: number;
+}): Promise<{ assessmentAttempts: number; sessions: number }> {
+  const { organizationId, assessments, employees, questions, fixtures, replays, scoredConversations, now } = args;
+  const questionsById = new Map(
+    [...questions.values()].map((question) => [question.id, question] as const),
+  );
+  // The demo timeline offsets mirror the historical per-Question demo times: the
+  // Attempt starts days ago and its Sessions progress on the scripted clock.
+  const timing: Record<string, { baseDays: number; spacingHours: number }> = {
+    "Prompt foundations": { baseDays: 3, spacingHours: 19 },
+    "Vendor spend audit": { baseDays: 2, spacingHours: 11 },
+    "Incident response essentials": { baseDays: 3, spacingHours: 13 },
+  };
+  let assessmentAttempts = 0;
+  let sessions = 0;
+
+  for (const assessment of assessments) {
+    if (!assessment.published || !assessment.history) continue;
+    const version = await getLatestAssessmentVersion(organizationId, assessment.id);
+    if (!version) {
+      throw new Error(`The seeded Assessment "${assessment.name}" has no published version to pin.`);
+    }
+    const orderedQuestions = version.snapshot.questions.map((entry) => {
+      const question = questionsById.get(entry.questionId);
+      if (!question) {
+        throw new Error(`The seeded Assessment "${assessment.name}" pins a missing Question id ${entry.questionId}.`);
+      }
+      return question;
+    });
+    const functionEmployees = employees.filter((employee) => employee.functionSlug === assessment.functionSlug);
+    if (functionEmployees.length === 0) continue;
+    const functionIndexById = new Map(functionEmployees.map((employee, index) => [employee.id, index] as const));
+    const cohort = scoredConversationCohort(functionEmployees, DEMO_ATTEMPT_COHORT_SIZE);
+    const cohortIds = new Set(cohort.map((employee) => employee.id));
+    const members =
+      assessment.history === "all"
+        ? functionEmployees
+        : assessment.history === "conversation-cohort"
+          ? cohort
+          : functionEmployees.filter((employee) => !cohortIds.has(employee.id));
+    const schedule = timing[assessment.name] ?? { baseDays: 3, spacingHours: 19 };
+    for (const [planIndex, employee] of members.entries()) {
+      const functionIndex = functionIndexById.get(employee.id) ?? planIndex;
+      const startedAt = now - schedule.baseDays * DAY_MS - functionIndex * schedule.spacingHours * HOUR_MS;
+      await seedAssessmentAttemptThroughEngine({
+        organizationId,
+        assessmentId: assessment.id,
+        employeeId: employee.id,
+        planIndex,
+        functionIndex,
+        questions: orderedQuestions,
+        fixtures,
+        replays,
+        scoredConversations,
+        startedAt,
+      });
+      assessmentAttempts += 1;
+      sessions += orderedQuestions.length;
+    }
+  }
+  return { assessmentAttempts, sessions };
+}
+
+/**
+ * The dev review captures sign in as the seeded Amara and Keiko Employees
+ * (`REVIEW_EMPLOYEE_*` / `REVIEW_IT_EMPLOYEE_*` in `.env.local`). The seed resets
+ * the demo tenant's logins, so ensure those two accounts are active again whenever
+ * the review credentials are configured and name a seeded Employee. With no
+ * review environment, no Employee login is created (an Admin invites Employees
+ * through Manage Accounts); the admin login keeps its own `ensureAdminIdentity`.
+ */
+const REVIEW_EMPLOYEE_ACCOUNT_ENV = [
+  { emailVar: "REVIEW_EMPLOYEE_EMAIL", passwordVar: "REVIEW_EMPLOYEE_PASSWORD" },
+  { emailVar: "REVIEW_IT_EMPLOYEE_EMAIL", passwordVar: "REVIEW_IT_EMPLOYEE_PASSWORD" },
+] as const;
+
+async function ensureReviewEmployeeAccounts(args: {
+  organizationId: number;
+  employees: SeededEmployee[];
+}): Promise<void> {
+  const db = getDb();
+  const byEmail = new Map(args.employees.map((employee) => [employee.email.toLowerCase(), employee] as const));
+  for (const pair of REVIEW_EMPLOYEE_ACCOUNT_ENV) {
+    const email = (process.env[pair.emailVar] ?? "").trim().toLowerCase();
+    const password = process.env[pair.passwordVar] ?? "";
+    if (email === "" || password === "") continue;
+    const employee = byEmail.get(email);
+    if (!employee) {
+      console.warn(`  ${pair.emailVar} names ${email}, which is not a seeded Employee; no login was created.`);
+      continue;
+    }
+    const passwordHash = await hashPassword(password);
+    const now = new Date().toISOString();
+    const [existing] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    let userId: number;
+    if (existing) {
+      userId = existing.id;
+      await db.update(users).set({ name: employee.name, passwordHash }).where(eq(users.id, userId));
+    } else {
+      const [created] = await db
+        .insert(users)
+        .values({ email, name: employee.name, passwordHash, createdAt: now })
+        .returning();
+      userId = created.id;
+    }
+    const [membership] = await db
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.organizationId, args.organizationId), eq(memberships.userId, userId)))
+      .limit(1);
+    if (membership) {
+      await db
+        .update(memberships)
+        .set({ role: "employee", employeeId: employee.id })
+        .where(eq(memberships.id, membership.id));
+    } else {
+      await db
+        .insert(memberships)
+        .values({
+          organizationId: args.organizationId,
+          userId,
+          role: "employee",
+          employeeId: employee.id,
+          createdAt: now,
+        });
+    }
+  }
 }
 
 export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
@@ -897,6 +1373,8 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
       employee.jobTitle,
     );
   }
+  const allEmployees = await listEmployees(organization.id);
+  await ensureReviewEmployeeAccounts({ organizationId: organization.id, employees: allEmployees });
 
   const created = new Map<string, QuestionRecord>();
   for (const seed of seeds) {
@@ -1028,51 +1506,28 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
     seeds,
   });
 
-  const allEmployees = await listEmployees(organization.id);
+  const conversationReplays = loadConversationReplays() ?? [];
+  const scoredConversationAttempts = loadScoredConversationAttempts();
   const now = Date.now();
   let attemptTotal = 0;
 
+  // The demo's historical Conversation Sessions belong to the original
+  // Conversation Question only: they predate its instrument, so they are seeded as
+  // direct Session records before version 2 is authored (ADR-0036, no backfill).
   for (const seed of seeds) {
+    if (seed.key !== LEGACY_CONVERSATION_KEY) continue;
     const question = created.get(seed.key);
     if (!question) continue;
+    const material = question.material;
+    const replay = conversationReplays.find((entry) => entry.questionKey === seed.key);
+    if (!material || !replay) continue; // No configuration/replay: no invented Conversation Attempts.
     const functionEmployees = allEmployees.filter((employee) => employee.functionSlug === seed.functionSlug);
-
-    if (seed.type === "multiple_choice") {
-      attemptTotal += await seedMultipleChoiceAttempts({
-        organizationId: organization.id,
-        question,
-        employees: functionEmployees,
-        now,
-      });
-      continue;
-    }
-
-    if (seed.type === "conversation") {
-      // The demo's historical Conversation Attempts belong to the original
-      // Conversation Question only: its replay fixture is a dedicated demo
-      // transcript. New Conversation Questions have no invented Attempts; the
-      // shared reference replay is evidence for their Validation, not Session data.
-      if (seed.key !== LEGACY_CONVERSATION_KEY) continue;
-      const material = question.material;
-      const replay = (loadConversationReplays() ?? []).find((entry) => entry.questionKey === seed.key);
-      if (!material || !replay) continue; // No configuration/replay: no invented Conversation Attempts.
-      attemptTotal += await seedConversationAttempts({
-        organizationId: organization.id,
-        question,
-        material,
-        replay,
-        employees: functionEmployees,
-        now,
-      });
-      continue;
-    }
-
-    if (!question.material) continue; // No configuration: intentionally Not Ready, no attempts.
-    attemptTotal += await seedOpenEndedAttempts({
+    attemptTotal += await seedConversationAttempts({
       organizationId: organization.id,
       question,
-      employees: seed.demoAttempts ? functionEmployees.slice(0, seed.demoAttempts) : functionEmployees,
-      fixtures: fixtures.attempts.filter((entry) => entry.questionKey === seed.key),
+      material,
+      replay,
+      employees: functionEmployees,
       now,
     });
   }
@@ -1107,36 +1562,10 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
       })
     : 0;
 
-  // Now that the instrument is authored and the v2 certificate is settled, seed
-  // the demo's scored Conversation Attempts: real Sessions scored through the
-  // protocol v4 path from committed judge fixtures. The earlier pre-instrument
-  // Attempts above stay unscored — no backfill (ADR-0036).
-  for (const seed of seeds) {
-    if (seed.type !== "conversation") continue;
-    const question = created.get(seed.key);
-    if (!question) continue;
-    const material = question.material;
-    const replay = (loadConversationReplays() ?? []).find((entry) => entry.questionKey === seed.key);
-    if (!material || !replay) continue; // No configuration/replay: no invented Conversation Attempts.
-    const scoredFixtures = loadScoredConversationAttempts().find((entry) => entry.questionKey === seed.key);
-    if (!scoredFixtures) {
-      // Optional demo data: a Conversation Question with no committed
-      // scored-Attempt fixture seeds with no invented Attempts.
-      console.warn(`  No committed scored-Attempt fixture for ${seed.key}; seeding no demo Attempts.`);
-      continue;
-    }
-    const functionEmployees = allEmployees.filter((employee) => employee.functionSlug === seed.functionSlug);
-    attemptTotal += await seedScoredConversationAttempts({
-      organizationId: organization.id,
-      question,
-      material,
-      replay,
-      employees: functionEmployees,
-      fixtures: scoredFixtures,
-      now,
-    });
-  }
-
+  // Readiness settles after the instrument's v2 certificate: the Assessments may
+  // publish only when every Question they carry is Ready. Publishing happens
+  // before any Assessment-level Attempt is seeded so each Attempt pins a frozen
+  // version and its policy snapshot.
   const readiness: SeedSummary["readiness"] = [];
   for (const question of await listQuestions(organization.id)) {
     const validation = await getLatestValidation(organization.id, question.id);
@@ -1147,7 +1576,83 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
     });
   }
 
-  await seedDemoAssessments({ organizationId: organization.id, questions: created, functionIds, readiness });
+  const seededAssessments = await seedDemoAssessments({
+    organizationId: organization.id,
+    profile,
+    questions: created,
+    functionIds,
+    readiness,
+  });
+  const deliveredQuestionKeys = new Set(
+    seededAssessments
+      .filter((assessment) => assessment.published)
+      .flatMap((assessment) => assessment.questionKeys),
+  );
+
+  // Seed each delivered Assessment's history as Assessment-level Attempts: the
+  // Questions run in the pinned version's order as finished Sessions inside the
+  // Attempt, then the employee Submits the Attempt. The per-Question `attempts`
+  // rows stay the engine's Session records.
+  const assessmentHistory = await seedAssessmentAttemptHistory({
+    organizationId: organization.id,
+    assessments: seededAssessments,
+    employees: allEmployees,
+    questions: created,
+    fixtures: fixtures.attempts,
+    replays: conversationReplays,
+    scoredConversations: scoredConversationAttempts,
+    now,
+  });
+  attemptTotal += assessmentHistory.sessions;
+
+  // Any fixture-backed Question no delivered Assessment carries stays a direct
+  // Session record (the legacy Session-history shape): the demo catalogue keeps
+  // its whole seeded history without presenting those rows as Attempts. In the
+  // full profile this is the legacy Northwind Conversation, the IT workbook
+  // Conversations and their pre-instrument history; the pilot profile has none.
+  for (const seed of seeds) {
+    if (deliveredQuestionKeys.has(seed.key)) continue;
+    const question = created.get(seed.key);
+    if (!question) continue;
+    const functionEmployees = allEmployees.filter((employee) => employee.functionSlug === seed.functionSlug);
+
+    if (seed.type === "multiple_choice") {
+      attemptTotal += await seedMultipleChoiceAttempts({
+        organizationId: organization.id,
+        question,
+        employees: functionEmployees,
+        now,
+      });
+      continue;
+    }
+
+    if (seed.type === "conversation") {
+      const material = question.material;
+      const replay = conversationReplays.find((entry) => entry.questionKey === seed.key);
+      if (!material || !replay) continue; // No configuration/replay: no invented Conversation Sessions.
+      const scoredFixtures = scoredConversationAttempts.find((entry) => entry.questionKey === seed.key);
+      if (!scoredFixtures) continue; // Optional demo data: no invented Session.
+      attemptTotal += await seedScoredConversationAttempts({
+        organizationId: organization.id,
+        question,
+        material,
+        replay,
+        employees: functionEmployees,
+        fixtures: scoredFixtures,
+        now,
+      });
+      continue;
+    }
+
+    if (!question.material) continue; // No configuration: intentionally Not Ready, no Sessions.
+    attemptTotal += await seedOpenEndedAttempts({
+      organizationId: organization.id,
+      question,
+      employees: seed.demoAttempts ? functionEmployees.slice(0, seed.demoAttempts) : functionEmployees,
+      fixtures: fixtures.attempts.filter((entry) => entry.questionKey === seed.key),
+      now,
+    });
+  }
 
   return {
     profile,
@@ -1157,6 +1662,7 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
     employees: employees.length,
     questions: created.size,
     attempts: attemptTotal,
+    assessmentAttempts: assessmentHistory.assessmentAttempts,
     validations: validationCount + instrumentedValidationCount,
     adminEmail,
     readiness,

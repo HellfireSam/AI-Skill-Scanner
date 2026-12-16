@@ -8,9 +8,10 @@
  * session (`src/lib/auth/`) and never accepted from the caller.
  */
 
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { getDb, type AppDatabase } from "./db/client";
 import {
+  assessmentAttempts,
   attempts,
   departments,
   employees,
@@ -1083,6 +1084,13 @@ export interface QuestionWriteOptions {
    * instrument is authored as the next version after those Attempts exist.
    */
   skipConversationInstrument?: boolean;
+  /**
+   * Clone the file Material Assets an imported configuration references from
+   * this same-Organization source Question (#319). The new Question gets its own
+   * Asset rows (same content-addressed bytes), so a cloned Question is
+   * self-contained and the source Question can be edited independently.
+   */
+  cloneMaterialAssetsFromQuestionId?: number;
 }
 
 /**
@@ -1186,8 +1194,25 @@ export async function createQuestion(
   const configuredMaterialIds = configuration
     ? materialAssetIdsFrom(configuration.materials)
     : materialAssetIdsFrom(answerKeyMaterials);
+  let importedSourceAssets: QuestionAssetRecord[] = [];
   if (configuredMaterialIds.length > 0) {
-    throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
+    const sourceQuestionId = options.cloneMaterialAssetsFromQuestionId;
+    if (sourceQuestionId === undefined) {
+      throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
+    }
+    importedSourceAssets = await getQuestionAssetsByIds(organizationId, sourceQuestionId, configuredMaterialIds);
+    const byId = new Map(importedSourceAssets.map((asset) => [asset.id, asset]));
+    const missing = configuredMaterialIds.filter((id) => !byId.has(id));
+    if (missing.length > 0) {
+      throw new MaterialAssetError(
+        "The imported configuration references file Materials that are not on the source Question in this Organization.",
+      );
+    }
+    for (const asset of importedSourceAssets) {
+      if (asset.scanStatus !== "clean") {
+        throw new MaterialAssetError(`The imported file Material "${asset.filename}" did not pass the malware scan.`);
+      }
+    }
   }
   // A new Conversation Question starts from the constant documented template
   // (#165): the 13 `template` fields, editable in the Scoring tab. The default
@@ -1219,14 +1244,6 @@ export async function createQuestion(
     options: input.options ?? [],
     rationale: input.rationale,
   });
-  const hashes = configuration
-    ? configurationHashes(key, shell, configuration)
-    : {
-        configHash: computeConfigurationHash(shell, input.type, null, {}, answerKeyMaterials),
-        harnessHash: "",
-        materialHash: "",
-        modelId: "",
-      };
   const actor = options.actor ?? SEED_CONFIGURATION_ACTOR;
   const now = new Date().toISOString();
   const db = getDb();
@@ -1250,12 +1267,59 @@ export async function createQuestion(
         attemptAggregation,
         screeningPolicy: configuration ? encodeGuardrailPolicy(configuration.guardrails) : null,
         egressPolicy: configuration ? encodeEgressPolicy(configuration.egress) : null,
-        configHash: hashes.configHash,
+        configHash: "",
         archived: false,
         createdAt: now,
         updatedAt: now,
       })
       .returning({ id: questions.id });
+    let finalConfiguration = configuration;
+    let finalAnswerKeyMaterials = answerKeyMaterials;
+    const assetHashes: Record<number, string> = {};
+    if (importedSourceAssets.length > 0) {
+      const remap = new Map<number, number>();
+      for (const source of importedSourceAssets) {
+        const [cloned] = await tx
+          .insert(questionAssets)
+          .values({
+            organizationId,
+            questionId: row.id,
+            storageKey: source.storageKey,
+            filename: source.filename,
+            mimeType: source.mimeType,
+            sizeBytes: source.sizeBytes,
+            contentHash: source.contentHash,
+            scanStatus: source.scanStatus,
+            extractedText: source.extractedText,
+            extractionJson: source.extraction === null ? null : JSON.stringify(source.extraction),
+            createdByUserId: actor.userId,
+            createdByName: actor.name,
+            createdAt: now,
+          })
+          .returning({ id: questionAssets.id });
+        remap.set(source.id, cloned.id);
+        assetHashes[cloned.id] = source.contentHash;
+      }
+      const remapMaterials = (items: MaterialItem[]): MaterialItem[] =>
+        items.map((item) => {
+          if (item.kind !== "file" || item.assetId === undefined) return item;
+          const mapped = remap.get(item.assetId);
+          return mapped === undefined ? item : { ...item, assetId: mapped };
+        });
+      if (finalConfiguration) {
+        finalConfiguration = { ...finalConfiguration, materials: remapMaterials(finalConfiguration.materials) };
+      }
+      finalAnswerKeyMaterials = remapMaterials(finalAnswerKeyMaterials);
+    }
+    const hashes = finalConfiguration
+      ? configurationHashes(key, shell, finalConfiguration, assetHashes)
+      : {
+          configHash: computeConfigurationHash(shell, input.type, null, assetHashes, finalAnswerKeyMaterials),
+          harnessHash: "",
+          materialHash: "",
+          modelId: "",
+        };
+    await tx.update(questions).set({ configHash: hashes.configHash }).where(eq(questions.id, row.id));
     await insertFields(tx, row.id, fields);
     await insertOptions(tx, row.id, input.options ?? []);
     await insertConfigurationVersion(tx, {
@@ -1263,7 +1327,7 @@ export async function createQuestion(
       questionId: row.id,
       version: 1,
       actor,
-      snapshot: configurationSnapshot(shell, configuration, answerKeyMaterials),
+      snapshot: configurationSnapshot(shell, finalConfiguration, finalAnswerKeyMaterials),
       ...hashes,
     });
   });
@@ -2152,7 +2216,27 @@ export async function listFinalScoreFacts(organizationId: number): Promise<Final
     .from(attempts)
     .innerJoin(questions, eq(questions.id, attempts.questionId))
     .leftJoin(functions, eq(functions.id, questions.functionId))
-    .where(and(eq(attempts.organizationId, organizationId), eq(questions.organizationId, organizationId)))
+    .leftJoin(sessions, eq(sessions.id, attempts.sessionId))
+    .leftJoin(
+      assessmentAttempts,
+      and(
+        eq(assessmentAttempts.id, sessions.assessmentAttemptId),
+        eq(assessmentAttempts.organizationId, organizationId),
+      ),
+    )
+    .where(
+      and(
+        eq(attempts.organizationId, organizationId),
+        eq(questions.organizationId, organizationId),
+        // A `pending` Session record in an in-progress Assessment Attempt is not
+        // a final score fact yet; once the Attempt is submitted it stays in the
+        // facts and counts 0 under the 0-rule if it is still pending (#366).
+        or(
+          ne(attempts.status, "pending"),
+          eq(assessmentAttempts.status, "submitted"),
+        ),
+      ),
+    )
     .orderBy(asc(attempts.createdAt), asc(attempts.id));
   return rows.map((row) => ({
     id: row.id,
@@ -2287,7 +2371,7 @@ export interface TerminalSessionRow {
   startedAt: string;
   endedAt: string | null;
   attemptId: number | null;
-  attemptStatus: "scored" | "scoring" | "failed" | "unscored" | null;
+  attemptStatus: "pending" | "scored" | "scoring" | "failed" | "unscored" | null;
   /** The Session's judging state; a Preview has no Attempt to carry it. */
   judgeStatus: "pending" | "completed" | "failed" | null;
   /** The Attempt's Weighted Total, or a scored Preview's result total (it has no Attempt row). */
@@ -2398,9 +2482,9 @@ export interface ActiveEmployeeSessionRow {
 
 /**
  * The employee's live examinee Sessions, at most one per Question (a partial
- * unique index enforces it). The Employee workspace uses this to show Resume
- * instead of Start, and to lazily expire Sessions whose time limit has passed so
- * a stale "active" row never blocks a fresh attempt.
+ * unique index enforces it). The direct-Question access gate uses this to show
+ * Resume instead of Start, and to lazily expire Sessions whose time limit has
+ * passed so a stale "active" row never blocks a fresh attempt.
  */
 export async function listActiveEmployeeSessions(
   organizationId: number,

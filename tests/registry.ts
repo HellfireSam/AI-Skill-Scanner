@@ -3,8 +3,10 @@
  *
  * This is the single source of truth for "what is the suite" and "what does the
  * fast lane contain". The runner, the aggregate command and the CI sharding all
- * derive from it, so a new suite is added in one place — and the harness self-test
- * fails if package.json and this registry drift apart.
+ * derive from it, and `npm run status:generate` derives each suite's package
+ * script and the testing-doc lane table from it, so a new suite is added in one
+ * place — and the harness self-test fails if package.json and this registry
+ * drift apart.
  *
  * During the harness migration an entry runs in one of two modes:
  *
@@ -85,8 +87,14 @@ export interface SuiteEntry {
   tsconfig?: string;
 }
 
+/** The package.json command for a suite, derived from its file and test-only tsconfig. */
+export function suiteScriptCommand(entry: SuiteEntry): string {
+  const tsconfig = entry.tsconfig === undefined ? "" : ` --tsconfig ${entry.tsconfig}`;
+  return `tsx${tsconfig} ${entry.file}`;
+}
+
 export const SUITES: SuiteEntry[] = [
-  // Fast lane — pure, no database/network/Python/subprocess.
+  // Fast lane — no database, no public network, no Python and no build (the registry's harness self-test spawns only local node:test fixtures).
   { id: "scoring", script: "test:scoring", file: "scripts/test-scoring.ts", lane: "fast", mode: "harness", description: "Scoring engine, score explanation and canonical rule set", gates: ["G1"] },
   { id: "questions", script: "test:questions", file: "scripts/test-question-input.ts", lane: "fast", mode: "harness", description: "Question input and validation rules", gates: ["G1"] },
   { id: "scoring-editor", script: "test:scoring-editor", file: "scripts/test-scoring-editor.ts", lane: "fast", mode: "harness", description: "Scoring-tab ruler, library and edit forms", gates: ["G1"] },
@@ -112,13 +120,18 @@ export const SUITES: SuiteEntry[] = [
   { id: "acceptance-fixtures", script: "test:acceptance-fixtures", file: "scripts/test-acceptance-fixtures.ts", lane: "fast", mode: "harness", description: "G5 acceptance provider fixture contract", gates: ["G5"] },
   { id: "assessor-context", script: "test:assessor-context", file: "scripts/test-assessor-context.ts", lane: "fast", mode: "harness", description: "Assessor context and rubric Ready gates", gates: ["G11"] },
   { id: "ship-gate", script: "test:ship-gate", file: "scripts/test-ship-gate.ts", lane: "fast", mode: "harness", description: "Ship-gate argv and protocol ordering" },
+  { id: "ci-changes", script: "test:ci-changes", file: "scripts/test-ci-changes.ts", lane: "fast", mode: "harness", description: "Heavy CI job path gating (#362)" },
+  { id: "employee-home", script: "test:employee-home", file: "scripts/test-employee-home.ts", lane: "fast", mode: "harness", description: "Employee home mapping: nav, next-work, row copy and static figures (#345)" },
+  { id: "employee-assessments-list", script: "test:employee-assessments-list", file: "scripts/test-employee-assessments-list.ts", lane: "fast", mode: "harness", description: "Employee Assessments list view mapping: rows, actions, Attempts expansion and due date (#342)" },
 
   // Integration lane — Postgres, local services, the Python worker or a build.
   { id: "db", script: "test:db", file: "scripts/test-db.ts", lane: "integration", mode: "harness", description: "Persistence foundation: migrations, schema, health" },
   { id: "template-db", script: "test:template-db", file: "scripts/test-template-database.ts", lane: "integration", mode: "harness", serial: true, description: "Template database contract" },
   { id: "persistence", script: "test:persistence", file: "scripts/test-persistence.ts", lane: "integration", mode: "harness", description: "Persistence port, offline demo seed, admin reads", gates: ["G12"] },
   { id: "assessments", script: "test:assessments", file: "scripts/test-assessments.ts", lane: "integration", mode: "harness", description: "Assessment entity, draft save, publish freeze and Organization scoping (T-R1-242)" },
-  { id: "assessment-delivery", script: "test:assessment-delivery", file: "scripts/test-assessment-delivery.ts", lane: "integration", mode: "harness", description: "Published-Assessment delivery: Session/Attempt links, weights and policy snapshots and Final Score context (#334)" },
+  { id: "assessment-delivery", script: "test:assessment-delivery", file: "scripts/test-assessment-delivery.ts", lane: "integration", mode: "harness", description: "Published-Assessment delivery: Session/Attempt links, weights and policy snapshots, Final Score and canonical read models (#334, #360)" },
+  { id: "assessment-attempts", script: "test:assessment-attempts", file: "scripts/test-assessment-attempts.ts", lane: "integration", mode: "harness", description: "Assessment-level Attempt lifecycle, deadline, policy, canonical Attempt result, Final Score and read models (#338, #357)" },
+  { id: "attempt-clock", script: "test:attempt-clock", file: "scripts/test-attempt-clock.ts", lane: "integration", mode: "harness", description: "Attempt clock: due predicate, reconciliation with an injected Session finaliser, read-surface expiry and the direct-Question gate (#356, #360)" },
   { id: "operator-console", script: "test:operator-console", file: "scripts/test-operator-console.ts", lane: "integration", mode: "harness", description: "Operator console read models" },
   { id: "question-log", script: "test:question-log", file: "scripts/test-question-log.ts", lane: "integration", mode: "harness", description: "Question log filters and readiness lookup" },
   { id: "configuration", script: "test:configuration", file: "scripts/test-configuration.ts", lane: "integration", mode: "harness", description: "Database-backed configuration" },
@@ -129,7 +142,7 @@ export const SUITES: SuiteEntry[] = [
   { id: "session-report", script: "test:session-report", file: "scripts/test-session-report.ts", lane: "integration", mode: "harness", description: "Session report and register" },
   { id: "peer-comparison-seam", script: "test:peer-comparison-seam", file: "scripts/test-peer-comparison-seam.ts", lane: "integration", mode: "harness", description: "Peer comparison loader seam" },
   { id: "analytics", script: "test:analytics", file: "scripts/test-analytics.ts", lane: "integration", mode: "harness", description: "Pilot dashboard analytics" },
-  { id: "workspace", script: "test:workspace", file: "scripts/test-workspace.ts", lane: "integration", mode: "harness", description: "Employee workspace and Session lifecycle routes" },
+  { id: "workspace", script: "test:workspace", file: "scripts/test-workspace.ts", lane: "integration", mode: "harness", description: "Employee read models, direct-Question access gate and Session lifecycle routes" },
   { id: "security", script: "test:security", file: "scripts/test-security.ts", lane: "integration", mode: "harness", description: "G4 HTTP-boundary security", gates: ["G4"] },
   { id: "validation", script: "test:validation", file: "scripts/test-validation.ts", lane: "integration", mode: "harness", description: "Queued Ready and Validation" },
   { id: "queue", script: "test:queue", file: "scripts/test-queue.ts", lane: "integration", mode: "harness", serial: true, description: "Queue plumbing: enqueue, retry, dead-letter" },
@@ -145,9 +158,20 @@ export const SUITES: SuiteEntry[] = [
   { id: "egress", script: "test:egress", file: "scripts/test-egress.ts", lane: "integration", mode: "harness", description: "G10 Governed network egress", gates: ["G10"] },
   { id: "conversation-assessment", script: "test:conversation-assessment", file: "scripts/test-conversation-assessment.ts", lane: "integration", mode: "harness", description: "G11 Conversation assessment", gates: ["G11"] },
   { id: "reseed-conversation-rubrics", script: "test:reseed-conversation-rubrics", file: "scripts/test-reseed-conversation-rubrics.ts", lane: "integration", mode: "harness", description: "Conversation rubric reseed policy" },
+  { id: "employee-assessment-report", script: "test:employee-assessment-report", file: "scripts/test-employee-assessment-report.ts", lane: "fast", mode: "harness", description: "Canonical Attempt result and Employee Assessment report computation: worked examples, states, comparison, behaviours and courses (#344, #357)" },
+  { id: "assessment-preview", script: "test:assessment-preview", file: "scripts/test-assessment-preview.ts", lane: "fast", mode: "harness", description: "Admin Assessment preview: material-valid gate, in-memory Preview Run report input from the canonical Attempt result and preview report model (#346, #357)" },
+  { id: "assessment-report-body", script: "test:assessment-report-body", file: "scripts/test-assessment-report-body.ts", lane: "fast", mode: "harness", tsconfig: "scripts/tsconfig.test-render.json", description: "Assessment report body: one set of cards and state panels in employee Attempt and Preview Run contexts (#358)" },
+  { id: "session-runner", script: "test:session-runner", file: "scripts/test-session-runner.ts", lane: "fast", mode: "harness", description: "Session runner delivery-mode seam, headless start/resume/Turn/finish/handoff and finish routing (#353)" },
+  { id: "authoring-draft", script: "test:authoring-draft", file: "scripts/test-authoring-draft.ts", lane: "fast", mode: "harness", description: "Pure Question and Assessment authoring drafts: load → edit → validate → payload, imported configuration, draft preview gate and client-safety import graph (#355)" },
+  { id: "turn-finish", script: "test:turn-finish", file: "scripts/test-turn-finish.ts", lane: "integration", mode: "harness", description: "Session engine Turn/finish seam: intake, Agent run, Turn commit, Session finish and the commit kernel (#354)" },
+  { id: "harness-teardown", script: "test:harness-teardown", file: "scripts/test-harness-teardown.ts", lane: "integration", mode: "harness", description: "Case-suite teardown closes an open database connection after passing and failing cases (#361)" },
 ];
 
-/** Scripts that are runner/aggregate entry points rather than suites. */
+/**
+ * Scripts that are runner/aggregate entry points rather than suites. Every
+ * other `test:*` script is generated from {@link SUITES}; add a non-suite test
+ * script here so `status:generate` preserves it instead of failing.
+ */
 export const META_SCRIPTS: ReadonlySet<string> = new Set([
   "test:all",
   "test:run",

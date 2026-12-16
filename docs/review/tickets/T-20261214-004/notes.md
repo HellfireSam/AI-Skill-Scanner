@@ -126,7 +126,7 @@ A is recommended: it keeps the Directory — and the page's place — visible, g
 
 - **Post-create copy is taken from `src/`, not from the review source tree.** `src/components/config/EmployeeAccessManager.tsx` renders the invite result, so its headings, sub-copy and list structure are used verbatim. The `…/invite/<token>` URL, the specific token and the expiry timestamp are illustrative — the captured source has no post-create state and no URL to reuse. The proposal annotation strip labels this a representative state.
 - The `Creating…` submit label and the `role="alert"` inline error exist in `src/` but are not part of this decision; the shipped page's error handling would still sit inside the workflow.
-- The capture is static, so the Function → Department narrowing, creation, filters and search are proposal-local mock interactions; the shipped page would submit to `POST /api/admin/employees`.
+- The capture is static, so the Function → Department narrowing, creation, filters and search are proposal-local mock interactions; the shipped page would submit to the admin employee-invite API (`POST` to `employees/route.ts` under `src/app/api/admin`).
 - The A drawer animation and the A/B focus trap are review-mock implementations; in implementation the shipped `Dialog` primitive would carry the B behaviour.
 - Open for the issuer: where the action belongs (page head vs. a Directory toolbar row; A puts it in the page head) and whether invite links should keep their own page section after a create or become a transient result only. A is recommended; B is the most familiar if an overlay is preferred.
 - No `docs/specs/` page was needed: this is a UI/interaction decision only (no assessor protocol, storage model or migration change).

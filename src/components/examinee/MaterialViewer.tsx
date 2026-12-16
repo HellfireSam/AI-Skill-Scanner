@@ -434,7 +434,7 @@ export function MaterialViewer({
                   aria-pressed={forwarded}
                   onClick={() => onToggleForward(activeMaterial.id)}
                 >
-                  {forwarded ? "Forwarded to agent" : "Forward into a Turn"}
+                  {forwarded ? "Attached to prompt" : "Attach to prompt"}
                 </button>
               ) : null}
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copyViewerContent()}>

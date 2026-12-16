@@ -5,9 +5,10 @@
  * Guardrails.
  *
  * The Type is fixed at creation, so the surface has no Question-type control and
- * no type-change warning. Function membership, the dimension weights and the
- * Attempt policy are Assessment-owned (#325): this surface authors none of them,
- * and a stored legacy value stays readable for historical records. Materials are
+ * no type-change warning. Function membership, the dimension weights, the
+ * Attempt policy and the time limit are Assessment-owned (#325, #341): this
+ * surface authors none of them, and a stored legacy value stays readable for
+ * historical records. Materials are
  * their own plate with head actions, authored on every Question Type (a Multiple
  * choice Question keeps only the examinee channel, #265). Capabilities carry
  * plain-language names and one-line descriptions, and Guardrails are always
@@ -21,6 +22,7 @@ import { MaterialsEditor } from "@/components/config/MaterialsEditor";
 import { CONFIG_COPY } from "@/components/config/config-copy";
 import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
+import { addQuestionDraftMaterialAsset } from "@/lib/question-draft";
 
 interface Props {
   draft: ConfigurationDraft;
@@ -53,21 +55,7 @@ export function QuestionSection({ draft, section }: Props) {
               id="title"
               className="input"
               value={draft.title}
-              onChange={(event) => draft.setTitle(event.target.value)}
-            />
-          </div>
-          <div>
-            <label className="label" htmlFor="time">
-              {CONFIG_COPY.questionDesign.timeLimitLabel}
-            </label>
-            <input
-              id="time"
-              type="number"
-              min={0.5}
-              step={0.5}
-              className="input"
-              value={draft.timeMinutes}
-              onChange={(event) => draft.setTimeMinutes(event.target.value)}
+              onChange={(event) => draft.updateDraft((current) => ({ ...current, title: event.target.value }))}
             />
           </div>
           {type !== "conversation" ? (
@@ -83,7 +71,7 @@ export function QuestionSection({ draft, section }: Props) {
                 step={1}
                 className="input"
                 value={draft.nRuns}
-                onChange={(event) => draft.setNRuns(event.target.value)}
+                onChange={(event) => draft.updateDraft((current) => ({ ...current, nRuns: event.target.value }))}
               />
             </div>
           ) : null}
@@ -96,7 +84,7 @@ export function QuestionSection({ draft, section }: Props) {
               id="statement"
               className="textarea min-h-[200px] text-[12.5px]"
               value={draft.statement}
-              onChange={(event) => draft.setStatement(event.target.value)}
+              onChange={(event) => draft.updateDraft((current) => ({ ...current, statement: event.target.value }))}
             />
           </div>
           <div className="sm:col-span-2">
@@ -108,7 +96,7 @@ export function QuestionSection({ draft, section }: Props) {
               id="desired"
               className="textarea min-h-[120px] text-[12.5px]"
               value={draft.desiredAnswer}
-              onChange={(event) => draft.setDesiredAnswer(event.target.value)}
+              onChange={(event) => draft.updateDraft((current) => ({ ...current, desiredAnswer: event.target.value }))}
             />
           </div>
         </div>
@@ -123,8 +111,10 @@ export function QuestionSection({ draft, section }: Props) {
         // A Multiple choice Question has no agent, so it authors only the
         // Examinee channel (#265); every weighted Type authors both.
         examineeOnly={type === "multiple_choice"}
-        onChange={draft.setMaterialItems}
-        onAssetUploaded={draft.onMaterialAssetUploaded}
+        onChange={(items) => draft.updateDraft((current) => ({ ...current, materialItems: items }))}
+        onAssetUploaded={(asset, downloadUrl) =>
+          draft.updateDraft((current) => addQuestionDraftMaterialAsset(current, asset, downloadUrl))
+        }
         onError={(text) => draft.setMessage({ kind: "error", text })}
       />
         </>
@@ -156,7 +146,10 @@ function CapabilitiesSection({ draft }: { draft: ConfigurationDraft }) {
               className="checkbox mt-0.5"
               checked={draft.capabilities[item.key]}
               onChange={(event) =>
-                draft.setCapabilities((current) => ({ ...current, [item.key]: event.target.checked }))
+                draft.updateDraft((current) => ({
+                  ...current,
+                  capabilities: { ...current.capabilities, [item.key]: event.target.checked },
+                }))
               }
             />
             <span>
@@ -214,7 +207,9 @@ function GuardrailsSection({ draft }: { draft: ConfigurationDraft }) {
               step={0.05}
               value={draft.promptInjectionThreshold}
               aria-describedby={promptInjectionHintId}
-              onChange={(event) => draft.setPromptInjectionThreshold(event.target.value)}
+              onChange={(event) =>
+                draft.updateDraft((current) => ({ ...current, promptInjectionThreshold: event.target.value }))
+              }
             />
           </div>
         </div>
@@ -244,7 +239,9 @@ function GuardrailsSection({ draft }: { draft: ConfigurationDraft }) {
               step={0.05}
               value={draft.taskRelevanceThreshold}
               aria-describedby={taskRelevanceHintId}
-              onChange={(event) => draft.setTaskRelevanceThreshold(event.target.value)}
+              onChange={(event) =>
+                draft.updateDraft((current) => ({ ...current, taskRelevanceThreshold: event.target.value }))
+              }
             />
           </div>
           <div>
@@ -256,7 +253,9 @@ function GuardrailsSection({ draft }: { draft: ConfigurationDraft }) {
               className="textarea mt-2 min-h-[110px] text-[12.5px]"
               value={draft.taskRelevanceScope}
               required
-              onChange={(event) => draft.setTaskRelevanceScope(event.target.value)}
+              onChange={(event) =>
+                draft.updateDraft((current) => ({ ...current, taskRelevanceScope: event.target.value }))
+              }
             />
           </div>
         </div>

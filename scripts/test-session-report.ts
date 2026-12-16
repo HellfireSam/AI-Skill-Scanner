@@ -27,8 +27,8 @@
  * Run with: npm run test:session-report
  */
 import { closeDb, getDb } from "../src/lib/db/client";
-import { attempts } from "../src/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { attempts, sessions } from "../src/lib/db/schema";
+import { and, eq } from "drizzle-orm";
 import { closeQueueClient } from "../src/lib/queue/client";
 import {
   decodeConversationEvidence,
@@ -38,6 +38,7 @@ import {
   getSessionAccess,
   getSessionEvents,
   getSessionReport,
+  getSessionReportView,
   getSessionProjectionSnapshot,
   recordArtifact,
   startSession,
@@ -45,7 +46,7 @@ import {
 } from "../src/lib/engine";
 import { reportTranscriptEntries, turnEventSeqsFromEvents } from "../src/lib/report-transcript";
 import { CONVERSATION_JUDGE_PROTOCOL_VERSION } from "../src/lib/judge";
-import { peerTrackFor } from "../src/lib/peer-comparison";
+import { peerTrackFor, type PeerComparison } from "../src/lib/peer-comparison";
 import { relatedCourses } from "../src/lib/rubric-display";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import type { JudgeDispatcher } from "../src/lib/engine";
@@ -59,7 +60,10 @@ import {
   listEmployees,
   listTerminalSessions,
 } from "../src/lib/repository";
-import { saveQuestionConfiguration } from "../src/lib/configuration-service";
+import {
+  rollbackQuestionConfiguration,
+  saveQuestionConfiguration,
+} from "../src/lib/configuration-service";
 import { ATTEMPT_AGGREGATION_LABELS, type QuestionRecord } from "../src/lib/types";
 import type { AuthIdentity } from "../src/lib/auth/identity";
 import { suite, assert, equal, database, makeClock } from "../tests/harness/index";
@@ -105,6 +109,30 @@ function identity(role: "admin" | "employee", organizationId: number, employeeId
     departmentSlug: null,
     departmentName: null,
     jobTitle: role === "employee" ? "Consultant" : null,
+  };
+}
+
+/** The shell a configuration save expects, copied from the current Question record. */
+function configurationShell(question: QuestionRecord) {
+  return {
+    functionId: question.functionId,
+    title: question.title,
+    type: question.type,
+    statement: question.statement,
+    desiredAnswer: question.desiredAnswer,
+    timeLimitSeconds: question.timeLimitSeconds,
+    nRuns: question.nRuns,
+    dimensionWeights: question.dimensionWeights,
+    capabilities: question.capabilities,
+    maxAttempts: question.maxAttempts,
+    unlimitedAttempts: question.unlimitedAttempts === true,
+    attemptAggregation: question.attemptAggregation,
+    fields: question.fields,
+    options: question.options.map((option) => ({
+      label: option.label,
+      text: option.text,
+      isCorrect: option.isCorrect,
+    })),
   };
 }
 
@@ -877,25 +905,276 @@ async function main(): Promise<void> {
   );
   await finishSession(organizationId, active.id, { clock: activeClock.clock }).catch(() => undefined);
 
+  console.log("The Session report read model returns the complete view once (#359)");
+  {
+    const peerCalls: Array<{ organizationId: number; questionId: number; viewedEmployeeId: number | null }> = [];
+    const sentinelComparison: PeerComparison = {
+      overall: { average: 12.5, count: 9 },
+      dimensions: { output: { average: 11, count: 2 }, prompt: { average: 13, count: 3 } },
+      fields: {},
+    };
+    const view = await getSessionReportView(organizationId, scoredConversationRow.sessionId, {
+      peerComparisonLoader: async (orgId, questionId, viewedEmployeeId) => {
+        peerCalls.push({ organizationId: orgId, questionId, viewedEmployeeId });
+        return sentinelComparison;
+      },
+    });
+    equal(peerCalls.length, 1, "the report read model calls the injected peer loader once");
+    equal(
+      peerCalls[0],
+      {
+        organizationId,
+        questionId: conversationQuestion.id,
+        viewedEmployeeId: scoredConversationRow.employeeId ?? null,
+      },
+      "the peer loader receives the pinned Question and the viewed employee",
+    );
+    equal(view.peerComparison, sentinelComparison, "the view carries the injected peer comparison");
+    equal(view.report.sessionId, scoredConversationRow.sessionId, "the view carries the frozen Session report");
+    equal(view.report.questionKey, conversationQuestion.key, "the report carries the Question key");
+    assert(
+      view.question.configurationVersion !== null,
+      "the view resolves the pinned Question record",
+    );
+    const expectedAnchors = turnEventSeqsFromEvents(
+      await getSessionEvents(organizationId, scoredConversationRow.sessionId),
+    );
+    equal(
+      view.turnEventSeqs,
+      expectedAnchors,
+      "the view carries the Turn prompt Event anchors that match the Event log",
+    );
+    assert(
+      Object.keys(view.turnEventSeqs).length > 0,
+      "a stored Conversation Session has prompt Event anchors",
+    );
+
+    // Deliverable view: Session Artifacts get signed download URLs.
+    const artifactView = await getSessionReportView(organizationId, artifactSession.id, {
+      peerComparisonLoader: async () => sentinelComparison,
+    });
+    assert(
+      artifactView.report.artifacts.some((entry) => entry.id === artifact.id),
+      "the artifact view names the recorded Artifact",
+    );
+    assert(
+      (artifactView.artifactUrls[artifact.id] ?? "").includes(
+        `/api/artifacts/${artifact.id}/download`,
+      ),
+      "the deliverable view carries the signed Artifact download URL",
+    );
+
+    // Material view: forwarded Question Assets get signed download URLs.
+    const materialQuestion = await getQuestionByKey(
+      organizationId,
+      "operations-depot-maintenance-schedule",
+    );
+    if (!materialQuestion) throw new Error("The seeded material Question is missing.");
+    const materialRows = await listTerminalSessions(organizationId, {
+      questionId: materialQuestion.id,
+    });
+    assert(materialRows.length > 0, "the full seed has a Session for the material Question");
+    const materialView = await getSessionReportView(organizationId, materialRows[0].sessionId, {
+      peerComparisonLoader: async () => sentinelComparison,
+    });
+    assert(
+      materialView.report.materialAssets.length > 0,
+      "the material Question's report carries Material Assets",
+    );
+    for (const asset of materialView.report.materialAssets) {
+      assert(
+        (materialView.assetUrls[asset.id] ?? "").includes(
+          `/api/question-assets/${asset.id}/download`,
+        ),
+        `the material view carries the signed URL for Asset ${asset.id}`,
+      );
+    }
+  }
+
+  console.log("Pinning: stored and Preview Sessions keep their own Question version (#359)");
+  {
+    const emptyPeers = (): PeerComparison => ({
+      overall: { average: null, count: 0 },
+      dimensions: {
+        output: { average: null, count: 0 },
+        prompt: { average: null, count: 0 },
+      },
+      fields: {},
+    });
+    const unscoredPreviewPeers = async (): Promise<PeerComparison> => {
+      throw new Error("an unscored Preview Session loads no peers");
+    };
+    const originalView = await getSessionReportView(organizationId, scoredConversationRow.sessionId);
+    const pinnedVersion = originalView.question.configurationVersion;
+    if (pinnedVersion === null) throw new Error("The scored Conversation Session pins no configuration version.");
+    const editableField = conversationQuestion.fields.find((field) => field.dimension === "output");
+    if (!editableField) throw new Error("The seeded Conversation Question has no Deliverable field to edit.");
+    const originalSourceRef = editableField.sourceRef ?? null;
+    equal(
+      originalView.fieldSourceRefs[editableField.key],
+      originalSourceRef,
+      "the view sources the pinned field reference",
+    );
+
+    const current = await getQuestionByKey(organizationId, conversationQuestion.key);
+    if (!current?.configuration) throw new Error("The seeded Conversation configuration is missing.");
+    const editedSourceRef = "Edited case source reference";
+    const editedShell = {
+      ...configurationShell(current),
+      fields: current.fields.map((field) =>
+        field.key === editableField.key ? { ...field, sourceRef: editedSourceRef } : field,
+      ),
+    };
+    const pinActor = { userId: null, name: "Report read test" };
+    const edited = await saveQuestionConfiguration(organizationId, current.key, pinActor, {
+      shell: editedShell,
+      configuration: structuredClone(current.configuration),
+    });
+    assert(
+      edited.configurationVersion !== null &&
+        edited.configurationVersion > (current.configurationVersion ?? 0),
+      "the edit appends a configuration version",
+    );
+    assert(
+      edited.fields.some(
+        (field) => field.key === editableField.key && field.sourceRef === editedSourceRef,
+      ),
+      "the edited configuration carries the changed field source reference",
+    );
+
+    // A stored Session stays at its pinned configuration version while the live
+    // Question has moved to the edited version.
+    const storedDuringEdit = await getSessionReportView(organizationId, scoredConversationRow.sessionId, {
+      peerComparisonLoader: async () => emptyPeers(),
+    });
+    equal(
+      storedDuringEdit.question.configurationVersion,
+      pinnedVersion,
+      "a later edit never moves a stored Session off its pinned configuration version",
+    );
+    equal(
+      storedDuringEdit.fieldSourceRefs[editableField.key],
+      originalSourceRef,
+      "a stored Session keeps its pinned field source reference while the live Question differs",
+    );
+    assert(
+      originalSourceRef !== editedSourceRef,
+      "the live Question's source reference differs from the stored Session's pinned one",
+    );
+
+    // A Preview Session started at the edited version pins it.
+    const pinClock = makeClock("2026-04-07T09:00:00.000Z");
+    const pinRunner = fakeRunner(() => "Pinned preview reply.");
+    const pinJobs: JudgeJobData[] = [];
+    const pinDispatcher: JudgeDispatcher = {
+      async enqueue(_tx, job) {
+        pinJobs.push(job);
+      },
+    };
+    const pinOptions = {
+      clock: pinClock.clock,
+      conversationAgentRunner: pinRunner,
+      judgeDispatcher: pinDispatcher,
+    };
+    const previewAtEdited = await startSession(
+      organizationId,
+      { questionKey: conversationQuestion.key, origin: "preview" },
+      pinOptions,
+    );
+    pinClock.advance(1_000);
+    await submitTurn(
+      organizationId,
+      previewAtEdited.id,
+      { examineeInput: "Pinned preview Turn.", clientRequestId: "report-pin-preview-1" },
+      pinOptions,
+    );
+    pinClock.advance(1_000);
+    await finishSession(organizationId, previewAtEdited.id, pinOptions);
+    equal(pinJobs.length, 1, "the instrumented Preview Session queues its one judge job");
+    const previewView = await getSessionReportView(organizationId, previewAtEdited.id, {
+      peerComparisonLoader: unscoredPreviewPeers,
+    });
+    equal(
+      previewView.question.configurationVersion,
+      edited.configurationVersion,
+      "a Preview Session's report reads the version it pinned",
+    );
+    equal(
+      previewView.fieldSourceRefs[editableField.key],
+      editedSourceRef,
+      "the Preview Session's field reference comes from its pinned version",
+    );
+    assert(
+      Object.keys(previewView.turnEventSeqs).length > 0,
+      "the Preview Session's Turn prompt Event is anchored",
+    );
+
+    // Rollback appends a new version restoring the original snapshot.
+    const rolledBack = await rollbackQuestionConfiguration(
+      organizationId,
+      conversationQuestion.id,
+      pinnedVersion,
+      pinActor,
+    );
+    assert(
+      rolledBack.configurationVersion !== null &&
+        rolledBack.configurationVersion !== edited.configurationVersion &&
+        rolledBack.configurationVersion !== pinnedVersion,
+      "rollback appends a new configuration version",
+    );
+
+    const storedAfter = await getSessionReportView(organizationId, scoredConversationRow.sessionId, {
+      peerComparisonLoader: async () => emptyPeers(),
+    });
+    equal(
+      storedAfter.question.configurationVersion,
+      pinnedVersion,
+      "later edits and rollback never move a stored Session off its pinned version",
+    );
+    equal(
+      storedAfter.fieldSourceRefs[editableField.key],
+      originalSourceRef,
+      "the stored Session keeps its pinned field source reference",
+    );
+    const previewAfter = await getSessionReportView(organizationId, previewAtEdited.id, {
+      peerComparisonLoader: unscoredPreviewPeers,
+    });
+    equal(
+      previewAfter.question.configurationVersion,
+      edited.configurationVersion,
+      "rollback never moves a Preview Session off its pinned version",
+    );
+    equal(
+      previewAfter.fieldSourceRefs[editableField.key],
+      editedSourceRef,
+      "the Preview Session keeps its pinned field source reference",
+    );
+
+    // Missing pinned version row: fall back to the current Question for identity,
+    // never borrowing the current configuration version's field source references.
+    await getDb()
+      .update(sessions)
+      .set({ configurationVersion: 999_999 })
+      .where(
+        and(
+          eq(sessions.organizationId, organizationId),
+          eq(sessions.id, previewAtEdited.id),
+        ),
+      );
+    const fallbackView = await getSessionReportView(organizationId, previewAtEdited.id, {
+      peerComparisonLoader: unscoredPreviewPeers,
+    });
+    equal(
+      fallbackView.question.configurationVersion,
+      rolledBack.configurationVersion,
+      "a missing pinned version row falls back to the current Question",
+    );
+    equal(fallbackView.fieldSourceRefs, {}, "the fallback never borrows field source references");
+  }
+
   console.log("Evidence reads the pinned Goal token usage, never the live configuration (ADR-0044)");
   const liveQuestion = await getQuestionByKey(organizationId, conversationQuestion.key);
   if (!liveQuestion?.configuration) throw new Error("The seeded Conversation configuration is missing.");
-  const shell = (question: QuestionRecord) => ({
-    functionId: question.functionId,
-    title: question.title,
-    type: question.type,
-    statement: question.statement,
-    desiredAnswer: question.desiredAnswer,
-    timeLimitSeconds: question.timeLimitSeconds,
-    nRuns: question.nRuns,
-    dimensionWeights: question.dimensionWeights,
-    capabilities: question.capabilities,
-    maxAttempts: question.maxAttempts,
-    unlimitedAttempts: question.unlimitedAttempts === true,
-    attemptAggregation: question.attemptAggregation,
-    fields: question.fields,
-    options: question.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
-  });
   const pinnedGoalBefore = (await getSessionReport(organizationId, scoredConversationRow.sessionId)).tokenGoal;
   assert(pinnedGoalBefore !== null, "the scored Attempt pinned a Goal token usage at start");
   const liveConfiguration = structuredClone(liveQuestion.configuration);
@@ -906,7 +1185,7 @@ async function main(): Promise<void> {
     organizationId,
     liveQuestion.key,
     { userId: null, name: "Evidence test" },
-    { shell: shell(liveQuestion), configuration: liveConfiguration },
+    { shell: configurationShell(liveQuestion), configuration: liveConfiguration },
   );
   equal(
     reconfigured.configuration?.harness.limits.goalSessionTokens,

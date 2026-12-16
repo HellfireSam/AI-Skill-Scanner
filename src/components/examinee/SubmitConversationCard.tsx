@@ -3,22 +3,31 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { FileIcon } from "@/components/icons";
-import { requestJson, type ClientHttpError } from "@/lib/client-http";
+import type { ClientHttpError } from "@/lib/client-http";
 import { composeConversationSubmission, type ComposableTurn } from "@/lib/engine/submission";
 import type { SessionArtifactState, SessionState } from "@/lib/engine/types";
 import { formatBytes } from "@/lib/format";
 import { finishBlocker } from "@/lib/submission-draft";
 
 interface Props {
-  sessionId: number;
   /** The Active Path, root to leaf, from the Session read model. */
   activePath: ComposableTurn[];
   /** Every Artifact stored with the Session, from the Session read model. */
   artifacts: SessionArtifactState[];
-  /** Carries the finished Session back to the runner, which redirects to the report. */
+  /** Finishes the Session through the Session runner's HTTP seam. */
+  onFinish: () => Promise<SessionState>;
+  /** Carries the finished Session back to the runner, which applies the delivery's finish routing. */
   onFinished: (session: SessionState) => void;
   /** A failed finish is an inline system message as well as a dialog error. */
   onFinishError?: (message: string | null) => void;
+  /**
+   * Inside an Assessment Attempt the journey's own confirmation is the single
+   * submit window (Continue working / Submit assessment), so the
+   * "Submit conversation" action finishes the Session directly instead of
+   * opening the standalone review dialog first. Preview and direct Sessions
+   * keep that review dialog.
+   */
+  skipConfirmation?: boolean;
 }
 
 /**
@@ -30,18 +39,21 @@ interface Props {
  * Turn will be assessed and the conversation becomes read-only. It stays
  * unavailable until a Turn exists, with the reason stated to assistive technology
  * and on hover. Confirming finishes through the same route the rest of the product
- * uses; the runner then navigates straight to the Session report, so there is no
- * intermediate submitted screen.
+ * uses; the runner then applies the delivery's finish routing (an employee
+ * Session returns home or hands off with no per-Question result, and an admin
+ * Preview Run opens its Session report), so there is no intermediate submitted
+ * screen.
  *
  * The preview shown in the dialog is built with the one shared composition the
  * engine uses at finish, so the examinee confirms exactly what will be stored.
  */
 export function SubmitConversationCard({
-  sessionId,
   activePath,
   artifacts,
+  onFinish,
   onFinished,
   onFinishError,
+  skipConfirmation = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -89,12 +101,9 @@ export function SubmitConversationCard({
     setFinishing(true);
     reportFinishError(null);
     try {
-      const data = await requestJson<{ session: SessionState }>(`/api/sessions/${sessionId}/finish`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
+      const session = await onFinish();
       setOpen(false);
-      onFinished(data.session);
+      onFinished(session);
     } catch (error) {
       const failure = error as ClientHttpError;
       reportFinishError(failure.message);
@@ -117,15 +126,21 @@ export function SubmitConversationCard({
         ref={triggerRef}
         type="button"
         className="btn btn-primary"
-        onClick={begin}
-        disabled={blocker !== null}
-        aria-haspopup="dialog"
+        onClick={() => {
+          if (skipConfirmation) {
+            void submit();
+          } else {
+            begin();
+          }
+        }}
+        disabled={blocker !== null || (skipConfirmation && finishing)}
+        aria-haspopup={skipConfirmation ? undefined : "dialog"}
         aria-describedby={blocker !== null ? reasonId : undefined}
       >
-        Submit conversation
+        {skipConfirmation && finishing ? "Submitting…" : "Submit conversation"}
       </button>
 
-      {open ? (
+      {!skipConfirmation && open ? (
         <Dialog labelledBy="submit-conversation-title" onClose={cancel}>
           <div className="border-b border-rule px-6 py-4">
             <h2 id="submit-conversation-title" className="font-serif text-[24px] leading-tight text-ink">

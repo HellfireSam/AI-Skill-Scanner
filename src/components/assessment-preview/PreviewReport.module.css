@@ -1,0 +1,67 @@
+/* Assessment report in preview mode — page frame only (#346, #358).
+   The report cards, Attempts selector and state panels come from the shared
+   Report body (`assessment-report/ReportBody.module.css`); this module owns the
+   admin page chrome, so no report card CSS is copied here. */
+.page {
+  /* The shared Report body scales with the frame's --rep-dh factor; the preview
+     frame renders the approved card design at its design scale. */
+  --rep-dh: 1;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--white);
+}
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.topbar a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.topbar .disclosure {
+  margin-left: auto;
+  color: var(--ink);
+  font-weight: 700;
+}
+.wrap {
+  padding-top: 32px;
+  padding-bottom: 64px;
+}
+.context {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.context b {
+  color: var(--ink);
+}
+.meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--faint);
+}
+.reportBody {
+  margin-top: 22px;
+}
+.returns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.returns a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

@@ -60,6 +60,7 @@ import type {
   MaterialItem,
   QuestionAssetRecord,
   QuestionConfigurationDocument,
+  QuestionConfigurationSnapshot,
   QuestionRecord,
   ValidationRecord,
 } from "./types";
@@ -285,6 +286,44 @@ function resolveAnswerKeyMaterials(
   const titleError = firstExamineeMaterialTitleError(materials);
   if (titleError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", titleError);
   return materials;
+}
+
+/**
+ * Normalises an imported configuration snapshot for a **new** Question (#319).
+ * The visible shell fields are authored on the New question form and arrive
+ * separately; this prepares the imported configuration document (weighted
+ * Questions) or the answer-key Materials (Multiple choice) so Create writes the
+ * same validated document a workbench Save would.
+ */
+export function prepareImportedQuestionConfiguration(
+  snapshot: QuestionConfigurationSnapshot,
+  type: QuestionConfigurationSnapshot["shell"]["type"],
+): { configuration: QuestionConfigurationDocument | null; materials: MaterialItem[] } {
+  if (type === "multiple_choice") {
+    if (snapshot.configuration !== null) {
+      throw new ConfigurationSaveError("INVALID_CONFIGURATION", "A Multiple choice configuration cannot carry an agent document.");
+    }
+    const materials = normaliseMaterialItems(snapshot.materials ?? [], "multiple_choice");
+    const titleError = firstExamineeMaterialTitleError(materials);
+    if (titleError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", titleError);
+    if (!isFileCapabilitiesEnabled() && materials.some((item) => item.kind === "file")) {
+      throw new ConfigurationSaveError(
+        "INVALID_CONFIGURATION",
+        "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED), so this configuration cannot be imported.",
+      );
+    }
+    return { configuration: null, materials };
+  }
+  const normalised = normaliseQuestionConfiguration(snapshot.configuration, { type });
+  if (!normalised.ok) throw new ConfigurationSaveError("INVALID_CONFIGURATION", normalised.error);
+  const configuration = pinHiddenEgressPolicy(normalised.value);
+  if (!isFileCapabilitiesEnabled() && (configuration?.materials ?? []).some((item) => item.kind === "file")) {
+    throw new ConfigurationSaveError(
+      "INVALID_CONFIGURATION",
+      "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED), so this configuration cannot be imported.",
+    );
+  }
+  return { configuration, materials: configuration?.materials ?? [] };
 }
 
 /**

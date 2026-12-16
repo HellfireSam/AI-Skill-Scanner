@@ -3,33 +3,26 @@
 import { useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ATTEMPT_AGGREGATIONS,
-  ATTEMPT_AGGREGATION_LABELS,
-  clampMaxAttempts,
-  DEFAULT_ATTEMPT_POLICY,
-  DEFAULT_CAPABILITIES,
   QUESTION_TYPE_LABELS,
-  type AttemptAggregation,
   type DimensionWeights,
   type FieldDimension,
   type FieldKind,
-  type QuestionCapabilities,
   type QuestionType,
 } from "@/lib/types";
-import { applicableDimensions } from "@/lib/scoring";
-import { normaliseFieldTarget } from "@/lib/rubric-display";
-import { DEFAULT_FIELD_KIND_BY_DIMENSION, defaultFieldTarget } from "@/lib/scoring-rules";
+import { addEditableField, updateEditableField, updateEditableOption } from "@/lib/question-draft";
 import { RubricFieldEditor } from "@/components/config/RubricFieldEditor";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { CONFIG_COPY } from "@/components/config/config-copy";
-import { parseQuestionConfigFile } from "@/lib/question-config-file";
-import { importedConfigurationValues } from "@/components/config/imported-configuration";
-
-/** A readable default title from an imported file's source Question key. */
-function titleFromKey(key: string): string {
-  const words = key.split(/[-_]+/).filter(Boolean).join(" ");
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : key;
-}
+import { parseQuestionConfigFile, type QuestionConfigFile } from "@/lib/question-config-file";
+import {
+  applyImportedConfiguration,
+  changeQuestionDraftType,
+  questionDraftCreatePayload,
+  questionDraftFromNewQuestion,
+  questionTitleFromKey,
+  type NewQuestionDraftDefaults,
+  type QuestionDraft,
+} from "@/lib/question-draft";
 
 interface Props {
   defaultOpenWeights: DimensionWeights;
@@ -45,19 +38,6 @@ interface Props {
   }[];
 }
 
-interface DraftField {
-  label: string;
-  description: string;
-  kind: FieldKind;
-  target: number;
-  weight: number;
-  dimension: FieldDimension;
-}
-
-function draftOptions() {
-  return ["A", "B", "C", "D"].map((label, index) => ({ label, text: "", isCorrect: index === 0 }));
-}
-
 export function NewQuestionForm({
   defaultOpenWeights,
   defaultMcWeights,
@@ -65,56 +45,36 @@ export function NewQuestionForm({
   defaultPromptFields,
 }: Props) {
   const router = useRouter();
-  const [title, setTitle] = useState("");
-  const [type, setType] = useState<QuestionType>("open_ended");
-  const [statement, setStatement] = useState("");
-  const [desiredAnswer, setDesiredAnswer] = useState("");
-  const [timeMinutes, setTimeMinutes] = useState("10");
-  const [weights, setWeights] = useState<DimensionWeights>({ ...defaultOpenWeights });
-  const [fields, setFields] = useState<DraftField[]>(defaultPromptFields.map((field) => ({ ...field })));
-  const [options, setOptions] = useState(draftOptions());
-  // Multiple choice only: the optional examinee-facing rationale (#326).
-  const [rationale, setRationale] = useState("");
-  const [maxAttempts, setMaxAttempts] = useState(String(DEFAULT_ATTEMPT_POLICY.maxAttempts));
-  const [unlimitedAttempts, setUnlimitedAttempts] = useState(false);
-  const [attemptAggregation, setAttemptAggregation] = useState<AttemptAggregation>(
-    DEFAULT_ATTEMPT_POLICY.attemptAggregation,
-  );
-  const [capabilities, setCapabilities] = useState<QuestionCapabilities>({ ...DEFAULT_CAPABILITIES });
-  const [nRuns, setNRuns] = useState("1");
+  const defaults: NewQuestionDraftDefaults = {
+    defaultOpenWeights,
+    defaultMcWeights,
+    defaultConversationWeights,
+    defaultPromptFields,
+  };
+  const [draft, setDraft] = useState<QuestionDraft>(() => questionDraftFromNewQuestion(defaults));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  // The parsed imported file rides along to Create so the whole configuration
+  // (agent document, Reference, Materials, rubric guidance) is cloned, not just
+  // the shell the form shows (#319).
+  const [importedFile, setImportedFile] = useState<QuestionConfigFile | null>(null);
 
-  const applicable = applicableDimensions(type);
-  const defaultWeightsFor = (questionType: QuestionType): DimensionWeights =>
-    questionType === "open_ended"
-      ? defaultOpenWeights
-      : questionType === "multiple_choice"
-        ? defaultMcWeights
-        : defaultConversationWeights;
-  const correctCount = options.filter((option) => option.isCorrect).length;
+  const type = draft.type;
+  const correctCount = draft.options.filter((option) => option.isCorrect).length;
 
   const changeType = (next: QuestionType) => {
-    setType(next);
-    if (next === "conversation") {
-      // The constant documented template's 13 fields are attached server-side
-      // (#165); the form authors them in the Config View after creation.
-      setWeights({ ...defaultConversationWeights });
-      setFields([]);
-      setTimeMinutes("15");
-      return;
-    }
-    setWeights(next === "open_ended" ? { ...defaultOpenWeights } : { ...defaultMcWeights });
-    setFields(next === "open_ended" ? defaultPromptFields.map((field) => ({ ...field })) : []);
-    setTimeMinutes(next === "open_ended" ? "10" : "3");
+    setDraft((current) => changeQuestionDraftType(current, next, defaults));
+    // A manual type change no longer matches the imported file's fixed type.
+    setImportedFile(null);
   };
 
   /**
    * Start the new Question from a saved configuration file (#319). The file is
-   * parsed by the one shared contract; its authored shell prefills this form so
-   * Create is still the only writer. Material files stay with the source
-   * Question's assets, so a clone authors its own Materials after creation.
+   * parsed by the one shared contract; its authored shell prefills this form and
+   * the parsed file rides along so Create clones the full configuration. File
+   * Materials are copied from the source Question's immutable Assets server-side;
+   * Create remains the only writer.
    */
   const importConfigurationFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -122,6 +82,7 @@ export function NewQuestionForm({
     event.target.value = "";
     if (!file) return;
     setImportError(null);
+    setImportedFile(null);
     let text: string;
     try {
       text = await file.text();
@@ -134,32 +95,19 @@ export function NewQuestionForm({
       setImportError(parsed.error);
       return;
     }
-    const values = importedConfigurationValues(parsed.file.snapshot, {
-      taskScopeFallback: parsed.file.snapshot.shell.statement,
+    setImportedFile(parsed.file);
+    setDraft((current) => {
+      const imported = applyImportedConfiguration(current, parsed.file.snapshot, {
+        taskScopeFallback: parsed.file.snapshot.shell.statement,
+        applyType: true,
+        applyRationale: true,
+        preserveOptionsOnEmpty: true,
+      });
+      return {
+        ...imported,
+        title: current.title.trim() === "" ? questionTitleFromKey(parsed.file.questionKey) : current.title,
+      };
     });
-    setType(parsed.file.questionType);
-    setTitle((current) => (current.trim() === "" ? titleFromKey(parsed.file.questionKey) : current));
-    setStatement(values.statement);
-    setTimeMinutes(values.timeMinutes);
-    setNRuns(values.nRuns);
-    setWeights(values.weights);
-    setCapabilities(values.capabilities);
-    setMaxAttempts(values.maxAttempts);
-    setUnlimitedAttempts(values.unlimitedAttempts);
-    setAttemptAggregation(values.attemptAggregation);
-    setFields(
-      values.fields.map((field) => ({
-        label: field.label,
-        description: field.description,
-        kind: field.kind,
-        target: field.target,
-        weight: field.weight,
-        dimension: field.dimension,
-      })),
-    );
-    if (values.options.length > 0) {
-      setOptions(values.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })));
-    }
   };
 
   const submit = async () => {
@@ -170,31 +118,8 @@ export function NewQuestionForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title,
-          // Function-free (#325): delivery membership lives on the Assessment.
-          functionId: null,
-          type,
-          statement,
-          desiredAnswer,
-          timeLimitSeconds: Math.max(30, Math.round(Number(timeMinutes) * 60)),
-          dimensionWeights: weights,
-          fields:
-            type === "open_ended"
-              ? fields.map((field) => ({
-                  ...field,
-                  target: normaliseFieldTarget(field.kind, field.target),
-                }))
-              : [],
-          options: type === "multiple_choice" ? options : undefined,
-          rationale: type === "multiple_choice" ? rationale.trim() : "",
-          // Branching is always available (#181). An imported configuration may
-          // enable the file capabilities; a fresh Question starts from the
-          // canonical set.
-          capabilities,
-          nRuns: Math.max(1, Math.round(Number(nRuns) || 1)),
-          maxAttempts: clampMaxAttempts(Number(maxAttempts)),
-          unlimitedAttempts,
-          attemptAggregation,
+          ...questionDraftCreatePayload(draft),
+          ...(importedFile ? { importedFile } : {}),
         }),
       });
       const data = (await response.json()) as { ok: boolean; key?: string; error?: string };
@@ -217,7 +142,7 @@ export function NewQuestionForm({
           <div className="plate-head">
             <SectionHeading
               title="Start from a configuration file"
-              subtitle="Import a saved configuration to prefill this Question. It starts a new Question with its own key; Material files are authored after creation."
+              subtitle="Import a saved configuration to prefill this Question. It creates a new Question with its own key and copies the saved configuration, including its Materials and Reference."
             />
           </div>
           <div className="plate-body">
@@ -256,8 +181,8 @@ export function NewQuestionForm({
                 id="new-title"
                 className="input"
                 placeholder="e.g. Supplier escalation summary"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                value={draft.title}
+                onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
               />
             </div>
             <div>
@@ -275,20 +200,6 @@ export function NewQuestionForm({
                 <option value="conversation">Conversation</option>
               </select>
             </div>
-            <div>
-              <label className="label" htmlFor="new-time">
-                Time limit (minutes)
-              </label>
-              <input
-                id="new-time"
-                type="number"
-                min={0.5}
-                step={0.5}
-                className="input"
-                value={timeMinutes}
-                onChange={(event) => setTimeMinutes(event.target.value)}
-              />
-            </div>
             <div className="sm:col-span-2">
               <label className="label" htmlFor="new-statement">
                 Problem statement (shown to examinee)
@@ -296,8 +207,8 @@ export function NewQuestionForm({
               <textarea
                 id="new-statement"
                 className="textarea min-h-[180px] text-[12.5px]"
-                value={statement}
-                onChange={(event) => setStatement(event.target.value)}
+                value={draft.statement}
+                onChange={(event) => setDraft((current) => ({ ...current, statement: event.target.value }))}
               />
             </div>
             <div className="sm:col-span-2">
@@ -307,8 +218,8 @@ export function NewQuestionForm({
               <textarea
                 id="new-desired"
                 className="textarea min-h-[100px] text-[12.5px]"
-                value={desiredAnswer}
-                onChange={(event) => setDesiredAnswer(event.target.value)}
+                value={draft.desiredAnswer}
+                onChange={(event) => setDraft((current) => ({ ...current, desiredAnswer: event.target.value }))}
               />
             </div>
           </div>
@@ -322,38 +233,14 @@ export function NewQuestionForm({
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() =>
-                    setFields((current) => [
-                      ...current,
-                      {
-                        label: "New output metric",
-                        description: "",
-                        kind: DEFAULT_FIELD_KIND_BY_DIMENSION.output,
-                        target: defaultFieldTarget(DEFAULT_FIELD_KIND_BY_DIMENSION.output),
-                        weight: 1,
-                        dimension: "output",
-                      },
-                    ])
-                  }
+                  onClick={() => setDraft((current) => addEditableField(current, "output"))}
                 >
                   Add output field
                 </button>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() =>
-                    setFields((current) => [
-                      ...current,
-                      {
-                        label: "New prompt element",
-                        description: "",
-                        kind: DEFAULT_FIELD_KIND_BY_DIMENSION.prompt,
-                        target: defaultFieldTarget(DEFAULT_FIELD_KIND_BY_DIMENSION.prompt),
-                        weight: 1,
-                        dimension: "prompt",
-                      },
-                    ])
-                  }
+                  onClick={() => setDraft((current) => addEditableField(current, "prompt"))}
                 >
                   Add prompt field
                 </button>
@@ -362,17 +249,13 @@ export function NewQuestionForm({
             <div className="space-y-2 p-4 sm:p-5">
               {/* The one shared Rubric Field editor (#181) the workbench's
                   Scoring tab also uses. */}
-              {fields.map((field, index) => (
+              {draft.fields.map((field, index) => (
                 <div key={index} className="border border-rule bg-paper p-3">
                   <RubricFieldEditor
                     field={field}
                     ariaPrefix={`Rubric field ${index + 1}`}
                     onChange={(patch) =>
-                      setFields((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, ...patch } : item,
-                        ),
-                      )
+                      setDraft((current) => updateEditableField(current, index, patch))
                     }
                   />
                 </div>
@@ -388,7 +271,7 @@ export function NewQuestionForm({
               </Stamp>
             </div>
             <div className="space-y-2 p-4 sm:p-5">
-              {options.map((option, index) => (
+              {draft.options.map((option, index) => (
                 <div key={index} className="grid gap-3 border border-rule bg-paper p-3 sm:grid-cols-12">
                   <div className="sm:col-span-1">
                     <label className="label">Label</label>
@@ -396,11 +279,7 @@ export function NewQuestionForm({
                       className="input"
                       value={option.label}
                       onChange={(event) =>
-                        setOptions((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index ? { ...item, label: event.target.value } : item,
-                          ),
-                        )
+                        setDraft((current) => updateEditableOption(current, index, { label: event.target.value }))
                       }
                     />
                   </div>
@@ -410,11 +289,7 @@ export function NewQuestionForm({
                       className="textarea min-h-[64px]"
                       value={option.text}
                       onChange={(event) =>
-                        setOptions((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index ? { ...item, text: event.target.value } : item,
-                          ),
-                        )
+                        setDraft((current) => updateEditableOption(current, index, { text: event.target.value }))
                       }
                     />
                   </div>
@@ -425,10 +300,8 @@ export function NewQuestionForm({
                         className="checkbox"
                         checked={option.isCorrect}
                         onChange={(event) =>
-                          setOptions((current) =>
-                            current.map((item, itemIndex) =>
-                              itemIndex === index ? { ...item, isCorrect: event.target.checked } : item,
-                            ),
+                          setDraft((current) =>
+                            updateEditableOption(current, index, { isCorrect: event.target.checked }),
                           )
                         }
                       />
@@ -447,8 +320,8 @@ export function NewQuestionForm({
                   className="textarea min-h-[100px]"
                   placeholder={CONFIG_COPY.rationale.placeholder}
                   maxLength={2000}
-                  value={rationale}
-                  onChange={(event) => setRationale(event.target.value)}
+                  value={draft.rationale}
+                  onChange={(event) => setDraft((current) => ({ ...current, rationale: event.target.value }))}
                 />
               </div>
             </div>

@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 /**
- * The PwC-HK-inspired design tokens. Values are mirrored in `src/app/globals.css`
+ * The PwC-HK-inspired design tokens. Values are mirrored in `src/app/styles/tokens.css`
  * (`:root`), where they are exposed as CSS variables for SVG, inline styles and
  * browser surfaces. Keep the two definitions in step.
  *
@@ -77,7 +77,7 @@ const config: Config = {
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       // The role scale (#173) mirrored from the `--text-*` variables in
-      // `src/app/globals.css`. New surfaces use the named role classes; these
+      // `src/app/styles/tokens.css`. New surfaces use the named role classes; these
       // utilities exist so a bespoke element can borrow one step without
       // hardcoding a size.
       fontSize: {

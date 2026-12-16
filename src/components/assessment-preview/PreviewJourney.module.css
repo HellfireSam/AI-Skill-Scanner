@@ -1,0 +1,21 @@
+/* The Assessment preview journey shell (#346): the persistent Preview Run bar
+   sits above the existing Examinee View workspace and owns the whole viewport. */
+.journey {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--white);
+}
+
+/* The runner's own focus root fills the area under the preview shell bar. */
+.host {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.host :global(.focus-root) {
+  height: 100%;
+}

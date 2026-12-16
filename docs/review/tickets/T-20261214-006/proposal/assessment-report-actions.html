@@ -1,0 +1,1448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261214-006 · Assessment report — per-Attempt result, Final Score context and flow actions</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* ======================================================================
+     Proposal-local only (T-20261214-002 — per-Assessment examinee report).
+     Layout mirrors the approved Assessment report design reference; the
+     product header and the design language come from the shipped stylesheet
+     and the review kit. No iframe-specific CSS; design at 1440.
+     ====================================================================== */
+
+  html, body { margin: 0; }
+  body { background: var(--white); }
+  [hidden] { display: none !important; }
+  body:not(.rep-ready) [data-state]:not(body) { display: none !important; }
+
+  /* ---------- page frame ---------- */
+  .rep-wrap { max-width: 1180px; padding-top: 34px; padding-bottom: 76px; }
+  .rep-meta { display: flex; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .rep-meta span { font-size: 13px; line-height: 1.5; color: var(--muted); }
+  .rep-meta span + span::before { content: ""; display: inline-block; width: 1px; height: 11px; margin: 0 12px; background: var(--line-strong); vertical-align: -1px; }
+  .rep-context { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .rep-context b { color: var(--ink); font-weight: 700; }
+  .rep-context .rep-context-score { color: var(--ink); font-weight: 700; }
+  .rep-attempts {
+    flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px;
+    margin-top: 12px; margin-bottom: 10px;
+  }
+  .rep-attempts-label { margin-right: 4px; font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+  .rep-attempt {
+    display: inline-flex; align-items: baseline; gap: 7px; padding: 7px 11px; border: 1px solid var(--line);
+    background: #fff; font-family: var(--sans); font-size: 12px; line-height: 1.2; color: var(--muted); cursor: pointer;
+  }
+  .rep-attempt:hover { border-color: var(--line-strong); color: var(--ink); }
+  .rep-attempt[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
+  .rep-attempt-n { font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .rep-attempt-score { font-family: var(--serif); font-size: 17px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rep-attempt-date { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .rep-attempt-flag { padding: 1px 5px; border: 1px solid var(--line-strong); font-size: 10px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+  body[data-design="dashboard"] .rep-attempts { margin-top: calc(8px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-attempt { padding: calc(5px * var(--rep-dh)) calc(9px * var(--rep-dh)); font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-attempt-score { font-size: calc(16px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-attempts-label,
+  body[data-design="dashboard"] .rep-attempt-date,
+  body[data-design="dashboard"] .rep-attempt-flag { font-size: calc(10.5px * var(--rep-dh)); }
+  .rep-fallback { display: none; }
+  body[data-comparison="fallback"] .rep-peer-block { display: none; }
+  body[data-comparison="fallback"] .rep-fallback { display: block; }
+  body[data-comparison="fallback"] .rep-brow-peer,
+  body[data-comparison="fallback"] .rep-bar-peer,
+  body[data-comparison="fallback"] .rep-key-item-peer { display: none !important; }
+  .rep-fallback p { margin: 6px 0 0; font-size: 13px; line-height: 1.55; color: var(--text); }
+  .rep-fallback b { color: var(--ink); }
+  .rep-label-na, .rep-breakdown-na { margin-top: 6px; }
+  .rep-label-na p, .rep-breakdown-na p { margin: 0; max-width: 62ch; font-size: 13px; line-height: 1.6; color: var(--text); }
+  .rep-label-na b, .rep-breakdown-na b { color: var(--ink); }
+  .rep-label-na .helper, .rep-breakdown-na .helper { display: block; margin-bottom: 6px; }
+
+  /* ---------- card grid ---------- */
+  .rep-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    grid-auto-rows: auto;
+    gap: 22px;
+    margin-top: 28px;
+    align-items: stretch;
+  }
+  .rep-card {
+    min-width: 0;
+    border: 1px solid var(--line);
+    background: var(--white);
+    padding: 20px 22px 22px;
+  }
+  .rep-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .rep-card-head::before { content: ""; flex: none; width: 3px; height: 17px; background: var(--orange); }
+  .rep-card-title { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+
+  .rep-overall-card { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; }
+  .rep-label-card { grid-column: 2; grid-row: 1; }
+  .rep-well-card { grid-column: 1; grid-row: 2; }
+  .rep-breakdown-card { grid-column: 2; grid-row: 2; }
+  .rep-work-card { grid-column: 1; grid-row: 3; }
+  .rep-courses-card { grid-column: 2; grid-row: 3; }
+
+  /* ---------- overall result ---------- */
+  .rep-overall { display: flex; flex: 1 1 auto; gap: 26px; align-items: center; }
+  .rep-gauge { flex: none; width: 150px; text-align: center; }
+  .rep-gauge-wrap { position: relative; width: 150px; height: 150px; }
+  .rep-gauge svg { display: block; width: 150px; height: 150px; }
+  .rep-gauge-center {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    line-height: 1;
+  }
+  .rep-gauge-num { font-family: var(--sans); font-size: 38px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rep-gauge-out { margin-top: 5px; font-size: 12px; color: var(--muted); }
+  .rep-gauge-label { margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .rep-overall-side { flex: 1 1 auto; min-width: 0; }
+  .rep-overline { font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .rep-peer-num { margin-top: 4px; font-family: var(--sans); font-size: 30px; font-weight: 700; line-height: 1.05; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rep-peer-num span { font-size: 15px; font-weight: 400; color: var(--muted); }
+  .rep-peer-from { margin-top: 4px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .rep-overall-divider { margin: 16px 0 14px; border: 0; border-top: 1px solid var(--line); }
+  .rep-percentile { display: flex; align-items: flex-start; gap: 8px; }
+  .rep-percentile .kit-icon { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--orange-deep); }
+  .rep-percentile p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text); }
+  .rep-percentile b { color: var(--ink); }
+
+  /* ---------- learner label ---------- */
+  .rep-label-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 28px; }
+  .rep-label-name { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .rep-label-name b { font-family: var(--sans); font-size: 30px; font-weight: 700; line-height: 1.05; color: var(--ink); }
+  .rep-label-chip {
+    display: inline-flex; align-items: center; height: 24px; padding: 0 9px;
+    border: 1px solid var(--line-strong); background: var(--grey-50);
+    font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap;
+  }
+  .rep-label-goal { flex: none; text-align: right; }
+  .rep-label-goal b { display: block; font-family: var(--sans); font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+  .rep-label-goal span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+
+  /* five-label scale */
+  .rep-scale { position: relative; margin-top: 22px; }
+  .rep-scale-line { position: absolute; top: 5px; left: 10%; right: 10%; height: 1px; background: var(--line-strong); }
+  .rep-scale-grid { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .rep-scale-item { min-width: 0; text-align: center; padding: 0 8px 12px; }
+  .rep-scale-item.is-current { background: var(--orange-wash); border: 1px solid var(--orange-tint); }
+  .rep-scale-dot {
+    width: 11px; height: 11px; margin: 0 auto 9px; border: 1px solid var(--line-strong);
+    border-radius: 50%; background: var(--white); position: relative; z-index: 1;
+  }
+  .rep-scale-item.is-current .rep-scale-dot { border-color: var(--orange); background: var(--orange); }
+  .rep-scale-name { display: block; font-size: 13px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+  .rep-scale-range { display: block; margin-top: 1px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .rep-scale-copy { display: block; margin-top: 5px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+  .rep-scale-item.is-current .rep-scale-copy { color: var(--text); }
+  .rep-label-caveat {
+    display: flex; align-items: flex-start; gap: 9px;
+    margin-top: 16px; padding: 10px 12px;
+    border: 1px solid var(--line); background: var(--grey-50);
+  }
+  .rep-label-caveat .kit-icon { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--muted); }
+  .rep-label-caveat p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+
+  /* ---------- result breakdown ---------- */
+  .rep-weighting { margin: -2px 0 8px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .rep-weighting b { color: var(--ink); }
+  .rep-brows { border-top: 1px solid var(--line); }
+  .rep-brow {
+    display: grid;
+    grid-template-columns: minmax(96px, 128px) 66px minmax(0, 1fr) 78px 72px;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .rep-brow-label { font-size: 13px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+  .rep-brow-score { font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rep-brow-score b { font-size: 15px; color: var(--ink); }
+  .rep-bar { position: relative; height: 12px; background: var(--grey-100); border: 1px solid var(--line); }
+  .rep-bar-fill { position: absolute; inset: 0 auto 0 0; background: var(--orange); }
+  .rep-bar-peer {
+    position: absolute; top: 50%; width: 9px; height: 9px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    background: var(--ink);
+  }
+  .rep-brow-peer { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rep-brow-peer b { color: var(--ink); }
+  .rep-brow-weight { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rep-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin-top: 13px; }
+  .rep-legend span { font-size: 12px; color: var(--muted); }
+  .rep-key { display: inline-block; width: 9px; height: 9px; margin-right: 7px; }
+  .rep-key.is-you { background: var(--orange); }
+  .rep-key.is-peer { background: var(--ink); transform: rotate(45deg); }
+  .rep-note { margin: 12px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+  .rep-note b { color: var(--ink); }
+
+  /* ---------- feedback ---------- */
+  .rep-feedback-label { display: flex; align-items: center; gap: 9px; margin: -2px 0 4px; }
+  .rep-feedback-label svg { flex: none; width: 18px; height: 18px; }
+  .rep-feedback-label span { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+  .rep-points { list-style: disc; margin: 10px 0 0; padding-left: 20px; }
+  .rep-points li { margin: 0 0 7px; font-size: 13px; line-height: 1.55; color: var(--text); }
+  .rep-points li:last-child { margin-bottom: 0; }
+  .rep-points b { color: var(--ink); }
+
+  /* ---------- courses ---------- */
+  .rep-course-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .rep-course-list li { border-bottom: 1px solid var(--line); }
+  .rep-course-link {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 13px 0;
+    font-family: var(--sans); font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--ink);
+    text-decoration: none;
+  }
+  .rep-course-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .rep-course-link .kit-icon { flex: none; width: 15px; height: 15px; color: var(--muted); }
+
+  /* ---------- finish-state panels ---------- */
+  .rep-state {
+    max-width: 880px; margin-top: 28px; border: 1px solid var(--line); border-radius: 12px; background: var(--white);
+    padding: 28px 32px 30px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 28px rgba(16, 24, 40, 0.05);
+  }
+  .rep-state-pending { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 36px; align-items: center; }
+  .rep-state-note { max-width: 780px; }
+  .rep-pending-body { min-width: 0; }
+  .rep-pending-pill {
+    display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 11px; border-radius: 999px;
+    background: var(--orange-wash); color: var(--orange-deep); font-family: var(--sans); font-size: 12.5px; font-weight: 700;
+    line-height: 1; letter-spacing: 0.01em;
+  }
+  .rep-pending-pill.is-idle { background: var(--grey-50); color: var(--muted); border: 1px solid var(--line); }
+  .rep-pending-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); animation: rep-pulse 1.4s ease-in-out infinite; }
+  .rep-pending-pill.is-idle .rep-pending-dot { background: var(--muted); animation: none; }
+  .rep-pending-ring { position: relative; width: 150px; height: 150px; justify-self: end; }
+  .rep-pending-ring svg { display: block; width: 100%; height: 100%; }
+  .rep-ring-track { fill: none; stroke: #f1eeea; stroke-width: 10; }
+  .rep-ring-arc { fill: none; stroke: var(--orange); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 0.5s ease; }
+  .rep-pending-ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  .rep-pending-ring-text b { font-family: var(--sans); font-size: 34px; font-weight: 700; line-height: 1; color: var(--ink); }
+  .rep-pending-ring-text span { font-size: 11.5px; line-height: 1.2; color: var(--muted); }
+  .rep-pending-progress { margin-top: 22px; max-width: 440px; }
+  .rep-pending-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--muted); }
+  .rep-pending-row b { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .rep-pending-track { position: relative; height: 8px; margin-top: 8px; border-radius: 999px; background: #f1eeea; overflow: hidden; }
+  .rep-pending-track > span { position: relative; display: block; height: 100%; border-radius: 999px; background: var(--orange); overflow: hidden; transition: width 0.5s ease; }
+  .rep-pending-track > span::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    transform: translateX(-100%); animation: rep-sweep 1.8s ease-in-out infinite;
+  }
+  .rep-state[data-state="incomplete"] .rep-pending-track > span::after { animation: none; }
+  .rep-pending-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .rep-pending-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .rep-pending-key { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+  .rep-pending-key.is-done { background: var(--orange); }
+  .rep-pending-key.is-wait { background: #d9d4cd; }
+  .rep-state-title { margin: 14px 0 0; font-family: var(--serif); font-size: 31px; font-weight: 400; line-height: 1.2; color: var(--ink); }
+  .rep-state-copy { margin: 10px 0 0; max-width: 58ch; font-size: 14px; line-height: 1.65; color: var(--text); }
+  .rep-state-meta { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .rep-state-help { margin-top: 16px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+  @keyframes rep-pulse { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+  @keyframes rep-sweep { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .rep-pending-dot, .rep-pending-track > span::after { animation: none; }
+    .rep-pending-track > span { transition: none; }
+  }
+
+  /* ==================================================================
+     DESIGN OPTIONS. The base rules above are the current skeleton, kept
+     as the "Current" option. A and B refine the same content; Dashboard
+     mirrors the supplied landscape reference including its chrome.
+     ================================================================== */
+
+  /* ---- A · Warm panels ---- */
+  body[data-design="a"] { background: #faf7f2; }
+  body[data-design="a"] .shell { background: #faf7f2; }
+  body[data-design="a"] .rep-card {
+    border: 1px solid #e9e2d8;
+    border-radius: 10px;
+    background: var(--white);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 28px rgba(16, 24, 40, 0.05);
+    padding: 22px 24px 24px;
+  }
+  body[data-design="a"] .rep-card-head::before { width: 4px; height: 20px; border-radius: 2px; }
+  body[data-design="a"] .rep-gauge svg circle:last-of-type { stroke-width: 14; }
+  body[data-design="a"] .rep-label-chip {
+    border-radius: 999px; border-color: var(--orange-tint); background: var(--orange-wash); color: var(--orange-deep);
+  }
+  body[data-design="a"] .rep-scale { margin-top: 20px; }
+  body[data-design="a"] .rep-scale-item.is-current { border-radius: 8px; }
+  body[data-design="a"] .rep-scale-dot { box-shadow: 0 0 0 3px var(--white); }
+  body[data-design="a"] .rep-percentile {
+    border: 1px solid var(--orange-tint); border-radius: 8px; background: var(--orange-wash); padding: 10px 12px;
+  }
+  body[data-design="a"] .rep-bar { border-radius: 999px; }
+  body[data-design="a"] .rep-bar-fill { border-radius: 999px; }
+  body[data-design="a"] .rep-course-list { border-top: 0; }
+  body[data-design="a"] .rep-course-list li { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+  body[data-design="a"] .rep-course-list li:last-child { border-bottom: 1px solid var(--line); margin-bottom: 0; }
+  body[data-design="a"] .rep-course-link { padding: 12px 14px; }
+  body[data-design="a"] .rep-course-link:hover { background: var(--grey-50); text-decoration: none; }
+
+  /* ---- B · Editorial ---- */
+  body[data-design="b"] { background: var(--white); }
+  body[data-design="b"] .rep-grid { gap: 30px 40px; }
+  body[data-design="b"] .rep-card {
+    border: 0; border-top: 2px solid var(--ink); border-radius: 0; box-shadow: none; background: transparent; padding: 14px 0 22px;
+  }
+  body[data-design="b"] .rep-card-head { margin-bottom: 12px; }
+  body[data-design="b"] .rep-card-head::before { display: none; }
+  body[data-design="b"] .rep-card-title { font-family: var(--serif); font-size: 24px; font-weight: 400; line-height: 1.2; }
+  body[data-design="b"] #rep-gauge-arc { stroke: var(--ink); }
+  body[data-design="b"] .rep-gauge-label { font-size: 12px; font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  body[data-design="b"] .rep-label-name b { font-family: var(--serif); font-size: 36px; font-weight: 400; }
+  body[data-design="b"] .rep-label-chip { border-radius: 0; background: transparent; border-color: var(--line-strong); color: var(--ink); }
+  body[data-design="b"] .rep-scale-item.is-current { background: transparent; border: 0; border-bottom: 3px solid var(--orange); }
+  body[data-design="b"] .rep-scale-item.is-current .rep-scale-dot { background: var(--orange); border-color: var(--orange); }
+  body[data-design="b"] .rep-bar-fill { background: var(--ink); }
+  body[data-design="b"] .rep-key.is-you { background: var(--ink); }
+  body[data-design="b"] .rep-key.is-peer { background: var(--orange); }
+  body[data-design="b"] .rep-course-list { border-top: 1px solid var(--line); }
+  body[data-design="b"] .rep-course-list li { border-bottom: 1px solid var(--line); }
+  body[data-design="b"] .rep-course-link { padding: 14px 0; }
+  body[data-design="b"] .rep-state { border: 0; border-top: 2px solid var(--ink); border-radius: 0; box-shadow: none; background: transparent; padding: 18px 0 22px; }
+  body[data-design="b"] .rep-state-title { font-size: 33px; }
+  body[data-design="b"] .rep-pending-pill { border-radius: 0; background: transparent; border: 1px solid var(--line-strong); color: var(--ink); }
+  body[data-design="b"] .rep-pending-pill.is-idle { border-color: var(--line-strong); }
+  body[data-design="b"] .rep-ring-arc { stroke: var(--ink); }
+  body[data-design="b"] .rep-pending-track > span { background: var(--ink); }
+  body[data-design="b"] .rep-pending-key.is-done { background: var(--ink); }
+
+  /* ---- Dashboard · landscape reference mimic (fits the viewport) ---- */
+  .dash-nav, .dash-hero { display: none; }
+  body[data-design="dashboard"] {
+    --rep-bar-h: 44px;
+    --rep-dh: 1;
+    background: #f5f3f0;
+    overflow: hidden;
+  }
+  body[data-design="dashboard"] .kit-rb-title,
+  body[data-design="dashboard"] .kit-rb-note,
+  body[data-design="dashboard"] .kit-seg-label { display: none; }
+  body[data-design="dashboard"] .kit-rb-inner { gap: 10px; padding: 6px 16px; }
+  body[data-design="dashboard"] .kit-seg { gap: 4px; }
+  body[data-design="dashboard"] .kit-seg button { padding: 0 7px; }
+  body[data-design="dashboard"] .shell {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--rep-bar-h));
+    height: calc(100dvh - var(--rep-bar-h));
+    min-height: 0;
+    overflow: hidden;
+    background: #f5f3f0;
+  }
+  body[data-design="dashboard"] .rep-product-header,
+  body[data-design="dashboard"] .rep-page-head,
+  body[data-design="dashboard"] .rep-rule { display: none !important; }
+
+  /* nav */
+  body[data-design="dashboard"] .dash-nav { display: block; flex: none; background: #fff; border-bottom: 1px solid #e7e1da; }
+  body[data-design="dashboard"] .dash-nav-inner {
+    display: flex; align-items: center; gap: calc(24px * var(--rep-dh));
+    height: calc(52px * var(--rep-dh)); padding: 0 28px;
+  }
+  body[data-design="dashboard"] .dash-brand { display: inline-flex; align-items: center; gap: calc(9px * var(--rep-dh)); text-decoration: none; color: var(--ink); }
+  body[data-design="dashboard"] .dash-brand .brand-logo { width: auto; height: calc(29px * var(--rep-dh)); }
+  body[data-design="dashboard"] .dash-brand-word { font-family: var(--sans); font-size: calc(15.5px * var(--rep-dh)); font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
+  body[data-design="dashboard"] .dash-links { display: flex; align-items: center; gap: calc(26px * var(--rep-dh)); margin-left: calc(14px * var(--rep-dh)); }
+  body[data-design="dashboard"] .dash-link { font-size: calc(14px * var(--rep-dh)); line-height: 1; color: #2d2d2d; text-decoration: none; white-space: nowrap; }
+  body[data-design="dashboard"] .dash-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+  body[data-design="dashboard"] .dash-link.is-active { font-weight: 700; color: #000; }
+  body[data-design="dashboard"] .dash-utils { margin-left: auto; }
+  body[data-design="dashboard"] .dash-avatar {
+    width: calc(34px * var(--rep-dh)); height: calc(34px * var(--rep-dh)); border-radius: 50%; border: 0; background: #000; color: #fff;
+    font-family: var(--sans); font-size: calc(11.5px * var(--rep-dh)); font-weight: 700; letter-spacing: 0.02em; cursor: pointer;
+  }
+
+  /* hero: white band with the issuer-supplied faceted shape art on the right */
+  body[data-design="dashboard"] .dash-hero {
+    display: block; flex: none; position: relative; overflow: hidden; background: #fff;
+    height: calc(130px * var(--rep-dh));
+    padding: calc(12px * var(--rep-dh)) 28px calc(10px * var(--rep-dh));
+  }
+  body[data-design="dashboard"] .dash-hero-img {
+    position: absolute; top: 0; right: 0; display: block; height: 100%; width: auto; max-width: none; pointer-events: none;
+  }
+  body[data-design="dashboard"] .dash-hero-inner { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+  body[data-design="dashboard"] .dash-title { margin: 0; font-family: var(--serif); font-size: calc(40px * var(--rep-dh)); font-weight: 400; line-height: 1.06; color: var(--ink); }
+  body[data-design="dashboard"] .dash-sub { margin: calc(5px * var(--rep-dh)) 0 0; font-size: calc(13.5px * var(--rep-dh)); line-height: 1.45; color: #3f2a1c; }
+  body[data-design="dashboard"] .dash-meta { display: flex; flex-wrap: wrap; align-items: center; gap: calc(7px * var(--rep-dh)) calc(22px * var(--rep-dh)); margin-top: calc(9px * var(--rep-dh)); }
+  body[data-design="dashboard"] .dash-meta span { display: inline-flex; align-items: center; gap: 7px; font-size: calc(12.5px * var(--rep-dh)); line-height: 1.4; color: #3f2a1c; }
+  body[data-design="dashboard"] .dash-meta svg { width: calc(14px * var(--rep-dh)); height: calc(14px * var(--rep-dh)); flex: none; color: var(--orange-deep); }
+  body[data-design="dashboard"] .dash-actions { flex: none; display: flex; gap: calc(10px * var(--rep-dh)); }
+  body[data-design="dashboard"] .dash-actions .btn {
+    height: calc(38px * var(--rep-dh)); padding: 0 calc(17px * var(--rep-dh)); font-size: calc(13.5px * var(--rep-dh));
+    background: #fff; border: 1px solid #fff; color: var(--ink); text-decoration: none; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  body[data-design="dashboard"] .dash-actions .btn:hover { background: var(--grey-50); border-color: var(--grey-50); color: var(--ink); }
+
+  /* content fills the remaining height; the three card rows split it */
+  body[data-design="dashboard"] .rep-wrap {
+    flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column;
+    max-width: none; padding: calc(13px * var(--rep-dh)) 28px calc(12px * var(--rep-dh));
+  }
+  body[data-design="dashboard"] .rep-grid {
+    flex: 1 1 auto; min-height: 0;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    grid-template-rows: auto auto auto;
+    align-content: stretch;
+    gap: calc(13px * var(--rep-dh));
+    margin-top: 0;
+  }
+  body[data-design="dashboard"] .rep-card {
+    min-height: 0; overflow: hidden;
+    border: 1px solid #e7e1da; border-radius: calc(8px * var(--rep-dh)); background: #fff;
+    padding: calc(14px * var(--rep-dh)) calc(18px * var(--rep-dh)) calc(16px * var(--rep-dh));
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 18px rgba(16, 24, 40, 0.04);
+  }
+  body[data-design="dashboard"] .rep-card-head { margin-bottom: calc(8px * var(--rep-dh)); gap: calc(9px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-overall-card,
+  body[data-design="dashboard"] .rep-label-card { padding-top: calc(22px * var(--rep-dh)); padding-bottom: calc(26px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-card-head::before { width: 3px; height: calc(15px * var(--rep-dh)); border-radius: 2px; }
+  body[data-design="dashboard"] .rep-card-title { font-size: calc(14.5px * var(--rep-dh)); }
+
+  /* overall card */
+  body[data-design="dashboard"] .rep-overall { gap: calc(26px * var(--rep-dh)); align-items: center; }
+  body[data-design="dashboard"] .rep-gauge { width: calc(162px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-gauge svg { width: calc(162px * var(--rep-dh)); height: calc(162px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-gauge-wrap { width: calc(162px * var(--rep-dh)); height: calc(162px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-gauge-num { font-size: calc(42px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-gauge-out { margin-top: 4px; font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-gauge-label { margin-top: calc(8px * var(--rep-dh)); font-size: calc(12.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] #rep-gauge-arc { stroke-linecap: round; }
+  body[data-design="dashboard"] .rep-overline { font-size: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-peer-num { font-size: calc(28px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-peer-num span { font-size: calc(14px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-peer-from { font-size: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-overall-divider { margin: calc(12px * var(--rep-dh)) 0 calc(10px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-percentile { align-items: center; gap: 7px; padding: calc(7px * var(--rep-dh)) calc(9px * var(--rep-dh)); border: 1px solid var(--orange-tint); border-radius: calc(7px * var(--rep-dh)); background: var(--orange-wash); }
+  body[data-design="dashboard"] .rep-percentile p { font-size: calc(12.5px * var(--rep-dh)); line-height: 1.45; }
+
+  /* learner label */
+  body[data-design="dashboard"] .rep-label-main { gap: calc(8px * var(--rep-dh)) calc(22px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-label-name { gap: calc(8px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-label-name b { font-size: calc(34px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-label-chip { height: calc(22px * var(--rep-dh)); padding: 0 calc(8px * var(--rep-dh)); font-size: calc(11.5px * var(--rep-dh)); border-radius: 999px; border-color: var(--orange-tint); background: var(--orange-wash); color: var(--orange-deep); }
+  body[data-design="dashboard"] .rep-label-goal b { font-size: calc(24px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-label-goal span { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale { margin-top: calc(20px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-line { top: 4px; }
+  body[data-design="dashboard"] .rep-scale-grid { gap: calc(6px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-item { padding: 0 calc(5px * var(--rep-dh)) calc(14px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-item.is-current { border-radius: calc(7px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-dot { width: 10px; height: 10px; margin-bottom: calc(6px * var(--rep-dh)); box-shadow: 0 0 0 3px #fff; }
+  body[data-design="dashboard"] .rep-scale-name { font-size: calc(13px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-range { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-scale-copy { margin-top: calc(4px * var(--rep-dh)); font-size: calc(12px * var(--rep-dh)); line-height: 1.4; }
+
+  /* breakdown */
+  body[data-design="dashboard"] .rep-weighting { margin-bottom: calc(3px * var(--rep-dh)); font-size: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-brow { grid-template-columns: minmax(88px, 116px) 58px minmax(0, 1fr) 70px 64px; gap: calc(8px * var(--rep-dh)); padding: calc(5px * var(--rep-dh)) 0; }
+  body[data-design="dashboard"] .rep-brow-label { font-size: calc(12.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-brow-score { font-size: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-brow-score b { font-size: calc(14px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-bar { height: calc(10px * var(--rep-dh)); border-radius: 999px; background: #f1eeea; border-color: #e7e1da; }
+  body[data-design="dashboard"] .rep-bar-fill { border-radius: 999px; }
+  body[data-design="dashboard"] .rep-brow-peer { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-brow-weight { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-legend { margin-top: calc(3px * var(--rep-dh)); gap: calc(5px * var(--rep-dh)) calc(18px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-legend span { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-note { margin-top: calc(3px * var(--rep-dh)); font-size: calc(11.5px * var(--rep-dh)); line-height: 1.45; }
+
+  /* feedback */
+  body[data-design="dashboard"] .rep-feedback-label { gap: calc(8px * var(--rep-dh)); margin-bottom: 0; }
+  body[data-design="dashboard"] .rep-feedback-label svg { width: calc(16px * var(--rep-dh)); height: calc(16px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-feedback-label span { font-size: calc(13px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-points { margin-top: calc(7px * var(--rep-dh)); padding-left: 18px; }
+  body[data-design="dashboard"] .rep-points li { margin-bottom: calc(4px * var(--rep-dh)); font-size: calc(12.5px * var(--rep-dh)); line-height: 1.45; }
+
+  /* courses */
+  body[data-design="dashboard"] .rep-course-list { border-top: 0; }
+  body[data-design="dashboard"] .rep-course-list li { border: 1px solid #e7e1da; border-radius: calc(7px * var(--rep-dh)); margin-bottom: calc(6px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-course-list li:last-child { border-bottom: 1px solid #e7e1da; margin-bottom: 0; }
+  body[data-design="dashboard"] .rep-course-link { padding: calc(9px * var(--rep-dh)) calc(12px * var(--rep-dh)); font-size: calc(13px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-course-link:hover { background: #faf8f4; text-decoration: none; }
+
+  /* state panels inside the fixed-height dashboard */
+  body[data-design="dashboard"] .rep-state {
+    width: min(920px, 100%); max-width: 920px; margin: auto;
+    border-radius: calc(10px * var(--rep-dh)); background: #fff;
+    padding: calc(26px * var(--rep-dh)) calc(32px * var(--rep-dh)) calc(28px * var(--rep-dh));
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px rgba(16, 24, 40, 0.05);
+  }
+  body[data-design="dashboard"] .rep-state-note { width: min(780px, 100%); max-width: 780px; }
+  body[data-design="dashboard"] .rep-state-pending { grid-template-columns: minmax(0, 1fr) calc(156px * var(--rep-dh)); gap: calc(34px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-state-title { font-size: calc(30px * var(--rep-dh)); margin-top: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-state-copy { font-size: calc(13.5px * var(--rep-dh)); margin-top: calc(9px * var(--rep-dh)); line-height: 1.6; }
+  body[data-design="dashboard"] .rep-state-help { margin-top: calc(13px * var(--rep-dh)); font-size: calc(12.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-pill { height: calc(26px * var(--rep-dh)); padding: 0 calc(11px * var(--rep-dh)); font-size: calc(12.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-ring { width: calc(156px * var(--rep-dh)); height: calc(156px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-ring-text b { font-size: calc(34px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-ring-text span { font-size: calc(11.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-progress { margin-top: calc(22px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-row { font-size: calc(12.5px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-row b { font-size: calc(13px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-track { height: calc(8px * var(--rep-dh)); margin-top: calc(8px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-legend { margin-top: calc(10px * var(--rep-dh)); font-size: calc(12px * var(--rep-dh)); }
+  body[data-design="dashboard"] .rep-pending-key { width: calc(8px * var(--rep-dh)); height: calc(8px * var(--rep-dh)); }
+
+  .rep-state-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+  .rep-state-actions .btn { text-decoration: none; }
+  body[data-design="dashboard"] .rep-state-actions { margin-top: calc(16px * var(--rep-dh)); }
+
+  /* ---------- narrow screens ---------- */
+  @media (max-width: 1100px) {
+    .rep-grid { grid-template-columns: minmax(0, 1fr); }
+    .rep-overall-card, .rep-label-card, .rep-well-card, .rep-breakdown-card, .rep-work-card, .rep-courses-card {
+      grid-column: 1; grid-row: auto;
+    }
+    .rep-overall { flex-wrap: wrap; }
+    .rep-label-main { grid-template-columns: minmax(0, 1fr); }
+    .rep-scale-line { display: none; }
+    .rep-scale-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .rep-scale-item { text-align: left; padding: 8px; }
+    .rep-scale-dot { margin-left: 0; }
+    .rep-brow { grid-template-columns: minmax(0, 1fr) 66px 72px; }
+    .rep-bar { grid-column: 1 / -1; grid-row: 2; }
+    .rep-brow-peer { grid-column: 2; grid-row: 1; text-align: right; }
+    .rep-brow-weight { grid-column: 3; grid-row: 1; }
+    .rep-wrap { padding-left: 24px; padding-right: 24px; }
+    .rep-state-pending { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .rep-pending-ring { justify-self: start; width: 112px; height: 112px; }
+    body[data-design="dashboard"] { overflow: auto; }
+    body[data-design="dashboard"] .shell { height: auto; min-height: calc(100vh - var(--rep-bar-h)); overflow: visible; }
+    body[data-design="dashboard"] .dash-links { display: none; }
+    body[data-design="dashboard"] .dash-hero { height: auto; padding-top: 16px; padding-bottom: 16px; }
+    body[data-design="dashboard"] .dash-hero-inner { flex-direction: column; }
+    body[data-design="dashboard"] .dash-actions { flex-wrap: wrap; }
+    body[data-design="dashboard"] .rep-wrap { display: block; padding-left: 20px; padding-right: 20px; }
+    body[data-design="dashboard"] .rep-grid { display: grid; grid-template-rows: none; }
+    body[data-design="dashboard"] .rep-card { overflow: visible; }
+  }
+</style>
+</head>
+<body data-state="completed" data-makeup="weighted" data-attempt="final" data-comparison="cohort" data-assessment="prompt-foundations" data-design="dashboard">
+
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261214-006</span>
+    <span class="kit-rb-title">Assessment report · per-Attempt result, Final Score context and flow actions</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Assessment make-up</span>
+        <button type="button" data-kit-set="makeup:weighted" aria-pressed="true">Weighted only</button>
+        <button type="button" data-kit-set="makeup:mixed" aria-pressed="false">Mixed</button>
+        <button type="button" data-kit-set="makeup:mcq" aria-pressed="false">MCQ only</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Result state</span>
+        <button type="button" data-kit-set="state:completed" aria-pressed="true">Completed</button>
+        <button type="button" data-kit-set="state:scoring" aria-pressed="false">Scoring</button>
+        <button type="button" data-kit-set="state:zero" aria-pressed="false">Counted as 0</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Attempt view</span>
+        <button type="button" data-kit-set="attempt:final" aria-pressed="true">Attempt 2</button>
+        <button type="button" data-kit-set="attempt:earlier" aria-pressed="false">Attempt 1</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">Comparison</span>
+        <button type="button" data-kit-set="comparison:cohort" aria-pressed="true">Cohort</button>
+        <button type="button" data-kit-set="comparison:fallback" aria-pressed="false">Not enough yet</button>
+      </span>
+      <span class="kit-rb-note">Per-Attempt result · Final Score context · Attempts selector · New attempt only on the list</span>
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+
+  <!-- Dashboard design only: the reference's nav and gradient hero. -->
+  <header class="dash-nav">
+    <div class="dash-nav-inner">
+      <a class="dash-brand" href="employee-home.html">
+        <span data-kit-logo></span>
+        <span class="dash-brand-word">AI Skill Scanner</span>
+      </a>
+      <nav class="dash-links" aria-label="Primary">
+        <a class="dash-link" href="employee-home.html">Dashboard</a>
+        <a class="dash-link is-active" href="employee-assessments.html?tab=completed" aria-current="page" data-rep-return>Assessments</a>
+        <a class="dash-link" href="../../T-20261214-008/proposal/employee-course-library.html">Course Library</a>
+      </nav>
+      <div class="dash-utils">
+        <button type="button" class="dash-avatar" aria-label="Account menu">AO</button>
+      </div>
+    </div>
+  </header>
+  <div class="dash-hero">
+    <img class="dash-hero-img" src="hero-issuer-supplied.png" alt="" aria-hidden="true" />
+    <div class="dash-hero-inner">
+      <div class="min-w-0">
+        <h1 class="dash-title">Assessment report</h1>
+        <p class="dash-sub" data-rep-identity>Prompt foundations · Attempt 2 of 3 · Completed 14 December 2026</p>
+        <div class="dash-meta" data-rep-meta data-rep-meta-icons>
+          <span>Total questions: 2</span>
+          <span>Multiple choice: 0</span>
+          <span>Single prompt: 1</span>
+          <span>Conversation: 1</span>
+        </div>
+        <p class="rep-context" data-rep-context>Attempt 2 of 3 · highest score · <span class="rep-context-score">Final Score 78.2</span></p>
+      </div>
+      <div class="dash-actions">
+        <a class="btn btn-secondary" href="employee-home.html?home=completed">Back to home</a>
+        <a class="btn btn-primary" href="employee-assessments.html?tab=completed" data-rep-return>Return to Assessments</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- The product header stays the shipped employee header (used by the Current, A and B designs). -->
+  <header class="site-header kit-header rep-product-header">
+    <div class="site-header-inner">
+      <a class="brand" href="employee-home.html">
+        <span data-kit-logo></span>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-word">AI Skill Scanner</span>
+      </a>
+      <div class="header-utils">
+        <button type="button" class="avatar" aria-label="Account menu"><span aria-hidden="true">AO</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap rep-wrap">
+
+    <div class="page-head rep-page-head">
+      <div class="min-w-0">
+        <h1 class="page-title">Assessment report</h1>
+        <p class="page-lede" id="rep-identity" data-rep-identity>Prompt foundations · Attempt 2 of 3 · Completed 14 December 2026</p>
+        <div class="rep-meta" id="rep-meta" data-rep-meta>
+          <span>Total questions: 2</span>
+          <span>Multiple choice: 0</span>
+          <span>Single prompt: 1</span>
+          <span>Conversation: 1</span>
+        </div>
+        <p class="rep-context" data-rep-context>Attempt 2 of 3 · highest score · <span class="rep-context-score">Final Score 78.2</span></p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-secondary" href="employee-home.html?home=completed">Back to home</a>
+        <a class="btn btn-primary" href="employee-assessments.html?tab=completed" data-rep-return>Return to Assessments</a>
+      </div>
+    </div>
+    <hr class="rule-orange rep-rule" />
+
+    <div class="rep-attempts" data-rep-attempts role="group" aria-label="Attempts">
+      <span class="rep-attempts-label">Attempts</span>
+      <button type="button" class="rep-attempt" data-rep-attempt="earlier" aria-pressed="false">
+        <span class="rep-attempt-n">Attempt 1</span>
+        <b class="rep-attempt-score num" data-rep-attempt-score="earlier">62.4</b>
+        <span class="rep-attempt-date">5 Dec 2026</span>
+      </button>
+      <button type="button" class="rep-attempt" data-rep-attempt="final" aria-pressed="true">
+        <span class="rep-attempt-n">Attempt 2</span>
+        <b class="rep-attempt-score num" data-rep-attempt-score="final">78.2</b>
+        <span class="rep-attempt-date">14 Dec 2026</span>
+        <span class="rep-attempt-flag">Highest score</span>
+      </button>
+    </div>
+
+    <!-- ============================================================
+         COMPLETED / ONE QUESTION COUNTED AS 0 — the result cards.
+         ============================================================ -->
+    <div class="rep-grid" id="rep-result">
+
+      <!-- Overall result -->
+      <section class="rep-card rep-overall-card" aria-labelledby="rep-overall-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title" id="rep-overall-title">This Attempt's result</h2>
+        </div>
+        <div class="rep-overall">
+          <div class="rep-gauge">
+            <div class="rep-gauge-wrap">
+              <svg viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+                <circle cx="80" cy="80" r="66" fill="none" stroke="var(--grey-100)" stroke-width="12"></circle>
+                <circle id="rep-gauge-arc" cx="80" cy="80" r="66" fill="none" stroke="var(--orange)" stroke-width="12"
+                        stroke-linecap="butt" transform="rotate(-90 80 80)"></circle>
+              </svg>
+              <div class="rep-gauge-center" id="rep-gauge-aria" role="img" aria-label="Overall score 74.4 out of 100">
+                <span class="rep-gauge-num num" id="rep-overall">74.4</span>
+                <span class="rep-gauge-out">/ 100</span>
+              </div>
+            </div>
+            <div class="rep-gauge-label">Overall score</div>
+          </div>
+          <div class="rep-overall-side">
+            <div class="rep-peer-block">
+              <div class="rep-overline">Peer average</div>
+              <div class="rep-peer-num num"><span id="rep-peer">72.5</span> <span>/ 100</span></div>
+              <div class="rep-peer-from">from <span id="rep-peer-count">26</span> employees</div>
+              <hr class="rep-overall-divider" />
+              <div class="rep-percentile">
+                <span data-kit-icon="info" aria-hidden="true"></span>
+                <p id="rep-percentile">You scored higher than <b>68%</b> of employees who completed this Assessment.</p>
+              </div>
+            </div>
+            <div class="rep-fallback" id="rep-fallback">
+              <div class="rep-overline">Assessment comparison</div>
+              <p><b>Not enough completions yet.</b> The peer average appears once at least 3 employees have submitted this published version, and the percentile once at least 20 have.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Learner label -->
+      <section class="rep-card rep-label-card" aria-labelledby="rep-label-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title" id="rep-label-title">Your learner label</h2>
+        </div>
+        <div id="rep-label-content">
+          <div class="rep-label-main">
+            <div class="min-w-0">
+              <div class="rep-label-name">
+                <b id="rep-label-name">Practitioner</b>
+                <span class="rep-label-chip" id="rep-label-level">3 of 5</span>
+              </div>
+            </div>
+            <div class="rep-label-goal">
+              <b id="rep-label-goal-points">0.6 points</b>
+              <span id="rep-label-goal-next">to reach Advanced</span>
+            </div>
+          </div>
+
+          <div class="rep-scale" aria-label="Learner label scale">
+            <div class="rep-scale-line" aria-hidden="true"></div>
+            <div class="rep-scale-grid" id="rep-scale"></div>
+          </div>
+        </div>
+        <div class="rep-label-na" id="rep-label-na" hidden>
+          <span class="helper">No learner label for this Assessment</span>
+          <p>A learner label is shown only when the Assessment has at least one weighted Question. This Multiple choice-only Assessment shows a score and no label; the label is not a qualification.</p>
+        </div>
+      </section>
+
+      <!-- What you did well -->
+      <section class="rep-card rep-well-card" aria-labelledby="rep-well-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title">Feedback</h2>
+        </div>
+        <div class="rep-feedback-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9"></circle><path d="M7.8 12.2l2.7 2.7 5.7-6"></path>
+          </svg>
+          <span id="rep-well-title">What you did well</span>
+        </div>
+        <ul class="rep-points" id="rep-well"></ul>
+      </section>
+
+      <!-- Result breakdown -->
+      <section class="rep-card rep-breakdown-card" aria-labelledby="rep-breakdown-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title" id="rep-breakdown-title">Result breakdown</h2>
+        </div>
+        <div id="rep-breakdown-content">
+          <p class="rep-weighting" id="rep-weighting"></p>
+          <div class="rep-brows" id="rep-breakdown"></div>
+          <div class="rep-legend">
+            <span><span class="rep-key is-you" aria-hidden="true"></span>Your score</span>
+            <span class="rep-key-item-peer"><span class="rep-key is-peer" aria-hidden="true"></span>Peer average</span>
+          </div>
+          <p class="rep-note" id="rep-breakdown-note"></p>
+        </div>
+        <div class="rep-breakdown-na" id="rep-breakdown-na" hidden>
+          <span class="helper">Multiple choice-only Assessment</span>
+          <p>The score is the answer-key share across all Questions. There are no weighted dimension rows for this Assessment, so no dimension breakdown is shown.</p>
+        </div>
+      </section>
+
+      <!-- What to work on -->
+      <section class="rep-card rep-work-card" aria-labelledby="rep-work-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title">Feedback</h2>
+        </div>
+        <div class="rep-feedback-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.4v.2"></path>
+          </svg>
+          <span id="rep-work-title">What to work on</span>
+        </div>
+        <ul class="rep-points" id="rep-work"></ul>
+        <p class="rep-note" id="rep-feedback-note"></p>
+      </section>
+
+      <!-- Recommended courses -->
+      <section class="rep-card rep-courses-card" aria-labelledby="rep-courses-title">
+        <div class="rep-card-head">
+          <h2 class="rep-card-title" id="rep-courses-title">Recommended courses</h2>
+        </div>
+        <ul class="rep-course-list" id="rep-courses"></ul>
+      </section>
+
+    </div>
+
+    <!-- ============================================================
+         FINISH-STATE PANELS.
+         ============================================================ -->
+    <section class="rep-state rep-state-pending" data-state="scoring" aria-labelledby="rep-scoring-title">
+      <div class="rep-pending-body">
+        <span class="rep-pending-pill"><span class="rep-pending-dot" aria-hidden="true"></span>Scoring in progress</span>
+        <h2 class="rep-state-title" id="rep-scoring-title">Your Assessment report is nearly ready</h2>
+        <p class="rep-state-copy">One or more Questions are still being scored. Your overall result, learner label, feedback and courses appear here when they land — usually within 20–60 seconds. This Attempt is already submitted; its Final Score is pending.</p>
+        <div class="rep-pending-progress">
+          <div class="rep-pending-row">
+            <span>Questions scored</span>
+            <b><span class="num" id="rep-scoring-count">2</span> of <span class="num" id="rep-scoring-total">3</span></b>
+          </div>
+          <div class="rep-pending-track" id="rep-scoring-track" role="progressbar" aria-label="Questions scored" aria-valuemin="0" aria-valuemax="100" aria-valuenow="67"><span id="rep-scoring-fill" style="width: 67%"></span></div>
+          <div class="rep-pending-legend">
+            <span><i class="rep-pending-key is-done" aria-hidden="true"></i>Scored <span class="num" id="rep-scoring-done">2</span></span>
+            <span><i class="rep-pending-key is-wait" aria-hidden="true"></i>Still scoring <span class="num" id="rep-scoring-wait">1</span></span>
+          </div>
+        </div>
+        <p class="rep-state-help">You can leave this page; the result will be waiting when you come back.</p>
+        <div class="rep-state-actions">
+          <button class="btn btn-primary" type="button" onclick="window.location.reload()">Refresh report</button>
+          <a class="btn btn-secondary" href="employee-assessments.html?tab=scoring" data-rep-return>Return to Assessments</a>
+          <a class="btn btn-secondary" href="employee-home.html?home=completed">Back to home</a>
+        </div>
+      </div>
+      <div class="rep-pending-ring" aria-hidden="true">
+        <svg viewBox="0 0 120 120" focusable="false">
+          <circle class="rep-ring-track" cx="60" cy="60" r="52"></circle>
+          <circle class="rep-ring-arc" id="rep-scoring-arc" cx="60" cy="60" r="52" transform="rotate(-90 60 60)"></circle>
+        </svg>
+        <div class="rep-pending-ring-text">
+          <b class="num" id="rep-scoring-ring-n">2</b>
+          <span id="rep-scoring-ring-label">of 3 scored</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="rep-state rep-state-note" id="rep-mcq-na" aria-labelledby="rep-mcq-na-title" hidden>
+      <span class="helper">Not applicable to an answer-key Assessment</span>
+      <h2 class="rep-state-title" id="rep-mcq-na-title">Multiple choice has no judging step</h2>
+      <p class="rep-state-copy">Multiple choice Questions are scored against the answer key at finish. There is no judge, so an Assessment of Multiple choice Questions only never waits in Scoring and a Question cannot be counted as unscorable. If submitting errors, no Attempt is recorded at all.</p>
+      <p class="rep-state-help">Switch the result state back to <b>Completed</b> in the review bar.</p>
+    </section>
+
+  </main>
+</div>
+
+<script src="../../../kit/kit.js"></script>
+<script>KIT.init();</script>
+<script>
+/* Proposal-local rendering only. The kit applies ?makeup= / ?state= /
+   ?attempt= / ?comparison= to the body; this script shows the right finish
+   state and fills the report's static content for the selected Assessment
+   make-up and Attempt. No product logic. */
+(function () {
+  "use strict";
+
+  var LABELS = [
+    { name: "Novice", range: "0–39", copy: "Starting out; a structured first Attempt comes first." },
+    { name: "Explorer", range: "40–59", copy: "Usable work when the task is clearly framed." },
+    { name: "Practitioner", range: "60–74", copy: "Most targets met; tighter evidence comes next." },
+    { name: "Advanced", range: "75–89", copy: "Nearly every target met, including checking AI output." },
+    { name: "Expert", range: "90–100", copy: "Targets met with clear evidence across dimensions." }
+  ];
+
+  var ASSESSMENT_NAMES = {
+    "prompt-foundations": "Prompt foundations",
+    "data-handling": "Data handling essentials",
+    "responsible-ai": "Responsible AI and data handling"
+  };
+
+  var ATTEMPTS = {
+    final: { n: 2, m: 3, date: "14 December 2026", short: "14 Dec 2026" },
+    earlier: { n: 1, m: 3, date: "5 December 2026", short: "5 Dec 2026" }
+  };
+
+  var COURSE_SLUGS = {
+    "Structuring AI Output: Formats and Sections": "structuring-ai-output",
+    "Grounding AI Output in Source Material": "grounding-in-source-material",
+    "Token Efficiency: Doing More with Fewer Tokens": "token-efficiency",
+    "Choosing the Right Prompt: Evidence over Folklore": "choosing-the-right-prompt"
+  };
+
+  var FEEDBACK = {
+    well: [
+      ["Validating AI output", "You made the model check its own claims and say what it could not trace."],
+      ["Evidence discipline", "Your figures were accurate and traceable to the source material."],
+      ["Prompt structure", "Role, task and context were clear in your prompts."]
+    ],
+    work: [
+      ["Refine your prompting structures", "Specify the exact output format and the sections the response must contain."],
+      ["Ground every claim in the source material", "Separate what the sources establish from what you inferred, and avoid claims the materials do not support."],
+      ["Define your audience", "Say who the output is for so the model can tailor it."],
+      ["Be more efficient with token usage", "Two Questions used more than their token target."]
+    ]
+  };
+
+  var DATA = {
+    mixed: {
+      counts: { total: 3, mcq: 1, single: 1, conversation: 1 },
+      completed: {
+        overall: "74.4", peer: "68.9", peerCount: 26,
+        percentile: "You scored higher than <b>72%</b> of employees who completed this Assessment.",
+        label: { name: "Practitioner", level: "3 of 5", points: "0.6 points", next: "to reach Advanced" },
+        dims: [
+          { label: "Multiple choice", score: "66.7", peer: "58.4", weight: 33 },
+          { label: "Deliverable", score: "76.8", peer: "71.2", weight: 30 },
+          { label: "Prompting", score: "77.5", peer: "72.8", weight: 30 },
+          { label: "Token Efficiency", score: "88.2", peer: "84.0", weight: 7 }
+        ],
+        note: "Conversation scoring is evidence-based and not calibrated yet; it is included in this result.",
+        feedbackNote: "",
+        courses: ["Structuring AI Output: Formats and Sections", "Grounding AI Output in Source Material", "Token Efficiency: Doing More with Fewer Tokens"]
+      },
+      completedEarlier: {
+        overall: "58.2", peer: "68.9", peerCount: 26,
+        percentile: "You scored higher than <b>38%</b> of employees who completed this Assessment.",
+        label: { name: "Explorer", level: "2 of 5", points: "1.8 points", next: "to reach Practitioner" },
+        dims: [
+          { label: "Multiple choice", score: "55.0", peer: "58.4", weight: 33 },
+          { label: "Deliverable", score: "61.2", peer: "71.2", weight: 30 },
+          { label: "Prompting", score: "60.0", peer: "72.8", weight: 30 },
+          { label: "Token Efficiency", score: "62.5", peer: "84.0", weight: 7 }
+        ],
+        note: "Conversation scoring is evidence-based and not calibrated yet; it is included in this result.",
+        feedbackNote: "",
+        courses: ["Structuring AI Output: Formats and Sections", "Grounding AI Output in Source Material", "Token Efficiency: Doing More with Fewer Tokens"]
+      },
+      zero: {
+        overall: "49.4", peer: "58.2", peerCount: 26,
+        percentile: "You scored higher than <b>31%</b> of employees who completed this Assessment.",
+        label: { name: "Explorer", level: "2 of 5", points: "10.6 points", next: "to reach Practitioner" },
+        dims: [
+          { label: "Multiple choice", score: "66.7", peer: "58.4", weight: 33 },
+          { label: "Deliverable", score: "43.8", peer: "62.5", weight: 30 },
+          { label: "Prompting", score: "37.5", peer: "61.4", weight: 30 },
+          { label: "Token Efficiency", score: "41.7", peer: "79.2", weight: 7 }
+        ],
+        note: "<b>Includes 1 Question that counted as 0 in this Attempt's result.</b> The Session keeps its own state (No score / Assessment failed / Scoring in progress); the result simply includes the 0.",
+        feedbackNote: "Feedback is based on the 2 Questions that were scored.",
+        courses: ["Structuring AI Output: Formats and Sections", "Grounding AI Output in Source Material", "Token Efficiency: Doing More with Fewer Tokens"]
+      },
+      zeroEarlier: {
+        overall: "41.2", peer: "58.2", peerCount: 26,
+        percentile: "You scored higher than <b>24%</b> of employees who completed this Assessment.",
+        label: { name: "Explorer", level: "2 of 5", points: "18.8 points", next: "to reach Practitioner" },
+        dims: [
+          { label: "Multiple choice", score: "55.0", peer: "58.4", weight: 33 },
+          { label: "Deliverable", score: "36.0", peer: "62.5", weight: 30 },
+          { label: "Prompting", score: "30.0", peer: "61.4", weight: 30 },
+          { label: "Token Efficiency", score: "35.0", peer: "79.2", weight: 7 }
+        ],
+        note: "<b>Includes 1 Question that counted as 0 in this Attempt's result.</b> The Session keeps its own state (No score / Assessment failed / Scoring in progress); the result simply includes the 0.",
+        feedbackNote: "Feedback is based on the 2 Questions that were scored.",
+        courses: ["Structuring AI Output: Formats and Sections", "Grounding AI Output in Source Material", "Token Efficiency: Doing More with Fewer Tokens"]
+      }
+    },
+    mcq: {
+      counts: { total: 1, mcq: 1, single: 0, conversation: 0 },
+      completed: {
+        overall: "66.7", peer: "58.4", peerCount: 26,
+        percentile: "You scored higher than <b>61%</b> of employees who completed this Assessment.",
+        label: null,
+        dims: [],
+        noDims: true,
+        note: "Multiple choice-only: the score is the answer-key share across all Questions. There are no weighted dimension rows.",
+        feedbackNote: "",
+        well: [
+          ["Prompting knowledge", "You recognised the prompt changes that make the model show where its answers come from."],
+          ["Evidence over folklore", "You avoided generic “be accurate” instructions and chose changes that give the model something to check."]
+        ],
+        work: [
+          ["Choose prompt changes that change the evidence", "One selection relied on a generic instruction that gives the model no way to verify or trace its output."]
+        ],
+        courses: ["Choosing the Right Prompt: Evidence over Folklore"]
+      },
+      completedEarlier: {
+        overall: "51.2", peer: "58.4", peerCount: 26,
+        percentile: "You scored higher than <b>44%</b> of employees who completed this Assessment.",
+        label: null,
+        dims: [],
+        noDims: true,
+        note: "Multiple choice-only: the score is the answer-key share across all Questions. There are no weighted dimension rows.",
+        feedbackNote: "",
+        well: [
+          ["Prompting knowledge", "You recognised the prompt changes that make the model show where its answers come from."],
+          ["Evidence over folklore", "You avoided generic “be accurate” instructions and chose changes that give the model something to check."]
+        ],
+        work: [
+          ["Choose prompt changes that change the evidence", "One selection relied on a generic instruction that gives the model no way to verify or trace its output."]
+        ],
+        courses: ["Choosing the Right Prompt: Evidence over Folklore"]
+      }
+    },
+    weighted: {
+      counts: { total: 2, mcq: 0, single: 1, conversation: 1 },
+      completed: {
+        overall: "78.2", peer: "72.5", peerCount: 26,
+        percentile: "You scored higher than <b>68%</b> of employees who completed this Assessment.",
+        label: { name: "Advanced", level: "4 of 5", points: "11.8 points", next: "to reach Expert" },
+        dims: [
+          { label: "Deliverable", score: "76.8", peer: "71.2", weight: 45 },
+          { label: "Prompting", score: "77.5", peer: "72.8", weight: 45 },
+          { label: "Token Efficiency", score: "88.2", peer: "84.0", weight: 10 }
+        ],
+        note: "Conversation scoring is evidence-based and not calibrated yet; it is included in this result.",
+        feedbackNote: "",
+        courses: ["Structuring AI Output: Formats and Sections", "Grounding AI Output in Source Material", "Token Efficiency: Doing More with Fewer Tokens"]
+      },
+      completedEarlier: {
+        overall: "62.4", peer: "72.5", peerCount: 26,
+        percentile: "You scored higher than <b>42%</b> of employees who completed this Assessment.",
+        label: { name: "Practitioner", level: "3 of 5", points: "12.6 points", next: "to reach Advanced" },
+        dims: [
+          { label: "Deliverable", score: "61.2", peer: "71.2", weight: 45 },
+          { label: "Prompting", score: "63.0", peer: "72.8", weight: 45 },
+          { label: "Token Efficiency", score: "66.7", peer: "84.0", weight: 10 }
+        ],
+        note: "Conversation scoring is evidence-based and not calibrated yet; it is included in this result.",
+        feedbackNote: "",
+        courses: ["Structuring AI Output: Formats and Sections", "Grounding AI Output in Source Material", "Token Efficiency: Doing More with Fewer Tokens"]
+      },
+      zero: {
+        overall: "40.7", peer: "65.0", peerCount: 26,
+        percentile: "You scored higher than <b>24%</b> of employees who completed this Assessment.",
+        label: { name: "Explorer", level: "2 of 5", points: "19.3 points", next: "to reach Practitioner" },
+        dims: [
+          { label: "Deliverable", score: "43.8", peer: "71.2", weight: 45 },
+          { label: "Prompting", score: "37.5", peer: "72.8", weight: 45 },
+          { label: "Token Efficiency", score: "41.7", peer: "84.0", weight: 10 }
+        ],
+        note: "<b>Includes 1 Question that counted as 0 in this Attempt's result.</b> The Session keeps its own state (No score / Assessment failed / Scoring in progress); the result simply includes the 0.",
+        feedbackNote: "Feedback is based on the Question that was scored.",
+        courses: ["Structuring AI Output: Formats and Sections", "Grounding AI Output in Source Material", "Token Efficiency: Doing More with Fewer Tokens"]
+      },
+      zeroEarlier: {
+        overall: "34.6", peer: "65.0", peerCount: 26,
+        percentile: "You scored higher than <b>18%</b> of employees who completed this Assessment.",
+        label: { name: "Novice", level: "1 of 5", points: "5.4 points", next: "to reach Explorer" },
+        dims: [
+          { label: "Deliverable", score: "36.0", peer: "71.2", weight: 45 },
+          { label: "Prompting", score: "30.0", peer: "72.8", weight: 45 },
+          { label: "Token Efficiency", score: "35.0", peer: "84.0", weight: 10 }
+        ],
+        note: "<b>Includes 1 Question that counted as 0 in this Attempt's result.</b> The Session keeps its own state (No score / Assessment failed / Scoring in progress); the result simply includes the 0.",
+        feedbackNote: "Feedback is based on the Question that was scored.",
+        courses: ["Structuring AI Output: Formats and Sections", "Grounding AI Output in Source Material", "Token Efficiency: Doing More with Fewer Tokens"]
+      }
+    }
+  };
+
+  function byId(id) { return document.getElementById(id); }
+  function setText(id, value) { var el = byId(id); if (el) el.textContent = value; }
+  function setHtml(id, value) { var el = byId(id); if (el) el.innerHTML = value; }
+  function currentAssessment() {
+    return document.body.getAttribute("data-assessment") || "prompt-foundations";
+  }
+  function currentAttempt() {
+    return document.body.getAttribute("data-attempt") || "final";
+  }
+
+  function identityFor(state, makeup, attemptKey, assessmentKey) {
+    var counts = DATA[makeup].counts;
+    var meta = "Total questions: " + counts.total +
+      " · Multiple choice: " + counts.mcq +
+      " · Single prompt: " + counts.single +
+      " · Conversation: " + counts.conversation;
+    var name = ASSESSMENT_NAMES[assessmentKey] || "Prompt foundations";
+    var attempt = ATTEMPTS[attemptKey] || ATTEMPTS.final;
+    var head = name + " · Attempt " + attempt.n + " of " + attempt.m + " · ";
+    if (state === "incomplete") head += "In progress";
+    else if (state === "scoring") head += "Submitted " + attempt.date + " · result pending";
+    else head += "Completed " + attempt.date;
+    return { head: head, meta: meta, name: name, attempt: attempt };
+  }
+
+  function contextFor(state, makeup, attemptKey) {
+    var attempt = ATTEMPTS[attemptKey] || ATTEMPTS.final;
+    var base = "Attempt " + attempt.n + " of " + attempt.m;
+    if (makeup === "mcq" && state === "zero") {
+      return base + " · Multiple choice has no unscorable state";
+    }
+    if (state === "incomplete") return base + " · in progress · highest score · Final Score not yet available";
+    if (state === "scoring") return base + " · highest score · Final Score pending";
+    var finalSet = (state === "zero") ? DATA[makeup].zero : DATA[makeup].completed;
+    var score = finalSet ? finalSet.overall : "—";
+    var tail = attemptKey === "earlier" ? " (from Attempt 2)" : "";
+    return base + " · highest score · <span class=\"rep-context-score\">Final Score " + score + "</span>" + tail;
+  }
+
+  var META_ICONS = [
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h14M5 18h14"></path></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="7" height="7"></rect><rect x="13" y="4" width="7" height="7"></rect><rect x="4" y="13" width="7" height="7"></rect><rect x="13" y="13" width="7" height="7"></rect></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h10M4 17h7"></path></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"></path></svg>'
+  ];
+
+  function renderIdentity(state, makeup) {
+    var attemptKey = currentAttempt();
+    var assessmentKey = currentAssessment();
+    var identity = identityFor(state, makeup, attemptKey, assessmentKey);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-rep-identity]"), function (el) {
+      el.textContent = identity.head;
+    });
+    var parts = identity.meta.split(" · ");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-rep-meta]"), function (meta) {
+      var withIcons = meta.hasAttribute("data-rep-meta-icons");
+      meta.textContent = "";
+      parts.forEach(function (part, index) {
+        var span = document.createElement("span");
+        if (withIcons && META_ICONS[index]) span.insertAdjacentHTML("beforeend", META_ICONS[index]);
+        span.appendChild(document.createTextNode(part));
+        meta.appendChild(span);
+      });
+    });
+    var contextHtml = contextFor(state, makeup, attemptKey);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-rep-context]"), function (el) {
+      el.innerHTML = contextHtml;
+    });
+  }
+
+  function setRing(id, pct) {
+    var arc = byId(id);
+    if (!arc) return;
+    var c = 2 * Math.PI * 52;
+    arc.setAttribute("stroke-dasharray", String(c));
+    arc.setAttribute("stroke-dashoffset", String(c * (1 - Math.max(0, Math.min(100, pct)) / 100)));
+  }
+
+  function renderPending(state, makeup) {
+    var counts = DATA[makeup].counts;
+    var total = counts.total;
+    var prefix = state === "scoring" ? "rep-scoring" : "rep-incomplete";
+    var done = state === "incomplete" && makeup === "mcq" ? 0 : Math.max(0, total - 1);
+    var pct = total ? Math.round((done / total) * 100) : 0;
+    setText(prefix + "-count", done);
+    setText(prefix + "-total", total);
+    setText(prefix + "-done", done);
+    setText(prefix + "-wait", total - done);
+    setText(prefix + "-ring-n", done);
+    setText(prefix + "-ring-label", "of " + total + " " + (state === "scoring" ? "scored" : "finished"));
+    var fill = byId(prefix + "-fill");
+    if (fill) fill.style.width = pct + "%";
+    var track = byId(prefix + "-track");
+    if (track) track.setAttribute("aria-valuenow", String(pct));
+    setRing(prefix + "-arc", pct);
+  }
+
+  function renderGauge(overall) {
+    var value = Number(overall);
+    var radius = 66;
+    var circumference = 2 * Math.PI * radius;
+    var arc = byId("rep-gauge-arc");
+    if (arc) {
+      arc.setAttribute("stroke-dasharray", String(circumference));
+      arc.setAttribute("stroke-dashoffset", String(circumference * (1 - Math.max(0, Math.min(100, value)) / 100)));
+    }
+    var aria = byId("rep-gauge-aria");
+    if (aria) aria.setAttribute("aria-label", "This Attempt's overall score " + overall + " out of 100");
+  }
+
+  function renderLabel(label) {
+    var content = byId("rep-label-content");
+    var na = byId("rep-label-na");
+    if (!label) {
+      if (content) content.hidden = true;
+      if (na) na.hidden = false;
+      return;
+    }
+    if (content) content.hidden = false;
+    if (na) na.hidden = true;
+    setText("rep-label-name", label.name);
+    setText("rep-label-level", label.level);
+    setText("rep-label-goal-points", label.points);
+    setText("rep-label-goal-next", label.next);
+
+    var scale = byId("rep-scale");
+    scale.textContent = "";
+    LABELS.forEach(function (entry) {
+      var item = document.createElement("div");
+      item.className = "rep-scale-item" + (entry.name === label.name ? " is-current" : "");
+      if (entry.name === label.name) item.setAttribute("aria-current", "step");
+      var dot = document.createElement("div");
+      dot.className = "rep-scale-dot";
+      var name = document.createElement("span");
+      name.className = "rep-scale-name";
+      name.textContent = entry.name;
+      var range = document.createElement("span");
+      range.className = "rep-scale-range";
+      range.textContent = entry.range;
+      var copy = document.createElement("span");
+      copy.className = "rep-scale-copy";
+      copy.textContent = entry.copy;
+      item.appendChild(dot);
+      item.appendChild(name);
+      item.appendChild(range);
+      item.appendChild(copy);
+      scale.appendChild(item);
+    });
+  }
+
+  function renderBreakdown(set) {
+    var content = byId("rep-breakdown-content");
+    var na = byId("rep-breakdown-na");
+    if (set.noDims || !set.dims || !set.dims.length) {
+      if (content) content.hidden = true;
+      if (na) na.hidden = false;
+      return;
+    }
+    if (content) content.hidden = false;
+    if (na) na.hidden = true;
+    var weighting = set.dims.map(function (dim) { return dim.label + " " + dim.weight + "%"; }).join(" · ");
+    setText("rep-weighting", "Result weighting: " + weighting);
+    var container = byId("rep-breakdown");
+    container.textContent = "";
+    set.dims.forEach(function (dim) {
+      var row = document.createElement("div");
+      row.className = "rep-brow";
+
+      var label = document.createElement("span");
+      label.className = "rep-brow-label";
+      label.textContent = dim.label;
+
+      var score = document.createElement("span");
+      score.className = "rep-brow-score";
+      var scoreNum = document.createElement("b");
+      scoreNum.className = "num";
+      scoreNum.textContent = dim.score;
+      score.appendChild(scoreNum);
+      score.appendChild(document.createTextNode(" / 100"));
+
+      var bar = document.createElement("span");
+      bar.className = "rep-bar";
+      bar.setAttribute("aria-hidden", "true");
+      var fill = document.createElement("span");
+      fill.className = "rep-bar-fill";
+      fill.style.width = dim.score + "%";
+      var peerMark = document.createElement("span");
+      peerMark.className = "rep-bar-peer";
+      peerMark.style.left = dim.peer + "%";
+      bar.appendChild(fill);
+      bar.appendChild(peerMark);
+
+      var peer = document.createElement("span");
+      peer.className = "rep-brow-peer";
+      peer.appendChild(document.createTextNode("Peer: "));
+      var peerNum = document.createElement("b");
+      peerNum.className = "num";
+      peerNum.textContent = dim.peer;
+      peer.appendChild(peerNum);
+
+      var weight = document.createElement("span");
+      weight.className = "rep-brow-weight";
+      weight.textContent = "Weight: " + dim.weight + "%";
+
+      row.appendChild(label);
+      row.appendChild(score);
+      row.appendChild(bar);
+      row.appendChild(peer);
+      row.appendChild(weight);
+      container.appendChild(row);
+    });
+    setHtml("rep-breakdown-note", set.note);
+  }
+
+  function renderFeedback(listId, items) {
+    var list = byId(listId);
+    if (!list) return;
+    list.textContent = "";
+    items.forEach(function (item) {
+      var li = document.createElement("li");
+      var title = document.createElement("b");
+      title.textContent = item[0];
+      li.appendChild(title);
+      li.appendChild(document.createTextNode(" — " + item[1]));
+      list.appendChild(li);
+    });
+  }
+
+  function renderCourses(courses) {
+    var list = byId("rep-courses");
+    if (!list) return;
+    list.textContent = "";
+    courses.forEach(function (name) {
+      var li = document.createElement("li");
+      var a = document.createElement("a");
+      a.className = "rep-course-link";
+      var slug = COURSE_SLUGS[name];
+      a.href = slug
+        ? "../../T-20261214-008/proposal/employee-course-library.html?list=A#" + slug
+        : "../../T-20261214-008/proposal/employee-course-library.html";
+      var label = document.createElement("span");
+      label.textContent = name;
+      a.appendChild(label);
+      var chevron = document.createElement("span");
+      chevron.setAttribute("data-kit-icon", "chevronRight");
+      chevron.setAttribute("aria-hidden", "true");
+      a.appendChild(chevron);
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+    if (window.KIT && KIT.hydrate) KIT.hydrate();
+  }
+
+  function setFor(state, makeup, attemptKey) {
+    var group = DATA[makeup];
+    if (!group) return null;
+    if (state === "zero") {
+      return attemptKey === "earlier" ? (group.zeroEarlier || group.zero) : group.zero;
+    }
+    if (state === "completed") {
+      return attemptKey === "earlier" ? (group.completedEarlier || group.completed) : group.completed;
+    }
+    return null;
+  }
+
+  function renderResult(state, makeup) {
+    var attemptKey = currentAttempt();
+    var set = setFor(state, makeup, attemptKey);
+    if (!set) return;
+    renderIdentity(state, makeup);
+    setText("rep-overall", set.overall);
+    setText("rep-peer", set.peer);
+    setText("rep-peer-count", set.peerCount);
+    setHtml("rep-percentile", set.percentile);
+    renderGauge(set.overall);
+    renderLabel(set.label);
+    renderBreakdown(set);
+    renderFeedback("rep-well", set.well || FEEDBACK.well);
+    renderFeedback("rep-work", set.work || FEEDBACK.work);
+    var feedbackNote = byId("rep-feedback-note");
+    if (feedbackNote) {
+      feedbackNote.textContent = set.feedbackNote || "";
+      feedbackNote.hidden = !set.feedbackNote;
+    }
+    renderCourses(set.courses || []);
+  }
+
+  function syncAttemptControls() {
+    var attemptKey = currentAttempt();
+    Array.prototype.forEach.call(document.querySelectorAll("[data-rep-attempt]"), function (button) {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-rep-attempt") === attemptKey));
+    });
+  }
+
+  function renderAttemptsStrip(state, makeup) {
+    var strip = document.querySelector("[data-rep-attempts]");
+    if (!strip) return;
+    var show = state === "completed";
+    strip.hidden = !show;
+    if (!show) return;
+    var group = DATA[makeup];
+    var finalSet = group.completed;
+    var earlierSet = group.completedEarlier || group.completed;
+    var finalEl = strip.querySelector('[data-rep-attempt-score="final"]');
+    var earlierEl = strip.querySelector('[data-rep-attempt-score="earlier"]');
+    if (finalEl && finalSet) finalEl.textContent = finalSet.overall;
+    if (earlierEl && earlierSet) earlierEl.textContent = earlierSet.overall;
+    syncAttemptControls();
+  }
+
+  function applyView() {
+    var state = document.body.getAttribute("data-state") || "completed";
+    var makeup = document.body.getAttribute("data-makeup") || "weighted";
+    var resultVisible = (state === "completed" || state === "zero") && !(makeup === "mcq" && state === "zero");
+    var returnHref = state === "completed" || state === "zero"
+      ? "employee-assessments.html?tab=completed"
+      : state === "scoring"
+        ? "employee-assessments.html?tab=scoring"
+        : "employee-assessments.html?tab=outstanding";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-rep-return]"), function (link) {
+      link.setAttribute("href", returnHref);
+    });
+    renderAttemptsStrip(state, makeup);
+
+    var result = byId("rep-result");
+    if (result) result.hidden = !resultVisible;
+    if (resultVisible) renderResult(state, makeup);
+    else renderIdentity(state, makeup);
+
+    if (state === "scoring" || state === "incomplete") renderPending(state, makeup);
+    var scoring = document.querySelector('.rep-state[data-state="scoring"]');
+    if (scoring) scoring.hidden = !(state === "scoring" && makeup !== "mcq");
+    var incomplete = document.querySelector('.rep-state[data-state="incomplete"]');
+    if (incomplete) incomplete.hidden = state !== "incomplete";
+    var na = byId("rep-mcq-na");
+    if (na) na.hidden = !(makeup === "mcq" && (state === "scoring" || state === "zero"));
+  }
+
+  function dashboardFits() {
+    var grid = document.getElementById("rep-result");
+    if (!grid || grid.hidden) {
+      var panel = document.querySelector(".rep-state:not([hidden])");
+      return !panel || panel.getBoundingClientRect().bottom <= window.innerHeight + 1;
+    }
+    var cards = grid.querySelectorAll(".rep-card");
+    for (var i = 0; i < cards.length; i += 1) {
+      if (cards[i].scrollHeight > cards[i].clientHeight) return false;
+    }
+    var main = document.querySelector(".rep-wrap");
+    if (main && main.scrollHeight > main.clientHeight + 1) return false;
+    return true;
+  }
+
+  function fitDashboard() {
+    var bar = document.querySelector(".kit-rb");
+    var barHeight = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+    document.body.style.setProperty("--rep-bar-h", barHeight + "px");
+    if (document.body.getAttribute("data-design") !== "dashboard") return;
+    var best = 0.6;
+    for (var scale = 1.02; scale >= 0.6; scale -= 0.02) {
+      document.body.style.setProperty("--rep-dh", scale.toFixed(4));
+      if (dashboardFits()) { best = scale; break; }
+    }
+    document.body.style.setProperty("--rep-dh", best.toFixed(4));
+  }
+
+  window.addEventListener("load", fitDashboard);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitDashboard);
+
+  function render() {
+    applyView();
+    document.body.classList.add("rep-ready");
+    fitDashboard();
+  }
+
+  window.addEventListener("resize", fitDashboard);
+
+  var params = new URLSearchParams(window.location.search);
+  var assessmentParam = params.get("assessment");
+  if (assessmentParam && ASSESSMENT_NAMES[assessmentParam]) {
+    document.body.setAttribute("data-assessment", assessmentParam);
+  } else {
+    document.body.setAttribute("data-assessment", "prompt-foundations");
+  }
+
+  ["design", "makeup", "state", "attempt", "comparison"].forEach(function (group) {
+    Array.prototype.forEach.call(
+      document.querySelectorAll('[data-kit-set^="' + group + ':"]'),
+      function (button) { button.addEventListener("click", render); }
+    );
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-rep-attempt]"), function (button) {
+    button.addEventListener("click", function () {
+      var value = button.getAttribute("data-rep-attempt");
+      document.body.setAttribute("data-attempt", value);
+      Array.prototype.forEach.call(document.querySelectorAll('[data-kit-set^="attempt:"]'), function (reviewButton) {
+        reviewButton.setAttribute("aria-pressed", String(reviewButton.getAttribute("data-kit-set") === "attempt:" + value));
+      });
+      render();
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

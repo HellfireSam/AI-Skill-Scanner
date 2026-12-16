@@ -2,36 +2,9 @@ import type { Dispatch, SetStateAction } from "react";
 import type { Dimension, DimensionWeights, FieldDimension, FieldKind, QuestionType } from "@/lib/types";
 import type { MaterialIdentifierContext } from "@/lib/conversation-template";
 
-/** The editable shape of one Rubric Field in the workbench. */
-export interface EditableField {
-  key?: string;
-  /** Client-only stable identity for keyed reorder rows (T-20261214-001). */
-  clientId?: string;
-  label: string;
-  description: string;
-  kind: FieldKind;
-  target: number;
-  weight: number;
-  dimension: FieldDimension;
-  /**
-   * The field's provenance in plain words (#166), e.g. "Anthropic's 4D Framework ·
-   * Delegation #9", "This case's brief" or "Self-designed"; blank when the
-   * author has none to record. It is display/legacy data now: the editor does not
-   * author it (#182).
-   */
-  sourceRef: string;
-  /** Optional per-Question guidance the assessor receives with the field. */
-  guidance?: string;
-}
+import type { EditableField, EditableOption } from "@/lib/question-draft";
 
-/** The editable shape of one Multiple Choice answer option. */
-export interface EditableOption {
-  /** Client-only stable identity for keyed reorder rows (T-20261214-001). */
-  clientId?: string;
-  label: string;
-  text: string;
-  isCorrect: boolean;
-}
+export type { EditableField, EditableOption };
 
 /** The Assessment-criteria identifier assist one Conversation field receives (#216). */
 export interface CriteriaTemplateAssist {

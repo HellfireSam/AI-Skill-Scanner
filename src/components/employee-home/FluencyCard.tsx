@@ -1,9 +1,8 @@
-import { FLUENCY, LEVELS } from "./demo-data";
-import { Icon } from "./icons";
+import { FLUENCY, STANDING_BANDS } from "./static-figures";
 import styles from "./Dashboard.module.css";
 
-/** Colours of the five standing segments; the current level's segment is the solid orange. */
-const SEGMENT_COLOURS = ["#ffe3cf", "#ffb98c", "#fd5108", "#f6ece4", "#f6ece4"];
+/** Colours of the four standing segments; the current band's segment is the solid orange. */
+const SEGMENT_COLOURS = ["#ffe3cf", "#ffb98c", "#fd5108", "#f6ece4"];
 
 /** 76 → "76th" (the proposal prints ordinals beside the percentile bars). */
 function ordinal(value: number): string {
@@ -22,10 +21,12 @@ function ordinal(value: number): string {
 }
 
 /**
- * Card 1 — "Your AI fluency": the score dial with the percentile ring, the level
- * and movement, the five-level standing ladder and the Department → Function →
- * Company percentile columns. All figures are the agreed static demo data; the
- * Department and Function names are the employee's real ones.
+ * Card 1 — "Your AI fluency": the score dial with the percentile ring, the
+ * learner label and movement, the four-band standing ladder (Foundational /
+ * Emerging / Practicing / Fluent, with each band's issuer definition as its
+ * title) and the Department → Function → Company percentile columns. All
+ * figures are the approved static figures; the Department and Function names
+ * are the employee's real ones.
  */
 export function FluencyCard({
   organizationName,
@@ -37,11 +38,10 @@ export function FluencyCard({
   functionName: string | null;
 }) {
   const percentile = ordinal(FLUENCY.percentile);
-  const currentLevel = LEVELS.indexOf(FLUENCY.level);
-  const department = departmentName ?? functionName ?? "your Department";
+  const currentLevel = STANDING_BANDS.findIndex((band) => band.name === FLUENCY.level);
   /*
    * The proposal's sentence names the Department and the Organization. Real
-   * Department names are longer than the demo's "Finance", and the standing
+   * Department names are longer than the proposal's "Finance", and the standing
    * column is a fixed track on the single screen, so the full wording is kept
    * whenever it fits one line and the Organization is dropped when it would wrap
    * (the Company column beside it still names the Organization).
@@ -51,7 +51,7 @@ export function FluencyCard({
       ? `You are in the ${percentile} percentile in ${departmentName} at ${organizationName}`
       : `You are in the ${percentile} percentile at ${organizationName}`;
   const percentileSentence =
-    departmentName !== null && fullPercentileSentence.length > 59
+    departmentName !== null && fullPercentileSentence.length > 50
       ? `You are in the ${percentile} percentile in ${departmentName}`
       : fullPercentileSentence;
 
@@ -68,15 +68,10 @@ export function FluencyCard({
 
   return (
     <section className={styles.card} aria-labelledby="employee-fluency-title">
-      <div className={`${styles.cardHead} ${styles.fluencyNote}`}>
+      <div className={styles.cardHead}>
         <h2 className={styles.cardTitle} id="employee-fluency-title">
           Your AI fluency
         </h2>
-        <Icon name="info" className={styles.info} />
-        <span className={styles.note}>{FLUENCY.updated}</span>
-        <button type="button" className={styles.iconBtn} aria-label="Refresh AI fluency" aria-disabled="true">
-          <Icon name="refresh" />
-        </button>
       </div>
 
       <div className={styles.fluencyBody}>
@@ -84,21 +79,8 @@ export function FluencyCard({
           <svg
             viewBox="0 0 200 200"
             role="img"
-            aria-label={`AI fluency ${FLUENCY.score} out of ${FLUENCY.scoreOutOf}, ${FLUENCY.level} level. The outer ring marks the ${percentile} percentile in ${department}.`}
+            aria-label={`AI fluency ${FLUENCY.score} out of ${FLUENCY.scoreOutOf}, ${FLUENCY.level} level.`}
           >
-            <circle cx="100" cy="100" r="92" fill="none" stroke="#eef1f3" strokeWidth="5" />
-            <circle
-              cx="100"
-              cy="100"
-              r="92"
-              fill="none"
-              stroke="#ffc79e"
-              strokeWidth="5"
-              strokeLinecap="butt"
-              pathLength={100}
-              strokeDasharray={`${FLUENCY.percentile} ${100 - FLUENCY.percentile}`}
-              transform="rotate(-90 100 100)"
-            />
             <circle cx="100" cy="100" r="78" fill="none" stroke="#f0f2f4" strokeWidth="16" />
             <circle
               cx="100"
@@ -125,32 +107,29 @@ export function FluencyCard({
         <div className={styles.level}>
           <div className={styles.levelName}>{FLUENCY.level}</div>
           <div className={styles.levelPct}>{percentile} percentile</div>
-          <div className={styles.delta}>
-            <Icon name="up" />
-            <span>
-              <b>+{FLUENCY.movement.points}</b> since {FLUENCY.movement.since}
-            </span>
-          </div>
-          <div className={styles.levelNote}>Outer ring: percentile in {department}</div>
         </div>
 
         <div className={styles.standing}>
           <h3 className={styles.standingH}>Your standing</h3>
           <div className={styles.ladder}>
             <div className={styles.ladderLabels} aria-hidden="true">
-              {LEVELS.map((level, index) => (
-                <span key={level} className={index === currentLevel ? styles.ladderLabelCurrent : undefined}>
-                  {level}
+              {STANDING_BANDS.map((band, index) => (
+                <span
+                  key={band.name}
+                  className={index === currentLevel ? styles.ladderLabelCurrent : undefined}
+                  title={band.copy}
+                >
+                  {band.name}
                 </span>
               ))}
             </div>
             <div
               className={styles.ladderBand}
               role="img"
-              aria-label={`Role level ladder. You are at ${FLUENCY.level}, level ${currentLevel + 1} of ${LEVELS.length}: ${LEVELS.join(", ")}.`}
+              aria-label={`Role level ladder. You are at ${FLUENCY.level}, level ${currentLevel + 1} of ${STANDING_BANDS.length}: ${STANDING_BANDS.map((band) => band.name).join(", ")}.`}
             >
-              {LEVELS.map((level, index) => (
-                <i key={level} style={{ background: SEGMENT_COLOURS[index] }} />
+              {STANDING_BANDS.map((band, index) => (
+                <i key={band.name} style={{ background: SEGMENT_COLOURS[index] }} />
               ))}
             </div>
             <span className={styles.ladderMarker} aria-hidden="true" />
@@ -163,8 +142,10 @@ export function FluencyCard({
                 <div className={styles.rankName} title={rank.name}>
                   {rank.name}
                 </div>
-                <div className={`${styles.rankValue} ${styles.num}`}>{ordinal(rank.percentile)}</div>
-                <div className={styles.rankP}>percentile</div>
+                <div className={`${styles.rankScore} ${styles.num}`}>
+                  <span className={styles.rankValue}>{ordinal(rank.percentile)}</span>
+                  <span className={styles.rankP}>percentile</span>
+                </div>
               </div>
             ))}
           </div>

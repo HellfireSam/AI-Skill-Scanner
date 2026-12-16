@@ -12,16 +12,21 @@
  */
 
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { loadAssessmentMonitoringCounts } from "./assessment-monitoring";
 import { getDb } from "./db/client";
 import {
+  assessmentAttempts,
   assessmentExaminees,
   assessmentFunctions,
   assessmentQuestions,
   assessmentVersions,
   assessments,
+  attempts,
   employees,
+  events,
   functions,
   questions,
+  sessions,
   type AssessmentRow,
   type AssessmentVersionRow,
 } from "./db/schema";
@@ -35,21 +40,26 @@ import {
   DEFAULT_ASSESSMENT_WEIGHTS,
   hasWeightedQuestions,
   normaliseAssessmentAttemptPolicy,
+  normaliseAssessmentVersionSnapshot,
   normaliseAssessmentWeights,
   normaliseReportGranularity,
   validateAssessmentAttemptPolicy,
+  validateAssessmentDueDate,
+  validateAssessmentTimeLimit,
   validateAssessmentWeights,
 } from "./assessment-rules";
-import type {
-  AssessmentQuestionSummary,
-  AssessmentRecord,
-  AssessmentReportGranularity,
-  AssessmentStatus,
-  AssessmentSummary,
-  AssessmentVersionRecord,
-  AssessmentVersionSnapshot,
-  AttemptPolicy,
-  DimensionWeights,
+import {
+  ASSESSMENT_RESULT_RULE,
+  DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS,
+  type AssessmentQuestionSummary,
+  type AssessmentRecord,
+  type AssessmentReportGranularity,
+  type AssessmentStatus,
+  type AssessmentSummary,
+  type AssessmentVersionRecord,
+  type AssessmentVersionSnapshot,
+  type AttemptPolicy,
+  type DimensionWeights,
 } from "./types";
 
 /** The actor an Assessment save or publish is attributed to. */
@@ -64,6 +74,10 @@ export interface AssessmentDraftUpdate {
   description?: string;
   weights?: Partial<DimensionWeights>;
   attemptPolicy?: Partial<AttemptPolicy>;
+  /** The required Assessment-level time limit in seconds (300–10800). */
+  timeLimitSeconds?: number;
+  /** The display-only due date (`YYYY-MM-DD`), or null to clear it. */
+  dueDate?: string | null;
   reportGranularity?: Partial<AssessmentReportGranularity>;
   /** Replaces the ordered Question membership when present. */
   questionIds?: number[];
@@ -73,17 +87,24 @@ export interface AssessmentDraftUpdate {
   examineeIds?: number[];
 }
 
-/** A new Assessment starts empty with the confirmed defaults (45/45/10, one attempt). */
+/**
+ * A new Assessment starts empty with the confirmed defaults: 45/45/10 weights,
+ * one attempt, a required 30-minute time limit and no due date.
+ */
 export function defaultAssessmentDraft(name = "Untitled assessment"): {
   name: string;
   weights: DimensionWeights;
   attemptPolicy: AttemptPolicy;
+  timeLimitSeconds: number;
+  dueDate: string | null;
   reportGranularity: AssessmentReportGranularity;
 } {
   return {
     name,
     weights: { ...DEFAULT_ASSESSMENT_WEIGHTS },
     attemptPolicy: { ...DEFAULT_ASSESSMENT_ATTEMPT_POLICY },
+    timeLimitSeconds: DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS,
+    dueDate: null,
     reportGranularity: { ...DEFAULT_ASSESSMENT_REPORT_GRANULARITY },
   };
 }
@@ -166,6 +187,8 @@ function assessmentRowToRecord(
       unlimitedAttempts: row.unlimitedAttempts,
       attemptAggregation: row.attemptAggregation as AttemptPolicy["attemptAggregation"],
     },
+    timeLimitSeconds: row.timeLimitSeconds,
+    dueDate: row.dueDate ?? null,
     reportGranularity: normaliseReportGranularity(JSON.parse(row.reportGranularity || "{}")),
     questions: parts.questions,
     functionIds: parts.functionIds,
@@ -297,11 +320,16 @@ export async function listAssessments(organizationId: number): Promise<Assessmen
     ]);
   }
 
+  // Real monitoring counts (#338): distinct employees with an Attempt or an
+  // examinee Session under the Assessment; Preview Runs never count as started.
+  const monitoring = await loadAssessmentMonitoringCounts(organizationId, ids);
+
   return rows.map((row) => {
     const included = new Set<number>(examineeIdsByAssessment.get(row.id) ?? []);
     for (const functionId of functionIdsByAssessment.get(row.id) ?? []) {
       for (const employeeId of employeesByFunction.get(functionId) ?? []) included.add(employeeId);
     }
+    const counts = monitoring.get(row.id);
     return {
       id: row.id,
       name: row.name,
@@ -310,9 +338,10 @@ export async function listAssessments(organizationId: number): Promise<Assessmen
       questionCount: questionCounts.get(row.id) ?? 0,
       examineeCount: included.size,
       functionNames: functionNames.get(row.id) ?? [],
-      // Delivery (a Session linked to an Assessment) does not ship in this slice;
-      // the column renders as "not started" until the delivery slice lands.
-      startedCount: 0,
+      startedCount: counts?.startedCount ?? 0,
+      inProgressAttempts: counts?.inProgressAttempts ?? 0,
+      submittedAttempts: counts?.submittedAttempts ?? 0,
+      previewRunCount: counts?.previewRunCount ?? 0,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
@@ -375,7 +404,10 @@ function mapVersionRow(row: AssessmentVersionRow): AssessmentVersionRecord {
     assessmentId: row.assessmentId,
     version: row.version,
     actorName: row.actorName,
-    snapshot: JSON.parse(row.snapshotJson) as AssessmentVersionSnapshot,
+    // Snapshots published before the Assessment-level time limit and due date
+    // resolve their defaults here (30 minutes, no due date, equal-question@1);
+    // the stored JSON is never rewritten.
+    snapshot: normaliseAssessmentVersionSnapshot(JSON.parse(row.snapshotJson)),
     createdAt: row.createdAt,
   };
 }
@@ -387,10 +419,29 @@ function mapVersionRow(row: AssessmentVersionRow): AssessmentVersionRecord {
 /** Create an empty draft Assessment with the confirmed defaults. */
 export async function createAssessment(
   organizationId: number,
-  input: { name: string; description?: string },
+  input: {
+    name: string;
+    description?: string;
+    /** The required Assessment-level time limit in seconds (default 1800). */
+    timeLimitSeconds?: number;
+    /** The display-only due date (`YYYY-MM-DD`), or null. */
+    dueDate?: string | null;
+  },
 ): Promise<AssessmentRecord> {
   const timestamp = nowIso();
   const draft = defaultAssessmentDraft(input.name.trim() || "Untitled assessment");
+  let timeLimitSeconds = draft.timeLimitSeconds;
+  if (input.timeLimitSeconds !== undefined) {
+    const validation = validateAssessmentTimeLimit(input.timeLimitSeconds);
+    if (!validation.ok) throw new Error(validation.error ?? "The Assessment time limit is invalid.");
+    timeLimitSeconds = input.timeLimitSeconds;
+  }
+  let dueDate = draft.dueDate;
+  if (input.dueDate !== undefined) {
+    const validation = validateAssessmentDueDate(input.dueDate);
+    if (!validation.ok) throw new Error(validation.error);
+    dueDate = validation.value;
+  }
   const [row] = await getDb()
     .insert(assessments)
     .values({
@@ -404,6 +455,8 @@ export async function createAssessment(
       maxAttempts: draft.attemptPolicy.maxAttempts,
       unlimitedAttempts: draft.attemptPolicy.unlimitedAttempts === true,
       attemptAggregation: draft.attemptPolicy.attemptAggregation,
+      timeLimitSeconds,
+      dueDate,
       reportGranularity: JSON.stringify(draft.reportGranularity),
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -485,6 +538,22 @@ export async function updateAssessmentDraft(
     ? normaliseReportGranularity({ ...existing.reportGranularity, ...update.reportGranularity })
     : null;
 
+  // The time limit and due date are stored on the draft and validated on save:
+  // the time limit is required and must be 5–180 minutes; the due date is optional
+  // and display-only. "Not provided" leaves the current value alone.
+  let timeLimitSeconds: number | null = null;
+  if (update.timeLimitSeconds !== undefined) {
+    const validation = validateAssessmentTimeLimit(update.timeLimitSeconds);
+    if (!validation.ok) throw new Error(validation.error ?? "The Assessment time limit is invalid.");
+    timeLimitSeconds = update.timeLimitSeconds;
+  }
+  let dueDate: string | null | undefined;
+  if (update.dueDate !== undefined) {
+    const validation = validateAssessmentDueDate(update.dueDate);
+    if (!validation.ok) throw new Error(validation.error);
+    dueDate = validation.value;
+  }
+
   const name = update.name === undefined ? null : update.name.trim();
   if (name !== null && name === "") throw new Error("The Assessment needs a name.");
 
@@ -499,6 +568,8 @@ export async function updateAssessmentDraft(
       (policy.maxAttempts !== existing.attemptPolicy.maxAttempts ||
         (policy.unlimitedAttempts === true) !== (existing.attemptPolicy.unlimitedAttempts === true) ||
         policy.attemptAggregation !== existing.attemptPolicy.attemptAggregation)) ||
+    (timeLimitSeconds !== null && timeLimitSeconds !== existing.timeLimitSeconds) ||
+    (dueDate !== undefined && dueDate !== existing.dueDate) ||
     (granularity !== null && JSON.stringify(granularity) !== JSON.stringify(existing.reportGranularity)) ||
     (update.questionIds !== undefined &&
       update.questionIds.join(",") !== existing.questions.map((question) => question.questionId).join(",")) ||
@@ -527,6 +598,8 @@ export async function updateAssessmentDraft(
               attemptAggregation: policy.attemptAggregation,
             }
           : {}),
+        ...(timeLimitSeconds !== null ? { timeLimitSeconds } : {}),
+        ...(dueDate !== undefined ? { dueDate } : {}),
         ...(granularity ? { reportGranularity: JSON.stringify(granularity) } : {}),
         ...(draftChanged && existing.status === "published" ? { status: "draft" } : {}),
         updatedAt: nowIso(),
@@ -560,13 +633,102 @@ export async function updateAssessmentDraft(
   return getAssessment(organizationId, assessmentId);
 }
 
-/** Delete an Assessment (its memberships and versions cascade). */
+/** The outcome of deleting an Assessment; `requiresForce` means recorded history would be destroyed. */
+export interface DeleteAssessmentResult {
+  deleted: boolean;
+  requiresForce?: boolean;
+  reason?: string;
+  deletedAttempts?: number;
+  deletedSessions?: number;
+}
+
+/**
+ * Delete an Assessment. Memberships and published versions cascade with it.
+ *
+ * Recorded Attempts and Sessions are retained by default: deletion refuses with
+ * `requiresForce` until the caller explicitly confirms their permanent removal
+ * (the same safe-delete / forced-delete contract as a Question). The forced path
+ * removes the Assessment's Attempts, Sessions, Event log and history rows in one
+ * transaction; usage records stay as cost evidence, like the Question path.
+ */
+export async function removeAssessment(
+  organizationId: number,
+  assessmentId: number,
+  options: { force?: boolean } = {},
+): Promise<DeleteAssessmentResult> {
+  const db = getDb();
+  const existing = await getAssessment(organizationId, assessmentId);
+  if (!existing) return { deleted: false, reason: "Assessment not found." };
+  const attemptRows = await db
+    .select({ id: assessmentAttempts.id })
+    .from(assessmentAttempts)
+    .where(and(eq(assessmentAttempts.organizationId, organizationId), eq(assessmentAttempts.assessmentId, assessmentId)));
+  const attemptIds = attemptRows.map((row) => row.id);
+  const sessionConditions = [eq(sessions.assessmentId, assessmentId)];
+  if (attemptIds.length > 0) sessionConditions.push(inArray(sessions.assessmentAttemptId, attemptIds));
+  const sessionRows = await db
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(and(eq(sessions.organizationId, organizationId), or(...sessionConditions)));
+  const sessionIds = sessionRows.map((row) => row.id);
+  const recordedAttempts = await db
+    .select({ id: attempts.id })
+    .from(attempts)
+    .where(and(eq(attempts.organizationId, organizationId), eq(attempts.assessmentId, assessmentId)));
+  const hasRecordedHistory = attemptIds.length > 0 || sessionIds.length > 0 || recordedAttempts.length > 0;
+  if (hasRecordedHistory && options.force !== true) {
+    const attemptCount = Math.max(attemptIds.length, recordedAttempts.length);
+    const sessionCount = sessionIds.length;
+    return {
+      deleted: false,
+      requiresForce: true,
+      deletedAttempts: attemptCount,
+      deletedSessions: sessionCount,
+      reason: `This Assessment has ${attemptCount} recorded Attempt${attemptCount === 1 ? "" : "s"} and ${sessionCount} Session${sessionCount === 1 ? "" : "s"}. Deleting it also removes them permanently; confirm the forced delete to continue.`,
+    };
+  }
+  let deleted = false;
+  await db.transaction(async (tx) => {
+    if (options.force === true) {
+      if (sessionIds.length > 0) {
+        await tx
+          .delete(events)
+          .where(and(eq(events.organizationId, organizationId), inArray(events.sessionId, sessionIds)));
+        await tx
+          .delete(sessions)
+          .where(and(eq(sessions.organizationId, organizationId), inArray(sessions.id, sessionIds)));
+      }
+      await tx
+        .delete(attempts)
+        .where(and(eq(attempts.organizationId, organizationId), eq(attempts.assessmentId, assessmentId)));
+      await tx
+        .delete(assessmentAttempts)
+        .where(
+          and(
+            eq(assessmentAttempts.organizationId, organizationId),
+            eq(assessmentAttempts.assessmentId, assessmentId),
+          ),
+        );
+    }
+    const removed = await tx
+      .delete(assessments)
+      .where(and(eq(assessments.organizationId, organizationId), eq(assessments.id, assessmentId)))
+      .returning({ id: assessments.id });
+    deleted = removed.length > 0;
+  });
+  return {
+    deleted,
+    ...(options.force === true
+      ? { deletedAttempts: Math.max(attemptIds.length, recordedAttempts.length), deletedSessions: sessionIds.length }
+      : {}),
+    ...(deleted ? {} : { reason: "Assessment not found." }),
+  };
+}
+
+/** Delete an Assessment without recorded Attempts/Sessions (memberships and versions cascade). */
 export async function deleteAssessment(organizationId: number, assessmentId: number): Promise<boolean> {
-  const deleted = await getDb()
-    .delete(assessments)
-    .where(and(eq(assessments.organizationId, organizationId), eq(assessments.id, assessmentId)))
-    .returning({ id: assessments.id });
-  return deleted.length > 0;
+  const result = await removeAssessment(organizationId, assessmentId);
+  return result.deleted;
 }
 
 /**
@@ -596,6 +758,7 @@ export async function getAssessmentPublishBlocker(
     })),
     weights: assessment.weights,
     hasWeightedQuestions: hasWeightedQuestions(assessment.questions),
+    timeLimitSeconds: assessment.timeLimitSeconds,
   });
   if (blocker) return blocker;
   if (missing >= 0) return "A Question in this Assessment no longer exists.";
@@ -655,6 +818,11 @@ export async function publishAssessment(
     // published snapshot records no weights; Multiple choice is answer-key scored.
     weights: hasWeightedQuestions(assessment.questions) ? assessment.weights : null,
     attemptPolicy: assessment.attemptPolicy,
+    // The Assessment-level time limit, display-only due date and result rule are
+    // frozen here; later draft edits never rewrite this snapshot.
+    timeLimitSeconds: assessment.timeLimitSeconds,
+    dueDate: assessment.dueDate,
+    resultRule: ASSESSMENT_RESULT_RULE,
     reportGranularity: assessment.reportGranularity,
     questions: assessment.questions,
     functions: functionRows,

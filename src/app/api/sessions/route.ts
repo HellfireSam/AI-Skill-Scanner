@@ -11,6 +11,8 @@ interface StartSessionBody {
   employeeId?: unknown;
   /** The published Assessment to deliver the Session under (#334). */
   assessmentId?: unknown;
+  /** The one-based Assessment Attempt this Session runs inside (#343). */
+  attempt?: unknown;
 }
 
 /**
@@ -45,6 +47,18 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (body.assessmentId !== undefined && identity.role === "admin") {
     return forbiddenResponse("Admins start Preview Sessions, which are not Assessment deliveries.");
   }
+  if (
+    body.attempt !== undefined &&
+    (typeof body.attempt !== "number" || !Number.isInteger(body.attempt) || body.attempt < 1)
+  ) {
+    return invalidInputResponse("attempt must be a positive integer when supplied.");
+  }
+  if (body.attempt !== undefined && body.assessmentId === undefined) {
+    return invalidInputResponse("attempt requires assessmentId.");
+  }
+  if (body.attempt !== undefined && identity.role === "admin") {
+    return forbiddenResponse("Admins start Preview Sessions, which are not Assessment deliveries.");
+  }
 
   let origin: "examinee" | "preview";
   if (identity.role === "admin") {
@@ -68,6 +82,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       origin,
       employeeId: identity.role === "employee" ? identity.employeeId : null,
       assessmentId: typeof body.assessmentId === "number" ? body.assessmentId : null,
+      assessmentAttemptNumber: typeof body.attempt === "number" ? body.attempt : null,
       actor: identity.role === "admin" ? "admin" : "employee",
     });
     return NextResponse.json({ ok: true, session }, { status: 201 });

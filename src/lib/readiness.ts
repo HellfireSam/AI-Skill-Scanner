@@ -165,6 +165,26 @@ export function materialGate(question: QuestionRecord): MaterialGate {
   return { ok: true, reason: "Open-Ended configuration gate passed.", material };
 }
 
+/**
+ * The Preview gate (settled 14 Dec 2026, #346): **material-valid, not Ready**.
+ * Ready gates employee delivery only. A weighted Question is previewable when
+ * its configuration material is structurally valid even if its Validation
+ * certificate is stale or absent; a Multiple choice Question has no material
+ * gate, so its structural answer-key readiness is its material validity. The
+ * Question log, Session register, preview page and builder use this one rule.
+ */
+export function previewMaterialValid(question: QuestionRecord): { ok: boolean; reason: string } {
+  if (question.archived) {
+    return { ok: false, reason: "Archived — hidden from examinees." };
+  }
+  if (question.type === "multiple_choice") {
+    const readiness = checkReadiness(question, null);
+    return { ok: readiness.status === "ready", reason: readiness.reason };
+  }
+  const gate = materialGate(question);
+  return { ok: gate.ok, reason: gate.reason };
+}
+
 export function checkReadiness(question: QuestionRecord, validation: ValidationRecord | null): Readiness {
   if (question.archived) {
     return {

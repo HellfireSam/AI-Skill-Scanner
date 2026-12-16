@@ -310,6 +310,9 @@ export function registerOutcomeCategory(row: RegisterOutcomeRow): RegisterOutcom
   if (row.resultScore !== null && isScoredRow(row)) return "scored";
   if (row.attemptStatus !== null) {
     if (row.attemptStatus === "unscored") return "no_score";
+    // A `pending` Session record is awaiting Submit assessment scoring (#366);
+    // the register groups it with the scoring family rather than "No score".
+    if (row.attemptStatus === "pending") return "scoring";
     return row.attemptStatus;
   }
   if (row.judgeStatus === "pending") return "scoring";

@@ -70,13 +70,75 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
     await expect(index.getByRole("tab", { name: "Scoring", exact: true })).toHaveCount(0);
   });
 
+  await test.step("the builder validates and saves the required time limit and display-only due date", async () => {
+    const index = page.getByRole("tablist", { name: "Assessment sections" });
+
+    // The new draft opens on Details; the due date is optional and display-only.
+    await expect(page.getByLabel("Due date")).toHaveValue("");
+    await expect(page.getByText(/can\s+still start and submit after it/)).toBeVisible();
+    await page.getByLabel("Due date").fill("2027-01-15");
+    await expect(page.getByText("Unsaved changes")).toBeVisible();
+
+    await index.getByRole("tab", { name: "Attempt policy", exact: true }).click();
+    const timeLimit = page.getByLabel("Time limit (minutes)");
+    await expect(timeLimit).toHaveValue("30");
+    // There is no "No limit" option.
+    await expect(page.getByText(/No limit/i)).toHaveCount(0);
+
+    // A missing time limit blocks Save with clear, accessible copy.
+    await timeLimit.fill("");
+    await expect(page.locator("#assessment-time-limit-error")).toHaveText(
+      "Add a time limit between 5 and 180 minutes.",
+    );
+    await expect(timeLimit).toHaveAttribute("aria-invalid", "true");
+    await page.getByRole("button", { name: "Save draft" }).first().click();
+    await expect(page.locator("#assessment-bar").getByRole("status")).toHaveText(
+      "Add a time limit between 5 and 180 minutes.",
+    );
+    await expect(page.getByText("Saved just now")).toHaveCount(0);
+
+    // An out-of-range time limit blocks Save too.
+    await timeLimit.fill("181");
+    await expect(page.locator("#assessment-time-limit-error")).toHaveText(
+      "The time limit must be between 5 and 180 minutes.",
+    );
+    await page.getByRole("button", { name: "Save draft" }).first().click();
+    await expect(page.locator("#assessment-bar").getByRole("status")).toHaveText(
+      "The time limit must be between 5 and 180 minutes.",
+    );
+
+    await timeLimit.fill("45");
+    await expect(page.locator("#assessment-time-limit-error")).toHaveCount(0);
+    await expect(timeLimit).toHaveAttribute("aria-invalid", "false");
+    await page.getByRole("button", { name: "Save draft" }).first().click();
+    await expect(page.getByText("Saved just now")).toBeVisible();
+
+    // Both values round-trip through a reload.
+    await page.reload();
+    await page.getByRole("tab", { name: "Attempt policy", exact: true }).click();
+    await expect(timeLimit).toHaveValue("45");
+    await page.getByRole("tab", { name: "Details", exact: true }).click();
+    await expect(page.getByLabel("Due date")).toHaveValue("2027-01-15");
+    await expect(page.getByText("Unsaved changes")).toHaveCount(0);
+    // A no-op save of the loaded values succeeds.
+    await page.getByRole("button", { name: "Save draft" }).first().click();
+    await expect(page.getByText("Saved just now")).toBeVisible();
+  });
+
   await test.step("Questions, Scoring, Examinees, Attempt policy and Report granularity save", async () => {
     const index = page.getByRole("tablist", { name: "Assessment sections" });
 
     await index.getByRole("tab", { name: "Questions", exact: true }).click();
     await expect(page.getByText("No Questions yet")).toBeVisible();
-    for (let added = 0; added < 2; added += 1) {
-      await page.getByLabel("Add a Question").selectOption({ index: 1 });
+    // Pick the seeded pilot Questions by their visible labels rather than by
+    // option index: other specs add Questions (including Not ready ones) to the
+    // shared stack, and an index pick could add one of those instead.
+    const pickedQuestions = [
+      "JSON incident extraction prompt · Multiple choice",
+      "Vendor invoice discrepancy audit · Single prompt",
+    ];
+    for (const [added, label] of pickedQuestions.entries()) {
+      await page.getByLabel("Add a Question").selectOption({ label });
       await page.getByRole("button", { name: "Add question" }).click();
       await expect(page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem")).toHaveCount(added + 1);
     }
@@ -122,6 +184,11 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
     const index = page.getByRole("tablist", { name: "Assessment sections" });
     await index.getByRole("tab", { name: "Publish", exact: true }).click();
     await expect(page.getByText(/frozen into an immutable version/)).toBeVisible();
+    // The Publish summary shows the frozen time limit and display-only due date.
+    await expect(page.getByText("Time limit", { exact: true })).toBeVisible();
+    await expect(page.getByText("45 minutes", { exact: true })).toBeVisible();
+    await expect(page.getByText("Due date", { exact: true })).toBeVisible();
+    await expect(page.getByText("2027-01-15", { exact: true })).toBeVisible();
     const publish = page.getByRole("button", { name: "Publish assessment" });
     await expect(publish).toBeEnabled();
     await publish.click();

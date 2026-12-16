@@ -2,7 +2,7 @@
 
 Start here. This page says which document is authoritative for what; when two documents disagree
 about a fact, the document named here for that fact wins. Generated facts — status, gates, seed
-counts and the decision index — are produced from source and checked in `prelint`, so they cannot
+counts and the decision index — are produced from source and checked in `npm run check:docs`, so they cannot
 drift by hand.
 
 ## The four live classes
@@ -41,7 +41,7 @@ Supporting live documents:
 
 | Question | Document |
 |---|---|
-| Is the build green; what does each CI job and gate run; how many Questions and Attempts does the demo seed; what is each ADR's status | [STATUS.md](../STATUS.md) and [adr/README.md](adr/README.md) (generated) |
+| Is the build green; what does each CI job and gate run; how many Questions, per-Question Session records and Assessment-level Attempts does the demo seed; what is each ADR's status | [STATUS.md](../STATUS.md) and [adr/README.md](adr/README.md) (generated) |
 | How do I install, run or deploy it, and how do I roll back | [README](../README.md), [deployment.md](deployment.md), [deployment-notes.md](deployment-notes.md) |
 | How do I run the tests; what does each gate prove | [testing.md](testing.md) |
 | What does a domain term mean | [CONTEXT.md](../CONTEXT.md) |

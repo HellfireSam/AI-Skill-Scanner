@@ -128,6 +128,7 @@ export function ChatSessionHeader({
   submitAction,
   subline,
   variant = "conversation",
+  showTime = true,
 }: {
   title: string;
   /** Conversation only: the Agent's model, named in the sub-line and Session details. */
@@ -155,6 +156,11 @@ export function ChatSessionHeader({
   subline?: string;
   /** `single-turn` drops the token ring, Session details and Exit (T-R1-271). */
   variant?: SessionHeaderVariant;
+  /**
+   * The Attempt journey owns the one Assessment countdown in its shell bar, so
+   * an Attempt-aware Session hides this per-Session time block (#343).
+   */
+  showTime?: boolean;
 }) {
   const conversation = variant === "conversation";
   const urgent = remainingSeconds <= 60 && status === "active";
@@ -170,10 +176,17 @@ export function ChatSessionHeader({
           <div className="sub">{subline ?? chatSubline(modelId)}</div>
         </div>
         <div className="session-meta">
-          <div className="meta-block">
-            <div className="label">Time remaining</div>
-            <div className={urgent ? "value num timer-urgent" : "value num"}>{formatClock(remainingSeconds)}</div>
-          </div>
+          {showTime ? (
+            <div className="meta-block">
+              <div className="label">Time remaining</div>
+              <div
+                className={urgent ? "value num timer-urgent" : "value num"}
+                data-attempt-clock={showTime ? "true" : undefined}
+              >
+                {formatClock(remainingSeconds)}
+              </div>
+            </div>
+          ) : null}
           {conversation && tokenUsage ? <SessionTokenRing usage={tokenUsage} /> : null}
           <div className="session-actions">
             {submitAction}

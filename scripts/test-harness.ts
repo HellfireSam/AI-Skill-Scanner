@@ -101,7 +101,7 @@ async function main(): Promise<void> {
       examineePrompt: "",
       testCaseInput: "Frame the decision.",
       templateVariables: { materials: "Working documents." },
-      sessionTokenLimit: 40_000,
+      sessionTokenLimit: PROVIDER_COMPLETION_ALLOWANCE + PROVIDER_RETRY_ALLOWANCE,
       sessionTokensUsed: 0,
       provider,
     });
@@ -118,7 +118,11 @@ async function main(): Promise<void> {
 
   console.log("\nThe retry is bounded by the Session tokens that remain");
   {
-    const { provider, calls } = stubProvider([hiddenReasoning(4000), hiddenReasoning(5000)]);
+    const boundedRetry = PROVIDER_COMPLETION_ALLOWANCE + 5_000;
+    const { provider, calls } = stubProvider([
+      hiddenReasoning(PROVIDER_COMPLETION_ALLOWANCE),
+      hiddenReasoning(5_000),
+    ]);
     let message = "";
     try {
       await runHarnessAgent({
@@ -126,7 +130,7 @@ async function main(): Promise<void> {
         examineePrompt: "",
         testCaseInput: "Frame the decision.",
         templateVariables: { materials: "Working documents." },
-        sessionTokenLimit: 5_000,
+        sessionTokenLimit: boundedRetry,
         sessionTokensUsed: 0,
         provider,
       });
@@ -135,14 +139,20 @@ async function main(): Promise<void> {
     }
     assert(calls.length === 2, "two model calls are made, then the run stops");
     assert(
-      calls[0]?.request.maxTokens === 4000 && calls[1]?.request.maxTokens === 5_000,
+      calls[0]?.request.maxTokens === PROVIDER_COMPLETION_ALLOWANCE &&
+        calls[1]?.request.maxTokens === boundedRetry,
       "the retry never asks for more than the Session has left",
     );
     assert(
-      message.includes("a retry with the 5,000-token retry allowance also produced no visible text"),
+      message.includes(
+        `a retry with the ${boundedRetry.toLocaleString()}-token retry allowance also produced no visible text`,
+      ),
       "the message says the retry also failed and names its allowance",
     );
-    assert(message.includes("Session token limit is 5,000"), "the message names the one Session limit");
+    assert(
+      message.includes(`Session token limit is ${boundedRetry.toLocaleString()}`),
+      "the message names the one Session limit",
+    );
     assert(message.includes("raise the Session token limit"), "the message says how to fix it");
   }
 

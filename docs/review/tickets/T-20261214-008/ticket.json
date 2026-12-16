@@ -1,0 +1,27 @@
+{
+  "id": "T-20261214-008",
+  "title": "Course Library \u2014 the employee course list",
+  "status": "consideration",
+  "target": "both",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "employee-course-library"
+  ],
+  "brief": "Add the **Course Library** UI for the employee (issuer round-1 answer: include the UI of the course library; no need to expand into what each course contains). A simple list of the course catalogue \u2014 the ten-course mock AI-fluency catalogue supplied in T-20261214-002's notes \u2014 with no per-course detail page.\n\nReached from the employee nav **Course Library**, the home's course actions (Course Library / Continue learning) and the **Assessment report**'s recommended courses (a recommended course should lead to the library, or be inert until the catalogue has URLs \u2014 settled in round 2).\n\nDecisions to show as switchable variants: list layout (2\u20133 variants, e.g. A table/list, B cards, C grouped by behaviour or level) and what each row shows (name plus level/length/behaviour tags \u2014 proposed; no description detail). States: the full list and an empty/limited state if the catalogue is not available. Keep the employee chrome and the PwC visual world; use real product copy and **no demo wording**. Backend: none for v1 (static catalogue content); no per-course page. Insights stays out of scope. 1440 desktop; kit + captured.css; no iframe-specific CSS/JS.",
+  "summary": "",
+  "createdAt": "2026-12-14T13:35:00.000Z",
+  "updatedAt": "2026-12-14T13:35:00.000Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {},
+    "nodes": {
+      "employee-course-library": {
+        "label": "Course Library \u00b7 Employee",
+        "group": "Employee \u00b7 Learning"
+      }
+    },
+    "groups": null
+  },
+  "notes": ""
+}

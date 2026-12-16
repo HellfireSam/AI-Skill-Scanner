@@ -27,6 +27,7 @@ import { InMemoryObjectStorage } from "./storage/memory";
 import { createDocumentToolkit } from "./tools/create-document";
 import type { DocumentToolkit } from "./tools/create-document";
 import { buildConversationFieldResults } from "./engine/conversation-scoring";
+import { isFixedConversationRubric } from "./conversation-fixed-rubrics";
 import {
   buildConversationJudgeRequest,
   conversationFieldSpecs,
@@ -433,10 +434,23 @@ async function assessReferenceConversation(
       caseResult: { ...base, error: message },
     };
   }
+  // The five fixed Conversation rubrics always have an occasion in any
+  // Conversation. An assessor that marks one "not elicited" has conflated an
+  // unmet criterion with a missing occasion; the Reference Conversation scores
+  // it 0 rather than failing Ready (ADR-0053 amendment). A genuinely missing
+  // occasion on another configured field still fails the elicitation proof.
+  const effectiveVerdicts = { ...verdicts };
+  for (const field of question.fields) {
+    const verdict = effectiveVerdicts[field.key];
+    if (!verdict || verdict.elicited || !isFixedConversationRubric(field.key)) continue;
+    const normalized = { ...verdict, elicited: true, value: false };
+    delete normalized.elicitReason;
+    effectiveVerdicts[field.key] = normalized;
+  }
   const warnings: string[] = [...run.warnings];
-  const fieldResults = buildConversationFieldResults(question, verdicts, warnings);
-  const missing = question.fields.filter((field) => verdicts[field.key] === undefined);
-  const unelicited = unelicitedFields(conversationFieldSpecs(question.fields), verdicts);
+  const fieldResults = buildConversationFieldResults(question, effectiveVerdicts, warnings);
+  const missing = question.fields.filter((field) => effectiveVerdicts[field.key] === undefined);
+  const unelicited = unelicitedFields(conversationFieldSpecs(question.fields), effectiveVerdicts);
   const agreements = fieldResults.prompt
     .concat(fieldResults.output)
     .filter((field) => field.agreement !== undefined);

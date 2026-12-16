@@ -10,7 +10,9 @@ Assessment), extends
 [ADR-0036](0036-conversation-assessment-instrument.md) and
 [ADR-0041](0041-three-dimension-scoring.md) (one dimension split applies to the whole
 Assessment), and reuses the per-Attempt policy snapshot of
-[ADR-0023](0023-attempt-policy-snapshots-and-final-score.md).
+[ADR-0023](0023-attempt-policy-snapshots-and-final-score.md). Amended by
+[ADR-0065](0065-assessment-level-attempt-model.md) (Attempts, the Attempt Policy and Final Score
+are Assessment-level; the required time limit moves from the Question to the Assessment).
 
 ## Context
 

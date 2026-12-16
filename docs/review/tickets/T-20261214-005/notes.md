@@ -25,9 +25,9 @@ Wanted:
   reference, with the same thin sizing layer added.
 - `proposal/hero-issuer-supplied.png` — local copy of the employee hero art the reference uses.
 
-Both files keep their working relative links to `../../../src/assets/captured.css`,
-`../../../kit/kit.css` and `../../../kit/kit.js`, and open directly in a tab (no iframe rules, no
-body zoom, no breakpoint neutralisers). `ticket.json` is untouched — the Lead registers
+Both files keep their working relative links to the captured stylesheet
+(`docs/review/src/assets/captured.css`) and the kit's `kit.css` and `kit.js`, and open directly in a
+tab (no iframe rules, no body zoom, no breakpoint neutralisers). `ticket.json` is untouched — the Lead registers
 `proposal.screens` (`admin-dashboard` → `proposal/admin-dashboard-sizing.html`, `employee-home` →
 `proposal/employee-home-sizing.html`).
 

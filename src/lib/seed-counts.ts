@@ -6,9 +6,11 @@
  * docs-truth check. A count is changed here once; the suites prove the seed still
  * matches it, and the docs either quote it from here or fail the docs check.
  *
- * The numbers are the settled full-bank and pilot-bank shapes recorded in
- * `docs/testing.md` § Seed profiles and demo data; see the comments for the
- * per-Question split the analytics suite exercises.
+ * The per-Question Session record counts are the settled full-bank and
+ * pilot-bank shapes recorded in `docs/testing.md` § Seed profiles and demo data;
+ * `assessmentAttempts` is the Assessment-level Attempt count the delivered
+ * Assessments carry (#347). See the comments for the per-Question split the
+ * analytics suite exercises.
  */
 
 export type SeedProfileName = "pilot" | "full";
@@ -22,12 +24,18 @@ export interface SeedProfileCounts {
   /** Questions that seed Ready (one full-bank Single prompt item starts Not Ready). */
   readyQuestions: number;
   validations: number;
-  /** Finished Attempts, scored plus awaiting assessment. */
+  /**
+   * Per-Question Session records (the engine's `attempts` rows; every Session
+   * carries one). They are Session records, never Assessment-level Attempts.
+   * Scored plus awaiting assessment.
+   */
   attempts: number;
+  /** Assessment-level Attempts (`assessment_attempts`) the delivered Assessments carry. */
+  assessmentAttempts: number;
   scoredAttempts: number;
-  /** Pre-instrument Conversation Attempts kept unscored (no backfill). */
+  /** Pre-instrument Conversation Sessions kept unscored (no backfill). */
   awaitingAttempts: number;
-  /** Conversation Attempts that carry a scored instrument result. */
+  /** Conversation Sessions that carry a scored instrument result. */
   conversationScoredAttempts: number;
   /** Demo Assessments the T-R1-242 seed authors (three published, one draft). */
   assessments: number;
@@ -45,6 +53,7 @@ export const SEED_COUNTS: Readonly<Record<SeedProfileName, SeedProfileCounts>> =
     readyQuestions: 3,
     validations: 2,
     attempts: 71,
+    assessmentAttempts: 66,
     scoredAttempts: 71,
     awaitingAttempts: 0,
     conversationScoredAttempts: 5,
@@ -59,6 +68,7 @@ export const SEED_COUNTS: Readonly<Record<SeedProfileName, SeedProfileCounts>> =
     readyQuestions: 18,
     validations: 16,
     attempts: 169,
+    assessmentAttempts: 71,
     scoredAttempts: 161,
     awaitingAttempts: 8,
     conversationScoredAttempts: 29,
@@ -67,11 +77,25 @@ export const SEED_COUNTS: Readonly<Record<SeedProfileName, SeedProfileCounts>> =
 } as const;
 
 /**
- * Per-Question demo shapes the analytics suite pins. The full-profile slices
- * overlap on purpose (the suite pins each dashboard cut separately) and are not
- * meant to sum to `SEED_COUNTS.full`; each comment names the profile it belongs to.
+ * Canonical demo shapes the analytics and persistence suites pin. The
+ * full-profile slices overlap on purpose (the suite pins each dashboard cut
+ * separately) and are not meant to sum to `SEED_COUNTS.full`; each comment names
+ * the profile it belongs to. The Assessment-attempt and legacy-direct fields
+ * describe how the seeded history splits into Assessment Attempts (#347).
  */
 export const SEED_DEMO_BREAKDOWN = {
+  /** Pilot: Prompt foundations (two Questions) finished Attempts, the scored-Conversation cohort. */
+  pilotPromptFoundationsAttempts: 5,
+  /** Pilot: Vendor spend audit (one Question) finished Attempts, the rest of Business. */
+  pilotVendorSpendAttempts: 41,
+  /** Both profiles: Incident response essentials (one MC Question) finished Attempts, all IT. */
+  incidentResponseAttempts: 20,
+  /** Full: Prompt foundations (two Single prompt Questions) finished Attempts, all Business. */
+  fullPromptFoundationsAttempts: 46,
+  /** Full: Vendor spend audit (seven Questions) finished Attempts, the scored-Conversation cohort. */
+  fullVendorSpendAttempts: 5,
+  /** Full: fixture-backed Sessions kept as direct Session records, outside any Assessment Attempt. */
+  fullLegacyDirectSessions: 22,
   /** Both profiles: the retained pilot Conversation's scored demo Attempts (#169). */
   pilotConversationScored: 5,
   /** Full profile: IT Multiple Choice Question demo Attempts (20 of the 161 scored). */

@@ -1,0 +1,392 @@
+/* ==========================================================================
+   Employee Course Library — ticket T-20261214-008 (settled 14 Dec 2026;
+   three learning categories settled on T-20261214-005 / T-20261214-008,
+   ticket #365).
+
+   A 1:1 port of variant A (grouped-by-category table) from the approved
+   proposal `docs/review/tickets/T-20261214-008/proposal/employee-course-library.html`
+   at its base sizes. The shared EmployeeTopbar supplies the 52px white nav;
+   this module owns only the hero band, the "All courses" head, the grouped
+   table and the empty guard. Shared tokens (--ink, --line, --orange, --sans,
+   --serif, …) come from `src/app/styles/tokens.css`; this module never edits
+   global CSS and never applies the T-005 dashboard scaling layer.
+   ========================================================================== */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #f5f3f0;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ------------------------------------------------------------ hero band */
+
+.hero {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background: #fff;
+  border-bottom: 1px solid #e7e1da;
+}
+
+.heroImg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: block;
+  height: 100%;
+  width: 100%;
+  background-image: url("./hero-issuer-supplied.png");
+  background-repeat: no-repeat;
+  background-position: right top;
+  background-size: auto 100%;
+  pointer-events: none;
+}
+
+.heroInner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 14px 28px 16px;
+}
+
+.heroMain {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 40px;
+  font-weight: 400;
+  line-height: 1.06;
+  color: var(--ink);
+}
+
+.sub {
+  margin: 5px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #3f2a1c;
+}
+
+.heroActions {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.heroActions :global(.btn) {
+  height: 38px;
+  padding: 0 17px;
+  font-size: 13.5px;
+  background: #fff;
+  border: 1px solid #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  text-decoration: none;
+}
+
+.heroActions :global(.btn:hover) {
+  background: var(--grey-50);
+  border-color: var(--grey-50);
+  color: var(--ink);
+}
+
+/* ----------------------------------------------------------------- main */
+
+.main {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 22px 28px 64px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  padding-bottom: 14px;
+}
+
+.headMain {
+  min-width: 0;
+}
+
+.h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.lede {
+  margin: 6px 0 0;
+  max-width: 88ch;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.count {
+  flex: none;
+  padding-bottom: 3px;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.rule {
+  height: 2px;
+  margin: 0 0 18px;
+  border: 0;
+  background: var(--orange);
+}
+
+/* ----------------------------------------------------------------- tags */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.behaviourTag {
+  border-color: transparent;
+  background: var(--grey-50);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* ------------------------------------ variant A · grouped-by-category table */
+
+.tableWrap {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 0 22px 4px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table thead th {
+  padding: 15px 20px 12px 0;
+  border-bottom: 2px solid var(--ink);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.table thead th:last-child {
+  padding-right: 0;
+}
+
+.table tbody td {
+  padding: 14px 20px 14px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table tbody td:last-child {
+  padding-right: 0;
+}
+
+.row {
+  scroll-margin-top: 64px;
+}
+
+/* The row a report link targets is selected: the warm orange wash is the
+   design system's selection colour, not a new orange job. */
+.row:target td {
+  background: var(--orange-wash);
+}
+
+.row:hover td {
+  background: var(--grey-50);
+}
+
+.row:target:hover td {
+  background: var(--orange-wash);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* Category group header row: serif category name with a small sans course count. */
+.groupRow th {
+  padding: 18px 20px 9px 0;
+  border-bottom: 1px solid var(--line-strong);
+  text-align: left;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.groupRow:first-child th {
+  padding-top: 14px;
+}
+
+.groupCount {
+  margin-left: 10px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.name {
+  font-family: var(--sans);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.nameNum {
+  display: inline-block;
+  width: 26px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.inertHint {
+  margin: 9px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--faint);
+}
+
+/* ------------------------------------------------------ empty / unavailable */
+
+.emptyPanel {
+  max-width: 760px;
+  padding: 40px 44px;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.emptyMark {
+  display: inline-flex;
+  gap: 3px;
+  margin-bottom: 18px;
+}
+
+.emptyMark i {
+  display: block;
+  width: 11px;
+  height: 11px;
+  background: var(--line-strong);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.emptyCopy {
+  margin: 10px 0 0;
+  max-width: 62ch;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text);
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.emptyActions :global(.btn) {
+  text-decoration: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ------------------------------------------------------------ responsive */
+
+@media (max-width: 760px) {
+  .heroInner {
+    flex-direction: column;
+    padding: 14px 16px 16px;
+  }
+
+  .main {
+    padding: 18px 16px 48px;
+  }
+
+  .head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .tableWrap {
+    overflow-x: auto;
+  }
+}

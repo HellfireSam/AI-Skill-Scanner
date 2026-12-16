@@ -1,6 +1,6 @@
 # ADR-0023: Attempt Policy snapshots and the derived Final Score
 
-**Status:** accepted (Phase 3, ticket #21)
+**Status:** accepted (Phase 3, ticket #21); the per-Question Attempt Policy snapshot and Final Score parts are superseded by [ADR-0065](0065-assessment-level-attempt-model.md) (Attempts are Assessment-level).
 **Complements:** ADR-0003 (five-dimension scoring), ADR-0011 (Conversation unscored), ADR-0017 (Attempt Policy decision), ADR-0018 (retention deferred).
 
 ## Context

@@ -55,6 +55,8 @@ export const CONVERSATION_STREAM_EVENT_KINDS: readonly SessionEvent["kind"][] = 
   "judging_completed",
   "session_finished",
   "session_expired",
+  "scoring_requested",
+  "session_scored",
 ];
 
 export type ConnectionState = "idle" | "connecting" | "live" | "reconnecting" | "closed";

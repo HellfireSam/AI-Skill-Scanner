@@ -192,6 +192,72 @@ export function scoringAttemptInsertValues(args: {
   };
 }
 
+/**
+ * The Session record created at Question finish inside an employee Assessment
+ * Attempt (#366). It records the answer/transcript/deliverable fields and the
+ * frozen Conversation evidence, but persists no score, no answer-key result, no
+ * `resultJson` and no judge job: Submit assessment (or the deadline auto-submit)
+ * scores every pending record in the Attempt exactly once.
+ */
+export function pendingAttemptInsertValues(args: {
+  question: QuestionRecord;
+  session: SessionSnapshot;
+  turn: TurnSnapshot | null;
+  evidenceJson?: string | null;
+  now: string;
+  usage?: UsageTotals;
+}): typeof attempts.$inferInsert {
+  const { question, session, turn, now } = args;
+  const usage = args.usage ?? {
+    tokensTotal: turn?.tokensTotal ?? 0,
+    costAmount: turn?.costAmount ?? 0,
+    costCurrency: turn?.costCurrency ?? "USD",
+  };
+  if (session.employeeId === null) {
+    throw new SessionEngineError("INVALID_INPUT", "A Preview Session cannot create an Attempt.");
+  }
+  return {
+    organizationId: session.organizationId,
+    questionId: question.id,
+    // The Session record inherits the Assessment context the Session was delivered under (#334).
+    assessmentId: session.assessmentId ?? null,
+    assessmentVersionId: session.assessmentVersionId ?? null,
+    employeeId: session.employeeId,
+    sessionId: session.id,
+    status: "pending",
+    tokensTotal: usage.tokensTotal,
+    costAmount: usage.costAmount,
+    costCurrency: usage.costCurrency,
+    scoredAt: null,
+    // The answer fields are stored at finish so Submit scoring never needs to
+    // re-read a live Question; a Conversation stores its transcript/evidence in
+    // `evidenceJson` (and its composed Submission on the Session row).
+    promptText: question.type === "open_ended" ? (turn?.examineeInput ?? null) : null,
+    selectedOptions:
+      question.type === "multiple_choice" && turn !== null
+        ? encodeSelectedOptionIds(decodeSelectedOptionIds(turn.selectedOptions))
+        : null,
+    agentOutput: null,
+    resultJson: null,
+    evidenceJson: args.evidenceJson ?? null,
+    error: null,
+    configurationVersion: session.configurationVersion,
+    harnessHash: session.harnessHash,
+    effectivePrompt: session.effectivePrompt,
+    liveTestCaseId: session.liveTestCaseId,
+    rubricSnapshot: session.rubricSnapshot,
+    maxAttempts: question.maxAttempts,
+    // The Unlimited attempts policy value is snapshotted with the Attempt (#128).
+    unlimitedAttempts: question.unlimitedAttempts === true,
+    attemptAggregation: question.attemptAggregation,
+    weightedTotal: null,
+    outputScore: null,
+    promptScore: null,
+    tokenScore: null,
+    createdAt: now,
+  };
+}
+
 /** The complete Attempt row for a finished examinee Session. */
 export function attemptInsertValues(args: {
   question: QuestionRecord;

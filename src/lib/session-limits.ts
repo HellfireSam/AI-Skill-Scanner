@@ -25,19 +25,24 @@ export const DEFAULT_SESSION_TOKEN_LIMIT = 100_000;
 /**
  * The internal per-call completion allowance. It is not authored: a provider
  * request asks for the smaller of this allowance and the Session tokens that
- * remain, so one call can never promise more than the Session has left. 4,000
- * matches the ADR-0038 default completion budget (headroom for hidden reasoning
- * plus a visible reply), so recorded provider fixtures keep their request shape.
+ * remain, so one call can never promise more than the Session has left.
+ *
+ * TEMPORARY: raised from the recommended 4,000 to 32,000 for the question-design
+ * window, so reasoning-heavy Sessions do not fail on the per-call allowance. The
+ * admin-controllable-limits ticket restores 4,000 as the default and moves this
+ * number into the Question configuration.
  */
-export const PROVIDER_COMPLETION_ALLOWANCE = 4_000;
+export const PROVIDER_COMPLETION_ALLOWANCE = 32_000;
 
 /**
  * The bounded empty-reply retry's internal allowance (ADR-0038). A reasoning-only
  * empty reply that exhausted the first allowance is retried once at the larger of
- * this and the remaining Session budget. 8,000 is DeepSeek's maximum output value,
- * so the retry never asks the provider for more than it accepts.
+ * this and the remaining Session budget.
+ *
+ * TEMPORARY: raised from the recommended 8,000 to 64,000 for the question-design
+ * window. The provider/model may still impose its own maximum output ceiling.
  */
-export const PROVIDER_RETRY_ALLOWANCE = 8_000;
+export const PROVIDER_RETRY_ALLOWANCE = 64_000;
 
 /** Fraction of the limit at which the examinee is warned to wrap up. */
 export const SESSION_TOKEN_WARNING_RATIO = 0.8;

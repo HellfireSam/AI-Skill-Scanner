@@ -57,13 +57,28 @@ import { PUT as saveConfigurationRoute } from "../src/app/api/admin/questions/[k
 import { POST as rollbackConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
 import { GET as sessionRoute } from "../src/app/api/session/route";
 import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
-import { authenticateUser, createEmployeeAccount, exchangeInvite, type AuthIdentity } from "../src/lib/auth/identity";
+import {
+  authenticateUser,
+  createEmployeeAccount,
+  exchangeInvite,
+  listEmployeeAccountStatuses,
+  type AuthIdentity,
+} from "../src/lib/auth/identity";
 import { createSessionCookie } from "../src/lib/auth/session";
 import { resetRateLimitBuckets } from "../src/lib/rate-limit";
-import { createQuestion, getQuestionByKey, listFunctions } from "../src/lib/repository";
+import {
+  createQuestion,
+  getQuestionByKey,
+  insertDepartment,
+  insertEmployee,
+  listDepartments,
+  listEmployees,
+  listFunctions,
+} from "../src/lib/repository";
 import { defaultWeights } from "../src/lib/question-config";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { suite, assert, equal, database } from "../tests/harness/index";
+import { EMPLOYEE_ACCOUNT_ACTIONS } from "../src/components/config/EmployeeAccessManager";
 import { runAuthTenancyScenario } from "../tests/scenarios/auth-tenancy";
 
 suite("security", async () => {
@@ -93,6 +108,11 @@ function isErrorContract(payload: unknown): payload is ErrorContract {
     typeof record.error === "string" &&
     record.error.length > 0
   );
+}
+
+/** The path segment after "/invite/" in a one-time invite URL. */
+function inviteTokenOf(url: string): string {
+  return new URL(url).pathname.split("/").filter(Boolean).pop() ?? "";
 }
 
 interface RouteCase {
@@ -685,6 +705,317 @@ async function main(): Promise<void> {
   const missingFunctionBody = await body(missingFunction);
   assert(crossEmployee.status === 404 && crossEmployeeBody.code === "FUNCTION_NOT_FOUND", "a cross-tenant Function invite is 404");
   equal(crossEmployeeBody, missingFunctionBody, "a cross-tenant Function is byte-identical to a missing Function");
+
+  console.log("Provisioning: invite an existing Employee and reissue a pending link (#339)");
+  const itDepartment = (await listDepartments(organizationId)).find(
+    (department) => department.functionId === itFunctionId,
+  );
+  if (!itDepartment) throw new Error("The seeded IT Function has no Department.");
+  const provisioningEmail = "provisioning.existing@hk.pwc.com";
+  const existingEmployeeId = await insertEmployee(
+    organizationId,
+    "Existing Unactivated Employee",
+    provisioningEmail,
+    itFunctionId,
+    itDepartment.id,
+    "Senior Analyst",
+  );
+  const statusesBeforeInvite = await listEmployeeAccountStatuses(organizationId);
+  assert(!statusesBeforeInvite.has(existingEmployeeId), "an Employee with no login has no account status yet");
+
+  const inviteExisting = await createEmployeeRoute(
+    mutationRequest(createEmployeeCase, {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { employeeId: existingEmployeeId },
+    }),
+  );
+  const inviteExistingBody = await body<{
+    ok: boolean;
+    invite: { employeeId: number; email: string; name: string; url: string; expiresAt: string; reissued: boolean };
+  }>(inviteExisting);
+  assert(
+    inviteExisting.status === 200 && inviteExistingBody.ok,
+    "an admin invites an existing Employee with no login yet",
+  );
+  assert(inviteExistingBody.invite.employeeId === existingEmployeeId, "the invite names the existing Employee row");
+  assert(inviteExistingBody.invite.email === provisioningEmail, "the invite is issued to the Employee's email");
+  assert(inviteExistingBody.invite.reissued === false, "the first link is not marked as a reissue");
+  const firstToken = inviteTokenOf(inviteExistingBody.invite.url);
+  assert(firstToken.length > 0, "the invite response carries a link for the existing Employee");
+  assert(
+    (await authenticateUser(provisioningEmail, "employee-password-1")) === null,
+    "the invited existing Employee cannot log in before setting a password",
+  );
+  assert(
+    (await listEmployeeAccountStatuses(organizationId)).get(existingEmployeeId)?.invited === true,
+    "the pending account status is visible after the invite",
+  );
+
+  // Non-admin and anonymous callers cannot invite or reissue.
+  const employeeInviteAttempt = await createEmployeeRoute(
+    mutationRequest(createEmployeeCase, {
+      cookie: employeeCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { employeeId: existingEmployeeId },
+    }),
+  );
+  const employeeInviteAttemptBody = await body(employeeInviteAttempt);
+  assert(
+    employeeInviteAttempt.status === 403 && employeeInviteAttemptBody.code === "FORBIDDEN",
+    "an employee cannot invite or reissue an account",
+  );
+  const anonymousInviteAttempt = await createEmployeeRoute(
+    mutationRequest(createEmployeeCase, {
+      cookie: null,
+      origin: APP_ORIGIN,
+      jsonBody: { employeeId: existingEmployeeId },
+    }),
+  );
+  const anonymousInviteAttemptBody = await body(anonymousInviteAttempt);
+  assert(
+    anonymousInviteAttempt.status === 401 && anonymousInviteAttemptBody.code === "UNAUTHENTICATED",
+    "an anonymous caller cannot invite or reissue an account",
+  );
+
+  const reissue = await createEmployeeRoute(
+    mutationRequest(createEmployeeCase, {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { employeeId: existingEmployeeId },
+    }),
+  );
+  const reissueBody = await body<{
+    ok: boolean;
+    invite: { employeeId: number; url: string; reissued: boolean };
+  }>(reissue);
+  assert(reissue.status === 200 && reissueBody.ok, "an admin reissues a pending Employee's invite link");
+  assert(reissueBody.invite.reissued === true, "a reissue is reported as a fresh link");
+  const secondToken = inviteTokenOf(reissueBody.invite.url);
+  assert(secondToken !== firstToken, "a reissue issues a different one-time token");
+
+  const oldTokenRedemption = await exchangeInviteRoute(
+    new Request(`${BASE}/api/invite/${firstToken}`, {
+      method: "POST",
+      headers: { origin: APP_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ password: "employee-password-1" }),
+    }),
+    { params: Promise.resolve({ token: firstToken }) },
+  );
+  const oldTokenRedemptionBody = await body(oldTokenRedemption);
+  assert(
+    oldTokenRedemption.status === 410 && oldTokenRedemptionBody.code === "USED_INVITE",
+    "the superseded pending link no longer redeems after a reissue",
+  );
+
+  const newTokenRedemption = await exchangeInviteRoute(
+    new Request(`${BASE}/api/invite/${secondToken}`, {
+      method: "POST",
+      headers: { origin: APP_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ password: "employee-password-1" }),
+    }),
+    { params: Promise.resolve({ token: secondToken }) },
+  );
+  assert(newTokenRedemption.status === 200, "the reissued link works end to end");
+  const provisionedIdentity = await authenticateUser(provisioningEmail, "employee-password-1");
+  assert(
+    provisionedIdentity?.employeeId === existingEmployeeId &&
+      provisionedIdentity.role === "employee" &&
+      provisionedIdentity.organizationId === organizationId,
+    "the existing Employee sets a password and logs in to their own account",
+  );
+  const reusedNewToken = await exchangeInviteRoute(
+    new Request(`${BASE}/api/invite/${secondToken}`, {
+      method: "POST",
+      headers: { origin: APP_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ password: "employee-password-2" }),
+    }),
+    { params: Promise.resolve({ token: secondToken }) },
+  );
+  const reusedNewTokenBody = await body(reusedNewToken);
+  assert(
+    reusedNewToken.status === 410 && reusedNewTokenBody.code === "USED_INVITE",
+    "a consumed invite cannot be reused",
+  );
+  assert(
+    (await listEmployeeAccountStatuses(organizationId)).get(existingEmployeeId)?.invited === false,
+    "the status becomes active once the invite is redeemed",
+  );
+  const activeReissue = await createEmployeeRoute(
+    mutationRequest(createEmployeeCase, {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { employeeId: existingEmployeeId },
+    }),
+  );
+  const activeReissueBody = await body(activeReissue);
+  assert(
+    activeReissue.status === 409 && activeReissueBody.code === "ACCOUNT_EXISTS",
+    "an already active Employee cannot be invited or reissued",
+  );
+
+  const lapsedAccount = await createEmployeeAccount(
+    {
+      organizationId,
+      createdByUserId: admin.userId,
+      name: "Lapsed Invite Probe",
+      email: "lapsed.invite@hk.pwc.com",
+      functionId: itFunctionId,
+      departmentId: itDepartment.id,
+      jobTitle: "Analyst",
+    },
+    BASE,
+    -1,
+  );
+  const lapsedRedemption = await exchangeInviteRoute(
+    new Request(`${BASE}/api/invite/${lapsedAccount.inviteToken}`, {
+      method: "POST",
+      headers: { origin: APP_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ password: "employee-password-1" }),
+    }),
+    { params: Promise.resolve({ token: lapsedAccount.inviteToken }) },
+  );
+  const lapsedRedemptionBody = await body(lapsedRedemption);
+  assert(
+    lapsedRedemption.status === 410 && lapsedRedemptionBody.code === "EXPIRED_INVITE",
+    "a lapsed invite cannot be redeemed",
+  );
+  const reissueLapsed = await createEmployeeRoute(
+    mutationRequest(createEmployeeCase, {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { employeeId: lapsedAccount.employeeId },
+    }),
+  );
+  const reissueLapsedBody = await body<{ ok: boolean; invite: { url: string; reissued: boolean } }>(reissueLapsed);
+  assert(
+    reissueLapsed.status === 200 && reissueLapsedBody.invite.reissued === true,
+    "an admin can issue a fresh link for a lapsed pending invite",
+  );
+  const freshLapsedToken = inviteTokenOf(reissueLapsedBody.invite.url);
+  const freshLapsedRedemption = await exchangeInviteRoute(
+    new Request(`${BASE}/api/invite/${freshLapsedToken}`, {
+      method: "POST",
+      headers: { origin: APP_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({ password: "employee-password-1" }),
+    }),
+    { params: Promise.resolve({ token: freshLapsedToken }) },
+  );
+  assert(freshLapsedRedemption.status === 200, "the fresh link for a lapsed invite works");
+
+  // Cross-Organization scoping: another tenant's Employee id is a 404 that is
+  // byte-identical to a missing id, and never creates an account in either tenant.
+  const otherDepartmentId = await insertDepartment(
+    otherOrganizationId,
+    otherFunctionId,
+    "other-department",
+    "Other Department",
+    1,
+  );
+  const otherEmployeeId = await insertEmployee(
+    otherOrganizationId,
+    "Other Tenant Employee",
+    "other.tenant.employee@other.test",
+    otherFunctionId,
+    otherDepartmentId,
+    "Consultant",
+  );
+  const crossEmployeeInvite = await createEmployeeRoute(
+    mutationRequest(createEmployeeCase, {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { employeeId: otherEmployeeId },
+    }),
+  );
+  const missingEmployeeInvite = await createEmployeeRoute(
+    mutationRequest(createEmployeeCase, {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { employeeId: 999_999 },
+    }),
+  );
+  const crossEmployeeInviteBody = await body(crossEmployeeInvite);
+  const missingEmployeeInviteBody = await body(missingEmployeeInvite);
+  assert(
+    crossEmployeeInvite.status === 404 && crossEmployeeInviteBody.code === "EMPLOYEE_NOT_FOUND",
+    "another Organization's Employee cannot be invited",
+  );
+  equal(
+    crossEmployeeInviteBody,
+    missingEmployeeInviteBody,
+    "a cross-Organization Employee id is byte-identical to a missing Employee id",
+  );
+  assert(
+    (await listEmployeeAccountStatuses(otherOrganizationId)).size === 0,
+    "a refused cross-Organization invite creates no account in the other tenant",
+  );
+
+  console.log("Provisioning: failed submits return a clear validation error and create nothing");
+  const employeesBeforeInvalid = await listEmployees(organizationId);
+  const invalidEmployee = await createEmployeeRoute(
+    mutationRequest(createEmployeeCase, {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: {
+        name: "Missing Job Title",
+        email: "no.job.title@hk.pwc.com",
+        functionId: itFunctionId,
+      },
+    }),
+  );
+  const invalidEmployeeBody = await body(invalidEmployee);
+  assert(
+    invalidEmployee.status === 422 && invalidEmployeeBody.code === "INVALID_INPUT",
+    "a create-account submit without a job title is refused with 422 INVALID_INPUT",
+  );
+  assert(
+    typeof invalidEmployeeBody.error === "string" &&
+      invalidEmployeeBody.error.toLowerCase().includes("job title"),
+    "the validation refusal names the missing job title so the form can show a clear error",
+  );
+  assert(
+    (await listEmployees(organizationId)).length === employeesBeforeInvalid.length,
+    "a failed create-account submit leaves no Employee row behind",
+  );
+  const invalidEmployeeId = await createEmployeeRoute(
+    mutationRequest(createEmployeeCase, {
+      cookie: adminCookie,
+      origin: APP_ORIGIN,
+      jsonBody: { employeeId: "not-a-number" },
+    }),
+  );
+  const invalidEmployeeIdBody = await body(invalidEmployeeId);
+  assert(
+    invalidEmployeeId.status === 422 && invalidEmployeeIdBody.code === "INVALID_INPUT",
+    "a malformed employeeId is refused with 422 INVALID_INPUT",
+  );
+
+  console.log("Manage Accounts: account state drives the offered action");
+  assert(
+    EMPLOYEE_ACCOUNT_ACTIONS.none.label === "Not invited" &&
+      EMPLOYEE_ACCOUNT_ACTIONS.none.action === "invite" &&
+      EMPLOYEE_ACCOUNT_ACTIONS.none.actionLabel === "Invite",
+    "an Employee with no account is offered Invite only",
+  );
+  assert(
+    EMPLOYEE_ACCOUNT_ACTIONS.invited.label === "Invite pending" &&
+      EMPLOYEE_ACCOUNT_ACTIONS.invited.action === "reissue" &&
+      EMPLOYEE_ACCOUNT_ACTIONS.invited.actionLabel === "Reissue link",
+    "a pending account is offered Reissue link only",
+  );
+  assert(
+    EMPLOYEE_ACCOUNT_ACTIONS.active.label === "Active" &&
+      EMPLOYEE_ACCOUNT_ACTIONS.active.action === null &&
+      EMPLOYEE_ACCOUNT_ACTIONS.active.actionLabel === null,
+    "an active account offers no invite action",
+  );
+  assert(
+    Object.values(EMPLOYEE_ACCOUNT_ACTIONS).every(
+      (entry) => !`${entry.label} ${entry.actionLabel ?? ""}`.toLowerCase().includes("demo"),
+    ),
+    "Manage Accounts account copy carries no demo wording",
+  );
+
   const signedMissing = `${BASE}${createArtifactDownloadUrl(999_999, organizationId).url}`;
   const missingArtifact = await downloadRoute(new Request(signedMissing), {
     params: Promise.resolve({ id: "999999" }),

@@ -129,10 +129,13 @@ components:
 **Authoritative for:** the built visual world — tokens, surfaces, typography, component patterns and the state vocabulary. Product intent is [PRODUCT.md](PRODUCT.md), domain vocabulary is [CONTEXT.md](CONTEXT.md), decisions are indexed in the generated [ADR index](docs/adr/README.md), and current status is generated in [STATUS.md](STATUS.md). Start at the [documentation map](docs/README.md).
 
 **Status:** the built world, refreshed for the 2026 UI-refresh review set (spec #63 Waves 1–2, the
-#114/#124 direction, the #131 Impeccable pass, then tickets #173–#184). This document describes what
-ships in `src/app/globals.css`, `tailwind.config.ts` and `src/components/ui.tsx`; where prose and code
-disagree, the code is normative and this file is the bug. The UI-refresh decisions are recorded in
-ADRs 0047–0051.
+#114/#124 direction, the #131 Impeccable pass, then tickets #173–#184) and updated for the Employee
+walkthrough (#337–#347, ADR-0065: Assessment-level Attempts, the per-Attempt Assessment report and
+the admin Assessment preview). This document describes what ships in `src/app/styles/`
+(`tokens.css`, `base.css` and the per-surface `session.css`, `report.css`, `admin.css`),
+`tailwind.config.ts` and `src/components/ui.tsx` plus the employee and admin surfaces it names;
+where prose and code disagree, the code is normative and this file is the bug. The UI-refresh
+decisions are recorded in ADRs 0047–0051; the employee-walkthrough decisions in ADR-0065.
 
 ## 1. The world
 
@@ -154,24 +157,29 @@ demo. Nothing from it survives as a visual instruction. The evidence it carried 
 clothes: provenance sits in one **Session details** disclosure per report surface, and the words carry
 the meaning the annotations used to. On the chat surface the Session details popover keeps only the
 operational facts — Model, Session token limit, tokens used, Started — while the Session report keeps its
-audit facts (provider model, Target token usage, Attempt status/policy, start/finish).
+audit facts (provider model, Target token usage, Session status/policy, start/finish).
 
 The theme source is `docs/research/pwc-hk-visual-identity.md` (PwC Hong Kong's measured palette, type
 scale, geometry and component patterns, captured from served CSS and computed styles). Only the general
 theme is borrowed: palettes, flat material, restraint and typography. The site's marketing layouts, mega
 menus and hero patterns are deliberately **not** adopted — with one recorded exception: the two
-confirmed demo dashboards (T-20261211-001 Employee home, T-20261211-002 Organisation overview) were
+confirmed dashboards (T-20261211-001 Employee home, T-20261211-002 Organisation overview) were
 agreed with the issuer against supplied reference screens, so they use the editorial type scale, the
 faceted orange hero and their own scoped CSS Module palettes. The rest of the product does not.
 
 ## 2. Tokens
 
-All values live once in `src/app/globals.css` (`:root`) and are mirrored in `tailwind.config.ts`.
+All values live once in `src/app/styles/tokens.css` (`:root`) and are mirrored in `tailwind.config.ts`.
+Shared base elements and primitives live in `src/app/styles/base.css`; session-only, report-only and
+admin-only rules live in their own stylesheets and are imported by the surfaces that render them, so a
+surface edit invalidates only that surface's route stylesheet.
 Legacy names (`paper`, `plate`, `measure`, `signal`, `ready`, `graphite`, `rule`) remain as aliases so a
 surface being restyled cannot break mid-flight; new work uses the canonical names. The two confirmed
-demo dashboards are the recorded exception: their approved reference palettes are local `--heat*` /
-`--rf-*` / case tokens inside their scoped CSS Modules, and they graduate into `:root` when the
-level/assignment model lands and the screens become real.
+dashboards are the recorded exception: their approved reference palettes are local `--heat*` /
+`--rf-*` / case tokens inside their scoped CSS Modules. The Employee home's Outstanding work is
+live; its four analytics cards keep approved static figures, and the admin Organisation overview
+stays the approved static screen until the level/assignment model lands, when the scoped tokens
+graduate into `:root`.
 
 **Colour, and what each is allowed to do**
 
@@ -195,7 +203,7 @@ chart-only signal, and never decoration.
 **Type**
 
 The refreshed surfaces share **one role-based type scale** (#173). Every step is a named role in
-`src/app/globals.css` (`--text-*`) and mirrored in `tailwind.config.ts`; a surface uses the role class
+`src/app/styles/tokens.css` (`--text-*`) and mirrored in `tailwind.config.ts`; a surface uses the role class
 rather than an ad-hoc size.
 
 | Role | Size / weight | Class |
@@ -219,7 +227,7 @@ letter-spacing, no text-transform anywhere** in interface copy. Labels are sente
 caps. Numbers are tabular wherever they are compared in a column (`num`/`tnum`). Mono is used only for
 code blocks, the examinee's authored prompt and stored replay content, never for labels or provenance.
 
-Fonts are self-hosted WOFF2 in `public/fonts/` (`@font-face` in `globals.css`). They are free stand-ins
+Fonts are self-hosted WOFF2 in `public/fonts/` (`@font-face` in `src/app/styles/tokens.css`). They are free stand-ins
 for PwC's proprietary ITC Charter / Helvetica Neue; if a licence is confirmed, swap the two faces without
 changing the type scale. **The PwC logo is used under the client's authorisation** (#219, ADR-0056): the
 header and signed-out surfaces carry the PwC lockup followed by the quiet serif **AI Skill Scanner** wordmark
@@ -242,7 +250,12 @@ and a hairline divider, and the favicon crops the PwC colour mark from the same 
   groups sub-content, never as an orphaned label.
 - 8px base spacing. 40px page gutters at desktop (28px tablet, 20px phone); 56–64px between sections;
   generous whitespace inside tables and panels.
-- Content container 1280px; prose measures cap around 68–78ch.
+- Content container 1280px; prose measures cap around 68–78ch. The **Employee home** stays
+  full-bleed at every viewport with its 1440 design type/card sizes (no 1450px frame and no
+  proportional scaling). The **Admin Organisation overview** carries the page-scoped T-20261214-005
+  **variant A max-width cap**: above 1440 its content frames at 1450px and centres while type,
+  cards and spacing keep their 1440 design sizes. The shared recurring header (52px employee, 56px
+  admin) stays full-width/fixed and is never part of a content cap.
 - Focus is a 2px black outline with 2px offset. The composer focus is a double black hairline. Selection
   uses the warm orange tint.
 - **Motion is one grammar, not decoration**: `--ease: cubic-bezier(0.2, 0.7, 0.2, 1)` with 150ms for
@@ -261,15 +274,21 @@ content of a control carries an explicit `aria-label` and the decorative ones ar
 
 ## 4. Chrome and navigation
 
-`src/components/AppTopbar.tsx`, `NavLinks.tsx`, `Menu.tsx`, `AccountMenu.tsx`, `PublicShell.tsx`.
+`src/components/AppTopbar.tsx`, `EmployeeTopbar.tsx`, `NavLinks.tsx`, `Menu.tsx`, `AccountMenu.tsx`, `PublicShell.tsx`.
 
-- **Header** (72px white): the PwC logo and the AI Skill Scanner wordmark on the left — no role, no page
-  title; primary navigation
-  **Dashboard · Question log · Manage Accounts**; a **Settings** menu (operator console only: Usage & cost,
+- **Admin header** (56px white, `AppTopbar`): the PwC logo and the quiet serif AI Skill Scanner wordmark
+  on the left — no role, no page title; primary navigation
+  **Dashboard · Question log · Assessments · Manage Accounts**; a **Settings** menu (operator console only: Usage & cost,
   Configuration register, Platform record) and an **account avatar menu** (name, email, role,
-  Organization, Sign out) on the right. Role appears **only** in the account menu.
-- **Active navigation** is a 3px orange underline flush with the header edge. Primary navigation is three
-  places; operator views live behind Settings and never compete with daily navigation.
+  Organization, Sign out) on the right. Role appears **only** in the account menu. The 56px admin
+  header is shared by every admin page so moving between admin surfaces never changes the chrome.
+- **Employee header** (52px white, `EmployeeTopbar`): the PwC logo and the sans **AI Skill Scanner**
+  wordmark, one primary navigation — **Dashboard · Assessments · Course Library** — and the same
+  account avatar menu (round 34px). Insights is removed in v1. Every employee surface (home,
+  Assessments, Assessment report, Course Library) renders this same `EmployeeTopbar`; it is fixed at
+  52px and is not scaled by a dashboard sizing layer.
+- **Active navigation** is a 3px orange underline flush with the header edge. Admin primary navigation
+  is four places; operator views live behind Settings and never compete with daily navigation.
 - **Menus** are plain disclosures, not ARIA menus: opening moves focus to the first control, Escape
   closes and returns focus to the trigger, clicking outside closes.
 - **Footer**: a slim grey band with one-line provenance statements, never a second navigation.
@@ -296,7 +315,7 @@ A marker is allowed only for state that changes and drives a decision:
 
 Everything else is **plain text**: question type, counts, programme versions, model ids, certificate state,
 Material identifiers (`{{material_1}}`), text-format hints, "design claim", a directory's normal login
-states, and a **No score** Attempt. Fingerprints stay in the evidence and configuration version; admin copy
+states, and a **No score** Session record. Fingerprints stay in the evidence and configuration version; admin copy
 prints no hash (#167). `Archived` is normalised to the pending tone wherever it appears. The same fact is
 stated once — version/readiness/model once per workbench — and provenance goes into a **details
 disclosure**: Session details on the chat surface (its operational facts only) and on the Session report
@@ -311,10 +330,17 @@ words for stored values (#174, ADR-0051):
   Session that reached its time limit reads **Finished**, with the same ready marker as an explicit
   finish; the stored `expired` token stays frozen for historical records and analytics, and "Expired" is
   retired as a current state word. The mapping stays total over every enum value.
-- Attempt `unscored|scoring|scored|failed` → **No score** / Scoring in progress / Scored / Assessment
-  failed. A finished Conversation Attempt whose Question has no instrument reads **No score** as plain
-  text with **no marker** — never a fabricated score and never a promised assessment. The words "Not
-  assessed" are retired; the stored `unscored` token stays frozen.
+- Assessment-level Attempt `in_progress|submitted` is stored on `assessment_attempts`; the employee
+  surfaces show the derived row state **Not started** / **In progress** / **Scoring** / **Completed**
+  (a time-limit end is still Completed, with `submission_reason = time_limit`). The Final Score always
+  carries its Attempt context. There is no per-Question Attempt state word: a Session record's own
+  status maps as below.
+- Session record (the per-Question `attempts` row) `unscored|scoring|scored|failed` → **No score** /
+  Scoring in progress / Scored / Assessment failed. A finished Conversation Session whose Question has
+  no instrument reads **No score** as plain text with **no marker** — never a fabricated score and
+  never a promised assessment. The words "Not assessed" are retired; the stored `unscored` token stays
+  frozen. In an Attempt result a Question with no scored Session counts 0 without a per-Question
+  explanation.
 - guardrails `allow|warn|throttle|block` → Allowed / Warned / Throttled / Blocked.
 - validation `passed|failed` → Executed / Execution failed — the certificate is an execution record, not
   a pass line. A replay case reads Judged / No judgement.
@@ -419,31 +445,66 @@ their configuration names, **Prompt injection** and **Relevance check**.
 
 ## 7. Admin surfaces
 
-`/admin/dashboard`, `/admin/questions`, `/admin/people`, `/admin/cost`, `/admin/configuration`,
-`/admin/platform`, and the per-Question config and Session register routes.
+`/admin/dashboard`, `/admin/questions`, `/admin/questions/new`, `/admin/questions/[key]/config`,
+`/admin/questions/[key]/sessions`, `/admin/questions/[key]/examinee`, `/admin/assessments`,
+`/admin/assessments/[id]`, `/admin/assessments/[id]/preview`, `/admin/people`, `/admin/cost`,
+`/admin/configuration`, `/admin/platform`.
 
 - **Dashboard**: the confirmed **Organisation overview** (T-20261211-002). A full-width page head
   (serif title, Organization · quarter · headcount, a Function segmented control, a team select and
   Export — the filters and Export are illustrative in this cut), then one aligned 2x2 grid: two
   ring-stat tiles over the individual-score plot (one dot per assessed employee inside the
-  Novice–Expert bands, pattern-coded company/Business/IT benchmark lines, level pills and a
+  Foundational–Fluent bands, pattern-coded company/Business/IT benchmark lines, level pills and a
   0–100 axis); three 270-degree target gauges with the 60% tick; a Function x Department heat map
   with a five-step orange scale and legend; and the Employees list whose Complete / In progress /
   Not started tabs and level badges open an assigned-work window (shared Dialog primitive;
-  Escape, backdrop and Close return focus). The page is a **static demo screen** until the
-  level/capability/assignment model is specified: every figure comes from the ticket's approved
-  demo data module, not from stored Sessions. It fits one screen with no page scroll at 1440x900,
-  1440x1080 and 1280x800, and stacks with normal scrolling below 1081px.
+  Escape, backdrop and Close return focus). The page stays the **approved static screen** until the
+  level/capability/assignment model is specified: every figure comes from the approved static
+  figure module, not from stored Sessions, and the client surfaces carry no provenance label. It
+  fits one screen with no page scroll at 1440x900, 1440x1080 and 1280x800, and stacks with normal
+  scrolling below 1081px.
+- **Assessments list**: `/admin/assessments` — a name search and the **All / Published / Draft**
+  status tabs over one table of **Assessment · Examinees · Questions · Started · Status** and the
+  row actions. **Started** is distinct employees with an Assessment Attempt or an examinee Session
+  under the Assessment (Preview Runs never count); the monitoring read model also carries the
+  in-progress and submitted Attempt counts. Each row's **Preview** action opens the material-valid
+  Assessment preview, or stays disabled with the first blocker's reason when the gate is closed. A
+  **New assessment** action opens the builder. The Assessment name links into the builder.
+- **Assessment builder**: `/admin/assessments/[id]` — a left Index of label-only sections (**Publish ·
+  Details · Questions · Scoring · Examinees · Attempt policy · Report granularity**) beside one open
+  section page under a persistent builder bar (**Preview assessment · Save draft · Publish**).
+  Details authors the name, description and the optional display-only **Due date**; Attempt policy
+  authors the required **Time limit (minutes)** (5–180 minutes for 300–10800 s, one clock from Start)
+  plus **Maximum attempts / Unlimited attempts** and the **Final score** aggregation. Publishing
+  freezes the Questions and order, weights, Attempt policy, time limit, due date, Examinee snapshot
+  and report granularity into an immutable version. **Preview assessment** follows the same
+  material-valid gate and previews the saved Assessment.
+- **Assessment preview**: `/admin/assessments/[id]/preview` — the admin **Preview Run** journey. It
+  walks the version's Questions in order through the shared Examinee View runners (a never-published
+  Draft previews its saved Questions; a published Assessment previews its latest published version),
+  shows the Assessment time limit for reference without enforcing an Attempt clock, and discloses
+  itself with one persistent word-only shell line **Preview Run — no Attempt recorded**. Entry is the
+  Preview action on the Assessments list row and **Preview assessment** in the builder bar. The gate
+  is **material-valid** (Ready gates employees only): each Question is checked with the same rule
+  and reason as the Question log, Session register and Examinee preview page; a blocked gate shows
+  the reason and the blocker list. The journey offers **Next question** and on the last Question
+  **Finish preview**, ending on the **Assessment report in preview mode**, computed in memory from
+  the Preview Sessions with the same aggregation, learner label, strengths/gaps and **Next steps** — no
+  cohort, no percentile, no Final Score and no Attempt context — with **Back to Assessments**, **Open
+  builder** and **Preview again**. Preview Runs never create an Attempt, a report row, a monitoring
+  count, a peer or a percentile; their Preview Sessions remain in the Session register's **Preview
+  Runs** table.
 - **Question log**: a flush table of Questions under the composable **Function**, **Question type** and
-  **Keyword** filters, with no summary band and no attempts footnote. The columns are **Question ·
-  Question type · Function · Status · Attempts · Avg score · Config · Report · Preview**; Question type
-  is its own plain-label column, the Question key leaves the title cell, and the three row actions are
-  right-aligned main headers with no Actions group. Readiness is a marked word with its reason,
-  attempts/average are plain numbers, and Archived keeps its marker. The keyword search is labelled
-  **Search question title** (its matcher still covers the immutable Question key as well as the title).
-  The filter state lives in the query string: every facet link and the search form rewrite it, a copied
-  URL restores the view, and clear-filters returns to the unfiltered log. The Function filter is
-  **All functions / Business / IT**.
+  **Keyword** filters, with no summary band and no footnote. The columns are **Question ·
+  Question type · Function · Status · Sessions · Avg score · Config · Report · Preview**; a
+  Question's count column is **Sessions** (the per-Question Session records) plus **Avg score**.
+  Question type is its own plain-label column, the Question key leaves the title cell, and the
+  three row actions are right-aligned main headers with no Actions group. Readiness is a marked word
+  with its reason, sessions/average are plain numbers, and Archived keeps its marker. The keyword
+  search is labelled **Search question title** (its matcher still covers the immutable Question key
+  as well as the title). The filter state lives in the query string: every facet link and the search
+  form rewrite it, a copied URL restores the view, and clear-filters returns to the unfiltered log.
+  The Function filter is **All functions / Business / IT**.
 - **Manage Accounts**: one page with the **Employee access** invite form and the **Directory**, a plain table of
   the Organization's employees with the columns **Name · Email · Function** and no header action. The tab
   and page title are Manage Accounts (the route stays `/admin/people`); the retired `/admin/employees`
@@ -479,9 +540,9 @@ their configuration names, **Prompt injection** and **Relevance check**.
   earlier messages is always available, so branching is not a toggle. **Guardrails** are the two
   always-enforced cards described in §6 (Prompt injection, Relevance check) with no checkboxes, badges
   or classifier choice and the required task-relevant statement. The Question no longer authors a
-  Function, dimension weights or an Attempt policy (#325): those are Assessment-owned (ADR-0059,
-  ADR-0062) and an inline note on the Scoring tab says so, while stored legacy values stay readable
-  for historical Attempts. The **Scoring** tab opens directly on the
+  Function, dimension weights, an Attempt policy or a time limit (#325, #341): those are
+  Assessment-owned (ADR-0059, ADR-0062, ADR-0065) and an inline note on the Scoring tab says so,
+  while stored legacy values stay readable for historical Sessions. The **Scoring** tab opens directly on the
   rubric section, which holds the group switcher — **Deliverable (N)** / **Prompting (N)** /
   **Token Efficiency** on a Conversation, **Output (N)** / **Prompt (N)** on a Single prompt, the first
   group default, with each count the live number of fields in that group and Token
@@ -528,7 +589,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   rail keeps its name, shows readiness, **Run validation**, and the settled **Result** with the status on
   the left edge, Issued, **Assessor model**, Reference score and one **View replay log** button (§6).
   Version, readiness reason and certificate state appear once each; the provenance aside, its
-  History/rollback list and the demo-seed attribution are retired. Helper copy stays functional;
+  History/rollback list and the seed attribution are retired. Helper copy stays functional;
   warnings are reserved for actions that need one; archive / delete opens in the shared **Dialog** from a
   quiet save-bar trigger (the Lifecycle explanation, archive/restore, permanent delete with its
   confirmation steps, the archived-state note and action errors inside the dialog body); action errors
@@ -536,28 +597,34 @@ their configuration names, **Prompt injection** and **Relevance check**.
 - **Configuration register / Platform record**: read-only operator views behind Settings. One row per
   Question with readiness, instrument, agent, budgets, certificate and Reference Score; provider mode,
   secrets-configured and screening/egress flags are explicit state. The register stacks on phones.
-- **Session register**: the per-Question list of terminal Sessions — **Employee Attempts** and **Preview
-  Sessions** in two flush tables under one 2px rule each, sharing one fixed
+- **Session register**: the per-Question list of terminal Sessions — **Employee Sessions** and **Preview
+  Runs** in two flush tables under one 2px rule each, sharing one fixed
   Employee/Score/Submission Time/Report column grid with left-aligned headers and cells, the preview
   table reading **Preview run · Score · Submission Time · Report** with stable finish-order **Preview 1
-  / Preview 2** values. Score-only rows for scored Attempts, a plain unmarked status word for a no-score
-  row, no Conversation stamp and no duplicate rule above the first table. The header is the Question
-  title with its type, readiness and attempt/preview counts; no statuses link or route is offered.
-  Abandoned work is excluded and no internal Session or Attempt number is printed. Every row links to
-  the shared Session report. A URL-held filter bar above the tables narrows by employee name or email,
-  Session origin, score state and finished date (#225); a filtered view never renumbers the Preview runs.
-  The Evaluation result view's **Rubric evidence** grouping uses the same one-title-per-rule rule.
+  / Preview 2** values. The header is the Question title with its type, readiness and the counts
+  **N Employee Sessions · N Preview Runs**; the Sessions filter offers **All Sessions / Employee
+  Sessions / Preview Runs**. Score-only rows for scored Sessions, a plain unmarked status word for a
+  no-score row, no Conversation stamp and no duplicate rule above the first table. No statuses link or
+  route is offered. Abandoned work is excluded and no internal Session or Attempt number is printed.
+  Employee Sessions are one Question's record inside an Assessment Attempt (or a legacy direct
+  Session), never Assessment-level Attempts. Every row links to the shared admin Session report. A
+  URL-held filter bar above the tables narrows by employee name or email, Session origin, score state
+  and finished date (#225); a filtered view never renumbers the Preview Runs. The Evaluation result
+  view's **Rubric evidence** grouping uses the same one-title-per-rule rule.
 
 ## 8. Session report
 
-`src/components/report/SessionReport.tsx` is the shared read-only record of a stored Attempt or Preview
-Session, mounted at the `/sessions/<session id>` route that the admin Session register and an employee's
-own Attempt history both link to. It never offers an action, never recalculates a score, and never
-fabricates one.
+`src/components/report/SessionReport.tsx` is the admin's read-only per-Question **Session report** for a
+stored Session record — one Question's Session inside an Assessment Attempt, a legacy direct Session,
+or a Preview Run — mounted at the `/sessions/<session id>` route. It is an admin surface: an employee
+visiting the route is redirected to the per-Attempt **Assessment report** for the Attempt the Session
+ran under (a legacy direct Session is refused). It never offers an action, never recalculates a score,
+and never fabricates one.
 
 - The page header owns the Session's state (a finished Session reads **Finished** whether it finished
-  explicitly or hit its time limit; abandoned reads Abandoned; the "Not calibrated — evidence attached"
-  label). The report does not restate its own read-only nature: the closing read-only sentence and the
+  explicitly or hit its time limit; a `pending` Session record in an in-progress Attempt reads
+  **Pending scoring** until Submit assessment scores it; abandoned reads Abandoned; the
+  "Not calibrated — evidence attached" label). The report does not restate its own read-only nature: the closing read-only sentence and the
   page footer are retired. The active-session screen keeps its own "Session report is frozen at finish"
   footer, which explains a different state.
 - The record is **sectioned, not one long scroll**: `ReportSections` renders **Scoring · Transcript ·
@@ -574,11 +641,11 @@ fabricates one.
   full-marks sentence is printed here, and there is no separate field "Not elicited" label — the
   field evidence states it.
 - **Peer comparisons** sit on the same single 0–100 track used at field and breakdown level: a fill, a
-  dashed **Peer average** marker, the peer Attempt count and a signed delta line (`+5.7 points above peer
+  dashed **Peer average** marker, the peer Session count and a signed delta line (`+5.7 points above peer
   average`, `Level with peer average`). An **Overall peer comparison** sits beside the Score hero. The
-  seam only counts other employees' stored **scored** Attempts at the **same Question in the same
+  seam only counts other employees' stored **scored** Sessions at the **same Question in the same
   Organization** (Preview Sessions can never contribute), averages the stored dimension/field results and
-  blanks a measure the viewed Attempt did not store. Under **3** peer Attempts the track renders the fill
+  blanks a measure the viewed Session did not store. Under **3** peer Sessions the track renders the fill
   and count with **Not enough peer attempts yet** and no marker or delta (ADR-0048).
 - **Field evidence** is the report's own presentation (#180, ADR-0048): each rubric field is a collapsed
   row with the Title, the assessor's one-line overview when stored, and the Scoring rule immediately left
@@ -592,8 +659,8 @@ fabricates one.
   amendment) — so the Feedback block labels it **Prompting tips:**. Breakdown sections are headed
   **Breakdown of Deliverable score** / **Breakdown of Prompting score** with the shared subtitle and
   a percentage + field-count aside. A historical
-  Attempt renders only the content it stored; no overview, criteria, tip or peer figure is ever
-  fabricated. The examinee result view keeps its older `ScoreSummary` presentation; a Conversation
+  Session record renders only the content it stored; no overview, criteria, tip or peer figure is ever
+  fabricated. The Admin Preview result view keeps its older `ScoreSummary` presentation; a Conversation
   replay log reuses this Scoring presentation (the Score plate and the field breakdown rows) without the
   Feedback block or peer comparisons (#192), and its Overview keeps the validation dimension roll-up and
   assessor model row.
@@ -607,35 +674,61 @@ fabricates one.
   Allow verdicts are never rendered. A guardrail-refused input appears verbatim labelled **Examinee ·
   Blocked message**, with no Turn number, under one **Message blocked** notice that names the
   configuration guardrails **Prompt injection** / **Relevance check** with their reasons and states no
-  Attempt bookkeeping. Tool calls and Skill invocations stay recorded in the Event log and the frozen
+  Session bookkeeping. Tool calls and Skill invocations stay recorded in the Event log and the frozen
   evidence but are not rendered, and there is no separate guardrail-verdict table.
 - **Deliverable** holds the confirmed final response — the last Agent reply on the Active Path — with
-  signed download links for the files the Agent generated on it (a historical Attempt shows the
+  signed download links for the files the Agent generated on it (a historical Session shows the
   Submission it stored, never recomposed); its explanatory subtitle is retired.
 - **Interrupted attempts** prints each Turn the examinee stopped mid-reply with its input verbatim and
   how long it ran, marked not counted.
 - **Session details** holds the operational facts as plain rows: Question, Function, Question type,
   Examinee (or "Not attributed — Preview Session"), Started, Finished, provider model, **Target token
-  usage** when recorded, Score out of 100, and the Attempt policy in words. The Question key, the
+  usage** when recorded, Score out of 100, and the stored Attempt policy in words. The Question key, the
   delivered image-materials row and the closing evidence sentence are retired. It prints no internal
   Session or Attempt number, and no configuration version, hashes, Harness Profile, effective prompt or
   Materials list.
 - A Preview Session reuses the same report; when its pinned instrument has rubric fields it is judged like
-  an Attempt and shows its preview score in Scoring, while it still never becomes an Attempt.
+  a Session record and shows its preview score in Scoring, while it still never becomes an Attempt.
 
-## 9. Examinee View — the two runners and the chat surface
+## 9. Examinee View — the Session runner surfaces and the chat surface
 
-The Examinee View is what an employee takes and what an admin previews: identical behaviour.
+The Examinee View is what an employee takes and what an admin previews: identical behaviour. One
+shared **Session runner** owns both Question surfaces across the direct, Attempt and Preview
+deliveries; a delivery-mode seam carries only what differs between them (the Session start payload,
+whether the Attempt clock and handoff apply, resume, where finishing goes and the Preview
+disclosure), and the policies that follow from the mode derive from it. Inside an
+Assessment Attempt the runners carry the shared **Attempt band**: it names the Assessment, the
+Question position (`Question N of M`), the Attempt position (`Attempt N of M`) and **Exit
+assessment**. The one **Time remaining** countdown lives in the session header, derived from the
+server's Attempt deadline and never pausing; expiry asks the server to auto-submit and opens the
+per-Attempt Assessment report. **Exit assessment** opens a truthful confirmation dialog: leaving keeps
+the Attempt in progress and the timer running, and the Attempt resumes from the Assessments list or
+home (there is no abandon action and no submit-and-exit). A finished Question offers **Next question**
+(or **Stay on this question**); the last Question's explicit **Submit assessment** finishes the Attempt
+and opens its report — there is no per-Question report link in the journey and no Attempt overview
+page (Start / Resume / New attempt resolve straight into the current Question). Finishing a Question
+inside an Attempt records its answer/transcript/deliverable and evidence but calculates no score and
+queues no judge: the surface shows only the Question-finished handoff (**Next question**, or the
+last-Question **Submit assessment** confirmation). Dismissing the handoff with **Stay on this
+question** leaves the submitted answer and a quiet finished state, with no score, answer key,
+feedback, judge-progress view or result panel. Scoring happens once at **Submit assessment** or the
+deadline auto-submit; the report then opens in its scoring or completed state.
 
 **Single-Turn runners** (Multiple Choice, Single prompt) keep the page shell: a serif question title and
-ledge, the Statement/Materials, one response surface, a countdown, and the result view. On desktop the
+ledge, the Statement/Materials, one response surface, a countdown, and (for Admin Preview Runs only)
+the result view. On desktop the
 Materials | Response split is resizable — a 24px drag handle with a 1px hairline, keyboard operable as a
 vertical separator (Arrow keys, Home/End) and restored from browser storage per surface; double-click
-restores the designed 5/12 split. Below 1280px the panes stack and the handle is not rendered. Expected
-output is hidden while the examinee is working and appears only once the run is finished (#226). The result view
-shows the weighted total, the dimension scores as a labelled flat strip, the answer key or the
-same explanatory field sections the Session report's Scoring section uses (measurement, formatted score
-and progress, full-marks requirement, judge evidence), and the agent output, all read-only.
+restores the designed 5/12 split. Below 1280px the panes stack and the handle is not rendered.
+**Expected output** is shown in the brief rail throughout Single prompt and Multiple choice Sessions,
+as Conversation does; the earlier hidden-while-working rule (#226) is superseded (#343, ADR-0065). The
+result view (Admin Preview Runs) shows the weighted total, the dimension scores as a labelled flat strip,
+the answer key or the same explanatory field sections the Session report's Scoring section uses
+(measurement, formatted score and progress, full-marks requirement, judge evidence), and the agent
+output, all read-only. A Preview finish keeps its **View report** path. Inside an Attempt a finished
+Question shows only the handoff and the completion plate, with no result view. A legacy direct employee
+finish shows no immediate per-Question result, answer key, feedback or Session-report link and returns
+to the employee home.
 
 **The Conversation chat surface (focus mode; `src/components/examinee/Chat*`, Variant A "case file")**
 has no app chrome:
@@ -664,10 +757,13 @@ has no app chrome:
   shared Dialog — a read-only excerpt of the final Agent reply, the generated files that will be
   attached, and the statement that the last reply and every Active-Path Turn will be assessed and the
   conversation becomes read-only; Cancel returns focus to the trigger and **Submit for evaluation**
-  finishes. Finishing navigates **directly to the Session report**; the intermediate submitted screen
-  (Session finished notice, View report step, Conversation submitted card) is retired, and a terminal
-  Session address redirects to the report. There is no Submission editor, revision or attachment
-  control.
+  finishes. In a Preview Session, finishing navigates **directly to the Session report**; a legacy
+  direct employee Session returns to its back route (the employee home or Assessment overview) because
+  the per-Question Session report is admin-only. The intermediate submitted screen (Session finished
+  notice, View report step, Conversation submitted card) is retired, and a terminal Session address
+  redirects accordingly. Inside an Attempt, finishing shows the Question-complete bar with **Next
+  question** / **Submit assessment** and never a per-Question report link. There is no Submission
+  editor, revision or attachment control.
 - **Session started** is the title of a title-only system notice: no body, no terminal full stop.
 - **Transcript** (independently scrolling, ≈820px max): user Turns are right-aligned tinted blocks with
   their files/Materials inside, `You · Turn n` metadata and an edit icon. Agent replies carry a 28px
@@ -695,8 +791,10 @@ has no app chrome:
   state-specific copy. The Enter hint line is unchanged. Attachments, edit and regenerate stay gated with
   the sending rule; removable attachment/Material chips sit before send; the composer closes after finish.
 - **Terminal Session**: the composer closes with "This Session is closed. The conversation is read-only
-  evidence." A finished or time-limit Session has already moved to its report; only an abandoned Session
-  keeps an inline notice, because an abandoned Session has no frozen record to open.
+  evidence." A finished or time-limit Preview Session has already moved to its report; a finished direct
+  employee Session returns to its back route (the per-Question Session report is admin-only); inside an
+  Attempt the Question-complete bar takes over; only an abandoned Session keeps an inline notice,
+  because an abandoned Session has no frozen record to open.
 - **Markdown is sanitised**: model output is untrusted, raw HTML never renders and `javascript:`/`data:`
   URLs are dropped. Tables scroll inside their message, never the page.
 
@@ -706,18 +804,104 @@ message or replays the log. Only repeated real failures produce one inline syste
 
 ## 10. Employee View
 
-The employee home is the confirmed single-screen **AI-fluency dashboard** (T-20261211-001): the shipped
-brand header over the faceted orange hero, the page head with the next-deadline strip and Course Library /
-Continue learning actions, then Your AI fluency, Learning progress, Score breakdown, Outstanding work and
-Key takeaways and next steps. Its score, percentile, standing, learning progress and due work are the
-ticket's approved **static demo data**; the employee's real identity (name, Organization, Department,
-Function) and one real action that starts or resumes the next takeable piece of work are real, so the take
-surface stays reachable. It fits one screen with no page scroll at 1440x900, 1280x800 and 1366x768. The
-Ready-Question list, delivered-Assessment list and Attempt history the previous home rendered are not on
-the new home; their take and report routes are unchanged. The take page is the same Examinee View; a
-Conversation takes over the whole viewport in focus mode, and a live Session resumes in place after a
-refresh, reconnect or deployment. Own Attempts and evidence are read-only; a Conversation with no
-instrument reads **No score** as plain text, never a fabricated score.
+The employee surfaces share the settled primary navigation **Dashboard · Assessments · Course Library**
+(Insights is removed in v1) and derive their live figures from the Assessment Attempt read models. The
+client-facing report name is **Assessment report**, never "Assessment result", and no client-facing copy
+mentions "demo".
+
+- **Employee home** (`/employee`): the newest T-20261214-006 **AI-fluency dashboard** on the shared
+  fixed 52px employee header, above the faceted orange hero. The page head carries the greeting, the
+  employee's real Organization/Department/Function and the live status strip (`N Assessments
+  outstanding`, the latest completion, or the empty wording); it has **no action buttons** —
+  Course Library lives in the shared navigation, and the next action is Start / Resume / View report
+  on the Outstanding work row. The grid is **Your AI
+  fluency**, **Learning progress**, **Score breakdown**, **Outstanding work** (the only live card; the
+  others keep the approved static figures, unlabelled), and a full-width **Key takeaways** row with two
+  columns (**What you do well** / **What to improve**). **Your AI fluency** shows the score dial, the
+  four-band learner label (**Foundational / Emerging / Practicing / Fluent**, with the issuer
+  definitions), percentile, four-band standing ladder and rank percentiles; the movement delta is not
+  shown on the home. **Learning progress** shows the three learning categories with catalogue totals
+  (**Foundational AI Skills** `1 of 3`, **Using AI Skills** `1 of 5`, **Building AI Skills** `0 of 2`)
+  and the Courses-completed stat **2 Courses completed (of 10 in the library)**; the category names and
+  totals come from the ten-course catalogue.
+  **Outstanding work** has no "Live" tag: its rows
+  show the state marker + Assessment name, the simplified metadata (`Assessment · Due …` for
+  outstanding; `Assessment · Completed 14 Dec 2026 · Final Score 78.2 · from Attempt 2` for completed;
+  scoring rows name the submission date and Attempt), the muted display-only due date, and Start /
+  Resume or View report. There are no Question/Attempt counts, no Retake and no per-Question report
+  links. The empty state says **No Assessments outstanding**, with an in-card **View Assessments →**
+  link (there is no head action). The home fits one screen at 1440×900,
+  1280×800 and 1366×768 and stays full-width at wider viewports with the 1440 design sizes (shared
+  header fixed). "All Assessments →" targets `/employee/assessments?tab=outstanding|completed`.
+  **Home type and colour system:** the whole dashboard uses four font sizes and three text colours,
+  declared once in `Dashboard.module.css` and reused by every card — display 30px (page title and
+  headline figures), heading 19px (card and coaching titles), body 15px (all copy, rows, content
+  labels and controls) and small 13px (captions, units and meta), scaled by `--ts` at short
+  viewports; text colours are **ink** `#14171a`, **muted** `#575e64` and **accent** `#c52b09`. Card
+  titles are all serif at the heading size;
+  sub-headings (Your standing, Your learning journey, Your performance vs peers) are serif body
+  weight. The two top rows take slightly more height than the coaching row (1.06 / 1.06 / 0.88) so
+  the shorter Key takeaways copy does not leave dead space; the card carries a visible **Key
+  takeaways** title above its two column headings.
+- **Assessments list** (`/employee/assessments`): the shared 52px header, a white hero ("Assessments"
+  + **Back to home** over the faceted art), three tabs **Outstanding / Scoring in Progress / Completed**
+  (`?tab=outstanding|scoring|completed`, each with an honest empty state), and the flat table variant A
+  — **Assessment · Attempts · Time limit · Due · Final Score (Completed only) · actions**. Rows carry
+  the Assessment name (link), description and state line; no Question counts and no inline Attempts
+  expansion. Actions are **Start** / **Resume**, **View report**, and **New attempt** on a Completed row
+  only while the Attempt Policy allows another Attempt (never when exhausted, never Retake). The Final
+  Score cell shows the value with its context (`from Attempt 2 · highest score`, or the average
+  wording). Attempts are reached from the report's Attempts selector; no per-Question scores exist here.
+- **Attempt entry** (`/employee/assessments/[assessmentId]`): resolve-only — there is no overview page.
+  An in-progress Attempt resumes straight at its current Question (or the last-Question Submit state);
+  a not-started Assessment starts its Attempt and opens Question 1; `?action=start` and
+  `?action=retake` (list links) run the same lifecycle; a finished/scoring Assessment opens its report;
+  a deadline/limit refusal redirects to the report or list. Retake/New attempt is never offered from the
+  journey or report.
+- **Attempt journey** (`/employee/questions/[key]?assessmentId=<id>&attempt=<n>`): the shared Examinee
+  View runners inside the session-header/Attempt-band layout. Session header: **Employee home** back
+  link, title/type, the one **Time remaining** clock, submit reason/action (Conversation also keeps
+  Session tokens/details). Band: Assessment | name | Question X of Y | Attempt N of M | **Exit
+  assessment**. Exit opens the truthful resumable confirmation dialog (Keep working / Exit assessment;
+  leaving keeps the Attempt in progress and the clock running). Materials start closed; Expected output
+  stays in the rail throughout. A finished Question records its evidence and opens the handoff overlay
+  (**Next question** / **Stay on this question**) with no per-Question score, answer key, feedback,
+  judge-progress view or result panel; the last Question opens the Submit confirmation (**All Questions
+  finished** — **Submit assessment** / **Keep working**). The deadline auto-submits and opens the report;
+  a Not-Ready Question shows the newest unavailable plate while the Attempt stays resumable. No
+  Previous question.
+- **Assessment report** (`/employee/assessments/[assessmentId]/result`, `?attempt=<n>`; the bare route
+  opens the latest Attempt): the **Dossier C** layout (T-20261214-002 / T-20261214-006) wired to real
+  data on the shared 52px header. Hero: **Assessment report**, identity line, composition strip, Final
+  Score context, and only **Back to home** + **Return to Assessments** (tab-aware; no View Attempts, no
+  Retake/New attempt). The **Attempts** selector sits in the content area under the hero: Attempt N,
+  score, date, selected state, the **Highest score** (or other aggregation) flag on the Final Score
+  source. A full-height left rail carries the overall score ring, the Assessment comparison (peer
+  average and percentile at their thresholds, or the honest fallback), and the learner label — the four
+  **Foundational / Emerging / Practicing / Fluent** bands with their issuer definitions; only when the
+  version has a weighted Question, otherwise **No learner label for this Assessment**. The right column
+  carries **Next steps** (up to three course rows with plain `1 2 3` numerals, category · length, and
+  the **Open Course Library** footer; fallback **No recommended next steps for this Attempt.**), **Result
+  breakdown** (dimension rows with weights and, when the cohort qualifies, peer value + marker +
+  "Peer average" legend; otherwise no peer markers), and two-up **What you did well** / **What to work
+  on** feedback. Any dimension with weight 0 is removed entirely from the report — no breakdown row, no
+  related gap and no related course. States: **incomplete**, **scoring**, and completed (with the
+  zero-flag note); no per-Question detail. Context wording is `first score` / `latest score` /
+  `highest score` / `average score`; the source Attempt is named when the Final Score comes from a
+  different Attempt. At 1440×900 the report fits one screen with no page scroll; the left rail and score
+  ring scale with the viewport while short screens hide the Next steps footer. The Dossier C surface
+  declares its approved five-step type scale and three text colours (`#000`, `#4c5056`, `#c52b09`)
+  as report-scoped custom properties in `ReportBody.module.css`, with the design's legibility floors;
+  this is the documented report-surface exception to the global token sheet, matching the locked
+  T-20261214-006 / T-002 proposal.
+- **Course Library** (`/employee/course-library`): the shared 52px header, white hero ("Course
+  Library" + subtitle + **Back to home** over the art), "All courses" heading/description/count
+  (**10 courses · 3 categories**), and the ten-course grouped table — category group rows **Foundational
+  AI Skills** (3 courses) / **Using AI Skills** (5 courses) / **Building AI Skills** (2 courses) over
+  **Course · Length · Behaviour** columns — with numbered rows, category group counts, behaviour tags,
+  inert rows carrying stable fragment anchors and no per-course detail page. The report's **Next steps**
+  links target `/employee/course-library#<slug>`.
+- A **Session report** is admin-only (§8): an employee never reads a per-Question Session report.
 
 ## 11. Accessibility and responsiveness
 
@@ -743,9 +927,13 @@ instrument reads **No score** as plain text, never a fabricated score.
 ## 12. Copy
 
 Plain, specific, sentence case. State words come from `src/lib/vocabulary.ts`; product nouns come from
-`CONTEXT.md` (Session, Turn, Submission, Material, Attempt, Preview Run, Session report, Session register, Manage Accounts, Chat
-surface). **Interface copy carries no terminal full stop** (#173): labels, helpers, empty-state lines,
-notice titles and button text end without a period; authored and assessment content (Problem statement,
+`CONTEXT.md` (Session, Turn, Submission, Material, Attempt, Preview Run, Assessment report, Session
+report, Session register, Manage Accounts, Chat surface). An **Attempt** is Assessment-level and a
+**Session** is one Question's record inside it; the client-facing report is the **Assessment report**,
+never "Assessment result". **No client-facing copy mentions "demo"** and no client surface labels its
+figures as demo data (the approved static home cards and admin dashboard carry no provenance label).
+**Interface copy carries no terminal full stop** (#173): labels, helpers, empty-state lines, notice
+titles and button text end without a period; authored and assessment content (Problem statement,
 Expected output, Criteria, stored evidence) and reference pages keep their own punctuation. Refreshed
 config and chat copy say **examinee** for the person in the interaction and **assessor** for the LLM that
 judges a replay (the Validation rail reads Assessor model, the replay log Assessed by); a few older report

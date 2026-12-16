@@ -22,7 +22,24 @@ import { eq } from "drizzle-orm";
 import { buildDashboard } from "../src/lib/analytics";
 import { closeDb, getDb, getPool } from "../src/lib/db/client";
 import { loadFixtures } from "../src/lib/fixtures";
-import { attempts, events, functions, organizations, sessions, users, validations } from "../src/lib/db/schema";
+import {
+  assessmentAttempts,
+  assessmentVersions,
+  assessments as assessmentsTable,
+  attempts,
+  events,
+  functions,
+  organizations,
+  sessions,
+  users,
+  validations,
+} from "../src/lib/db/schema";
+import {
+  buildAssessmentAttemptResultInput,
+  buildEmployeeAssessmentsList,
+  buildEmployeeHomeData,
+} from "../src/lib/assessment-attempt-reads";
+import { computeEmployeeAssessmentReport } from "../src/lib/employee-assessment-report";
 import {
   countAttempts,
   createQuestion,
@@ -43,6 +60,7 @@ import {
   AuthIdentityError,
   createEmployeeAccount,
   exchangeInvite,
+  listEmployeeAccountStatuses,
 } from "../src/lib/auth/identity";
 import { getSessionEvents, getSessionReport, verifyEventChain } from "../src/lib/engine";
 import { seedDemoData } from "../src/lib/seed";
@@ -53,9 +71,303 @@ import { defaultPromptFields } from "../src/lib/question-config";
 import type { RubricField } from "../src/lib/types";
 import { scanLegacy } from "./guard-legacy";
 import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/seed-content";
+import { SEED_COUNTS, SEED_DEMO_BREAKDOWN } from "../src/lib/seed-counts";
+import type { AssessmentVersionSnapshot } from "../src/lib/types";
 import { suite, assert, equal, database } from "../tests/harness/index";
 
 suite("persistence", async () => {
+
+/**
+ * Proves the seeded history is Assessment-level Attempts (#347) for one profile:
+ * every delivered Assessment carries finished, submitted Attempts pinned to its
+ * published version and policy snapshot; every Attempt's Questions are its
+ * pinned snapshot's Sessions in order, linked through `sessions.assessment_attempt_id`;
+ * the per-Question `attempts` rows stay Session records; a seeded finished Attempt
+ * renders real report inputs (label, dimensions, strengths/gaps, courses, 0-rule
+ * and the same-version cohort); and the seeded review employees see their history
+ * through the canonical read models.
+ */
+async function assertSeededAssessmentAttempts(args: {
+  organizationId: number;
+  profile: "pilot" | "full";
+}): Promise<void> {
+  const { organizationId, profile } = args;
+  const counts = SEED_COUNTS[profile];
+  const expectedAssessmentAttempts =
+    profile === "pilot"
+      ? SEED_DEMO_BREAKDOWN.pilotPromptFoundationsAttempts +
+        SEED_DEMO_BREAKDOWN.pilotVendorSpendAttempts +
+        SEED_DEMO_BREAKDOWN.incidentResponseAttempts
+      : SEED_DEMO_BREAKDOWN.fullPromptFoundationsAttempts +
+        SEED_DEMO_BREAKDOWN.fullVendorSpendAttempts +
+        SEED_DEMO_BREAKDOWN.incidentResponseAttempts;
+  equal(counts.assessmentAttempts, expectedAssessmentAttempts, `${profile}: the canonical Assessment Attempt count sums its Assessments`);
+  const expectedLinkedSessions =
+    profile === "pilot"
+      ? SEED_DEMO_BREAKDOWN.pilotPromptFoundationsAttempts * 2 +
+        SEED_DEMO_BREAKDOWN.pilotVendorSpendAttempts +
+        SEED_DEMO_BREAKDOWN.incidentResponseAttempts
+      : SEED_DEMO_BREAKDOWN.fullPromptFoundationsAttempts * 2 +
+        SEED_DEMO_BREAKDOWN.fullVendorSpendAttempts * 7 +
+        SEED_DEMO_BREAKDOWN.incidentResponseAttempts;
+  const expectedLegacySessions = profile === "full" ? SEED_DEMO_BREAKDOWN.fullLegacyDirectSessions : 0;
+  equal(expectedLinkedSessions + expectedLegacySessions, counts.attempts, `${profile}: the Session records split into Attempt Sessions and legacy direct Sessions`);
+
+  const db = getDb();
+  const assessmentRows = await db.select().from(assessmentsTable).where(eq(assessmentsTable.organizationId, organizationId));
+  assert(assessmentRows.length === counts.assessments, `${profile}: the seed authors its four Assessments`);
+  equal(
+    assessmentRows.filter((row) => row.status === "published").map((row) => row.name).sort(),
+    ["Incident response essentials", "Prompt foundations", "Vendor spend audit"],
+    `${profile}: the three seeded Assessments publish and Q3 customer insight stays a draft`,
+  );
+
+  const attemptRows = await db.select().from(assessmentAttempts).where(eq(assessmentAttempts.organizationId, organizationId));
+  equal(attemptRows.length, counts.assessmentAttempts, `${profile}: the seed writes ${counts.assessmentAttempts} Assessment-level Attempts`);
+  const versionRows = await db.select().from(assessmentVersions).where(eq(assessmentVersions.organizationId, organizationId));
+  const versionById = new Map(versionRows.map((row) => [row.id, row]));
+  const snapshotByVersion = new Map<number, AssessmentVersionSnapshot>();
+  for (const row of attemptRows) {
+    const version = versionById.get(row.assessmentVersionId);
+    assert(version !== undefined && version.assessmentId === row.assessmentId, `${profile}: an Attempt pins its Assessment's published version`);
+    if (!version) continue;
+    let snapshot = snapshotByVersion.get(version.id);
+    if (!snapshot) {
+      snapshot = JSON.parse(version.snapshotJson) as AssessmentVersionSnapshot;
+      snapshotByVersion.set(version.id, snapshot);
+    }
+    equal(version.version, 1, `${profile}: the seeded Attempt pins the first published version`);
+    equal(row.attemptNumber, 1, `${profile}: the seeded employee takes one Attempt per Assessment`);
+    assert(row.status === "submitted" && row.submissionReason === "employee" && row.submittedAt !== null, `${profile}: every seeded Attempt is submitted by the employee`);
+    assert(
+      snapshot.examinees.some((examinee) => examinee.employeeId === row.employeeId),
+      `${profile}: the Attempt's employee is in the pinned Examinee snapshot`,
+    );
+    equal(
+      Date.parse(row.deadlineAt) - Date.parse(row.startedAt),
+      snapshot.timeLimitSeconds * 1000,
+      `${profile}: the deadline is the pinned version's time limit from Start`,
+    );
+    assert(
+      Date.parse(row.submittedAt!) >= Date.parse(row.startedAt) && Date.parse(row.submittedAt!) < Date.parse(row.deadlineAt),
+      `${profile}: the employee submits before the deadline`,
+    );
+    equal(row.maxAttempts, snapshot.attemptPolicy.maxAttempts, `${profile}: the Attempt snapshots the pinned max attempts`);
+    equal(row.unlimitedAttempts, snapshot.attemptPolicy.unlimitedAttempts === true, `${profile}: the Attempt snapshots the pinned Unlimited policy`);
+    equal(row.attemptAggregation, snapshot.attemptPolicy.attemptAggregation, `${profile}: the Attempt snapshots the pinned aggregation`);
+  }
+
+  const sessionRows = await db.select().from(sessions).where(eq(sessions.organizationId, organizationId));
+  equal(sessionRows.length, counts.attempts, `${profile}: the seed writes its ${counts.attempts} Session records`);
+  const linked = sessionRows.filter((row) => row.assessmentAttemptId !== null);
+  const direct = sessionRows.filter((row) => row.assessmentAttemptId === null);
+  equal(linked.length, expectedLinkedSessions, `${profile}: the delivered Assessments carry ${expectedLinkedSessions} linked Sessions`);
+  equal(direct.length, expectedLegacySessions, `${profile}: ${expectedLegacySessions} fixture Sessions stay direct Session records`);
+  assert(
+    linked.every((row) => row.origin === "examinee" && row.status === "finished"),
+    `${profile}: every Assessment Session is a finished examinee Session`,
+  );
+  const linkedByAttempt = new Map<number, typeof sessionRows>();
+  for (const row of linked) {
+    const list = linkedByAttempt.get(row.assessmentAttemptId!) ?? [];
+    list.push(row);
+    linkedByAttempt.set(row.assessmentAttemptId!, list);
+  }
+  for (const row of attemptRows) {
+    const snapshot = snapshotByVersion.get(row.assessmentVersionId);
+    if (!snapshot) throw new Error("The Attempt's snapshot was not resolved.");
+    const expectedQuestionIds = snapshot.questions.map((question) => question.questionId);
+    const sessionsForAttempt = (linkedByAttempt.get(row.id) ?? [])
+      .slice()
+      .sort((left, right) => left.id - right.id);
+    equal(sessionsForAttempt.length, expectedQuestionIds.length, `${profile}: the Attempt has one Session per pinned Question`);
+    equal(
+      sessionsForAttempt.map((session) => session.questionId),
+      expectedQuestionIds,
+      `${profile}: the Sessions run in the pinned version's Question order`,
+    );
+    for (const session of sessionsForAttempt) {
+      equal(session.assessmentId, row.assessmentId, `${profile}: the Session links its Attempt's Assessment`);
+      equal(session.assessmentVersionId, row.assessmentVersionId, `${profile}: the Session pins its Attempt's version`);
+      equal(session.employeeId, row.employeeId, `${profile}: the Session belongs to the Attempt's employee`);
+      assert(
+        session.timeLimitSeconds > 0 && session.timeLimitSeconds <= snapshot.timeLimitSeconds,
+        `${profile}: the Session's limit is the remaining Attempt seconds at Start`,
+      );
+    }
+  }
+
+  // The per-Question `attempts` rows remain Session records (one per Session),
+  // never Assessment-level Attempts: they are a different table and a different count.
+  const legacyAttemptRows = await db.select().from(attempts).where(eq(attempts.organizationId, organizationId));
+  equal(legacyAttemptRows.length, counts.attempts, `${profile}: the engine still writes one per-Question Session record per Session`);
+  assert(
+    legacyAttemptRows.every((row) => row.sessionId !== null),
+    `${profile}: every per-Question Session record links its Session`,
+  );
+  assert(
+    attemptRows.length !== legacyAttemptRows.length,
+    `${profile}: the Assessment-level Attempt count is not the per-Question Session-row count`,
+  );
+
+  if (profile === "full") {
+    const legacyQuestionIds = new Set<number>();
+    for (const key of ["sales-northwind-client-brief", "it-aurora-incident-postmortem", "it-saas-licence-rationalisation-workbook"]) {
+      const question = await getQuestionByKey(organizationId, key);
+      if (!question) throw new Error(`The seeded legacy Question ${key} is missing.`);
+      legacyQuestionIds.add(question.id);
+    }
+    assert(
+      direct.every((row) => legacyQuestionIds.has(row.questionId)),
+      "full: the direct Sessions belong to the legacy Northwind and IT workbook Conversations only",
+    );
+    assert(
+      new Set(direct.map((row) => row.questionId)).size === legacyQuestionIds.size,
+      "full: every legacy Conversation keeps its seeded direct Sessions",
+    );
+    assert(
+      direct.every((row) => row.assessmentId === null && row.assessmentVersionId === null),
+      "full: the legacy direct Sessions carry no Assessment link",
+    );
+  }
+
+  console.log("seeded employees see their Attempt history through the real read models");
+  const seededEmployees = await listEmployees(organizationId);
+  const amara = seededEmployees.find((employee) => employee.email === "amara.okafor@hk.pwc.com");
+  const keiko = seededEmployees.find((employee) => employee.email === "keiko.duarte@hk.pwc.com");
+  const ben = seededEmployees.find((employee) => employee.email === "ben.rossi@hk.pwc.com");
+  const bruno = seededEmployees.find((employee) => employee.email === "bruno.mbeki@hk.pwc.com");
+  if (!amara || !keiko || !ben || !bruno) throw new Error("The seeded review/case employees are missing.");
+  const nowIso = new Date().toISOString();
+
+  const amaraList = await buildEmployeeAssessmentsList({ organizationId, employeeId: amara.id, now: nowIso });
+  const amaraPrompt = amaraList.find((row) => row.name === "Prompt foundations");
+  const amaraVendor = amaraList.find((row) => row.name === "Vendor spend audit");
+  assert(amaraPrompt !== undefined && amaraVendor !== undefined, `${profile}: Amara is delivered both Business Assessments`);
+  if (profile === "pilot") {
+    assert(
+      amaraPrompt!.state === "not_started" && amaraPrompt!.questionsTotal === 2 && amaraPrompt!.attemptsUsed === 0 && amaraPrompt!.canStart,
+      "pilot: Amara's Prompt foundations (two Questions) is not started and startable",
+    );
+    assert(
+      amaraVendor!.state === "completed" && amaraVendor!.questionsTotal === 1 && amaraVendor!.attemptsUsed === 1,
+      "pilot: Amara's Vendor spend audit (one Question) is completed with one Attempt used",
+    );
+    equal(amaraVendor!.finalScore, 100, "pilot: Amara's Vendor spend audit Final Score derives from her scored Single prompt Session");
+    equal(amaraVendor!.attempts.length, 1, "pilot: Amara's completed row expands into her one Attempt");
+    equal(amaraVendor!.attempts[0]!.score, 100, "pilot: the Attempt row carries its own derived score");
+  } else {
+    assert(
+      amaraPrompt!.state === "completed" && amaraPrompt!.questionsTotal === 2 && amaraPrompt!.attemptsUsed === 1 && amaraPrompt!.remainingAttempts === 1,
+      "full: Amara's Prompt foundations (two Single prompt Questions) is completed with one of two Attempts used",
+    );
+    assert(
+      amaraVendor!.state === "not_started" && amaraVendor!.questionsTotal === 7 && amaraVendor!.attemptsUsed === 0,
+      "full: Amara's Vendor spend audit (seven Questions) is not started",
+    );
+    assert(typeof amaraPrompt!.finalScore === "number", "full: Amara's completed Attempt resolves a Final Score");
+  }
+  const amaraHome = await buildEmployeeHomeData({ organizationId, employeeId: amara.id, now: nowIso });
+  const amaraCompleted = profile === "pilot" ? "Vendor spend audit" : "Prompt foundations";
+  const amaraOutstanding = profile === "pilot" ? "Prompt foundations" : "Vendor spend audit";
+  assert(
+    amaraHome.completed.some((row) => row.name === amaraCompleted) &&
+      amaraHome.outstanding.some((row) => row.name === amaraOutstanding),
+    `${profile}: Amara's home lists the completed Assessment and the outstanding Assessment`,
+  );
+  assert(
+    amaraHome.nextWork?.kind === "start_attempt" && amaraHome.nextWork.assessmentName === amaraOutstanding,
+    `${profile}: Amara's next work starts her outstanding Assessment`,
+  );
+
+  const keikoList = await buildEmployeeAssessmentsList({ organizationId, employeeId: keiko.id, now: nowIso });
+  const keikoIncident = keikoList.find((row) => row.name === "Incident response essentials");
+  assert(
+    keikoIncident !== undefined &&
+      keikoIncident.state === "completed" &&
+      keikoIncident.questionsTotal === 1 &&
+      keikoIncident.attemptsUsed === 1 &&
+      typeof keikoIncident.finalScore === "number",
+    `${profile}: Keiko's Incident response essentials (one Multiple choice Question) is completed with a derived Final Score`,
+  );
+  const keikoHome = await buildEmployeeHomeData({ organizationId, employeeId: keiko.id, now: nowIso });
+  assert(
+    keikoHome.outstanding.length === 0 && keikoHome.completed.some((row) => row.name === "Incident response essentials"),
+    `${profile}: Keiko's home shows the completed Incident response essentials and no outstanding work`,
+  );
+
+  const weightedRow = profile === "pilot" ? amaraVendor! : amaraPrompt!;
+  const weightedInput = await buildAssessmentAttemptResultInput({
+    organizationId,
+    assessmentId: weightedRow.assessmentId,
+    employeeId: amara.id,
+    attemptNumber: 1,
+    now: nowIso,
+  });
+  if (!weightedInput) throw new Error(`${profile}: Amara's finished Attempt input is missing.`);
+  equal(weightedInput.result.resultState, "completed", `${profile}: the seeded Attempt result derives as completed`);
+  assert(typeof weightedInput.result.score === "number" && weightedInput.result.score >= 0 && weightedInput.result.score <= 100, `${profile}: the Attempt derives a real score`);
+  equal(weightedInput.finalScore, weightedInput.result.score, `${profile}: the single finished Attempt is the Final Score`);
+  equal(weightedInput.finalScoreContext.attemptsUsed, 1, `${profile}: the Final Score counts one finished Attempt`);
+  equal(weightedInput.result.questions.length, weightedRow.questionsTotal, `${profile}: the result input covers every pinned Question`);
+  assert(weightedInput.cohort.length > 0, `${profile}: the same-version peer cohort is populated from the other seeded Attempts`);
+  const weightedReport = computeEmployeeAssessmentReport(weightedInput);
+  equal(weightedReport.state, "completed", `${profile}: the report renders a completed Attempt`);
+  equal(weightedReport.attemptScore, weightedInput.result.score, `${profile}: the report's main result is this Attempt's own result`);
+  assert(weightedReport.learnerLabel !== null && weightedReport.labelAvailable, `${profile}: the weighted Attempt carries a learner label`);
+  equal(weightedReport.dimensions.length, 3, `${profile}: the weighted Attempt carries its three dimension rows`);
+  assert(
+    weightedReport.contextLine.includes("Final Score") && weightedReport.contextLine.includes("Attempt 1 of"),
+    `${profile}: the report context line carries the Attempt and the Final Score`,
+  );
+
+  // A weaker fixture rotation carries real strengths, gaps and recommended courses.
+  const benList = await buildEmployeeAssessmentsList({ organizationId, employeeId: ben.id, now: nowIso });
+  const benRow = benList.find((row) => row.state === "completed" && row.questionsTotal > 1) ?? benList.find((row) => row.state === "completed");
+  if (!benRow) throw new Error(`${profile}: Ben Rossi has no completed seeded Assessment.`);
+  const benInput = await buildAssessmentAttemptResultInput({
+    organizationId,
+    assessmentId: benRow.assessmentId,
+    employeeId: ben.id,
+    attemptNumber: 1,
+    now: nowIso,
+  });
+  if (!benInput) throw new Error(`${profile}: Ben Rossi's result input is missing.`);
+  const benReport = computeEmployeeAssessmentReport(benInput);
+  assert(benReport.strengths.length > 0 || benReport.gaps.length > 0, `${profile}: the mechanical rollup yields real strengths/gaps`);
+  assert(
+    benReport.gaps.length > 0 && benReport.courses.length > 0 && benReport.courses.length <= 3,
+    `${profile}: a weaker Attempt recommends up to three catalogue courses`,
+  );
+  assert(
+    benReport.courses.every((course) => course.href.startsWith("/employee/course-library#")),
+    `${profile}: each recommended course links to its Course Library row`,
+  );
+
+  // A wrong Multiple choice answer is a genuinely scored 0: the Attempt's score is
+  // 0 under the 0-rule, its Session keeps its own scored outcome, and the MCQ-only
+  // report carries no learner label or invented behaviour feedback.
+  const brunoList = await buildEmployeeAssessmentsList({ organizationId, employeeId: bruno.id, now: nowIso });
+  const brunoIncident = brunoList.find((row) => row.name === "Incident response essentials");
+  if (!brunoIncident) throw new Error(`${profile}: Bruno Mbeki has no Incident response essentials row.`);
+  const brunoInput = await buildAssessmentAttemptResultInput({
+    organizationId,
+    assessmentId: brunoIncident.assessmentId,
+    employeeId: bruno.id,
+    attemptNumber: 1,
+    now: nowIso,
+  });
+  if (!brunoInput) throw new Error(`${profile}: Bruno Mbeki's result input is missing.`);
+  equal(brunoInput.result.score, 0, `${profile}: a wrong Multiple choice Attempt derives a 0`);
+  equal(brunoInput.result.zeroFlag, true, `${profile}: the 0-rule flags the counted-as-zero Question`);
+  equal(brunoInput.result.countedAsZeroQuestionIds.length, 1, `${profile}: the wrong Question is counted as zero`);
+  const brunoReport = computeEmployeeAssessmentReport(brunoInput);
+  equal(brunoReport.zeroQuestionCount, 1, `${profile}: the report counts the zero Question without per-Question explanation`);
+  equal(brunoReport.learnerLabel, null, `${profile}: an MCQ-only Attempt has no learner label`);
+  equal(brunoReport.labelAvailable, false, `${profile}: the MCQ-only label is unavailable`);
+  equal(brunoReport.dimensions.length, 0, `${profile}: an MCQ-only Attempt has no dimension rows`);
+  equal(brunoReport.gaps.length, 0, `${profile}: the MCQ-only 0 invents no behaviour gap`);
+}
 
 
 function testFields(): RubricField[] {
@@ -144,6 +456,11 @@ async function main(): Promise<void> {
   assert(
     pilot.attempts === 71,
     "the pilot seed replays 71 offline Evaluate Attempts (20 + 46 + 5 scored)",
+  );
+  equal(
+    pilot.assessmentAttempts,
+    SEED_COUNTS.pilot.assessmentAttempts,
+    `the pilot seed writes its ${SEED_COUNTS.pilot.assessmentAttempts} Assessment-level Attempts`,
   );
   const pilotAttempts = await getDb()
     .select()
@@ -239,6 +556,8 @@ async function main(): Promise<void> {
     "the pilot dashboard derives a scored Final Score for each pilot Conversation Attempt",
   );
 
+  await assertSeededAssessmentAttempts({ organizationId: pilot.organization.id, profile: "pilot" });
+
   console.log("offline demo seed: the full-bank profile (#168)");
   const summary = (await database("full")).summary;
   assert(summary.profile === "full", "the full-bank summary reports its profile");
@@ -275,6 +594,11 @@ async function main(): Promise<void> {
   assert(
     summary.attempts === expectedAttempts,
     `the seed replays ${expectedAttempts} offline Attempts (${expectedScoredAttempts} scored + 8 awaiting assessment)`,
+  );
+  equal(
+    summary.assessmentAttempts,
+    SEED_COUNTS.full.assessmentAttempts,
+    `the full seed writes its ${SEED_COUNTS.full.assessmentAttempts} Assessment-level Attempts`,
   );
   // The seed's actual rule: an Open-Ended Question is validated when the
   // committed bundle carries its Validation fixture; a Conversation Question is
@@ -454,9 +778,23 @@ async function main(): Promise<void> {
     "every seeded Validation is a settled run with harness and model provenance",
   );
 
+  await assertSeededAssessmentAttempts({ organizationId: summary.organization.id, profile: "full" });
+
   console.log("repeatable, scoped seed");
   const reseeded = await seedDemoData({ profile: "full" });
   assert(reseeded.attempts === expectedAttempts, "re-running the seed does not duplicate Attempts");
+  assert(
+    reseeded.assessmentAttempts === SEED_COUNTS.full.assessmentAttempts,
+    "re-running the seed does not duplicate Assessment-level Attempts",
+  );
+  const assessmentAttemptsAfterReseed = await db
+    .select()
+    .from(assessmentAttempts)
+    .where(eq(assessmentAttempts.organizationId, summary.organization.id));
+  assert(
+    assessmentAttemptsAfterReseed.length === SEED_COUNTS.full.assessmentAttempts,
+    "the reseeded database keeps exactly the canonical Assessment Attempt rows",
+  );
   const questions = await listQuestions(summary.organization.id);
   assert(questions.length === SEED_QUESTIONS.length, "re-running the seed is idempotent");
   const seededEmployees = await listEmployees(summary.organization.id);
@@ -611,6 +949,65 @@ async function main(): Promise<void> {
   }
   assert(jobTitleRequired, "creating an Employee account without a job title is refused");
 
+  console.log("inviting an existing Employee and reissuing a pending link (#339)");
+  const accountStatusesBefore = await listEmployeeAccountStatuses(summary.organization.id);
+  const unonboarded = (await listEmployees(summary.organization.id)).find(
+    (employee) => !accountStatusesBefore.has(employee.id),
+  );
+  if (!unonboarded) throw new Error("the seed needs an Employee without a login account to invite.");
+  const existingInvite = await createEmployeeAccount(
+    {
+      organizationId: summary.organization.id,
+      createdByUserId: adminUser.id,
+      employeeId: unonboarded.id,
+    },
+    "http://127.0.0.1:3100",
+    72,
+  );
+  assert(
+    existingInvite.employeeId === unonboarded.id && existingInvite.reissued === false,
+    "an existing seeded Employee with no login gets a first invite",
+  );
+  assert(
+    (await listEmployeeAccountStatuses(summary.organization.id)).get(unonboarded.id)?.invited === true,
+    "the existing Employee's pending account status is listed",
+  );
+  const reissuedInvite = await createEmployeeAccount(
+    {
+      organizationId: summary.organization.id,
+      createdByUserId: adminUser.id,
+      employeeId: unonboarded.id,
+    },
+    "http://127.0.0.1:3100",
+    72,
+  );
+  assert(
+    reissuedInvite.reissued === true && reissuedInvite.inviteToken !== existingInvite.inviteToken,
+    "reissuing a pending invite issues a fresh token",
+  );
+  const staleRedeem = await exchangeInvite(existingInvite.inviteToken, "employee-password-1");
+  assert(!staleRedeem.ok && staleRedeem.code === "USED_INVITE", "the previous pending link no longer redeems");
+  const freshRedeem = await exchangeInvite(reissuedInvite.inviteToken, "employee-password-1");
+  assert(
+    freshRedeem.ok && freshRedeem.identity.employeeId === unonboarded.id,
+    "the reissued link redeems for the Employee",
+  );
+  assert(
+    (await listEmployeeAccountStatuses(summary.organization.id)).get(unonboarded.id)?.invited === false,
+    "the account status becomes active after the invite is redeemed",
+  );
+  let activeInviteRefused = false;
+  try {
+    await createEmployeeAccount(
+      { organizationId: summary.organization.id, createdByUserId: adminUser.id, employeeId: unonboarded.id },
+      "http://127.0.0.1:3100",
+      72,
+    );
+  } catch (error) {
+    activeInviteRefused = error instanceof AuthIdentityError && error.code === "ACCOUNT_EXISTS";
+  }
+  assert(activeInviteRefused, "an active Employee cannot be invited again");
+
   console.log("Organization scoping");
   const [otherOrganization] = await getDb()
     .insert(organizations)
@@ -715,4 +1112,4 @@ async function main(): Promise<void> {
 }
 
 await main();
-});
+}, { timeoutMs: 300_000 });

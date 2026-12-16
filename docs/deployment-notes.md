@@ -97,7 +97,7 @@ Do these in order. `npm run ship:preflight` covers steps 1–2 and 4.
 
 7. **Run the test gates, then the post-roll ship gate.**
    ```bash
-   npm run typecheck && npm run lint
+   npm run typecheck && npm run typecheck:test && npm run lint && npm run check:docs
    # the deterministic suites (see .github/workflows/ci.yml for the exact list)
    npm run ship:preflight   # migration, health, drained queue (already done above; final check)
    npm run ship:verify      # protocol ordering + reseeded bank, after the web roll

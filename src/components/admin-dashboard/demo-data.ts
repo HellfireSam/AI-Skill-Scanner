@@ -13,7 +13,14 @@
  * change together.
  */
 
-export type LevelName = "Novice" | "Explorer" | "Practitioner" | "Advanced" | "Expert";
+import { LEARNER_LABEL_BANDS, type LearnerLabelName } from "../../lib/learner-labels";
+
+/**
+ * The four learner label names (T-20261214-005 / ticket #365): the same
+ * Foundational / Emerging / Practicing / Fluent bands the employee home and the
+ * Assessment report use. There is no separate admin five-level taxonomy.
+ */
+export type LevelName = LearnerLabelName;
 
 /** The level word as the mock prints it, including the two non-scoring states. */
 export type EmployeeStatus = "Complete" | "In progress" | "Not started";
@@ -59,7 +66,7 @@ export interface RingStat {
 
 export interface AreaProgress {
   name: string;
-  /** Share of employees at Practitioner or above, in percent. */
+  /** Share of employees at Practicing or above, in percent. */
   share: number;
   onTrack: boolean;
 }
@@ -119,7 +126,7 @@ export const RING_STATS: RingStat[] = [
     percent: 97,
   },
   {
-    value: "Practitioner",
+    value: "Emerging",
     label: "most common level",
     meta: "24 people",
     percent: 37,
@@ -128,17 +135,17 @@ export const RING_STATS: RingStat[] = [
 ];
 
 /**
- * The level model the ticket agreed: the 40/20/20/10/10 thresholds. The
- * reference image's hand-drawn bands differ; the plan keeps the thresholds true
- * (Round 7, decision 2).
+ * The four learner label bands (ticket #365): the shared `learner-labels`
+ * thresholds, Foundational [0, 40), Emerging [40, 65), Practicing [65, 85),
+ * Fluent [85, 100]. The last band's exclusive ceiling is 101 so a score of 100
+ * falls inside it. The 64-dot distribution puts 24 people in Emerging, the
+ * largest band (matching the ring stat above).
  */
-export const LEVEL_BANDS: LevelBand[] = [
-  { name: "Novice", from: 0, to: 40 },
-  { name: "Explorer", from: 40, to: 60 },
-  { name: "Practitioner", from: 60, to: 80 },
-  { name: "Advanced", from: 80, to: 90 },
-  { name: "Expert", from: 90, to: 101 },
-];
+export const LEVEL_BANDS: LevelBand[] = LEARNER_LABEL_BANDS.map((band) => ({
+  name: band.name,
+  from: band.minScore,
+  to: band.maxScore ?? 101,
+}));
 
 /** The three pattern-coded benchmark lines in the plot, and its legend. */
 export const BENCHMARKS: Benchmark[] = [
@@ -161,12 +168,12 @@ export const BENCHMARKS: Benchmark[] = [
  */
 const FIVE_POINT_COUNTS = [1, 0, 1, 0, 2, 1, 2, 2, 4, 4, 5, 4, 7, 6, 6, 5, 6, 5, 1, 2];
 
-/** The level a score falls in; bands are the agreed thresholds above. */
+/** The level a score falls in; bands are the four shared learner-label thresholds above. */
 export function levelForScore(score: number): LevelName {
   for (const band of LEVEL_BANDS) {
     if (score >= band.from && score < band.to) return band.name;
   }
-  return "Expert";
+  return "Fluent";
 }
 
 /**
@@ -220,7 +227,7 @@ export const HEAT_LEGEND = {
 
 /**
  * Function × team (Department) heat map. Cells are percentages of employees at
- * Practitioner or above; the mock fixed each cell's step, so it is stored rather
+ * Practicing or above; the mock fixed each cell's step, so it is stored rather
  * than re-derived from a threshold (the agreed legend is qualitative).
  */
 export const HEAT_ROWS: HeatRow[] = [
@@ -332,7 +339,7 @@ export const EMPLOYEE_TABS: EmployeeTab[] = [
         id: "priya",
         name: "Priya Nair",
         initials: "PN",
-        level: "Practitioner",
+        level: "Practicing",
         meta: "Finance · completed 2 days ago",
         assignments: [
           { ...PROGRAMME.prompting, state: "done", score: 78 },
@@ -344,7 +351,7 @@ export const EMPLOYEE_TABS: EmployeeTab[] = [
         id: "daniel",
         name: "Daniel Wong",
         initials: "DW",
-        level: "Explorer",
+        level: "Emerging",
         meta: "IT Service Desk · 3 days ago",
         assignments: [
           { ...PROGRAMME.prompting, state: "done", score: 64 },
@@ -356,7 +363,7 @@ export const EMPLOYEE_TABS: EmployeeTab[] = [
         id: "sofia",
         name: "Sofia Marques",
         initials: "SM",
-        level: "Advanced",
+        level: "Fluent",
         meta: "Sales · completed yesterday",
         assignments: [
           { ...PROGRAMME.prompting, state: "done", score: 86 },
@@ -368,7 +375,7 @@ export const EMPLOYEE_TABS: EmployeeTab[] = [
         id: "kenji",
         name: "Kenji Ito",
         initials: "KI",
-        level: "Expert",
+        level: "Fluent",
         meta: "IT Infrastructure · 2 hours ago",
         assignments: [
           { ...PROGRAMME.prompting, state: "done", score: 91 },
@@ -380,7 +387,7 @@ export const EMPLOYEE_TABS: EmployeeTab[] = [
         id: "amara",
         name: "Amara Okafor",
         initials: "AO",
-        level: "Practitioner",
+        level: "Practicing",
         meta: "Business · 28 Nov 2026",
         assignments: [
           { ...PROGRAMME.prompting, state: "done", score: 74 },

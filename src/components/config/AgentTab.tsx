@@ -17,10 +17,9 @@ import { FILE_CREATION_FORMATS, FILE_CREATION_FORMAT_LABELS, type FileCreationFo
 import { CONFIG_COPY } from "@/components/config/config-copy";
 import { isWeightedQuestionType } from "@/lib/types";
 import { TemplateVariablePicker } from "@/components/config/TemplateVariablePicker";
-import {
-  positiveWholeInput,
-  type ConfigurationDraft,
-} from "@/components/config/useConfigurationDraft";
+import { positiveWholeInput } from "@/lib/question-draft";
+import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
+import type { HarnessLimits } from "@/lib/types";
 import type { ConfigSectionId } from "@/lib/question-config";
 
 interface Props {
@@ -34,6 +33,8 @@ interface Props {
 export function AgentSection({ draft, approvedModels, section }: Props) {
   const { question } = draft;
   const type = question.type;
+  const updateLimits = (updater: (current: HarnessLimits) => HarnessLimits) =>
+    draft.updateDraft((current) => ({ ...current, limits: updater(current.limits) }));
   // Ticket T-20261214-001 round 5: the Temperature default lives in the shipped
   // info tooltip, not in a visible helper line.
   const temperatureHintId = `${useId()}-agent-temperature-hint`;
@@ -56,7 +57,7 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
               id="agent-model"
               className="select"
               value={draft.modelId}
-              onChange={(event) => draft.setModelId(event.target.value)}
+              onChange={(event) => draft.updateDraft((current) => ({ ...current, modelId: event.target.value }))}
             >
               {approvedModels.map((model) => (
                 <option key={model} value={model}>
@@ -85,7 +86,7 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
               className="input"
               aria-describedby={temperatureHintId}
               value={draft.temperature}
-              onChange={(event) => draft.setTemperature(event.target.value)}
+              onChange={(event) => draft.updateDraft((current) => ({ ...current, temperature: event.target.value }))}
             />
           </div>
           <div>
@@ -96,7 +97,7 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
               id="agent-name"
               className="input"
               value={draft.agentName}
-              onChange={(event) => draft.setAgentName(event.target.value)}
+              onChange={(event) => draft.updateDraft((current) => ({ ...current, agentName: event.target.value }))}
             />
           </div>
           <div className="sm:col-span-2">
@@ -107,7 +108,7 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
               id="agent-description"
               className="input"
               value={draft.agentDescription}
-              onChange={(event) => draft.setAgentDescription(event.target.value)}
+              onChange={(event) => draft.updateDraft((current) => ({ ...current, agentDescription: event.target.value }))}
             />
           </div>
 
@@ -134,7 +135,7 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
                 placeholder="Optional. An empty field sends no system prompt."
                 value={draft.systemPrompt}
                 onChange={(event) => {
-                  draft.setSystemPrompt(event.target.value);
+                  draft.updateDraft((current) => ({ ...current, systemPrompt: event.target.value }));
                   draft.rememberSystemPromptSelection();
                 }}
                 onSelect={draft.rememberSystemPromptSelection}
@@ -175,10 +176,16 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
               checked={draft.fileCreation.enabled}
               onChange={(event) => {
                 const enabled = event.target.checked;
-                draft.setFileCreation({
-                  enabled,
-                  formats: enabled && draft.fileCreation.formats.length === 0 ? [...FILE_CREATION_FORMATS] : draft.fileCreation.formats,
-                });
+                draft.updateDraft((current) => ({
+                  ...current,
+                  fileCreation: {
+                    enabled,
+                    formats:
+                      enabled && current.fileCreation.formats.length === 0
+                        ? [...FILE_CREATION_FORMATS]
+                        : current.fileCreation.formats,
+                  },
+                }));
               }}
             />
             {CONFIG_COPY.filesCapability.enable}
@@ -192,12 +199,15 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
                     type="checkbox"
                     checked={draft.fileCreation.formats.includes(format)}
                     onChange={(event) =>
-                      draft.setFileCreation({
-                        ...draft.fileCreation,
-                        formats: event.target.checked
-                          ? [...draft.fileCreation.formats, format]
-                          : draft.fileCreation.formats.filter((entry) => entry !== format),
-                      })
+                      draft.updateDraft((current) => ({
+                        ...current,
+                        fileCreation: {
+                          ...current.fileCreation,
+                          formats: event.target.checked
+                            ? [...current.fileCreation.formats, format]
+                            : current.fileCreation.formats.filter((entry) => entry !== format),
+                        },
+                      }))
                     }
                   />
                   {FILE_CREATION_FORMAT_LABELS[format as FileCreationFormat]}
@@ -256,7 +266,7 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
               aria-describedby="limit-maxSessionTokens-hint"
               value={draft.limits.maxSessionTokens}
               onChange={(event) =>
-                draft.setLimits((current) => ({
+                updateLimits((current) => ({
                   ...current,
                   maxSessionTokens: positiveWholeInput(event.target.value),
                 }))
@@ -287,7 +297,7 @@ export function AgentSection({ draft, approvedModels, section }: Props) {
                 className="input"
                 value={draft.limits[key]}
                 onChange={(event) =>
-                  draft.setLimits((current) => ({
+                  updateLimits((current) => ({
                     ...current,
                     [key]: positiveWholeInput(event.target.value),
                   }))

@@ -26,10 +26,14 @@ import {
 } from "../src/lib/assessment-repository";
 import {
   assessmentContextsForQuestions,
-  getDeliveredAssessmentQuestionAccess,
-  listDeliveredAssessmentsForEmployee,
   questionDeliveryFunctionLabel,
 } from "../src/lib/assessment-delivery";
+import {
+  buildAssessmentAttemptEntry,
+  buildEmployeeAssessmentsList,
+} from "../src/lib/assessment-attempt-reads";
+import { getAssessmentAttemptByNumber } from "../src/lib/assessment-attempts";
+import { submitAssessmentAttemptWithSessions } from "../src/lib/assessment-attempt-runtime";
 import { closeDb, getDb } from "../src/lib/db/client";
 import * as schema from "../src/lib/db/schema";
 import { checkReadiness } from "../src/lib/readiness";
@@ -57,10 +61,18 @@ const fakeAgentRunner: AgentRunner = async () => ({
   model: "deepseek-flash",
 });
 
-/** The finish enqueue seam, stubbed so the Attempt row is created without a worker. */
-const stubJudgeDispatcher = {
-  enqueue: async () => undefined,
-} as unknown as JudgeDispatcher;
+/** The finish/submit enqueue seam, collecting jobs so no worker runs them. */
+function collectingDispatcher(): { dispatcher: JudgeDispatcher; jobs: unknown[] } {
+  const jobs: unknown[] = [];
+  return {
+    jobs,
+    dispatcher: {
+      async enqueue(_tx, data) {
+        jobs.push(data);
+      },
+    } as JudgeDispatcher,
+  };
+}
 
 async function sessionRow(sessionId: number) {
   const [row] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, sessionId));
@@ -147,11 +159,14 @@ suite("assessment-delivery", async () => {
       { examineeInput: "Summarise the risks with evidence for each one." },
       { agentRunner: fakeAgentRunner },
     );
-    await finishSession(organizationId, direct.id, { judgeDispatcher: stubJudgeDispatcher });
+    const directCollector = collectingDispatcher();
+    await finishSession(organizationId, direct.id, { judgeDispatcher: directCollector.dispatcher });
     const directAttempt = await attemptRow(direct.id);
     equal(directAttempt.maxAttempts, 5, "a direct Attempt snapshots the Question's Attempt policy");
     equal(directAttempt.attemptAggregation, "highest", "a direct Attempt snapshots the Question's aggregation");
     equal(directAttempt.assessmentId, null, "a direct Attempt has no Assessment link");
+    equal(directAttempt.status, "scoring", "a direct weighted Session keeps scoring at finish (#366)");
+    equal(directCollector.jobs.length, 1, "a direct weighted Session keeps enqueuing its judge job at finish (#366)");
 
     console.log("A delivered Session runs with the published weights and policy");
     const created = await createAssessment(organizationId, { name: "Delivery instrument" });
@@ -188,8 +203,12 @@ suite("assessment-delivery", async () => {
       { examineeInput: "Summarise every risk with evidence and next steps." },
       { agentRunner: fakeAgentRunner },
     );
-    await finishSession(organizationId, delivered.id, { judgeDispatcher: stubJudgeDispatcher });
+    const deliveredCollector = collectingDispatcher();
+    await finishSession(organizationId, delivered.id, { judgeDispatcher: deliveredCollector.dispatcher });
     const deliveredAttempt = await attemptRow(delivered.id);
+    equal(deliveredAttempt.status, "pending", "a delivered weighted Session records a pending Session record at finish (#366)");
+    equal(deliveredAttempt.resultJson, null, "no weighted score or result is stored at Attempt Question finish (#366)");
+    equal(deliveredCollector.jobs.length, 0, "finishing a delivered Attempt Question enqueues no judge job (#366)");
     equal(deliveredAttempt.assessmentId, created.id, "the Attempt links the Assessment");
     equal(deliveredAttempt.assessmentVersionId, version.id, "the Attempt links the published version");
     equal(deliveredAttempt.maxAttempts, 2, "the Attempt snapshots the Assessment's Attempt policy");
@@ -210,7 +229,35 @@ suite("assessment-delivery", async () => {
     );
     equal(afterEdit.assessmentVersionId, version.id, "the Attempt still pins the published version");
 
-    console.log("The Assessment's Attempt policy gates new Sessions");
+    console.log("The Assessment's Attempt policy gates new Attempts");
+    const firstAttempt = await getAssessmentAttemptByNumber(organizationId, created.id, employee.id, 1);
+    assert(firstAttempt !== null && firstAttempt.status === "in_progress", "the delivered Session ran inside Attempt 1");
+    assert(
+      deliveredRow.assessmentAttemptId === firstAttempt!.id,
+      "the Session links the Assessment-level Attempt it runs inside",
+    );
+    await expectEngineError(
+      () =>
+        startSession(organizationId, {
+          questionKey: question.key,
+          origin: "examinee",
+          employeeId: employee.id,
+          assessmentId: created.id,
+        }),
+      "QUESTION_ALREADY_COMPLETED",
+      "a Question already completed in the Attempt cannot be started again inside it",
+    );
+    const firstSubmit = await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: created.id,
+      employeeId: employee.id,
+      attemptNumber: 1,
+      engineOptions: { judgeDispatcher: deliveredCollector.dispatcher },
+    });
+    equal(firstSubmit.status, "submitted", "Submit finishes Attempt 1");
+    equal(firstSubmit.submissionReason, "employee", "an explicit Submit records the employee reason");
+    equal(deliveredCollector.jobs.length, 1, "Submit enqueues the delivered weighted Question's judge job (#366)");
+
     const second = await startSession(organizationId, {
       questionKey: question.key,
       origin: "examinee",
@@ -223,7 +270,17 @@ suite("assessment-delivery", async () => {
       { examineeInput: "Give the risk register with evidence for the second attempt." },
       { agentRunner: fakeAgentRunner },
     );
-    await finishSession(organizationId, second.id, { judgeDispatcher: stubJudgeDispatcher });
+    await finishSession(organizationId, second.id, { judgeDispatcher: deliveredCollector.dispatcher });
+    const secondAttempt = await getAssessmentAttemptByNumber(organizationId, created.id, employee.id, 2);
+    assert(secondAttempt !== null && secondAttempt.attemptNumber === 2, "a Retake starts Attempt 2");
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: created.id,
+      employeeId: employee.id,
+      attemptNumber: 2,
+      engineOptions: { judgeDispatcher: deliveredCollector.dispatcher },
+    });
+    equal(deliveredCollector.jobs.length, 2, "each submitted Attempt enqueues its weighted judge job once (#366)");
     const limitError = await expectEngineError(
       () =>
         startSession(organizationId, {
@@ -233,7 +290,7 @@ suite("assessment-delivery", async () => {
           assessmentId: created.id,
         }),
       "ATTEMPT_LIMIT_REACHED",
-      "the Assessment's maxAttempts stops a third delivered Session",
+      "the Assessment's maxAttempts stops a third delivered Attempt",
     );
     assert(
       JSON.stringify(limitError?.details ?? {}).includes('"maxAttempts":2'),
@@ -378,7 +435,16 @@ suite("assessment-delivery", async () => {
       { selectedOptionIds: correctOptionIds, timeSpentMs: 1000 },
       { agentRunner: fakeAgentRunner },
     );
-    await finishSession(organizationId, freeSession.id, { judgeDispatcher: stubJudgeDispatcher });
+    await finishSession(organizationId, freeSession.id, { judgeDispatcher: deliveredCollector.dispatcher });
+    const freeAttempt = await getAssessmentAttemptByNumber(organizationId, freeAssessment.id, employee.id, 1);
+    if (!freeAttempt) throw new Error("the Function-free Attempt is missing.");
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: freeAssessment.id,
+      employeeId: employee.id,
+      attemptNumber: 1,
+      engineOptions: { judgeDispatcher: deliveredCollector.dispatcher },
+    });
 
     // The same Question in a second Assessment with its own Attempt: each
     // Assessment's Final Score is derived from its own Attempts only.
@@ -403,7 +469,15 @@ suite("assessment-delivery", async () => {
       { selectedOptionIds: [wrongOption.id], timeSpentMs: 1000 },
       { agentRunner: fakeAgentRunner },
     );
-    await finishSession(organizationId, freeSecondSession.id, { judgeDispatcher: stubJudgeDispatcher });
+    await finishSession(organizationId, freeSecondSession.id, { judgeDispatcher: deliveredCollector.dispatcher });
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: freeSecond.id,
+      employeeId: employee.id,
+      attemptNumber: 1,
+      engineOptions: { judgeDispatcher: deliveredCollector.dispatcher },
+    });
+    equal(deliveredCollector.jobs.length, 2, "scoring the answer-key Attempts enqueues no additional judge job (#366)");
 
     // Delivery by Function membership, resolved at publish; a draft that was never
     // published and an Assessment naming a different Employee are not delivered.
@@ -430,7 +504,10 @@ suite("assessment-delivery", async () => {
     const outsiderPublish = await publishAssessment(organizationId, outsider.id, actor);
     if ("error" in outsiderPublish) throw new Error(`outsider publish failed: ${outsiderPublish.error}`);
 
-    const deliveredAssessments = await listDeliveredAssessmentsForEmployee(organizationId, employee.id);
+    const deliveredAssessments = await buildEmployeeAssessmentsList({
+      organizationId,
+      employeeId: employee.id,
+    });
     const deliveredIds = new Set(deliveredAssessments.map((entry) => entry.assessmentId));
     assert(deliveredIds.has(created.id), "a published Assessment that names the employee is delivered");
     assert(deliveredIds.has(freeAssessment.id), "the Function-free Assessment is delivered");
@@ -449,15 +526,16 @@ suite("assessment-delivery", async () => {
     if (!firstEntry) throw new Error("the first delivered Assessment is missing.");
     equal(firstEntry.name, "Delivery instrument", "the delivered Assessment carries its published name");
     equal(firstEntry.version, 1, "the delivered entry carries the published version number");
+    equal(firstEntry.versionId, version.id, "the delivered entry pins the published version");
     equal(firstEntry.weights, { output: 50, prompt: 40, token_efficiency: 10 }, "the entry carries the published weights");
     equal(firstEntry.attemptPolicy.maxAttempts, 2, "the entry carries the published Attempt policy");
     equal(firstEntry.attemptPolicy.attemptAggregation, "average", "the entry carries the published aggregation");
     const firstQuestion = firstEntry.questions[0];
     equal(firstQuestion?.questionId, question.id, "the entry lists the published Question");
-    equal(firstQuestion?.attemptsUsed, 2, "only Attempts under this Assessment count");
-    equal(firstQuestion?.remainingAttempts, 0, "the published policy bounds the remaining Attempts");
-    equal(firstQuestion?.finalScore, null, "an unscored Attempt contributes no Final Score");
-    equal(firstQuestion?.aggregation, "average", "the Question's Final Score uses the published aggregation");
+    equal(firstEntry.attemptsUsed, 2, "only Attempts under this Assessment count");
+    equal(firstEntry.remainingAttempts, 0, "the published policy bounds the remaining Attempts");
+    equal(firstEntry.finalScore, null, "an unscored Attempt contributes no Final Score");
+    equal(firstEntry.finalScoreContext.aggregation, "average", "the Final Score uses the published aggregation");
 
     const functionEntry = deliveredAssessments.find((entry) => entry.assessmentId === byFunction.id);
     if (!functionEntry) throw new Error("the Function-delivered Assessment is missing.");
@@ -465,63 +543,65 @@ suite("assessment-delivery", async () => {
       functionEntry.functionNames.includes(employee.functionName ?? ""),
       "the entry names the Function that delivers it",
     );
-    equal(functionEntry.questions[0]?.attemptsUsed, 0, "a different Assessment starts from its own Attempt count");
-    assert(functionEntry.questions[0]?.activeSession !== null, "a live Session on the Question is visible per Assessment");
-    equal(functionEntry.questions[0]?.activeSession?.assessmentId, secondAssessment.id, "the live Session names its own Assessment");
-    equal(functionEntry.questions[0]?.canStart, false, "a live Session on the same Question blocks another start");
+    equal(functionEntry.attemptsUsed, 0, "a different Assessment starts from its own Attempt count");
+    equal(functionEntry.state, "not_started", "the Function-delivered Assessment has no Attempt of its own");
+    equal(functionEntry.liveSessionId, null, "a live Session belongs to the Assessment that owns its Attempt");
+    const secondEntry = deliveredAssessments.find((entry) => entry.assessmentId === secondAssessment.id);
+    if (!secondEntry) throw new Error("the live-Session Assessment is missing from delivery.");
+    equal(secondEntry.liveSessionId, otherSession.id, "the live Session is visible on the Assessment that owns its Attempt");
+    equal(secondEntry.resuming, true, "the owning Assessment is in progress");
+    equal(secondEntry.canStart, false, "an in-progress Attempt blocks another start in that Assessment");
 
     const freeEntry = deliveredAssessments.find((entry) => entry.assessmentId === freeAssessment.id);
     const freeSecondEntry = deliveredAssessments.find((entry) => entry.assessmentId === freeSecond.id);
     if (!freeEntry || !freeSecondEntry) throw new Error("a Function-free Assessment is missing from delivery.");
     equal(freeEntry.weights, null, "a Multiple-choice-only Assessment carries no weights");
-    equal(freeEntry.questions[0]?.attemptsUsed, 1, "the first Function-free Assessment counts its own Attempt");
-    equal(freeEntry.questions[0]?.finalScore, 100, "a correct Answer-Key Attempt scores its Final Score");
-    equal(freeSecondEntry.questions[0]?.finalScore, 0, "the Final Score is scoped to its own Assessment");
-    equal(freeSecondEntry.questions[0]?.attemptsUsed, 1, "the same Question under another Assessment counts separately");
+    equal(freeEntry.attemptsUsed, 1, "the first Function-free Assessment counts its own Attempt");
+    equal(freeEntry.finalScore, 100, "a correct Answer-Key Attempt scores its Final Score");
+    equal(freeSecondEntry.finalScore, 0, "the Final Score is scoped to its own Assessment");
+    equal(freeSecondEntry.attemptsUsed, 1, "the same Question under another Assessment counts separately");
 
-    console.log("The delivered Question gate and report Function resolve from the Assessment (#336)");
-    const access = await getDeliveredAssessmentQuestionAccess({
+    console.log("The canonical delivered Assessment entry and report Function resolve from the Assessment (#336)");
+    const freeAttemptEntry = await buildAssessmentAttemptEntry({
       organizationId,
-      employeeId: employee.id,
       assessmentId: freeAssessment.id,
-      questionKey: functionFreeQuestion.key,
+      employeeId: employee.id,
     });
-    if (!access) throw new Error("the delivered Question access is missing.");
-    equal(access.assessment.id, freeAssessment.id, "the gate carries the Assessment");
-    equal(access.version.id, freeVersion?.id, "the gate pins the latest published version");
-    equal(access.attemptsUsed, 1, "the gate counts this Assessment's finished Attempts");
-    equal(access.remainingAttempts, 0, "the gate applies the published Attempt policy");
-    equal(access.weights, null, "a Multiple-choice-only Assessment exposes no weights");
-    assert(access.activeSession === null, "the finished Session is not active");
+    if (!freeAttemptEntry) throw new Error("the delivered Assessment entry is missing.");
+    equal(freeAttemptEntry.row.assessmentId, freeAssessment.id, "the entry carries the Assessment");
+    equal(freeAttemptEntry.row.versionId, freeVersion?.id, "the entry pins the latest published version");
+    equal(freeAttemptEntry.row.attemptsUsed, 1, "the entry counts this Assessment's finished Attempts");
+    equal(freeAttemptEntry.row.remainingAttempts, 0, "the entry applies the published Attempt policy");
+    equal(freeAttemptEntry.row.weights, null, "a Multiple-choice-only Assessment exposes no weights");
+    equal(freeAttemptEntry.state?.liveSessionId ?? null, null, "the finished Session is not active");
     equal(
-      await getDeliveredAssessmentQuestionAccess({
+      await buildAssessmentAttemptEntry({
         organizationId,
-        employeeId: employee.id,
         assessmentId: neverPublished.id,
-        questionKey: question.key,
+        employeeId: employee.id,
       }),
       null,
-      "an Assessment with no published version offers no delivered Question",
+      "an Assessment with no published version offers no delivered entry",
     );
     equal(
-      await getDeliveredAssessmentQuestionAccess({
+      await buildAssessmentAttemptEntry({
         organizationId,
-        employeeId: employee.id,
         assessmentId: outsider.id,
-        questionKey: question.key,
-      }),
-      null,
-      "an Assessment assigned to another employee offers no delivered Question",
-    );
-    equal(
-      await getDeliveredAssessmentQuestionAccess({
-        organizationId,
         employeeId: employee.id,
-        assessmentId: freeAssessment.id,
-        questionKey: question.key,
       }),
       null,
-      "a Question outside the published version offers no delivered access",
+      "an Assessment assigned to another employee offers no delivered entry",
+    );
+    await expectEngineError(
+      () =>
+        startSession(organizationId, {
+          questionKey: functionFreeQuestion.key,
+          origin: "examinee",
+          employeeId: employee.id,
+          assessmentId: secondAssessment.id,
+        }),
+      "FORBIDDEN",
+      "a Question outside the pinned published version is refused by the canonical take path",
     );
 
     const freeReport = await getSessionReport(organizationId, freeSession.id);

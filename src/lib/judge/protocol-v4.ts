@@ -125,7 +125,12 @@ export interface ConversationJudgeRequest {
 /** One field's judged verdict. */
 export interface ConversationFieldVerdict extends FieldCommentary {
   value: number | boolean;
-  /** False when the task never occasioned the behaviour (never a zero score). */
+  /**
+   * True when the Conversation or Submission gave an occasion to demonstrate
+   * the behaviour; false only when the task gave no occasion at all. An unmet
+   * criterion where an occasion existed is `elicited: true` with the failing
+   * value (a 0 score), never `elicited: false` (ADR-0053 amendment).
+   */
   elicited: boolean;
   /** Required when `elicited` is false. */
   elicitReason?: string;

@@ -58,6 +58,9 @@ test("file actions: Export in the page head and Import on New question", async (
 
   await test.step("New question refuses a malformed configuration file inline", async () => {
     await page.goto("/admin/questions/new");
+    // Question-level time-limit authoring is retired (#341): the Assessment owns it.
+    await expect(page.getByLabel("Time limit (minutes)")).toHaveCount(0);
+    await expect(page.locator("#new-time")).toHaveCount(0);
     await page.getByLabel("Configuration file to import").setInputFiles({
       name: "bad-config.json",
       mimeType: "application/json",

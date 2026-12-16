@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261214-006 · Employee · Assessments — every Assessment delivered to Amara</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  /* ======================================================================
+     T-20261214-006 — Employee · Assessments (new node).
+     Settled model (14 Dec 2026) with the issuer's 14 Dec design iteration:
+     three tabs — Outstanding / Scoring in Progress / Completed; white
+     surface; flat table recommended. No question counts on the employee
+     list; each Assessment shows its time limit. Completed rows carry the
+     Final Score as a dedicated column and View report + New attempt.
+     Attempts are viewed from the Assessment report; there is no inline
+     Attempts expansion on this list. Proposal-local CSS only; no iframe
+     rules.
+     ====================================================================== */
+  :root { --rb-h: 44px; }
+  html, body { margin: 0; }
+  body {
+    background: #fff;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  [hidden] { display: none !important; }
+  .as-num { font-variant-numeric: tabular-nums; }
+
+  /* review bar: keep on one line at 1440 */
+  .kit-rb-inner { flex-wrap: nowrap; gap: 10px; padding: 6px 20px; }
+  .kit-rb-title { font-size: 13px; }
+  .kit-rb-controls { gap: 12px; }
+  .kit-seg { gap: 4px; }
+  .kit-seg button { padding: 0 7px; }
+  @media (max-width: 1400px) { .kit-rb-note { display: none; } }
+  @media (max-width: 1180px) { .kit-rb-title { display: none; } }
+  body.kit-chrome-off { --rb-h: 0px; }
+
+  /* ------------------------------------------------------------ app frame */
+  .as-shell { min-height: calc(100dvh - var(--rb-h)); display: flex; flex-direction: column; background: #fff; }
+
+  /* --------------------------------------------------------- nav (approved) */
+  .as-nav { flex: none; background: #fff; border-bottom: 1px solid #e7e1da; }
+  .as-nav-inner { display: flex; align-items: center; gap: 24px; height: 52px; padding: 0 28px; }
+  .as-brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink); }
+  .as-brand .brand-logo { width: auto; height: 29px; display: block; }
+  .as-brand-word { font-family: var(--sans); font-size: 15.5px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
+  .as-links { display: flex; align-items: center; gap: 26px; margin-left: 14px; }
+  .as-link { font-size: 14px; line-height: 1; color: #2d2d2d; text-decoration: none; white-space: nowrap; }
+  .as-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .as-link.is-active { font-weight: 700; color: #000; }
+  .as-utils { margin-left: auto; }
+  .as-avatar {
+    width: 34px; height: 34px; border-radius: 50%; border: 0; background: #000; color: #fff;
+    font-family: var(--sans); font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em; cursor: pointer;
+  }
+
+  /* --------------------------------------------------- hero (shared with report) */
+  .as-hero { position: relative; flex: none; overflow: hidden; background: #fff; border-bottom: 1px solid #e7e1da; }
+  .as-hero-img { position: absolute; top: 0; right: 0; display: block; height: 100%; width: auto; max-width: none; pointer-events: none; }
+  .as-hero-inner { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 20px 28px 20px; max-width: 1380px; margin: 0 auto; }
+  .as-title { margin: 0; font-family: var(--serif); font-size: 40px; font-weight: 400; line-height: 1.06; color: var(--ink); }
+  .as-actions { flex: none; display: flex; gap: 10px; padding-top: 4px; }
+  .as-actions .btn { height: 38px; padding: 0 17px; font-size: 13.5px; background: #fff; border: 1px solid #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); text-decoration: none; }
+  .as-actions .btn:hover { background: var(--grey-50); border-color: var(--grey-50); color: var(--ink); }
+
+  /* --------------------------------------------------------------- main */
+  .as-main { flex: 1 1 auto; width: 100%; max-width: 1380px; margin: 0 auto; padding: 18px 28px 64px; }
+
+  /* --------------------------------------------------------------- tabs */
+  .as-tabs { display: flex; align-items: center; gap: 30px; border-bottom: 1px solid var(--line); margin: 0 0 18px; }
+  .as-tab {
+    position: relative; padding: 9px 2px 12px; border: 0; background: transparent;
+    font-family: var(--sans); font-size: 14px; font-weight: 700; line-height: 1.3;
+    color: var(--muted); cursor: pointer; white-space: nowrap;
+  }
+  .as-tab:hover { color: var(--ink); }
+  .as-tab[aria-selected="true"] { color: var(--ink); }
+  .as-tab[aria-selected="true"]::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--orange);
+  }
+  .as-tab:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+  /* variants gate on body[data-list] */
+  .as-variant { display: none; }
+  body[data-list="A"] .as-variant[data-list="A"],
+  body[data-list="B"] .as-variant[data-list="B"],
+  body[data-list="C"] .as-variant[data-list="C"] { display: block; }
+
+  /* tab panels */
+  .as-panel { display: none; }
+  body[data-tab="outstanding"] .as-panel[data-tab-panel="outstanding"],
+  body[data-tab="scoring"] .as-panel[data-tab-panel="scoring"],
+  body[data-tab="completed"] .as-panel[data-tab-panel="completed"] { display: block; }
+
+  /* empty state */
+  body[data-empty="yes"] .as-panel { display: none !important; }
+  body[data-empty="yes"] .as-empty { display: block; }
+  .as-empty { display: none; }
+  .as-empty-panel { background: #fff; border: 1px solid var(--line); padding: 36px 40px; max-width: 720px; }
+  .as-empty-title { margin: 0; font-family: var(--serif); font-size: 26px; font-weight: 400; line-height: 1.2; color: var(--ink); }
+  .as-empty-copy { margin: 8px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+
+  /* ------------------------------------------------- status + row atoms */
+  .as-row-meta { margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--faint); }
+  .as-due { font-size: 12.5px; line-height: 1.45; color: var(--faint); white-space: nowrap; }
+  .as-due.is-overdue { color: var(--muted); }
+  .as-attempts { font-size: 12.5px; line-height: 1.45; color: var(--text); white-space: nowrap; }
+  .as-limit { font-size: 12.5px; line-height: 1.45; color: var(--text); white-space: nowrap; }
+  .as-actions-cell { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+  .as-actions-cell .btn { text-decoration: none; white-space: nowrap; }
+  .as-name { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+  .as-name a { color: inherit; text-decoration: none; }
+  .as-name a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .as-desc { margin: 4px 0 0; max-width: 62ch; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+
+  /* --------------------------------------------------------------- Final Score */
+  .as-final { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+  .as-final-l { font-size: 11px; font-weight: 700; line-height: 1.3; color: var(--muted); white-space: nowrap; }
+  .as-final-score { font-family: var(--serif); font-size: 27px; font-weight: 700; line-height: 0.95; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .as-final-c { font-size: 11px; line-height: 1.35; color: var(--muted); white-space: nowrap; }
+
+  /* ------------------------------------------------------------ A · table */
+  .as-table-wrap { background: #fff; border: 1px solid var(--line); padding: 0 22px 4px; }
+  table.as-table { width: 100%; border-collapse: collapse; text-align: left; }
+  table.as-table thead th {
+    padding: 14px 18px 11px 0; border-bottom: 2px solid var(--ink);
+    font-family: var(--sans); font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap;
+  }
+  table.as-table thead th:last-child { padding-right: 0; text-align: right; }
+  table.as-table tbody td { padding: 16px 18px 16px 0; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: 13.5px; line-height: 1.55; color: var(--text); }
+  table.as-table tbody tr:last-child td { border-bottom: 0; }
+  table.as-table tbody td:last-child { padding-right: 0; text-align: right; }
+  table.as-table tbody tr:hover td { background: #fbfbfb; }
+  table.as-table .as-final { vertical-align: middle; }
+
+  /* ------------------------------------------------------------- B · cards */
+  .as-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .as-card { display: flex; flex-direction: column; min-width: 0; background: #fff; border: 1px solid var(--line); padding: 20px 22px 18px; }
+  .as-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+  .as-card .as-name { font-size: 17px; }
+  .as-card .as-desc { max-width: none; font-size: 13px; }
+  .as-card-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--line); }
+  .as-kv-l { font-size: 11.5px; line-height: 1.4; color: var(--faint); }
+  .as-kv-v { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--ink); }
+  .as-card-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--line); }
+  .as-card-foot .as-final { flex: none; }
+  .as-card-foot .as-actions-cell { margin-left: auto; }
+
+  /* --------------------------------------------------------- C · compact list */
+  .as-list { display: flex; flex-direction: column; gap: 10px; }
+  .as-row { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 26px; align-items: center; padding: 16px 20px; background: #fff; border: 1px solid var(--line); }
+  .as-row:hover { background: #fbfbfb; }
+  .as-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; }
+  .as-row-facts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 18px; }
+  .as-fact { display: inline-flex; align-items: baseline; gap: 6px; font-size: 12.5px; line-height: 1.45; color: var(--muted); white-space: nowrap; }
+  .as-fact b { color: var(--ink); font-weight: 700; }
+  .as-row-side .as-actions-cell { justify-content: flex-end; }
+  .as-row-side .as-final { align-items: flex-end; text-align: right; }
+
+  @media (max-width: 1080px) {
+    .as-cards { grid-template-columns: minmax(0, 1fr); }
+    .as-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .as-row-side { align-items: flex-start; text-align: left; }
+    .as-row-facts, .as-row-side .as-actions-cell { justify-content: flex-start; }
+    .as-row-side .as-final { align-items: flex-start; text-align: left; }
+  }
+  @media (max-width: 760px) {
+    .as-nav-inner { flex-wrap: wrap; height: auto; padding: 10px 16px; gap: 10px 16px; }
+    .as-links { margin-left: 0; flex-wrap: wrap; gap: 14px; }
+    .as-hero-inner { flex-direction: column; padding: 16px; }
+    .as-main { padding: 16px 16px 48px; }
+    .as-table-wrap { overflow-x: auto; }
+    .as-card-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body data-list="A" data-tab="outstanding" data-empty="no">
+
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261214-006</span>
+    <span class="kit-rb-title">Assessments · employee list</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg">
+        <span class="kit-seg-label">Layout</span>
+        <button type="button" data-kit-set="list:A" aria-pressed="true">A · Flat table</button>
+        <button type="button" data-kit-set="list:B" aria-pressed="false">B · Cards</button>
+        <button type="button" data-kit-set="list:C" aria-pressed="false">C · Compact list</button>
+      </span>
+      <span class="kit-seg">
+        <span class="kit-seg-label">State</span>
+        <button type="button" data-kit-set="empty:no" aria-pressed="true">Rows</button>
+        <button type="button" data-kit-set="empty:yes" aria-pressed="false">Empty</button>
+      </span>
+      <span class="kit-rb-note">A recommended · white surface · tabs switch views</span>
+      <a href="?chrome=0" onclick="event.preventDefault(); document.body.classList.toggle('kit-chrome-off');">Hide chrome</a>
+    </div>
+  </div>
+</div>
+
+<div class="as-shell">
+
+  <!-- employee chrome, identical structure to the approved Assessment report -->
+  <header class="as-nav">
+    <div class="as-nav-inner">
+      <a class="as-brand" href="employee-home.html">
+        <span data-kit-logo></span>
+        <span class="as-brand-word">AI Skill Scanner</span>
+      </a>
+      <nav class="as-links" aria-label="Primary">
+        <a class="as-link" href="employee-home.html">Dashboard</a>
+        <a class="as-link is-active" href="employee-assessments.html" aria-current="page">Assessments</a>
+        <a class="as-link" href="../../T-20261214-008/proposal/employee-course-library.html">Course Library</a>
+      </nav>
+      <div class="as-utils">
+        <button type="button" class="as-avatar" aria-label="Account menu — Amara Okafor">AO</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="as-hero">
+    <img class="as-hero-img" src="hero-issuer-supplied.png" alt="" aria-hidden="true" />
+    <div class="as-hero-inner">
+      <h1 class="as-title">Assessments</h1>
+      <div class="as-actions">
+        <a class="btn btn-secondary" href="employee-home.html">Back to home</a>
+      </div>
+    </div>
+  </div>
+
+  <main class="as-main">
+
+    <div class="as-tabs" role="tablist" aria-label="Assessment status">
+      <button type="button" class="as-tab" role="tab" id="as-tab-outstanding" aria-selected="true" data-list-tab="outstanding">Outstanding</button>
+      <button type="button" class="as-tab" role="tab" id="as-tab-scoring" aria-selected="false" data-list-tab="scoring" tabindex="-1">Scoring in Progress</button>
+      <button type="button" class="as-tab" role="tab" id="as-tab-completed" aria-selected="false" data-list-tab="completed" tabindex="-1">Completed</button>
+    </div>
+
+    <!-- ============================================================
+         Empty state
+         ============================================================ -->
+    <section class="as-empty" aria-label="No Assessments">
+      <div class="as-empty-panel">
+        <h2 class="as-empty-title">No Assessments in this view</h2>
+        <p class="as-empty-copy">Nothing is waiting in this tab right now. When an Assessment is delivered to your Function or to you by name, it appears here.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         A · Flat table (recommended)
+         ============================================================ -->
+    <section class="as-variant" data-list="A" aria-label="Assessments — flat table">
+      <div class="as-panel" data-tab-panel="outstanding" role="tabpanel" aria-labelledby="as-tab-outstanding">
+        <div class="as-table-wrap">
+          <table class="as-table">
+            <caption class="sr-only">Outstanding Assessments</caption>
+            <thead>
+              <tr>
+                <th scope="col">Assessment</th>
+                <th scope="col">Attempts</th>
+                <th scope="col">Time limit</th>
+                <th scope="col">Due</th>
+                <th scope="col"><span class="sr-only">Action</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <p class="as-name"><a href="assessment-attempt.html?step=single">Vendor spend audit</a></p>
+                  <p class="as-desc">Spot discrepancies in a vendor spend summary and get the agent to report them accurately against the invoice line items.</p>
+                  <div class="as-row-meta">Not started</div>
+                </td>
+                <td><span class="as-attempts"><b class="as-num">0</b> of <b class="as-num">1</b> used</span></td>
+                <td><span class="as-limit">30 min</span></td>
+                <td><span class="as-due is-overdue" title="Display only — overdue does not stop you starting or submitting">Due 3 days ago</span></td>
+                <td><a class="btn btn-primary btn-sm" href="assessment-attempt.html?step=single">Start</a></td>
+              </tr>
+              <tr>
+                <td>
+                  <p class="as-name"><a href="assessment-attempt.html?step=single">Data handling essentials</a></p>
+                  <p class="as-desc">Handle sensitive data safely when working with AI: what to share, what to withhold and how to verify.</p>
+                  <div class="as-row-meta">Not started</div>
+                </td>
+                <td><span class="as-attempts"><b class="as-num">0</b> of <b class="as-num">2</b> used</span></td>
+                <td><span class="as-limit">30 min</span></td>
+                <td><span class="as-due">Due 28 Dec 2026</span></td>
+                <td><a class="btn btn-primary btn-sm" href="assessment-attempt.html?step=single">Start</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="as-panel" data-tab-panel="scoring" role="tabpanel" aria-labelledby="as-tab-scoring">
+        <div class="as-table-wrap">
+          <table class="as-table">
+            <caption class="sr-only">Assessments scoring in progress</caption>
+            <thead>
+              <tr>
+                <th scope="col">Assessment</th>
+                <th scope="col">Attempts</th>
+                <th scope="col">Time limit</th>
+                <th scope="col">Due</th>
+                <th scope="col"><span class="sr-only">Action</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <p class="as-name"><a href="assessment-report-actions.html?state=scoring&amp;assessment=responsible-ai">Responsible AI and data handling</a></p>
+                  <p class="as-desc">Recognise bias, privacy and accountability risks in AI-assisted work, and respond appropriately.</p>
+                  <div class="as-row-meta">Submitted 14 Dec 2026</div>
+                </td>
+                <td><span class="as-attempts"><b class="as-num">2</b> of <b class="as-num">3</b> used</span></td>
+                <td><span class="as-limit">30 min</span></td>
+                <td><span class="as-due">Due 18 Dec 2026</span></td>
+                <td><a class="btn btn-primary btn-sm" href="assessment-report-actions.html?state=scoring&amp;assessment=responsible-ai">View report</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="as-panel" data-tab-panel="completed" role="tabpanel" aria-labelledby="as-tab-completed">
+        <div class="as-table-wrap">
+          <table class="as-table">
+            <caption class="sr-only">Completed Assessments</caption>
+            <thead>
+              <tr>
+                <th scope="col">Assessment</th>
+                <th scope="col">Attempts</th>
+                <th scope="col">Time limit</th>
+                <th scope="col">Due</th>
+                <th scope="col">Final Score</th>
+                <th scope="col"><span class="sr-only">Action</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <p class="as-name"><a href="assessment-report-actions.html?state=completed">Prompt foundations</a></p>
+                  <p class="as-desc">Write clear, well-framed prompts: give the model a role, the task and the context it needs, then check the output against the source.</p>
+                  <div class="as-row-meta">Completed 14 Dec 2026</div>
+                </td>
+                <td><span class="as-attempts"><b class="as-num">2</b> of <b class="as-num">3</b> used</span></td>
+                <td><span class="as-limit">30 min</span></td>
+                <td><span class="as-due">Due 21 Dec 2026</span></td>
+                <td>
+                  <div class="as-final">
+                    <span class="as-final-l">Final Score</span>
+                    <b class="as-final-score">78.2</b>
+                    <span class="as-final-c">from Attempt 2 · highest score</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="as-actions-cell">
+                    <a class="btn btn-primary btn-sm" href="assessment-report-actions.html?state=completed">View report</a>
+                    <a class="btn btn-secondary btn-sm" href="assessment-attempt.html?step=single">New attempt</a>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         B · Cards
+         ============================================================ -->
+    <section class="as-variant" data-list="B" aria-label="Assessments — cards">
+      <div class="as-panel" data-tab-panel="outstanding" role="tabpanel" aria-labelledby="as-tab-outstanding">
+        <div class="as-cards">
+          <article class="as-card">
+            <div class="as-card-top">
+              <div class="min-w-0">
+                <p class="as-name"><a href="assessment-attempt.html?step=single">Vendor spend audit</a></p>
+                <p class="as-desc">Spot discrepancies in a vendor spend summary and get the agent to report them accurately against the invoice line items.</p>
+                <div class="as-row-meta">Not started</div>
+              </div>
+            </div>
+            <div class="as-card-facts">
+              <div><div class="as-kv-l">Attempts</div><div class="as-kv-v"><b class="as-num">0</b> of <b class="as-num">1</b> used</div></div>
+              <div><div class="as-kv-l">Time limit</div><div class="as-kv-v">30 min</div></div>
+              <div><div class="as-kv-l">Due</div><div class="as-kv-v"><span class="as-due is-overdue">Due 3 days ago</span></div></div>
+            </div>
+            <div class="as-card-foot">
+              <span></span>
+              <div class="as-actions-cell"><a class="btn btn-primary btn-sm" href="assessment-attempt.html?step=single">Start</a></div>
+            </div>
+          </article>
+          <article class="as-card">
+            <div class="as-card-top">
+              <div class="min-w-0">
+                <p class="as-name"><a href="assessment-attempt.html?step=single">Data handling essentials</a></p>
+                <p class="as-desc">Handle sensitive data safely when working with AI: what to share, what to withhold and how to verify.</p>
+                <div class="as-row-meta">Not started</div>
+              </div>
+            </div>
+            <div class="as-card-facts">
+              <div><div class="as-kv-l">Attempts</div><div class="as-kv-v"><b class="as-num">0</b> of <b class="as-num">2</b> used</div></div>
+              <div><div class="as-kv-l">Time limit</div><div class="as-kv-v">30 min</div></div>
+              <div><div class="as-kv-l">Due</div><div class="as-kv-v"><span class="as-due">Due 28 Dec 2026</span></div></div>
+            </div>
+            <div class="as-card-foot">
+              <span></span>
+              <div class="as-actions-cell"><a class="btn btn-primary btn-sm" href="assessment-attempt.html?step=single">Start</a></div>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="as-panel" data-tab-panel="scoring" role="tabpanel" aria-labelledby="as-tab-scoring">
+        <div class="as-cards">
+          <article class="as-card">
+            <div class="as-card-top">
+              <div class="min-w-0">
+                <p class="as-name"><a href="assessment-report-actions.html?state=scoring&amp;assessment=responsible-ai">Responsible AI and data handling</a></p>
+                <p class="as-desc">Recognise bias, privacy and accountability risks in AI-assisted work, and respond appropriately.</p>
+                <div class="as-row-meta">Submitted 14 Dec 2026</div>
+              </div>
+            </div>
+            <div class="as-card-facts">
+              <div><div class="as-kv-l">Attempts</div><div class="as-kv-v"><b class="as-num">2</b> of <b class="as-num">3</b> used</div></div>
+              <div><div class="as-kv-l">Time limit</div><div class="as-kv-v">30 min</div></div>
+              <div><div class="as-kv-l">Due</div><div class="as-kv-v"><span class="as-due">Due 18 Dec 2026</span></div></div>
+            </div>
+            <div class="as-card-foot">
+              <span></span>
+              <div class="as-actions-cell"><a class="btn btn-primary btn-sm" href="assessment-report-actions.html?state=scoring&amp;assessment=responsible-ai">View report</a></div>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="as-panel" data-tab-panel="completed" role="tabpanel" aria-labelledby="as-tab-completed">
+        <div class="as-cards">
+          <article class="as-card">
+            <div class="as-card-top">
+              <div class="min-w-0">
+                <p class="as-name"><a href="assessment-report-actions.html?state=completed">Prompt foundations</a></p>
+                <p class="as-desc">Write clear, well-framed prompts: give the model a role, the task and the context it needs, then check the output against the source.</p>
+                <div class="as-row-meta">Completed 14 Dec 2026</div>
+              </div>
+              <div class="as-final">
+                <span class="as-final-l">Final Score</span>
+                <b class="as-final-score">78.2</b>
+                <span class="as-final-c">from Attempt 2 · highest score</span>
+              </div>
+            </div>
+            <div class="as-card-facts">
+              <div><div class="as-kv-l">Attempts</div><div class="as-kv-v"><b class="as-num">2</b> of <b class="as-num">3</b> used</div></div>
+              <div><div class="as-kv-l">Time limit</div><div class="as-kv-v">30 min</div></div>
+              <div><div class="as-kv-l">Due</div><div class="as-kv-v"><span class="as-due">Due 21 Dec 2026</span></div></div>
+            </div>
+            <div class="as-card-foot">
+              <span></span>
+              <div class="as-actions-cell">
+                <a class="btn btn-primary btn-sm" href="assessment-report-actions.html?state=completed">View report</a>
+                <a class="btn btn-secondary btn-sm" href="assessment-attempt.html?step=single">New attempt</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         C · Compact list
+         ============================================================ -->
+    <section class="as-variant" data-list="C" aria-label="Assessments — compact list">
+      <div class="as-panel" data-tab-panel="outstanding" role="tabpanel" aria-labelledby="as-tab-outstanding">
+        <div class="as-list">
+          <article class="as-row">
+            <div class="min-w-0">
+              <p class="as-name"><a href="assessment-attempt.html?step=single">Vendor spend audit</a></p>
+              <p class="as-desc">Spot discrepancies in a vendor spend summary and get the agent to report them accurately against the invoice line items.</p>
+              <div class="as-row-meta">Not started</div>
+            </div>
+            <div class="as-row-side">
+              <div class="as-row-facts">
+                <span class="as-fact">Attempts <b class="as-num">0</b> of <b class="as-num">1</b></span>
+                <span class="as-fact">Time limit <b>30 min</b></span>
+                <span class="as-fact">Due <b class="as-due is-overdue">3 days ago</b></span>
+              </div>
+              <div class="as-actions-cell"><a class="btn btn-primary btn-sm" href="assessment-attempt.html?step=single">Start</a></div>
+            </div>
+          </article>
+          <article class="as-row">
+            <div class="min-w-0">
+              <p class="as-name"><a href="assessment-attempt.html?step=single">Data handling essentials</a></p>
+              <p class="as-desc">Handle sensitive data safely when working with AI: what to share, what to withhold and how to verify.</p>
+              <div class="as-row-meta">Not started</div>
+            </div>
+            <div class="as-row-side">
+              <div class="as-row-facts">
+                <span class="as-fact">Attempts <b class="as-num">0</b> of <b class="as-num">2</b></span>
+                <span class="as-fact">Time limit <b>30 min</b></span>
+                <span class="as-fact">Due <b>28 Dec 2026</b></span>
+              </div>
+              <div class="as-actions-cell"><a class="btn btn-primary btn-sm" href="assessment-attempt.html?step=single">Start</a></div>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="as-panel" data-tab-panel="scoring" role="tabpanel" aria-labelledby="as-tab-scoring">
+        <div class="as-list">
+          <article class="as-row">
+            <div class="min-w-0">
+              <p class="as-name"><a href="assessment-report-actions.html?state=scoring&amp;assessment=responsible-ai">Responsible AI and data handling</a></p>
+              <p class="as-desc">Recognise bias, privacy and accountability risks in AI-assisted work, and respond appropriately.</p>
+              <div class="as-row-meta">Submitted 14 Dec 2026</div>
+            </div>
+            <div class="as-row-side">
+              <div class="as-row-facts">
+                <span class="as-fact">Attempts <b class="as-num">2</b> of <b class="as-num">3</b></span>
+                <span class="as-fact">Time limit <b>30 min</b></span>
+                <span class="as-fact">Due <b>18 Dec 2026</b></span>
+              </div>
+              <div class="as-actions-cell"><a class="btn btn-primary btn-sm" href="assessment-report-actions.html?state=scoring&amp;assessment=responsible-ai">View report</a></div>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="as-panel" data-tab-panel="completed" role="tabpanel" aria-labelledby="as-tab-completed">
+        <div class="as-list">
+          <article class="as-row">
+            <div class="min-w-0">
+              <p class="as-name"><a href="assessment-report-actions.html?state=completed">Prompt foundations</a></p>
+              <p class="as-desc">Write clear, well-framed prompts: give the model a role, the task and the context it needs, then check the output against the source.</p>
+              <div class="as-row-meta">Completed 14 Dec 2026</div>
+            </div>
+            <div class="as-row-side">
+              <div class="as-row-facts">
+                <span class="as-fact">Attempts <b class="as-num">2</b> of <b class="as-num">3</b></span>
+                <span class="as-fact">Time limit <b>30 min</b></span>
+                <span class="as-fact">Due <b>21 Dec 2026</b></span>
+              </div>
+              <div class="as-final">
+                <span class="as-final-l">Final Score</span>
+                <b class="as-final-score">78.2</b>
+                <span class="as-final-c">from Attempt 2 · highest score</span>
+              </div>
+              <div class="as-actions-cell">
+                <a class="btn btn-primary btn-sm" href="assessment-report-actions.html?state=completed">View report</a>
+                <a class="btn btn-secondary btn-sm" href="assessment-attempt.html?step=single">New attempt</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="../../../kit/kit.js"></script>
+<script>
+KIT.init();
+(function () {
+  "use strict";
+  var params = new URLSearchParams(window.location.search);
+  var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-list-tab]"));
+  var allowed = ["outstanding", "scoring", "completed"];
+
+  function selectTab(name) {
+    if (allowed.indexOf(name) === -1) name = "outstanding";
+    document.body.setAttribute("data-tab", name);
+    tabs.forEach(function (tab) {
+      var on = tab.getAttribute("data-list-tab") === name;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+    });
+  }
+
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener("click", function () {
+      selectTab(tab.getAttribute("data-list-tab"));
+    });
+    tab.addEventListener("keydown", function (event) {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      var next = (index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+      tabs[next].focus();
+      selectTab(tabs[next].getAttribute("data-list-tab"));
+    });
+  });
+
+  selectTab(params.get("tab") || "outstanding");
+})();
+</script>
+</body>
+</html>

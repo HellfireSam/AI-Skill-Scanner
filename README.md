@@ -31,12 +31,14 @@ The server validates its typed configuration at boot and refuses to start withou
 ## Test it
 
 ```bash
-npm run typecheck          # TypeScript, no database required
+npm run typecheck          # app TypeScript (src + config; excludes tests, e2e and scripts)
+npm run typecheck:test     # tests, e2e specs and scripts TypeScript
 npm test                   # fast lane: every pure suite under node:test
 npm run test:integration   # database lane: cloned template databases, four workers
 npm run test:all           # both lanes, every non-e2e suite
-npm run lint               # ESLint (prelint also runs the generated-doc and docs-truth checks)
-npm run test:e2e           # G5 Playwright journey against the fixture-mode stack
+npm run lint               # ESLint only
+npm run check:docs         # status, catalogue, docs-truth and ticket-index checks
+npm run test:e2e           # G5 Playwright journey; starts a fixture-mode webServer locally
 npm run test:e2e:install   # install Chromium once
 ```
 

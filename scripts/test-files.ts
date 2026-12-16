@@ -435,6 +435,28 @@ async function testDocumentTurn(organizationId: number, adminCookie: string): Pr
     "the user_prompt Event carries the linked Artifact snapshot for a rebuild",
   );
 
+  // The provider is stateless: a document attached on an earlier Turn must stay
+  // in the Agent's chat history on the next Turn, not vanish after its Turn.
+  await submitTurn(
+    organizationId,
+    session.id,
+    { examineeInput: "Summarise the attached data." },
+    { conversationAgentRunner: runner },
+  );
+  const secondTurnMessages = captured[1]?.messages ?? [];
+  const historyAttachment = secondTurnMessages
+    .slice(0, -1)
+    .find((message) => message.role === "user" && contentText(message.content).includes("Attachment: sample.csv"));
+  assert(historyAttachment !== undefined, "an earlier Turn's attachment is re-sent in the chat history");
+  assert(
+    contentText(historyAttachment?.content ?? "").includes("licences,12000,renewed"),
+    "the earlier attachment's extracted text stays visible on the next Turn",
+  );
+  assert(
+    contentText(secondTurnMessages.at(-1)?.content ?? "").includes("Summarise the attached data."),
+    "the new Turn's input remains the last user message",
+  );
+
   console.log("Projection rebuild (G3)");
   const before = JSON.stringify(await getSessionProjectionSnapshot(organizationId, session.id));
   await rebuildSessionProjections(organizationId, session.id);
@@ -486,6 +508,22 @@ async function testForwardedMaterial(
   equal(read.turns[0]?.inputs[0]?.questionAssetId, assetId, "the evidence records the Question Asset reference");
   equal(read.turns[0]?.inputs[0]?.materialItemId, materialItemId, "the evidence records the Material Item id");
   equal(read.artifacts.length, 0, "forwarding by reference does not duplicate the bytes as an Artifact");
+
+  // A forwarded Material likewise remains in the chat history on later Turns.
+  await submitTurn(
+    organizationId,
+    session.id,
+    { examineeInput: "What does the brief say about services?" },
+    { conversationAgentRunner: runner },
+  );
+  const historyForwarded = (captured[1]?.messages ?? [])
+    .slice(0, -1)
+    .find((message) => message.role === "user" && contentText(message.content).includes("Forwarded material: sample.csv"));
+  assert(historyForwarded !== undefined, "an earlier Turn's forwarded Material is re-sent in the chat history");
+  assert(
+    contentText(historyForwarded?.content ?? "").includes((asset.extractedText ?? "").slice(0, 20)),
+    "the forwarded Material's extracted text stays visible on the next Turn",
+  );
 
   let code: string | null = null;
   try {
@@ -906,6 +944,20 @@ async function testForwardedImage(organizationId: number, imageAssetId: number):
   equal(read.turns[0]?.inputs[0]?.kind, "image", "the forwarded input is an image");
   equal(read.turns[0]?.inputs[0]?.extractedCharacterCount, null, "an image input carries no extracted text");
   equal(read.artifacts.length, 0, "forwarding by reference does not duplicate the bytes as an Artifact");
+
+  // A forwarded image from an earlier Turn is re-sent in the chat history.
+  await submitTurn(
+    organizationId,
+    session.id,
+    { examineeInput: "What changed since the chart?" },
+    { conversationAgentRunner: runner },
+  );
+  const secondTurnMessages = captured[1]?.messages ?? [];
+  const historicalImages = secondTurnMessages
+    .slice(0, -1)
+    .filter((message) => message.role === "user" && contentImages(message.content).length > 0);
+  equal(historicalImages.length, 1, "an earlier Turn's forwarded image stays in the chat history");
+  equal(contentImages(secondTurnMessages.at(-1)?.content ?? "").length, 0, "the current Turn does not re-send it as a new input");
 
   console.log("Projection rebuild (G3)");
   const before = JSON.stringify(await getSessionProjectionSnapshot(organizationId, session.id));

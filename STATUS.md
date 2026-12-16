@@ -27,10 +27,12 @@ The G5 browser journey itself (`npm run test:e2e`) runs in the **acceptance** jo
 
 | Job | Name | Runs |
 |---|---|---|
-| `quality` | Typecheck, lint, build and fast lane | `npm ci` → `npm run typecheck` → `npm run lint` → `npm run build` → `npm run db:migrate` → `npm run test:boot` → `npm test` |
+| `changes` | Changed paths | `if [ "${{ github.event_name }}" = "pull_request" ]; then …` |
+| `quality` | Typecheck, lint, build and fast lane | `npm ci` → `npm run typecheck` → `npm run typecheck:test` → `npm run lint` → `npm run check:docs` → `npm run build` → `npm run db:migrate` → `npm run test:boot` → `npm test` |
 | `integration` | Integration shard ${{ matrix.shard }}/4 | `npm ci` → `npm run test:integration -- --shard ${{ matrix.shard }}/4 --exclude boot --workers 2` |
-| `acceptance` | G5 Playwright acceptance (fixture-mode compose stack) | `npm ci` → `npx playwright install --with-deps chromium` → `docker compose -f infra/compose.yml config > /dev/null` → `docker compose -f infra/compose.yml up -d --build` → `for attempt in $(seq 1 90); do …` → `docker compose -f infra/compose.yml --profile demo run --rm seed` → `npm run ship:preflight` → `npm run ship:verify` → `npm run test:e2e` → `docker compose -f infra/compose.yml down -v` |
-| `containers` | Container image build | `docker compose -f infra/compose.yml config > /dev/null` → `docker build -f infra/Dockerfile -t prompting-fluency-evaluation:ci .` → `docker compose -f infra/compose.yml up -d --build` → `for attempt in $(seq 1 90); do …` → `docker compose -f infra/compose.yml down -v` |
+| `docker-image` | Build the pilot image | `docker compose -f infra/compose.yml config > /dev/null` → `docker build -f infra/Dockerfile -t prompting-fluency-evaluation:local .` → `docker save prompting-fluency-evaluation:local | gzip -1 > pilot-image.tar.gz` |
+| `acceptance` | G5 Playwright acceptance (fixture-mode compose stack) | `npm ci` → `npx playwright install --with-deps chromium` → `gunzip -c pilot-image.tar.gz | docker load` → `docker compose -f infra/compose.yml up -d --no-build` → `for attempt in $(seq 1 90); do …` → `docker compose -f infra/compose.yml --profile demo run --rm seed` → `npm run ship:preflight` → `npm run ship:verify` → `npm run test:e2e` → `docker compose -f infra/compose.yml down -v` |
+| `containers` | Container stack health check | `gunzip -c pilot-image.tar.gz | docker load` → `docker compose -f infra/compose.yml up -d --no-build` → `for attempt in $(seq 1 90); do …` → `docker compose -f infra/compose.yml down -v` |
 
 Generated from `.github/workflows/ci.yml`: the jobs, their names and the commands they run are read from the workflow, not restated.
 
@@ -40,8 +42,8 @@ Every non-e2e suite runs under the one harness. Both lane commands default to fo
 
 | Lane | Default command | Suites | Membership |
 |---|---|---:|---|
-| `fast` | `npm test` | 25 | `scoring`, `questions`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate` |
-| `integration` | `npm run test:integration` | 31 | `db`, `template-db`, `persistence`, `assessments`, `assessment-delivery`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`<br>serial: `template-db`, `queue`, `boot`, `judge` |
+| `fast` | `npm test` | 33 | `scoring`, `questions`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate`, `ci-changes`, `employee-home`, `employee-assessments-list`, `employee-assessment-report`, `assessment-preview`, `assessment-report-body`, `session-runner`, `authoring-draft` |
+| `integration` | `npm run test:integration` | 35 | `db`, `template-db`, `persistence`, `assessments`, `assessment-delivery`, `assessment-attempts`, `attempt-clock`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`, `turn-finish`, `harness-teardown`<br>serial: `template-db`, `queue`, `boot`, `judge` |
 
 The parity oracle (`npm run test:parity`) is the one dependency-free script entry; it blocks the network and empties `PATH` before importing the scorer.
 
@@ -56,7 +58,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 
 ## Decisions
 
-64 ADRs, read from each record's own `Status:` line: 9 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
+65 ADRs, read from each record's own `Status:` line: 11 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
 
 | # | Decision | Status | Related |
 |---|---|---|---|
@@ -76,13 +78,13 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 | 0014 | [Preview Sessions are persisted and flagged, never Attempts](docs/adr/0014-preview-sessions-persisted.md) | accepted (2026-12-02). | supersedes [0006](docs/adr/0006-preview-runs-and-seeded-attempts.md) |
 | 0015 | [Repeat Count stays for Open-Ended Prompt and leaves Conversation](docs/adr/0015-repeat-count-scope.md) | accepted (2026-12-02). | supersedes [0007](docs/adr/0007-repeat-runs.md) |
 | 0016 | [No arbitrary code execution in the pilot; files are produced by deterministic builders](docs/adr/0016-no-code-execution-sandbox-at-pilot.md) | accepted (2026-12-02); the no-network reading is amended by [ADR-0037](docs/adr/0037-governed-egress.md) — a Tool may reach the network only through the… | amended-by [0037](docs/adr/0037-governed-egress.md) |
-| 0017 | [Per-Question Attempt policy: a limit and a final-score aggregation rule](docs/adr/0017-attempt-policy.md) | accepted (2026-12-02). | — |
+| 0017 | [Per-Question Attempt policy: a limit and a final-score aggregation rule](docs/adr/0017-attempt-policy.md) | accepted (2026-12-02); the per-Question attempt parts of this record are superseded by [ADR-0065](docs/adr/0065-assessment-level-attempt-model.md)… | superseded-by [0065](docs/adr/0065-assessment-level-attempt-model.md) |
 | 0018 | [Pilot data retention deferred, with explicit risk](docs/adr/0018-pilot-retention-deferred.md) | accepted (2026-12-02). | — |
 | 0019 | [Provider adapter implemented directly on `fetch`, not the AI SDK core](docs/adr/0019-fetch-based-provider-adapter.md) | accepted. | amends [0013](docs/adr/0013-developer-owned-harness-profile.md) |
 | 0020 | [ADR-0020: Conversation Turn tree, SSE event stream and unscored evidence](docs/adr/0020-conversation-turn-tree-sse-and-evidence.md) | accepted (Phase 3, ticket #16). | superseded-by [0045](docs/adr/0045-conversation-confirm-and-submit.md) |
 | 0021 | [ADR-0021: Object storage port, app-signed Artifact URLs and scan-before-record](docs/adr/0021-object-storage-signed-urls-and-scanning.md) | accepted (Phase 3, ticket #18) | — |
 | 0022 | [ADR-0022: Conversation authoring, admin preview of not-ready Questions, and stored replay expectations](docs/adr/0022-conversation-authoring-preview-and-expectations.md) | accepted (Phase 3, tickets #17, #20) | amended-by [0045](docs/adr/0045-conversation-confirm-and-submit.md) |
-| 0023 | [ADR-0023: Attempt Policy snapshots and the derived Final Score](docs/adr/0023-attempt-policy-snapshots-and-final-score.md) | accepted (Phase 3, ticket #21) | — |
+| 0023 | [ADR-0023: Attempt Policy snapshots and the derived Final Score](docs/adr/0023-attempt-policy-snapshots-and-final-score.md) | accepted (Phase 3, ticket #21); the per-Question Attempt Policy snapshot and Final Score parts are superseded by… | superseded-by [0065](docs/adr/0065-assessment-level-attempt-model.md) |
 | 0024 | [Admin-owned question configuration](docs/adr/0024-admin-owned-question-configuration.md) | Supersedes ADR-0013. | supersedes [0013](docs/adr/0013-developer-owned-harness-profile.md) |
 | 0025 | [Ready is an execution certificate, not a full-marks pass](docs/adr/0025-execution-validated-ready.md) | Supersedes ADR-0004. | supersedes [0004](docs/adr/0004-ready-is-stored-validation.md); amends [0003](docs/adr/0003-five-dimension-scoring.md); amended-by [0045](docs/adr/0045-conversation-confirm-and-submit.md) |
 | 0026 | [Question configuration lives in the database](docs/adr/0026-db-backed-question-configuration.md) | Depends on ADR-0024 and ADR-0025. | depends-on [0024](docs/adr/0024-admin-owned-question-configuration.md); depends-on [0025](docs/adr/0025-execution-validated-ready.md); supersedes [0013](docs/adr/0013-developer-owned-harness-profile.md) |
@@ -118,16 +120,17 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 | 0056 | [ADR-0056: AI Skill Scanner identity and the retired Demo framing](docs/adr/0056-ai-skill-scanner-identity.md) | accepted (9 December 2026; tickets #219/#220). | — |
 | 0057 | [ADR-0057: Per-field assessor context and the fixed five-rubric instrument (protocol v5)](docs/adr/0057-per-field-assessor-context-protocol-v5.md) | accepted (10 December 2026; UIUX ticket T-20261210-002, implementation #281/#282/#283/#284/#287/#289/#292). | amends [0036](docs/adr/0036-conversation-assessment-instrument.md); amends [0047](docs/adr/0047-judge-protocol-v4.md); supersedes [0036](docs/adr/0036-conversation-assessment-instrument.md); supersedes [0052](docs/adr/0052-global-4d-rubric-library.md) |
 | 0058 | [ADR-0058: Materials as files, and the authored-text Material lifecycle](docs/adr/0058-materials-as-files.md) | accepted (10 December 2026; UIUX ticket T-20261210-003, implementation #285/#286/#291/#293). | amends [0028](docs/adr/0028-material-items-assets-and-pinning.md) |
-| 0059 | [ADR-0059: The Assessment container owns scoring and the Attempt policy](docs/adr/0059-assessment-container-owned-scoring.md) | accepted (13 December 2026; UIUX ticket T-R1-242, implementation #328–#333). | amends [0017](docs/adr/0017-attempt-policy.md); extends [0036](docs/adr/0036-conversation-assessment-instrument.md); extends [0041](docs/adr/0041-three-dimension-scoring.md); extends [0023](docs/adr/0023-attempt-policy-snapshots-and-final-score.md) |
+| 0059 | [ADR-0059: The Assessment container owns scoring and the Attempt policy](docs/adr/0059-assessment-container-owned-scoring.md) | accepted (13 December 2026; UIUX ticket T-R1-242, implementation #328–#333). | amends [0017](docs/adr/0017-attempt-policy.md); extends [0036](docs/adr/0036-conversation-assessment-instrument.md); extends [0041](docs/adr/0041-three-dimension-scoring.md); extends [0023](docs/adr/0023-attempt-policy-snapshots-and-final-score.md); amended-by [0065](docs/adr/0065-assessment-level-attempt-model.md) |
 | 0060 | [ADR-0060: Agent-created deliverable files](docs/adr/0060-agent-created-deliverable-files.md) | accepted (13 December 2026; UIUX ticket T-R1-273, implementation #324). | amends [0032](docs/adr/0032-files-out-tool-loop-and-builders.md); amends [0031](docs/adr/0031-file-capability-enforcement-and-turn-inputs.md); amends [0028](docs/adr/0028-material-items-assets-and-pinning.md) |
 | 0061 | [ADR-0061: Single-prompt submission guardrails](docs/adr/0061-single-prompt-submission-guardrails.md) | accepted (13 December 2026; UIUX ticket T-R1-273, implementation #270). | amends [0042](docs/adr/0042-two-independent-guardrails.md); extends [0033](docs/adr/0033-blocking-fail-closed-screening.md); extends [0039](docs/adr/0039-opt-in-off-task-screening.md) |
-| 0062 | [ADR-0062: Published-Assessment delivery](docs/adr/0062-published-assessment-delivery.md) | accepted (13 December 2026; T-R1-242 implementation, issue #334). | amends [0017](docs/adr/0017-attempt-policy.md) |
+| 0062 | [ADR-0062: Published-Assessment delivery](docs/adr/0062-published-assessment-delivery.md) | accepted (13 December 2026; T-R1-242 implementation, issue #334). | amends [0017](docs/adr/0017-attempt-policy.md); amended-by [0065](docs/adr/0065-assessment-level-attempt-model.md) |
 | 0063 | [ADR-0063: Function-free Questions](docs/adr/0063-function-free-questions.md) | accepted (13 December 2026; T-R1-273 implementation, issue #325); the config breadcrumb's Function segment is removed by T-20261214-001 (14…) | — |
 | 0064 | [ADR-0064: One Reference prompt per Single prompt Question](docs/adr/0064-one-reference-prompt.md) | accepted (14 December 2026; T-20261214-001 implementation). | — |
+| 0065 | [ADR-0065: The Assessment-level Attempt model](docs/adr/0065-assessment-level-attempt-model.md) | accepted (14 December 2026; employee walkthrough implementation #337–#347; amended 16 December 2026 by the employee-walkthrough refinement batch…) | supersedes [0017](docs/adr/0017-attempt-policy.md); supersedes [0023](docs/adr/0023-attempt-policy-snapshots-and-final-score.md); amends [0059](docs/adr/0059-assessment-container-owned-scoring.md); amends [0062](docs/adr/0062-published-assessment-delivery.md) |
 
 ## Refresh
 
 ```bash
-npm run status:generate   # rewrite this page and the ADR index
-npm run status:check      # fail when either is stale (runs in prelint and CI)
+npm run status:generate   # rewrite this page, the ADR index, package suite scripts and the testing lane table
+npm run status:check      # fail when any generated artifact is stale (runs in check:docs and CI)
 ```
