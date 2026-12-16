@@ -1457,9 +1457,10 @@ used: testing the whole suite starts from one fresh pilot seed, while most specs
 own Questions, Assessments and employees and the rest restore what they change. The specs are:
 
 - `e2e/pilot.spec.ts` — the end-to-end acceptance journey (below);
-- `e2e/rubric-config.spec.ts` (#288) — the read-only fixed rubrics, the guidance pencil and
-  its canonical save, the zero-Deliverable Ready block and the Token Efficiency
-  target/limit display;
+- `e2e/rubric-config.spec.ts` (#288, #390) — the editable Conversation Prompting rubrics
+  (full editor, guidance save, add/remove/reorder and Add default rubrics), the
+  zero-Deliverable Ready block, creating a new owned Conversation inside an Assessment,
+  and the Token Efficiency target/limit display;
 - `e2e/session-assessment-delivery.spec.ts` (#334, updated for the Assessment-level model) — a
   published Assessment delivered to an employee by name: publishing a new frozen version that
   includes the new employee, the employee home's live **Outstanding work** starting the delivered
@@ -1475,8 +1476,8 @@ own Questions, Assessments and employees and the rest restore what they change. 
   creates its own Assessment through the New-assessment form, so it never depends on a seeded
   Assessment's mutable state;
 - `e2e/config-file-actions.spec.ts` (#319) — Export config as the page-head download (the saved
-  file's contract), Import leaving the config page, and the New question Import: the malformed-file
-  refusal and the prefill of a real saved configuration;
+  file's contract), Import leaving the config page, and Import config inside an Assessment's
+  Questions section: the malformed-file refusal and the prefill of a real saved configuration;
 - `e2e/question-content-controls.spec.ts` (#389) — the three Allow copying settings off for
   Problem statement, Expected output and Materials, and per-Material Allow download (default off,
   enabled on one of two uploaded files): both controls are enforced in the shared Examinee View for
