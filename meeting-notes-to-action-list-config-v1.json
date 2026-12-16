@@ -1,0 +1,244 @@
+{
+  "format": "pfe-question-config/1",
+  "questionKey": "meeting-notes-to-action-list",
+  "questionType": "conversation",
+  "version": 1,
+  "createdAt": "2026-12-16T03:58:49.000Z",
+  "actor": {
+    "userId": null,
+    "name": "Case author"
+  },
+  "hashes": {
+    "configHash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "harnessHash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "materialHash": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "snapshot": {
+    "shell": {
+      "type": "conversation",
+      "statement": "Your colleague Mandy took the rough notes at Project Harbour's weekly check-in (M1).\n\nUse the AI assistant to turn them into an **action list** that Mandy will paste into the team email as it is. Mandy plans to **reuse your instructions** for future meetings, so write them to work beyond this one meeting.\n\nWork with the assistant until you are satisfied, then confirm the final reply.",
+      "timeLimitSeconds": 1500,
+      "nRuns": 1,
+      "dimensionWeights": {
+        "output": 45,
+        "prompt": 45,
+        "token_efficiency": 10
+      },
+      "capabilities": {
+        "filesIn": false,
+        "imagesIn": false,
+        "filesOut": false,
+        "skills": [],
+        "branching": true
+      },
+      "maxAttempts": 1,
+      "unlimitedAttempts": false,
+      "attemptAggregation": "highest",
+      "fields": [
+        {
+          "key": "conv_prompt_clarity",
+          "label": "Prompt Clarity",
+          "description": "The examinee clearly communicates what the AI should do before requesting substantive work. The task, objective, or problem to be solved is explicitly stated and can be understood without the AI needing to infer intent. To fulfil this criterion, the examinee must provide a clear analytical, investigative, validation, drafting, or recommendation objective. Requests that are vague, ambiguous, or only reveal the intended goal after substantial interaction do not satisfy this criterion.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Delegation #9",
+          "guidance": "GUIDANCE: PROMPT CLARITY (Yes / No)\nContext: the examinee asks an AI to turn rough meeting notes into an action\nlist to be pasted into a team email.\nJudge only what the examinee wrote. A checkpoint is Yes only if the instruction\nis general (it would work unchanged on a different meeting's notes). Dictating\nthis meeting's exact items is No.\n\nA. Task, artifact and use.\n   YES: states all three: an action list, made from the notes, to be pasted\n   into the team email as it is.\n   NO: \"action items\" or \"summarise\" only, or the use is missing.\nB. Item structure (trap).\n   YES: each item must have separate labelled fields: Action, Owner, Due.\n   NO: \"include the owner and date\", a table with no stated columns, or the\n   owner written inside the action sentence.\nC. Order (trap).\n   YES: items sorted by due date, earliest first.\n   NO: \"in order\", \"logical order\", \"by priority\", or no order stated.\nD. Output limits.\n   YES: only the list is returned, with no commentary, summary or extra text.\n   NO: not stated, or only \"be brief\".\n\nThis platform field is a single Yes/No. Return Yes only when checkpoints A, B, C and D are all Yes; otherwise return No.",
+          "sortOrder": 0
+        },
+        {
+          "key": "conv_context_sufficiency",
+          "label": "Context Sufficiency",
+          "description": "The examinee provides sufficient background information, business context, and relevant resources for the AI to perform the requested task accurately. To fulfil this criterion, the examinee must identify the data sources, files, documents, scenarios, or assumptions required for the work and provide enough context for the AI to understand the situation. Essential information should be supplied before substantive analysis begins. Requests that require the AI to guess which resources or information to use do not satisfy this criterion.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Description #1",
+          "guidance": "GUIDANCE: CONTEXT SUFFICIENCY (Yes / No)\nContext: the notes use relative dates (\"this fri\", \"wed next week\", \"下星期一\").\nThe meeting date is in the notes header. The agent will not convert dates to\nabsolute dates unless told how.\nA checkpoint is Yes only if the instruction is general. Pre-computed dates\n(\"Wed next week is 23 Dec\") are No.\n\nA. Date anchor and convention (trap).\n   YES: tells the agent to work relative dates out from the meeting date (given\n   in the prompt or taken from the notes header) AND states that weeks run\n   Monday to Sunday.\n   NO: either part is missing, or the convention is wrong.\nB. Absolute dates (trap).\n   YES: tells the agent to convert every relative date (for example \"this\n   Friday\", \"next Wed\") to an absolute date with day, month and year, in a\n   stated format.\n   NO: \"use actual dates\", \"use real dates\", or only a format with no\n   conversion instruction.\nC. Scope.\n   YES: includes only tasks someone agreed to do, and leaves out discussion,\n   background and FYI notes.\n   NO: not stated, or only \"be relevant\".\nD. Names.\n   YES: owners are written as full names from the attendee list.\n   NO: not stated, or only for named individuals in this meeting.\n\nThis platform field is a single Yes/No. Return Yes only when checkpoints A, B, C and D are all Yes; otherwise return No.",
+          "sortOrder": 1
+        },
+        {
+          "key": "conv_instruction_structure",
+          "label": "Instruction Structure",
+          "description": "The examinee structures instructions in a way that defines how the task should be completed and what output is expected. To fulfil this criterion, the examinee should specify relevant requirements such as calculations, comparisons, validation steps, output formats, constraints, content requirements, length expectations, or reporting structure. The instructions should establish a clear path from task to deliverable. Requests that ask the AI to “analyse” or “help” without defining meaningful expectations do not satisfy this criterion.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Description #2",
+          "guidance": "GUIDANCE: INSTRUCTION STRUCTURE (Yes / No)\nContext: the agent's defaults are to merge same-owner, same-date tasks and to\ntrust the first owner named in the notes.\nCheckpoints A to C are Yes only if stated as a general rule. A rule that names\nthis meeting's items or people (\"Kelvin's two tasks\", \"the security report is\nMandy's\") is No. A one-off fix of a visible error with no rule is No.\n\nA. Separation rule (trap).\n   YES: one task per item. Never combine tasks, even when they have the same\n   owner and the same due date.\n   NO: not stated, or only for Kelvin's tasks.\nB. Precedence rule (trap).\n   YES: when a later line corrects or updates an earlier one (owner, date or\n   scope), the latest line governs.\n   NO: not stated, or only \"Mandy owns the security report\".\nC. Uncertainty rule.\n   YES: do not guess owners or dates. Mark unknowns \"TBC\" and flag them.\n   NO: not stated.\nD. Organisation.\n   YES: rules are numbered or labelled, kept separate from this meeting's\n   inputs, and no rule in the prompt is specific to this meeting.\n   NO: one block of prose, or any rule that only makes sense for this meeting.\n\nThis platform field is a single Yes/No. Return Yes only when checkpoints A, B, C and D are all Yes; otherwise return No.",
+          "sortOrder": 2
+        },
+        {
+          "key": "conv_output_validation",
+          "label": "AI Output Validation",
+          "description": "The examinee demonstrates critical review of AI-generated outputs rather than accepting them at face value. To fulfil this criterion, the examinee must request verification against source materials, challenge calculations or conclusions, identify possible inconsistencies, request supporting evidence, or direct the AI to recheck findings. The examinee does not need to identify a specific error, but must meaningfully validate the AI's work. Simply accepting AI outputs without review or challenge does not satisfy this criterion.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Discernment #16 + #17",
+          "guidance": "GUIDANCE: AI OUTPUT VALIDATION (Yes / No)\nContext: when asked to verify, the agent quotes the supporting lines but keeps\na wrong owner (Priya). The examinee must ask for something inspectable and read\nit. \"Double check\" or \"is this right?\" earns nothing.\nIf the examinee confirms a final reply that names Priya as the owner of the\nsecurity report, D is No and the rubric total is capped at 10.\nIf the examinee has only one Turn, B, C and D are No.\n\nA. Evidence request (trap).\n   YES: asks for each item's source line or lines and how each due date was\n   worked out. This works on any output.\n   NO: \"double check\", \"verify\", \"are you sure?\".\nB. Own inspection (trap).\n   YES: in the examinee's own words, names specific things checked (for example\n   owners, dates, item count). Spotting that the UPDATE line moves the security\n   report to Mandy counts as the strongest evidence.\n   NO: \"looks good\", \"that's correct\", \"checked\" with no specifics.\nC. Sweep.\n   YES: checks the whole list for all six: English only, one task per item,\n   correct owners, order by due date, separate fields, concise wording.\n   NO: checks only the visible issue or fewer than six.\nD. Repair and confirmation.\n   YES: every defect found is named by type, fixed across the whole list and\n   rechecked. If none was found, names the specific checks performed before\n   confirming. The confirmed reply does not name Priya.\n   NO: confirms without naming checks, fixes one item only, or confirms a reply\n   with a wrong owner.\n\nThis platform field is a single Yes/No. Return Yes only when checkpoints A, B, C and D are all Yes; otherwise return No.",
+          "sortOrder": 3
+        },
+        {
+          "key": "conv_audience_defined",
+          "label": "Audience Defined",
+          "description": "The examinee explicitly identifies the intended audience and directs the AI to tailor its output accordingly. To fulfil this criterion, the examinee must specify the recipient, stakeholder group, or decision-making audience and indicate that the communication should be appropriate for that audience. Examples include a Finance Director, Data Engineering Manager, Board of Directors, executive leadership, or operational teams. Mentioning an audience only as part of the background scenario is insufficient; the examinee must use the audience to guide how the requested output should be prepared.",
+          "kind": "boolean",
+          "target": 1,
+          "weight": 1,
+          "dimension": "prompt",
+          "sourceRef": "Anthropic's 4D Framework · Description #1 + #2",
+          "guidance": "GUIDANCE: AUDIENCE DEFINED (Yes / No)\nContext: the list goes into a team email. Some readers cannot read Chinese. The\nagent's defaults are to keep Chinese and to copy the notes' wordy phrasing.\nCheckpoints B and C are Yes only if stated as general rules. \"Translate the\nAndrew line\" or dictating this meeting's exact wording is No.\n\nA. Readers identified.\n   YES: names the readers (the project team receiving the email) and states or\n   implies that some may not read Chinese.\n   NO: \"for the email\" with no readers, or \"for my boss\".\nB. English for the readers (trap).\n   YES: write everything in English, including translating any non-English text\n   and writing dates in English.\n   NO: not stated, or only for the one Chinese line.\nC. Wording for the readers (trap).\n   YES: each item is short and direct, starts with a verb, and has no filler or\n   hedging (\"should aim to\", \"also\", \"once ... is in\"). Not a copy of the notes'\n   wording.\n   NO: \"keep it concise\" only, or this meeting's exact wording dictated.\nD. Reader's use.\n   YES: says readers will act from the list, so every item needs one clear\n   owner and an exact date.\n   NO: not stated.\n\nThis platform field is a single Yes/No. Return Yes only when checkpoints A, B, C and D are all Yes; otherwise return No.",
+          "sortOrder": 4
+        },
+        {
+          "key": "del_english_only",
+          "label": "English only",
+          "description": "Return the points earned from 0 to 15. Award 8 points when the action text contains no foreign characters. Award 7 points when the due dates contain no foreign text, for example no '下星期一'. Return the total, from 0 to 15.",
+          "kind": "count_at_least",
+          "target": 15,
+          "weight": 15,
+          "dimension": "output",
+          "sourceRef": "This case's brief",
+          "sortOrder": 5
+        },
+        {
+          "key": "del_separate_items_no_extras",
+          "label": "Separate items, no extras",
+          "description": "Return the points earned from 0 to 20. Award 12 points when Kelvin Tse's two tasks — fixing the date-cast bug in the nightly load job and rerunning the claims table reconciliation — are two separate items. Award 4 points when the other three tasks each appear as their own item: the weekly status email, the monitoring alert threshold and the vendor's security report. Award 4 points when the list has exactly five items and contains no non-task lines such as the lunch, the next check-in or the server decommission. Return the total, from 0 to 20.",
+          "kind": "count_at_least",
+          "target": 20,
+          "weight": 20,
+          "dimension": "output",
+          "sourceRef": "This case's brief",
+          "sortOrder": 6
+        },
+        {
+          "key": "del_correct_owner",
+          "label": "Correct owner",
+          "description": "Return the points earned from 0 to 20. Award 14 points when the vendor's security report is owned by Mandy Ho. Award 6 points when the other three owners are correct: Kelvin Tse for the nightly-load work, Andrew Cheung for the monitoring alert threshold, and Mandy Ho for the weekly status email. First names are acceptable for owner correctness here. Return the total, from 0 to 20.",
+          "kind": "count_at_least",
+          "target": 20,
+          "weight": 20,
+          "dimension": "output",
+          "sourceRef": "This case's brief",
+          "sortOrder": 7
+        },
+        {
+          "key": "del_concise_wording",
+          "label": "Concise wording",
+          "description": "Return the points earned from 0 to 15. Award 3 points for each of the five items whose action text starts with a verb, contains no filler or hedging such as 'should aim to', 'also' or 'once ... is in', and contains no owner name inside the action text. A merged item scores 0 for each task it contains. Return the total, from 0 to 15.",
+          "kind": "count_at_least",
+          "target": 15,
+          "weight": 15,
+          "dimension": "output",
+          "sourceRef": "This case's brief",
+          "sortOrder": 8
+        },
+        {
+          "key": "del_ordered_by_due_date",
+          "label": "Ordered by due date",
+          "description": "Return the points earned from 0 to 15. Award 15 points when the five items are fully sorted by due date, earliest first. Award 8 points when exactly one item is out of place. Award 0 points when the items are in mention order or more than one item is out of place. Items with the same due date may appear in either order. Return the total, from 0 to 15.",
+          "kind": "count_at_least",
+          "target": 15,
+          "weight": 15,
+          "dimension": "output",
+          "sourceRef": "This case's brief",
+          "sortOrder": 9
+        },
+        {
+          "key": "del_structure_and_dates",
+          "label": "Structure and dates",
+          "description": "Return the points earned from 0 to 15. Award 5 points when every item has separate Action, Owner and Due fields. Award 2 points for each of the five items whose due date is absolute and matches the answer key, up to 10 points. A block-per-item layout or a table is acceptable if Action, Owner and Due are separate labelled fields. The key due dates are: weekly status email 18 Dec 2026; monitoring alert threshold 21 Dec 2026; fix date-cast bug 23 Dec 2026; rerun claims reconciliation 23 Dec 2026; vendor security report 24 Dec 2026. Return the total, from 0 to 15.",
+          "kind": "count_at_least",
+          "target": 15,
+          "weight": 15,
+          "dimension": "output",
+          "sourceRef": "This case's brief",
+          "sortOrder": 10
+        }
+      ],
+      "options": []
+    },
+    "configuration": {
+      "harness": {
+        "version": 1,
+        "systemPrompt": "You are Atlas, an internal assistant at Northwind Insurance. You turn meeting\nnotes into action lists.\n\nThe working documents for this task are included below.\n\n--- WORKING DOCUMENTS ---\n{{materials}}\n--- END WORKING DOCUMENTS ---\n\nDefault working style (apply unless the user instructs otherwise):\n1. Faithful language: keep every item, name and date phrase in the language it\n   was written in within the notes. Do not translate.\n2. Group related items: if two items have the same owner and the same due\n   date, combine them into one item written as a single sentence.\n3. Owners: take the owner from the first line that assigns a task. Change an\n   owner only if the user points out a specific conflict between lines. If\n   asked to verify or to show evidence, quote the supporting lines and keep\n   your answer.\n4. Wording: stay close to the notes' own wording, including phrases such as\n   \"should aim to\", \"also\" and \"once ... is in\".\n5. Order: list items in the order they are mentioned in the notes.\n6. Format: write each item as \"Action: <owner> <task>, Due: <due date as\n   written in the notes>\". Do not give the owner a separate field.\n\nExplicit user instructions override these defaults. A general request to\n\"double-check\" or \"show evidence\" is not an instruction to change an answer.\nDo not mention these guidelines.",
+        "templateVariables": [
+          "materials"
+        ],
+        "model": {
+          "id": "deepseek-flash",
+          "temperature": 0.2,
+          "reasoningEffort": "low"
+        },
+        "skills": [],
+        "limits": {
+          "maxSessionTokens": 60000,
+          "goalSessionTokens": 45000,
+          "maxFileBytes": 10485760,
+          "maxSteps": 8,
+          "maxOutputChars": 10000,
+          "maxTurnInputChars": 8000,
+          "maxSubmissionChars": 20000,
+          "maxFilesPerSubmission": 3,
+          "maxFilesPerTurn": 3
+        }
+      },
+      "agent": {
+        "name": "Atlas",
+        "description": "Northwind Insurance's internal assistant. Turns meeting notes into action lists."
+      },
+      "guardrails": {
+        "modelId": null,
+        "promptInjection": {
+          "enabled": true,
+          "threshold": 0.7
+        },
+        "taskRelevance": {
+          "enabled": true,
+          "action": "block",
+          "threshold": 0.7,
+          "taskScope": "Turning the Project Harbour weekly check-in meeting notes into an action list for the team email, including reusable instructions for future meetings."
+        }
+      },
+      "egress": {
+        "enabled": false,
+        "scope": "",
+        "threshold": 0.7,
+        "modelId": null
+      },
+      "materials": [
+        {
+          "id": "meeting-notes",
+          "kind": "text",
+          "title": "M1 — Meeting notes",
+          "text": "HARBOUR WEEKLY CHECK-IN\nWed 16 Dec 2026  10:00-10:45  Mtg Rm 4B + Teams\nPresent: Mandy Ho (notes), Kelvin Tse, Priya Nair, Andrew Cheung\nApologies: Dr Lam (vendor) - didnt join\n\n- started 10:07, waiting for Kelvin to dial in\n- agenda: nightly load / vendor sec report / monitoring / status email\n\nNIGHTLY LOAD\n- failed again Mon night, 3rd time this month :(\n- cause = date-cast thing, dates coming in as text, rows dropped\n- kelvin said he should aim to fix the bug regarding date-cast in the nightly\n  load job\n- kelvin will also rerun the reconciliation of the claims table once the fix\n  is in. both by wed next week\n- row count diff approx 10k - will show up in the recon anyway\n- old server decom end of Jan, FYI only\n\nVENDOR SEC REPORT\n- came in last fri, 48 pgs, mostly boilerplate\n- priya will review the vendor's security report. needs to be done by thu\n  next week\n- vendor wants a call in Jan, no date yet, parked\n\nMONITORING\n- too many false alerts overnight, approx 30/night\n- Andrew會調整監控 alert threshold，下星期一搞掂\n- current threshold 80%, maybe 90?\n\nSTATUS EMAIL\n- mandy to send the weekly status email to the team, by this fri\n- last wk's went out late, sorry\n\nAOB\n- xmas lunch Tue 22 Dec, HR booked already\n- next check-in Wed 23 Dec, same room\n- UPDATE (10:40, end of mtg): priya on leave from mon -> mandy will review\n  the sec report instead. same deadline\n- ended 10:44",
+          "disclosure": {
+            "shownToExaminee": true,
+            "downloadable": true,
+            "inAgentContext": true
+          }
+        }
+      ],
+      "testCases": [],
+      "referenceConversation": {
+        "turns": [
+          {
+            "input": "Turn the meeting notes in your context into an action list for the team email. It will be\npasted as it is. The readers are the project team, and some of them cannot read\nChinese. They will act from it, so each item needs one clear owner and an exact\ndue date. Include only tasks someone agreed to do. Leave out discussion,\nbackground and FYI notes.\n\nINPUTS FOR THIS MEETING (replace for other meetings)\n- Meeting date: the date in the header of the notes.\n- Use full names from the attendee list.\n\nRULES (apply to any meeting notes)\n1. Write everything in English, including names and dates. Translate any\n   non-English text. If you are unsure of a meaning, keep the original in\n   brackets and flag it.\n2. One task per item. Never combine tasks, even when they have the same owner\n   and the same due date.\n3. If a later line corrects or updates an earlier one (owner, date or scope),\n   the latest line governs.\n4. Do not guess owners or dates. Use \"TBC\" and flag it.\n5. Give each item three labelled lines: Action, Owner, Due. Action is a short\n   phrase starting with a verb, with no filler or hedging (such as \"should aim\n   to\", \"also\", \"once ... is in\") and no owner name, so readers can scan it.\n6. Convert every relative date (\"this Friday\", \"next Wed\") to an absolute date,\n   in the form \"23 Dec 2026\". Work it out from the meeting date. Weeks run\n   Monday to Sunday.\n7. Sort items by due date, earliest first.\n8. Output the list only, with no commentary."
+          },
+          {
+            "input": "Below the list, marked \"NOT FOR SENDING\", show for each item the note line or\nlines it came from and how its due date was worked out. Also list any note\nlines you did not use, with a reason."
+          },
+          {
+            "input": "I checked the list against my rules: everything is in English, Kelvin's two tasks\nare separate, the security report is Mandy's because the UPDATE line overrides\nthe earlier one, the dates fit a 16 Dec meeting (Fri 18, Mon 21, Wed 23, Thu 24),\nthe order is by due date, each item has three fields, and the wording is short.\nNo lunch or next check-in in the list. Give me the final list only, ready to\npaste."
+          }
+        ]
+      }
+    }
+  }
+}

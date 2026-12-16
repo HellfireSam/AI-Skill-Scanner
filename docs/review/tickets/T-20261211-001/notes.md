@@ -355,3 +355,26 @@ carry the brief's Attempt history with Session-report links (the report routes e
 home does not link them); and when the dashboard's one action cannot resume or start a
 delivered work item it falls back to the legacy direct-delivery route for the same Question,
 which the delivery-model spec should decide about once a delivering Assessment exists.
+
+## Current-src baseline refresh (2026-12-15)
+
+The registered screen `proposal/employee-home-reference.html` was refreshed to the **current
+shipped Employee home** (the 15 Dec density / full-width revision), so this ticket now starts from
+the running UI for the issuer's next iteration rather than from the earlier round-9 reference.
+
+- **Baseline:** captured from the running app at `src` `900543f`. Default state = Outstanding +
+  completed (Amara's live data); the review-bar state switches cover **Completed only** (Keiko's
+  live data) and **Empty** (the shipped empty-state markup). The four static cards keep their
+  approved figures; the page head no longer has action buttons and Outstanding work is live.
+- **Exactness:** with the review bar hidden (`?chrome=0` or *Hide chrome*) the screen is
+  pixel-identical to the running `src` at 1280×800, 1366×768, 1440×900, 1440×1080 and 1920×1080.
+- **Assets:** `proposal/assets/current-src.css` holds the current compiled CSS chunks (layout +
+  employee page) with font/media URLs pointed at `docs/review/src/assets`. The required older
+  `docs/review/src/assets/captured.css` is still linked; a small `#captured-css-reset` block in the
+  proposal neutralises the handful of properties removed from the current modules that the older
+  snapshot still sets, so the stale snapshot cannot leak.
+- **What is untouched:** the original round-9 reference and the A–F exploration
+  (`proposal/employee-home.html`) are preserved in git history / left in place for reference; the
+  ticket status, title and brief were not changed. The source-tree capture itself was not refreshed
+  in this pass — only the ticket proposals for the two focus views were.
+- **Review:** open the screen full-tab, then *Hide chrome* to compare 1:1 with `src`.
