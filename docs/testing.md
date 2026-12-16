@@ -553,17 +553,19 @@ A pure, no-database/no-browser unit suite for the shared Session runner module
 Assessment Attempt journey, the admin Question preview and the admin Assessment preview:
 
 - the three delivery adapters carry only what differs — the `POST /api/sessions` start payload
-  (a Preview Run never carries an Assessment or Attempt), whether the Attempt countdown and handoff
-  apply, resume, where finishing goes (direct home, Session report, Attempt handoff or preview
-  single-turn result) and the Preview disclosure; the Attempt countdown and handoff appear only in
-  Attempt mode (the MCQ-only quiz journey saves answers through the arrows and has no handoff), and a direct employee single-turn finish leaves for `/employee` (#366);
+  (a Preview Run never carries an Assessment or Attempt), whether the Attempt countdown applies,
+  resume, where finishing goes (direct home, Session report, preview single-turn result) and the
+  Preview disclosure; the Attempt countdown appears only in Attempt mode, and a direct employee
+  single-turn finish leaves for `/employee` (#366);
 - a fake delivery adapter plus a stubbed Session HTTP boundary drives `start`, `resume`, `sendTurn`
-  (append/edit/regenerate with pending inputs), `finish` and the Attempt handoff through the same
-  headless controller the React runner uses — no browser and no database;
+  (append/edit/regenerate with pending inputs), `finish` and the delivery's finish outcome through
+  the same headless controller the React runner uses — no browser and no database (the controller's
+  legacy attempt-handoff outcome is still exercised there; the shipped Attempts are the quiz
+  journey, whose arrows/Submit are covered in the browser journeys);
 - single-turn recovery finishes a stored Turn through `finish` instead of resubmitting it and settles
-  by delivery: Attempt → handoff only (no stored result/scoring), direct → return home (never a
-  per-Question result), Preview → result/scoring/closed as before; abandoned zero-Turn notices are
-  kept.
+  by delivery: a legacy Attempt finish outcome hands off only (no stored result/scoring), direct →
+  return home (never a per-Question result), Preview → result/scoring/closed as before; abandoned
+  zero-Turn notices are kept.
 
 The existing take-surface browser journeys (`employee-attempt-journey`,
 `employee-assessment-report`, `admin-assessment-preview`, `session-assessment-delivery` and the
@@ -1450,7 +1452,7 @@ own Questions, Assessments and employees and the rest restore what they change. 
   published Assessment delivered to a Function and an employee: publishing a new frozen version that
   includes the new employee, the employee home's live **Outstanding work** starting the delivered
   Attempt, the Attempt shell and Assessment context on the take surface, the one header **Submit
-  assessment** (the MCQ quiz journey) landing on the per-Attempt Assessment report, the Final Score on
+  assessment** (the quiz journey) landing on the per-Attempt Assessment report, the Final Score on
   the home/Assessments list with the 1-Attempt policy exhausted, and the admin Session register finding
   the employee's Session with its Department and Job title;
 - `e2e/assessments.spec.ts` (T-R1-242, updated #341) — the Assessments list and builder: search
@@ -1501,6 +1503,14 @@ own Questions, Assessments and employees and the rest restore what they change. 
   consolidated report, MCQ-only scoring completes, a repeat Submit stays an idempotent 200 with the
   same completed score, and the home, Assessments list, Final Score and report links reflect the
   finished Attempt; no `/sessions/...` link;
+- `e2e/employee-mixed-quiz-journey.spec.ts` (#376–#378) — the quiz journey on a mixed
+  Multiple-choice + Single prompt Assessment delivered to the review Employee: the **Previous/Next**
+  arrows with no per-Question **Submit & evaluate**, the Next arrow recording the Multiple-choice
+  answer with no score, **Previous** reopening the saved selection, the Single prompt Question
+  with no per-Question submit and **Submit assessment** inert until a valid prompt, no score or
+  result before Submit, and the one **Submit assessment** running the prompt, saving the answer and
+  opening the consolidated Assessment report (the judged Single prompt may still be scoring in
+  fixture mode); the Agent response replays from a committed provider fixture;
 - `e2e/employee-attempt-journey.spec.ts` (#343; #366; #372) — the Attempt entry resolving straight
   into the current Question, the one Assessment clock across Exit/Resume, Single-turn **Expected
   output** visible throughout, the quiz band's Previous/Next arrows (inert on one Question), no
@@ -1576,10 +1586,11 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
   header reads **Conversation · <model>** with no harness version, **Session started** is
   title-only, the working state reads Thinking… with **Show N steps**, a refused prompt reads as
   an ordinary message plus the reply **I can't help with that request.**, replies stream and a
-  **branch by editing an earlier Turn** retains the sibling and moves the active path, then
-  **Submit conversation** finishes the Question and offers **Submit assessment** — never a
-  per-Question Session report;
-- **Submit assessment** opens the per-Attempt **Assessment report** (Attempt 1, Final Score
+  **branch by editing an earlier Turn** retains the sibling and moves the active path; the
+  Attempt band carries **Previous/Next** arrows and the header the one **Submit assessment** — there
+  is no per-Question **Submit conversation**, handoff or Session report link;
+- **Submit assessment** finishes the open Conversation and opens the per-Attempt **Assessment
+  report** (Attempt 1, Final Score
   context, no Retake, Back to home / Return to Assessments / View Attempts), and the admin later
   opens the stored Session record's **Session report**. In fixture mode the committed judge
   verdicts replay through the real judge path, so the Session record settles **scored** (91 for

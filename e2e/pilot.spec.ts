@@ -40,16 +40,16 @@ import {
  *   → employee takes the Conversation as an Assessment Attempt: Start resolves
  *     straight into Question 1 (no Attempt overview), Conversation · <model>
  *     header, Thinking… working state, streamed replies, branching by editing an
- *     earlier Turn, then Submit conversation → the last-Question Submit
- *     confirmation (handoff only, no score/result before Submit)
+ *     earlier Turn, then the one header **Submit assessment** (no per-Question
+ *     Submit conversation and no handoff; no score/result before Submit)
  *   → Submit assessment opens the per-Attempt v5 Dossier C Assessment report
  *     (Attempt 1, Final Score context, no View Attempts/Retake, no per-Question
  *     Session report link)
  *   → the Attempt is stored from the final Active-Path reply with its record
  *   → admin opens the stored Attempt's Session report.
  *
- * Deferred scoring (#366): finishing the Conversation records the answer and
- * evidence and shows only the handoff; scoring is enqueued at Submit assessment.
+ * Deferred scoring (#366): the Conversation is recorded as the answer and evidence
+ * with no score; scoring is enqueued only at Submit assessment.
  * The Standard harness replays the committed `data/provider-fixtures/acceptance.json`
  * bundle, and fixture-mode Validation replays the committed judge verdicts instead
  * of calling a judge; the live employee Conversation judge is not replayed, so the
@@ -845,6 +845,17 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       );
       await expect(employee.locator("[data-attempt-shell]")).toContainText("Question 1 of 1");
       await expect(employee.locator("[data-attempt-shell]")).toContainText("Attempt 1 of 1");
+      // The quiz band carries Previous/Next arrows (both inert on one Question) and
+      // the header carries the single Submit assessment — no Submit conversation.
+      await expect(
+        employee.locator("[data-attempt-shell]").getByRole("button", { name: "Previous question" }),
+      ).toBeDisabled();
+      await expect(
+        employee.locator("[data-attempt-shell]").getByRole("button", { name: "Next question" }),
+      ).toBeDisabled();
+      await expect(employee.getByRole("button", { name: "Submit conversation" })).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
+      await expect(employee.getByText("Answer every question to submit", { exact: true })).toBeVisible();
       await expect(employee.getByLabel("Message", { exact: true })).toBeEnabled();
       expect(eventStreamUrls.some((url) => url.includes("/events?after="))).toBe(true);
 
@@ -892,31 +903,14 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee.getByText("You · Turn 4", { exact: true })).toHaveCount(0);
     });
 
-    await test.step("employee finishes the conversation and confirms the Submit assessment handoff", async () => {
-      // #143: there is no Submission editor; the rail offers one Submit
-      // conversation action. Inside an Assessment Attempt the journey's own
-      // Submit assessment window is the single submit confirmation, so this
-      // action finishes the Session directly — there is no standalone review
-      // dialog on the Attempt surface.
-      const submitTrigger = employee.getByRole("button", { name: "Submit conversation" });
-      await expect(submitTrigger).toBeVisible();
-      await submitTrigger.click();
-      await expect(employee.getByRole("dialog", { name: "Submit conversation" })).toHaveCount(0);
-      // Finishing the last Question opens the explicit Submit assessment
-      // confirmation — never a per-Question Session report, score, result or
-      // judge-progress view. There is no Session finished notice and no
-      // Conversation submitted card.
+    await test.step("the one Submit assessment is enabled once the Conversation has Turns — no per-Question submit", async () => {
+      await expect(employee.getByRole("button", { name: "Submit conversation" })).toHaveCount(0);
       const handoff = employee.getByRole("dialog", {
         name: `Submit ${conversationAssessmentName}?`,
       });
-      await expect(handoff).toBeVisible({ timeout: 120_000 });
-      await expect(handoff.getByText("All Questions finished", { exact: true })).toBeVisible();
-      await expect(handoff).toContainText("1 of 1 finished");
-      await expect(handoff).toContainText("Attempt 1 of 1");
-      await expect(
-        handoff.getByRole("button", { name: "Submit assessment", exact: true }),
-      ).toBeVisible();
-      await expect(handoff.getByRole("button", { name: "Keep working", exact: true })).toBeVisible();
+      await expect(handoff).toHaveCount(0);
+      const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(submit).toBeEnabled({ timeout: 120_000 });
       await expect(employee).toHaveURL(
         new RegExp(
           `/employee/questions/${CONVERSATION_KEY}\\?assessmentId=${conversationAssessmentId}&attempt=1$`,
@@ -945,10 +939,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     });
 
     await test.step("employee submits the Assessment and opens the per-Attempt Assessment report", async () => {
-      await employee
-        .getByRole("dialog", { name: `Submit ${conversationAssessmentName}?` })
-        .getByRole("button", { name: "Submit assessment", exact: true })
-        .click();
+      await employee.getByRole("button", { name: "Submit assessment", exact: true }).click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${conversationAssessmentId}/result\\?attempt=1$`),
         { timeout: 60_000 },

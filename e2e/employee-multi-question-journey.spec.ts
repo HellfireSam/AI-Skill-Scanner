@@ -172,7 +172,7 @@ async function expectNoScoreOrResult(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Assessment report" })).toHaveCount(0);
 }
 
-test("multi-Question Attempt: handoff-only Question finishes, early-Submit refusal and one consolidated report at Submit", async ({
+test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refusal and one consolidated report at Submit", async ({
   browser,
 }) => {
   test.setTimeout(600_000);

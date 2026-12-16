@@ -63,6 +63,7 @@ const ATTEMPT: AttemptRunnerContext = {
   previousQuestionHref: null,
   quiz: false,
   savedSelection: [],
+  savedInput: null,
   savedSessionId: null,
   savedSessionStatus: null,
   questionsDone: 0,

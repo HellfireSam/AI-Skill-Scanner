@@ -120,10 +120,11 @@ function HandoffDialog({
 }
 
 /**
- * The Question-finished handoff for the non-quiz journey (T-20261214-006).
+ * The Question-finished handoff (T-20261214-006; retired for Attempts by #372/#377).
  *
- * An MCQ-only quiz Attempt saves its answers as the employee moves and never
- * opens this overlay; the other Attempts keep the handoff. A non-last Question
+ * Every Attempt is the quiz journey: answers are saved as the employee moves with
+ * the arrows and this overlay never opens in an Attempt. The component carries the
+ * Question-finished outcome for the non-Attempt surfaces. A non-last Question
  * offers **Next question** and **Stay on this question**;
  * the last Question opens the explicit **Submit assessment** confirmation
  * (**Keep working** dismisses it). There is no Previous-question navigation and

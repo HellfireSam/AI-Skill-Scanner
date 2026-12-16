@@ -3,8 +3,9 @@
 **Status:** accepted (14 December 2026; employee walkthrough implementation #337–#347; amended
 16 December 2026 by the employee-walkthrough refinement batch #365–#369: deferred scoring at
 Submit, four learner labels, three learning categories and the Dossier C report; amended again
-16 December 2026 by the MCQ quiz navigation #372/#373: Previous/Next arrows and one Submit
-assessment for Multiple-choice-only Attempts). Spec:
+16 December 2026 by the MCQ quiz navigation #372/#373 and extended the same day by the
+all-assessment quiz journey #376/#377/#378: Previous/Next arrows and one Submit assessment for
+every Attempt). Spec:
 [Employee Assessment attempt, completion and report](../specs/employee-assessment-attempt-and-result.md)
 (accepted 14 December 2026; revised 16 December 2026); published contract:
 [Assessment-level Attempt — route, read-model and API contract](../specs/assessment-attempt-api-contract.md).
@@ -160,24 +161,32 @@ see**. This supersedes the original per-Question judging at Session finish for e
   designs remain T-20261214-002/T-005/T-006/T-008; this ADR records the durable product and
   backend decision.
 
-## Amendment — MCQ quiz navigation (16 December 2026, #372/#373)
+## Amendment — quiz navigation across every Attempt (16 December 2026, #372/#373, #376/#377/#378)
 
-A **Multiple-choice-only Attempt** runs as a quiz. This journey supersedes the Question-finished
-handoff and the per-Question Submit for those Attempts only:
+Every Attempt runs as a quiz. This supersedes the Question-finished handoff and the per-Question
+Submit for all Attempts (#372/#373 introduced it for Multiple-choice-only Attempts; #376/#377/#378
+extended it to Single prompt, Conversation and mixed Attempts):
 
 - The Attempt band carries **Previous** and **Next** arrows either side of the Question position
   and the header's primary action is **Submit assessment** (the whole Attempt). There is no
-  per-Question **Submit & evaluate** and no Question-finished handoff overlay.
-- Selecting an option and moving with an arrow records the answer as a finished `pending` Session
-  (no score, answer key, judge job or report). **Submit assessment** is the only scoring submission
-  and is enabled once every Question has an answer; an early Submit remains `ATTEMPT_INCOMPLETE`,
-  naming the unanswered Questions; the deadline auto-submit scores the latest saved answers and
-  counts unanswered Questions 0.
-- An answered MCQ Question reopens with its saved answer selected and can be re-answered; the
-  latest Session is the Question's answer and the earlier Session record stays readable. The order
-  rule still gates a later unanswered Question (only the current one can be opened).
-- Single prompt, Conversation and mixed Attempts keep the ordered journey, the per-Question finish
-  and the Question-finished handoff. Everything else in this ADR is unchanged.
+  per-Question **Submit & evaluate**, no **Submit conversation** and no Question-finished handoff
+  overlay in any Attempt.
+- Moving with an arrow (or submitting the whole Assessment) records the answer as a finished
+  `pending` Session: the Multiple choice selection, the Single prompt run with its Agent evidence,
+  or the finished Conversation (its Submission composed from the Active Path). No judge job, score,
+  answer key, report or feedback runs before **Submit assessment**; a Conversation with no Turn is
+  not a saved answer. **Submit assessment** is the only scoring submission, enabled once every
+  Question has an answer; an early Submit remains `ATTEMPT_INCOMPLETE`, naming the unanswered
+  Questions; the deadline auto-submit scores the latest saved answers and counts unanswered
+  Questions 0.
+- An answered Question reopens with its saved answer: a Multiple choice selection or Single
+  prompt prefilled and re-answerable (the latest Session is the Question's answer and the earlier
+  Session record stays readable); a finished Conversation reopens read-only with its transcript.
+  The order rule still gates a later unanswered Question (only the current one can be opened), and
+  Next is inert until the current Question has an answer.
+- The Attempt clock, Exit/resume, multi-select, the Attempt Policy, the report, the legacy direct
+  take route and Admin Preview Runs (which keep their per-Question finish and their Submit &
+  evaluate / Submit conversation) are unchanged. Everything else in this ADR stands.
 
 ## Consequences
 

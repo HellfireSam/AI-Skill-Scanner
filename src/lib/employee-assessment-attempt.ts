@@ -9,7 +9,9 @@
  * display view data, resolves the current Question/Session for the take route,
  * and never writes beyond the documented Attempt lifecycle (a legacy take link
  * without an Attempt starts the Attempt through the runtime wrapper, exactly as
- * the engine would on Session start).
+ * the engine would on Session start). Every Attempt is the single-Submit quiz
+ * journey: the arrows traverse the Questions and Submit assessment is the one
+ * scoring action.
  */
 
 import {
@@ -245,6 +247,7 @@ async function attemptContext(args: {
   previousQuestionHref?: string | null;
   dueDateLabel: string | null;
   savedSelection?: number[];
+  savedInput?: string | null;
   savedSessionId?: number | null;
   savedSessionStatus?: "active" | "finished" | null;
 }): Promise<AttemptRunnerContext> {
@@ -271,6 +274,7 @@ async function attemptContext(args: {
     previousQuestionHref: args.previousQuestionHref ?? null,
     quiz: state.quiz,
     savedSelection: args.savedSelection ?? [],
+    savedInput: args.savedInput ?? null,
     savedSessionId: args.savedSessionId ?? null,
     savedSessionStatus: args.savedSessionStatus ?? null,
     questionsDone: state.questionsDone,
@@ -321,12 +325,10 @@ function previousQuestionHrefFor(
  * The optional `attemptNumber` names a historical/pinned Attempt; omitted, the
  * in-progress Attempt is used (and when none exists yet a bare take link starts
  * the first Attempt, the same way the engine does on Session start). A submitted
- * or expired Attempt lands on its Assessment report. On the non-quiz journey a
- * finished Question never reopens and a Question out of order redirects back to
- * the journey; on the MCQ-only quiz journey any answered Question reopens to show
- * and change its saved answer, and a later unanswered Question still redirects to
- * the current one. A Question that is not Ready shows the "not available yet"
- * plate while the Attempt stays resumable.
+ * or expired Attempt lands on its Assessment report. Every Attempt is the quiz
+ * journey: any answered Question reopens to show its saved answer, and a later
+ * unanswered Question still redirects to the current one. A Question that is not
+ * Ready shows the "not available yet" plate while the Attempt stays resumable.
  */
 export async function buildEmployeeAttemptTakeView(args: {
   identity: AuthIdentity;
@@ -398,11 +400,11 @@ export async function buildEmployeeAttemptTakeView(args: {
   const lastPosition = state.questions.length - 1;
   const dueDateLabel = await dueDateLabelFor(organizationId, state);
 
-  // An MCQ-only Attempt is the quiz journey: every Question is reachable through
-  // the arrows, an answered Question reopens to show and change its saved answer,
-  // and a later unanswered Question still waits for the ordered progression. No
-  // Session is finished at Submit here; the answer is saved when the employee
-  // moves away from the Question.
+  // Every Attempt is the quiz journey: every Question is reachable through the
+  // arrows, an answered Question reopens to show its saved answer (and can be
+  // re-answered where the surface supports it), and a later unanswered Question
+  // still waits for the ordered progression. The answer is saved when the
+  // employee moves away from the Question or submits the whole Attempt.
   if (state.quiz) {
     const latestSessionId = questionState.activeSessionId ?? questionState.finishedSessionId;
     if (!questionState.available && latestSessionId === null) {
@@ -445,6 +447,7 @@ export async function buildEmployeeAttemptTakeView(args: {
       }
     }
     const savedSelection = session?.turns[0]?.selectedOptionIds ?? [];
+    const savedInput = session?.turns[0]?.examineeInput ?? null;
     const savedSessionStatus: "active" | "finished" | null =
       session === null ? null : session.status === "active" ? "active" : "finished";
     const readiness = session
@@ -461,6 +464,7 @@ export async function buildEmployeeAttemptTakeView(args: {
       previousQuestionHref: previousQuestionHrefFor(state, position),
       dueDateLabel,
       savedSelection,
+      savedInput,
       savedSessionId: session?.id ?? null,
       savedSessionStatus,
     });
@@ -481,7 +485,10 @@ export async function buildEmployeeAttemptTakeView(args: {
         })),
       },
       materialItems,
-      activeSession: null,
+      // A Conversation surface that reopens a saved Conversation needs the Session
+      // itself (active to continue, finished to read); the single-turn quiz reads
+      // its saved answer from the context instead.
+      activeSession: session ? { sessionId: session.id, startedAt: session.startedAt } : null,
       multiSelect: isMultiSelect(question),
     };
   }

@@ -236,17 +236,10 @@ suite("assessment-delivery", async () => {
       deliveredRow.assessmentAttemptId === firstAttempt!.id,
       "the Session links the Assessment-level Attempt it runs inside",
     );
-    await expectEngineError(
-      () =>
-        startSession(organizationId, {
-          questionKey: question.key,
-          origin: "examinee",
-          employeeId: employee.id,
-          assessmentId: created.id,
-        }),
-      "QUESTION_ALREADY_COMPLETED",
-      "a Question already completed in the Attempt cannot be started again inside it",
-    );
+    // On the single-Submit quiz journey an answered Question can be reopened:
+    // re-answering it starts a new Session and its latest answer is the one used
+    // (the earlier Session record stays readable); the re-answer path is covered
+    // by the assessment-attempts suite.
     const firstSubmit = await submitAssessmentAttemptWithSessions({
       organizationId,
       assessmentId: created.id,

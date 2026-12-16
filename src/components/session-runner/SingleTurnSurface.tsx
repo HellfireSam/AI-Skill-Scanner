@@ -116,6 +116,13 @@ function sameSelection(left: number[], right: number[]): boolean {
   return left.length === right.length && left.every((id) => right.includes(id));
 }
 
+/** The machine-readable error code a Session request failed with, when present. */
+function errorCode(error: unknown): string | undefined {
+  return typeof error === "object" && error !== null && typeof (error as { code?: unknown }).code === "string"
+    ? (error as { code: string }).code
+    : undefined;
+}
+
 /**
  * The single-turn Session surface: Multiple choice and Single prompt (#353).
  *
@@ -145,16 +152,19 @@ export function SingleTurnSurface({
 }) {
   const router = useRouter();
   const isMc = question.type === "multiple_choice";
-  // An MCQ-only Assessment Attempt is the quiz journey: answers are saved as the
+  // Every Attempt is the quiz journey (#372/#376): answers are saved as the
   // employee moves between Questions through the band arrows, and the only
   // scoring submission is the header's Submit assessment. No per-Question
   // Submit & evaluate and no Question-finished handoff rerender here.
-  const quiz = adapter.mode === "attempt" && adapter.attempt?.quiz === true && isMc;
+  const quiz = adapter.mode === "attempt" && adapter.attempt?.quiz === true;
   const quizContext = quiz ? adapter.attempt : null;
   const [phase, setPhase] = useState<Phase>("writing");
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useState(() =>
+    quiz && !isMc ? (quizContext?.savedInput ?? "") : "",
+  );
   const [selected, setSelected] = useState<number[]>(() => quizContext?.savedSelection ?? []);
   const [savedSelection, setSavedSelection] = useState<number[]>(() => quizContext?.savedSelection ?? []);
+  const [savedInput, setSavedInput] = useState<string | null>(() => quizContext?.savedInput ?? null);
   const [savedSessionId, setSavedSessionId] = useState<number | null>(() => quizContext?.savedSessionId ?? null);
   const [savedSessionStatus, setSavedSessionStatus] = useState<"active" | "finished" | null>(
     () => quizContext?.savedSessionStatus ?? null,
@@ -355,7 +365,11 @@ export function SingleTurnSurface({
   const persistAnswer = useCallback(async (): Promise<void> => {
     if (!quiz || adapter.attempt === null) return;
     const selection = selected;
-    const unchanged = savedSessionId !== null && sameSelection(savedSelection, selection);
+    const input = prompt;
+    const inputValid = input.trim().length >= 10;
+    const unchanged =
+      savedSessionId !== null &&
+      (isMc ? sameSelection(savedSelection, selection) : savedInput !== null && savedInput === input);
     if (unchanged) {
       if (savedSessionStatus === "active") {
         try {
@@ -367,7 +381,9 @@ export function SingleTurnSurface({
       }
       return;
     }
-    if (savedSessionId === null && selection.length === 0) return;
+    // No answer yet (or a Single prompt left below its minimum length): nothing
+    // new to record; a saved answer stays as it was.
+    if (isMc ? savedSessionId === null && selection.length === 0 : !inputValid) return;
     if (savedSessionId !== null && savedSessionStatus === "active") {
       try {
         await controller.finish(savedSessionId);
@@ -376,20 +392,26 @@ export function SingleTurnSurface({
       }
     }
     const started = await controller.start(question.key);
-    await controller.sendTurn(started.id, {
-      selectedOptionIds: selection,
-      timeSpentMs: Math.max(0, Date.now() - startedAt.current),
-    });
+    await controller.sendTurn(
+      started.id,
+      isMc
+        ? { selectedOptionIds: selection, timeSpentMs: Math.max(0, Date.now() - startedAt.current) }
+        : { examineeInput: input, timeSpentMs: Math.max(0, Date.now() - startedAt.current) },
+    );
     await controller.finish(started.id);
     setSessionId(started.id);
     setSavedSessionId(started.id);
-    setSavedSelection(selection);
+    if (isMc) setSavedSelection(selection);
+    else setSavedInput(input);
     setSavedSessionStatus("finished");
   }, [
     adapter.attempt,
     controller,
+    isMc,
+    prompt,
     question.key,
     quiz,
+    savedInput,
     savedSelection,
     savedSessionId,
     savedSessionStatus,
@@ -406,6 +428,10 @@ export function SingleTurnSurface({
         await persistAnswer();
         router.push(href);
       } catch (caught) {
+        if (errorCode(caught) === "ATTEMPT_DEADLINE_PASSED") {
+          if (adapter.attempt !== null) router.replace(adapter.attempt.reportHref);
+          return;
+        }
         setQuizError({
           title: "Your answer was not saved",
           message: caught instanceof Error ? caught.message : "Your answer could not be saved. Try again.",
@@ -414,7 +440,7 @@ export function SingleTurnSurface({
         setQuizBusy(false);
       }
     },
-    [persistAnswer, quizBusy, router],
+    [adapter.attempt, persistAnswer, quizBusy, router],
   );
 
   /** The quiz's one scoring submission: persist the current answer, then Submit. */
@@ -432,6 +458,10 @@ export function SingleTurnSurface({
         typeof data.reportHref === "string" ? data.reportHref : adapter.attempt.reportHref,
       );
     } catch (caught) {
+      if (errorCode(caught) === "ATTEMPT_DEADLINE_PASSED") {
+        if (adapter.attempt !== null) router.replace(adapter.attempt.reportHref);
+        return;
+      }
       if (caught instanceof AttemptRequestError) {
         const deadlineReport = reportHrefFromError(caught);
         if (caught.code === "ATTEMPT_DEADLINE_PASSED" && deadlineReport) {
@@ -552,18 +582,19 @@ export function SingleTurnSurface({
   };
 
   const writing = phase === "writing";
-  const canSubmit = isMc ? selected.length > 0 : prompt.trim().length >= 10;
+  const hasAnswer = isMc ? selected.length > 0 : prompt.trim().length >= 10;
+  const canSubmit = hasAnswer;
   const submitReason = isMc ? SUBMIT_REASON_MC : SUBMIT_REASON_PROMPT;
   // Quiz: the current answer counts toward "every question answered" when it is
-  // saved or the employee has selected an option (Submit persists it first). The
+  // saved or the employee has a valid answer (Submit persists it first). The
   // server-side state's questionsDone already includes a Question answered before
   // this page loaded; the current Question adds one only when it was not counted.
-  const quizCurrentAnswered = savedSessionStatus === "finished" || selected.length > 0;
+  const quizCurrentAnswered = savedSessionStatus === "finished" || hasAnswer;
   const quizAdditionalCount = quizCurrentAnswered && !initialCurrentFinished.current ? 1 : 0;
   const quizQuestionsDone = adapter.attempt?.questionsDone ?? 0;
   const quizCanSubmit =
     quiz && adapter.attempt !== null && quizQuestionsDone + quizAdditionalCount >= adapter.attempt.questionTotal;
-  const quizNextEnabled = savedSessionStatus === "finished" || selected.length > 0;
+  const quizNextEnabled = savedSessionStatus === "finished" || hasAnswer;
   const displayedRemaining = attemptRemaining ?? remaining;
   const urgent = displayedRemaining <= 60;
   const resultFooter = singleTurnResultFooter(adapter.finish("single_turn"));
@@ -715,10 +746,17 @@ export function SingleTurnSurface({
                   })}
                 </div>
                 {quiz ? (
-                  <p className="helper faint mt-3">
-                    Your answer is saved when you move between questions; scoring happens once you submit
-                    the assessment.
-                  </p>
+                  <>
+                    <p className="helper faint mt-3">
+                      Your answer is saved when you move between questions; scoring happens once you submit
+                      the assessment.
+                    </p>
+                    {quizBusy || quizSubmitting ? (
+                      <p role="status" className="helper faint mt-2">
+                        Saving your answer…
+                      </p>
+                    ) : null}
+                  </>
                 ) : null}
               </SingleTurnAnswerPanel>
             ) : (
@@ -727,14 +765,36 @@ export function SingleTurnSurface({
                 footer={<span className="helper faint">{prompt.length} characters</span>}
               >
                 {refusalNotice}
+                {quizError !== null ? (
+                  <div role="alert" className="note note-danger mb-3">
+                    <span className="note-title">{quizError.title}</span>
+                    <p>{quizError.message}</p>
+                  </div>
+                ) : null}
                 <textarea
                   value={prompt}
-                  onChange={(event) => setPrompt(event.target.value)}
+                  onChange={(event) => {
+                    setPrompt(event.target.value);
+                    if (quiz) setQuizError(null);
+                  }}
                   placeholder="Write the prompt you want the agent to follow…"
                   aria-label="Your prompt"
                   className="input h-auto min-h-[320px] flex-1 resize-y"
                   spellCheck={false}
                 />
+                {quiz ? (
+                  <>
+                    <p className="helper faint mt-3">
+                      Your prompt is run and saved when you move between questions; judging starts once
+                      you submit the assessment.
+                    </p>
+                    {quizBusy || quizSubmitting ? (
+                      <p role="status" className="helper faint mt-2">
+                        Running your prompt and saving the answer…
+                      </p>
+                    ) : null}
+                  </>
+                ) : null}
               </SingleTurnAnswerPanel>
             )
           ) : (
