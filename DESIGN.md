@@ -703,16 +703,22 @@ assessment**. The one **Time remaining** countdown lives in the session header, 
 server's Attempt deadline and never pausing; expiry asks the server to auto-submit and opens the
 per-Attempt Assessment report. **Exit assessment** opens a truthful confirmation dialog: leaving keeps
 the Attempt in progress and the timer running, and the Attempt resumes from the Assessments list or
-home (there is no abandon action and no submit-and-exit). A finished Question offers **Next question**
-(or **Stay on this question**); the last Question's explicit **Submit assessment** finishes the Attempt
-and opens its report — there is no per-Question report link in the journey and no Attempt overview
-page (Start / Resume / New attempt resolve straight into the current Question). Finishing a Question
-inside an Attempt records its answer/transcript/deliverable and evidence but calculates no score and
-queues no judge: the surface shows only the Question-finished handoff (**Next question**, or the
-last-Question **Submit assessment** confirmation). Dismissing the handoff with **Stay on this
-question** leaves the submitted answer and a quiet finished state, with no score, answer key,
-feedback, judge-progress view or result panel. Scoring happens once at **Submit assessment** or the
-deadline auto-submit; the report then opens in its scoring or completed state.
+home (there is no abandon action and no submit-and-exit). On the non-quiz journey a finished
+Question offers **Next question** (or **Stay on this question**); the last Question's explicit
+**Submit assessment** finishes the Attempt and opens its report — there is no per-Question report
+link in the journey and no Attempt overview page (Start / Resume / New attempt resolve straight into
+the current Question). Finishing a Question inside a non-quiz Attempt records its
+answer/transcript/deliverable and evidence but calculates no score and queues no judge: the surface
+shows only the Question-finished handoff (**Next question**, or the last-Question **Submit
+assessment** confirmation). Dismissing the handoff with **Stay on this question** leaves the
+submitted answer and a quiet finished state, with no score, answer key, feedback, judge-progress
+view or result panel. **A Multiple-choice-only Attempt is the quiz journey** (#372): the Attempt band
+carries **Previous** and **Next** arrows either side of the Question position, there is no
+per-Question **Submit & evaluate** and no handoff overlay, selecting an option and moving records
+the answer as a pending Session (an answered Question reopens with its saved answer and can be
+re-answered), and the header's one **Submit assessment** is enabled once every Question has an
+answer and submits the whole Attempt. Scoring happens once at **Submit assessment** or the deadline
+auto-submit; the report then opens in its scoring or completed state.
 
 **Single-Turn runners** (Multiple Choice, Single prompt) keep the page shell: a serif question title and
 ledge, the Statement/Materials, one response surface, a countdown, and (for Admin Preview Runs only)
@@ -862,14 +868,20 @@ mentions "demo".
   View runners inside the session-header/Attempt-band layout. Session header: **Employee home** back
   link, title/type, the one **Time remaining** clock, submit reason/action (Conversation also keeps
   Session tokens/details). Band: Assessment | name | Question X of Y | Attempt N of M | **Exit
-  assessment**. Exit opens the truthful resumable confirmation dialog (Keep working / Exit assessment;
-  leaving keeps the Attempt in progress and the clock running). Materials start closed; Expected output
-  stays in the rail throughout. A finished Question records its evidence and opens the handoff overlay
-  (**Next question** / **Stay on this question**) with no per-Question score, answer key, feedback,
-  judge-progress view or result panel; the last Question opens the Submit confirmation (**All Questions
-  finished** — **Submit assessment** / **Keep working**). The deadline auto-submits and opens the report;
-  a Not-Ready Question shows the newest unavailable plate while the Attempt stays resumable. No
-  Previous question.
+  assessment**; on a Multiple-choice-only quiz Attempt (#372) the Question position sits between
+  **Previous** and **Next** arrow buttons and the header action is the one **Submit assessment**
+  (disabled with a stated reason until every Question has an answer). Exit opens the truthful
+  resumable confirmation dialog (Keep working / Exit assessment; leaving keeps the Attempt in
+  progress and the clock running). Materials start closed; Expected output stays in the rail
+  throughout. On the non-quiz journey a finished Question records its evidence and opens the handoff
+  overlay (**Next question** / **Stay on this question**) with no per-Question score, answer key,
+  feedback, judge-progress view or result panel; the last Question opens the Submit confirmation
+  (**All Questions finished** — **Submit assessment** / **Keep working**). On the quiz journey moving
+  with an arrow records the answer as a pending Session and opens the next Question with no handoff
+  overlay; an answered Question reopens with its saved answer and can be re-answered, and the one
+  **Submit assessment** submits the whole Attempt. The deadline auto-submits and opens the report; a
+  Not-Ready Question shows the newest unavailable plate while the Attempt stays resumable. On the
+  non-quiz journey there is no Previous question.
 - **Assessment report** (`/employee/assessments/[assessmentId]/result`, `?attempt=<n>`; the bare route
   opens the latest Attempt): the **Dossier C** layout (T-20261214-002 / T-20261214-006) wired to real
   data on the shared 52px header. Hero: **Assessment report**, identity line, composition strip, Final

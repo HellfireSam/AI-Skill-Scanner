@@ -5,7 +5,8 @@ import type { AttemptRunnerContext } from "./attempt-context";
 import { AttemptSubmitAction } from "./AttemptSubmitAction";
 
 /**
- * What the Attempt journey offers once a Question's Session is finished (#343).
+ * What the non-quiz Attempt journey offers once a Question's Session is finished (#343).
+ * An MCQ-only quiz Attempt never reaches this state: it saves through the arrows.
  *
  * A non-last Question moves on to the next Question's take route; the last
  * Question offers the explicit **Submit assessment**. There is deliberately no

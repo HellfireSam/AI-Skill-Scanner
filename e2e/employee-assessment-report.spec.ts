@@ -72,20 +72,6 @@ async function signIn(page: Page, email: string, password: string, landing: RegE
   await page.waitForURL(landing, { timeout: 120_000 });
 }
 
-async function waitForSubmitConfirmation(page: Page): Promise<void> {
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible({ timeout: 120_000 });
-  await expect(dialog.getByText("All Questions finished", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Submit assessment", exact: true })).toBeVisible();
-}
-
-async function submitAssessmentFromConfirmation(page: Page): Promise<void> {
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Submit assessment", exact: true })
-    .click();
-}
-
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -237,9 +223,11 @@ test("employee Assessment report: states, Final Score context, actions, course a
     await test.step("Attempt 1 (wrong answer): completed report, no label/dimensions, honest feedback, MCQ course anchor", async () => {
       // Option A is wrong for the seeded answer key: the Attempt's result is 0.
       await employee.getByRole("button", { name: /^A\b/ }).click();
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-      await waitForSubmitConfirmation(employee);
-      await submitAssessmentFromConfirmation(employee);
+      // No per-Question Submit: the only scoring action is the header Submit assessment.
+      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
+      const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(submit).toBeEnabled();
+      await submit.click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
       );
@@ -379,9 +367,9 @@ test("employee Assessment report: states, Final Score context, actions, course a
       expect((second.body.attempt as { attemptNumber?: number } | undefined)?.attemptNumber).toBe(2);
       await employee.goto(`/employee/questions/${MCQ_KEY}?assessmentId=${assessmentId}&attempt=2`);
       await employee.getByRole("button", { name: /^B\b/ }).click();
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-      await waitForSubmitConfirmation(employee);
-      await submitAssessmentFromConfirmation(employee);
+      const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(submit).toBeEnabled();
+      await submit.click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=2$`),
       );

@@ -556,7 +556,7 @@ Assessment Attempt journey, the admin Question preview and the admin Assessment 
   (a Preview Run never carries an Assessment or Attempt), whether the Attempt countdown and handoff
   apply, resume, where finishing goes (direct home, Session report, Attempt handoff or preview
   single-turn result) and the Preview disclosure; the Attempt countdown and handoff appear only in
-  Attempt mode, and a direct employee single-turn finish leaves for `/employee` (#366);
+  Attempt mode (the MCQ-only quiz journey saves answers through the arrows and has no handoff), and a direct employee single-turn finish leaves for `/employee` (#366);
 - a fake delivery adapter plus a stubbed Session HTTP boundary drives `start`, `resume`, `sendTurn`
   (append/edit/regenerate with pending inputs), `finish` and the Attempt handoff through the same
   headless controller the React runner uses — no browser and no database;
@@ -1449,10 +1449,10 @@ own Questions, Assessments and employees and the rest restore what they change. 
 - `e2e/session-assessment-delivery.spec.ts` (#334, updated for the Assessment-level model) — a
   published Assessment delivered to a Function and an employee: publishing a new frozen version that
   includes the new employee, the employee home's live **Outstanding work** starting the delivered
-  Attempt, the Attempt shell and Assessment context on the take surface, **Submit assessment** on the
-  last Question landing on the per-Attempt Assessment report, the Final Score on the home/Assessments
-  list with the 1-Attempt policy exhausted, and the admin Session register finding the employee's
-  Session with its Department and Job title;
+  Attempt, the Attempt shell and Assessment context on the take surface, the one header **Submit
+  assessment** (the MCQ quiz journey) landing on the per-Attempt Assessment report, the Final Score on
+  the home/Assessments list with the 1-Attempt policy exhausted, and the admin Session register finding
+  the employee's Session with its Department and Job title;
 - `e2e/assessments.spec.ts` (T-R1-242, updated #341) — the Assessments list and builder: search
   and status tabs, one-section-at-a-time navigation, draft save, the assessment-wide Scoring split
   and its 100% validation, the required time limit, display-only due date and Question
@@ -1482,9 +1482,8 @@ own Questions, Assessments and employees and the rest restore what they change. 
 - `e2e/employee-assessments-list.spec.ts` (#342; #366) — the Assessments list rows, Start/Resume/
   Retake/View report actions, Final Score with Attempt context, the Attempts expansion (including
   the `?expanded=<id>#assessment-<id>` View Attempts target, keyboard toggle and Escape),
-  publishing a new version without resetting used Attempts, the Submit confirmation handoff with no
-  score before the explicit Submit, and no per-Question scores, "demo" wording or "Assessment
-  result" naming;
+  publishing a new version without resetting used Attempts, the one **Submit assessment** with no
+  score before it, and no per-Question scores, "demo" wording or "Assessment result" naming;
 - `e2e/employee-assessment-report.spec.ts` (#344; #367) — the per-Attempt **Dossier C** Assessment
   report states (incomplete with Continue assessment, completed with the score/comparison/label
   rail, four learner labels and definitions, **Next steps** course links and fallback, Result
@@ -1492,20 +1491,22 @@ own Questions, Assessments and employees and the rest restore what they change. 
   fit, the Final Score context when viewing an earlier Attempt, the bare route opening the latest
   Attempt, the employee's `/sessions/[id]` redirect to the Assessment report versus the admin
   Session report, and the 404 boundaries;
-- `e2e/employee-multi-question-journey.spec.ts` (#369) — the dedicated multi-Question acceptance
-  journey: a fresh employee, two deterministic Multiple-choice Questions and a published
-  2-Question Assessment; entry from the home Outstanding work row with no overview; finishing
-  Question 1 shows only the handoff (**Stay on this question** reveals no score) and **Next
-  question** opens Question 2; an early submit is refused (`ATTEMPT_INCOMPLETE`); finishing the
-  last Question shows the Submit confirmation with no score before **Submit assessment**; Submit
-  opens exactly one consolidated report, MCQ-only scoring completes, a repeat Submit stays an
-  idempotent 200 with the same completed score, and the home, Assessments list, Final Score and
-  report links reflect the finished Attempt; no `/sessions/...` link;
-- `e2e/employee-attempt-journey.spec.ts` (#343; #366) — the Attempt entry resolving straight into
-  the current Question, the one Assessment clock across Exit/Resume, Single-turn **Expected output**
-  visible throughout, the handoff with no per-Question score/result before Submit, refused
-  incomplete Submit, the last-Question **Submit assessment** opening the per-Attempt Assessment
-  report, Retake as Attempt 2 and `ATTEMPT_LIMIT_REACHED` once Attempts are exhausted;
+- `e2e/employee-multi-question-journey.spec.ts` (#369; #372) — the MCQ quiz walkthrough: a fresh
+  employee, two deterministic Multiple-choice Questions and a published 2-Question Assessment; entry
+  from the home Outstanding work row with no overview; the quiz **Previous/Next** arrows with no
+  per-Question **Submit & evaluate**; choosing an answer and clicking **Next** records it with no
+  score and opens Question 2; **Previous** reopens Question 1 with its saved answer shown and a
+  changed answer is recorded; an early submit is refused (`ATTEMPT_INCOMPLETE`); the one
+  **Submit assessment** is inert until every Question is answered, then opens exactly one
+  consolidated report, MCQ-only scoring completes, a repeat Submit stays an idempotent 200 with the
+  same completed score, and the home, Assessments list, Final Score and report links reflect the
+  finished Attempt; no `/sessions/...` link;
+- `e2e/employee-attempt-journey.spec.ts` (#343; #366; #372) — the Attempt entry resolving straight
+  into the current Question, the one Assessment clock across Exit/Resume, Single-turn **Expected
+  output** visible throughout, the quiz band's Previous/Next arrows (inert on one Question), no
+  per-Question submit and no handoff overlay, no score/result before Submit, refused incomplete
+  Submit, the one **Submit assessment** opening the per-Attempt Assessment report, Retake as Attempt
+  2 and `ATTEMPT_LIMIT_REACHED` once Attempts are exhausted;
 - `e2e/employee-attempt-deadline.spec.ts` (#343/#366) — the one clock across Questions, deadline
   auto-submit landing on the report, and the below-full MCQ Next steps course link;
 - `e2e/admin-assessment-preview.spec.ts` (#346; #367) — the builder-bar and list-row Preview
@@ -1515,10 +1516,10 @@ own Questions, Assessments and employees and the rest restore what they change. 
   no `assessment_attempts`/Attempt/monitoring/count write, Preview Runs in the Session register's
   Preview Runs section only, and the material-valid gate agreeing across the Question log, Session
   register, Examinee preview page, builder, Assessments list and preview page;
-- `e2e/employee-walkthrough.spec.ts` (#348; #365–#369) — the issued journey on a fresh pilot seed:
-  the seeded outstanding Assessment entered from the home outstanding card and the Assessments tab,
-  a deterministic Multiple-choice Attempt in the Attempt shell with Expected output throughout and
-  no score/result before Submit, **Submit assessment** on the last Question landing on the
+- `e2e/employee-walkthrough.spec.ts` (#348; #365–#369; #372) — the issued journey on a fresh pilot
+  seed: the seeded outstanding Assessment entered from the home outstanding card and the Assessments
+  tab, a deterministic Multiple-choice Attempt (the quiz journey) in the Attempt shell with Expected
+  output throughout and no score/result before Submit, the one **Submit assessment** landing on the
   per-Attempt Dossier C **Assessment report** (score, Attempt/Final Score context, Next steps,
   actions, no Retake), the updated four-band/category home, the muted overdue due date and Final
   Score row, Retake as Attempt 2 and `ATTEMPT_LIMIT_REACHED` once the policy is exhausted; no

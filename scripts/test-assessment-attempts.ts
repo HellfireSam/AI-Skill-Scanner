@@ -601,20 +601,33 @@ suite("assessment-attempts", async () => {
       JSON.stringify(incompleteSubmit.details).includes(q2.key),
       "the refusal names the unfinished Question",
     );
-    await expectEngineError(
-      () =>
-        startSession(
-          organizationId,
-          {
-            questionKey: q1.key,
-            origin: "examinee",
-            employeeId: employee,
-            assessmentId: lifecycle.assessmentId,
-          },
-          engineOptions(at(20)),
-        ),
-      "QUESTION_ALREADY_COMPLETED",
-      "a Question is never taken twice inside one Attempt",
+    // This Attempt is Multiple choice only, so it runs as the quiz journey: an
+    // answered Question can be reopened and re-answered. The latest Session is the
+    // Question's answer; the earlier finished Session stays readable.
+    await startAndFinishMcq({
+      organizationId,
+      employeeId: employee,
+      assessmentId: lifecycle.assessmentId,
+      question: q1,
+      correct: true,
+      now: at(20),
+    });
+    const reAnsweredState = await buildAssessmentAttemptState({
+      organizationId,
+      assessmentId: lifecycle.assessmentId,
+      employeeId: employee,
+      now: at(21),
+    });
+    assert(reAnsweredState !== null, "the state is readable after the re-answer");
+    equal(
+      reAnsweredState!.questions[0]?.state,
+      "finished",
+      "the re-answered Question still holds a finished answer",
+    );
+    equal(
+      reAnsweredState!.questionsDone,
+      1,
+      "the re-answer leaves the Question answered and does not skip the next Question",
     );
 
     const sessionTwo = await startSession(

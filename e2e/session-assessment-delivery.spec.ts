@@ -213,8 +213,9 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await expect(shell.getByRole("button", { name: "Exit assessment", exact: true })).toBeVisible();
       await expect(shell.getByRole("link", { name: "Exit", exact: true })).toHaveCount(0);
       await expect(shell.locator("[data-attempt-clock]")).toHaveCount(0);
-      await expect(employee.getByRole("link", { name: /previous question/i })).toHaveCount(0);
-      await expect(employee.getByRole("button", { name: /previous question/i })).toHaveCount(0);
+      // The MCQ quiz band carries Previous/Next arrows, both inert on a single-Question Assessment.
+      await expect(shell.getByRole("button", { name: "Previous question" })).toBeDisabled();
+      await expect(shell.getByRole("button", { name: "Next question" })).toBeDisabled();
 
       // Materials viewer closed by default; Expected output stays in the rail.
       await expect(
@@ -225,31 +226,15 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await expect(employee.locator(".chat-shell")).toHaveClass(/is-two-col/);
       await expect(employee.getByText("Expected output", { exact: true })).toBeVisible();
 
-      // The first submit starts the Session and the body carries the Assessment
-      // and its Attempt number (the same lifecycle call every delivered Question uses).
+      // The Submit assessment starts the Session, records the answer and submits
+      // the whole Attempt; the body carries the Assessment and its Attempt number.
       const sessionRequest = employee.waitForRequest(
         (request) => request.url().endsWith("/api/sessions") && request.method() === "POST",
       );
       // Option B is the seeded correct prompt: the score below is deterministic.
       await employee.getByRole("button", { name: /^B\b/ }).click();
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-      const startBody = (await sessionRequest).postDataJSON() as {
-        questionKey?: string;
-        assessmentId?: unknown;
-        attempt?: unknown;
-      };
-      expect(startBody.questionKey).toBe(MCQ_KEY);
-      expect(startBody.assessmentId).toBe(assessmentId);
-      expect(startBody.attempt).toBe(1);
-
-      // The last Question opens the Submit confirmation overlay, never a
-      // per-Question report link or a score before Submit (#366).
-      const dialog = employee.getByRole("dialog", { name: `Submit ${ASSESSMENT_NAME}?` });
-      await expect(dialog).toBeVisible({ timeout: 120_000 });
-      await expect(dialog.getByText("All Questions finished", { exact: true })).toBeVisible();
-      await expect(dialog).toContainText("1 of 1 finished");
-      await expect(dialog).toContainText("Attempt 1 of 1");
-      await expect(dialog.getByRole("button", { name: "Keep working", exact: true })).toBeVisible();
+      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
+      await expect(employee.getByRole("dialog", { name: `Submit ${ASSESSMENT_NAME}?` })).toHaveCount(0);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
       await expect(employee.locator('a[href*="/result"]')).toHaveCount(0);
       for (const absent of [
@@ -264,17 +249,24 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       ]) {
         await expect(employee.getByText(absent)).toHaveCount(0);
       }
-    });
-
-    await test.step("Submit assessment opens the per-Attempt report and the Final Score reaches the home", async () => {
-      await employee
-        .getByRole("dialog", { name: `Submit ${ASSESSMENT_NAME}?` })
-        .getByRole("button", { name: "Submit assessment", exact: true })
-        .click();
+      const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(submit).toBeEnabled();
+      await submit.click();
+      const startBody = (await sessionRequest).postDataJSON() as {
+        questionKey?: string;
+        assessmentId?: unknown;
+        attempt?: unknown;
+      };
+      expect(startBody.questionKey).toBe(MCQ_KEY);
+      expect(startBody.assessmentId).toBe(assessmentId);
+      expect(startBody.attempt).toBe(1);
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
         { timeout: 60_000 },
       );
+    });
+
+    await test.step("the per-Attempt report opens and the Final Score reaches the home", async () => {
       await expect(employee.getByRole("heading", { name: "Assessment report", level: 1 })).toBeVisible();
       await expect(
         employee.getByText("Attempt 1 of 1 · average score · Final Score 100"),

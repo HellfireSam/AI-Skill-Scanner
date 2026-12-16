@@ -478,38 +478,20 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
       // The seeded Multiple-choice Question's correct answer is option B; either
       // option scores deterministically through the engine.
       await employee.getByRole("button", { name: /^B\b/ }).click();
+      // No per-Question Submit: the only scoring action is the header Submit assessment.
+      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
       const finishResponse = employee.waitForResponse(
         (response) =>
           /\/api\/sessions\/\d+\/finish$/.test(new URL(response.url()).pathname) &&
           response.request().method() === "POST",
       );
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
+      await employee.getByRole("button", { name: "Submit assessment", exact: true }).click();
       expect((await finishResponse).status()).toBe(200);
-      // #366 deferred scoring: finishing the Question records only the handoff
-      // (the last-Question Submit confirmation). No per-Question result or score
-      // is shown before the explicit Submit assessment below.
-      const submitDialog = employee.getByRole("dialog", { name: `Submit ${dedicatedName}?` });
-      await expect(submitDialog).toBeVisible({ timeout: 60_000 });
-      await expect(submitDialog.getByText("All Questions finished", { exact: true })).toBeVisible();
-      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
-      for (const absent of [
-        "Final Score",
-        "This Attempt's overall score",
-        "Your learner label",
-        "Result breakdown",
-        "Measurement certificate",
-        "Weighted total",
-      ]) {
-        await expect(employee.getByText(absent)).toHaveCount(0);
-      }
-
-      const submitted = await employeePost(
-        employee,
-        `/api/employee/assessments/${dedicatedId}/attempts/${attemptNumber}/submit`,
-        {},
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/assessments/${dedicatedId}/result\\?attempt=${attemptNumber}$`),
+        { timeout: 60_000 },
       );
-      expect(submitted.status, JSON.stringify(submitted.data)).toBeLessThan(300);
-      expect(submitted.data.ok).toBe(true);
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
 
       await employee.goto("/employee/assessments?tab=completed");
       await expect(assessmentsTab(employee, "Completed")).toHaveAttribute("aria-selected", "true");

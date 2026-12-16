@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 /**
- * Browser coverage for the **multi-Question employee acceptance journey** (#369),
- * proving the deferred-scoring contract of #366 end to end.
+ * Browser coverage for the **MCQ quiz walkthrough** (#372/#373, building on the
+ * multi-Question journey #369 and the deferred-scoring contract #366).
  *
  * The pilot seed carries only one deterministic Multiple-choice Question, so
  * this spec builds its own Assessment from two fresh Multiple-choice Questions
@@ -16,18 +16,19 @@ import type { Page } from "@playwright/test";
  *     Assessment delivered to that employee by name
  *   → the employee enters from the home Outstanding work row with no Attempt
  *     overview (Start resolves straight into Question 1 of 2 of Attempt 1)
- *   → answering Question 1 and clicking Submit & evaluate shows the Question
- *     handoff only — no score, answer key, feedback, judge progress, result
- *     panel or report/Session link (`Stay on this question` shows the finished
- *     strip with no result either); **Next question** opens Question 2
- *   → an early Submit while Question 2 is unfinished is refused (409
- *     ATTEMPT_INCOMPLETE naming the missing Question)
- *   → answering Question 2 opens the last-Question Submit confirmation — still
- *     no score anywhere and the Attempt state reports no result before Submit
- *   → **Submit assessment** opens exactly one consolidated Assessment report
- *     (Attempt 1 of 1): the report completes immediately for the answer-key
- *     Questions with Final Score 100, no learner label, no recommended next
- *     steps, and no per-Question report link
+ *   → the quiz band offers Previous/Next arrows; selecting an answer and
+ *     clicking **Next** records the answer with no score, no per-Question submit
+ *     and no handoff overlay, and opens Question 2
+ *   → the **Previous** arrow reopens Question 1 showing its saved answer; a
+ *     changed answer is recorded as the new answer
+ *   → an early Submit while Question 2 is unanswered is refused (409
+ *     ATTEMPT_INCOMPLETE) — the one header Submit assessment is inert until every
+ *     Question is answered
+ *   → answering Question 2 enables the one **Submit assessment**; it persists
+ *     the answer and opens exactly one consolidated Assessment report
+ *     (Attempt 1 of 1): the answer-key Questions complete immediately with Final
+ *     Score 100, no learner label, no recommended next steps, and no per-Question
+ *     report link
  *   → Back to home and the Assessments list reflect the finished Attempt (Final
  *     Score, Completed row, View report to the same report); the policy is
  *     exhausted and no surface ever links a `/sessions/...` per-Question report.
@@ -312,89 +313,66 @@ test("multi-Question Attempt: handoff-only Question finishes, early-Submit refus
       expect(visitedUrls.some((url) => url.includes("/sessions/"))).toBe(false);
     });
 
-    await test.step("finishing Question 1 shows the handoff only — no score, result or report link", async () => {
-      const startRequest = employee.waitForRequest(
-        (request) => request.url().endsWith("/api/sessions") && request.method() === "POST",
-      );
-      // Question 1's answer key is option B.
-      await employee.getByRole("button", { name: /^B\b/ }).click();
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-      const startBody = (await startRequest).postDataJSON() as {
-        questionKey?: string;
-        assessmentId?: unknown;
-        attempt?: unknown;
-      };
-      expect(startBody.questionKey).toBe(questionOneKey);
-      expect(startBody.assessmentId).toBe(assessmentId);
-      expect(startBody.attempt).toBe(1);
-
-      // The Question-finished handoff: Next question / Stay on this question.
-      const handoff = employee.getByRole("dialog", { name: "Question 1 finished" });
-      await expect(handoff).toBeVisible({ timeout: 120_000 });
-      await expect(handoff).toContainText("1 of 2 finished");
-      await expect(handoff).toContainText("Attempt 1 of 1");
-      await expect(handoff.getByRole("link", { name: "Next question" })).toBeVisible();
-      await expect(
-        handoff.getByRole("button", { name: "Stay on this question", exact: true }),
-      ).toBeVisible();
-      // The handoff is not an early Submit entry point.
-      await expect(handoff.getByRole("button", { name: "Submit assessment" })).toHaveCount(0);
-      // Only the handoff: no score, answer key, feedback, judge progress or result.
-      for (const absent of [
-        "Final Score",
-        "overall score",
-        "Result breakdown",
-        "Your learner label",
-        "What you did well",
-        "What to work on",
-        "Measurement certificate",
-        "Weighted total",
-        "Evaluation failed",
-        "Awaiting judge scoring",
-      ]) {
-        await expect(handoff.getByText(absent)).toHaveCount(0);
-      }
+    await test.step("the quiz band offers Previous/Next arrows and no per-Question Submit & evaluate", async () => {
+      const shell = employee.locator("[data-attempt-shell]");
+      await expect(shell.getByRole("button", { name: "Previous question" })).toBeDisabled();
+      await expect(shell.getByRole("button", { name: "Next question" })).toBeDisabled();
+      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
+      await expect(employee.getByText("Answer every question to submit")).toBeVisible();
       await expectNoScoreOrResult(employee);
-
-      // The server-side Attempt holds no score or result before Submit.
-      const beforeSubmit = await readAttemptState(employee, assessmentId, 1);
-      expect(beforeSubmit?.status).toBe("in_progress");
-      expect(beforeSubmit?.resultState).toBeNull();
-      expect(beforeSubmit?.score).toBeNull();
-      expect(beforeSubmit?.questionsDone).toBe(1);
-      expect(beforeSubmit?.questionsTotal).toBe(2);
     });
 
-    await test.step("Stay on this question shows no score/answer key/feedback/result; Next question opens Question 2", async () => {
-      const handoff = employee.getByRole("dialog", { name: "Question 1 finished" });
-      await handoff.getByRole("button", { name: "Stay on this question", exact: true }).click();
-      await expect(employee.getByRole("dialog", { name: "Question 1 finished" })).toHaveCount(0);
-
-      // The finished strip stays available (Next question / no Submit on a
-      // non-last Question) and still reveals no scoring surface.
-      await expect(employee.getByText("Question finished", { exact: true })).toBeVisible();
-      await expect(employee.getByRole("link", { name: "Next question" })).toBeVisible();
-      await expect(employee.getByRole("button", { name: "Submit assessment" })).toHaveCount(0);
-      await expectNoScoreOrResult(employee);
-      await expect(employee).toHaveURL(
-        new RegExp(`/employee/questions/${questionOneKey}\\?assessmentId=${assessmentId}&attempt=1$`),
-      );
-
-      await employee.getByRole("link", { name: "Next question" }).click();
+    await test.step("selecting an answer and clicking Next records the answer, opens Question 2 and shows no score", async () => {
+      // Question 1's answer key is option B; choose A now and change it after going back.
+      await employee.getByRole("button", { name: /^A\b/ }).click();
+      const next = employee.locator("[data-attempt-shell]").getByRole("button", { name: "Next question" });
+      await expect(next).toBeEnabled();
+      await next.click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/questions/${questionTwoKey}\\?assessmentId=${assessmentId}&attempt=1$`),
         { timeout: 30_000 },
       );
-      await expect(employee.getByText("Attempt overview")).toHaveCount(0);
       await expect(employee.getByRole("heading", { name: questionTwoTitle })).toBeVisible();
+      await expect(employee.getByText("Attempt overview")).toHaveCount(0);
       const shell = employee.locator("[data-attempt-shell]");
-      await expect(shell).toContainText(assessmentName);
       await expect(shell).toContainText("Question 2 of 2");
       await expect(shell).toContainText("Attempt 1 of 1");
+      await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeDisabled();
+
+      const state = await readAttemptState(employee, assessmentId, 1);
+      expect(state?.status).toBe("in_progress");
+      expect(state?.resultState).toBeNull();
+      expect(state?.score).toBeNull();
+      expect(state?.questionsDone).toBe(1);
+      expect(state?.questionsTotal).toBe(2);
       await expectNoScoreOrResult(employee);
     });
 
-    await test.step("an early Submit while Question 2 is unfinished is refused with ATTEMPT_INCOMPLETE", async () => {
+    await test.step("the Previous arrow reopens Question 1 with its saved answer; changing it records the new answer", async () => {
+      await employee.locator("[data-attempt-shell]").getByRole("button", { name: "Previous question" }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/${questionOneKey}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
+      );
+      await expect(employee.getByRole("heading", { name: questionOneTitle })).toBeVisible();
+      // The saved answer (A) is shown selected.
+      await expect(employee.getByRole("button", { name: /^A\b/ })).toHaveAttribute("aria-pressed", "true");
+      // Change it to the correct key (B) and move on to Question 2.
+      await employee.getByRole("button", { name: /^B\b/ }).click();
+      await employee.locator("[data-attempt-shell]").getByRole("button", { name: "Next question" }).click();
+      await expect(employee).toHaveURL(
+        new RegExp(`/employee/questions/${questionTwoKey}\\?assessmentId=${assessmentId}&attempt=1$`),
+        { timeout: 30_000 },
+      );
+      const state = await readAttemptState(employee, assessmentId, 1);
+      expect(state?.status).toBe("in_progress");
+      expect(state?.questionsDone).toBe(1);
+      expect(state?.score).toBeNull();
+      await expectNoScoreOrResult(employee);
+    });
+
+    await test.step("an early Submit while Question 2 is unanswered is refused with ATTEMPT_INCOMPLETE", async () => {
       const refusal = await employee.evaluate(
         async ({ url }) => {
           const response = await fetch(url, {
@@ -424,55 +402,27 @@ test("multi-Question Attempt: handoff-only Question finishes, early-Submit refus
       await expectNoScoreOrResult(employee);
     });
 
-    await test.step("finishing Question 2 opens the Submit assessment confirmation — still no score before Submit", async () => {
-      const startRequest = employee.waitForRequest(
-        (request) => request.url().endsWith("/api/sessions") && request.method() === "POST",
-      );
+    await test.step("answering Question 2 enables the one Submit assessment — still no score before Submit", async () => {
       // Question 2's answer key is option A.
       await employee.getByRole("button", { name: /^A\b/ }).click();
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-      const startBody = (await startRequest).postDataJSON() as {
-        questionKey?: string;
-        assessmentId?: unknown;
-        attempt?: unknown;
-      };
-      expect(startBody.questionKey).toBe(questionTwoKey);
-      expect(startBody.assessmentId).toBe(assessmentId);
-      expect(startBody.attempt).toBe(1);
-
-      // The last Question opens the explicit Submit confirmation, never a score
-      // or a per-Question report.
-      const submitDialog = employee.getByRole("dialog", { name: `Submit ${assessmentName}?` });
-      await expect(submitDialog).toBeVisible({ timeout: 120_000 });
-      await expect(submitDialog.getByText("All Questions finished", { exact: true })).toBeVisible();
-      await expect(submitDialog).toContainText("2 of 2 finished");
-      await expect(submitDialog).toContainText("Attempt 1 of 1");
-      await expect(
-        submitDialog.getByRole("button", { name: "Submit assessment", exact: true }),
-      ).toBeVisible();
-      await expect(
-        submitDialog.getByRole("button", { name: "Keep working", exact: true }),
-      ).toBeVisible();
-      await expect(submitDialog.getByRole("link", { name: "Next question" })).toHaveCount(0);
-      await expect(submitDialog.getByText("Final Score")).toHaveCount(0);
+      const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(submit).toBeEnabled();
+      await expect(employee.getByRole("button", { name: "Submit & evaluate" })).toHaveCount(0);
+      await expect(employee.getByRole("dialog")).toHaveCount(0);
       await expectNoScoreOrResult(employee);
 
-      // Before Submit the Attempt is still in progress with both Questions
-      // finished and no score or result stored anywhere the employee can read.
+      // The answer is saved only when the employee moves or submits, so the
+      // server-side Attempt still reports Question 2 unanswered until Submit.
       const beforeSubmit = await readAttemptState(employee, assessmentId, 1);
       expect(beforeSubmit?.status).toBe("in_progress");
       expect(beforeSubmit?.resultState).toBeNull();
       expect(beforeSubmit?.score).toBeNull();
-      expect(beforeSubmit?.questionsDone).toBe(2);
-      expect(beforeSubmit?.questionsTotal).toBe(2);
-      expect(beforeSubmit?.submitEligible).toBe(true);
+      expect(beforeSubmit?.questionsDone).toBe(1);
+      expect(beforeSubmit?.submitEligible).toBe(false);
     });
 
     await test.step("Submit assessment opens exactly one consolidated Assessment report and scoring completes", async () => {
-      await employee
-        .getByRole("dialog", { name: `Submit ${assessmentName}?` })
-        .getByRole("button", { name: "Submit assessment", exact: true })
-        .click();
+      await employee.getByRole("button", { name: "Submit assessment", exact: true }).click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
         { timeout: 60_000 },

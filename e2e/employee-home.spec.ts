@@ -505,10 +505,9 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
 
       // The seeded Multiple-choice Question's correct answer is option B.
       await employee.getByRole("button", { name: /^B\b/ }).click();
-      await employee.getByRole("button", { name: "Submit & evaluate" }).click();
-      const dialog = employee.getByRole("dialog", { name: `Submit ${assessmentName}?` });
-      await expect(dialog).toBeVisible({ timeout: 120_000 });
-      await dialog.getByRole("button", { name: "Submit assessment", exact: true }).click();
+      const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
+      await expect(submit).toBeEnabled();
+      await submit.click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
         { timeout: 60_000 },
