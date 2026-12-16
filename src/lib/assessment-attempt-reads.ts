@@ -1,11 +1,18 @@
 /**
- * Canonical employee Assessment read surfaces (#338, #356).
+ * Canonical employee read surfaces (#338, #356; #360).
  *
  * Every surface reconciles the Attempt clock once with the production
  * Session-finaliser, then returns the pure read model derived from the real
  * Assessment-level Attempts. Callers never remember to expire anything first:
  * a due Attempt and its live Sessions are already settled when the model is
  * assembled. The lower-level pure loaders live in `assessment-attempts.ts`.
+ *
+ * This module also serves the legacy direct-Question access gate
+ * (`getEmployeeQuestionAccess`) for the still-live direct take route; it is the
+ * one surface that reads the per-Question facts directly because a direct
+ * Question has no Assessment or Assessment-level Attempt. The parallel
+ * delivered-Assessment and employee-workspace read models were retired in #360 so
+ * every employee read path has one home.
  */
 
 import { reconcileAttemptClock } from "./assessment-attempt-runtime";
@@ -17,13 +24,25 @@ import {
   loadEmployeeAssessments,
   loadEmployeeHomeData,
 } from "./assessment-attempts";
+import { resolveFinalScore, type FinalScore } from "./attempt-policy";
+import type { AuthIdentity } from "./auth/identity";
 import type { EngineOptions } from "./engine/ports";
+import { checkReadiness } from "./readiness";
+import {
+  getLatestValidation,
+  getQuestionByKey,
+  listActiveEmployeeSessions,
+  listAttemptScoreFacts,
+  type ActiveEmployeeSessionRow,
+} from "./repository";
 import type {
   AssessmentAttemptEntry,
   AssessmentAttemptResultInput,
   AssessmentAttemptState,
   EmployeeAssessmentRow,
   EmployeeHomeData,
+  QuestionRecord,
+  Readiness,
 } from "./types";
 
 function resolveNow(now?: string): string {
@@ -130,6 +149,77 @@ export async function buildAssessmentAttemptResultInput(args: {
     employeeId: args.employeeId,
     attemptNumber: args.attemptNumber ?? null,
   });
+}
+
+/**
+ * A Question the employee is trying to take directly, with the gate that decides
+ * whether they may. The field names follow the legacy pre-Assessment direct
+ * take-page contract: `attemptsUsed` counts finished per-Question Session
+ * records and `finalScore` is the legacy per-Question result, not an
+ * Assessment-level Attempt count or Final Score.
+ */
+export interface EmployeeQuestionAccess {
+  question: QuestionRecord;
+  readiness: Readiness;
+  attemptsUsed: number;
+  maxAttempts: number;
+  /** True when the Question's stored legacy limit is Unlimited (#128): `maxAttempts` is inert. */
+  unlimitedAttempts: boolean;
+  remainingAttempts: number;
+  finalScore: FinalScore;
+  /** A live Session to resume, or null. */
+  activeSession: ActiveEmployeeSessionRow | null;
+}
+
+/**
+ * The gate for one direct-Question take link (`/employee/questions/<key>`
+ * without an Assessment). It reconciles the Attempt clock once for the employee,
+ * then reports the legacy per-Question readiness and Session-record facts plus
+ * any live Session to resume. Returns null when the Question does not exist in
+ * the Organization or belongs to another Function — the caller renders
+ * not-found, so the route never reveals material that is not this employee's to
+ * see, and an unknown or other-Function link reconciles nothing.
+ *
+ * Assessment-delivered take links resolve through `buildEmployeeAttemptTakeView`;
+ * this gate serves only the legacy direct route that stays live for existing links.
+ */
+export async function getEmployeeQuestionAccess(
+  identity: AuthIdentity,
+  questionKey: string,
+): Promise<EmployeeQuestionAccess | null> {
+  if (identity.role !== "employee" || identity.employeeId === null || identity.functionId === null) {
+    return null;
+  }
+  const question = await getQuestionByKey(identity.organizationId, questionKey);
+  if (!question || question.functionId !== identity.functionId) return null;
+
+  const now = resolveNow();
+  await reconcileAttemptsFor(
+    { organizationId: identity.organizationId, employeeId: identity.employeeId },
+    now,
+  );
+  const [activeSessions, validation, facts] = await Promise.all([
+    listActiveEmployeeSessions(identity.organizationId, identity.employeeId),
+    getLatestValidation(identity.organizationId, question.id),
+    listAttemptScoreFacts(identity.organizationId, identity.employeeId, question.id),
+  ]);
+  const readiness = checkReadiness(question, validation);
+  // A legacy direct Session record keeps the aggregation it was created under
+  // (#334); fall back to the Question's stored value when no record exists.
+  const aggregation = facts.at(-1)?.attemptAggregation ?? question.attemptAggregation;
+  const finalScore = resolveFinalScore(facts, aggregation);
+  const attemptsUsed = finalScore.attemptCount;
+  return {
+    question,
+    readiness,
+    attemptsUsed,
+    maxAttempts: question.maxAttempts,
+    unlimitedAttempts: question.unlimitedAttempts === true,
+    remainingAttempts:
+      question.unlimitedAttempts === true ? 0 : Math.max(0, question.maxAttempts - attemptsUsed),
+    finalScore,
+    activeSession: activeSessions.find((session) => session.questionId === question.id) ?? null,
+  };
 }
 
 /** Re-exported for callers that only need the id-based read. */

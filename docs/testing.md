@@ -514,12 +514,12 @@ Session Engine finaliser:
 - reconciliation hands live Sessions to the injected finaliser before the Attempt auto-submits
   with `time_limit`, reports the Attempts it settled, is idempotent, catches a finaliser failure,
   and leaves not-yet-due Attempts in progress;
-- every Attempt read surface — Assessments list, home, entry, state, report input and the delivered
-  Assessment lookups — returns already-expired state without the caller expiring first;
+- every Attempt read surface — Assessments list, home, entry, state and report input — returns
+  already-expired state without the caller expiring first;
 - the production Start/Resume path refuses a due Attempt that has a live Session with
   `ATTEMPT_DEADLINE_PASSED` while the Session is finalised first and the Attempt auto-submits, so the
   Session Engine finaliser never re-enters reconciliation;
-- the legacy employee workspace delegates its live Sessions to the same clock and Session Engine
+- the direct-Question access gate delegates its live Sessions to the same clock and Session Engine
   finaliser, so an expired direct Session is abandoned with no Session record and no second
   wall-clock deadline.
 
@@ -725,9 +725,9 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
 - **`test:assessments`** proves the T-R1-242 Assessment entity, rules and repository: the seeded four demo Assessments, the draft round-trip (ordered Questions, Function/named-Examinee membership, weights, Attempt policy, report granularity), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the MCQ-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched.
-- **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; a Question may belong to more than one Assessment; and old Sessions/records without an Assessment link stay readable.
+- **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; a Question may belong to more than one Assessment; and old Sessions/records without an Assessment link stay readable. It also proves the canonical employee read models (`buildEmployeeAssessmentsList`, `buildAssessmentAttemptEntry`) list the delivered Assessments and resolve their attempted counts, Final Score, live Session and delivery refusals, and that a Question outside the pinned version is refused on the canonical take path.
 - **`test:assessment-attempts`** proves the #338 Assessment-level Attempt domain against real Postgres with a scripted clock: one in-progress Attempt with a deadline and pinned policy/version, idempotent Start/Resume, a second in-progress Attempt refused; the Attempt Policy counting finished Attempts across versions, an in-progress Attempt never consuming one, Retake starting the next numbered Attempt, a republish mid-Attempt keeping the pinned version without resetting used Attempts; Sessions linking `sessions.assessment_attempt_id`, carrying the remaining Attempt seconds, enforcing snapshot order and one Session per Question, and refused/expired past the deadline; explicit idempotent Submit refused while any Question is unfinished; deadline auto-submit with a zero-Turn Session abandoned and unanswered Questions counted 0; the equal-question@1 Attempt score and Final Score per aggregation (`first`/`latest`/`highest`/`average`); the list, Attempt-state, entry, result-input, home and monitoring read models (Preview Runs excluded from counts and peers); the Ready gate inside an Attempt; and Organization/employee scoping.
-- **`test:attempt-clock`** proves the #356 Attempt clock: the due predicate and one-clock arithmetic, reconciliation with an injected fake Session finaliser (live Sessions first, then the `time_limit` auto-submit; idempotent; not-yet-due Attempts untouched), every Attempt read surface including the delivered Assessment lookups getting already-expired state without expiring first, and the legacy workspace delegating its live Sessions to the same clock and Session Engine finaliser.
+- **`test:attempt-clock`** proves the #356 Attempt clock: the due predicate and one-clock arithmetic, reconciliation with an injected fake Session finaliser (live Sessions first, then the `time_limit` auto-submit; idempotent; not-yet-due Attempts untouched), every Attempt read surface getting already-expired state without expiring first, and the direct-Question access gate delegating its live Sessions to the same clock and Session Engine finaliser.
 - **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 5 Departments, 66 Employees**, exactly 3 Questions (one per Question Type, all Ready), 2 Validations, **71 scored Session records** (the per-Question `attempts` rows: 20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5, #169, with no unscored rows) and **66 Assessment-level Attempts** (Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20); the explicit **full** profile rebuilds the same 2 Functions, 5 Departments and 66 Employees, 19 Questions (18 Ready), 16 Validations, **169 Attempts** as the historical per-Question Session records (161 scored — including the pilot Conversation's 5 scored demo Session records and the folded-function Single prompt counts — plus 8 unscored pre-instrument Conversation Session records) and **71 Assessment-level Attempts** (Prompt foundations 46, Vendor spend audit 5, Incident response essentials 20; 22 of the Session records are fixture-backed direct Sessions outside any Attempt). In both it proves every Session record is a real engine Session (finished, with a verifiable hash-chained Event log), every Assessment-level Attempt is pinned to a published Assessment version and its Sessions, and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the eight pre-instrument Conversation Session records stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the scored Conversation Session records store a protocol v5 result with Turn-anchored field evidence.
 
 ### Seed profiles and demo data
@@ -1323,33 +1323,35 @@ sleeping is used.
 npm run test:workspace
 ```
 
-This suite covers the **legacy direct Question workspace** and its Session-record policy (it still
-names the per-Question `attempts` rows "Attempts"); the Assessment-level employee surfaces are covered
-by the walkthrough suites above and the e2e specs below.
+This suite covers the **canonical employee read models** and the **legacy direct-Question access
+gate** plus the direct Session-record policy (the per-Question `attempts` rows); the
+Assessment-level employee surfaces are covered by the walkthrough suites above and the e2e
+specs below. The retired workspace list and delivered-Assessment lookups are gone (#360).
 
-Resets a `_test` database, applies migrations, seeds the demo dataset and drives the
-Employee View read model plus the authenticated Session routes in-process (real signed
-Auth.js cookie, no provider key, network, Python or sleeping):
+Resets a `_test` database, applies migrations, seeds the demo dataset and drives the canonical
+employee read models, the direct-Question access gate and the authenticated Session routes
+in-process (real signed Auth.js cookie, no provider key, network, Python or sleeping):
 
-- a fresh employee's workspace lists exactly the Ready Questions for their Function,
-  with finished Session-record count, remaining attempts under the legacy policy, a null
-  Final Score and no in-flight Session; another Function's Question is absent;
-- a structurally Not-Ready Question and an archived Question are absent from the list
-  (the take gate still reports the readiness state for a direct link), and another
-  Function's Question key returns `null` from the take gate;
+- `buildEmployeeAssessmentsList` delivers only the employee's Function Assessments — a seeded
+  IT employee gets the IT Assessment with its Ready Multiple Choice Question and no Business
+  Assessment; a newly invited employee is delivered no pre-existing Assessment because delivery
+  resolves at publish;
+- the direct-Question gate reports the Ready Question, a zero finished Session-record count,
+  a null per-Question score and no in-flight Session; a structurally Not-Ready Question and an
+  archived Question are not Ready, and another Function's Question key returns `null`;
 - the HTTP journey: start an examinee Session, get `409 SESSION_ACTIVE` with the
   resumable `sessionId` on a second start, read that Session back (resume), submit the
-  Turn and finish into a scored Session record; the workspace then counts the Session record, shows
-  zero remaining, derives the Final Score, and refuses a further start with
+  Turn and finish into a scored Session record; the direct gate then counts the Session record, shows
+  zero remaining, derives the per-Question score, and refuses a further start with
   `409 ATTEMPT_LIMIT_REACHED` and a human-readable reason;
 - **resume after the Turn**: a reload that lands after the single Turn was recorded but
   before Finish reads back an active Session holding one Turn and no Session record; the
-  workspace still offers Resume, and finishing the stored Turn completes the Session record
+  gate still offers Resume, and finishing the stored Turn completes the Session record
   (the runner's recovery path), so the work is never stranded until expiry;
-- **resume-only rows**: when a configuration change drops a Question out of Ready while
-  a Session is live, the workspace still lists it flagged `resumeOnly` with the live
-  Session (no new start), the take gate offers the Session, a fresh start stays
-  `NOT_READY`, and the Session can still finish into its awaiting-assessment Session record;
+- **resume-only live Session**: when a configuration change drops a Question out of Ready while
+  a Session is live, the gate reports the Question not Ready and still offers the live
+  Session, a fresh start stays `NOT_READY`, and the Session can still finish into its
+  awaiting-assessment Session record;
 - with legacy `maxAttempts=2` the employee may retry after the first Session record, and only the
   second exhausts the policy;
 - the employee's own read-only Session-record history contains the finished Session record;

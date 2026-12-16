@@ -6,12 +6,11 @@
  * - reconciliation expires live Sessions through an injected Session-finaliser
  *   port, then auto-submits due Attempts with `submission_reason = time_limit`,
  *   is idempotent and leaves not-yet-due or submitted Attempts untouched;
- * - every Attempt read surface (Assessments list, home, entry, state, report
- *   input and the delivered Assessment lookups) gets already-expired state
- *   without the caller expiring first;
+ * - every Attempt read surface (Assessments list, home, entry, state and report
+ *   input) gets already-expired state without the caller expiring first;
  * - the production Start/Resume path refuses a due Attempt that has a live
  *   Session without the Session Engine re-entering reconciliation;
- * - the legacy employee workspace hands its live Sessions to the same clock
+ * - the direct-Question access gate hands its live Sessions to the same clock
  *   instead of computing a second wall-clock deadline.
  *
  * The suite clones the seeded pilot template through the harness database lease
@@ -38,17 +37,13 @@ import {
   buildAssessmentAttemptState,
   buildEmployeeAssessmentsList,
   buildEmployeeHomeData,
+  getEmployeeQuestionAccess,
 } from "../src/lib/assessment-attempt-reads";
-import {
-  getDeliveredAssessmentQuestionAccess,
-  listDeliveredAssessmentsForEmployee,
-} from "../src/lib/assessment-delivery-reads";
 import {
   getAssessmentAttemptById,
   startOrResumeAssessmentAttempt,
 } from "../src/lib/assessment-attempts";
 import { startOrResumeAssessmentAttemptWithSessions } from "../src/lib/assessment-attempt-runtime";
-import { getEmployeeQuestionAccess } from "../src/lib/employee-workspace";
 import type { AuthIdentity } from "../src/lib/auth/identity";
 import { closeDb, getDb } from "../src/lib/db/client";
 import * as schema from "../src/lib/db/schema";
@@ -342,6 +337,7 @@ suite("attempt-clock", async () => {
     const readRow = readList.find((row) => row.assessmentId === readCreated.id);
     equal(readRow?.state, "completed", "the Assessments list sees the auto-submitted Attempt");
     equal(readRow?.attemptsUsed, 1, "the list counts the auto-submitted Attempt as finished");
+    equal(readRow?.remainingAttempts, 0, "the list applies the Attempt Policy to the auto-submitted Attempt");
     equal(readRow?.liveSessionId, null, "the list no longer offers the expired Session for resume");
     equal(readRow?.finalScore, 0, "the list's Final Score uses the 0-rule for the unanswered Question");
 
@@ -384,6 +380,7 @@ suite("attempt-clock", async () => {
     equal(readState?.deadlinePassed, true, "the state reports the deadline passed");
     equal(readState?.remainingSeconds, 0, "the state's remaining clock is zero");
     equal(readState?.liveSessionId, null, "the state has no live Session to resume");
+    equal(readState?.questions[0]?.activeSessionId, null, "the state's Question has no live Session to resume");
     equal(readState?.resultState, "completed", "the state's result is derived on read");
     equal(readState?.score, 0, "the state's score applies the 0-rule");
     equal(readState?.submitEligible, false, "a submitted Attempt cannot submit");
@@ -407,27 +404,7 @@ suite("attempt-clock", async () => {
       "the expired zero-Turn Session is recorded as abandoned, not counted",
     );
 
-    await resetDueAttempt();
-    const delivered = await listDeliveredAssessmentsForEmployee(organizationId, readEmployee, { now: at(301) });
-    const deliveredEntry = delivered.find((entry) => entry.assessmentId === readCreated.id);
-    equal(deliveredEntry?.attemptRow.state, "completed", "the delivered Assessment lookup sees the auto-submitted Attempt");
-    equal(deliveredEntry?.attemptRow.attemptsUsed, 1, "the delivered lookup counts the finished Attempt");
-    equal(deliveredEntry?.questions[0]?.activeSession, null, "the delivered lookup sees no live Session");
-
-    await resetDueAttempt();
-    const deliveredAccess = await getDeliveredAssessmentQuestionAccess({
-      organizationId,
-      employeeId: readEmployee,
-      assessmentId: readCreated.id,
-      questionKey: question.key,
-      now: at(301),
-    });
-    assert(deliveredAccess !== null, "the delivered Question gate is readable without expiring first");
-    equal(deliveredAccess!.attemptsUsed, 1, "the delivered Question gate counts the finished Attempt");
-    equal(deliveredAccess!.remainingAttempts, 0, "the delivered Question gate applies the Attempt Policy");
-    equal(deliveredAccess!.activeSession, null, "the delivered Question gate sees no live Session");
-
-    console.log("the legacy employee workspace delegates its live Sessions to the Attempt clock");
+    console.log("the direct-Question access gate delegates its live Sessions to the Attempt clock");
     const itFunction = functions.find((fn) => fn.slug === "it");
     if (!itFunction) throw new Error("the pilot seed needs the IT Function.");
     const departments = await listDepartments(organizationId);

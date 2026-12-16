@@ -14,7 +14,7 @@ import {
   buildEmployeeAttemptTakeView,
   parsePositiveInteger,
 } from "@/lib/employee-assessment-attempt";
-import { getEmployeeQuestionAccess } from "@/lib/employee-workspace";
+import { getEmployeeQuestionAccess } from "@/lib/assessment-attempt-reads";
 import { getSession } from "@/lib/engine";
 import { examineeMaterials, isMultiSelect, materialItemsOrFallback } from "@/lib/examinee-view";
 

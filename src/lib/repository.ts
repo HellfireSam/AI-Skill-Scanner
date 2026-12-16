@@ -2461,9 +2461,9 @@ export interface ActiveEmployeeSessionRow {
 
 /**
  * The employee's live examinee Sessions, at most one per Question (a partial
- * unique index enforces it). The Employee workspace uses this to show Resume
- * instead of Start, and to lazily expire Sessions whose time limit has passed so
- * a stale "active" row never blocks a fresh attempt.
+ * unique index enforces it). The direct-Question access gate uses this to show
+ * Resume instead of Start, and to lazily expire Sessions whose time limit has
+ * passed so a stale "active" row never blocks a fresh attempt.
  */
 export async function listActiveEmployeeSessions(
   organizationId: number,

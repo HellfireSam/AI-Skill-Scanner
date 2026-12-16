@@ -9,8 +9,8 @@ The shared foundation (`src/lib/assessment-attempt-clock.ts`,
 `src/lib/assessment-attempt-result.ts`,
 `src/lib/assessment-attempts.ts`, `src/lib/assessment-attempt-reads.ts`,
 `src/lib/assessment-attempt-runtime.ts`, `src/lib/assessment-monitoring.ts`,
-`src/lib/assessment-delivery.ts`, `src/lib/assessment-delivery-reads.ts`,
-`src/lib/assessment-repository.ts`, `src/lib/types.ts`,
+`src/lib/assessment-delivery.ts`, `src/lib/assessment-repository.ts`,
+`src/lib/types.ts`,
 `src/lib/attempt-policy.ts`, `src/lib/repository.ts`,
 `src/lib/engine/**`, `src/lib/db/schema.ts`) is the seam; surface tickets consume
 these exports and do not fork the computation.
@@ -36,7 +36,7 @@ these exports and do not fork the computation.
 |---|---|---|
 | Employee Assessments list | `/employee/assessments` | Rows from `buildEmployeeAssessmentsList`; completed rows expand into their Attempts. Supports `?expanded=<assessmentId>#assessment-<assessmentId>` (the **View Attempts** target). |
 | Attempt entry / journey | `/employee/assessments/[assessmentId]` | Overview/Start/Resume/Retake entry; `buildAssessmentAttemptEntry`. Start/Resume/Retake call the Attempt start API, then the journey opens the current Question. |
-| Question take route | `/employee/questions/[key]?assessmentId=<assessmentId>&attempt=<attemptNumber>` | Existing Examinee View runners; `attempt` is optional (engine resumes the in-progress Attempt). |
+| Question take route | `/employee/questions/[key]?assessmentId=<assessmentId>&attempt=<attemptNumber>` | Existing Examinee View runners; `attempt` is optional (engine resumes the in-progress Attempt). A bare `/employee/questions/[key]` direct link stays live for legacy direct Sessions and is gated by `getEmployeeQuestionAccess`. |
 | Assessment report | `/employee/assessments/[assessmentId]/result` and `…/result?attempt=<attemptNumber>` | One report per Attempt; bare opens the latest Attempt. Data from `buildAssessmentAttemptResultInput` (#344 computes the figures). |
 | Course Library | `/employee/course-library#<course-slug>` | #340; report course links target these anchors. |
 | Admin Assessment preview | `/admin/assessments/[id]/preview` | #346; Preview Runs never create Attempts or monitoring counts. |
@@ -161,14 +161,19 @@ Assembly: `loadEmployeeAssessments`, `loadAssessmentAttemptState`,
 - `buildEmployeeHomeData({ organizationId, employeeId, now?, engineOptions? })`
   → `EmployeeHomeData` (`outstanding`, `completed`, the one `nextWork` action,
   `courseLibraryHref`). No Retake from the home.
+- `getEmployeeQuestionAccess(identity, questionKey)` → `EmployeeQuestionAccess | null`
+  (the legacy direct-Question access gate: Question, readiness, legacy per-Question
+  Session-record count, remaining attempts, derived per-Question score and live
+  Session to resume; null for an unknown or other-Function Question). The
+  assessment-delivered take route resolves through `buildEmployeeAttemptTakeView`
+  instead.
 
 Every read surface reconciles the Attempt clock **once** with the production
 Session-finaliser before reading, then assembles the pure loaders; no caller
 remembers to expire anything. `engineOptions` exists only so tests can inject a
-clock/stub judge; pages call without it. The delivered-Assessment lookups
-(`listDeliveredAssessmentsForEmployee`, `getDeliveredAssessmentQuestionAccess`)
-live in `src/lib/assessment-delivery-reads.ts` and follow the same reconcile-first
-contract (they accept optional `{ now?, engineOptions? }`).
+clock/stub judge; pages call without it. The parallel delivered-Assessment lookups
+were retired in #360; the canonical module above is the one home for employee read
+surfaces, including the still-live direct gate.
 
 ### `src/lib/assessment-monitoring.ts`
 
