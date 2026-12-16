@@ -127,6 +127,10 @@ function instrumentShell(type: QuestionType, shell: QuestionInstrumentShell) {
         // did not, so the retired concept cannot move a fingerprint.
         ...(field.sourceRef ? { sourceRef: field.sourceRef } : {}),
         ...(field.guidance ? { guidance: field.guidance } : {}),
+        // The authored Behaviour tag is an instrument input (#385): editing it
+        // appends a configuration version and drops Ready. Absent on every
+        // historical/untagged field, so existing fingerprints are unchanged.
+        ...(field.behaviour ? { behaviour: field.behaviour } : {}),
       }))
       .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
     options: [...shell.options]

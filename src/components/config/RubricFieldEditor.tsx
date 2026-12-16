@@ -28,6 +28,7 @@ import { AutoGrowTextarea } from "@/components/AutoGrowTextarea";
 import { FieldInfo } from "@/components/config/FieldInfo";
 import { TemplateVariablePicker } from "@/components/config/TemplateVariablePicker";
 import { conversationTemplateContract, conversationTemplateError } from "@/lib/conversation-template";
+import { AUTHORED_FIELD_BEHAVIOURS } from "@/lib/feedback-behaviour";
 import { captureCaret, insertTemplateVariableIntoTextarea } from "@/components/config/template-caret";
 import type { CriteriaTemplateAssist } from "@/components/config/scoring/types";
 import { type FieldDimension, type FieldKind } from "@/lib/types";
@@ -53,6 +54,8 @@ export interface RubricFieldValue {
   weight: number;
   dimension: FieldDimension;
   sourceRef?: string;
+  /** Authored Behaviour tag on a Deliverable field; blank uses the field mapping. */
+  behaviour?: string;
 }
 
 interface Props {
@@ -209,6 +212,31 @@ export function RubricFieldEditor({
           </p>
         )}
       </div>
+      {/* Deliverable-only Behaviour tag (#385): classifies a shortfall for Next
+          steps. Blank keeps the explicit field mapping; Unclassified recommends
+          no course. The five locked Conversation rubrics never show this. */}
+      {field.dimension === "output" ? (
+        <div className="field">
+          <label className="label">Behaviour</label>
+          <select
+            className="select"
+            aria-label={`${ariaPrefix} behaviour`}
+            value={field.behaviour ?? ""}
+            onChange={(event) => onChange({ behaviour: event.target.value })}
+          >
+            <option value="">Default (use the field mapping)</option>
+            {AUTHORED_FIELD_BEHAVIOURS.map((behaviour) => (
+              <option key={behaviour} value={behaviour}>
+                {behaviour}
+              </option>
+            ))}
+          </select>
+          <p className="field-note">
+            Used only to classify a shortfall for Next steps. Default uses the field mapping; Unclassified
+            recommends no course.
+          </p>
+        </div>
+      ) : null}
       <div className={showTarget && field.kind !== "boolean" ? "rubric-editor-row3" : "rubric-editor-row3 is-two"}>
         <div className="field">
           <span className="label-row">

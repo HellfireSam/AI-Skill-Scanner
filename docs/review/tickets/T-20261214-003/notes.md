@@ -367,3 +367,22 @@ version rather than forking.
    or fix it to the one agreed shared report? A `docs/specs/` page is recommended either way.
 8. Should the Reports column eventually offer an export, and does the rolled-up attemptee list need its
    own screen in a later ticket?
+
+## Implementation note (2026-12-16, #383)
+
+Issue #383 settled open question 7: report granularity is retired, not migrated.
+
+- The Assessment has one fixed report granularity. The builder no longer offers a Report granularity
+  section, summary row, freeze item or copy; the Assessments list lede no longer mentions it.
+- `reportGranularity` is no longer authored or required by the Assessment draft, API or import/export.
+  An older payload that still carries it is tolerated and ignored (`parseDraftUpdate`), never parsed
+  into the update.
+- The historical `assessments.report_granularity` column and values inside old published snapshots
+  remain in place and readable, but no report, preview or feedback path reads them; no data migration
+  and no snapshot rewrite were needed.
+- Shipped docs were updated: `CONTEXT.md`, `PRODUCT.md`, `docs/architecture-session-engine.md`,
+  `docs/specs/employee-assessment-attempt-and-result.md` and `docs/testing.md`.
+- Covered by `test:assessments` (draft round-trip, publish freeze, historical snapshot read inert),
+  `test:authoring-draft` (older payload tolerated), the report/preview suites and the e2e Assessments
+  builder spec (the Report granularity tab is absent).
+- The proposal mock remains the design record; this note records the shipped state only.

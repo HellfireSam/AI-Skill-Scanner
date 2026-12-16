@@ -19,6 +19,7 @@ import { slugify } from "./question-config";
 import { skillWhitelistError } from "./skills/registry";
 import { withFixedConversationRubrics } from "./conversation-fixed-rubrics";
 import { normaliseProblemStatementReferences } from "./conversation-template";
+import { isAuthoredFieldBehaviour, type AuthoredFieldBehaviour } from "./feedback-behaviour";
 
 export interface ParsedField {
   key: string;
@@ -32,6 +33,8 @@ export interface ParsedField {
   sourceRef: string | null;
   /** Optional per-Question guidance the assessor receives with the field. */
   guidance: string | null;
+  /** Authored Behaviour tag on a Deliverable field; null on untagged/other fields. */
+  behaviour: AuthoredFieldBehaviour | null;
 }
 
 export interface ParsedOption {
@@ -135,6 +138,19 @@ function parseFields(
     // ignored: every configured field is required and it is never stored again.
     const sourceRef = asTrimmed(row.sourceRef);
     const guidance = asTrimmed(row.guidance);
+    // The authored Behaviour tag is Deliverable-only (#385). A value on another
+    // dimension is refused here, matching the configuration-file validator.
+    let behaviour: AuthoredFieldBehaviour | null = null;
+    const rawBehaviour = asTrimmed(row.behaviour);
+    if (rawBehaviour !== null && rawBehaviour !== "") {
+      if (row.dimension !== "output") {
+        return { ok: false, error: `fields[${index}].behaviour is only valid on a Deliverable field.` };
+      }
+      if (!isAuthoredFieldBehaviour(rawBehaviour)) {
+        return { ok: false, error: `fields[${index}].behaviour is invalid.` };
+      }
+      behaviour = rawBehaviour;
+    }
     fields.push({
       key,
       label,
@@ -145,6 +161,7 @@ function parseFields(
       dimension: row.dimension,
       sourceRef: sourceRef && sourceRef !== "" ? sourceRef : null,
       guidance: guidance && guidance !== "" ? guidance : null,
+      behaviour,
     });
   }
   return { ok: true, value: fields };
@@ -179,6 +196,7 @@ function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
     dimension: field.dimension,
     sourceRef: field.sourceRef ?? null,
     guidance: field.guidance ?? null,
+    behaviour: field.behaviour ?? null,
   }));
 }
 
@@ -257,6 +275,7 @@ export function parseQuestionBody(
       dimension: field.dimension,
       sourceRef: field.sourceRef ?? null,
       guidance: field.guidance ?? null,
+      behaviour: field.behaviour ?? null,
     }));
   }
 

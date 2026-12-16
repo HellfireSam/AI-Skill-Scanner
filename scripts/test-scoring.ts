@@ -35,6 +35,7 @@ import {
   dimensionEntry,
 } from "../src/lib/scoring";
 import { mcCorrectnessScore } from "../src/lib/engine/multiple-choice-scoring";
+import { AUTHORED_FIELD_BEHAVIOURS } from "../src/lib/feedback-behaviour";
 import { scoreOpenEndedAttempt } from "../src/lib/engine/open-ended-scoring";
 import { explainField, explainReportScore, explainScore } from "../src/lib/score-explanation";
 import {
@@ -805,6 +806,27 @@ for (const kind of FIELD_KINDS) {
   assert(
     (appliedKindConstraint ?? "").includes(kind),
     `the applied migration carries the canonical "${kind}" value`,
+  );
+}
+
+// The authored Behaviour values are the second intentional SQL duplicate (#385):
+// SQL cannot be derived from TypeScript, so the canonical list and the applied
+// constraint must stay in step (a migration is needed when a behaviour is added).
+const behaviourCheck = schemaSource.match(/rubric_fields_behaviour_check"\s*,\s*sql`([^`]+)`/);
+assert(behaviourCheck !== null, "the database behaviour constraint is declared");
+const appliedBehaviourConstraint = migrationFiles
+  .map((name) => fs.readFileSync(path.join(process.cwd(), "drizzle", name), "utf8"))
+  .filter((sql) => sql.includes("rubric_fields_behaviour_check"))
+  .pop();
+assert(appliedBehaviourConstraint !== undefined, "a migration carries the database behaviour constraint");
+for (const behaviour of AUTHORED_FIELD_BEHAVIOURS) {
+  assert(
+    (behaviourCheck?.[1] ?? "").includes(`'${behaviour}'`),
+    `the database behaviour constraint carries the canonical "${behaviour}" value (a migration is needed when this fails)`,
+  );
+  assert(
+    (appliedBehaviourConstraint ?? "").includes(`'${behaviour}'`),
+    `the applied migration carries the canonical "${behaviour}" value`,
   );
 }
 

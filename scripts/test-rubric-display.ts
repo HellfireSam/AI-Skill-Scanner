@@ -21,6 +21,7 @@ import {
   relatedCourses,
   sourceRefText,
 } from "../src/lib/rubric-display";
+import { AUTHORED_FIELD_BEHAVIOURS } from "../src/lib/feedback-behaviour";
 import { scoringRuleHint } from "../src/lib/scoring-rules";
 import { peerTrackFor } from "../src/lib/peer-comparison";
 import { RubricFieldEditor } from "../src/components/config/RubricFieldEditor";
@@ -104,6 +105,27 @@ assert(editorHtml.includes('min="1"'), "the Zero at target input forbids a Targe
 for (const label of ["Yes / No", "Full at target", "Zero at target"]) {
   assert(editorHtml.includes(`>${label}<`), `the Scoring rule select offers ${label}`);
 }
+// The Deliverable Behaviour tag control (#385): six behaviours, Unclassified and
+// the default-mapping clear state; a prompt-dimension field never shows it.
+assert(
+  editorHtml.includes("Default (use the field mapping)"),
+  "the Deliverable Behaviour control offers the default-mapping clear state",
+);
+for (const label of AUTHORED_FIELD_BEHAVIOURS) {
+  assert(editorHtml.includes(`>${label}<`), `the Deliverable Behaviour control offers ${label}`);
+}
+assert(editorHtml.includes('aria-label="Rubric field behaviour"'), "the Behaviour control is labelled");
+const promptFieldHtml = renderedHtml(
+  createElement(RubricFieldEditor, {
+    field: { ...editorField, dimension: "prompt" as const },
+    onChange: () => undefined,
+  }),
+);
+assert(
+  !promptFieldHtml.includes('aria-label="Rubric field behaviour"') &&
+    !promptFieldHtml.includes("Default (use the field mapping)"),
+  "a prompt-dimension field shows no Behaviour control",
+);
 // Every rule's one-line meaning is shown at once (#222), so an author can compare
 // Yes / No, Full at target and Zero at target without changing the selection.
 assert(

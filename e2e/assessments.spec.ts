@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
  * 1. the list renders the confirmed layout, search, status tabs and edit action;
  * 2. a **newly created** Assessment exercises the builder: one section at a time,
  *    Details save, assessment-wide Scoring validation, Examinees, Attempt policy,
- *    Report granularity, and the publish freeze. The spec creates its own
+ *    the absent Report granularity surface, and the publish freeze. The spec creates its own
  *    Assessment so it never depends on a seeded Assessment's mutable state (a
  *    rerun on the same seed still passes);
  * 3. a seeded Multiple-choice-only Assessment has no Scoring surface (read-only).
@@ -63,9 +63,10 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
     await expect(page).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
     await expect(page.locator("#assessment-bar-title")).toHaveText(assessmentName);
     const index = page.getByRole("tablist", { name: "Assessment sections" });
-    for (const label of ["Publish", "Details", "Questions", "Examinees", "Attempt policy", "Report granularity"]) {
+    for (const label of ["Publish", "Details", "Questions", "Examinees", "Attempt policy"]) {
       await expect(index.getByRole("tab", { name: label, exact: true })).toBeVisible();
     }
+    await expect(index.getByRole("tab", { name: "Report granularity", exact: true })).toHaveCount(0);
     // An empty Assessment has no weighted Question yet, so the Scoring surface is absent.
     await expect(index.getByRole("tab", { name: "Scoring", exact: true })).toHaveCount(0);
   });
@@ -125,7 +126,7 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
     await expect(page.getByText("Saved just now")).toBeVisible();
   });
 
-  await test.step("Questions, Scoring, Examinees, Attempt policy and Report granularity save", async () => {
+  await test.step("Questions, Scoring, Examinees and Attempt policy save", async () => {
     const index = page.getByRole("tablist", { name: "Assessment sections" });
 
     await index.getByRole("tab", { name: "Questions", exact: true }).click();
@@ -171,11 +172,6 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
     await index.getByRole("tab", { name: "Attempt policy", exact: true }).click();
     await page.getByLabel("Maximum attempts").fill("2");
     await page.getByLabel("Final score").selectOption({ label: "Average score" });
-    await page.getByRole("button", { name: "Save draft" }).first().click();
-    await expect(page.getByText("Saved just now")).toBeVisible();
-
-    await index.getByRole("tab", { name: "Report granularity", exact: true }).click();
-    await page.getByRole("radio", { name: "Scores by rubric field" }).check();
     await page.getByRole("button", { name: "Save draft" }).first().click();
     await expect(page.getByText("Saved just now")).toBeVisible();
   });

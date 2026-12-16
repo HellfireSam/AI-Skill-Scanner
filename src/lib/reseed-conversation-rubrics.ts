@@ -94,6 +94,7 @@ function fieldSignature(fields: readonly RubricField[]): string {
       target: field.target,
       weight: field.weight,
       guidance: field.guidance ?? null,
+      behaviour: field.behaviour ?? null,
     })),
   );
 }

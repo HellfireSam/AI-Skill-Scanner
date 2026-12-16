@@ -5,8 +5,8 @@
  * Proves against a real Postgres database that:
  * - the Assessment entity round-trips its default settings (45/45/10, one attempt,
  *   the 30-minute required time limit and no due date) and a builder save
- *   (weights, policy, time limit, due date, report granularity, ordered Questions,
- *   Function and named-Examinee membership);
+ *   (weights, policy, time limit, due date, ordered Questions, Function and
+ *   named-Examinee membership);
  * - the list summary resolves its counts from the seeded Organization in a bounded
  *   number of queries;
  * - publishing validates the time limit and appends an immutable version snapshot
@@ -15,8 +15,9 @@
  * - the `assessment_attempts` table enforces its uniqueness, one-in-progress and
  *   state checks and the nullable `sessions.assessment_attempt_id` link;
  * - every read and write is Organization-scoped;
- * - the pure rules (weights, Attempt policy, time limit, due date, report
- *   granularity, snapshot defaults, publish blocker) hold their stated validation.
+ * - the pure rules (weights, Attempt policy, time limit, due date, snapshot
+ *   defaults, publish blocker) hold their stated validation; the retired
+ *   report-granularity value on a historical snapshot is read inert.
  *
  * Run with: npm run test:assessments
  */
@@ -24,12 +25,10 @@ import { eq } from "drizzle-orm";
 import {
   assessmentPublishBlocker,
   assessmentWeightTotal,
-  DEFAULT_ASSESSMENT_REPORT_GRANULARITY,
   DEFAULT_ASSESSMENT_WEIGHTS,
   hasWeightedQuestions,
   normaliseAssessmentVersionSnapshot,
   normaliseAssessmentWeights,
-  normaliseReportGranularity,
   validateAssessmentAttemptPolicy,
   validateAssessmentDueDate,
   validateAssessmentTimeLimit,
@@ -83,10 +82,6 @@ suite("assessments", async () => {
     assert(
       !validateAssessmentAttemptPolicy({ maxAttempts: -1, unlimitedAttempts: false, attemptAggregation: "highest" }).ok,
       "a negative maximum is refused",
-    );
-    assert(
-      normaliseReportGranularity({ score: "nonsense" }).score === DEFAULT_ASSESSMENT_REPORT_GRANULARITY.score,
-      "an unknown report level degrades to the default",
     );
     assert(validateAssessmentTimeLimit(300).ok && validateAssessmentTimeLimit(10800).ok, "5 minutes and 3 hours are valid time limits");
     assert(typeof DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS === "number" && DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS === 1800, "the default time limit is 30 minutes");
@@ -190,7 +185,6 @@ suite("assessments", async () => {
       attemptPolicy: { maxAttempts: 2, unlimitedAttempts: false, attemptAggregation: "latest" },
       timeLimitSeconds: 2400,
       dueDate: "2026-12-20",
-      reportGranularity: { score: "field", tips: "none" },
       questionIds: orderedQuestionIds,
       functionIds: [functionId],
       examineeIds: [namedEmployee.id],
@@ -204,7 +198,6 @@ suite("assessments", async () => {
     assert(updated!.weights.output === 50 && updated!.weights.prompt === 40, "the weights round-trip");
     assert(updated!.attemptPolicy.maxAttempts === 2 && updated!.attemptPolicy.attemptAggregation === "latest", "the Attempt policy round-trips");
     assert(updated!.timeLimitSeconds === 2400 && updated!.dueDate === "2026-12-20", "the time limit and due date round-trip on the draft");
-    assert(updated!.reportGranularity.score === "field" && updated!.reportGranularity.courses === "none", "the report granularity round-trips");
 
     console.log("an invalid time limit or due date is refused on save");
     let badTimeLimitRejected = false;
@@ -375,7 +368,14 @@ suite("assessments", async () => {
       description: "Published before the Assessment-level time limit.",
       weights: null,
       attemptPolicy: { maxAttempts: 1, unlimitedAttempts: false, attemptAggregation: "highest" },
-      reportGranularity: DEFAULT_ASSESSMENT_REPORT_GRANULARITY,
+      // A historical published snapshot may still carry the retired value; it is inert.
+      reportGranularity: {
+        score: "field",
+        assessor: "rationale",
+        tips: "field",
+        courses: "none",
+        peer_performance: "overall",
+      },
       questions: [],
       functions: [],
       examinees: [],

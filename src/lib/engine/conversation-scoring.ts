@@ -70,6 +70,7 @@ export function conversationFieldResult(
     // verdicts carry the judge's Submission evidence note instead (ticket #88).
     evidence: verdict?.quote ?? verdict?.evidence ?? verdict?.elicitReason ?? NO_EVIDENCE_TEXT,
     score: null,
+    ...(field.behaviour ? { behaviour: field.behaviour } : {}),
   };
   if (!verdict) {
     warnings.push(`No judgement returned for Conversation field "${field.label}" (${field.key}).`);

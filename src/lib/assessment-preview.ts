@@ -69,7 +69,6 @@ export function draftPreviewSnapshot(assessment: AssessmentRecord): AssessmentVe
     timeLimitSeconds: assessment.timeLimitSeconds,
     dueDate: assessment.dueDate,
     resultRule: ASSESSMENT_RESULT_RULE,
-    reportGranularity: assessment.reportGranularity,
     questions: assessment.questions,
     functions: [],
     examinees: [],

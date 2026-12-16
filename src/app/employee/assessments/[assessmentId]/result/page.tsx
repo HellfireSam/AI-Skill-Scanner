@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AssessmentResult } from "@/components/employee-result/AssessmentResult";
 import { requireEmployeeIdentity } from "@/lib/auth/server";
-import { parseAttemptParameter } from "@/lib/employee-assessment-report";
+import { employeeAssessmentReportView, parseAttemptParameter } from "@/lib/employee-assessment-report";
 import { buildEmployeeAssessmentReport } from "@/lib/employee-assessment-result";
 
 export const dynamic = "force-dynamic";
@@ -48,5 +48,5 @@ export default async function EmployeeAssessmentReportPage({
   });
   if (loaded === null) notFound();
 
-  return <AssessmentResult identity={identity} report={loaded.report} />;
+  return <AssessmentResult identity={identity} report={employeeAssessmentReportView(loaded.report)} />;
 }

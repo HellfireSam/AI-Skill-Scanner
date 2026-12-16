@@ -12,6 +12,7 @@
  * defaults portal edits the catalogue record; a Question can only add an
  * optional per-rubric question-specific guidance note.
  */
+import type { AuthoredFieldBehaviour } from "./feedback-behaviour";
 import type { FieldDimension, FieldKind, RubricField } from "./types";
 
 export interface FixedConversationRubric {
@@ -120,6 +121,8 @@ export interface ConversationInstrumentRow {
   dimension: FieldDimension;
   sourceRef?: string | null;
   guidance?: string | null;
+  /** Authored Behaviour tag on an authored Deliverable row; never on the fixed five. */
+  behaviour?: AuthoredFieldBehaviour | null;
 }
 
 export function withFixedConversationRubrics(fields: readonly ConversationInstrumentRow[]): RubricField[] {

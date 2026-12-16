@@ -290,6 +290,13 @@ export const rubricFields = pgTable(
      * sees only the locked description and the conversation.
      */
     questionGuidance: text("question_guidance"),
+    /**
+     * Authored Behaviour tag on a Deliverable Rubric Field (#385): one of the six
+     * feedback behaviours or the explicit Unclassified value. Null on untagged
+     * historical fields and on every prompt-dimension field, which fall back to
+     * the explicit bank mapping.
+     */
+    behaviour: text("behaviour"),
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (table) => [
@@ -301,6 +308,10 @@ export const rubricFields = pgTable(
     check("rubric_fields_kind_check", sql`${table.kind} in ('count_at_least', 'count_at_most', 'boolean', 'zero_at_target')`),
     check("rubric_fields_dimension_check", sql`${table.dimension} in ('output', 'prompt')`),
     check("rubric_fields_elicitation_check", sql`${table.elicitation} is null or ${table.elicitation} in ('required', 'conditional')`),
+    check(
+      "rubric_fields_behaviour_check",
+      sql`${table.behaviour} is null or ${table.behaviour} in ('Prompt structure', 'AI output validation', 'Evidence discipline', 'Audience and purpose', 'Token efficiency', 'Handling ambiguity', 'Unclassified')`,
+    ),
     uniqueIndex("rubric_fields_question_key_unique").on(table.questionId, table.key),
     index("idx_rubric_fields_question").on(table.questionId),
   ],
@@ -747,7 +758,11 @@ export const assessments = pgTable(
      * and never enforced. Null when the Assessment has no due date.
      */
     dueDate: date("due_date", { mode: "string" }),
-    /** JSON AssessmentReportGranularity: the report level per area. */
+    /**
+     * Retired report-granularity JSON (T-20261214-003). The employee report has
+     * one fixed granularity; nothing authors, reads or validates this column, and
+     * historical rows keep their stored value inert (no rewrite, no migration).
+     */
     reportGranularity: text("report_granularity").notNull().default("{}"),
     publishedAt: timestamp("published_at", { withTimezone: true, mode: "string" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
@@ -826,9 +841,11 @@ export const assessmentExaminees = pgTable(
  * One immutable published version of an Assessment (T-R1-242).
  *
  * Publishing is the freeze point: the snapshot carries the Questions and their
- * order, the scoring weights, the Attempt policy, the report granularity and the
- * Examinee snapshot the version was published with. Attempts read the snapshot of
- * the version they ran under; a later draft edit never changes a published row.
+ * order, the scoring weights, the Attempt policy, the time limit, the due date,
+ * the result rule and the Examinee snapshot the version was published with.
+ * Attempts read the snapshot of the version they ran under; a later draft edit
+ * never changes a published row. A historical snapshot may still carry the
+ * retired report-granularity value; nothing in the runtime reads it.
  */
 export const assessmentVersions = pgTable(
   "assessment_versions",

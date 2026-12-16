@@ -148,6 +148,12 @@ function RubricGroup({
                         label={SCORING_COPY.rubric.weightLabel}
                         value={<span className="num">{field.weight}</span>}
                       />
+                      {field.dimension === "output" ? (
+                        <RuleMeta
+                          label="Behaviour"
+                          value={(field.behaviour ?? "").trim() === "" ? "Default" : field.behaviour}
+                        />
+                      ) : null}
                     </div>
                   )}
                 </div>

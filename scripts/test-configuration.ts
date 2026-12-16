@@ -1447,6 +1447,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     dimension: "output",
     sourceRef: "This case's brief",
     guidance: null,
+    behaviour: "Evidence discipline",
     sortOrder: FIXED_CONVERSATION_KEYS.length,
   };
   // The submitted fixed rows deliberately carry pre-fix overrides: the save path
@@ -1504,6 +1505,7 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     equal(deliverable.weight, 1.5, "the Deliverable field weight round-trips");
     equal(deliverable.dimension, "output", "the Deliverable Dimension round-trips");
     equal(deliverable.sourceRef, "This case's brief", "the Deliverable source reference round-trips");
+    equal(deliverable.behaviour, "Evidence discipline", "the Deliverable Behaviour tag round-trips");
     equal(deliverable.elicitation, undefined, "the Deliverable stores no retired Applies-to declaration");
   }
   equal(
@@ -1515,7 +1517,14 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
   // A later detailed edit to the Deliverable row must round-trip too.
   const editedDeliverableFields = submittedFields.map((field) =>
     field.key === deliverableDraft.key
-      ? { ...field, label: "Delivers the owned brief", target: 5, weight: 2.5, sourceRef: "Self-designed" }
+      ? {
+          ...field,
+          label: "Delivers the owned brief",
+          target: 5,
+          weight: 2.5,
+          sourceRef: "Self-designed",
+          behaviour: "Audience and purpose" as const,
+        }
       : field,
   );
   const deliverableEditSave = await workbenchPutRoute(
@@ -1534,8 +1543,38 @@ async function testTypeChangeAndNewQuestion(organizationId: number, admin: AuthI
     equal(editedDeliverable.target, 5, "the Deliverable target edit round-trips");
     equal(editedDeliverable.weight, 2.5, "the Deliverable weight edit round-trips");
     equal(editedDeliverable.sourceRef, "Self-designed", "the Deliverable provenance edit round-trips");
+    equal(editedDeliverable.behaviour, "Audience and purpose", "the Deliverable Behaviour edit round-trips");
     equal(editedDeliverable.elicitation, undefined, "the later edit stores no retired declaration");
   }
+
+  // A Behaviour-only edit is a real instrument change: it appends a version and
+  // changes the fingerprint the validation certificate is bound to.
+  const tagOnlyFields = editedDeliverableFields.map((field) =>
+    field.key === deliverableDraft.key ? { ...field, behaviour: "Unclassified" as const } : field,
+  );
+  const tagOnlySave = await workbenchPutRoute(
+    request("PUT", `/api/admin/questions/${libraryQuestion.key}/configuration`, cookie, {
+      question: { ...baseShell, fields: tagOnlyFields },
+      configuration: configurationOf(rereadEdited),
+    }),
+    { params: Promise.resolve({ key: libraryQuestion.key }) },
+  );
+  assert(tagOnlySave.status === 200, "a Behaviour-only edit of the Deliverable field saves");
+  const rereadTagOnly = await reload(organizationId, libraryQuestion.key);
+  equal(
+    rereadTagOnly.configurationVersion,
+    (rereadEdited.configurationVersion ?? 0) + 1,
+    "a Behaviour-only edit appends a configuration version",
+  );
+  assert(
+    rereadTagOnly.configHash !== rereadEdited.configHash,
+    "a Behaviour-only edit changes the configuration fingerprint",
+  );
+  equal(
+    rereadTagOnly.fields.find((field) => field.key === deliverableDraft.key)?.behaviour,
+    "Unclassified",
+    "the Behaviour-only edit round-trips Unclassified as an explicit value",
+  );
 
   const httpRollback = await rollbackRoute(
     request("POST", `/api/admin/questions/${current.key}/configuration/rollback`, cookie, { version: 2 }),

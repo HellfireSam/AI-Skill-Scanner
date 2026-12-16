@@ -35,9 +35,9 @@ import {
   LEARNER_LABEL_BANDS,
   MCQ_NOT_APPLICABLE_COPY,
   type AssessmentReportComparison,
-  type AssessmentReportFeedbackPoint,
-  type AssessmentReportModel,
+  type AssessmentReportFeedbackPointView,
   type AssessmentReportNotes,
+  type AssessmentReportViewModel,
   type PendingPanelCopy,
 } from "@/lib/employee-assessment-report";
 import { ResultIcon } from "./icons";
@@ -73,7 +73,7 @@ function ArrowIcon() {
 }
 
 export interface ReportBodyProps {
-  report: AssessmentReportModel;
+  report: AssessmentReportViewModel;
   presentation: ReportPresentation;
 }
 
@@ -121,7 +121,7 @@ export function ReportBody({ report, presentation }: ReportBodyProps) {
  * Attempt's report; the viewed Attempt carries `aria-pressed` and the Final
  * Score source carries its aggregation flag from the model (e.g. Highest score).
  */
-function AttemptsStrip({ report }: { report: AssessmentReportModel }) {
+function AttemptsStrip({ report }: { report: AssessmentReportViewModel }) {
   if (report.attempts.length === 0) return null;
   return (
     <div className={styles.attempts} role="group" aria-label="Attempts">
@@ -156,7 +156,7 @@ function ResultGrid({
   presentation,
   notes,
 }: {
-  report: AssessmentReportModel;
+  report: AssessmentReportViewModel;
   presentation: ReportPresentation;
   notes: AssessmentReportNotes;
 }) {
@@ -387,7 +387,7 @@ function ResultGrid({
         title="What to work on"
         points={report.gaps}
         emptyNote={notes.gapsEmpty ?? notes.feedbackEmpty}
-        footerNote={notes.feedback}
+        footerNotes={[notes.feedback, notes.feedbackCoverage]}
       />
     </div>
   );
@@ -402,16 +402,16 @@ function FeedbackCard({
   title,
   points,
   emptyNote,
-  footerNote = null,
+  footerNotes = [],
 }: {
   cardClassName: string;
   titleId: string;
   icon: "checkCircle" | "alert";
   iconClassName: string;
   title: string;
-  points: readonly AssessmentReportFeedbackPoint[];
+  points: readonly AssessmentReportFeedbackPointView[];
   emptyNote: string | null;
-  footerNote?: string | null;
+  footerNotes?: ReadonlyArray<string | null>;
 }) {
   return (
     <section
@@ -428,13 +428,19 @@ function FeedbackCard({
       {points.length > 0 ? (
         <ul className={styles.points}>
           {points.map((point) => (
-            <FeedbackItem key={point.behaviour} point={point} />
+            <FeedbackItem key={`${point.lead}:${point.detail}`} point={point} />
           ))}
         </ul>
       ) : emptyNote ? (
         <p className={`${styles.note} ${styles.emptyNote}`}>{emptyNote}</p>
       ) : null}
-      {footerNote ? <p className={styles.note}>{footerNote}</p> : null}
+      {footerNotes
+        .filter((note): note is string => note !== null)
+        .map((note) => (
+          <p key={note} className={styles.note}>
+            {note}
+          </p>
+        ))}
     </section>
   );
 }
@@ -517,11 +523,19 @@ function PercentileSentence({ sentence, percentile }: { sentence: string; percen
   );
 }
 
-/** One feedback bullet: `<b>lead</b> detail` with no em-dash. */
-function FeedbackItem({ point }: { point: AssessmentReportFeedbackPoint }) {
+/**
+ * One feedback bullet: `<b>lead</b> detail`, with the general prompting tip on
+ * its own line when the field is short of target. No em-dash in the fixed copy.
+ */
+function FeedbackItem({ point }: { point: AssessmentReportFeedbackPointView }) {
   return (
     <li>
       <b>{point.lead}</b> {point.detail}
+      {point.tip ? (
+        <span className={styles.pointTip}>
+          <b>Prompting tip:</b> {point.tip}
+        </span>
+      ) : null}
     </li>
   );
 }

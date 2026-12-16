@@ -77,6 +77,7 @@ export function fieldResultsFor(
       value,
       evidence: judgement?.evidence ?? NO_EVIDENCE_TEXT,
       score: judgement ? fieldScore(field, judgement.value) : null,
+      ...(field.behaviour ? { behaviour: field.behaviour } : {}),
     };
   });
 }

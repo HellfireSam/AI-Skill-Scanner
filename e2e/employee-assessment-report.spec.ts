@@ -605,21 +605,22 @@ test("seeded completed Assessment report: peer values, markers, legend and 1440Ã
     await expect(employee.locator("[data-legend-peer]")).toContainText("Peer average");
     await expect(employee.getByText("Result breakdown", { exact: true })).toBeVisible();
 
-    // Two-up feedback: the seeded 100-scoring Attempt has strengths and no gap,
-    // so "What you did well" lists behaviours and "What to work on" shows the
-    // honest empty note (no em-dash in either).
+    // Two-up feedback: the seeded 100-scoring Attempt met every scored Rubric
+    // Field in full, so "What you did well" lists the fields and "What to work
+    // on" shows the honest full-marks note (no em-dash in either). The Single
+    // prompt records no overviews, so the coverage note explains the label-only
+    // wording; no generated prompting tip is invented for a met field.
     await expect(employee.getByRole("heading", { name: "What you did well" })).toBeVisible();
     await expect(employee.getByRole("heading", { name: "What to work on" })).toBeVisible();
-    await expect(employee.getByText("You showed evidence discipline")).toBeVisible();
+    await expect(employee.getByText("Discrepancies found", { exact: true }).first()).toBeVisible();
+    await expect(employee.getByText("Format violations", { exact: true }).first()).toBeVisible();
     await expect(
-      employee.getByText("by using figures that were accurate and traceable to the source material."),
-    ).toBeVisible();
-    await expect(employee.getByText("You structured your prompts")).toBeVisible();
-    await expect(
-      employee.getByText("No behaviour fell below the strength threshold in this Attempt.", {
+      employee.getByText("Every scored Rubric Field was met in full in this Attempt.", {
         exact: true,
       }),
     ).toBeVisible();
+    await expect(employee.getByText(/Rubric Field results have no stored explanation/)).toBeVisible();
+    await expect(employee.getByText("Prompting tip:")).toHaveCount(0);
     await expect(employee.getByText("Refine your prompting structures")).toHaveCount(0);
 
     // Next steps (not Recommended courses): at 100 with no gaps, the honest

@@ -70,13 +70,6 @@ function snapshotOf(questions: AssessmentQuestionSummary[]): AssessmentVersionSn
     timeLimitSeconds: 1800,
     dueDate: null,
     resultRule: "equal-question@1",
-    reportGranularity: {
-      score: "dimension",
-      assessor: "rationale",
-      tips: "field",
-      courses: "all",
-      peer_performance: "overall",
-    },
     questions,
     functions: [],
     examinees: [],
@@ -306,9 +299,21 @@ suite("assessment-preview", async () => {
     equal(report.learnerLabel?.name, "Fluent", "89.1 falls in the Fluent band");
     equal(report.learnerLabel?.level, "4 of 4", "Fluent is the top band");
     equal(report.learnerLabel?.nextLabel, null, "Fluent has no next band");
-    assert(report.strengths.some((point) => point.behaviour === "Prompt structure"), "strength rollup");
-    assert(report.gaps.some((point) => point.behaviour === "Evidence discipline"), "gap rollup");
-    assert(report.gaps.some((point) => point.behaviour === "Token efficiency"), "token gap rollup");
+    assert(report.strengths.length === 0, "no field met in full, so no invented strength");
+    assert(
+      report.gaps.some((point) => point.label === "No invented claims" && point.behaviour === "Evidence discipline"),
+      "the Evidence discipline field is a gap",
+    );
+    assert(
+      report.gaps.some((point) => point.label === "Task" && point.behaviour === "Prompt structure"),
+      "the Prompt structure field is a gap",
+    );
+    assert(report.gaps.some((point) => point.key === "token_efficiency"), "token gap rollup");
+    equal(
+      report.gaps.find((point) => point.label === "Task")?.detail,
+      "Not met in full.",
+      "a field without stored commentary falls back to the status",
+    );
     assert(report.courses.length > 0 && report.courses.length <= 3, "up to three Next steps courses");
     assert(
       report.courses.every((course) => course.href === courseLibraryHref(course.slug)),
@@ -415,7 +420,6 @@ suite("assessment-preview", async () => {
       attemptPolicy: POLICY,
       timeLimitSeconds: 1800,
       dueDate: "2027-01-15",
-      reportGranularity: snapshotOf([]).reportGranularity,
       questions: [question(1, "mcq", "multiple_choice", 0)],
       functionIds: [],
       examineeIds: [],

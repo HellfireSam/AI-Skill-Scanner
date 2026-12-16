@@ -9,7 +9,6 @@
  */
 
 import {
-  ASSESSMENT_REPORT_AREAS,
   ASSESSMENT_RESULT_RULE,
   clampMaxAttempts,
   DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS,
@@ -18,8 +17,6 @@ import {
   MAX_ASSESSMENT_TIME_LIMIT_SECONDS,
   MIN_ASSESSMENT_TIME_LIMIT_SECONDS,
   normaliseAttemptAggregation,
-  type AssessmentReportArea,
-  type AssessmentReportGranularity,
   type AssessmentResultRule,
   type AssessmentVersionSnapshot,
   type AttemptPolicy,
@@ -147,72 +144,6 @@ export function validateAssessmentAttemptPolicy(policy: AttemptPolicy): { ok: bo
     return { ok: false, error: "The final-score aggregation must be First, Latest, Highest or Average." };
   }
   return { ok: true };
-}
-
-// ---------------------------------------------------------------------------
-// Report granularity
-// ---------------------------------------------------------------------------
-
-export interface AssessmentReportLevel {
-  id: string;
-  label: string;
-}
-
-/**
- * The report level options per area, in product order. The builder radio groups
- * and the normaliser share this one definition.
- */
-export const ASSESSMENT_REPORT_LEVELS: Record<AssessmentReportArea, AssessmentReportLevel[]> = {
-  score: [
-    { id: "overall", label: "Overall score" },
-    { id: "dimension", label: "Scores by dimension" },
-    { id: "field", label: "Scores by rubric field" },
-  ],
-  assessor: [
-    { id: "rationale", label: "Rationale" },
-    { id: "criteria", label: "Scoring criteria" },
-    { id: "instructions", label: "Assessor instructions" },
-  ],
-  tips: [
-    { id: "none", label: "No tips" },
-    { id: "overall", label: "Overall tip" },
-    { id: "dimension", label: "Tips per dimension" },
-    { id: "field", label: "Tips per field" },
-  ],
-  courses: [
-    { id: "none", label: "No courses" },
-    { id: "field", label: "Course per rubric field" },
-    { id: "overall", label: "One overall course" },
-  ],
-  peer_performance: [
-    { id: "none", label: "No comparison" },
-    { id: "overall", label: "Overall" },
-    { id: "dimension", label: "Per dimension" },
-    { id: "field", label: "Per field" },
-  ],
-};
-
-/** The product default in the confirmed proposal: the Question-level report. */
-export const DEFAULT_ASSESSMENT_REPORT_GRANULARITY: AssessmentReportGranularity = {
-  score: "dimension",
-  assessor: "rationale",
-  tips: "field",
-  courses: "none",
-  peer_performance: "overall",
-};
-
-/** Coerce a stored/JSON report-granularity value to the Domain shape. */
-export function normaliseReportGranularity(raw: unknown): AssessmentReportGranularity {
-  const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const result = { ...DEFAULT_ASSESSMENT_REPORT_GRANULARITY };
-  for (const area of ASSESSMENT_REPORT_AREAS) {
-    const value = source[area];
-    const levels = ASSESSMENT_REPORT_LEVELS[area];
-    if (typeof value === "string" && levels.some((level) => level.id === value)) {
-      result[area] = value;
-    }
-  }
-  return result;
 }
 
 // ---------------------------------------------------------------------------

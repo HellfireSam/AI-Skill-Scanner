@@ -1,3 +1,4 @@
+import type { AuthoredFieldBehaviour } from "./feedback-behaviour";
 import type { FieldKind } from "./scoring-rules";
 
 export type QuestionType = "open_ended" | "multiple_choice" | "conversation";
@@ -476,6 +477,14 @@ export interface RubricField {
    * configuration fingerprint so an edit creates a new version.
    */
   guidance?: string | null;
+  /**
+   * The authored Behaviour tag on a Deliverable Rubric Field (#385): one of the six
+   * feedback behaviours or the explicit Unclassified value. Absent/null on
+   * untagged historical fields, which fall back to the explicit bank mapping;
+   * prompt-dimension fields are never authored-tagged. Included in the
+   * configuration fingerprint so an edit appends a version.
+   */
+  behaviour?: AuthoredFieldBehaviour | null;
   sortOrder: number;
 }
 
@@ -1076,6 +1085,11 @@ export interface FieldResult extends FieldCommentary {
   quote?: string;
   /** Share of judge passes that agreed on the value (when more than one ran). */
   agreement?: number;
+  /**
+   * The authored Behaviour tag copied from the pinned Rubric Field (#385). Absent
+   * on historical results, which fall back to the explicit bank mapping.
+   */
+  behaviour?: AuthoredFieldBehaviour | null;
   // The v4 per-field commentary (#176) is the inherited `FieldCommentary`:
   // `overview`, `criteria`, `evidenceItems`, `tip` and `noAction`. They are
   // optional, so a result stored before protocol v4 reads back unchanged.
@@ -1367,22 +1381,6 @@ export interface AssessmentAttemptRecord {
   createdAt: string;
 }
 
-/** Report areas the Assessment sets a granularity level for. */
-export const ASSESSMENT_REPORT_AREAS = ["score", "assessor", "tips", "courses", "peer_performance"] as const;
-export type AssessmentReportArea = (typeof ASSESSMENT_REPORT_AREAS)[number];
-
-/**
- * The report level per area. Values are the product's own level ids (resolved by
- * `src/lib/assessment-rules.ts`); a stored unknown degrades to the area default.
- */
-export interface AssessmentReportGranularity {
-  score: string;
-  assessor: string;
-  tips: string;
-  courses: string;
-  peer_performance: string;
-}
-
 /** One Question in an Assessment, in delivery order. */
 export interface AssessmentQuestionSummary {
   questionId: number;
@@ -1408,7 +1406,6 @@ export interface AssessmentRecord {
   timeLimitSeconds: number;
   /** The display-only due date (`YYYY-MM-DD`), or null when none is set. */
   dueDate: string | null;
-  reportGranularity: AssessmentReportGranularity;
   questions: AssessmentQuestionSummary[];
   functionIds: number[];
   examineeIds: number[];
@@ -1417,6 +1414,24 @@ export interface AssessmentRecord {
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** The fields a builder save may change on the draft. */
+export interface AssessmentDraftUpdate {
+  name?: string;
+  description?: string;
+  weights?: Partial<DimensionWeights>;
+  attemptPolicy?: Partial<AttemptPolicy>;
+  /** The required Assessment-level time limit in seconds (300–10800). */
+  timeLimitSeconds?: number;
+  /** The display-only due date (`YYYY-MM-DD`), or null to clear it. */
+  dueDate?: string | null;
+  /** Replaces the ordered Question membership when present. */
+  questionIds?: number[];
+  /** Replaces the Function membership when present. */
+  functionIds?: number[];
+  /** Replaces the named-Examinee membership when present. */
+  examineeIds?: number[];
 }
 
 /** One row on the Assessments list. */
@@ -1445,8 +1460,10 @@ export interface AssessmentSummary {
 
 /**
  * The immutable published snapshot (T-R1-242). Publishing freezes the Questions
- * and their order, the weights, the Attempt policy, the report granularity and
- * the Examinee snapshot.
+ * and their order, the weights, the Attempt policy, the time limit, the due
+ * date, the result rule and the Examinee snapshot. A historical snapshot may
+ * still carry the retired report-granularity value; nothing in the runtime reads
+ * it (one fixed report granularity, T-20261214-003).
  */
 export interface AssessmentVersionSnapshot {
   name: string;
@@ -1460,7 +1477,6 @@ export interface AssessmentVersionSnapshot {
   dueDate: string | null;
   /** The frozen result rule; old snapshots resolve `equal-question@1`. */
   resultRule: AssessmentResultRule;
-  reportGranularity: AssessmentReportGranularity;
   questions: AssessmentQuestionSummary[];
   functions: { id: number; slug: string; name: string }[];
   examinees: { employeeId: number; name: string; email: string; functionId: number; functionName: string }[];
@@ -1532,7 +1548,6 @@ export interface EmployeeAssessmentRow {
   attemptPolicy: AttemptPolicy;
   /** The published version's frozen weights; null for an MCQ-only Assessment. */
   weights: DimensionWeights | null;
-  reportGranularity: AssessmentReportGranularity;
   /** The Functions the published version delivers to. */
   functionNames: string[];
   state: EmployeeAssessmentState;

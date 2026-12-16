@@ -1,0 +1,2 @@
+ALTER TABLE "rubric_fields" ADD COLUMN "behaviour" text;--> statement-breakpoint
+ALTER TABLE "rubric_fields" ADD CONSTRAINT "rubric_fields_behaviour_check" CHECK ("rubric_fields"."behaviour" is null or "rubric_fields"."behaviour" in ('Prompt structure', 'AI output validation', 'Evidence discipline', 'Audience and purpose', 'Token efficiency', 'Handling ambiguity', 'Unclassified'));

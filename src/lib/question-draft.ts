@@ -84,6 +84,12 @@ export interface EditableField {
   sourceRef: string;
   /** Optional per-Question guidance the assessor receives with the field. */
   guidance?: string;
+  /**
+   * The authored Behaviour tag on a Deliverable field (#385): one of the six
+   * feedback behaviours, the explicit Unclassified value, or blank for the
+   * explicit mapping fallback. Prompt-dimension fields leave it blank.
+   */
+  behaviour?: string;
 }
 
 /** The editable shape of one Multiple Choice answer option. */
@@ -225,6 +231,7 @@ export function editableFieldsFrom(fields: readonly RubricField[]): EditableFiel
     dimension: field.dimension,
     sourceRef: normaliseSourceRef(field.sourceRef) ?? "",
     guidance: field.guidance ?? "",
+    behaviour: field.behaviour ?? "",
   }));
 }
 
@@ -593,6 +600,7 @@ export function addEditableField(draft: QuestionDraft, dimension: FieldDimension
         dimension,
         sourceRef: "",
         guidance: "",
+        behaviour: "",
       },
     ],
   };
@@ -808,6 +816,11 @@ function editableFieldCore(field: EditableField): Record<string, unknown> {
     target: normaliseFieldTarget(field.kind, Number(field.target) || 0),
     weight: Number(field.weight) || 1,
     dimension: field.dimension,
+    // The Behaviour tag is authored on Deliverable fields only; blank keeps the
+    // historical mapping fallback instead of storing a value.
+    ...(field.dimension === "output" && (field.behaviour ?? "").trim() !== ""
+      ? { behaviour: (field.behaviour ?? "").trim() }
+      : {}),
   };
 }
 

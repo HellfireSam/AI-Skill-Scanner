@@ -19,7 +19,6 @@ import {
   ASSESSMENT_WEIGHT_KEYS,
   ASSESSMENT_WEIGHT_LABELS,
   DEFAULT_ASSESSMENT_WEIGHTS,
-  ASSESSMENT_REPORT_LEVELS,
   hasWeightedQuestions,
 } from "@/lib/assessment-rules";
 import {
@@ -41,7 +40,6 @@ import {
   QUESTION_TYPE_LABELS,
   attemptLimitText,
   type AssessmentRecord,
-  type AssessmentReportArea,
   type AttemptPolicy,
   type DimensionWeights,
   type QuestionType,
@@ -106,7 +104,6 @@ const SECTIONS = [
   { id: "scoring", label: "Scoring", group: "Setup" },
   { id: "examinees", label: "Examinees", group: "Delivery" },
   { id: "attempt-policy", label: "Attempt policy", group: "Delivery" },
-  { id: "granularity", label: "Report granularity", group: "Delivery" },
 ] as const;
 
 type SectionId = (typeof SECTIONS)[number]["id"];
@@ -114,9 +111,9 @@ type Section = (typeof SECTIONS)[number];
 
 const SECTION_LEDES: Record<SectionId, string> = {
   publish:
-    "Publishing freezes the Questions and their order, the scoring weights, the time limit, the display-only due date, the Examinee snapshot, the Attempt policy and the report granularity. Review each section, then publish from here or from the bar above.",
+    "Publishing freezes the Questions and their order, the scoring weights, the time limit, the display-only due date, the Examinee snapshot and the Attempt policy. Review each section, then publish from here or from the bar above.",
   details:
-    "The Assessment name, description and optional due date. Questions, Scoring, Examinees, the Attempt policy and the report are configured in the sections after this one.",
+    "The Assessment name, description and optional due date. Questions, Scoring, Examinees and the Attempt policy are configured in the sections after this one.",
   questions: "The Examinee answers these in order. Only Ready Questions can be published.",
   scoring:
     "One weighting for the whole Assessment. Every Single prompt and Conversation Question is scored with the same Deliverable, Prompting and Token Efficiency split; Multiple choice Questions are scored by their answer key.",
@@ -124,8 +121,6 @@ const SECTION_LEDES: Record<SectionId, string> = {
     "Functions include everyone at publish; named Examinees are added on top. The list is snapshotted when the Assessment is published.",
   "attempt-policy":
     "One Attempt policy for the whole Assessment, plus the Attempt's time limit. Each Attempt snapshots the policy it ran under.",
-  granularity:
-    "What the Examinee sees in their report. The admin view always shows every level; preview the Examinee report before publishing.",
 };
 
 type Message = { kind: "ok" | "error" | "info"; text: string } | null;
@@ -334,7 +329,6 @@ export function AssessmentBuilder({
       />
     ),
     "attempt-policy": <AttemptPolicySection draft={draft} setDraft={setDraft} />,
-    granularity: <GranularitySection draft={draft} setDraft={setDraft} />,
     publish: (
       <PublishSection
         draft={draft}
@@ -1050,51 +1044,6 @@ function AttemptPolicySection({
   );
 }
 
-function GranularitySection({
-  draft,
-  setDraft,
-}: {
-  draft: AssessmentDraft;
-  setDraft: React.Dispatch<React.SetStateAction<AssessmentDraft>>;
-}) {
-  const areas = Object.keys(ASSESSMENT_REPORT_LEVELS) as AssessmentReportArea[];
-  return (
-    <section className="plate scroll-mt-20" id="granularity" aria-label="Report granularity">
-      <div className="plate-head">
-        <SectionHeading
-          title="Report granularity"
-          subtitle="What the Examinee sees in their report. The admin view always shows every level."
-        />
-      </div>
-      <div className="plate-body space-y-5">
-        {areas.map((area) => (
-          <fieldset key={area} className="border-t border-rule pt-4 first:border-t-0 first:pt-0">
-            <legend className="text-[12px] font-semibold uppercase tracking-wide text-muted">{area.replace(/_/g, " ")}</legend>
-            <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
-              {ASSESSMENT_REPORT_LEVELS[area].map((level) => (
-                <label key={level.id} className="flex items-baseline gap-1.5 text-[13px]">
-                  <input
-                    type="radio"
-                    name={`granularity-${area}`}
-                    checked={draft.reportGranularity[area] === level.id}
-                    onChange={() =>
-                      setDraft((current) => ({
-                        ...current,
-                        reportGranularity: { ...current.reportGranularity, [area]: level.id },
-                      }))
-                    }
-                  />
-                  {level.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function PublishSection({
   draft,
   assessment,
@@ -1122,7 +1071,6 @@ function PublishSection({
   onSave: () => void;
   saving: boolean;
 }) {
-  const granularityAreas = Object.keys(ASSESSMENT_REPORT_LEVELS) as AssessmentReportArea[];
   const timeLimitError = assessmentTimeLimitError(draft.timeLimitMinutes);
   const dueDate = draft.dueDate.trim();
   return (
@@ -1156,17 +1104,6 @@ function PublishSection({
             </SummaryItem>
             <SummaryItem label="Due date">{dueDate === "" ? "No due date" : dueDate}</SummaryItem>
             <SummaryItem label="Examinees">{examineeCount} included</SummaryItem>
-            <SummaryItem label="Report granularity">
-              {granularityAreas
-                .map(
-                  (area) =>
-                    `${area.replace(/_/g, " ")}: ${
-                      ASSESSMENT_REPORT_LEVELS[area].find((level) => level.id === draft.reportGranularity[area])?.label ??
-                      draft.reportGranularity[area]
-                    }`,
-                )
-                .join(" · ")}
-            </SummaryItem>
             <SummaryItem label="Status">
               {assessment.status === "published" ? (
                 <Stamp tone="ready">Published{assessment.publishedVersion ? ` · version ${assessment.publishedVersion}` : ""}</Stamp>
@@ -1226,7 +1163,6 @@ function PublishSection({
               The due date ({dueDate === "" ? "none" : dueDate}): display only, never enforced.
             </li>
             <li>The Examinee snapshot ({examineeCount} included).</li>
-            <li>The report granularity.</li>
           </ul>
         </div>
       </section>

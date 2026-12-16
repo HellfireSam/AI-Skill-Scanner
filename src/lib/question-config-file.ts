@@ -19,6 +19,7 @@
  * refuses a file that cannot be that contract's snapshot.
  */
 
+import { isAuthoredFieldBehaviour } from "./feedback-behaviour";
 import {
   QUESTION_TYPE_LABELS,
   type QuestionConfigurationSnapshot,
@@ -160,6 +161,12 @@ function shellShapeError(shell: unknown, questionType: QuestionType): string | n
     if (typeof field.label !== "string" || typeof field.description !== "string") return invalid;
     if (typeof field.kind !== "string" || typeof field.dimension !== "string") return invalid;
     if (!isFiniteNumber(field.weight)) return invalid;
+    // The optional authored Behaviour tag (#385) is Deliverable-only and must be
+    // one of the six behaviours or the explicit Unclassified value.
+    if (field.behaviour !== undefined && field.behaviour !== null) {
+      if (typeof field.behaviour !== "string" || !isAuthoredFieldBehaviour(field.behaviour)) return invalid;
+      if (field.dimension !== "output") return invalid;
+    }
   }
   for (const option of shell.options) {
     if (!isRecord(option)) return invalid;

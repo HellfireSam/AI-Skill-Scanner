@@ -60,7 +60,7 @@ export default async function AssessmentsPage({
     <div>
       <PageHeader
         title="Assessments"
-        subtitle="Assessments delivered to Functions and named Examinees, with one shared Attempt policy and report granularity."
+        subtitle="Assessments delivered to Functions and named Examinees, with one shared Attempt policy."
         actions={
           <Link href="/admin/assessments/new" className="btn btn-primary">
             New assessment

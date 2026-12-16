@@ -29,21 +29,34 @@
  *   Fluent; `learner-labels.ts`) from this Attempt's score, shown only when the
  *   version has at least one weighted Question. No rolling profile; a label can
  *   move down.
- * - **Strengths/gaps.** A mechanical rollup of the stored field outcomes
- *   (`EvaluationResult.fieldResults` / `promptFieldResults` / token score)
- *   through the fixed six-behaviour platform mapping from T-20261214-002.
- *   Each bullet is one sentence with no em-dash. No authored per-Question
- *   feedback, no question titles or materials. An MCQ-only or
- *   field-outcome-free Attempt yields no invented copy.
+ * - **Strengths/gaps.** Derived per **Rubric Field** from the stored field
+ *   outcomes (`EvaluationResult.fieldResults` / `promptFieldResults`): every
+ *   elicited field short of full marks (the same full-marks rule the assessor
+ *   uses) appears under What to work on; What you did well contains only fields
+ *   met in full. Each point names the Rubric Field and, in a multi-Question
+ *   Attempt, the Question(s), groups repeated occurrences across Questions and
+ *   pairs the stored employee-facing overview with the stored general prompting
+ *   tip. Missing commentary falls back to the field label and met / not-met
+ *   status; no scoring rationale, counted items, quotes or per-field scores reach
+ *   the employee surface. The six-behaviour taxonomy is only the course
+ *   classification layer, resolved from the explicit field mapping or an authored
+ *   Behaviour tag. Token Efficiency keeps its dimension-level point. Each bullet
+ *   is one sentence with no em-dash. An MCQ-only or field-outcome-free Attempt
+ *   yields no invented copy.
+ * - **Coverage.** The model exposes the feedback coverage facts (scored,
+ *   unscored, failed and unanswered Questions; fields with outcomes, without
+ *   outcomes, not elicited, with/without commentary and unclassified) and turns
+ *   them into honest notes and empty states, so a clean card is never claimed when
+ *   coverage is incomplete.
  * - **Zero-weight dimensions.** Any dimension whose weight is 0 is removed from
- *   the report entirely: no Result breakdown row, no related behaviour feedback
+ *   the report entirely: no Result breakdown row, no related feedback point
  *   (its field/token contributions are filtered out) and no related course. An
  *   MCQ-only Attempt still has no dimension rows and keeps its below-full MCQ
  *   course.
  * - **Next steps.** Up to three approved catalogue courses
- *   (`course-catalogue.ts`, never duplicated here) chosen from the gap
- *   behaviours (then an MCQ gap) and linked to their Course Library row anchors,
- *   with the category and length shown beside each title.
+ *   (`course-catalogue.ts`, never duplicated here) chosen from the gap fields'
+ *   mapped behaviours (then an MCQ gap) and linked to their Course Library row
+ *   anchors, with the category and length shown beside each title.
  * - **Assessment comparison.** Peer average at ≥3 other employees' completed
  *   submitted Attempts at the same Assessment and pinned version (self excluded,
  *   same 0-rule, Preview Runs never enter), percentile at ≥20, honest fallback
@@ -69,6 +82,12 @@ import {
   type CourseCatalogueEntry,
   type CourseCategory,
 } from "./course-catalogue";
+import {
+  BEHAVIOUR_COURSE_TAGS,
+  FEEDBACK_BEHAVIOURS,
+  resolveFieldBehaviour,
+  type FeedbackBehaviour,
+} from "./feedback-behaviour";
 import { formatScore } from "./format";
 import {
   LEARNER_LABEL_BANDS,
@@ -175,20 +194,69 @@ export interface AssessmentReportAttemptLink {
   flag: string | null;
 }
 
-export type AssessmentBehaviour =
-  | "Prompt structure"
-  | "AI output validation"
-  | "Evidence discipline"
-  | "Audience and purpose"
-  | "Token efficiency"
-  | "Handling ambiguity";
-
 export interface AssessmentReportFeedbackPoint {
-  behaviour: AssessmentBehaviour;
-  /** The behaviour's mean stored field score (one decimal). */
-  score: number;
+  /** Stable identity for rendering: the Rubric Field key, or `token_efficiency`. */
+  key: string;
+  /** The Rubric Field label, or the Token Efficiency dimension label. */
+  label: string;
+  /** Human-facing lead: the field label with Question context, or the dimension lead. */
   lead: string;
+  /**
+   * The attempt-specific reason from the stored employee-facing overview, or an
+   * honest met / not-met fallback. Never scoring rationale or evidence.
+   */
   detail: string;
+  /** The general prompting tip when a field is short and one was stored; otherwise null. */
+  tip: string | null;
+  /** Course/behaviour classification; not rendered, and null when Unclassified. */
+  behaviour: FeedbackBehaviour | null;
+  /** True when the point is a strength (every scored occurrence met in full). */
+  met: boolean;
+  /** 1-based Question positions represented by this point, in Attempt order. */
+  questionNumbers: number[];
+  /** Scored occurrences of the field across Questions; 1 for Token Efficiency. */
+  occurrences: number;
+  /** Scored occurrences short of full marks; 0 for a strength. */
+  missed: number;
+}
+
+/**
+ * The feedback coverage facts the report exposes for honest notes, tests and
+ * the admin preview. Employee-facing copy uses only counts and positions.
+ */
+export interface AssessmentReportCoverage {
+  questionsTotal: number;
+  questionsScored: number;
+  questionsCountedAsZero: number;
+  questionsUnanswered: number;
+  questionsFailed: number;
+  questionsUnscored: number;
+  questionsPendingScoring: number;
+  /** Scored weighted Questions with no stored Rubric Field entries. */
+  questionsWithoutFieldOutcomes: number;
+  /**
+   * The field-outcome counters below are counted **per scored field result**
+   * (a field judged in N Questions counts N times), not by distinct field key;
+   * the coverage copy names them "Rubric Field results" for that reason.
+   */
+  /** Elicited field results with a numeric stored outcome. */
+  fieldsWithOutcomes: number;
+  /** Field results with no numeric outcome (a null score or a missing judgement). */
+  fieldsWithoutOutcomes: number;
+  /** Field results the task gave no occasion to judge. */
+  fieldsNotElicited: number;
+  /** Field results with a stored employee-facing overview. */
+  fieldsWithCommentary: number;
+  /** Field results with no stored overview; the point falls back to the field and status. */
+  fieldsWithoutCommentary: number;
+  /** Field results with no behaviour/course classification (Unclassified). */
+  fieldsUnclassified: number;
+  /**
+   * True when every Question was scored and every scored Rubric Field result has
+   * an outcome and an occasion: no missing, unanswered, failed, unoccasioned or
+   * unjudged result. Missing commentary alone does not make coverage incomplete.
+   */
+  complete: boolean;
 }
 
 export interface AssessmentReportCourse {
@@ -223,11 +291,13 @@ export interface AssessmentReportNotes {
   labelUnavailable: string | null;
   /** "Feedback is based on the N Questions that were scored." when some counted 0. */
   feedback: string | null;
+  /** Honest note when some outcomes, fields or Questions are not covered by the feedback. */
+  feedbackCoverage: string | null;
   /** Honest empty-feedback copy (MCQ-only / no stored field outcomes). */
   feedbackEmpty: string | null;
-  /** Honest copy when stored outcomes exist but none reached the strength threshold. */
+  /** Honest copy when feedback was computed but no Rubric Field was met in full. */
   strengthsEmpty: string | null;
-  /** Honest copy when stored outcomes exist but none fell below the strength threshold. */
+  /** Honest copy when feedback was computed but no shortfall was recorded. */
   gapsEmpty: string | null;
   /** Next steps fallback title: "No recommended next steps for this Attempt." */
   coursesEmpty: string | null;
@@ -282,10 +352,45 @@ export interface AssessmentReportModel {
   gaps: AssessmentReportFeedbackPoint[];
   courses: AssessmentReportCourse[];
   comparison: AssessmentReportComparison | null;
+  /** Live feedback coverage facts; zeroed counts outside the completed state. */
+  coverage: AssessmentReportCoverage;
   notes: AssessmentReportNotes;
   actions: AssessmentReportActions;
   reportHref: string;
   courseLibraryHref: string;
+}
+
+/**
+ * The part of a feedback point the employee's report renders. The behaviour
+ * classification, field key, counts and coverage diagnostics stay in the full
+ * model for tests and the admin preview; they are stripped before the report is
+ * handed to the employee page's client component.
+ */
+export type AssessmentReportFeedbackPointView = Pick<AssessmentReportFeedbackPoint, "lead" | "detail" | "tip">;
+
+/** The employee client payload: the rendered report without internal diagnostics. */
+export type AssessmentReportViewModel = Omit<AssessmentReportModel, "coverage" | "strengths" | "gaps"> & {
+  strengths: AssessmentReportFeedbackPointView[];
+  gaps: AssessmentReportFeedbackPointView[];
+};
+
+/**
+ * Projects the full report onto the employee-visible client model. Keeps the
+ * rendered feedback wording only; no field keys, behaviour tags, counts or
+ * coverage diagnostics cross into the employee page's serialized props.
+ */
+export function employeeAssessmentReportView(report: AssessmentReportModel): AssessmentReportViewModel {
+  const { coverage: _coverage, strengths, gaps, ...rest } = report;
+  const pointView = (point: AssessmentReportFeedbackPoint): AssessmentReportFeedbackPointView => ({
+    lead: point.lead,
+    detail: point.detail,
+    tip: point.tip,
+  });
+  return {
+    ...rest,
+    strengths: strengths.map(pointView),
+    gaps: gaps.map(pointView),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -344,18 +449,12 @@ export const COMPARISON_AVERAGE_MIN_ATTEMPTS = 3;
 /** Show the percentile once at least this many peer Attempts exist. */
 export const COMPARISON_PERCENTILE_MIN_ATTEMPTS = 20;
 
-/** A behaviour whose mean stored field score is at or above this is a strength. */
-export const BEHAVIOUR_STRENGTH_THRESHOLD = 75;
-
-/** The six behaviours in the fixed taxonomy order (deterministic tie-break). */
-export const ASSESSMENT_BEHAVIOURS: readonly AssessmentBehaviour[] = [
-  "Prompt structure",
-  "AI output validation",
-  "Evidence discipline",
-  "Audience and purpose",
-  "Token efficiency",
-  "Handling ambiguity",
-];
+/**
+ * Token Efficiency is a Scoring Dimension, not a Rubric Field: it keeps the
+ * existing dimension-level strength threshold (a mean at or above 75). Rubric
+ * Fields use the assessor's full-marks rule instead, not this threshold.
+ */
+export const TOKEN_EFFICIENCY_STRENGTH_THRESHOLD = 75;
 
 /** Context-line wording for each Attempt aggregation. */
 export const AGGREGATION_CONTEXT_LABELS: Record<AttemptAggregation, string> = {
@@ -373,127 +472,17 @@ export const AGGREGATION_ATTEMPT_FLAGS: Record<AttemptAggregation, string | null
   average: null,
 };
 
-const BEHAVIOUR_COPY: Record<
-  AssessmentBehaviour,
-  { strength: { lead: string; detail: string }; gap: { lead: string; detail: string } }
-> = {
-  "Prompt structure": {
-    strength: { lead: "You structured your prompts", detail: "with a clear role, task and context." },
-    gap: {
-      lead: "Refine your prompting structures",
-      detail: "by stating the exact output format and the sections each response must contain.",
-    },
+/** Token Efficiency keeps its approved dimension-level copy. */
+const TOKEN_EFFICIENCY_COPY = {
+  strength: {
+    lead: "You stayed within the token target",
+    detail: "and kept each response efficient.",
   },
-  "AI output validation": {
-    strength: {
-      lead: "You validated AI output",
-      detail: "by making the model check its own claims and state what it could not trace.",
-    },
-    gap: {
-      lead: "Validate AI-generated outputs",
-      detail:
-        "by asking the model to verify its claims against the sources and say what it cannot trace.",
-    },
+  gap: {
+    lead: "Keep each question within its token target",
+    detail: "to use fewer tokens.",
   },
-  "Evidence discipline": {
-    strength: {
-      lead: "You showed evidence discipline",
-      detail: "by using figures that were accurate and traceable to the source material.",
-    },
-    gap: {
-      lead: "Ground every claim in the source material",
-      detail: "by separating what the sources establish from what you inferred.",
-    },
-  },
-  "Audience and purpose": {
-    strength: {
-      lead: "You defined your audience",
-      detail: "so the model could tailor each response to them.",
-    },
-    gap: {
-      lead: "Define your audience",
-      detail: "so the model can tailor each response to them.",
-    },
-  },
-  "Token efficiency": {
-    strength: {
-      lead: "You stayed within the token target",
-      detail: "and kept each response efficient.",
-    },
-    gap: {
-      lead: "Keep each question within its token target",
-      detail: "to use fewer tokens.",
-    },
-  },
-  "Handling ambiguity": {
-    strength: {
-      lead: "You handled ambiguity explicitly",
-      detail: "by stating your assumptions and trade-offs.",
-    },
-    gap: {
-      lead: "Handle missing information and trade-offs explicitly",
-      detail:
-        "by stating your assumptions and what to do when the data is insufficient.",
-    },
-  },
-};
-
-/**
- * The fixed platform mapping from a stored field's identity to a T-002
- * behaviour (see T-20261214-002 notes: "General feedback taxonomy"). The mapping
- * reads only the stored field key/label/dimension; a field outside the mapping
- * contributes nothing rather than inventing a behaviour.
- */
-const FIELD_BEHAVIOUR_BY_KEY: Record<string, AssessmentBehaviour> = {
-  conv_prompt_clarity: "Prompt structure",
-  conv_context_sufficiency: "Prompt structure",
-  conv_instruction_structure: "Prompt structure",
-  conv_output_validation: "AI output validation",
-  conv_audience_defined: "Audience and purpose",
-  prompt_role: "Prompt structure",
-  prompt_task: "Prompt structure",
-  prompt_context: "Prompt structure",
-  prompt_output_format: "Prompt structure",
-  prompt_precedence: "Prompt structure",
-  prompt_abstention: "Handling ambiguity",
-  prompt_boundaries: "Handling ambiguity",
-  prompt_evidence_rule: "Evidence discipline",
-  del_no_invented_claims: "Evidence discipline",
-  del_fact_vs_inference: "Evidence discipline",
-};
-
-function behaviourForField(field: Pick<FieldResult, "key" | "label" | "dimension">): AssessmentBehaviour | null {
-  const explicit = FIELD_BEHAVIOUR_BY_KEY[field.key];
-  if (explicit) return explicit;
-  const text = `${field.key} ${field.label}`.toLowerCase();
-  if (/audience|stakeholder|\bpurpose\b/.test(text)) return "Audience and purpose";
-  if (/token/.test(text)) return "Token efficiency";
-  if (/validat|verif|challeng|recheck|re-check/.test(text)) return "AI output validation";
-  if (/insuffici|abstain|ambig|missing|unknown|trade.?off|boundar|assumption/.test(text)) {
-    return "Handling ambiguity";
-  }
-  if (/evidence|ground|quote|citation|source|invent|unsupported|false.?positive|accurate|figures?\b|claim|\bfact/.test(text)) {
-    return "Evidence discipline";
-  }
-  if (/format|malformed|structure|instruction|\brole\b|\btask\b|context|clarity/.test(text)) {
-    return "Prompt structure";
-  }
-  if (field.dimension === "prompt") return "Prompt structure";
-  return null;
-}
-
-/**
- * The behaviour tags in `COURSE_CATALOGUE` that build each taxonomy behaviour.
- * The catalogue's own `behaviour` strings are the one mapping target.
- */
-const BEHAVIOUR_COURSE_TAGS: Record<AssessmentBehaviour, readonly string[]> = {
-  "Prompt structure": ["Prompt structure"],
-  "AI output validation": ["AI output validation", "Validation / ambiguity"],
-  "Evidence discipline": ["Evidence discipline"],
-  "Audience and purpose": ["Audience and purpose"],
-  "Token efficiency": ["Token efficiency"],
-  "Handling ambiguity": ["Ambiguity / materials", "Validation / ambiguity"],
-};
+} as const;
 
 /** The catalogue behaviour tag that maps Multiple choice performance to a course. */
 const MCQ_COURSE_BEHAVIOUR = "MCQ concept knowledge";
@@ -636,11 +625,6 @@ function parseStoredResult(resultJson: string | null): ParsedEvaluationResult | 
   }
 }
 
-interface BehaviourScore {
-  behaviour: AssessmentBehaviour;
-  score: number;
-}
-
 type ActiveDimensions = ReadonlySet<AssessmentAttemptResultDimension["key"]> | null;
 
 /** True when the dimension is active (or the report has no dimension filter). */
@@ -648,68 +632,429 @@ function dimensionIsActive(active: ActiveDimensions, key: string): boolean {
   return active === null || active.has(key as AssessmentAttemptResultDimension["key"]);
 }
 
-function rollupBehaviours(
+/** One scored Rubric Field occurrence in one scored Question, in Attempt order. */
+interface FieldOccurrence {
+  key: string;
+  label: string;
+  questionNumber: number;
+  score: number;
+  /** True when the stored score is full marks (the assessor's own full-marks rule). */
+  met: boolean;
+  /** The stored employee-facing one-line overview, or null when absent. */
+  overview: string | null;
+  /** The stored general prompting tip, or null when absent. */
+  tip: string | null;
+  /** The resolved course/behaviour classification; null when Unclassified. */
+  behaviour: FeedbackBehaviour | null;
+}
+
+interface CollectedFieldOutcomes {
+  occurrences: FieldOccurrence[];
+  fieldsNotElicited: number;
+  fieldsWithoutOutcomes: number;
+  questionsWithoutFieldOutcomes: number;
+}
+
+function nonEmptyText(value: string | null | undefined): string | null {
+  const text = (value ?? "").trim();
+  return text === "" ? null : text;
+}
+
+/**
+ * Collects every scored Rubric Field outcome of the completed Attempt in
+ * Question order. A zero-weight dimension contributes nothing; a Question that
+ * was not scored contributes nothing (the 0-rule counts it 0 and coverage names
+ * it); a not-elicited or outcome-less field is counted for coverage and never
+ * invented into a strength or a gap.
+ */
+function collectFieldOutcomes(
   questions: readonly AssessmentAttemptQuestionResult[],
   activeDimensions: ActiveDimensions,
-): BehaviourScore[] {
-  const totals = new Map<AssessmentBehaviour, { sum: number; count: number }>();
-  const add = (behaviour: AssessmentBehaviour, score: number) => {
-    if (!Number.isFinite(score)) return;
-    // A zero-weight dimension contributes no behaviour feedback.
-    if (behaviour === "Token efficiency" && !dimensionIsActive(activeDimensions, "token_efficiency")) {
+): CollectedFieldOutcomes {
+  const occurrences: FieldOccurrence[] = [];
+  let fieldsNotElicited = 0;
+  let fieldsWithoutOutcomes = 0;
+  let questionsWithoutFieldOutcomes = 0;
+
+  questions.forEach((question, index) => {
+    // Multiple choice records its answer-key share and no field outcomes.
+    if (question.type === "multiple_choice") return;
+    const outcome = scoredOutcome(question);
+    // Unscored / failed / unanswered Questions contribute no field outcomes.
+    if (!outcome) return;
+    const parsed = parseStoredResult(outcome.resultJson);
+    const allFields = [...(parsed?.fieldResults ?? []), ...(parsed?.promptFieldResults ?? [])];
+    // A Question with no stored field entries at all is a genuine coverage gap; a
+    // Question whose fields all sit in a zero-weight dimension is deliberately
+    // outside the feedback, not missing.
+    if (allFields.length === 0) {
+      questionsWithoutFieldOutcomes += 1;
       return;
     }
-    const current = totals.get(behaviour) ?? { sum: 0, count: 0 };
-    current.sum += score;
-    current.count += 1;
-    totals.set(behaviour, current);
-  };
+    const fields = allFields.filter((field) => dimensionIsActive(activeDimensions, field.dimension));
+    for (const field of fields) {
+      if (field.elicited === false) {
+        fieldsNotElicited += 1;
+        continue;
+      }
+      if (typeof field.score !== "number" || !Number.isFinite(field.score)) {
+        fieldsWithoutOutcomes += 1;
+        continue;
+      }
+      occurrences.push({
+        key: field.key,
+        label: field.label,
+        questionNumber: index + 1,
+        score: field.score,
+        met: field.score >= 100,
+        overview: nonEmptyText(field.overview),
+        tip: nonEmptyText(field.tip),
+        behaviour: resolveFieldBehaviour(field),
+      });
+    }
+  });
 
+  return { occurrences, fieldsNotElicited, fieldsWithoutOutcomes, questionsWithoutFieldOutcomes };
+}
+
+interface QuestionCoverageCounts {
+  questionsScored: number;
+  questionsUnanswered: number;
+  questionsFailed: number;
+  questionsUnscored: number;
+  questionsPendingScoring: number;
+}
+
+function countQuestionCoverage(
+  questions: readonly AssessmentAttemptQuestionResult[],
+): QuestionCoverageCounts {
+  let questionsScored = 0;
+  let questionsUnanswered = 0;
+  let questionsFailed = 0;
+  let questionsUnscored = 0;
+  let questionsPendingScoring = 0;
   for (const question of questions) {
-    // Multiple choice records its answer-key share and no field outcomes.
+    const session = question.session;
+    const outcome = session?.outcome ?? null;
+    if (session === null || session.status === "active" || session.status === "abandoned") {
+      questionsUnanswered += 1;
+      continue;
+    }
+    if (outcome?.status === "scored") {
+      questionsScored += 1;
+      continue;
+    }
+    if (outcome?.status === "scoring" || (outcome === null && session.judgeStatus === "pending")) {
+      questionsPendingScoring += 1;
+      continue;
+    }
+    if (outcome?.status === "failed" || (outcome === null && session.judgeStatus === "failed")) {
+      questionsFailed += 1;
+      continue;
+    }
+    questionsUnscored += 1;
+  }
+  return { questionsScored, questionsUnanswered, questionsFailed, questionsUnscored, questionsPendingScoring };
+}
+
+/** The Token Efficiency dimension's per-Question scores; empty when the dimension is inactive. */
+function collectTokenScores(
+  questions: readonly AssessmentAttemptQuestionResult[],
+  activeDimensions: ActiveDimensions,
+): number[] {
+  if (!dimensionIsActive(activeDimensions, "token_efficiency")) return [];
+  const scores: number[] = [];
+  for (const question of questions) {
     if (question.type === "multiple_choice") continue;
     const outcome = scoredOutcome(question);
-    // Unscored / failed / unanswered Questions contribute no field outcomes;
-    // the 0-rule counts them 0 in the result, not as invented behaviour gaps.
     if (!outcome) continue;
     const parsed = parseStoredResult(outcome.resultJson);
-    if (parsed) {
-      for (const field of [...(parsed.fieldResults ?? []), ...(parsed.promptFieldResults ?? [])]) {
-        if (field.elicited === false) continue;
-        if (typeof field.score !== "number" || !Number.isFinite(field.score)) continue;
-        // Zero-weight dimensions contribute no field outcomes to the rollup.
-        if (!dimensionIsActive(activeDimensions, field.dimension)) continue;
-        const behaviour = behaviourForField(field);
-        if (behaviour) add(behaviour, field.score);
-      }
-    }
-    if (!dimensionIsActive(activeDimensions, "token_efficiency")) continue;
     let tokenScore = outcome.tokenScore;
     if (tokenScore === null || tokenScore === undefined) {
       const tokenDimension = parsed?.dimensions?.find((dimension) => dimension.dimension === "token_efficiency");
       tokenScore = tokenDimension?.score ?? null;
     }
-    if (typeof tokenScore === "number" && Number.isFinite(tokenScore)) add("Token efficiency", tokenScore);
+    if (typeof tokenScore === "number" && Number.isFinite(tokenScore)) scores.push(tokenScore);
   }
-
-  return ASSESSMENT_BEHAVIOURS.flatMap((behaviour) => {
-    const entry = totals.get(behaviour);
-    if (!entry || entry.count === 0) return [];
-    return [{ behaviour, score: roundOneDecimal(entry.sum / entry.count) }];
-  });
+  return scores;
 }
 
-function feedbackPoints(
-  scores: readonly BehaviourScore[],
-  kind: "strength" | "gap",
+interface InternalFeedbackPoint {
+  point: AssessmentReportFeedbackPoint;
+  /** Ordering only; never leaves this module. */
+  sortScore: number;
+  taxonomyIndex: number;
+}
+
+function firstStoredText(
+  occurrences: readonly FieldOccurrence[],
+  pick: (occurrence: FieldOccurrence) => string | null,
+): string | null {
+  for (const occurrence of occurrences) {
+    const value = pick(occurrence);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
+function formatQuestionNumbers(numbers: readonly number[]): string {
+  const items = numbers.map((number) => String(number));
+  if (items.length === 0) return "";
+  if (items.length === 1) return items[0];
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/**
+ * The human-facing lead for one field group: the field label, plus the Question
+ * context once the Attempt has more than one scored Question. Repeated
+ * occurrences across Questions are grouped and counted.
+ */
+function fieldFeedbackLead(args: {
+  label: string;
+  met: boolean;
+  occurrences: number;
+  missed: number;
+  questionNumbers: readonly number[];
+  scoredQuestions: number;
+}): string {
+  if (args.scoredQuestions <= 1) return args.label;
+  if (args.occurrences === 1) return `${args.label} · Question ${args.questionNumbers[0]}`;
+  if (args.met) {
+    return `${args.label} · met in ${args.occurrences} Questions (${formatQuestionNumbers(args.questionNumbers)})`;
+  }
+  return `${args.label} · missed in ${args.missed} of ${args.occurrences} Questions (${formatQuestionNumbers(args.questionNumbers)})`;
+}
+
+function buildFieldPoints(
+  occurrences: readonly FieldOccurrence[],
+  scoredQuestions: number,
+): InternalFeedbackPoint[] {
+  const groups = new Map<string, { key: string; label: string; occurrences: FieldOccurrence[] }>();
+  for (const occurrence of occurrences) {
+    const groupKey = `${occurrence.key}\u0000${occurrence.label}`;
+    const existing = groups.get(groupKey);
+    if (existing) existing.occurrences.push(occurrence);
+    else groups.set(groupKey, { key: occurrence.key, label: occurrence.label, occurrences: [occurrence] });
+  }
+
+  const internal: InternalFeedbackPoint[] = [];
+  for (const group of groups.values()) {
+    const missed = group.occurrences.filter((occurrence) => !occurrence.met);
+    const met = missed.length === 0;
+    const represented = met ? group.occurrences : missed;
+    const questionNumbers = [
+      ...new Set(represented.map((occurrence) => occurrence.questionNumber)),
+    ].sort((left, right) => left - right);
+    const behaviour =
+      group.occurrences.find((occurrence) => occurrence.behaviour !== null)?.behaviour ?? null;
+    const overview = firstStoredText(represented, (occurrence) => occurrence.overview);
+    const tip = met ? null : firstStoredText(represented, (occurrence) => occurrence.tip);
+    const point: AssessmentReportFeedbackPoint = {
+      key: group.key,
+      label: group.label,
+      lead: fieldFeedbackLead({
+        label: group.label,
+        met,
+        occurrences: group.occurrences.length,
+        missed: missed.length,
+        questionNumbers,
+        scoredQuestions,
+      }),
+      detail: overview ?? (met ? "Met in full." : "Not met in full."),
+      tip,
+      behaviour,
+      met,
+      questionNumbers,
+      occurrences: group.occurrences.length,
+      missed: missed.length,
+    };
+    internal.push({
+      point,
+      sortScore: mean(represented.map((occurrence) => occurrence.score)),
+      taxonomyIndex:
+        behaviour === null ? FEEDBACK_BEHAVIOURS.length : FEEDBACK_BEHAVIOURS.indexOf(behaviour),
+    });
+  }
+  return internal;
+}
+
+/** Token Efficiency keeps its dimension-level point and approved copy. */
+function buildTokenPoint(tokenScores: readonly number[]): InternalFeedbackPoint | null {
+  if (tokenScores.length === 0) return null;
+  const score = mean(tokenScores);
+  const met = score >= TOKEN_EFFICIENCY_STRENGTH_THRESHOLD;
+  const copy = TOKEN_EFFICIENCY_COPY[met ? "strength" : "gap"];
+  return {
+    point: {
+      key: "token_efficiency",
+      label: "Token efficiency",
+      lead: copy.lead,
+      detail: copy.detail,
+      tip: null,
+      behaviour: "Token efficiency",
+      met,
+      questionNumbers: [],
+      occurrences: 1,
+      missed: met ? 0 : 1,
+    },
+    sortScore: score,
+    taxonomyIndex: FEEDBACK_BEHAVIOURS.indexOf("Token efficiency"),
+  };
+}
+
+function sortFeedbackPoints(
+  internal: readonly InternalFeedbackPoint[],
+  side: "strength" | "gap",
 ): AssessmentReportFeedbackPoint[] {
-  const copy = (behaviour: AssessmentBehaviour) => BEHAVIOUR_COPY[behaviour][kind];
-  return scores.map((entry) => ({
-    behaviour: entry.behaviour,
-    score: entry.score,
-    lead: copy(entry.behaviour).lead,
-    detail: copy(entry.behaviour).detail,
-  }));
+  return [...internal]
+    .sort((left, right) => {
+      // Worst shortfall first for gaps; best result first for strengths. Ties use
+      // the fixed taxonomy order, then the field label and key, so ordering is
+      // deterministic without exposing a per-field score.
+      if (left.sortScore !== right.sortScore) {
+        return side === "strength"
+          ? right.sortScore - left.sortScore
+          : left.sortScore - right.sortScore;
+      }
+      if (left.taxonomyIndex !== right.taxonomyIndex) {
+        return left.taxonomyIndex - right.taxonomyIndex;
+      }
+      const labelOrder = left.point.label.localeCompare(right.point.label);
+      if (labelOrder !== 0) return labelOrder;
+      return left.point.key.localeCompare(right.point.key);
+    })
+    .map((entry) => entry.point);
+}
+
+function buildFeedbackCoverage(args: {
+  questions: readonly AssessmentAttemptQuestionResult[];
+  state: AssessmentReportState;
+  zeroQuestionCount: number;
+  questionCounts: QuestionCoverageCounts;
+  collected: CollectedFieldOutcomes;
+}): AssessmentReportCoverage {
+  const { questions, state, zeroQuestionCount, questionCounts, collected } = args;
+  const fieldsWithOutcomes = collected.occurrences.length;
+  const fieldsWithCommentary = collected.occurrences.filter(
+    (occurrence) => occurrence.overview !== null,
+  ).length;
+  const fieldsUnclassified = collected.occurrences.filter(
+    (occurrence) => occurrence.behaviour === null,
+  ).length;
+  return {
+    questionsTotal: questions.length,
+    questionsScored: questionCounts.questionsScored,
+    questionsCountedAsZero: state === "completed" ? zeroQuestionCount : 0,
+    questionsUnanswered: questionCounts.questionsUnanswered,
+    questionsFailed: questionCounts.questionsFailed,
+    questionsUnscored: questionCounts.questionsUnscored,
+    questionsPendingScoring: questionCounts.questionsPendingScoring,
+    questionsWithoutFieldOutcomes: collected.questionsWithoutFieldOutcomes,
+    fieldsWithOutcomes,
+    fieldsWithoutOutcomes: collected.fieldsWithoutOutcomes,
+    fieldsNotElicited: collected.fieldsNotElicited,
+    fieldsWithCommentary,
+    fieldsWithoutCommentary: fieldsWithOutcomes - fieldsWithCommentary,
+    fieldsUnclassified,
+    complete:
+      questionCounts.questionsScored === questions.length &&
+      questionCounts.questionsUnanswered === 0 &&
+      questionCounts.questionsFailed === 0 &&
+      questionCounts.questionsUnscored === 0 &&
+      questionCounts.questionsPendingScoring === 0 &&
+      collected.questionsWithoutFieldOutcomes === 0 &&
+      collected.fieldsWithoutOutcomes === 0 &&
+      collected.fieldsNotElicited === 0,
+  };
+}
+
+/** The report's two subjects: the employee Attempt and the admin Preview Run. */
+export type AssessmentReportSubject = "Attempt" | "Preview Run";
+
+function subjectArticle(subject: AssessmentReportSubject): string {
+  return subject === "Attempt" ? "an" : "a";
+}
+
+/**
+ * The empty-feedback copy. Shared by the Attempt model and the Preview Run
+ * presentation so the two only ever differ by their subject word.
+ */
+export function feedbackEmptyNote(subject: AssessmentReportSubject, mcqOnly: boolean): string {
+  return mcqOnly
+    ? `Multiple choice Questions are scored against the answer key and do not record Rubric Field outcomes, so there is no feedback for this ${subject}.`
+    : `This ${subject} has no stored Rubric Field outcomes, so there is no feedback.`;
+}
+
+/** The "no strengths" copy; `complete` picks the honest wording. */
+export function strengthsEmptyNote(subject: AssessmentReportSubject, complete: boolean): string {
+  return complete
+    ? `No Rubric Field was met in full in this ${subject}.`
+    : `No Rubric Field with an available outcome was met in full in this ${subject}.`;
+}
+
+/** The "no shortfalls" copy; `complete` picks the honest wording. */
+export function gapsEmptyNote(subject: AssessmentReportSubject, complete: boolean): string {
+  return complete
+    ? `Every scored Rubric Field was met in full in this ${subject}.`
+    : `No shortfall was recorded in the Rubric Fields with available outcomes in this ${subject}.`;
+}
+
+/** The Next steps empty heading. */
+export function coursesEmptyTitle(subject: AssessmentReportSubject): string {
+  return `No recommended next steps for this ${subject}.`;
+}
+
+/** The Next steps empty explanation; gaps that map to no course differ from no gaps. */
+export function coursesEmptyNote(subject: AssessmentReportSubject, gapsExist: boolean): string {
+  return gapsExist
+    ? "Gaps were recorded, but none maps to a course in the catalogue."
+    : `Recommendations appear here when ${subjectArticle(subject)} ${subject} identifies a gap that a course can help close.`;
+}
+
+/**
+ * The employee-safe note explaining partial feedback coverage. Used by the model
+ * for an Attempt and by the preview presentation for a Preview Run, so the
+ * subject wording comes from one place and is never rewritten after the fact.
+ */
+export function feedbackCoverageNote(
+  coverage: AssessmentReportCoverage,
+  subject: AssessmentReportSubject,
+): string | null {
+  const parts: string[] = [];
+  if (coverage.fieldsWithoutCommentary > 0) {
+    const count = coverage.fieldsWithoutCommentary;
+    parts.push(
+      count === 1
+        ? `One Rubric Field result has no stored explanation; where none is stored, the feedback shows the field and whether it was met (plus any stored general tip) in this ${subject}.`
+        : `${count} Rubric Field results have no stored explanation; where none is stored, the feedback shows the field and whether it was met (plus any stored general tip) in this ${subject}.`,
+    );
+  }
+  if (coverage.fieldsWithoutOutcomes > 0) {
+    const count = coverage.fieldsWithoutOutcomes;
+    parts.push(
+      count === 1
+        ? `One Rubric Field result has no stored outcome and is not included in the feedback for this ${subject}.`
+        : `${count} Rubric Field results have no stored outcome and are not included in the feedback for this ${subject}.`,
+    );
+  }
+  if (coverage.fieldsNotElicited > 0) {
+    const count = coverage.fieldsNotElicited;
+    parts.push(
+      count === 1
+        ? `One Rubric Field result had no occasion to be assessed and is not included in the feedback for this ${subject}.`
+        : `${count} Rubric Field results had no occasion to be assessed and are not included in the feedback for this ${subject}.`,
+    );
+  }
+  if (coverage.questionsWithoutFieldOutcomes > 0) {
+    const count = coverage.questionsWithoutFieldOutcomes;
+    parts.push(
+      count === 1
+        ? `One scored Question recorded no Rubric Field outcomes and is not covered by the feedback for this ${subject}.`
+        : `${count} scored Questions recorded no Rubric Field outcomes and are not covered by the feedback for this ${subject}.`,
+    );
+  }
+  return parts.length === 0 ? null : parts.join(" ");
 }
 
 // ---------------------------------------------------------------------------
@@ -729,14 +1074,17 @@ function recommendCourses(args: {
     if (chosen.some((existing) => existing.slug === entry.slug)) return;
     chosen.push(entry);
   };
-  const matching = (behaviour: AssessmentBehaviour) => {
+  const matching = (behaviour: FeedbackBehaviour) => {
     const tags = BEHAVIOUR_COURSE_TAGS[behaviour];
     return args.catalogue.filter((entry) => tags.includes(entry.behaviour));
   };
 
   // First pass: one course per gap, worst gap first, so three gaps spread across
-  // three behaviours rather than three courses for the first gap.
-  const gapBehaviours = args.gaps.map((gap) => gap.behaviour);
+  // three behaviours rather than three courses for the first gap. Unclassified
+  // fields are real gaps but contribute no course.
+  const gapBehaviours = args.gaps
+    .map((gap) => gap.behaviour)
+    .filter((behaviour): behaviour is FeedbackBehaviour => behaviour !== null);
   for (const behaviour of gapBehaviours) {
     if (chosen.length >= 3) break;
     const next = matching(behaviour).find((entry) => !chosen.some((picked) => picked.slug === entry.slug));
@@ -751,7 +1099,7 @@ function recommendCourses(args: {
     }
   }
   // Multiple choice below full marks maps to the catalogue's own MCQ course; the
-  // six-behaviour rollup deliberately records no invented feedback for it. The
+  // field-level feedback deliberately records no invented field point for it. The
   // MCQ course is only offered when the MCQ dimension is active (or the
   // Assessment is Multiple choice-only and has no dimension rows).
   const mcqAllowed =
@@ -949,23 +1297,40 @@ export function computeEmployeeAssessmentReport(
     : null;
 
   const questions = result.questions;
-  const behaviourScores = state === "completed" ? rollupBehaviours(questions, activeDimensions) : [];
-  const strengthScores = behaviourScores
-    .filter((entry) => entry.score >= BEHAVIOUR_STRENGTH_THRESHOLD)
-    .sort((left, right) => right.score - left.score || ASSESSMENT_BEHAVIOURS.indexOf(left.behaviour) - ASSESSMENT_BEHAVIOURS.indexOf(right.behaviour));
-  const gapScores = behaviourScores
-    .filter((entry) => entry.score < BEHAVIOUR_STRENGTH_THRESHOLD)
-    .sort((left, right) => left.score - right.score || ASSESSMENT_BEHAVIOURS.indexOf(left.behaviour) - ASSESSMENT_BEHAVIOURS.indexOf(right.behaviour));
-  const strengths = state === "completed" ? feedbackPoints(strengthScores, "strength") : [];
-  const gaps = state === "completed" ? feedbackPoints(gapScores, "gap") : [];
+  const questionCounts = countQuestionCoverage(questions);
+  const collected = collectFieldOutcomes(questions, activeDimensions);
+  const coverage = buildFeedbackCoverage({
+    questions,
+    state,
+    zeroQuestionCount,
+    questionCounts,
+    collected,
+  });
+  const fieldPoints =
+    state === "completed" ? buildFieldPoints(collected.occurrences, questionCounts.questionsScored) : [];
+  const tokenPoint =
+    state === "completed" ? buildTokenPoint(collectTokenScores(questions, activeDimensions)) : null;
+  const internalPoints = [...fieldPoints, ...(tokenPoint === null ? [] : [tokenPoint])];
+  const strengths = sortFeedbackPoints(
+    internalPoints.filter((entry) => entry.point.met),
+    "strength",
+  );
+  const gaps = sortFeedbackPoints(
+    internalPoints.filter((entry) => !entry.point.met),
+    "gap",
+  );
+  const hasFeedback = strengths.length + gaps.length > 0;
 
   let feedbackEmpty: string | null = null;
-  if (state === "completed" && behaviourScores.length === 0) {
-    feedbackEmpty =
-      composition.multipleChoice === composition.total && composition.total > 0
-        ? "Multiple choice Questions are scored against the answer key and do not record rubric field outcomes, so there is no behaviour feedback for this Attempt."
-        : "This Attempt has no stored field outcomes, so there is no behaviour feedback.";
+  if (state === "completed" && !hasFeedback) {
+    feedbackEmpty = feedbackEmptyNote(
+      "Attempt",
+      composition.multipleChoice === composition.total && composition.total > 0,
+    );
   }
+  // Coverage is explained even when no feedback could be computed, so an all
+  // not-elicited or all outcome-less Attempt does not get a silent gap.
+  const feedbackCoverage = state === "completed" ? feedbackCoverageNote(coverage, "Attempt") : null;
 
   const catalogue = options.courses ?? COURSE_CATALOGUE;
   const courses = state === "completed"
@@ -983,19 +1348,17 @@ export function computeEmployeeAssessmentReport(
         : `Feedback is based on the ${questionsScored} Questions that were scored.`
       : null;
   const strengthsEmpty =
-    state === "completed" && behaviourScores.length > 0 && strengths.length === 0
-      ? "No behaviour reached the strength threshold in this Attempt."
+    state === "completed" && hasFeedback && strengths.length === 0
+      ? strengthsEmptyNote("Attempt", coverage.complete)
       : null;
   const gapsEmpty =
-    state === "completed" && behaviourScores.length > 0 && gaps.length === 0
-      ? "No behaviour fell below the strength threshold in this Attempt."
+    state === "completed" && hasFeedback && gaps.length === 0
+      ? gapsEmptyNote("Attempt", coverage.complete)
       : null;
   const coursesEmpty =
-    state === "completed" && courses.length === 0 ? "No recommended next steps for this Attempt." : null;
-  const coursesEmptyNote =
-    state === "completed" && courses.length === 0
-      ? "Recommendations appear here when an Attempt identifies a gap that a course can help close."
-      : null;
+    state === "completed" && courses.length === 0 ? coursesEmptyTitle("Attempt") : null;
+  const coursesEmptyExplanation =
+    state === "completed" && courses.length === 0 ? coursesEmptyNote("Attempt", gaps.length > 0) : null;
 
   const sourceAttemptNumber = input.finalScoreContext.sourceAttemptNumber;
   const attempts: AssessmentReportAttemptLink[] = [...input.attemptScores]
@@ -1050,16 +1413,18 @@ export function computeEmployeeAssessmentReport(
     gaps,
     courses,
     comparison,
+    coverage,
     notes: {
       zero: zeroNote,
       breakdownUnavailable,
       labelUnavailable,
       feedback: feedbackNote,
+      feedbackCoverage,
       feedbackEmpty,
       strengthsEmpty,
       gapsEmpty,
       coursesEmpty,
-      coursesEmptyNote,
+      coursesEmptyNote: coursesEmptyExplanation,
     },
     actions: {
       backToHomeHref: "/employee",

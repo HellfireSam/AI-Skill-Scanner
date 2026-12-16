@@ -91,12 +91,19 @@ const POLICY: AttemptPolicy = { maxAttempts: 2, unlimitedAttempts: false, attemp
 
 const SP_RESULT_JSON = JSON.stringify({
   fieldResults: [
-    { key: "unsupported_claims", label: "Unsupported claims", dimension: "output", score: 100 },
-    { key: "evidence_gaps", label: "Missing evidence quotes", dimension: "output", score: 100 },
+    { key: "unsupported_claims", label: "Unsupported claims", dimension: "output", score: 100, overview: "Every claim was supported.", noAction: true },
+    { key: "evidence_gaps", label: "Missing evidence quotes", dimension: "output", score: 100, overview: "Every figure carries a source quote.", noAction: true },
   ],
   promptFieldResults: [
-    { key: "prompt_role", label: "Role", dimension: "prompt", score: 100 },
-    { key: "prompt_task", label: "Task", dimension: "prompt", score: 0 },
+    { key: "prompt_role", label: "Role", dimension: "prompt", score: 100, overview: "The prompt gave the agent a clear role.", noAction: true },
+    {
+      key: "prompt_task",
+      label: "Task",
+      dimension: "prompt",
+      score: 0,
+      overview: "The task was implied rather than stated.",
+      tip: "State the task as a direct instruction up front.",
+    },
   ],
   dimensions: [
     { dimension: "token_efficiency", label: "Token Efficiency", score: 83.3, weight: 10, applicable: true, basis: "" },
@@ -219,13 +226,6 @@ function snapshotOf(
     timeLimitSeconds: 1800,
     dueDate: null,
     resultRule: "equal-question@1",
-    reportGranularity: {
-      score: "dimension",
-      assessor: "rationale",
-      tips: "none",
-      courses: "overall",
-      peer_performance: "overall",
-    },
     questions,
     functions: [],
     examinees: [],
@@ -612,6 +612,13 @@ suite("assessment-report-body", async () => {
     for (const point of [...report.strengths, ...report.gaps]) {
       assert(text.includes(point.lead) && text.includes(point.detail), `the feedback renders ${point.lead}`);
     }
+    assert(text.includes("Task · Question 2"), "a multi-Question point names its Question");
+    assert(text.includes("The task was implied rather than stated."), "the gap renders the stored overview");
+    assert(text.includes("Prompting tip:"), "the gap labels the stored general tip as a prompting tip");
+    assert(
+      text.includes("State the task as a direct instruction up front."),
+      "the gap renders the stored general prompting tip",
+    );
     assert(report.courses.length > 0, "the fixture has recommended Next steps");
     for (const course of report.courses) {
       assert(text.includes(course.name), `the Next steps course ${course.name} renders`);
@@ -680,7 +687,7 @@ suite("assessment-report-body", async () => {
     );
     assert(
       empty.notes.feedbackEmpty !== null &&
-        empty.notes.feedbackEmpty.includes("no behaviour feedback for this Attempt."),
+        empty.notes.feedbackEmpty.includes("no feedback for this Attempt."),
       "the read-only model keeps its Attempt feedback note",
     );
     const emptyText = textFromHtml(
@@ -702,7 +709,7 @@ suite("assessment-report-body", async () => {
       "the preview context supplies the Preview Run fallback note",
     );
     assert(
-      emptyText.includes("no behaviour feedback for this Preview Run."),
+      emptyText.includes("no feedback for this Preview Run."),
       "the preview context supplies the Preview Run empty-feedback note",
     );
     assert(

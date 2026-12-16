@@ -4,9 +4,9 @@
  * Every read and write takes an `organizationId` and filters on it, exactly like
  * `src/lib/repository.ts` (ADR-0010): the tenancy condition lives in the data
  * access layer. The Assessment is the container that owns the ordered Questions,
- * the assessment-wide scoring weights, the Attempt policy, the report granularity
- * and the Examinee membership. Publishing appends an immutable snapshot row; it
- * never rewrites a published version.
+ * the assessment-wide scoring weights, the Attempt policy and the Examinee
+ * membership. Publishing appends an immutable snapshot row; it never rewrites a
+ * published version.
  *
  * See docs/specs/assessment-owned-scoring-and-attempt-policy.md.
  */
@@ -36,13 +36,11 @@ import {
   assessmentPublishBlocker,
   assessmentWeightsFromColumns,
   DEFAULT_ASSESSMENT_ATTEMPT_POLICY,
-  DEFAULT_ASSESSMENT_REPORT_GRANULARITY,
   DEFAULT_ASSESSMENT_WEIGHTS,
   hasWeightedQuestions,
   normaliseAssessmentAttemptPolicy,
   normaliseAssessmentVersionSnapshot,
   normaliseAssessmentWeights,
-  normaliseReportGranularity,
   validateAssessmentAttemptPolicy,
   validateAssessmentDueDate,
   validateAssessmentTimeLimit,
@@ -51,9 +49,9 @@ import {
 import {
   ASSESSMENT_RESULT_RULE,
   DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS,
+  type AssessmentDraftUpdate,
   type AssessmentQuestionSummary,
   type AssessmentRecord,
-  type AssessmentReportGranularity,
   type AssessmentStatus,
   type AssessmentSummary,
   type AssessmentVersionRecord,
@@ -68,25 +66,6 @@ export interface AssessmentActor {
   name: string;
 }
 
-/** The fields a builder save may change on the draft. */
-export interface AssessmentDraftUpdate {
-  name?: string;
-  description?: string;
-  weights?: Partial<DimensionWeights>;
-  attemptPolicy?: Partial<AttemptPolicy>;
-  /** The required Assessment-level time limit in seconds (300–10800). */
-  timeLimitSeconds?: number;
-  /** The display-only due date (`YYYY-MM-DD`), or null to clear it. */
-  dueDate?: string | null;
-  reportGranularity?: Partial<AssessmentReportGranularity>;
-  /** Replaces the ordered Question membership when present. */
-  questionIds?: number[];
-  /** Replaces the Function membership when present. */
-  functionIds?: number[];
-  /** Replaces the named-Examinee membership when present. */
-  examineeIds?: number[];
-}
-
 /**
  * A new Assessment starts empty with the confirmed defaults: 45/45/10 weights,
  * one attempt, a required 30-minute time limit and no due date.
@@ -97,7 +76,6 @@ export function defaultAssessmentDraft(name = "Untitled assessment"): {
   attemptPolicy: AttemptPolicy;
   timeLimitSeconds: number;
   dueDate: string | null;
-  reportGranularity: AssessmentReportGranularity;
 } {
   return {
     name,
@@ -105,7 +83,6 @@ export function defaultAssessmentDraft(name = "Untitled assessment"): {
     attemptPolicy: { ...DEFAULT_ASSESSMENT_ATTEMPT_POLICY },
     timeLimitSeconds: DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS,
     dueDate: null,
-    reportGranularity: { ...DEFAULT_ASSESSMENT_REPORT_GRANULARITY },
   };
 }
 
@@ -189,7 +166,6 @@ function assessmentRowToRecord(
     },
     timeLimitSeconds: row.timeLimitSeconds,
     dueDate: row.dueDate ?? null,
-    reportGranularity: normaliseReportGranularity(JSON.parse(row.reportGranularity || "{}")),
     questions: parts.questions,
     functionIds: parts.functionIds,
     examineeIds: parts.examineeIds,
@@ -457,7 +433,6 @@ export async function createAssessment(
       attemptAggregation: draft.attemptPolicy.attemptAggregation,
       timeLimitSeconds,
       dueDate,
-      reportGranularity: JSON.stringify(draft.reportGranularity),
       createdAt: timestamp,
       updatedAt: timestamp,
     })
@@ -534,10 +509,6 @@ export async function updateAssessmentDraft(
     const validation = validateAssessmentAttemptPolicy(policy);
     if (!validation.ok) throw new Error(validation.error);
   }
-  const granularity = update.reportGranularity
-    ? normaliseReportGranularity({ ...existing.reportGranularity, ...update.reportGranularity })
-    : null;
-
   // The time limit and due date are stored on the draft and validated on save:
   // the time limit is required and must be 5–180 minutes; the due date is optional
   // and display-only. "Not provided" leaves the current value alone.
@@ -570,7 +541,6 @@ export async function updateAssessmentDraft(
         policy.attemptAggregation !== existing.attemptPolicy.attemptAggregation)) ||
     (timeLimitSeconds !== null && timeLimitSeconds !== existing.timeLimitSeconds) ||
     (dueDate !== undefined && dueDate !== existing.dueDate) ||
-    (granularity !== null && JSON.stringify(granularity) !== JSON.stringify(existing.reportGranularity)) ||
     (update.questionIds !== undefined &&
       update.questionIds.join(",") !== existing.questions.map((question) => question.questionId).join(",")) ||
     (update.functionIds !== undefined &&
@@ -600,7 +570,6 @@ export async function updateAssessmentDraft(
           : {}),
         ...(timeLimitSeconds !== null ? { timeLimitSeconds } : {}),
         ...(dueDate !== undefined ? { dueDate } : {}),
-        ...(granularity ? { reportGranularity: JSON.stringify(granularity) } : {}),
         ...(draftChanged && existing.status === "published" ? { status: "draft" } : {}),
         updatedAt: nowIso(),
       })
@@ -823,7 +792,6 @@ export async function publishAssessment(
     timeLimitSeconds: assessment.timeLimitSeconds,
     dueDate: assessment.dueDate,
     resultRule: ASSESSMENT_RESULT_RULE,
-    reportGranularity: assessment.reportGranularity,
     questions: assessment.questions,
     functions: functionRows,
     examinees: examineeRows,

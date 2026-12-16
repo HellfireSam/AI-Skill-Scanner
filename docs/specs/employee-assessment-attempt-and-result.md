@@ -56,9 +56,12 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
   Attempts, same 0-rule; peer average at **≥3**, percentile at **≥20**, honest fallback below;
   **Learner label** in the four T-005 bands — Foundational [0, 40), Emerging [40, 65), Practicing
   [65, 85), Fluent [85, 100] with the issuer definitions (only when the version has ≥1 weighted
-  Question, no rolling profile, can move down); strengths/gaps as the mechanical six-behaviour rollup
-  of stored field outcomes; **Next steps** recommending up to three of the ten-course catalogue with
-  the course's learning category and length, linking to the Course Library rows.
+  Question, no rolling profile, can move down); strengths/gaps derived per Rubric Field from the
+  stored field outcomes (a field short of full marks is a gap, never averaged away; the stored
+  employee-facing overview and general prompting tip word the point; no scoring rationale, evidence
+  items or per-field scores reach the employee); **Next steps** recommending up to three of the
+  ten-course catalogue with the course's learning category and length, linking to the Course Library
+  rows.
 - **Legacy:** direct delivery is retired for new Attempts — only Assessments deliver and are taken;
   legacy Function-bound Questions and their Sessions stay readable in the admin Session report;
   old per-Question `attempts` rows stay as Session records; seeded history is rebuilt as
@@ -337,9 +340,42 @@ feedback, course names only, course catalogue in its notes).
   **No learner label for this Assessment**); no rolling profile in v1; a label can move down. The
   same four bands are the employee home's ladder and the Admin Organisation overview's static level
   bands. Distinct from the retired per-Question Proficiency Bands.
-- **Strengths/gaps and coaching.** Mechanical rollup of stored field outcomes through a fixed
-  platform mapping onto the six T-002 behaviours; no authored copy; question-specific feedback is
-  not in the report.
+- **Strengths/gaps and coaching.** Derived per **Rubric Field** from the stored field outcomes
+  (`fieldResults` / `promptFieldResults`): every elicited field **short of full marks** (the same
+  deterministic full-marks rule the assessor uses) appears under **What to work on**; **What you
+  did well** contains only fields met in full. A behaviour mean or the old 75 threshold no longer
+  selects feedback, so one missed Instruction Structure field cannot be averaged away by other
+  fields or Questions. Each point names the Rubric Field and, in a multi-Question Attempt, the
+  Question(s); repeated occurrences of the same field across Questions are grouped and counted.
+  For a short field, the point pairs the attempt-specific reason from the stored employee-facing
+  `overview` with the stored general prompting `tip` (shown as general guidance and not rewritten
+  into a question-specific correction); a met field carries no tip. Missing commentary falls back to
+  the field label and met / not-met status, with nothing invented. **Token Efficiency** remains a
+  dimension-level point under its existing threshold and copy.
+- **Employee feedback is feedback-only.** The assessor’s `criteria` (scoring rationale), evidence
+  items, quotes, per-field scores and instructions stay in the admin **Session report**; they are
+  never shown in the employee Assessment report. The employee report shows the feedback points and
+  their wording only.
+- **Feedback coverage.** The report model exposes the coverage facts (scored, unscored, failed and
+  unanswered Questions; fields with/without outcomes, not elicited, with/without commentary and
+  unclassified) and turns them into employee-safe notes and empty states: “no shortfall” is
+  distinguished from “coverage incomplete / no feedback computed”, and counted-as-zero Questions
+  keep the honest feedback-basis note. Detailed coverage facts stay available to tests and the admin
+  preview, not as scoring detail on the employee surface: the employee page's client payload carries
+  only the rendered feedback wording (no coverage counts, field keys or behaviour tags).
+- **Deliverable Behaviour tag.** Each Deliverable Rubric Field may carry an authored **Behaviour**
+  tag in the Scoring view: one of the six T-002 behaviours or the explicit **Unclassified** value.
+  The tag is validated, versioned in the configuration and therefore frozen with the immutable
+  Question configuration version that a published Assessment's Question runs under; it round-trips
+  through configuration export/import and is shown in the admin read view. Untagged
+  historical fields fall back to the explicit field-key mapping; the mapping guard covers every
+  authored field key in the bank. The tag only classifies a shortfall for Next steps; it does not
+  change scoring or employee visibility.
+- **Report granularity (retired).** The Assessment has one fixed report granularity. The stored
+  `reportGranularity` column and the value on historical published snapshots are inert: no admin
+  surface authors it, no API or import/export path requires it and no report reads it
+  (T-20261214-003). Historical rows and snapshots are left unchanged; no data migration is
+  required. An older payload or file that still carries the field is tolerated.
 - **Courses.** The approved ten-course catalogue (`src/lib/course-catalogue.ts`) is the one source
   for the Course Library, the home learning journey and the report's **Next steps**; it is grouped
   under the three learning categories — **Foundational AI Skills** (3), **Using AI Skills** (5) and
@@ -352,12 +388,14 @@ feedback, course names only, course catalogue in its notes).
   definitions; a right column with **Next steps**, **Result breakdown** and two-up **What you did
   well** / **What to work on**; the **Attempts** selector and Final Score context; actions **Back to
   home** and **Return to Assessments** (no Retake here — it lives on the Assessments list); no
-  per-Question report for examinees. The report adds no per-Question explanation for counted-as-0
-  Questions. The employee report and the preview report render the same shared Report body.
+  per-Question report for examinees and no employee-facing evidence disclosure — the feedback text
+  only. The report adds no per-Question explanation for counted-as-0 Questions. The employee report
+  and the preview report render the same shared Report body.
 - **Real in v1:** Attempt lifecycle/states, time limit, per-Session and per-Attempt result, Final
-  Score, MCQ key, 0-rule, weights, completion date, learner label, mechanical strengths/gaps,
-  catalogue course names, Assessment comparison when the sample threshold is met. **Later:** rolling
-  AI-fluency figures across Assessments, calibrated Conversation scoring, personalised coaching.
+  Score, MCQ key, 0-rule, weights, completion date, learner label, field-level strengths/gaps from
+  the stored employee-facing overview and general tip, feedback-coverage notes, catalogue course
+  names, Assessment comparison when the sample threshold is met. **Later:** rolling AI-fluency
+  figures across Assessments, calibrated Conversation scoring, personalised coaching.
 
 ## 5. Read models / API (additive, minimal)
 
@@ -370,8 +408,9 @@ feedback, course names only, course catalogue in its notes).
 - **Attempt state** — pinned version, ordered Questions with per-Question state, current Question,
   live Session, deadline/remaining, unanswered count, Submit eligibility. Consumed by the journey.
 - **Assessment report** — the T-20261214-002 read model extended to the real derived per-Attempt
-  model: score, dimensions, state, composition, assessment comparison, label, gaps, courses,
-  counted-as-0, completion date.
+  model: score, dimensions, state, composition, assessment comparison, label, field-level feedback
+  points (strengths/gaps with their Question context, stored overview and general tip), feedback
+  coverage facts and notes, courses, counted-as-0, completion date.
 - **Employee home** — real outstanding list, Attempts remaining, next-work rule §2, report entry and
   the Course Library link; the four approved static cards stay (no demo label).
 - **Admin monitoring** — real `startedCount` (distinct employees with an Attempt or a Session under

@@ -353,6 +353,7 @@ async function insertFields(executor: Executor, questionId: number, fields: Rubr
       // the schema, never written by a new save.
       sourceRef: field.sourceRef ?? null,
       questionGuidance: field.guidance ?? null,
+      behaviour: field.behaviour ?? null,
       sortOrder: index,
     })),
   );
@@ -392,6 +393,7 @@ async function loadFields(questionId: number): Promise<RubricField[]> {
     // The retired Applies-to column (#164) is never read: it remains nullable
     // legacy history in the database, and every loaded field is required.
     sourceRef: row.sourceRef ?? null,
+    behaviour: (row.behaviour as RubricField["behaviour"]) ?? null,
     sortOrder: row.sortOrder,
   }));
 }

@@ -60,6 +60,7 @@ import {
   assessmentTimeLimitError,
   assessmentTimeLimitMinutesFromSeconds,
   assessmentTimeLimitSeconds,
+  parseDraftUpdate,
   type AssessmentDraft,
   type AssessmentDraftQuestionOption,
 } from "../src/lib/assessment-draft";
@@ -119,6 +120,7 @@ suite("authoring-draft", async () => {
     dimension: "output",
     sourceRef: "This case's brief",
     guidance: "Check the renewal risks.",
+    behaviour: "Evidence discipline",
     sortOrder: 0,
   };
   const questionSource: QuestionDraftQuestionSource = {
@@ -150,6 +152,11 @@ suite("authoring-draft", async () => {
   equal(questionDraft.systemPrompt, "Use {{materials}} to write the renewal brief.", "load keeps the system prompt");
   equal(questionDraft.fields.length, 1, "load maps the rubric fields");
   equal(questionDraft.fields[0].key, "deliverable_quality", "load carries the field key");
+  equal(
+    questionDraft.fields[0].behaviour,
+    "Evidence discipline",
+    "load carries the authored Deliverable Behaviour tag",
+  );
   equal(
     questionDraft.taskRelevanceScope,
     "Write a renewal brief for Northwind using the Materials.",
@@ -237,11 +244,26 @@ suite("authoring-draft", async () => {
     const fields = question.fields as Array<Record<string, unknown>>;
     equal(fields[0]?.label, "New prompt element", "the moved prompt field leads the shell fields");
     equal(fields[1]?.label, "Brief quality", "the edited field label is saved");
-    const savedFields = fields as Array<{ target: number; sourceRef: string | null; guidance: string | null }>;
+    const savedFields = fields as Array<{
+      target: number;
+      sourceRef: string | null;
+      guidance: string | null;
+      behaviour?: string;
+      label?: string;
+    }>;
     assert(savedFields.every((field) => field.target > 0), "every saved field carries a normalised target");
     assert(
       fields.some((field) => field.sourceRef === "This case's brief"),
       "Conversation provenance is preserved on the save payload",
+    );
+    equal(
+      savedFields.find((field) => field.label === "Brief quality")?.behaviour,
+      "Evidence discipline",
+      "the authored Deliverable Behaviour tag is saved on the shell field",
+    );
+    assert(
+      savedFields.find((field) => field.label === "New prompt element")?.behaviour === undefined,
+      "a prompt-dimension field never saves a Behaviour tag",
     );
     assert(configuration !== null, "the Conversation save payload carries its configuration document");
     if (configuration !== null) {
@@ -324,6 +346,7 @@ suite("authoring-draft", async () => {
         dimension: "output",
         sourceRef: null,
         guidance: null,
+        behaviour: "Audience and purpose",
         sortOrder: 0,
       },
     ],
@@ -355,6 +378,16 @@ suite("authoring-draft", async () => {
   equal(importedWorkbenchDraft.weights.output, 50, "workbench import seeds the weights");
   equal(importedWorkbenchDraft.capabilities.filesIn, true, "workbench import seeds the capabilities");
   equal(importedWorkbenchDraft.fields[0]?.key, "imported_field", "workbench import seeds the fields");
+  equal(
+    importedWorkbenchDraft.fields[0]?.behaviour,
+    "Audience and purpose",
+    "workbench import seeds the authored Behaviour tag",
+  );
+  equal(
+    importedValues.fields[0]?.behaviour,
+    "Audience and purpose",
+    "imported configuration values carry the Behaviour tag",
+  );
   equal(importedWorkbenchDraft.materialItems.length, 1, "workbench import seeds Materials from the snapshot");
   equal(importedWorkbenchDraft.materialItems[0]?.title, "Pricing notes", "workbench import seeds the imported Material");
   equal(importedWorkbenchDraft.goalTouched, true, "workbench import seeds the goal-touched flag");
@@ -476,7 +509,6 @@ suite("authoring-draft", async () => {
     attemptPolicy: { maxAttempts: 2, unlimitedAttempts: false, attemptAggregation: "highest" },
     timeLimitSeconds: 1800,
     dueDate: null,
-    reportGranularity: { score: "dimension", assessor: "rationale", tips: "field", courses: "all", peer_performance: "overall" },
     questions: questionSummaries,
     functionIds: [3],
     examineeIds: [20],
@@ -516,6 +548,19 @@ suite("authoring-draft", async () => {
     equal(assessmentSaved.payload.questionIds.join(","), "12,11", "PATCH carries the reordered Questions");
     equal(assessmentSaved.payload.functionIds.join(","), "3,4", "PATCH carries Functions");
     equal(assessmentSaved.payload.examineeIds.join(","), "20", "PATCH carries Examinees");
+    // The retired report-granularity field is tolerated on an older payload and
+    // never parsed into the update (T-20261214-003).
+    const olderPayload = parseDraftUpdate({
+      ...assessmentSaved.payload,
+      reportGranularity: { level: "field", scopes: ["Assessment"] },
+    });
+    assert(!("error" in olderPayload), "an older payload carrying report-granularity is tolerated");
+    if (!("error" in olderPayload)) {
+      assert(!("reportGranularity" in olderPayload), "the retired report-granularity value is ignored");
+      equal(olderPayload.name, "Vendor audit (edited)", "the documented fields still parse beside the retired value");
+    }
+    const malformedPayload = parseDraftUpdate({ ...assessmentSaved.payload, timeLimitSeconds: "soon" });
+    assert("error" in malformedPayload, "a malformed documented field is still refused");
   }
 
   const timeLimitCases: Array<[string, string | null]> = [

@@ -12,7 +12,20 @@ import {
   assessmentTimeLimitMinutesFromSeconds,
   assessmentTimeLimitSeconds,
 } from "../src/lib/assessment-draft";
-import type { DimensionWeights, McOption, QuestionRecord, RubricField } from "../src/lib/types";
+import { computeConfigurationHash, defaultQuestionConfiguration } from "../src/lib/question-configuration";
+import {
+  buildQuestionConfigFile,
+  parseQuestionConfigFile,
+  serialiseQuestionConfigFile,
+} from "../src/lib/question-config-file";
+import {
+  DEFAULT_CAPABILITIES,
+  type DimensionWeights,
+  type McOption,
+  type QuestionInstrumentShell,
+  type QuestionRecord,
+  type RubricField,
+} from "../src/lib/types";
 import { suite, assert } from "../tests/harness/index";
 
 suite("questions", async () => {
@@ -114,7 +127,14 @@ const conversationFields = parseQuestionBody(
         elicitation: "conditional",
         sourceRef: "Anthropic's 4D Framework · Delegation #9",
       },
-      { label: "Delivers the requested structure", kind: "count_at_least", target: 3, dimension: "output", sourceRef: "This case's brief" },
+      {
+        label: "Delivers the requested structure",
+        kind: "count_at_least",
+        target: 3,
+        dimension: "output",
+        sourceRef: "This case's brief",
+        behaviour: "Prompt structure",
+      },
     ],
   },
   conversationRecord,
@@ -142,10 +162,148 @@ if (conversationFields.ok) {
     "a supplied plain-word source reference is preserved on an authored Deliverable field (#166)",
   );
   assert(
+    conversationFields.value.fields[5].behaviour === "Prompt structure",
+    "an authored Behaviour tag is preserved on a Deliverable field (#385)",
+  );
+  assert(
+    conversationFields.value.fields[0].behaviour === null,
+    "the five fixed Conversation rubrics carry no authored Behaviour tag",
+  );
+  assert(
     !("elicitation" in conversationFields.value.fields[0]),
     "a supplied Applies-to value is tolerated but never parsed into the field",
   );
 }
+
+console.log("Deliverable Behaviour tag authoring (#385)");
+const taggedOutput = parseQuestionBody(
+  {
+    type: "open_ended",
+    fields: [
+      {
+        label: "Tagged output",
+        description: "The output meets the case brief.",
+        kind: "boolean",
+        target: 1,
+        weight: 1,
+        dimension: "output",
+        behaviour: "Evidence discipline",
+      },
+    ],
+  },
+  openRecord,
+);
+assert(
+  taggedOutput.ok && taggedOutput.value.fields[0].behaviour === "Evidence discipline",
+  "an authored Behaviour tag on a Single prompt Deliverable field parses",
+);
+const invalidBehaviour = parseQuestionBody(
+  {
+    type: "open_ended",
+    fields: [
+      {
+        label: "Bad tag",
+        description: "The output meets the case brief.",
+        kind: "boolean",
+        target: 1,
+        weight: 1,
+        dimension: "output",
+        behaviour: "Question-specific correction",
+      },
+    ],
+  },
+  openRecord,
+);
+assert(
+  !invalidBehaviour.ok && invalidBehaviour.error.includes("behaviour"),
+  "an unsupported Behaviour tag is refused",
+);
+const promptBehaviour = parseQuestionBody(
+  {
+    type: "open_ended",
+    fields: [
+      {
+        label: "Prompt side",
+        description: "The prompt names the audience.",
+        kind: "boolean",
+        target: 1,
+        weight: 1,
+        dimension: "prompt",
+        behaviour: "Evidence discipline",
+      },
+    ],
+  },
+  openRecord,
+);
+assert(
+  !promptBehaviour.ok && promptBehaviour.error.includes("only valid on a Deliverable field"),
+  "a Behaviour tag on a prompt-dimension field is refused, matching the configuration-file validator",
+);
+
+const behaviourShell = (behaviour?: string): QuestionInstrumentShell => ({
+  type: "open_ended",
+  statement: "Write the output for this question.",
+  timeLimitSeconds: 600,
+  nRuns: 1,
+  dimensionWeights: openWeights,
+  capabilities: { ...DEFAULT_CAPABILITIES },
+  maxAttempts: 1,
+  attemptAggregation: "highest",
+  fields: [
+    {
+      key: "del_output",
+      label: "Output",
+      description: "The output meets the brief.",
+      kind: "boolean",
+      target: 1,
+      weight: 1,
+      dimension: "output",
+      sourceRef: null,
+      guidance: null,
+      sortOrder: 0,
+      ...(behaviour === undefined ? {} : { behaviour: behaviour as RubricField["behaviour"] }),
+    },
+  ],
+  options: [],
+});
+const untaggedHash = computeConfigurationHash(behaviourShell(), "open_ended", null);
+assert(
+  computeConfigurationHash(behaviourShell("Evidence discipline"), "open_ended", null) !== untaggedHash,
+  "the authored Behaviour tag enters the configuration fingerprint",
+);
+assert(
+  computeConfigurationHash(behaviourShell("Unclassified"), "open_ended", null) !== untaggedHash,
+  "an authored Unclassified tag differs from an untagged field in the fingerprint",
+);
+
+const exportedConfiguration = defaultQuestionConfiguration({ type: "open_ended", defaultModel: "deepseek-flash" });
+if (!exportedConfiguration) throw new Error("An Open-Ended configuration default is missing.");
+const configFile = buildQuestionConfigFile({
+  questionKey: "tagged-output",
+  version: 1,
+  createdAt: "2026-12-15T09:00:00.000Z",
+  actor: { userId: null, name: "Admin" },
+  hashes: { configHash: "config", harnessHash: "harness", materialHash: "material" },
+  questionType: "open_ended",
+  snapshot: { shell: behaviourShell("Evidence discipline"), configuration: exportedConfiguration },
+});
+const parsedConfigFile = parseQuestionConfigFile(serialiseQuestionConfigFile(configFile), {
+  questionKey: "tagged-output",
+  questionType: "open_ended",
+});
+assert(
+  parsedConfigFile.ok && parsedConfigFile.file.snapshot.shell.fields[0]?.behaviour === "Evidence discipline",
+  "the exported and imported configuration file preserves the authored Behaviour tag",
+);
+const invalidConfigFile = JSON.parse(serialiseQuestionConfigFile(configFile)) as {
+  snapshot: { shell: { fields: Array<{ behaviour?: string }> } };
+};
+invalidConfigFile.snapshot.shell.fields[0].behaviour = "Not a platform behaviour";
+const parsedInvalidFile = parseQuestionConfigFile(JSON.stringify(invalidConfigFile), {
+  questionKey: "tagged-output",
+  questionType: "open_ended",
+});
+assert(!parsedInvalidFile.ok, "an imported configuration file with an unsupported Behaviour tag is refused");
 const legacyElicitation = parseQuestionBody(
   {
     type: "conversation",

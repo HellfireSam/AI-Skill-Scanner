@@ -19,13 +19,19 @@ import type { ReactNode } from "react";
 import {
   INCOMPLETE_COPY,
   SCORING_COPY,
+  coursesEmptyNote,
+  coursesEmptyTitle,
+  feedbackCoverageNote,
+  feedbackEmptyNote,
+  gapsEmptyNote,
+  strengthsEmptyNote,
   type AssessmentReportModel,
   type AssessmentReportNotes,
+  type AssessmentReportSubject,
   type PendingPanelCopy,
 } from "@/lib/employee-assessment-report";
 
-/** What the report describes: an employee's Attempt or an admin Preview Run. */
-export type AssessmentReportSubject = "Attempt" | "Preview Run";
+export type { AssessmentReportSubject };
 
 export interface ReportPresentation {
   /** The subject the report describes; names the result card and score plate. */
@@ -106,28 +112,26 @@ function previewReportNotes(report: AssessmentReportModel): Partial<AssessmentRe
       report.notes.zero === null
         ? null
         : `Includes ${unscoredZeros} ${plural(unscoredZeros, "Question")} that counted as 0 in this Preview Run's result. The Session keeps its own state (No score / Assessment failed / Scoring in progress); the result simply includes the 0.`,
-    feedbackEmpty:
-      report.notes.feedbackEmpty === null
+    feedbackCoverage:
+      report.notes.feedbackCoverage === null
         ? null
-        : mcqOnly
-          ? "Multiple choice Questions are scored against the answer key and do not record rubric field outcomes, so there is no behaviour feedback for this Preview Run."
-          : "This Preview Run has no stored field outcomes, so there is no behaviour feedback.",
+        : feedbackCoverageNote(report.coverage, "Preview Run"),
+    feedbackEmpty:
+      report.notes.feedbackEmpty === null ? null : feedbackEmptyNote("Preview Run", mcqOnly),
     strengthsEmpty:
       report.notes.strengthsEmpty === null
         ? null
-        : "No behaviour reached the strength threshold in this Preview Run.",
+        : strengthsEmptyNote("Preview Run", report.coverage.complete),
     gapsEmpty:
       report.notes.gapsEmpty === null
         ? null
-        : "No behaviour fell below the strength threshold in this Preview Run.",
+        : gapsEmptyNote("Preview Run", report.coverage.complete),
     coursesEmpty:
-      report.notes.coursesEmpty === null
-        ? null
-        : "No recommended next steps for this Preview Run.",
+      report.notes.coursesEmpty === null ? null : coursesEmptyTitle("Preview Run"),
     coursesEmptyNote:
       report.notes.coursesEmptyNote === null
         ? null
-        : "Recommendations appear here when a Preview Run identifies a gap that a course can help close.",
+        : coursesEmptyNote("Preview Run", report.gaps.length > 0),
   };
 }
 

@@ -15,20 +15,25 @@
  * And covers the settled behaviours: pending judge → `scoring`, in-progress →
  * `incomplete`, comparison thresholds (average ≥3, percentile ≥20, honest
  * fallback, self excluded, strict-lower percentile), learner label only with a
- * weighted Question, the six-behaviour rollup + courses ≤3 with Course Library
- * anchors, the 0-rule wording, the context line with Final Score + source
- * Attempt, and the report actions (no Retake).
+ * weighted Question, field-level feedback from Rubric Field outcomes, explicit
+ * behaviour/course mapping and courses ≤3 with Course Library anchors, feedback
+ * coverage and legacy fallbacks, the 0-rule wording, the context line with Final
+ * Score + source Attempt, and the report actions (no Retake).
  *
  * Run with: npm run test:employee-assessment-report
  */
 
+import fs from "node:fs";
+import path from "node:path";
+
 import {
-  BEHAVIOUR_STRENGTH_THRESHOLD,
+  TOKEN_EFFICIENCY_STRENGTH_THRESHOLD,
   COMPARISON_AVERAGE_MIN_ATTEMPTS,
   COMPARISON_PERCENTILE_MIN_ATTEMPTS,
   AGGREGATION_ATTEMPT_FLAGS,
   AGGREGATION_CONTEXT_LABELS,
   computeEmployeeAssessmentReport,
+  employeeAssessmentReportView,
   learnerLabelForScore,
   parseAttemptParameter,
   percentileRank,
@@ -36,6 +41,8 @@ import {
 } from "../src/lib/employee-assessment-report";
 import { computeAttemptResult } from "../src/lib/assessment-attempt-result";
 import { COURSE_CATALOGUE, courseLibraryHref } from "../src/lib/course-catalogue";
+import { FEEDBACK_BEHAVIOURS, FIELD_BEHAVIOUR_BY_KEY } from "../src/lib/feedback-behaviour";
+import { SEED_QUESTIONS } from "../src/lib/seed-content";
 import type {
   AssessmentAttemptResultInput,
   AssessmentAttemptSessionFact,
@@ -250,13 +257,6 @@ function buildInput(options: BuildInputOptions): AssessmentAttemptResultInput {
     timeLimitSeconds: 1800,
     dueDate: null,
     resultRule: "equal-question@1",
-    reportGranularity: {
-      score: "dimension",
-      assessor: "rationale",
-      tips: "none",
-      courses: "overall",
-      peer_performance: "overall",
-    },
     questions: summaries,
     functions: [],
     examinees: [],
@@ -569,7 +569,7 @@ suite("employee-assessment-report", async () => {
     assert(zero.notes.zero !== null && zero.notes.zero.includes("1 Question that counted as 0"), "aggregate counted-as-zero note");
     assert(!zero.notes.zero!.includes("Conversation question") && !zero.notes.zero!.includes("Prompt question"), "no per-Question explanation in the report");
     equal(zero.notes.feedback, "Feedback is based on the 2 Questions that were scored.", "feedback note names the scored Question count");
-    assert(!zero.strengths.some((point) => point.behaviour === "Audience and purpose"), "a failed Session contributes no invented behaviour gap");
+    assert(!zero.strengths.some((point) => point.label === "Audience Defined"), "a failed Session contributes no invented field point");
     // Courses never leak a question title/material.
     for (const course of zero.courses) {
       assert(course.href.startsWith("/employee/course-library#"), "course link targets the Course Library anchor");
@@ -934,7 +934,235 @@ suite("employee-assessment-report", async () => {
     );
   }
 
-  console.log("Six-behaviour rollup and courses ≤3 with Course Library anchors");
+  console.log("Field-level feedback from Rubric Field outcomes");
+  {
+    const INSTRUCTION_OVERVIEW = "The output format was set, but the reporting sections were not specified.";
+    const INSTRUCTION_TIP = "State the required output format and sections up front.";
+    const conversationJson = (instructionMet: boolean, options: { overview?: string; tip?: string; output?: Record<string, unknown>; tokenScore?: number; extraOutput?: Record<string, unknown>[] } = {}) =>
+      JSON.stringify({
+        fieldResults: [
+          options.output ?? {
+            key: "del_required_facts",
+            label: "States the required facts and figures",
+            dimension: "output",
+            score: 100,
+            elicited: true,
+            overview: "All required facts were stated.",
+            noAction: true,
+          },
+          ...(options.extraOutput ?? []),
+        ],
+        promptFieldResults: [
+          { key: "conv_prompt_clarity", label: "Prompt Clarity", dimension: "prompt", score: 100, elicited: true, overview: "The goal was stated before work began.", noAction: true },
+          { key: "conv_context_sufficiency", label: "Context Sufficiency", dimension: "prompt", score: 100, elicited: true, overview: "The source material was supplied before analysis.", noAction: true },
+          {
+            key: "conv_instruction_structure",
+            label: "Instruction Structure",
+            dimension: "prompt",
+            score: instructionMet ? 100 : 0,
+            elicited: true,
+            overview: instructionMet ? "The output format and reporting sections were specified." : (options.overview ?? INSTRUCTION_OVERVIEW),
+            ...(instructionMet ? { noAction: true } : { tip: options.tip ?? INSTRUCTION_TIP }),
+          },
+          { key: "conv_output_validation", label: "AI Output Validation", dimension: "prompt", score: 100, elicited: true, overview: "The figures were checked against the source.", noAction: true },
+          { key: "conv_audience_defined", label: "Audience Defined", dimension: "prompt", score: 100, elicited: true, overview: "The renewal committee was named.", noAction: true },
+        ],
+        dimensions: [{ dimension: "token_efficiency", label: "Token Efficiency", score: options.tokenScore ?? 93, weight: 10, applicable: true, basis: "" }],
+      });
+
+    // One Conversation Question with Instruction Structure short: it appears as a
+    // gap with its stored overview and general tip; no fixed behaviour copy may hide it.
+    const single = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          conversationSeed({
+            resultJson: conversationJson(false),
+            weightedTotal: 90.3,
+            outputScore: 100,
+            promptScore: 80,
+            tokenScore: 93,
+          }),
+        ],
+        resultState: "completed",
+      }),
+    );
+    const gap = single.gaps.find((point) => point.label === "Instruction Structure");
+    assert(gap !== undefined, "a short Instruction Structure field appears under What to work on");
+    equal(gap?.lead, "Instruction Structure", "a single-Question point names the Rubric Field with no Question suffix");
+    equal(gap?.detail, INSTRUCTION_OVERVIEW, "the gap uses the stored employee-facing overview");
+    equal(gap?.tip, INSTRUCTION_TIP, "the gap pairs the general prompting tip");
+    equal(gap?.behaviour, "Prompt structure", "the mapped behaviour drives Next steps only");
+    equal(gap?.met, false, "the point is a gap");
+    equal(gap?.occurrences, 1, "one scored occurrence");
+    equal(gap?.missed, 1, "the field is short of full marks");
+    equal(gap?.key, "conv_instruction_structure", "the point carries the Rubric Field key");
+    assert(!single.gaps.some((point) => point.lead.includes("Refine your prompting structures")), "the old fixed behaviour copy is gone");
+    const singleStrengths = single.strengths.map((point) => point.label);
+    for (const label of [
+      "Prompt Clarity",
+      "Context Sufficiency",
+      "AI Output Validation",
+      "Audience Defined",
+      "States the required facts and figures",
+      "Token efficiency",
+    ]) {
+      assert(singleStrengths.includes(label), `the met field ${label} appears under What you did well`);
+    }
+    assert(!singleStrengths.includes("Instruction Structure"), "a short field is not also reported as a strength");
+    const token = single.strengths.find((point) => point.key === "token_efficiency");
+    assert(token !== undefined, "Token Efficiency keeps its dimension-level strength point");
+    equal(token?.lead, "You stayed within the token target", "Token Efficiency keeps its existing strength lead");
+    equal(token?.detail, "and kept each response efficient.", "Token Efficiency keeps its existing strength detail");
+    equal(token?.tip, null, "Token Efficiency has no general tip");
+    equal(single.coverage.complete, true, "full field coverage is complete");
+    equal(single.coverage.questionsScored, 1, "one scored Question");
+    equal(single.coverage.fieldsWithOutcomes, 6, "six field outcomes");
+    equal(single.coverage.fieldsWithCommentary, 6, "every outcome has its stored overview");
+    equal(single.coverage.fieldsWithoutCommentary, 0, "no field falls back to a label-only explanation");
+    equal(single.coverage.fieldsUnclassified, 0, "the fixture's fields map to a behaviour");
+    equal(single.notes.feedbackCoverage, null, "complete coverage adds no coverage note");
+    assert(
+      single.courses.map((course) => course.slug).join(",") === "prompting-foundations,structuring-ai-output",
+      "the Instruction Structure gap recommends the Prompt structure courses",
+    );
+
+    // The employee client payload is the rendered report only: no coverage
+    // diagnostics, field keys, behaviour tags, counts or scoring metadata.
+    const clientView = employeeAssessmentReportView(single);
+    assert(!("coverage" in clientView), "the employee client view carries no coverage diagnostics");
+    for (const point of [...clientView.strengths, ...clientView.gaps]) {
+      equal(Object.keys(point).sort().join(","), "detail,lead,tip", "a client feedback point carries only the rendered wording");
+    }
+
+    // Two Conversation Questions where only the second misses Instruction Structure:
+    // the shortfall must not be averaged away by the five met fields.
+    const multi = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          conversationSeed({
+            id: 3,
+            key: "conversation-1",
+            title: "Conversation 1",
+            resultJson: conversationJson(true),
+            weightedTotal: 100,
+            outputScore: 100,
+            promptScore: 100,
+            tokenScore: 93,
+          }),
+          conversationSeed({
+            id: 4,
+            key: "conversation-2",
+            title: "Conversation 2",
+            resultJson: conversationJson(false),
+            weightedTotal: 90.3,
+            outputScore: 100,
+            promptScore: 80,
+            tokenScore: 93,
+          }),
+        ],
+        resultState: "completed",
+      }),
+    );
+    const multiGap = multi.gaps.find((point) => point.label === "Instruction Structure");
+    assert(multiGap !== undefined, "one short Instruction Structure in two Questions still appears as a gap");
+    equal(multiGap?.lead, "Instruction Structure · missed in 1 of 2 Questions (2)", "the gap names the missed Question and count");
+    equal(multiGap?.questionNumbers.join(","), "2", "the gap records the Question number");
+    equal(multiGap?.occurrences, 2, "the field was judged in two Questions");
+    equal(multiGap?.missed, 1, "the field was missed in one Question");
+    equal(multiGap?.detail, INSTRUCTION_OVERVIEW, "the gap reports the missed occurrence's overview");
+    equal(multiGap?.tip, INSTRUCTION_TIP, "the gap reports the general tip");
+    assert(!multi.strengths.some((point) => point.label === "Instruction Structure"), "the mixed field is not claimed as a strength");
+    const clarity = multi.strengths.find((point) => point.label === "Prompt Clarity");
+    equal(clarity?.lead, "Prompt Clarity · met in 2 Questions (1 and 2)", "a strength met in both Questions is grouped and counted");
+    equal(clarity?.occurrences, 2, "the strength counts both occurrences");
+    equal(clarity?.missed, 0, "the strength has no missed occurrence");
+    equal(clarity?.questionNumbers.join(","), "1,2", "the strength lists both Question numbers");
+    equal(multi.notes.gapsEmpty, null, "the honest empty-gap note is suppressed when a gap exists");
+    assert(multi.courses.some((course) => course.slug === "structuring-ai-output"), "the missed field still recommends its course");
+
+    // Instruction Structure missed in both Questions: the point counts both occurrences.
+    const bothMissed = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          conversationSeed({ id: 3, key: "conversation-1", title: "Conversation 1", resultJson: conversationJson(false), weightedTotal: 90.3, outputScore: 100, promptScore: 80, tokenScore: 93 }),
+          conversationSeed({ id: 4, key: "conversation-2", title: "Conversation 2", resultJson: conversationJson(false), weightedTotal: 90.3, outputScore: 100, promptScore: 80, tokenScore: 93 }),
+        ],
+        resultState: "completed",
+      }),
+    );
+    const both = bothMissed.gaps.find((point) => point.label === "Instruction Structure");
+    equal(both?.lead, "Instruction Structure · missed in 2 of 2 Questions (1 and 2)", "both missed occurrences are grouped and counted");
+    equal(both?.occurrences, 2, "both occurrences are counted");
+    equal(both?.missed, 2, "both occurrences are missed");
+
+    // A Single prompt Question's four Prompt structure fields must not mask a
+    // missed Instruction Structure in the Conversation Question of a mixed Attempt.
+    const mixedInstruction = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          singlePromptSeed(),
+          conversationSeed({
+            resultJson: conversationJson(false),
+            outputScore: 100,
+            promptScore: 80,
+            tokenScore: 93,
+            weightedTotal: 90.3,
+          }),
+        ],
+        resultState: "completed",
+      }),
+    );
+    const mixedGap = mixedInstruction.gaps.find((point) => point.label === "Instruction Structure");
+    assert(mixedGap !== undefined, "a mixed Assessment still surfaces the missed Instruction Structure");
+    equal(mixedGap?.lead, "Instruction Structure · Question 2", "the mixed gap names the Conversation Question");
+    equal(mixedGap?.occurrences, 1, "the mixed gap counts its one occurrence");
+    equal(mixedGap?.missed, 1, "the mixed gap records one missed occurrence");
+    assert(!mixedInstruction.strengths.some((point) => point.label === "Instruction Structure"), "the mixed field is not claimed as a strength");
+    assert(mixedInstruction.strengths.some((point) => point.label === "Output Format"), "the Single prompt Prompt structure fields remain strengths");
+
+    // A count field at 75 is short of its target: the full-marks rule, not a 75 mean, decides.
+    // Missing commentary falls back to the field label and met / not-met status.
+    const thresholdReport = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          singlePromptSeed({
+            tokenScore: 60,
+            resultJson: JSON.stringify({
+              fieldResults: [],
+              promptFieldResults: [
+                { key: "prompt_role", label: "Role", dimension: "prompt", score: 75, elicited: true },
+                { key: "prompt_task", label: "Task", dimension: "prompt", score: 100, elicited: true },
+              ],
+              dimensions: [{ dimension: "token_efficiency", label: "Token Efficiency", score: 60, weight: 10, applicable: true, basis: "" }],
+            }),
+          }),
+        ],
+        resultState: "completed",
+      }),
+    );
+    const role = thresholdReport.gaps.find((point) => point.label === "Role");
+    assert(role !== undefined, "a field at 75 is short of full marks and appears as a gap");
+    equal(role?.detail, "Not met in full.", "no stored overview falls back to the met / not-met status");
+    equal(role?.tip, null, "no stored tip is invented");
+    equal(role?.met, false, "the 75 field is not a strength");
+    const task = thresholdReport.strengths.find((point) => point.label === "Task");
+    assert(task !== undefined, "a field at 100 is met in full");
+    equal(task?.detail, "Met in full.", "a met field with no overview uses the met fallback");
+    equal(task?.tip, null, "a met field carries no tip");
+    const tokenGap = thresholdReport.gaps.find((point) => point.key === "token_efficiency");
+    assert(tokenGap !== undefined, "Token Efficiency keeps its dimension-level gap point");
+    equal(tokenGap?.lead, "Keep each question within its token target", "Token Efficiency keeps its existing gap lead");
+    equal(tokenGap?.detail, "to use fewer tokens.", "Token Efficiency keeps its existing gap detail");
+    equal(thresholdReport.coverage.fieldsWithoutCommentary, 2, "both field outcomes lack stored commentary");
+    assert(
+      thresholdReport.notes.feedbackCoverage !== null &&
+        thresholdReport.notes.feedbackCoverage.includes("2 Rubric Field results have no stored explanation"),
+      "the coverage note explains the label-only fallback",
+    );
+    equal(TOKEN_EFFICIENCY_STRENGTH_THRESHOLD, 75, "Token Efficiency keeps its documented dimension threshold");
+  }
+
+  console.log("Explicit field mapping, unclassified fields and Next steps");
   {
     const allGaps = JSON.stringify({
       fieldResults: [
@@ -962,49 +1190,28 @@ suite("employee-assessment-report", async () => {
         resultState: "completed",
       }),
     );
-    equal(gaps.strengths.length, 0, "all behaviour means at 0 are gaps");
-    equal(gaps.gaps.length, 6, "all six behaviours with stored outcomes are gaps");
-    const gapCopy = new Map(gaps.gaps.map((point) => [point.behaviour, point]));
+    equal(gaps.strengths.length, 0, "no field was met in full");
+    equal(gaps.gaps.length, 6, "all six short field occurrences are gaps");
+    equal(
+      gaps.gaps.map((point) => point.label).join("|"),
+      "Role|AI Output Validation|Unsupported claims|Audience Defined|Token efficiency|Abstains on the missing data",
+      "gaps are ordered by their mapped behaviour and label",
+    );
+    equal(gaps.gaps[0]?.behaviour, "Prompt structure", "Role maps to Prompt structure");
+    equal(gaps.gaps[2]?.behaviour, "Evidence discipline", "Unsupported claims maps to Evidence discipline");
+    equal(gaps.gaps[5]?.behaviour, "Handling ambiguity", "Abstains on the missing data maps to Handling ambiguity");
     for (const point of gaps.gaps) {
-      assert(point.score < BEHAVIOUR_STRENGTH_THRESHOLD, "gap score is below the documented threshold");
-      assert(point.lead.length > 0 && point.detail.length > 0, "gap has fixed platform copy");
-      assert(!point.lead.includes("Conversation question") && !point.detail.includes("Conversation question"), "no question-specific title in feedback");
+      assert(point.lead.length > 0 && point.detail.length > 0, "every gap has a lead and a detail");
       assert(!point.lead.includes("—") && !point.detail.includes("—"), "feedback copy has no em-dash");
     }
-    equal(
-      gapCopy.get("Prompt structure")?.lead,
-      "Refine your prompting structures",
-      "approved Prompt structure gap lead",
-    );
-    equal(
-      gapCopy.get("Prompt structure")?.detail,
-      "by stating the exact output format and the sections each response must contain.",
-      "approved Prompt structure gap detail",
-    );
-    equal(
-      gapCopy.get("Evidence discipline")?.lead,
-      "Ground every claim in the source material",
-      "approved Evidence discipline gap lead",
-    );
-    equal(
-      gapCopy.get("Evidence discipline")?.detail,
-      "by separating what the sources establish from what you inferred.",
-      "approved Evidence discipline gap detail",
-    );
-    equal(gapCopy.get("Audience and purpose")?.lead, "Define your audience", "approved Audience gap lead");
-    equal(
-      gapCopy.get("Audience and purpose")?.detail,
-      "so the model can tailor each response to them.",
-      "approved Audience gap detail",
-    );
-    equal(
-      gapCopy.get("Token efficiency")?.lead,
-      "Keep each question within its token target",
-      "approved Token efficiency gap lead",
-    );
-    equal(gapCopy.get("Token efficiency")?.detail, "to use fewer tokens.", "approved Token efficiency gap detail");
+    equal(gaps.notes.strengthsEmpty, "No Rubric Field was met in full in this Attempt.", "the empty-strengths copy uses the full-marks rule");
     equal(gaps.courses.length, 3, "courses are capped at three");
     equal(new Set(gaps.courses.map((course) => course.slug)).size, 3, "recommended courses are unique");
+    equal(
+      gaps.courses.map((course) => course.slug).join(","),
+      "prompting-foundations,validating-ai-output,grounding-in-source-material",
+      "the first three gap behaviours fill Next steps in order",
+    );
     for (const course of gaps.courses) {
       const entry = COURSE_CATALOGUE.find((candidate) => candidate.slug === course.slug);
       assert(entry !== undefined, "recommended course comes from the approved catalogue");
@@ -1012,55 +1219,220 @@ suite("employee-assessment-report", async () => {
       equal(course.href, courseLibraryHref(course.slug), "course link is the Course Library row anchor");
     }
 
-    // Strength threshold: a behaviour mean at 75 is a strength; below is a gap.
-    const atThreshold = JSON.stringify({
-      promptFieldResults: [
-        { key: "prompt_role", label: "Role", dimension: "prompt", score: 75 },
-      ],
-    });
-    const strong = computeEmployeeAssessmentReport(
+    // An unclassified field still appears under What to work on, but recommends no course.
+    const unclassifiedReport = computeEmployeeAssessmentReport(
       buildInput({
-        seeds: [singlePromptSeed({ resultJson: atThreshold })],
+        seeds: [
+          conversationSeed({
+            outputScore: 0,
+            promptScore: 100,
+            tokenScore: 93,
+            weightedTotal: 90,
+            resultJson: JSON.stringify({
+              fieldResults: [
+                {
+                  key: "del_no_pii",
+                  label: "Contains no personal data",
+                  dimension: "output",
+                  score: 0,
+                  elicited: true,
+                  overview: "Personal details appeared in the summary.",
+                  tip: "Keep personal data out of the deliverable.",
+                },
+              ],
+              promptFieldResults: [
+                { key: "conv_prompt_clarity", label: "Prompt Clarity", dimension: "prompt", score: 100, elicited: true, overview: "The goal was stated.", noAction: true },
+                { key: "conv_context_sufficiency", label: "Context Sufficiency", dimension: "prompt", score: 100, elicited: true, overview: "Sources were supplied.", noAction: true },
+                { key: "conv_instruction_structure", label: "Instruction Structure", dimension: "prompt", score: 100, elicited: true, overview: "Format and sections were specified.", noAction: true },
+                { key: "conv_output_validation", label: "AI Output Validation", dimension: "prompt", score: 100, elicited: true, overview: "The figures were checked.", noAction: true },
+                { key: "conv_audience_defined", label: "Audience Defined", dimension: "prompt", score: 100, elicited: true, overview: "The audience was named.", noAction: true },
+              ],
+              dimensions: [{ dimension: "token_efficiency", label: "Token Efficiency", score: 93, weight: 10, applicable: true, basis: "" }],
+            }),
+          }),
+        ],
         resultState: "completed",
       }),
     );
-    const strongStructure = strong.strengths.find((point) => point.behaviour === "Prompt structure");
-    assert(strongStructure !== undefined && strongStructure.score === 75, "a mean at 75 is a strength");
-    equal(strongStructure?.lead, "You structured your prompts", "approved Prompt structure strength lead");
+    const privacyGap = unclassifiedReport.gaps.find((point) => point.key === "del_no_pii");
+    assert(privacyGap !== undefined, "an unclassified field still appears under What to work on");
+    equal(privacyGap?.label, "Contains no personal data", "the unclassified point names the field");
+    equal(privacyGap?.behaviour, null, "the unclassified field has no behaviour/course mapping");
+    equal(privacyGap?.detail, "Personal details appeared in the summary.", "the unclassified field keeps its overview");
+    equal(privacyGap?.tip, "Keep personal data out of the deliverable.", "the unclassified field keeps its general tip");
+    equal(unclassifiedReport.courses.length, 0, "an unclassified-only gap recommends no course");
+    equal(unclassifiedReport.notes.coursesEmpty, "No recommended next steps for this Attempt.", "the Next steps title stays honest");
     equal(
-      strongStructure?.detail,
-      "with a clear role, task and context.",
-      "approved Prompt structure strength detail",
+      unclassifiedReport.notes.coursesEmptyNote,
+      "Gaps were recorded, but none maps to a course in the catalogue.",
+      "the Next steps note distinguishes an unmapped gap from no gap",
     );
-    assert(!strong.gaps.some((point) => point.behaviour === "Prompt structure"), "a strength is not also a gap");
-    assert(
-      strong.strengths.every((point) => !point.lead.includes("—") && !point.detail.includes("—")),
-      "strength copy has no em-dash",
-    );
-    equal(BEHAVIOUR_STRENGTH_THRESHOLD, 75, "documented behaviour strength threshold");
+    equal(unclassifiedReport.coverage.fieldsUnclassified, 1, "the coverage counts the unclassified field");
 
-    // MCQ-only with a perfect score recommends no course and invents nothing.
-    const perfectMcq = computeEmployeeAssessmentReport(
+    // Authored fields in the report: an explicit tag overrides the mapping, and
+    // an authored Unclassified tag suppresses the course recommendation.
+    const authored = computeEmployeeAssessmentReport(
       buildInput({
-        seeds: [mcqSeed({ weightedTotal: 100, outputScore: 100 })],
+        seeds: [
+          conversationSeed({
+            outputScore: 0,
+            promptScore: 100,
+            tokenScore: 93,
+            weightedTotal: 90,
+            resultJson: JSON.stringify({
+              fieldResults: [
+                { key: "del_no_pii", label: "Contains no personal data", dimension: "output", score: 0, elicited: true, behaviour: "Evidence discipline", overview: "Personal details appeared in the summary." },
+                { key: "del_requested_sections", label: "Delivers the requested structure", dimension: "output", score: 0, elicited: true, behaviour: "Unclassified", overview: "Two required sections were missing." },
+              ],
+              promptFieldResults: [
+                { key: "conv_prompt_clarity", label: "Prompt Clarity", dimension: "prompt", score: 100, elicited: true, noAction: true },
+                { key: "conv_context_sufficiency", label: "Context Sufficiency", dimension: "prompt", score: 100, elicited: true, noAction: true },
+                { key: "conv_instruction_structure", label: "Instruction Structure", dimension: "prompt", score: 100, elicited: true, noAction: true },
+                { key: "conv_output_validation", label: "AI Output Validation", dimension: "prompt", score: 100, elicited: true, noAction: true },
+                { key: "conv_audience_defined", label: "Audience Defined", dimension: "prompt", score: 100, elicited: true, noAction: true },
+              ],
+            }),
+          }),
+        ],
         resultState: "completed",
-        weights: null,
       }),
     );
-    equal(perfectMcq.courses.length, 0, "a perfect MCQ-only Attempt recommends no course");
-    equal(
-      perfectMcq.notes.coursesEmpty,
-      "No recommended next steps for this Attempt.",
-      "honest empty Next-steps fallback title",
-    );
-    equal(
-      perfectMcq.notes.coursesEmptyNote,
-      "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
-      "honest empty Next-steps explanatory note",
-    );
+    equal(authored.gaps.find((point) => point.key === "del_no_pii")?.behaviour, "Evidence discipline", "an authored behaviour tag overrides the explicit mapping");
+    assert(authored.gaps.find((point) => point.key === "del_requested_sections")?.behaviour === null, "an authored Unclassified tag suppresses the mapped behaviour");
+    assert(authored.courses.some((course) => course.slug === "grounding-in-source-material"), "the authored Evidence discipline tag recommends the evidence course");
+    assert(!authored.courses.some((course) => course.slug === "structuring-ai-output"), "the authored Unclassified field recommends no structure course");
+
+    // Guard: every authored field in the bank is explicitly mapped or explicitly Unclassified.
+    const bankKeys = new Set<string>();
+    for (const question of SEED_QUESTIONS) {
+      for (const field of question.fields ?? []) bankKeys.add(field.key);
+    }
+    for (const entry of fs.readdirSync(path.join(process.cwd(), "questions"), { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const rubricPath = path.join(process.cwd(), "questions", entry.name, "rubric.json");
+      if (!fs.existsSync(rubricPath)) continue;
+      const rubric = JSON.parse(fs.readFileSync(rubricPath, "utf8")) as { fields?: { key?: string }[] };
+      for (const field of rubric.fields ?? []) if (typeof field.key === "string") bankKeys.add(field.key);
+    }
+    for (const key of bankKeys) {
+      assert(
+        Object.prototype.hasOwnProperty.call(FIELD_BEHAVIOUR_BY_KEY, key),
+        `the bank field ${key} is explicitly mapped or explicitly Unclassified`,
+      );
+    }
+    equal(FEEDBACK_BEHAVIOURS.length, 6, "the platform has six feedback behaviours");
+    equal(FIELD_BEHAVIOUR_BY_KEY.del_reclaimable, "Evidence discipline", "reclaimable seats are classified deliberately, not by substring");
+    assert(FIELD_BEHAVIOUR_BY_KEY.del_no_pii === null, "personal-data checks are explicitly Unclassified");
   }
 
-  console.log("Zero-weight dimensions: removed row, gap and course; MCQ-only kept");
+  console.log("Feedback coverage, legacy fallbacks and honest empty states");
+  {
+    // Not-elicited and missing-outcome fields are excluded from the points and explained.
+    const partial = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          conversationSeed({
+            outputScore: 100,
+            promptScore: 100,
+            tokenScore: 93,
+            weightedTotal: 100,
+            resultJson: JSON.stringify({
+              fieldResults: [
+                { key: "del_required_facts", label: "States the required facts and figures", dimension: "output", score: 100, elicited: true, overview: "All required facts were stated.", noAction: true },
+              ],
+              promptFieldResults: [
+                { key: "conv_prompt_clarity", label: "Prompt Clarity", dimension: "prompt", score: 100, elicited: true, overview: "The goal was stated.", noAction: true },
+                { key: "conv_context_sufficiency", label: "Context Sufficiency", dimension: "prompt", score: null, elicited: true },
+                { key: "conv_instruction_structure", label: "Instruction Structure", dimension: "prompt", score: 0, elicited: false, elicitReason: "No occasion" },
+                { key: "conv_output_validation", label: "AI Output Validation", dimension: "prompt", score: 100, elicited: true, overview: "The figures were checked.", noAction: true },
+                { key: "conv_audience_defined", label: "Audience Defined", dimension: "prompt", score: 100, elicited: true, overview: "The audience was named.", noAction: true },
+              ],
+              dimensions: [{ dimension: "token_efficiency", label: "Token Efficiency", score: 93, weight: 10, applicable: true, basis: "" }],
+            }),
+          }),
+        ],
+        resultState: "completed",
+      }),
+    );
+    equal(partial.coverage.fieldsWithOutcomes, 4, "four fields have stored outcomes");
+    equal(partial.coverage.fieldsWithoutOutcomes, 1, "one field has no stored outcome");
+    equal(partial.coverage.fieldsNotElicited, 1, "one field was not elicited");
+    equal(partial.coverage.complete, false, "missing and unoccasioned fields make coverage incomplete");
+    equal(partial.gaps.length, 0, "neither missing nor unoccasioned fields invent a gap");
+    assert(!partial.strengths.some((point) => point.label === "Context Sufficiency"), "a missing outcome does not become a strength");
+    assert(!partial.strengths.some((point) => point.label === "Instruction Structure"), "a not-elicited field does not become a strength");
+    equal(
+      partial.notes.gapsEmpty,
+      "No shortfall was recorded in the Rubric Fields with available outcomes in this Attempt.",
+      "the empty-gap copy distinguishes incomplete coverage from a clean run",
+    );
+    assert(
+      partial.notes.feedbackCoverage !== null &&
+        partial.notes.feedbackCoverage.includes("One Rubric Field result has no stored outcome") &&
+        partial.notes.feedbackCoverage.includes("One Rubric Field result had no occasion to be assessed"),
+      "the coverage note names both the missing outcome and the unoccasioned field",
+    );
+    assert(
+      partial.notes.feedbackCoverage !== null && !partial.notes.feedbackCoverage.includes("score"),
+      "the coverage note contains no scoring detail",
+    );
+
+    // A scored Question with no stored field outcomes is counted and explained.
+    const noOutcomes = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          conversationSeed({
+            outputScore: 100,
+            promptScore: 100,
+            tokenScore: 0,
+            weightedTotal: 100,
+            resultJson: JSON.stringify({
+              fieldResults: [],
+              promptFieldResults: [],
+              dimensions: [{ dimension: "token_efficiency", label: "Token Efficiency", score: 0, weight: 0, applicable: true, basis: "" }],
+            }),
+          }),
+        ],
+        resultState: "completed",
+        weights: { output: 50, prompt: 50, token_efficiency: 0 },
+      }),
+    );
+    equal(noOutcomes.coverage.questionsWithoutFieldOutcomes, 1, "a scored Question with no field outcomes is counted");
+    equal(noOutcomes.coverage.fieldsWithOutcomes, 0, "no field outcomes were stored");
+    equal(noOutcomes.notes.feedbackEmpty, "This Attempt has no stored Rubric Field outcomes, so there is no feedback.", "the empty-feedback copy is honest");
+    assert(
+      noOutcomes.notes.feedbackCoverage !== null &&
+        noOutcomes.notes.feedbackCoverage.includes("One scored Question recorded no Rubric Field outcomes"),
+      "an all-outcome-less Attempt still explains its coverage rather than silently showing only the empty state",
+    );
+
+    // Counted-as-zero Questions leave the honest feedback basis note and incomplete coverage.
+    const mixedZero = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [mcqSeed(), singlePromptSeed(), failedConversationSeed()],
+        resultState: "completed",
+      }),
+    );
+    equal(mixedZero.notes.feedback, "Feedback is based on the 2 Questions that were scored.", "the feedback basis names the scored Question count");
+    equal(mixedZero.coverage.questionsScored, 2, "two Questions were scored");
+    equal(mixedZero.coverage.questionsFailed, 1, "one Question failed its judge");
+    equal(mixedZero.coverage.questionsCountedAsZero, 1, "one Question counted as 0");
+    equal(mixedZero.coverage.complete, false, "a counted-as-zero Question makes feedback coverage incomplete");
+    assert(
+      mixedZero.notes.feedbackCoverage !== null &&
+        mixedZero.notes.feedbackCoverage.includes("6 Rubric Field results have no stored explanation"),
+      "the coverage note explains the label-only fields in the scored Question",
+    );
+    equal(
+      mixedZero.notes.gapsEmpty,
+      "No shortfall was recorded in the Rubric Fields with available outcomes in this Attempt.",
+      "the empty-gap copy is not a clean-run claim when a Question was not scored",
+    );
+    equal(mixedZero.notes.strengthsEmpty, null, "there are strengths in the scored Question");
+    assert(!mixedZero.strengths.some((point) => point.label === "Audience Defined"), "the failed Conversation contributes no invented field point");
+  }
+
+  console.log("Zero-weight dimensions: removed row, point and course; MCQ-only kept");
   {
     // Demonstration state: Deliverable 50 / Prompting 50 / Token Efficiency 0.
     const weights: DimensionWeights = { output: 50, prompt: 50, token_efficiency: 0 };
@@ -1113,16 +1485,16 @@ suite("employee-assessment-report", async () => {
       "the weighting line omits the weight-0 dimension",
     );
     assert(
-      !zeroWeight.strengths.some((point) => point.behaviour === "Token efficiency"),
+      !zeroWeight.strengths.some((point) => point.label === "Token efficiency"),
       "the weight-0 Token Efficiency strength is removed",
     );
     assert(
-      !zeroWeight.gaps.some((point) => point.behaviour === "Token efficiency"),
+      !zeroWeight.gaps.some((point) => point.label === "Token efficiency"),
       "the weight-0 Token Efficiency gap is removed",
     );
     equal(
-      zeroWeight.gaps.map((point) => point.behaviour).join("|"),
-      "Prompt structure|Evidence discipline|Audience and purpose",
+      zeroWeight.gaps.map((point) => point.label).join("|"),
+      "Role|No invented claims|Audience Defined",
       "the remaining gaps come only from active dimensions",
     );
     assert(
@@ -1164,12 +1536,12 @@ suite("employee-assessment-report", async () => {
       "only the non-zero Prompting dimension row renders",
     );
     assert(
-      !outputZero.gaps.some((point) => point.behaviour === "Evidence discipline"),
-      "zero-weight Deliverable field contributions are removed from the rollup",
+      !outputZero.gaps.some((point) => point.label === "No invented claims"),
+      "zero-weight Deliverable field contributions are removed from the feedback",
     );
     equal(
-      outputZero.gaps.map((point) => point.behaviour).join("|"),
-      "Prompt structure|Audience and purpose",
+      outputZero.gaps.map((point) => point.label).join("|"),
+      "Role|Audience Defined",
       "only active prompt field contributions remain",
     );
   }

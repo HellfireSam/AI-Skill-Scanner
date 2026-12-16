@@ -1,70 +1,13 @@
 import { NextResponse } from "next/server";
 import { apiError, internalError, invalidInput } from "@/lib/api-error";
 import { requireAdmin } from "@/lib/auth/session";
-import { getAssessment, removeAssessment, updateAssessmentDraft, type AssessmentDraftUpdate } from "@/lib/assessment-repository";
-import type { AssessmentReportGranularity, AttemptPolicy, DimensionWeights } from "@/lib/types";
+import { parseDraftUpdate } from "@/lib/assessment-draft";
+import { getAssessment, removeAssessment, updateAssessmentDraft } from "@/lib/assessment-repository";
 
 export const dynamic = "force-dynamic";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isIdArray(value: unknown): value is number[] {
-  return Array.isArray(value) && value.every((entry) => Number.isInteger(entry) && (entry as number) > 0);
-}
-
-/**
- * Parse the builder's draft payload defensively. Only the documented fields are
- * read; a wrong type is a 422 rather than a silent coercion.
- */
-function parseDraftUpdate(body: Record<string, unknown>): AssessmentDraftUpdate | { error: string } {
-  const update: AssessmentDraftUpdate = {};
-  if (body.name !== undefined) {
-    if (typeof body.name !== "string") return { error: "The Assessment name must be text." };
-    update.name = body.name;
-  }
-  if (body.description !== undefined) {
-    if (typeof body.description !== "string") return { error: "The description must be text." };
-    update.description = body.description;
-  }
-  if (body.weights !== undefined) {
-    if (!isRecord(body.weights)) return { error: "The scoring weights are malformed." };
-    update.weights = body.weights as Partial<DimensionWeights>;
-  }
-  if (body.attemptPolicy !== undefined) {
-    if (!isRecord(body.attemptPolicy)) return { error: "The Attempt policy is malformed." };
-    update.attemptPolicy = body.attemptPolicy as Partial<AttemptPolicy>;
-  }
-  if (body.reportGranularity !== undefined) {
-    if (!isRecord(body.reportGranularity)) return { error: "The report granularity is malformed." };
-    update.reportGranularity = body.reportGranularity as Partial<AssessmentReportGranularity>;
-  }
-  if (body.timeLimitSeconds !== undefined) {
-    if (typeof body.timeLimitSeconds !== "number" || !Number.isFinite(body.timeLimitSeconds)) {
-      return { error: "The time limit must be a whole number of seconds." };
-    }
-    update.timeLimitSeconds = body.timeLimitSeconds;
-  }
-  if (body.dueDate !== undefined) {
-    if (body.dueDate !== null && typeof body.dueDate !== "string") {
-      return { error: "The due date must be a date in YYYY-MM-DD form, or empty." };
-    }
-    update.dueDate = body.dueDate;
-  }
-  if (body.questionIds !== undefined) {
-    if (!isIdArray(body.questionIds)) return { error: "The Question list is malformed." };
-    update.questionIds = body.questionIds;
-  }
-  if (body.functionIds !== undefined) {
-    if (!isIdArray(body.functionIds)) return { error: "The Function list is malformed." };
-    update.functionIds = body.functionIds;
-  }
-  if (body.examineeIds !== undefined) {
-    if (!isIdArray(body.examineeIds)) return { error: "The Examinee list is malformed." };
-    update.examineeIds = body.examineeIds;
-  }
-  return update;
 }
 
 /**

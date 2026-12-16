@@ -18,7 +18,6 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_ASSESSMENT_REPORT_GRANULARITY } from "../src/lib/assessment-rules";
 import {
   COURSE_CATEGORIES,
   COURSE_CATALOGUE,
@@ -96,7 +95,6 @@ function row(overrides: Partial<EmployeeAssessmentRow> = {}): EmployeeAssessment
     timeLimitSeconds: 1800,
     attemptPolicy: { maxAttempts: 3, unlimitedAttempts: false, attemptAggregation: "highest" },
     weights: null,
-    reportGranularity: DEFAULT_ASSESSMENT_REPORT_GRANULARITY,
     functionNames: ["Business"],
     state: "not_started",
     questionsTotal: 2,

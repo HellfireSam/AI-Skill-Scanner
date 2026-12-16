@@ -7,16 +7,17 @@ import { ReportBody } from "@/components/assessment-report/ReportBody";
 import { ResultIcon, type ResultIconName } from "@/components/assessment-report/icons";
 import { attemptReportPresentation } from "@/components/assessment-report/presentation";
 import type { AuthIdentity } from "@/lib/auth/identity";
-import type { AssessmentReportModel } from "@/lib/employee-assessment-report";
+import type { AssessmentReportViewModel } from "@/lib/employee-assessment-report";
 import styles from "./AssessmentResult.module.css";
 
 /**
  * The employee's **Assessment report** page frame for one Attempt (#344; page
  * frame extracted in #358).
  *
- * Every figure arrives in `AssessmentReportModel` from the pure
- * `employee-assessment-report.ts` computation (server-side, or an in-memory
- * preview input in #346). The shared **Report body** renders the report cards,
+ * Every figure arrives in `AssessmentReportViewModel` from the pure
+ * `employee-assessment-report.ts` computation, projected by the server page so
+ * internal diagnostics and classifications never enter the employee payload.
+ * The shared **Report body** renders the report cards,
  * Attempts selector and state panels; this frame supplies the employee chrome,
  * the hero (title, identity line, Question composition, Final Score context) and
  * the actions, then fits the report to the viewport through the approved
@@ -62,7 +63,7 @@ export function AssessmentResult({
   report,
 }: {
   identity: AuthIdentity;
-  report: AssessmentReportModel;
+  report: AssessmentReportViewModel;
 }) {
   const appRef = useRef<HTMLDivElement>(null);
 
@@ -114,6 +115,8 @@ export function AssessmentResult({
     report.gaps.length,
     report.courses.length,
     report.notes.zero,
+    report.notes.feedback,
+    report.notes.feedbackCoverage,
     report.learnerLabel?.name ?? null,
   ]);
 

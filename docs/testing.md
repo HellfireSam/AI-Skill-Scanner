@@ -482,17 +482,26 @@ suite (described under the persistence foundation above).
   `scoring`, `incomplete` and completed states; the Assessment comparison thresholds (peer average ≥3,
   percentile ≥20, honest fallback, self excluded, strict-lower percentile); the four-band Learner
   label (Foundational/Emerging/Practicing/Fluent, ranges and T-005 definitions) only with a weighted
-  Question; the six-behaviour rollup with the proposal feedback copy; **Next steps** (up to three
-  Course Library links with category and length, and the fallback title/note); zero-weight dimensions
-  removed from rows, gaps and courses (Deliverable 50 / Prompting 50 / Token Efficiency 0); the 0-rule
-  wording; the context line with Final Score and source Attempt; and the report actions (no Retake).
+  Question; **field-level feedback from Rubric Field outcomes** — a short Instruction Structure
+  field cannot be averaged away by other fields or Questions, a field met in full is never wrongly
+  a gap, points name the field and Question, grouped occurrences are counted, and the stored
+  employee-facing overview and general prompting tip word the gap (missing commentary falls back to
+  the label and status); the explicit behaviour/course mapping and the unclassified state (including
+  the bank guard that every authored field key is mapped or explicitly Unclassified), the authored
+  Deliverable Behaviour tag override, **Next steps** (up to three Course Library links with category
+  and length, and the fallback title/note), feedback coverage facts and honest empty states
+  (not-elicited, missing outcome, no field outcomes, counted-as-zero Questions), and zero-weight
+  dimensions removed from rows, points and courses (Deliverable 50 / Prompting 50 / Token Efficiency
+  0); the employee client view stripping coverage diagnostics, field keys and behaviour tags; the
+  0-rule wording; the context line with Final Score and source Attempt; and the report actions (no
+  Retake).
 - **`test:assessment-preview`** (`src/lib/assessment-preview.ts`, #346; canonical result #357): the
   material-valid preview gate (Ready never gates an admin preview, empty Assessments block, the first
   blocker's reason word for word); the in-memory preview report input from Preview Sessions through the
   same `computeAttemptResult` and report computation, carrying the canonical `result`; no
   cohort/peers/percentiles, no Final Score and no Attempt context; no fabricated figures while scoring
-  or incomplete; a mixed preview's score, dimensions, four-band learner label, strengths/gaps and
-  Next steps anchors; and the never-published Draft snapshot.
+  or incomplete; a mixed preview's score, dimensions, four-band learner label, field-level
+  feedback and Next steps anchors; and the never-published Draft snapshot.
 - **`test:assessment-report-body`** (`scripts/test-assessment-report-body.ts`, #358; #367): renders the
   shared Report body and both Assessment report page frames through `react-dom/server` (no database,
   browser or network). It pins the **Dossier C** body — score/comparison/label rail, Next steps,
@@ -588,10 +597,11 @@ A fast, framework-free suite covering the two pure authoring draft modules:
   application and the New question defaults/type change/create payload round out
   the two entry points, with `importedConfigurationValues` as the shared mapping.
 - **Assessment draft** (`src/lib/assessment-draft.ts`): record ↔ draft mapping,
-  time-limit and due-date validation, PATCH payload, the shared publish blocker
-  and examinee count, and the unsaved-draft preview gate delegating to
-  `assessment-preview-gate.ts` (published passthrough, no-Questions, missing
-  Question, first material blocker and open gate).
+  time-limit and due-date validation, PATCH payload (including an older payload
+  carrying the retired report-granularity value being tolerated and ignored),
+  the shared publish blocker and examinee count, and the unsaved-draft preview
+  gate delegating to `assessment-preview-gate.ts` (published passthrough,
+  no-Questions, missing Question, first material blocker and open gate).
 - **Client safety**: a static import-graph check asserts
   `question-configuration-contract.ts`, `assessment-preview-gate.ts`,
   `question-draft.ts`, `assessment-draft.ts` and `canonical.ts` pull no Node
@@ -748,7 +758,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:assessments`** proves the T-R1-242 Assessment entity, rules and repository: the seeded four demo Assessments, the draft round-trip (ordered Questions, Function/named-Examinee membership, weights, Attempt policy, report granularity), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the MCQ-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched.
+- **`test:assessments`** proves the T-R1-242 Assessment entity, rules and repository: the seeded four demo Assessments, the draft round-trip (ordered Questions, Function/named-Examinee membership, weights, Attempt policy, time limit and due date), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the MCQ-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched. A historical snapshot that still carries the retired report-granularity value resolves inert (T-20261214-003).
 - **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; a Question may belong to more than one Assessment; and old Sessions/records without an Assessment link stay readable. It also proves the canonical employee read models (`buildEmployeeAssessmentsList`, `buildAssessmentAttemptEntry`) list the delivered Assessments and resolve their attempted counts, Final Score, live Session and delivery refusals, and that a Question outside the pinned version is refused on the canonical take path.
 - **`test:assessment-attempts`** proves the #338 Assessment-level Attempt domain against real Postgres with a scripted clock: one in-progress Attempt with a deadline and pinned policy/version, idempotent Start/Resume, a second in-progress Attempt refused; the Attempt Policy counting finished Attempts across versions, an in-progress Attempt never consuming one, Retake starting the next numbered Attempt, a republish mid-Attempt keeping the pinned version without resetting used Attempts; Sessions linking `sessions.assessment_attempt_id`, carrying the remaining Attempt seconds, enforcing snapshot order and one Session per Question, and refused/expired past the deadline; explicit idempotent Submit refused while any Question is unfinished; deadline auto-submit with a zero-Turn Session abandoned and unanswered Questions counted 0; the equal-question@1 Attempt score and Final Score per aggregation (`first`/`latest`/`highest`/`average`); the list, Attempt-state, entry, result-input, home and monitoring read models (Preview Runs excluded from counts and peers); the Ready gate inside an Attempt; and Organization/employee scoping.
 - **`test:attempt-clock`** proves the #356 Attempt clock: the due predicate and one-clock arithmetic, reconciliation with an injected fake Session finaliser (live Sessions first, then the `time_limit` auto-submit; idempotent; not-yet-due Attempts untouched), every Attempt read surface getting already-expired state without expiring first, and the direct-Question access gate delegating its live Sessions to the same clock and Session Engine finaliser.
@@ -1420,7 +1430,8 @@ the same saved version, the filename and attachment headers (including a hostile
 key), the same-Question/same-type/format/shape/size refusals, the round trip of an exported
 file back through the unchanged save path (appending no version when nothing changed), the
 New-question Import clone keeping the full configuration (Reference, agent document, rubric
-fields/guidance, Materials with new Asset rows cloned from the source Question), and
+fields/guidance and the Deliverable Behaviour tag, Materials with new Asset rows cloned from the
+source Question), and
 the export route's flag-before-role, Admin and Organization-scope behaviour, the disabled
 Export action's stated reason, and the hostile-key header hardening.
 
@@ -1458,7 +1469,8 @@ own Questions, Assessments and employees and the rest restore what they change. 
 - `e2e/assessments.spec.ts` (T-R1-242, updated #341) — the Assessments list and builder: search
   and status tabs, one-section-at-a-time navigation, draft save, the assessment-wide Scoring split
   and its 100% validation, the required time limit, display-only due date and Question
-  time-limit retirement, Examinees/Attempt policy/report granularity, and the publish freeze. It
+  time-limit retirement, Examinees/Attempt policy (with the retired Report granularity surface
+  absent), and the publish freeze. It
   creates its own Assessment through the New-assessment form, so it never depends on a seeded
   Assessment's mutable state;
 - `e2e/config-file-actions.spec.ts` (#319) — Export config as the page-head download (the saved

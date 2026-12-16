@@ -1001,7 +1001,6 @@ export async function loadEmployeeAssessments(
       timeLimitSeconds: entry.snapshot.timeLimitSeconds,
       attemptPolicy: policy,
       weights: entry.snapshot.weights,
-      reportGranularity: entry.snapshot.reportGranularity,
       functionNames: [
         ...new Set([
           ...(entry.snapshot.functions ?? []).map((fn) => fn.name),
