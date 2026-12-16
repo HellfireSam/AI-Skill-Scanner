@@ -50,7 +50,7 @@ function inviteTokenOf(url: string): string {
   return new URL(url).pathname.split("/").filter(Boolean).pop() ?? "";
 }
 
-function questionBody(functionId: number, title: string, assessmentId = 1): Record<string, unknown> {
+function questionBody(functionId: number, title: string, assessmentId: number): Record<string, unknown> {
   return {
     title,
     assessmentId,
@@ -107,7 +107,7 @@ export async function runAuthTenancyScenario(organizationId: number): Promise<vo
   const anonymousSession = await sessionRoute(request("/api/session"));
   assert(anonymousSession.status === 401, "GET /api/session without a cookie is 401");
   assert((await jsonBody(anonymousSession)).code === "UNAUTHENTICATED", "the 401 carries the UNAUTHENTICATED code");
-  const anonymousCreate = await createQuestionRoute(jsonRequest(null, questionBody(1, "Nope")));
+  const anonymousCreate = await createQuestionRoute(jsonRequest(null, questionBody(1, "Nope", 1)));
   assert(anonymousCreate.status === 401, "creating a question without a cookie is 401");
   const anonymousEmployee = await createEmployeeRoute(jsonRequest(null, { name: "X", email: "x@y.z", functionId: 1 }));
   assert(anonymousEmployee.status === 401, "creating an employee without a cookie is 401");
@@ -199,7 +199,9 @@ export async function runAuthTenancyScenario(organizationId: number): Promise<vo
   );
   const sessionPayload = await jsonBody<{ identity: { role: string } }>(employeeSession);
   assert(employeeSession.status === 200 && sessionPayload.identity.role === "employee", "the employee session reads");
-  const employeeCreate = await createQuestionRoute(jsonRequest(employee, questionBody(await businessFunctionId(organizationId), "Nope")));
+  const employeeCreate = await createQuestionRoute(
+    jsonRequest(employee, questionBody(await businessFunctionId(organizationId), "Nope", 1)),
+  );
   assert(employeeCreate.status === 403, "an employee cannot create a question");
   assert((await jsonBody(employeeCreate)).code === "FORBIDDEN", "the role denial carries the FORBIDDEN code");
   const employeePatch = await patchQuestionRoute(
@@ -261,6 +263,17 @@ export async function runAuthTenancyScenario(organizationId: number): Promise<vo
     jsonRequest(admin, questionBody(otherFunctionId, "Cross tenant write", otherTenantAssessment.id)),
   );
   assert(crossTenantCreate.status === 422, "an admin cannot create a question in another Organization's Function");
+  const crossTenantOwnerCreate = await createQuestionRoute(
+    jsonRequest(
+      admin,
+      questionBody(await businessFunctionId(organizationId), "Cross tenant owner write", otherTenantAssessment.id),
+    ),
+  );
+  assert(
+    crossTenantOwnerCreate.status === 404 &&
+      (await jsonBody(crossTenantOwnerCreate)).code === "ASSESSMENT_NOT_FOUND",
+    "an admin cannot create a question inside another Organization's Assessment",
+  );
   const missingFunctionCreate = await createQuestionRoute(
     jsonRequest(admin, questionBody(999_999, "Missing function write", authProbeAssessment.id)),
   );

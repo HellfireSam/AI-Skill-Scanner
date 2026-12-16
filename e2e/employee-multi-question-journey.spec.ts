@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { createOwnedMcqQuestion } from "./support/owned-questions";
 
 /**
  * Browser coverage for the **MCQ quiz walkthrough** (#372/#373, building on the
@@ -90,42 +91,6 @@ async function apiFetch<T = Record<string, unknown>>(
     },
     input,
   ) as Promise<ApiResult<T>>;
-}
-
-/**
- * Creates one deterministic Multiple-choice Question through the admin create
- * seam (`POST /api/questions`, with the owning Assessment id so the Question
- * belongs to that Assessment, #394). The answer key marks exactly one option per
- * Question, so the pinned Attempt scores deterministically at Submit with no judge
- * involved.
- */
-async function createMcqQuestion(
-  page: Page,
-  title: string,
-  correctLabel: "A" | "B",
-  assessmentId: number,
-): Promise<string> {
-  const result = await apiFetch<{ ok?: boolean; key?: string; error?: string }>(page, {
-    url: "/api/questions",
-    method: "POST",
-    body: {
-      title,
-      assessmentId,
-      functionId: null,
-      type: "multiple_choice",
-      statement: `Which option is the correct answer for ${title}? Select exactly one option.`,
-      desiredAnswer: `Option ${correctLabel} is the correct choice.`,
-      options: [
-        { label: "A", text: "The correct answer", isCorrect: correctLabel === "A" },
-        { label: "B", text: "The wrong answer", isCorrect: correctLabel === "B" },
-      ],
-      rationale: `The key marks option ${correctLabel} as correct.`,
-    },
-  });
-  expect(result.status, JSON.stringify(result.body)).toBe(200);
-  expect(result.body.ok).toBe(true);
-  expect(typeof result.body.key).toBe("string");
-  return result.body.key!;
 }
 
 interface AttemptState {
@@ -241,8 +206,16 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       // Strict Question ownership (#394): Question 1 then Question 2 are created
       // inside this Assessment (answer key B, then A), so they join the ordered
       // membership at once and are Ready as soon as the key is complete.
-      questionOneKey = await createMcqQuestion(admin, questionOneTitle, "B", assessmentId);
-      questionTwoKey = await createMcqQuestion(admin, questionTwoTitle, "A", assessmentId);
+      questionOneKey = await createOwnedMcqQuestion(admin, {
+        assessmentId,
+        title: questionOneTitle,
+        correct: "B",
+      });
+      questionTwoKey = await createOwnedMcqQuestion(admin, {
+        assessmentId,
+        title: questionTwoTitle,
+        correct: "A",
+      });
       expect(questionOneKey).not.toBe(questionTwoKey);
       await admin.reload();
       await admin.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Questions", exact: true }).click();

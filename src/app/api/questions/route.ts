@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, internalError, invalidInput } from "@/lib/api-error";
 import { createLogger } from "@/lib/logging";
+import { getAssessment } from "@/lib/assessment-repository";
 import { createQuestion, getFunctionById, getQuestionByKey, MaterialAssetError } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
 import { ConfigurationSaveError, prepareImportedQuestionConfiguration } from "@/lib/configuration-service";
@@ -46,6 +47,11 @@ export async function POST(request: Request) {
     const ownerAssessmentId = Number(body.assessmentId);
     if (!Number.isInteger(ownerAssessmentId) || ownerAssessmentId <= 0) {
       return invalidInput("The owning Assessment id is invalid.");
+    }
+    if (!(await getAssessment(organizationId, ownerAssessmentId))) {
+      // A cross-tenant Assessment and a missing Assessment are the same 404
+      // ASSESSMENT_NOT_FOUND response, matching the Assessment Question route.
+      return apiError("ASSESSMENT_NOT_FOUND", "Assessment not found.", 404);
     }
     // Import config (#319): a new Question created from a saved configuration
     // file receives the whole imported document, not only the shell. File

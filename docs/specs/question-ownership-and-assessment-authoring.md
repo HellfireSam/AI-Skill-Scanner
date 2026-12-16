@@ -7,9 +7,10 @@
 
 `questions.owner_assessment_id` (`integer NULL`, FK `assessments(id) ON DELETE CASCADE`, indexed).
 Every new Question belongs to exactly one owning Assessment: the creation API
-(`POST /api/questions`) requires `assessmentId` and refuses an ownerless request with
-`422 INVALID_INPUT`. Sharing is refused by `updateAssessmentDraft` with a message naming the owning
-Assessment. Only historical rows may be unowned, and an unowned historical Question may be claimed
+(`POST /api/questions`) requires `assessmentId`, refuses an ownerless request with
+`422 INVALID_INPUT`, and treats a missing or cross-tenant owner as
+`404 ASSESSMENT_NOT_FOUND` (the same response as the Assessment Question route). Sharing is refused
+by `updateAssessmentDraft` with a message naming the owning Assessment. Only historical rows may be unowned, and an unowned historical Question may be claimed
 once. Detaching an owned Question with no recorded Attempts/Sessions deletes it; with history the
 save is refused and the Assessment itself must be deleted. Forced Assessment deletion removes its
 owned Questions' direct Attempts/Sessions before deleting the Questions and the Assessment.

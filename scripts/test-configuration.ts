@@ -28,7 +28,7 @@
 import { GET as workbenchGetRoute, PUT as workbenchPutRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
 import { GET as exportConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/export/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
-import { createAssessment } from "../src/lib/assessment-repository";
+import { createAssessment, getAssessment } from "../src/lib/assessment-repository";
 import { POST as rollbackRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
 import {
   authenticateUser,
@@ -808,6 +808,70 @@ async function testConfigurationFileExportRoute(organizationId: number, admin: A
   );
 }
 
+/**
+ * Strict Question ownership at the creation API (#394): every Question lives in
+ * exactly one owning Assessment. The API refuses an ownerless request, treats a
+ * missing or cross-tenant owner as 404 ASSESSMENT_NOT_FOUND, and a successful
+ * create records the owner and appends the Question to the ordered membership.
+ */
+async function testQuestionCreationOwnership(organizationId: number, admin: AuthIdentity): Promise<void> {
+  const cookie = (await createSessionCookie(admin)).header;
+  const baseBody = {
+    functionId: null,
+    type: "open_ended",
+    statement: "A Question created through the API must belong to an Assessment.",
+    desiredAnswer: "",
+    timeLimitSeconds: 60,
+    nRuns: 1,
+    dimensionWeights: defaultWeights("open_ended"),
+    fields: [],
+  };
+
+  const ownerless = await createQuestionRoute(
+    request("POST", "/api/questions", cookie, { ...baseBody, title: "Ownerless creation probe" }),
+  );
+  const ownerlessBody = (await ownerless.json()) as { error?: string };
+  assert(
+    ownerless.status === 422 && /Assessment|assessmentId/i.test(ownerlessBody.error ?? ""),
+    `creating a Question without its owning Assessment is refused (${ownerless.status}: ${ownerlessBody.error ?? ""})`,
+  );
+
+  const unknownOwner = await createQuestionRoute(
+    request("POST", "/api/questions", cookie, {
+      ...baseBody,
+      title: "Unknown owner creation probe",
+      assessmentId: 9_999_999,
+    }),
+  );
+  const unknownOwnerBody = (await unknownOwner.json()) as { code?: string; error?: string };
+  assert(
+    unknownOwner.status === 404 && unknownOwnerBody.code === "ASSESSMENT_NOT_FOUND",
+    `an unknown owning Assessment is refused with 404 ASSESSMENT_NOT_FOUND (${unknownOwner.status}: ${unknownOwnerBody.error ?? ""})`,
+  );
+
+  const owner = await createAssessment(organizationId, { name: "Question ownership creation assessment" });
+  const created = await createQuestionRoute(
+    request("POST", "/api/questions", cookie, {
+      ...baseBody,
+      title: "Owned creation probe",
+      assessmentId: owner.id,
+    }),
+  );
+  const createdBody = (await created.json()) as { ok?: boolean; key?: string; error?: string };
+  assert(
+    created.status === 200 && createdBody.ok === true && typeof createdBody.key === "string",
+    `creating a Question with its owning Assessment succeeds (${createdBody.error ?? created.status})`,
+  );
+  if (!createdBody.key) return;
+  const question = await reload(organizationId, createdBody.key);
+  equal(question.ownerAssessmentId, owner.id, "the created Question records its owning Assessment");
+  const assessment = await getAssessment(organizationId, owner.id);
+  assert(
+    assessment?.questions.some((entry) => entry.questionId === question.id) === true,
+    "creating a Question inside an Assessment appends it to the ordered membership",
+  );
+}
+
 async function testConfigurationFileClone(organizationId: number, admin: AuthIdentity): Promise<void> {
   const cookie = (await createSessionCookie(admin)).header;
   const source = await reload(organizationId, "finance-gross-margin-bridge-workbook");
@@ -837,26 +901,6 @@ async function testConfigurationFileClone(organizationId: number, admin: AuthIde
     .map((item) => item.assetId as number);
   assert(sourceFileAssetIds.length > 0, "the source Conversation carries file Materials to clone");
 
-  console.log("Strict Question ownership at the creation API");
-  const ownerless = await createQuestionRoute(
-    request("POST", "/api/questions", cookie, {
-      title: "Ownerless creation probe",
-      functionId: null,
-      type: "open_ended",
-      statement: "A Question created through the API must belong to an Assessment.",
-      desiredAnswer: "",
-      timeLimitSeconds: 60,
-      nRuns: 1,
-      dimensionWeights: defaultWeights("open_ended"),
-      fields: [],
-    }),
-  );
-  const ownerlessBody = (await ownerless.json()) as { error?: string };
-  assert(
-    ownerless.status === 422 && /Assessment|assessmentId/i.test(ownerlessBody.error ?? ""),
-    `creating a Question without its owning Assessment is refused (${ownerless.status}: ${ownerlessBody.error ?? ""})`,
-  );
-
   const importAssessment = await createAssessment(organizationId, { name: "Imported configuration assessment" });
   const response = await createQuestionRoute(
     request("POST", "/api/questions", cookie, {
@@ -884,6 +928,7 @@ async function testConfigurationFileClone(organizationId: number, admin: AuthIde
   );
   if (!body.key) return;
   const created = await reload(organizationId, body.key);
+  equal(created.ownerAssessmentId, importAssessment.id, "the imported Question is owned by its Assessment");
   equal(created.configurationVersion, 1, "the imported Question starts at configuration version 1");
   assert(created.configuration?.referenceConversation !== null, "the imported Reference Conversation is preserved");
   equal(
@@ -1916,10 +1961,12 @@ async function testConstantConversationDefault(): Promise<void> {
     .values({ slug, name: "Constant default collision", createdAt: new Date().toISOString() })
     .returning({ id: organizations.id });
   const functionId = await insertFunction(organization.id, "operations", "Operations", 1);
+  const collisionAssessment = await createAssessment(organization.id, { name: "Collision owner assessment" });
   const collided = await createQuestion(
     organization.id,
     {
       key: authoredKey,
+      ownerAssessmentId: collisionAssessment.id,
       functionId,
       title: "A new Question whose key collides with a seeded revision",
       type: "conversation",
@@ -2464,6 +2511,10 @@ testCase(
 testCase(
   "config export route (#208)",
   withShared(({ organizationId, admin }) => testConfigurationFileExportRoute(organizationId, admin)),
+);
+testCase(
+  "Question creation requires its owning Assessment (#394)",
+  withShared(({ organizationId, admin }) => testQuestionCreationOwnership(organizationId, admin)),
 );
 testCase(
   "config import clones the full Question configuration (#319)",

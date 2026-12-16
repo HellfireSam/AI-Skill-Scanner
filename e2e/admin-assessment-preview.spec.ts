@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { Client } from "pg";
+import { createOwnedMcqQuestion } from "./support/owned-questions";
 
 /**
  * Browser coverage for the admin **Assessment preview** (#346, T-20261214-007;
@@ -74,35 +75,6 @@ async function apiFetch<T = Record<string, unknown>>(
     },
     input,
   ) as Promise<ApiResult<T>>;
-}
-
-async function createMcqQuestion(
-  page: Page,
-  title: string,
-  correctIsA: boolean,
-  assessmentId: number,
-): Promise<string> {
-  const result = await apiFetch<{ ok?: boolean; key?: string; error?: string }>(page, {
-    url: "/api/questions",
-    method: "POST",
-    body: {
-      title,
-      assessmentId,
-      functionId: null,
-      type: "multiple_choice",
-      statement: `Which option is correct for ${title}? Pick exactly one answer.`,
-      desiredAnswer: "Option A is the answer key.",
-      options: [
-        { label: "A", text: "The correct answer", isCorrect: correctIsA },
-        { label: "B", text: "The wrong answer", isCorrect: !correctIsA },
-      ],
-      rationale: "The answer key marks the correct option.",
-    },
-  });
-  expect(result.status, JSON.stringify(result.body)).toBe(200);
-  expect(result.body.ok).toBe(true);
-  expect(typeof result.body.key).toBe("string");
-  return result.body.key!;
 }
 
 async function createInvalidOpenEndedQuestion(
@@ -204,46 +176,14 @@ async function createAssessment(page: Page, name: string): Promise<number> {
   return id;
 }
 
-async function addQuestionThroughBuilder(
-  page: Page,
-  question: { title: string; typeLabel: "Multiple choice" | "Single prompt" | "Conversation"; notReady?: boolean },
-): Promise<void> {
-  // Strict Question ownership (#394): the retired Question-log picker is gone. The
-  // fixture Question is created owned by this Assessment through the creation API;
-  // the builder shows it once it is an ordered member. The product flow (New
-  // question / Import config inside the builder) is covered by rubric-config.spec.ts.
-  const assessmentId = Number(page.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
-  expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
-  const client = new Client({ connectionString: databaseUrl() });
-  await client.connect();
-  let questionId: number;
-  try {
-    const result = await client.query<{ id: number }>(
-      "select id from questions where title = $1 order by id desc limit 1",
-      [question.title],
-    );
-    questionId = Number(result.rows[0]?.id);
-  } finally {
-    await client.end();
-  }
-  expect(Number.isInteger(questionId) && questionId > 0, `Question ${question.title} exists`).toBe(true);
-  const current = await apiFetch<{ assessment?: { questionIds?: number[]; questions?: { questionId: number }[] } }>(
-    page,
-    { url: `/api/admin/assessments/${assessmentId}` },
-  );
-  expect(current.status).toBe(200);
-  const existingIds = current.body.assessment?.questionIds ?? current.body.assessment?.questions?.map((q) => q.questionId) ?? [];
-  if (!existingIds.includes(questionId)) {
-    const patched = await apiFetch(page, {
-      url: `/api/admin/assessments/${assessmentId}`,
-      method: "PATCH",
-      body: { questionIds: [...existingIds, questionId] },
-    });
-    expect(patched.status, JSON.stringify(patched.body)).toBe(200);
-  }
+async function expectQuestionInBuilder(page: Page, title: string): Promise<void> {
+  // Strict Question ownership (#394): creating a Question inside its Assessment
+  // appends it to the ordered membership, so the builder shows it without a
+  // separate attach step. The product New question / Import config flow inside
+  // the builder is covered by rubric-config.spec.ts.
   await page.reload();
   await page.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Questions", exact: true }).click();
-  await expect(page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem").filter({ hasText: question.title })).toHaveCount(1);
+  await expect(page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem").filter({ hasText: title })).toHaveCount(1);
 }
 
 async function publishThroughBuilder(page: Page): Promise<void> {
@@ -350,9 +290,9 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
 
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
 
-  await test.step("prepare its own Assessments and their owned Questions (two MCQ, one material-valid not-ready, one material-invalid)", async () => {
+  await test.step("prepare its own Assessments and owned Questions (one material-valid not-ready, one material-invalid)", async () => {
     // Every Question is created inside its owning Assessment (#394); create the
-    // three shells first so each fixture Question has exactly one owner.
+    // three shells first so each setup Question has exactly one owner.
     journeyId = await createAssessment(page, journeyName);
     draftValidId = await createAssessment(page, draftValidName);
     invalidAssessmentId = await createAssessment(page, invalidAssessmentName);
@@ -368,13 +308,14 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     await expect(blockedPreview).toHaveAttribute("aria-disabled", "true");
     await expect(blockedPreview).toHaveAttribute("title", "Add at least one Question before previewing this Assessment.");
 
-    // The two MCQ fixtures are created after the empty-Assessment blocker so the
-    // journey starts genuinely empty; each is owned by this Assessment on creation.
-    q1Key = await createMcqQuestion(page, q1Title, true, journeyId);
-    q2Key = await createMcqQuestion(page, q2Title, false, journeyId);
+    // The two Multiple Choice Selection setup Questions are created after the
+    // empty-Assessment blocker so the journey starts genuinely empty; each is
+    // owned by this Assessment on creation and joins its ordered membership.
+    q1Key = await createOwnedMcqQuestion(page, { assessmentId: journeyId, title: q1Title, correct: "A" });
+    q2Key = await createOwnedMcqQuestion(page, { assessmentId: journeyId, title: q2Title, correct: "B" });
     await page.goto(`/admin/assessments/${journeyId}`);
-    await addQuestionThroughBuilder(page, { title: q1Title, typeLabel: "Multiple choice" });
-    await addQuestionThroughBuilder(page, { title: q2Title, typeLabel: "Multiple choice" });
+    await expectQuestionInBuilder(page, q1Title);
+    await expectQuestionInBuilder(page, q2Title);
 
     const preview = bar.getByRole("link", { name: "Preview assessment" });
     await expect(preview).toHaveAttribute("href", `/admin/assessments/${journeyId}/preview`);
@@ -525,11 +466,7 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
   await test.step("material-valid not-ready Question previews on every surface and in the Assessment preview", async () => {
     // Builder: material-valid even though the Question is Not Ready and the Assessment is a Draft.
     await page.goto(`/admin/assessments/${draftValidId}`);
-    await addQuestionThroughBuilder(page, {
-      title: validNotReadyTitle,
-      typeLabel: "Single prompt",
-      notReady: true,
-    });
+    await expectQuestionInBuilder(page, validNotReadyTitle);
     const bar = page.locator("#assessment-bar");
     const builderPreview = bar.getByRole("link", { name: "Preview assessment" });
     await expect(builderPreview).toHaveAttribute("href", `/admin/assessments/${draftValidId}/preview`);
@@ -574,11 +511,7 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
   await test.step("material-invalid Question blocks every surface with the same reason", async () => {
     // Builder: the Preview action is disabled with the material reason.
     await page.goto(`/admin/assessments/${invalidAssessmentId}`);
-    await addQuestionThroughBuilder(page, {
-      title: invalidTitle,
-      typeLabel: "Single prompt",
-      notReady: true,
-    });
+    await expectQuestionInBuilder(page, invalidTitle);
     const bar = page.locator("#assessment-bar");
     const blockedBuilderPreview = bar.getByText("Preview assessment", { exact: true });
     await expect(blockedBuilderPreview).toHaveAttribute("aria-disabled", "true");
