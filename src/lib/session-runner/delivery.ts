@@ -85,11 +85,13 @@ export type SessionDelivery =
 /**
  * What a finished or expired Session does on each surface.
  *
- * - `leave`: a Conversation navigates away (direct home).
+ * - `leave`: the Session navigates away (the direct employee take returns to the
+ *   employee home, for either surface — never an immediate per-Question result).
  * - `session-report`: a Conversation navigates to its stored Session report.
  * - `attempt-handoff`: an Attempt stays on the Question and hands off to the
  *   Assessment (Next question / Submit assessment).
- * - `result`: a single-turn Session stays and renders the result footer.
+ * - `result`: a Preview single-turn Session stays and renders the result footer
+ *   with its Session-report link.
  * - `stay`: the surface stays put (the Assessment preview journey shell owns
  *   the next step).
  */
@@ -155,17 +157,21 @@ export function deliveryAdapter(spec: SessionDelivery): DeliveryAdapter {
   }
 }
 
-/** The employee's direct take: a Session under the Question alone. */
+/**
+ * The employee's direct take: a Session under the Question alone.
+ *
+ * Neither surface shows an immediate per-Question result or a Session-report
+ * link (#366): finishing a direct Session returns to the employee home. The
+ * Session is still scored and recorded behind the scenes for the admin Session
+ * report; the employee reads consolidated Assessment reports instead.
+ */
 function directDelivery(spec: Extract<SessionDelivery, { mode: "direct" }>): DeliveryAdapter {
   return {
     mode: "direct",
     startPayload: (questionKey) => ({ questionKey }),
     attempt: null,
     resume: spec.resume,
-    finish: (surface) =>
-      surface === "conversation"
-        ? { kind: "leave", href: spec.homeHref }
-        : { kind: "result", note: "Attempt recorded", reportLink: false, newAttempt: false },
+    finish: () => ({ kind: "leave", href: spec.homeHref }),
     preview: null,
     backHref: spec.homeHref,
     backLabel: "Employee home",

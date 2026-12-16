@@ -10,6 +10,7 @@ The shared foundation (`src/lib/assessment-attempt-clock.ts`,
 `src/lib/assessment-attempts.ts`, `src/lib/assessment-attempt-reads.ts`,
 `src/lib/assessment-attempt-runtime.ts`, `src/lib/assessment-monitoring.ts`,
 `src/lib/assessment-delivery.ts`, `src/lib/assessment-repository.ts`,
+`src/lib/learner-labels.ts`, `src/lib/course-catalogue.ts`,
 `src/lib/types.ts`,
 `src/lib/attempt-policy.ts`, `src/lib/repository.ts`,
 `src/lib/engine/**`, `src/lib/db/schema.ts`) is the seam; surface tickets consume
@@ -94,14 +95,20 @@ Session-only finaliser `engineSessionFinaliser` and binds it through
 `isAttemptDue` (in-progress and at/after its deadline),
 `hasAttemptDeadlinePassed` (status-independent deadline comparison),
 `attemptSecondsRemaining` (floored at zero), and
-`reconcileDueAttempts({ organizationId, employeeId?, assessmentId?, attemptIds?, now?, finalizeSession, engineOptions? })`
+`reconcileDueAttempts({ organizationId, employeeId?, assessmentId?, attemptIds?, now?, finalizeSession, scorePendingSessions, engineOptions? })`
 → ids of the Attempts auto-submitted. Reconciliation hands every live examinee
 Session in scope to the injected `SessionFinaliser` port, then settles each due
-Attempt as `submitted` / `time_limit`; it is idempotent and catches a finaliser
-failure so the Attempt still auto-submits. The finaliser only finalises a Session
-and never re-enters reconciliation. `engineSessionFinaliser` (defined beside the
-Session Engine's lazy expiry and re-exported by `assessment-attempt-runtime.ts`)
-is the production binding; `reconcileAttemptClock` is the production-bound
+Attempt as `submitted` / `time_limit`, then calls the injected
+`scorePendingSessions: AttemptScoring` port for every in-scope submitted Attempt
+that still has `pending` Session records (deferred scoring, #366); it is
+idempotent and catches a finaliser failure so the Attempt still auto-submits. The
+finaliser only finalises a Session and never re-enters reconciliation. The
+production scoring binding is `engineAttemptScorer` (defined in
+`src/lib/engine/attempt-scoring.ts`, re-exported by
+`assessment-attempt-runtime.ts`): it turns every `pending` Session record of a
+submitted Attempt into `scored` (answer key), `scoring` (judge job enqueued) or
+`unscored` (no-rubric Conversation) exactly once. `engineSessionFinaliser` is the
+production finaliser binding; `reconcileAttemptClock` is the production-bound
 reconcile helper. No other module checks the Attempt deadline or runs an expiry
 loop; the Session Engine's public `expireIfDue`/`finishSession` settle the
 Attempt through the clock after a Session is finalised.
@@ -128,9 +135,12 @@ Lifecycle: `startOrResumeAssessmentAttempt`, `resolveAssessmentAttemptForSession
 `submitAssessmentAttempt`, `getAssessmentAttemptById`,
 `getAssessmentAttemptByNumber`, `listAssessmentAttemptsForEmployee`,
 `countFinishedAssessmentAttempts`. The first three take the injected
-`finalizeSession` port (plus optional `engineOptions`) and settle a due Attempt
-through `reconcileDueAttempts`; production and tests supply the port through
-`assessment-attempt-runtime.ts` or a fake finaliser respectively.
+`finalizeSession` port and the `scorePendingSessions` deferred-scoring port (plus
+optional `engineOptions`) and settle a due Attempt through `reconcileDueAttempts`;
+production and tests supply the ports through `assessment-attempt-runtime.ts` or
+fake ports respectively. Explicit Submit calls the scoring port after the Attempt
+is stored submitted, and a repeat Submit calls it again so any remaining pending
+Session records can be retried idempotently.
 
 Derivation: `describeAssessmentDueDate` (`Due 3 days ago` overdue wording); the
 Attempt result and Final Score derivation live in
@@ -209,12 +219,24 @@ started work and are reported separately.
 - **Submit.** Explicit, idempotent, only while every Question in the pinned version
   has a finished Session; a repeat Submit is a no-op. At/after the deadline the
   Attempt completes as `submission_reason = time_limit` regardless (unanswered
-  Questions count 0).
+  Questions count 0). Submit triggers the idempotent scoring of the Attempt's
+  `pending` Session records: Multiple choice is scored synchronously against its
+  answer key; Single prompt and instrumented Conversation enqueue their existing
+  per-Question judge jobs (Session record `scoring`, Session `judge_status =
+  pending`); a no-rubric Conversation settles `unscored`. A repeat Submit never
+  re-scores or re-enqueues a Session that has left `pending`.
+- **Question finish in an employee Attempt.** A finished Question records its
+  Session record as `pending` with its answer/transcript/deliverable and evidence,
+  no `resultJson`, no score columns and no judge job; the finish response carries
+  no result and no judge pending. Direct employee Sessions and Admin Preview Runs
+  keep scoring at finish.
 - **Deadline auto-submit.** Any lazy read or write reconciles the Attempt clock:
   live Sessions are handed to the Session Engine finaliser first (a Session with a
-  Turn becomes a judged Session record; a zero-Turn Session is abandoned), then
-  the Attempt stores `submitted` / `time_limit`. Nothing is written to a result at
-  Submit; scores derive from the Sessions.
+  Turn becomes a pending Session record in an Attempt; a zero-Turn Session is
+  abandoned), then the Attempt stores `submitted` / `time_limit`, then the scoring
+  port scores every pending Session record once. The Attempt result and Final
+  Score are derived on read from the Session records; no aggregated Attempt result
+  row is stored.
 - **Ready gate inside an Attempt.** A new Session still requires the Question to be
   Ready. If it drops Ready, the journey shows the unavailable plate, the Attempt
   stays resumable and the deadline keeps running; restoring Ready allows
@@ -222,10 +244,11 @@ started work and are reported separately.
 - **Attempt score (`equal-question@1`).** Every Question in the pinned snapshot
   counts equally (1/N). MCQ uses its answer-key score; weighted Questions use their
   published weights; a Question with no scored Session (unanswered, unscored,
-  failed judge) counts 0 and sets the zero flag; a pending judge keeps the Attempt
-  in `scoring` with `score: null`. `assessment-attempt-result.ts` computes the
-  score, per-question contributions, zero counts, display dimensions/weights and
-  cohort dimension scores once; the report, preview and cohort consume that result.
+  failed judge or a still-`pending` Session record) counts 0 and sets the zero
+  flag; an outcome row in `scoring` with a pending judge keeps the Attempt in
+  `scoring` with `score: null`. `assessment-attempt-result.ts` computes the score,
+  per-question contributions, zero counts, display dimensions/weights and cohort
+  dimension scores once; the report, preview and cohort consume that result.
   Nothing per-Question is explained in the report.
 - **Final Score.** Always labelled **Final Score** with its Attempt context:
   `finalScore`, `finalScoreContext` (`aggregation`, `attemptsUsed`,

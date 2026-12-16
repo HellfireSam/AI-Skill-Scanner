@@ -126,7 +126,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 | 0062 | [ADR-0062: Published-Assessment delivery](docs/adr/0062-published-assessment-delivery.md) | accepted (13 December 2026; T-R1-242 implementation, issue #334). | amends [0017](docs/adr/0017-attempt-policy.md); amended-by [0065](docs/adr/0065-assessment-level-attempt-model.md) |
 | 0063 | [ADR-0063: Function-free Questions](docs/adr/0063-function-free-questions.md) | accepted (13 December 2026; T-R1-273 implementation, issue #325); the config breadcrumb's Function segment is removed by T-20261214-001 (14…) | — |
 | 0064 | [ADR-0064: One Reference prompt per Single prompt Question](docs/adr/0064-one-reference-prompt.md) | accepted (14 December 2026; T-20261214-001 implementation). | — |
-| 0065 | [ADR-0065: The Assessment-level Attempt model](docs/adr/0065-assessment-level-attempt-model.md) | accepted (14 December 2026; employee walkthrough implementation #337–#347). | supersedes [0017](docs/adr/0017-attempt-policy.md); supersedes [0023](docs/adr/0023-attempt-policy-snapshots-and-final-score.md); amends [0059](docs/adr/0059-assessment-container-owned-scoring.md); amends [0062](docs/adr/0062-published-assessment-delivery.md) |
+| 0065 | [ADR-0065: The Assessment-level Attempt model](docs/adr/0065-assessment-level-attempt-model.md) | accepted (14 December 2026; employee walkthrough implementation #337–#347; amended 16 December 2026 by the employee-walkthrough refinement batch…) | supersedes [0017](docs/adr/0017-attempt-policy.md); supersedes [0023](docs/adr/0023-attempt-policy-snapshots-and-final-score.md); amends [0059](docs/adr/0059-assessment-container-owned-scoring.md); amends [0062](docs/adr/0062-published-assessment-delivery.md) |
 
 ## Refresh
 

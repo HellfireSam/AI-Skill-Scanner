@@ -311,17 +311,41 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       await expect(keepWorking).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Submit assessment", exact: true })).toBeVisible();
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      await expect(employee.locator('a[href*="/result"]')).toHaveCount(0);
+      // Deferred scoring (#366): no score, result or feedback before Submit.
+      for (const absent of [
+        "Final Score",
+        "This Attempt's overall score",
+        "Your learner label",
+        "Result breakdown",
+        "What you did well",
+        "What to work on",
+        "Measurement certificate",
+        "Weighted total",
+      ]) {
+        await expect(employee.getByText(absent)).toHaveCount(0);
+      }
 
-      // Keep working dismisses the overlay; the explicit Submit stays available.
+      // Keep working dismisses the overlay; the explicit Submit stays available
+      // and still shows no score before it is pressed.
       await keepWorking.click();
       await expect(employee.getByRole("dialog", { name: `Submit ${assessmentName}?` })).toHaveCount(0);
       const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
       await expect(submit).toBeVisible();
+      await expect(employee.getByText("Final Score")).toHaveCount(0);
       await submit.click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
       );
       await expect(employee.getByRole("heading", { name: "Assessment report" })).toBeVisible();
+      // v5 Dossier C: Next steps replaces Recommended courses; a full-marks
+      // MCQ-only Attempt shows the honest fallback and no per-Question result heading.
+      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
+      await expect(
+        employee.getByText("No recommended next steps for this Attempt.", { exact: true }),
+      ).toBeVisible();
+      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
+      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
       // The report never offers Retake/New attempt; they live on the list.
       await expect(employee.getByRole("link", { name: /Retake|New attempt/i })).toHaveCount(0);
       await expect(employee.getByRole("button", { name: /Retake|New attempt/i })).toHaveCount(0);

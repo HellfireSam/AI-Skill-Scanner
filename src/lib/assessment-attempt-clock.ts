@@ -7,19 +7,22 @@
  *   ({@link hasAttemptDeadlinePassed}, {@link attemptSecondsRemaining});
  * - reconciliation ({@link reconcileDueAttempts}): hand every live examinee
  *   Session in scope to the injected Session-finaliser port, then auto-submit
- *   every due Attempt with `submission_reason = time_limit`.
+ *   every due Attempt with `submission_reason = time_limit`, then hand every
+ *   submitted Attempt that still has pending Session records to the injected
+ *   Attempt-scoring port (#366).
  *
- * The Session-finaliser is an injected port because the Attempt core is
- * Engine-free (the Engine imports it) while finalising a Session with Turns is
- * the Session Engine's job. Production binds the Session Engine in
- * `assessment-attempt-runtime.ts`; tests inject a fake finaliser directly. This
- * module never imports the Engine facade and no other module re-implements the
- * Attempt deadline check or runs its own expiry loop.
+ * The Session-finaliser and Attempt-scoring are injected ports because the
+ * Attempt core is Engine-free (the Engine imports it) while finalising a Session
+ * with Turns and scoring pending Question Sessions are the Session Engine's job.
+ * Production binds the Session Engine in `assessment-attempt-runtime.ts`; tests
+ * inject a fake finaliser and a spy/no-op scorer directly. This module never
+ * imports the Engine facade and no other module re-implements the Attempt
+ * deadline check or runs its own expiry loop.
  */
 
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "./db/client";
-import { assessmentAttempts, sessions } from "./db/schema";
+import { assessmentAttempts, attempts, sessions } from "./db/schema";
 import type { EngineOptions } from "./engine/ports";
 import type { AssessmentAttemptRecord, AssessmentAttemptStatus } from "./types";
 
@@ -69,6 +72,24 @@ export interface SessionFinaliserArgs {
 
 export type SessionFinaliser = (args: SessionFinaliserArgs) => Promise<void>;
 
+/**
+ * The injected Attempt-scoring seam (#366). One call scores every `pending`
+ * Session record of a submitted Attempt exactly once: Multiple choice from the
+ * stored answer key, weighted Questions by building and enqueuing their existing
+ * per-Question judge jobs, an uninstrumented Conversation as `unscored`. It is
+ * idempotent — already scored/scoring/unscored records are skipped — so repeat
+ * Submit, auto-submit and read reconciliation can call it safely, and a failed
+ * dispatch leaves that record `pending` for the next call to retry.
+ */
+export interface AttemptScoringArgs {
+  organizationId: number;
+  attemptId: number;
+  now: string;
+  engineOptions?: EngineOptions;
+}
+
+export type AttemptScoring = (args: AttemptScoringArgs) => Promise<void>;
+
 export interface ReconcileDueAttemptsArgs {
   organizationId: number;
   /** Restrict live Sessions and Attempts to one Employee. */
@@ -79,6 +100,8 @@ export interface ReconcileDueAttemptsArgs {
   attemptIds?: readonly number[];
   now?: string;
   finalizeSession: SessionFinaliser;
+  /** The idempotent pending-Session scorer (production binds the Session Engine). */
+  scorePendingSessions: AttemptScoring;
   engineOptions?: EngineOptions;
 }
 
@@ -87,12 +110,16 @@ export interface ReconcileDueAttemptsArgs {
  *
  * 1. every live examinee Session in scope is handed to `finalizeSession`;
  * 2. every in-progress Attempt in scope that is due auto-submits with
- *    `submission_reason = time_limit`.
+ *    `submission_reason = time_limit`;
+ * 3. every auto-submitted Attempt and every already-submitted Attempt in scope
+ *    that still has `pending` Session records is handed to
+ *    `scorePendingSessions` (idempotent pending scoring, #366).
  *
- * Idempotent: a submitted or not-yet-due Attempt is returned untouched, and a
+ * Idempotent: a submitted or not-yet-due Attempt is returned untouched, a
  * Session-finaliser failure leaves that Session for the next lazy read while
- * the Attempt still auto-submits. Returns the ids of the Attempts this call
- * auto-submitted.
+ * the Attempt still auto-submits, and a scoring failure leaves the pending
+ * Session records for the next Submit or read reconciliation.
+ * Returns the ids of the Attempts this call auto-submitted.
  */
 export async function reconcileDueAttempts(args: ReconcileDueAttemptsArgs): Promise<number[]> {
   const now = resolveNow(args.now);
@@ -163,6 +190,46 @@ export async function reconcileDueAttempts(args: ReconcileDueAttemptsArgs): Prom
       )
       .returning({ id: assessmentAttempts.id });
     if (updated[0]) expired.push(row.id);
+  }
+
+  // Deferred Attempt scoring (#366): score every pending Question Session in
+  // each auto-submitted Attempt, and retry any submitted Attempt in scope that
+  // still carries pending Session records (for example after a failed dispatch).
+  const pendingConditions = [
+    eq(assessmentAttempts.organizationId, args.organizationId),
+    eq(assessmentAttempts.status, "submitted"),
+    eq(attempts.status, "pending"),
+    eq(sessions.organizationId, args.organizationId),
+    eq(sessions.origin, "examinee"),
+  ];
+  if (args.employeeId !== undefined) pendingConditions.push(eq(assessmentAttempts.employeeId, args.employeeId));
+  if (args.assessmentId !== undefined) pendingConditions.push(eq(assessmentAttempts.assessmentId, args.assessmentId));
+  if (args.attemptIds !== undefined) {
+    pendingConditions.push(inArray(assessmentAttempts.id, [...args.attemptIds]));
+  }
+  const pendingRows = await getDb()
+    .select({ attemptId: sessions.assessmentAttemptId })
+    .from(sessions)
+    .innerJoin(attempts, eq(attempts.sessionId, sessions.id))
+    .innerJoin(assessmentAttempts, eq(assessmentAttempts.id, sessions.assessmentAttemptId))
+    .where(and(...pendingConditions))
+    .groupBy(sessions.assessmentAttemptId);
+  const attemptIdsToScore = new Set<number>(expired);
+  for (const row of pendingRows) {
+    if (row.attemptId !== null) attemptIdsToScore.add(row.attemptId);
+  }
+  for (const attemptId of attemptIdsToScore) {
+    try {
+      await args.scorePendingSessions({
+        organizationId: args.organizationId,
+        attemptId,
+        now,
+        engineOptions: args.engineOptions,
+      });
+    } catch {
+      // A failed dispatch leaves that Question's Session record `pending` for the
+      // next Submit or read reconciliation; other Attempts still score.
+    }
   }
   return expired;
 }

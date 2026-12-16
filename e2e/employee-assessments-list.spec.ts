@@ -485,6 +485,23 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
       );
       await employee.getByRole("button", { name: "Submit & evaluate" }).click();
       expect((await finishResponse).status()).toBe(200);
+      // #366 deferred scoring: finishing the Question records only the handoff
+      // (the last-Question Submit confirmation). No per-Question result or score
+      // is shown before the explicit Submit assessment below.
+      const submitDialog = employee.getByRole("dialog", { name: `Submit ${dedicatedName}?` });
+      await expect(submitDialog).toBeVisible({ timeout: 60_000 });
+      await expect(submitDialog.getByText("All Questions finished", { exact: true })).toBeVisible();
+      await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      for (const absent of [
+        "Final Score",
+        "This Attempt's overall score",
+        "Your learner label",
+        "Result breakdown",
+        "Measurement certificate",
+        "Weighted total",
+      ]) {
+        await expect(employee.getByText(absent)).toHaveCount(0);
+      }
 
       const submitted = await employeePost(
         employee,

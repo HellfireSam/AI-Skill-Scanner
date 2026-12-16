@@ -27,6 +27,7 @@ import {
   hasAttemptDeadlinePassed,
   isAttemptDue,
   reconcileDueAttempts,
+  type AttemptScoring,
   type SessionFinaliser,
 } from "./assessment-attempt-clock";
 import { getAssessment, getAssessmentVersion, getLatestAssessmentVersion } from "./assessment-repository";
@@ -281,11 +282,14 @@ async function maxAttemptNumber(
 }
 
 /**
- * The Attempt clock port supplied by the caller. Production binds the Session
- * Engine through `assessment-attempt-runtime.ts`; tests inject a fake finaliser.
+ * The Attempt clock ports supplied by the caller. Production binds the Session
+ * Engine through `assessment-attempt-runtime.ts`; tests inject a fake finaliser
+ * and a spy/no-op (or production) pending-Session scorer.
  */
 interface AttemptClockArgs {
   finalizeSession: SessionFinaliser;
+  /** Idempotent pending-Session scoring for a submitted Attempt (#366). */
+  scorePendingSessions: AttemptScoring;
   engineOptions?: EngineOptions;
 }
 
@@ -337,6 +341,7 @@ export async function startOrResumeAssessmentAttempt(
       attemptIds: [inProgress.id],
       now,
       finalizeSession: args.finalizeSession,
+      scorePendingSessions: args.scorePendingSessions,
       engineOptions: args.engineOptions,
     });
     const current = (await getAssessmentAttemptById(args.organizationId, inProgress.id)) ?? inProgress;
@@ -452,6 +457,7 @@ export async function resolveAssessmentAttemptForSession(
       employeeId: args.employeeId,
       now,
       finalizeSession: args.finalizeSession,
+      scorePendingSessions: args.scorePendingSessions,
       engineOptions: args.engineOptions,
     });
     attempt = started.attempt;
@@ -463,6 +469,7 @@ export async function resolveAssessmentAttemptForSession(
       attemptIds: [attempt.id],
       now,
       finalizeSession: args.finalizeSession,
+      scorePendingSessions: args.scorePendingSessions,
       engineOptions: args.engineOptions,
     });
     if (!expired.includes(attempt.id)) {
@@ -537,9 +544,15 @@ export async function resolveAssessmentAttemptForSession(
 /**
  * Server-authoritative explicit Submit.
  *
- * - Repeat Submit is a no-op returning the stored Attempt.
+ * - Repeat Submit is an idempotent no-op returning the stored Attempt; it still
+ *   calls the idempotent pending-Session scorer, which retries a previously
+ *   failed dispatch but never re-scores or enqueues a duplicate judge job (#366).
  * - Before the deadline, every Question in the pinned version must have a
  *   finished Session; an incomplete Attempt is refused with `ATTEMPT_INCOMPLETE`.
+ * - On submit every pending Question Session record in the Attempt is scored
+ *   exactly once: Multiple choice synchronously from the answer key, weighted
+ *   Questions by their existing per-Question judge jobs, an uninstrumented
+ *   Conversation as `unscored`. Scoring failures leave pending records to retry.
  * - At/after the deadline the Attempt completes as `time_limit` (unanswered
  *   Questions count 0), so a late Submit still ends the attempt instead of failing.
  */
@@ -567,7 +580,26 @@ export async function submitAssessmentAttempt(
   ) {
     throw new SessionEngineError("ATTEMPT_NOT_FOUND", "Attempt not found.");
   }
-  if (attempt.status === "submitted") return attempt;
+  const scorePending = async (attemptId: number): Promise<void> => {
+    try {
+      await args.scorePendingSessions({
+        organizationId: args.organizationId,
+        attemptId,
+        now,
+        engineOptions: args.engineOptions,
+      });
+    } catch {
+      // Scoring is retry-safe: a failed dispatch leaves the Question's Session
+      // record `pending` for the next Submit or read reconciliation.
+    }
+  };
+  if (attempt.status === "submitted") {
+    // Repeat Submit is an idempotent no-op: the scorer only touches Session
+    // records still pending, so it retries an earlier failed dispatch without
+    // re-scoring a scored Question or enqueuing a duplicate judge job.
+    await scorePending(attempt.id);
+    return attempt;
+  }
 
   const deadlinePassed = isAttemptDue(attempt, now);
   if (deadlinePassed) {
@@ -576,6 +608,7 @@ export async function submitAssessmentAttempt(
       attemptIds: [attempt.id],
       now,
       finalizeSession: args.finalizeSession,
+      scorePendingSessions: args.scorePendingSessions,
       engineOptions: args.engineOptions,
     });
     const current = await getAssessmentAttemptById(args.organizationId, attempt.id);
@@ -622,9 +655,18 @@ export async function submitAssessmentAttempt(
       ),
     )
     .returning();
-  if (updated[0]) return mapAttemptRow(updated[0]);
+  if (updated[0]) {
+    const submitted = mapAttemptRow(updated[0]);
+    // Explicit Submit assessment: score every pending Question in the Attempt
+    // exactly once (Multiple choice synchronously, weighted via their judge jobs).
+    await scorePending(submitted.id);
+    return submitted;
+  }
   const current = await getAssessmentAttemptById(args.organizationId, attempt.id);
   if (!current) throw new SessionEngineError("ATTEMPT_NOT_FOUND", "Attempt not found.");
+  // A concurrent Submit won the transition; make sure any still-pending Session
+  // records are scored too (the scorer is idempotent).
+  if (current.status === "submitted") await scorePending(current.id);
   return current;
 }
 

@@ -649,7 +649,11 @@ export const attempts = pgTable(
     promptText: text("prompt_text"),
     selectedOptions: text("selected_options"),
     agentOutput: text("agent_output"),
-    /** Null while an Open-Ended Attempt is still in `scoring`. */
+    /**
+     * Null while the Session record is `pending` (an employee Assessment Attempt
+     * Question awaiting Submit assessment, #366) or an Open-Ended Attempt is
+     * still in `scoring`.
+     */
     resultJson: text("result_json"),
     /** Provenance the Attempt ran (ADR-0026): configuration version and harness hash. */
     configurationVersion: integer("configuration_version"),
@@ -688,7 +692,9 @@ export const attempts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
   },
   (table) => [
-    check("attempts_status_check", sql`${table.status} in ('scored', 'scoring', 'failed', 'unscored')`),
+    // #366 adds `pending`: a finished Question inside an in-progress employee
+    // Assessment Attempt, awaiting Submit assessment for its score or judge job.
+    check("attempts_status_check", sql`${table.status} in ('pending', 'scored', 'scoring', 'failed', 'unscored')`),
     check("attempts_max_attempts_check", sql`${table.maxAttempts} >= 0`),
     check("attempts_attempt_aggregation_check", sql`${table.attemptAggregation} in ('first', 'latest', 'highest', 'average')`),
     index("idx_attempts_question").on(table.questionId),

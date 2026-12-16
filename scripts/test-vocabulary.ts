@@ -51,7 +51,11 @@ function assertCopy(map: Record<string, StateCopy>, keys: readonly string[], nam
 function main(): void {
   console.log("Stored values map to interface copy");
   assertCopy(SESSION_STATUS_COPY as Record<string, StateCopy>, ["active", "finished", "expired", "abandoned"], "Session status");
-  assertCopy(ATTEMPT_STATUS_COPY as Record<string, StateCopy>, ["unscored", "scoring", "scored", "failed"], "Attempt status");
+  assertCopy(
+    ATTEMPT_STATUS_COPY as Record<string, StateCopy>,
+    ["pending", "unscored", "scoring", "scored", "failed"],
+    "Attempt status",
+  );
   assertCopy(GUARDRAIL_OUTCOME_COPY as Record<string, StateCopy>, ["allow", "warn", "throttle", "block"], "Guardrail outcome");
   assertCopy(VALIDATION_STATUS_COPY as Record<string, StateCopy>, ["queued", "running", "passed", "failed"], "Validation status");
   assertCopy(
@@ -63,6 +67,7 @@ function main(): void {
   console.log("Product vocabulary replaces the stored words");
   assert(SESSION_STATUS_COPY.finished.label === "Finished", "an explicitly finished Session reads Finished");
   assert(SESSION_STATUS_COPY.expired.label === "Finished", "a Session that reached its time limit reads Finished");
+  assert(ATTEMPT_STATUS_COPY.pending.label === "Pending scoring", "a pending Session record reads Pending scoring");
   assert(ATTEMPT_STATUS_COPY.unscored.label === "No score", "a no-instrument Conversation Attempt reads No score");
   assert(ATTEMPT_STATUS_COPY.scoring.label === "Scoring in progress", "a scoring Attempt is Scoring in progress");
   assert(GUARDRAIL_OUTCOME_COPY.allow.label === "Allowed", "an allow verdict reads Allowed, not allow");

@@ -24,6 +24,7 @@ import {
 import { JUDGE_EXECUTION_TIMING_MS } from "../types";
 import {
   attemptInsertValues,
+  pendingAttemptInsertValues,
   scoringAttemptInsertValues,
   scoringConversationAttemptInsertValues,
   unscoredAttemptInsertValues,
@@ -58,6 +59,26 @@ import {
 } from "./types";
 
 /**
+ * True for an employee Session that runs inside an Assessment-level Attempt.
+ * Its finish records the answer/transcript/deliverable and evidence in a
+ * `pending` Session record but scores nothing and enqueues no judge: Submit
+ * assessment (or the deadline auto-submit) scores every pending Question once
+ * (#366). Direct employee Sessions and Preview Sessions keep scoring at finish.
+ */
+function isAssessmentAttemptSession(session: {
+  origin: string;
+  employeeId: number | null;
+  assessmentAttemptId?: number | null;
+}): boolean {
+  return (
+    session.origin === "examinee" &&
+    session.employeeId !== null &&
+    session.assessmentAttemptId !== null &&
+    session.assessmentAttemptId !== undefined
+  );
+}
+
+/**
  * Finishes (or time-limit expires) one Session through the commit kernel. A
  * zero-Turn expiry abandons the Session; an explicit finish requires at least one
  * Turn. The caller loads the resulting Session state. Returns the Assessment
@@ -88,8 +109,9 @@ export async function finalizeSession(
   // only when its pinned instrument has rubric fields (ADR-0036). A Conversation
   // with no rubric fields keeps the unscored evidence path and never starts the
   // producer queue.
+  const deferredAttemptScoring = isAssessmentAttemptSession(sessionRow.session);
   const conversationWillJudge = question.type === "conversation" && question.fields.length > 0;
-  if (question.type === "open_ended" || conversationWillJudge) {
+  if (!deferredAttemptScoring && (question.type === "open_ended" || conversationWillJudge)) {
     const pendingTurns = await listTurns(db, organizationId, sessionId);
     if (pendingTurns.length > 0) await judgeDispatcher.warm?.();
   }
@@ -211,21 +233,33 @@ export async function finalizeSession(
             const attempt =
               session.origin === "examinee" && session.employeeId !== null
                 ? {
-                    values: instrumented
-                      ? scoringConversationAttemptInsertValues({
+                    values: deferredAttemptScoring
+                      ? // Attempt Session: record the deliverable, Submission and
+                        // evidence as a pending Session record; Submit assessment
+                        // scores and judges it (#366).
+                        pendingAttemptInsertValues({
                           question,
                           session,
+                          turn: turns[0] ?? null,
                           evidenceJson,
                           now,
                           usage: attemptUsage,
                         })
-                      : unscoredAttemptInsertValues({
-                          question,
-                          session,
-                          evidenceJson,
-                          now,
-                          usage: attemptUsage,
-                        }),
+                      : instrumented
+                        ? scoringConversationAttemptInsertValues({
+                            question,
+                            session,
+                            evidenceJson,
+                            now,
+                            usage: attemptUsage,
+                          })
+                        : unscoredAttemptInsertValues({
+                            question,
+                            session,
+                            evidenceJson,
+                            now,
+                            usage: attemptUsage,
+                          }),
                     attachUsage: true,
                   }
                 : undefined;
@@ -235,8 +269,10 @@ export async function finalizeSession(
             // part of its evidence, but it never creates a Session record. The job
             // is enqueued in the same transaction so a crash cannot leave a pending
             // judgment with no consumer.
+            // An employee Assessment Attempt defers its judge job to Submit
+            // assessment; direct and Preview Sessions keep judging at finish.
             let payload: ReturnType<typeof prepareConversationJudgePayload> = null;
-            if (instrumented) {
+            if (instrumented && !deferredAttemptScoring) {
               const attachmentTexts: Record<number, string> = {};
               for (const row of artifactRows) {
                 if (row.extractedText) attachmentTexts[row.id] = row.extractedText;
@@ -323,6 +359,42 @@ export async function finalizeSession(
         // enqueued in this same transaction, and no result is fabricated. Its
         // projection has always been written before the enqueue.
         const turn = turns[0];
+        if (deferredAttemptScoring) {
+          // Employee Assessment Attempt: the prompt/answer and Agent runs are
+          // recorded as a `pending` Session record; Submit assessment builds and
+          // enqueues the judge job (#366).
+          const plan: FinishWritePlan = {
+            kind: "finish",
+            then: (): FinishWrites => ({
+              kind: "complete",
+              attempt: {
+                values: pendingAttemptInsertValues({ question, session, turn: turn ?? null, now }),
+                attachUsage: true,
+              },
+              projection: () => ({
+                status,
+                endedAt: now,
+                resultJson: null,
+                judgeStatus: null,
+                judgeError: null,
+              }),
+              terminalEvents: (ctx) => [
+                {
+                  kind: terminal === "finished" ? "session_finished" : "session_expired",
+                  payload: {
+                    status,
+                    endedAt: now,
+                    resultJson: null,
+                    attempt: ctx.attempt,
+                    judgeStatus: null,
+                    ...(terminal === "expired" ? { reason: "time_limit" } : {}),
+                  },
+                },
+              ],
+            }),
+          };
+          return { kind: "write", result: undefined, plan };
+        }
         const plan: FinishWritePlan = {
           kind: "finish",
           then: (): FinishWrites => ({
@@ -363,6 +435,44 @@ export async function finalizeSession(
                   resultJson: null,
                   attempt: ctx.attempt,
                   judgeStatus: "pending",
+                  ...(terminal === "expired" ? { reason: "time_limit" } : {}),
+                },
+              },
+            ],
+          }),
+        };
+        return { kind: "write", result: undefined, plan };
+      }
+
+      if (deferredAttemptScoring) {
+        // Employee Assessment Attempt (Multiple choice): record the selected
+        // answer as a `pending` Session record; the answer-key score is applied
+        // once at Submit assessment (#366). No result or answer-key outcome is
+        // persisted at finish.
+        const plan: FinishWritePlan = {
+          kind: "finish",
+          then: (): FinishWrites => ({
+            kind: "complete",
+            attempt: {
+              values: pendingAttemptInsertValues({ question, session, turn: turns[0] ?? null, now }),
+              attachUsage: false,
+            },
+            projection: () => ({
+              status,
+              endedAt: now,
+              resultJson: null,
+              judgeStatus: null,
+              judgeError: null,
+            }),
+            terminalEvents: (ctx) => [
+              {
+                kind: terminal === "finished" ? "session_finished" : "session_expired",
+                payload: {
+                  status,
+                  endedAt: now,
+                  resultJson: null,
+                  attempt: ctx.attempt,
+                  judgeStatus: null,
                   ...(terminal === "expired" ? { reason: "time_limit" } : {}),
                 },
               },

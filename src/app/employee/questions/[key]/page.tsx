@@ -36,14 +36,20 @@ type RouteIdentity = Awaited<ReturnType<typeof requireEmployeeIdentity>>;
  *   is the Attempt journey: the pinned Attempt's ordered Questions gate what may
  *   open, an in-progress Attempt resumes the current Question (and a live Session
  *   is resumed even if the Question has since dropped out of Ready), and finishing
- *   a Question opens the handoff overlay (Next question / Stay on this question,
- *   or the last-Question Submit confirmation) instead of a per-Question report.
+ *   a Question opens only the handoff overlay (Next question / Stay on this
+ *   question, or the last-Question Submit confirmation). There is no per-Question
+ *   score, answer key, feedback, judge-progress view or Session-report link in
+ *   the Attempt (#366): its Questions are scored together at Submit assessment.
  *   There is no overview page and no Previous-question navigation: a finished
  *   Question never reopens inside its Attempt.
  *
  * A live Session is resumed on either path even if the Question has since dropped
  * out of Ready: it was started under a snapshotted harness/config and its work
  * must never be lost.
+ *
+ * The legacy **direct** route never shows an immediate per-Question result or a
+ * Session-report link either (#366): finishing returns to Employee home. The
+ * Session is still stored and scored for the admin Session report.
  */
 export default async function TakeAssessmentPage({
   params,
@@ -175,7 +181,9 @@ async function DirectQuestionTakePage({ identity, questionKey }: { identity: Rou
   // The take surface is the focus-mode workspace the Conversation and single-turn
   // sessions share (#353): the app chrome is absent, the session header owns the
   // back link and the one primary action, and the Question's attempt and limit
-  // facts ride above the workspace on a single-turn Question.
+  // facts ride above the workspace on a single-turn Question. Finishing leaves
+  // for Employee home under the direct delivery (#366), so no immediate
+  // per-Question result or Session-report link is shown here.
   return (
     <SessionRunner
       question={toSessionRunnerQuestion(question)}
@@ -202,8 +210,8 @@ async function DirectQuestionTakePage({ identity, questionKey }: { identity: Rou
                 unlimitedAttempts ? "Unlimited attempts" : `${remainingAttempts} left`,
                 `${Math.max(1, Math.round(question.timeLimitSeconds / 60))}-minute limit`,
                 question.type === "open_ended"
-                  ? "Prompt scored asynchronously by the judge"
-                  : "Answer-key scored synchronously",
+                  ? "Prompt judged after submission"
+                  : "Answer-key checked on submission",
               ],
             }
       }

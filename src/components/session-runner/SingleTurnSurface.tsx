@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { SessionState } from "@/lib/engine/types";
 import type { EvaluationResult } from "@/lib/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { EvaluationResultView } from "@/components/EvaluationResultView";
@@ -33,7 +35,7 @@ import {
 } from "@/components/session-runner/SessionWorkspace";
 import type { ContextBanner, SessionRunnerQuestion } from "@/components/session-runner/types";
 
-type Phase = "writing" | "running" | "scoring" | "result" | "error" | "closed";
+type Phase = "writing" | "running" | "scoring" | "result" | "finished" | "error" | "closed";
 
 function initialRemaining(timeLimitSeconds: number, resume: ResumeSession | null): number {
   if (!resume) return timeLimitSeconds;
@@ -41,11 +43,33 @@ function initialRemaining(timeLimitSeconds: number, resume: ResumeSession | null
   return Math.max(0, timeLimitSeconds - elapsedSeconds);
 }
 
+/** Preview Runs keep the synchronous answer-key scoring state (#366). */
 const MC_STAGES = [
   {
     at: 0,
     label: "Scoring your selection",
     detail: "Answer-key scoring is deterministic and synchronous — no agent or judge is involved",
+  },
+];
+
+/**
+ * Employee Multiple Choice records the answer only: no score, answer key or
+ * judge runs when a Question finishes (#366).
+ */
+const MC_RECORD_STAGES = [
+  {
+    at: 0,
+    label: "Recording your answer",
+    detail: "Your answer is saved with this Question",
+  },
+];
+
+/** The Attempt wording names the one place scoring happens: Submit assessment. */
+const MC_ATTEMPT_STAGES = [
+  {
+    at: 0,
+    label: "Recording your answer",
+    detail: "Your answer is saved with this Question; it is scored when you submit the assessment",
   },
 ];
 
@@ -87,6 +111,11 @@ const SUBMIT_REASON_PROMPT = "Write a prompt to submit";
  * It is the same focus-mode workspace for every delivery mode; the delivery
  * adapter carries the start payload, resume, Attempt clock/handoff, finish
  * routing and Preview facts, and the controller owns the Session API.
+ *
+ * Finishing is delivery-aware (#366): an Assessment Attempt Question immediately
+ * hands off to the Assessment with no per-Question result, scoring stages, judge
+ * progress or missing-result error; the legacy direct take returns to Employee
+ * home; only an Admin Preview Run keeps its per-Session scoring and result view.
  */
 export function SingleTurnSurface({
   question,
@@ -103,6 +132,7 @@ export function SingleTurnSurface({
   controller: SessionRunnerController;
   contextBanner: ContextBanner | null;
 }) {
+  const router = useRouter();
   const isMc = question.type === "multiple_choice";
   const [phase, setPhase] = useState<Phase>("writing");
   const [prompt, setPrompt] = useState("");
@@ -146,8 +176,10 @@ export function SingleTurnSurface({
   // Resume recovery. A single-turn Session holds at most one Turn, so a reload
   // that lands after the Turn was recorded but before Finish must finish the
   // stored Turn rather than ask for a resubmission (which the Turn cap would
-  // refuse, stranding the work until expiry). A Session that closed while the tab
-  // was away shows its outcome instead of a stale composer.
+  // refuse, stranding the work until expiry). What a settled Session becomes
+  // follows the delivery (#366): an Attempt hands off to the Assessment, a
+  // direct Session returns to the employee home and a Preview Run shows its
+  // per-Session result or scoring state.
   const resumeSession = adapter.resume;
   const recoveredRef = useRef(false);
   useEffect(() => {
@@ -155,32 +187,86 @@ export function SingleTurnSurface({
     recoveredRef.current = true;
     const recover = async () => {
       // A resumed Session is reconciled before the composer can submit again: the
-      // stored Turn is finished (or the closed/result state shown), never resubmitted.
+      // stored Turn is finished (or the terminal state shown), never resubmitted.
       submittedRef.current = true;
       const outcome = await controller.recoverSingleTurn(resumeSession.sessionId, {
         onFinishingStoredTurn: () => setPhase("running"),
       });
-      if (outcome.kind === "result") {
-        setResult(outcome.result);
-        setPhase("result");
-        return;
-      }
-      if (outcome.kind === "scoring") {
-        setSessionId(outcome.session.id);
-        setScoringSeconds(0);
-        setPhase("scoring");
-        return;
-      }
-      if (outcome.kind === "closed") {
-        setError(outcome.message);
-        setPhase("closed");
+      switch (outcome.kind) {
+        case "result":
+          setResult(outcome.result);
+          setPhase("result");
+          return;
+        case "scoring":
+          setSessionId(outcome.session.id);
+          setScoringSeconds(0);
+          setPhase("scoring");
+          return;
+        case "attempt-handoff":
+          // A finished Attempt Session lands on the same handoff-only state as a
+          // fresh finish: no result, scoring stages or missing-result error.
+          setSessionId(outcome.session.id);
+          setPhase("finished");
+          return;
+        case "leave":
+          setSessionId(outcome.session.id);
+          setPhase("finished");
+          router.replace(outcome.href);
+          return;
+        case "closed":
+          setError(outcome.message);
+          setPhase("closed");
+          return;
+        case "active":
+          // An active zero-Turn Session stays ready to answer: allow the submit
+          // that the reconciliation guard held while recovery was in flight.
+          submittedRef.current = false;
+          return;
       }
     };
     void recover().catch((caught) => {
       setError((caught as Error).message);
       setPhase("error");
     });
-  }, [controller, resumeSession]);
+  }, [controller, resumeSession, router]);
+
+  /**
+   * Settles a finished single-turn Session by delivery (#366). A Preview Run
+   * keeps its per-Session result view or judge-polling state; an Attempt
+   * immediately opens the Question-finished handoff; the direct employee take
+   * returns to the employee home. Neither employee surface shows a per-Question
+   * result, judge progress or a missing-result error.
+   */
+  const settleFinished = useCallback(
+    (finished: SessionState): void => {
+      const outcome = adapter.finish("single_turn");
+      if (outcome.kind === "leave") {
+        setSessionId(finished.id);
+        setPhase("finished");
+        router.replace(outcome.href);
+        return;
+      }
+      if (outcome.kind === "attempt-handoff") {
+        setSessionId(finished.id);
+        setPhase("finished");
+        return;
+      }
+      // Preview Runs keep their scoring stages and result view.
+      if (finished.result) {
+        setResult(finished.result);
+        setPhase("result");
+        return;
+      }
+      if (isMc) {
+        setError("The Session finished without a stored result");
+        setPhase("error");
+        return;
+      }
+      setScoringSeconds(0);
+      setPhase("scoring");
+    },
+    [adapter, isMc, router],
+  );
 
   const submit = useCallback(
     async (auto = false) => {
@@ -203,32 +289,18 @@ export function SingleTurnSurface({
             selectedOptionIds: selected,
             timeSpentMs: measuredTimeSpentMs,
           });
-          const finished = await controller.finish(activeSessionId);
-          const scored = finished.result;
-          if (!scored) {
-            setError("The Session finished without a stored result");
-            setPhase("error");
-            return;
-          }
-          setResult(scored);
-          setPhase("result");
+          settleFinished(await controller.finish(activeSessionId));
           return;
         }
         // Open-Ended Prompt runs through the Session Engine too: the Turn records
-        // the Agent Under Test runs, finish enqueues judging, and the result view
-        // polls until the judge result lands (no Python in the request path).
+        // the Agent Under Test run, and finish settles the Session by delivery
+        // (only a Preview Run enqueues judging and polls for its result; no Python
+        // in the request path).
         await controller.sendTurn(activeSessionId, {
           examineeInput: prompt,
           timeSpentMs: measuredTimeSpentMs,
         });
-        const finished = await controller.finish(activeSessionId);
-        if (finished.result) {
-          setResult(finished.result);
-          setPhase("result");
-          return;
-        }
-        setScoringSeconds(0);
-        setPhase("scoring");
+        settleFinished(await controller.finish(activeSessionId));
       } catch (caught) {
         const failure = caught as Error & { code?: string };
         // A blocked submission is refused before the agent runs (#270): no Turn and
@@ -244,7 +316,7 @@ export function SingleTurnSurface({
         setPhase("error");
       }
     },
-    [adapter, controller, isMc, openSession, prompt, question.timeLimitSeconds, selected],
+    [adapter, controller, isMc, openSession, prompt, question.timeLimitSeconds, selected, settleFinished],
   );
 
   // Countdown while writing; auto-submit at zero where the delivery allows it.
@@ -278,8 +350,8 @@ export function SingleTurnSurface({
     return () => clearInterval(interval);
   }, [phase]);
 
-  // Poll the Session until judging lands (or terminally fails). The Attempt is in
-  // `scoring`; no values are fabricated while waiting.
+  // Poll the Session until judging lands (or terminally fails). Only a Preview
+  // Run reaches this state (#366); no values are fabricated while waiting.
   useEffect(() => {
     if (phase !== "scoring" || sessionId === null) return;
     let cancelled = false;
@@ -313,7 +385,22 @@ export function SingleTurnSurface({
     };
   }, [controller, phase, sessionId]);
 
-  const stages = isMc ? MC_STAGES : phase === "scoring" ? JUDGE_STAGES : AGENT_STAGES;
+  const stages =
+    phase === "scoring"
+      ? JUDGE_STAGES
+      : isMc
+        ? adapter.mode === "preview"
+          ? MC_STAGES
+          : adapter.mode === "attempt"
+            ? MC_ATTEMPT_STAGES
+            : MC_RECORD_STAGES
+        : AGENT_STAGES;
+  const runningLabel =
+    phase === "scoring"
+      ? "Awaiting judge scoring"
+      : isMc && adapter.mode !== "preview"
+        ? "Recording your answer"
+        : "Measuring response";
   const activeStage = useMemo(() => {
     const elapsed = phase === "scoring" ? scoringSeconds : runSeconds;
     let index = 0;
@@ -338,6 +425,21 @@ export function SingleTurnSurface({
   const displayedRemaining = attemptRemaining ?? remaining;
   const urgent = displayedRemaining <= 60;
   const resultFooter = singleTurnResultFooter(adapter.finish("single_turn"));
+  // The running progress note is delivery-aware (#366): an Attempt saves the
+  // answer for scoring at Submit assessment and a direct Session does not promise
+  // an immediate result; only a Preview Run talks about the judge landing here.
+  const progressNote =
+    phase === "scoring"
+      ? "The judge runs in the worker process; this view updates when the score lands"
+      : adapter.mode === "attempt"
+        ? question.type === "open_ended"
+          ? "The Agent Under Test runs your prompt; scoring happens when you submit the assessment"
+          : "Your answer is saved with this Question; it is scored when you submit the assessment"
+        : adapter.mode === "direct"
+          ? question.type === "open_ended"
+            ? "The Agent Under Test runs your prompt"
+            : "Your answer is saved with this Question"
+          : `Usually 20–60 seconds · ${question.type === "open_ended" ? "the judge is queued after execution" : "no agent or judge is involved"}`;
   // The admin Question preview owns its Preview disclosure here; direct delivery
   // passes its Session facts from the page, and the Attempt band / Assessment
   // preview journey shell carry their own.
@@ -481,7 +583,7 @@ export function SingleTurnSurface({
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="flex items-center gap-2 field-label">
                       <span className={`h-[6px] w-[6px] ${urgent ? "bg-pending" : "bg-ink"} pulse-mark`} />
-                      {phase === "scoring" ? "Awaiting judge scoring" : "Measuring response"}
+                      {runningLabel}
                     </span>
                     <span className="helper tabular-nums">
                       {phase === "scoring" ? scoringSeconds : runSeconds}s
@@ -526,15 +628,11 @@ export function SingleTurnSurface({
                       );
                     })}
                   </div>
-                  <p className="helper faint">
-                    {phase === "scoring"
-                      ? "The judge runs in the worker process; this view updates when the score lands"
-                      : `Usually 20–60 seconds · ${question.type === "open_ended" ? "the judge is queued after execution" : "no agent or judge is involved"}`}
-                  </p>
+                  <p className="helper faint">{progressNote}</p>
                 </div>
               ) : null}
 
-              {adapter.attempt !== null && (phase === "scoring" || phase === "result") ? (
+              {adapter.attempt !== null && (phase === "finished" || phase === "scoring" || phase === "result") ? (
                 <div className="plate-foot">
                   <span className="helper faint">
                     {adapter.attempt.nextQuestionHref === null ? "All Questions finished" : "Question finished"}
@@ -574,11 +672,9 @@ export function SingleTurnSurface({
                 </div>
               ) : null}
 
-              {phase === "result" && result ? (
-                adapter.attempt !== null || resultFooter === null ? (
-                  <EvaluationResultView result={result} />
-                ) : (
-                  <>
+              {phase === "result" && result && adapter.attempt === null ? (
+                <>
+                  {resultFooter !== null ? (
                     <div className="plate-foot">
                       <span className="helper faint">{resultFooter.note}</span>
                       <div className="flex flex-wrap items-center gap-2">
@@ -603,9 +699,9 @@ export function SingleTurnSurface({
                         ) : null}
                       </div>
                     </div>
-                    <EvaluationResultView result={result} />
-                  </>
-                )
+                  ) : null}
+                  <EvaluationResultView result={result} />
+                </>
               ) : null}
             </div>
           )}
@@ -613,7 +709,7 @@ export function SingleTurnSurface({
       </SessionWorkspace>
       <SessionAttemptHandoff
         attempt={adapter.attempt}
-        open={(phase === "scoring" || phase === "result") && !handoffDismissed}
+        open={(phase === "finished" || phase === "scoring" || phase === "result") && !handoffDismissed}
         onStay={dismissHandoff}
       />
     </div>

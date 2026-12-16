@@ -303,14 +303,26 @@ suite("assessment-preview", async () => {
     assert(report.dimensions.some((d) => d.key === "output" && d.score === 40), "Deliverable dimension");
     assert(report.dimensions.some((d) => d.key === "prompt" && d.score === 90), "Prompting dimension");
     assert(report.dimensions.some((d) => d.key === "token_efficiency" && d.score === 50), "Token Efficiency dimension");
-    equal(report.learnerLabel?.name, "Advanced", "89.1 falls in the Advanced band");
+    equal(report.learnerLabel?.name, "Fluent", "89.1 falls in the Fluent band");
+    equal(report.learnerLabel?.level, "4 of 4", "Fluent is the top band");
+    equal(report.learnerLabel?.nextLabel, null, "Fluent has no next band");
     assert(report.strengths.some((point) => point.behaviour === "Prompt structure"), "strength rollup");
     assert(report.gaps.some((point) => point.behaviour === "Evidence discipline"), "gap rollup");
     assert(report.gaps.some((point) => point.behaviour === "Token efficiency"), "token gap rollup");
-    assert(report.courses.length > 0 && report.courses.length <= 3, "up to three recommended courses");
+    assert(report.courses.length > 0 && report.courses.length <= 3, "up to three Next steps courses");
     assert(
       report.courses.every((course) => course.href === courseLibraryHref(course.slug)),
       "courses link to their Course Library rows",
+    );
+    assert(
+      report.courses.every(
+        (course) => course.category !== undefined && course.category.length > 0 && course.lengthMinutes > 0,
+      ),
+      "Next steps carry the catalogue category and length for the meta line",
+    );
+    assert(
+      !("conversation" in report.notes),
+      "the conversation caveat is removed from the preview report notes",
     );
     equal(report.comparison?.peerCount, 0, "the preview cohort is empty");
     equal(report.comparison?.averageAvailable, false, "no peer average without peers");

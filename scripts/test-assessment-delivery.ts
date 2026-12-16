@@ -61,10 +61,18 @@ const fakeAgentRunner: AgentRunner = async () => ({
   model: "deepseek-flash",
 });
 
-/** The finish enqueue seam, stubbed so the Attempt row is created without a worker. */
-const stubJudgeDispatcher = {
-  enqueue: async () => undefined,
-} as unknown as JudgeDispatcher;
+/** The finish/submit enqueue seam, collecting jobs so no worker runs them. */
+function collectingDispatcher(): { dispatcher: JudgeDispatcher; jobs: unknown[] } {
+  const jobs: unknown[] = [];
+  return {
+    jobs,
+    dispatcher: {
+      async enqueue(_tx, data) {
+        jobs.push(data);
+      },
+    } as JudgeDispatcher,
+  };
+}
 
 async function sessionRow(sessionId: number) {
   const [row] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, sessionId));
@@ -151,11 +159,14 @@ suite("assessment-delivery", async () => {
       { examineeInput: "Summarise the risks with evidence for each one." },
       { agentRunner: fakeAgentRunner },
     );
-    await finishSession(organizationId, direct.id, { judgeDispatcher: stubJudgeDispatcher });
+    const directCollector = collectingDispatcher();
+    await finishSession(organizationId, direct.id, { judgeDispatcher: directCollector.dispatcher });
     const directAttempt = await attemptRow(direct.id);
     equal(directAttempt.maxAttempts, 5, "a direct Attempt snapshots the Question's Attempt policy");
     equal(directAttempt.attemptAggregation, "highest", "a direct Attempt snapshots the Question's aggregation");
     equal(directAttempt.assessmentId, null, "a direct Attempt has no Assessment link");
+    equal(directAttempt.status, "scoring", "a direct weighted Session keeps scoring at finish (#366)");
+    equal(directCollector.jobs.length, 1, "a direct weighted Session keeps enqueuing its judge job at finish (#366)");
 
     console.log("A delivered Session runs with the published weights and policy");
     const created = await createAssessment(organizationId, { name: "Delivery instrument" });
@@ -192,8 +203,12 @@ suite("assessment-delivery", async () => {
       { examineeInput: "Summarise every risk with evidence and next steps." },
       { agentRunner: fakeAgentRunner },
     );
-    await finishSession(organizationId, delivered.id, { judgeDispatcher: stubJudgeDispatcher });
+    const deliveredCollector = collectingDispatcher();
+    await finishSession(organizationId, delivered.id, { judgeDispatcher: deliveredCollector.dispatcher });
     const deliveredAttempt = await attemptRow(delivered.id);
+    equal(deliveredAttempt.status, "pending", "a delivered weighted Session records a pending Session record at finish (#366)");
+    equal(deliveredAttempt.resultJson, null, "no weighted score or result is stored at Attempt Question finish (#366)");
+    equal(deliveredCollector.jobs.length, 0, "finishing a delivered Attempt Question enqueues no judge job (#366)");
     equal(deliveredAttempt.assessmentId, created.id, "the Attempt links the Assessment");
     equal(deliveredAttempt.assessmentVersionId, version.id, "the Attempt links the published version");
     equal(deliveredAttempt.maxAttempts, 2, "the Attempt snapshots the Assessment's Attempt policy");
@@ -237,9 +252,11 @@ suite("assessment-delivery", async () => {
       assessmentId: created.id,
       employeeId: employee.id,
       attemptNumber: 1,
+      engineOptions: { judgeDispatcher: deliveredCollector.dispatcher },
     });
     equal(firstSubmit.status, "submitted", "Submit finishes Attempt 1");
     equal(firstSubmit.submissionReason, "employee", "an explicit Submit records the employee reason");
+    equal(deliveredCollector.jobs.length, 1, "Submit enqueues the delivered weighted Question's judge job (#366)");
 
     const second = await startSession(organizationId, {
       questionKey: question.key,
@@ -253,7 +270,7 @@ suite("assessment-delivery", async () => {
       { examineeInput: "Give the risk register with evidence for the second attempt." },
       { agentRunner: fakeAgentRunner },
     );
-    await finishSession(organizationId, second.id, { judgeDispatcher: stubJudgeDispatcher });
+    await finishSession(organizationId, second.id, { judgeDispatcher: deliveredCollector.dispatcher });
     const secondAttempt = await getAssessmentAttemptByNumber(organizationId, created.id, employee.id, 2);
     assert(secondAttempt !== null && secondAttempt.attemptNumber === 2, "a Retake starts Attempt 2");
     await submitAssessmentAttemptWithSessions({
@@ -261,7 +278,9 @@ suite("assessment-delivery", async () => {
       assessmentId: created.id,
       employeeId: employee.id,
       attemptNumber: 2,
+      engineOptions: { judgeDispatcher: deliveredCollector.dispatcher },
     });
+    equal(deliveredCollector.jobs.length, 2, "each submitted Attempt enqueues its weighted judge job once (#366)");
     const limitError = await expectEngineError(
       () =>
         startSession(organizationId, {
@@ -416,7 +435,7 @@ suite("assessment-delivery", async () => {
       { selectedOptionIds: correctOptionIds, timeSpentMs: 1000 },
       { agentRunner: fakeAgentRunner },
     );
-    await finishSession(organizationId, freeSession.id, { judgeDispatcher: stubJudgeDispatcher });
+    await finishSession(organizationId, freeSession.id, { judgeDispatcher: deliveredCollector.dispatcher });
     const freeAttempt = await getAssessmentAttemptByNumber(organizationId, freeAssessment.id, employee.id, 1);
     if (!freeAttempt) throw new Error("the Function-free Attempt is missing.");
     await submitAssessmentAttemptWithSessions({
@@ -424,6 +443,7 @@ suite("assessment-delivery", async () => {
       assessmentId: freeAssessment.id,
       employeeId: employee.id,
       attemptNumber: 1,
+      engineOptions: { judgeDispatcher: deliveredCollector.dispatcher },
     });
 
     // The same Question in a second Assessment with its own Attempt: each
@@ -449,13 +469,15 @@ suite("assessment-delivery", async () => {
       { selectedOptionIds: [wrongOption.id], timeSpentMs: 1000 },
       { agentRunner: fakeAgentRunner },
     );
-    await finishSession(organizationId, freeSecondSession.id, { judgeDispatcher: stubJudgeDispatcher });
+    await finishSession(organizationId, freeSecondSession.id, { judgeDispatcher: deliveredCollector.dispatcher });
     await submitAssessmentAttemptWithSessions({
       organizationId,
       assessmentId: freeSecond.id,
       employeeId: employee.id,
       attemptNumber: 1,
+      engineOptions: { judgeDispatcher: deliveredCollector.dispatcher },
     });
+    equal(deliveredCollector.jobs.length, 2, "scoring the answer-key Attempts enqueues no additional judge job (#366)");
 
     // Delivery by Function membership, resolved at publish; a draft that was never
     // published and an Assessment naming a different Employee are not delivered.

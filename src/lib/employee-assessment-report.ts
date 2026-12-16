@@ -25,17 +25,25 @@
  *   note and never names a Question. A genuinely scored zero (e.g. every
  *   answer-key option wrong) still flags `zeroFlag` but is not described as
  *   "could not be scored".
- * - **Learner label.** The five T-002 bands from this Attempt's score, shown
- *   only when the version has at least one weighted Question. No rolling
- *   profile; a label can move down.
+ * - **Learner label.** The four T-005 bands (Foundational, Emerging, Practicing,
+ *   Fluent; `learner-labels.ts`) from this Attempt's score, shown only when the
+ *   version has at least one weighted Question. No rolling profile; a label can
+ *   move down.
  * - **Strengths/gaps.** A mechanical rollup of the stored field outcomes
  *   (`EvaluationResult.fieldResults` / `promptFieldResults` / token score)
  *   through the fixed six-behaviour platform mapping from T-20261214-002.
- *   No authored per-Question feedback, no question titles or materials. An
- *   MCQ-only or field-outcome-free Attempt yields no invented copy.
- * - **Courses.** Up to three approved catalogue courses (`course-catalogue.ts`,
- *   never duplicated here) chosen from the gap behaviours (then an MCQ gap) and
- *   linked to their Course Library row anchors.
+ *   Each bullet is one sentence with no em-dash. No authored per-Question
+ *   feedback, no question titles or materials. An MCQ-only or
+ *   field-outcome-free Attempt yields no invented copy.
+ * - **Zero-weight dimensions.** Any dimension whose weight is 0 is removed from
+ *   the report entirely: no Result breakdown row, no related behaviour feedback
+ *   (its field/token contributions are filtered out) and no related course. An
+ *   MCQ-only Attempt still has no dimension rows and keeps its below-full MCQ
+ *   course.
+ * - **Next steps.** Up to three approved catalogue courses
+ *   (`course-catalogue.ts`, never duplicated here) chosen from the gap
+ *   behaviours (then an MCQ gap) and linked to their Course Library row anchors,
+ *   with the category and length shown beside each title.
  * - **Assessment comparison.** Peer average at ≥3 other employees' completed
  *   submitted Attempts at the same Assessment and pinned version (self excluded,
  *   same 0-rule, Preview Runs never enter), percentile at ≥20, honest fallback
@@ -59,9 +67,15 @@ import {
   COURSE_CATALOGUE,
   courseLibraryHref,
   type CourseCatalogueEntry,
-  type CourseLevel,
+  type CourseCategory,
 } from "./course-catalogue";
 import { formatScore } from "./format";
+import {
+  LEARNER_LABEL_BANDS,
+  learnerLabelForScore,
+  type LearnerLabelBand,
+  type LearnerLabelName,
+} from "./learner-labels";
 import type {
   AssessmentAttemptMakeup,
   AssessmentAttemptQuestionResult,
@@ -76,50 +90,26 @@ import type {
 } from "./types";
 
 // ---------------------------------------------------------------------------
-// Learner labels (the five T-002 bands)
+// Learner labels (the four T-005 bands; one source in `learner-labels.ts`)
 // ---------------------------------------------------------------------------
 
-export type LearnerLabelName = "Novice" | "Explorer" | "Practitioner" | "Advanced" | "Expert";
-
-export interface LearnerLabelBand {
-  name: LearnerLabelName;
-  /** The band as printed on the scale, e.g. "60–74". */
-  range: string;
-  /** One plain sentence about what the band means. */
-  copy: string;
-  /** Lowest score that earns this band (inclusive). */
-  minScore: number;
-}
-
-/** The five settled bands, lowest first. A label can move down. */
-export const LEARNER_LABEL_BANDS: readonly LearnerLabelBand[] = [
-  { name: "Novice", range: "0–39", copy: "Building foundational AI literacy for simple tasks.", minScore: 0 },
-  { name: "Explorer", range: "40–59", copy: "Ready to handle routine work with clear direction.", minScore: 40 },
-  { name: "Practitioner", range: "60–74", copy: "Dependable, everyday AI user delivering solid results.", minScore: 60 },
-  { name: "Advanced", range: "75–89", copy: "High-autonomy practitioner ready for complex, critical work.", minScore: 75 },
-  { name: "Expert", range: "90–100", copy: "Production-ready AI leader capable of designing scalable solutions.", minScore: 90 },
-];
-
-/** The T-002 band for a 0–100 score (Novice <40 · Explorers 40–59.9 · … · Expert ≥90). */
-export function learnerLabelForScore(score: number): LearnerLabelBand {
-  const clamped = Math.max(0, Math.min(100, score));
-  let band = LEARNER_LABEL_BANDS[0];
-  for (const entry of LEARNER_LABEL_BANDS) {
-    if (clamped >= entry.minScore) band = entry;
-  }
-  return band;
-}
+export {
+  LEARNER_LABEL_BANDS,
+  learnerLabelForScore,
+  type LearnerLabelBand,
+  type LearnerLabelName,
+};
 
 export interface AssessmentReportLearnerLabel {
   name: LearnerLabelName;
-  /** The human "3 of 5" chip. */
+  /** The human "3 of 4" chip. */
   level: string;
-  /** 1-based position on the five-band scale. */
+  /** 1-based position on the four-band scale. */
   levelNumber: number;
-  /** Points still needed for the next band (one decimal), null at Expert. */
+  /** Points still needed for the next band (one decimal), null at Fluent. */
   pointsToNext: number | null;
   nextLabel: LearnerLabelName | null;
-  /** "to reach Advanced", or null at Expert. */
+  /** "to reach Fluent", or null at Fluent. */
   nextLabelText: string | null;
 }
 
@@ -204,7 +194,8 @@ export interface AssessmentReportFeedbackPoint {
 export interface AssessmentReportCourse {
   slug: string;
   name: string;
-  level: CourseLevel;
+  /** The learning category shown beside the length in Next steps. */
+  category: CourseCategory;
   lengthMinutes: number;
   behaviour: string;
   /** The Course Library row anchor: `/employee/course-library#<slug>`. */
@@ -228,8 +219,6 @@ export interface AssessmentReportComparison {
 export interface AssessmentReportNotes {
   /** Aggregate counted-as-zero note (never per-Question). */
   zero: string | null;
-  /** The quiet uncalibrated-Conversation note when a Conversation was scored. */
-  conversation: string | null;
   breakdownUnavailable: string | null;
   labelUnavailable: string | null;
   /** "Feedback is based on the N Questions that were scored." when some counted 0. */
@@ -240,7 +229,10 @@ export interface AssessmentReportNotes {
   strengthsEmpty: string | null;
   /** Honest copy when stored outcomes exist but none fell below the strength threshold. */
   gapsEmpty: string | null;
+  /** Next steps fallback title: "No recommended next steps for this Attempt." */
   coursesEmpty: string | null;
+  /** The explanatory note under the Next steps fallback title. */
+  coursesEmptyNote: string | null;
 }
 
 export interface AssessmentReportActions {
@@ -315,7 +307,7 @@ export interface PendingPanelCopy {
 export const SCORING_COPY: PendingPanelCopy = {
   pill: "Scoring in progress",
   title: "Your Assessment report is nearly ready",
-  copy: "One or more Questions are still being scored. Your overall result, learner label, feedback and courses appear here when they land — usually within 20–60 seconds. This Attempt is already submitted; its Final Score is pending.",
+  copy: "One or more Questions are still being scored. Your overall result, learner label, feedback and courses appear here when they land, usually within 20–60 seconds. This Attempt is already submitted; its Final Score is pending.",
   rowLabel: "Questions scored",
   doneLabel: "Scored",
   waitLabel: "Still scoring",
@@ -386,55 +378,62 @@ const BEHAVIOUR_COPY: Record<
   { strength: { lead: string; detail: string }; gap: { lead: string; detail: string } }
 > = {
   "Prompt structure": {
-    strength: { lead: "Prompt structure", detail: "Role, task and context were clear in your prompts." },
+    strength: { lead: "You structured your prompts", detail: "with a clear role, task and context." },
     gap: {
       lead: "Refine your prompting structures",
-      detail: "Specify the exact output format and the sections the response must contain.",
+      detail: "by stating the exact output format and the sections each response must contain.",
     },
   },
   "AI output validation": {
     strength: {
-      lead: "Validating AI output",
-      detail: "You made the model check its own claims and say what it could not trace.",
+      lead: "You validated AI output",
+      detail: "by making the model check its own claims and state what it could not trace.",
     },
     gap: {
       lead: "Validate AI-generated outputs",
-      detail: "Ask the model to verify against sources and say what it cannot trace.",
+      detail:
+        "by asking the model to verify its claims against the sources and say what it cannot trace.",
     },
   },
   "Evidence discipline": {
     strength: {
-      lead: "Evidence discipline",
-      detail: "Your figures were accurate and traceable to the source material.",
+      lead: "You showed evidence discipline",
+      detail: "by using figures that were accurate and traceable to the source material.",
     },
     gap: {
       lead: "Ground every claim in the source material",
-      detail:
-        "Separate what the sources establish from what you inferred, and avoid claims the materials do not support.",
+      detail: "by separating what the sources establish from what you inferred.",
     },
   },
   "Audience and purpose": {
     strength: {
-      lead: "Audience and purpose",
-      detail: "You defined who the output is for so the model could tailor it.",
+      lead: "You defined your audience",
+      detail: "so the model could tailor each response to them.",
     },
-    gap: { lead: "Define your audience", detail: "Say who the output is for so the model can tailor it." },
+    gap: {
+      lead: "Define your audience",
+      detail: "so the model can tailor each response to them.",
+    },
   },
   "Token efficiency": {
-    strength: { lead: "Token efficiency", detail: "You stayed at or under the token target." },
+    strength: {
+      lead: "You stayed within the token target",
+      detail: "and kept each response efficient.",
+    },
     gap: {
-      lead: "Be more efficient with token usage",
-      detail: "Stay at or under the token target for each Question.",
+      lead: "Keep each question within its token target",
+      detail: "to use fewer tokens.",
     },
   },
   "Handling ambiguity": {
     strength: {
-      lead: "Handling ambiguity",
-      detail: "You handled missing information and trade-offs explicitly.",
+      lead: "You handled ambiguity explicitly",
+      detail: "by stating your assumptions and trade-offs.",
     },
     gap: {
       lead: "Handle missing information and trade-offs explicitly",
-      detail: "State assumptions and trade-offs, and say what to do when the data is insufficient.",
+      detail:
+        "by stating your assumptions and what to do when the data is insufficient.",
     },
   },
 };
@@ -563,12 +562,6 @@ function scoredOutcome(
   return outcome;
 }
 
-/** True when the Question has a scored Session (Multiple choice included). */
-function isQuestionScored(question: AssessmentAttemptQuestionResult): boolean {
-  const outcome = scoredOutcome(question);
-  return outcome !== null && outcome.weightedTotal !== null;
-}
-
 // ---------------------------------------------------------------------------
 // Cohort comparison
 // ---------------------------------------------------------------------------
@@ -648,10 +641,24 @@ interface BehaviourScore {
   score: number;
 }
 
-function rollupBehaviours(questions: readonly AssessmentAttemptQuestionResult[]): BehaviourScore[] {
+type ActiveDimensions = ReadonlySet<AssessmentAttemptResultDimension["key"]> | null;
+
+/** True when the dimension is active (or the report has no dimension filter). */
+function dimensionIsActive(active: ActiveDimensions, key: string): boolean {
+  return active === null || active.has(key as AssessmentAttemptResultDimension["key"]);
+}
+
+function rollupBehaviours(
+  questions: readonly AssessmentAttemptQuestionResult[],
+  activeDimensions: ActiveDimensions,
+): BehaviourScore[] {
   const totals = new Map<AssessmentBehaviour, { sum: number; count: number }>();
   const add = (behaviour: AssessmentBehaviour, score: number) => {
     if (!Number.isFinite(score)) return;
+    // A zero-weight dimension contributes no behaviour feedback.
+    if (behaviour === "Token efficiency" && !dimensionIsActive(activeDimensions, "token_efficiency")) {
+      return;
+    }
     const current = totals.get(behaviour) ?? { sum: 0, count: 0 };
     current.sum += score;
     current.count += 1;
@@ -670,10 +677,13 @@ function rollupBehaviours(questions: readonly AssessmentAttemptQuestionResult[])
       for (const field of [...(parsed.fieldResults ?? []), ...(parsed.promptFieldResults ?? [])]) {
         if (field.elicited === false) continue;
         if (typeof field.score !== "number" || !Number.isFinite(field.score)) continue;
+        // Zero-weight dimensions contribute no field outcomes to the rollup.
+        if (!dimensionIsActive(activeDimensions, field.dimension)) continue;
         const behaviour = behaviourForField(field);
         if (behaviour) add(behaviour, field.score);
       }
     }
+    if (!dimensionIsActive(activeDimensions, "token_efficiency")) continue;
     let tokenScore = outcome.tokenScore;
     if (tokenScore === null || tokenScore === undefined) {
       const tokenDimension = parsed?.dimensions?.find((dimension) => dimension.dimension === "token_efficiency");
@@ -711,6 +721,7 @@ function recommendCourses(args: {
   questions: readonly AssessmentAttemptQuestionResult[];
   composition: AssessmentReportComposition;
   catalogue: readonly CourseCatalogueEntry[];
+  activeDimensions: ActiveDimensions;
 }): AssessmentReportCourse[] {
   const chosen: CourseCatalogueEntry[] = [];
   const add = (entry: CourseCatalogueEntry | undefined) => {
@@ -740,22 +751,34 @@ function recommendCourses(args: {
     }
   }
   // Multiple choice below full marks maps to the catalogue's own MCQ course; the
-  // six-behaviour rollup deliberately records no invented feedback for it.
+  // six-behaviour rollup deliberately records no invented feedback for it. The
+  // MCQ course is only offered when the MCQ dimension is active (or the
+  // Assessment is Multiple choice-only and has no dimension rows).
+  const mcqAllowed =
+    args.activeDimensions === null
+      ? args.composition.multipleChoice > 0
+      : args.activeDimensions.has("multiple_choice");
   const mcqBelowFull =
     args.composition.multipleChoice > 0 &&
     args.questions.some((question) => question.type === "multiple_choice" && (question.value ?? 0) < 100);
-  if (chosen.length < 3 && mcqBelowFull) {
+  if (chosen.length < 3 && mcqBelowFull && mcqAllowed) {
     add(args.catalogue.find((entry) => entry.behaviour === MCQ_COURSE_BEHAVIOUR));
   }
 
-  return chosen.map((entry) => ({
-    slug: entry.slug,
-    name: entry.name,
-    level: entry.level,
-    lengthMinutes: entry.lengthMinutes,
-    behaviour: entry.behaviour,
-    href: courseLibraryHref(entry.slug),
-  }));
+  // A zero-weight dimension contributes no related course: never offer the
+  // Token Efficiency or MCQ course when that dimension is inactive.
+  const tokenAllowed = dimensionIsActive(args.activeDimensions, "token_efficiency");
+  return chosen
+    .filter((entry) => tokenAllowed || entry.behaviour !== "Token efficiency")
+    .filter((entry) => mcqAllowed || entry.behaviour !== MCQ_COURSE_BEHAVIOUR)
+    .map((entry) => ({
+      slug: entry.slug,
+      name: entry.name,
+      category: entry.category,
+      lengthMinutes: entry.lengthMinutes,
+      behaviour: entry.behaviour,
+      href: courseLibraryHref(entry.slug),
+    }));
 }
 
 // ---------------------------------------------------------------------------
@@ -808,9 +831,11 @@ function resolveFinalScoreText(args: {
 }
 
 /**
- * Adds the per-dimension peer average to the canonical Attempt dimensions. The
- * dimension scores and weights come from `input.result.dimensions`; this only
- * averages the cohort's own canonical dimension scores for display.
+ * Adds the per-dimension peer average to the canonical Attempt dimensions and
+ * drops any dimension whose weight is 0 (zero-weight dimensions are removed
+ * from the report entirely). The dimension scores and weights come from
+ * `input.result.dimensions`; this only averages the cohort's own canonical
+ * dimension scores for display.
  */
 function buildReportDimensions(args: {
   input: AssessmentAttemptResultInput;
@@ -839,10 +864,12 @@ function buildReportDimensions(args: {
       .filter((value): value is number => value !== null);
     return values.length >= COMPARISON_AVERAGE_MIN_ATTEMPTS ? roundOneDecimal(mean(values)) : null;
   };
-  return input.result.dimensions.map((dimension) => ({
-    ...dimension,
-    peerAverage: peerAverage(dimension.key),
-  }));
+  return input.result.dimensions
+    .filter((dimension) => dimension.weight > 0)
+    .map((dimension) => ({
+      ...dimension,
+      peerAverage: peerAverage(dimension.key),
+    }));
 }
 
 /**
@@ -906,6 +933,14 @@ export function computeEmployeeAssessmentReport(
 
   const comparison = state === "completed" ? buildComparison(attemptScore, input) : null;
   const dimensions = state === "completed" ? buildReportDimensions({ input, comparison }) : [];
+  // A zero-weight dimension is removed entirely: its breakdown row is filtered
+  // out of `dimensions` and its field/token contributions and courses are
+  // filtered out of the rollup. MCQ-only has no canonical dimension rows, so it
+  // keeps its existing behaviour (no rows, below-full MCQ course still offered).
+  const activeDimensions: ActiveDimensions =
+    state === "completed" && input.result.dimensions.length > 0
+      ? new Set(dimensions.map((dimension) => dimension.key))
+      : null;
   const weightingLine = dimensions.length > 0
     ? dimensions.map((dimension) => `${dimension.label} ${dimension.weight}%`).join(" · ")
     : null;
@@ -914,7 +949,7 @@ export function computeEmployeeAssessmentReport(
     : null;
 
   const questions = result.questions;
-  const behaviourScores = state === "completed" ? rollupBehaviours(questions) : [];
+  const behaviourScores = state === "completed" ? rollupBehaviours(questions, activeDimensions) : [];
   const strengthScores = behaviourScores
     .filter((entry) => entry.score >= BEHAVIOUR_STRENGTH_THRESHOLD)
     .sort((left, right) => right.score - left.score || ASSESSMENT_BEHAVIOURS.indexOf(left.behaviour) - ASSESSMENT_BEHAVIOURS.indexOf(right.behaviour));
@@ -934,19 +969,12 @@ export function computeEmployeeAssessmentReport(
 
   const catalogue = options.courses ?? COURSE_CATALOGUE;
   const courses = state === "completed"
-    ? recommendCourses({ gaps, questions, composition, catalogue })
+    ? recommendCourses({ gaps, questions, composition, catalogue, activeDimensions })
     : [];
 
   const zeroNote =
     state === "completed" && unscoredZeroCount > 0
       ? `Includes ${unscoredZeroCount} ${plural(unscoredZeroCount, "Question")} that counted as 0 in this Attempt's result. The Session keeps its own state (No score / Assessment failed / Scoring in progress); the result simply includes the 0.`
-      : null;
-  const scoredConversation = questions.some(
-    (question) => question.type === "conversation" && isQuestionScored(question),
-  );
-  const conversationNote =
-    state === "completed" && scoredConversation
-      ? "Conversation scoring is evidence-based and not calibrated yet; it is included in this result."
       : null;
   const feedbackNote =
     state === "completed" && unscoredZeroCount > 0 && questionsScored > 0
@@ -963,7 +991,11 @@ export function computeEmployeeAssessmentReport(
       ? "No behaviour fell below the strength threshold in this Attempt."
       : null;
   const coursesEmpty =
-    state === "completed" && courses.length === 0 ? "No recommended courses for this Attempt." : null;
+    state === "completed" && courses.length === 0 ? "No recommended next steps for this Attempt." : null;
+  const coursesEmptyNote =
+    state === "completed" && courses.length === 0
+      ? "Recommendations appear here when an Attempt identifies a gap that a course can help close."
+      : null;
 
   const sourceAttemptNumber = input.finalScoreContext.sourceAttemptNumber;
   const attempts: AssessmentReportAttemptLink[] = [...input.attemptScores]
@@ -1020,7 +1052,6 @@ export function computeEmployeeAssessmentReport(
     comparison,
     notes: {
       zero: zeroNote,
-      conversation: conversationNote,
       breakdownUnavailable,
       labelUnavailable,
       feedback: feedbackNote,
@@ -1028,6 +1059,7 @@ export function computeEmployeeAssessmentReport(
       strengthsEmpty,
       gapsEmpty,
       coursesEmpty,
+      coursesEmptyNote,
     },
     actions: {
       backToHomeHref: "/employee",

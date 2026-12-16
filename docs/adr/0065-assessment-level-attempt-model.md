@@ -1,8 +1,10 @@
 # ADR-0065: The Assessment-level Attempt model
 
-**Status:** accepted (14 December 2026; employee walkthrough implementation #337–#347). Spec:
+**Status:** accepted (14 December 2026; employee walkthrough implementation #337–#347; amended
+16 December 2026 by the employee-walkthrough refinement batch #365–#369: deferred scoring at
+Submit, four learner labels, three learning categories and the Dossier C report). Spec:
 [Employee Assessment attempt, completion and report](../specs/employee-assessment-attempt-and-result.md)
-(accepted 14 December 2026); published contract:
+(accepted 14 December 2026; revised 16 December 2026); published contract:
 [Assessment-level Attempt — route, read-model and API contract](../specs/assessment-attempt-api-contract.md).
 Supersedes the per-Question attempt parts of [ADR-0017](0017-attempt-policy.md) and
 [ADR-0023](0023-attempt-policy-snapshots-and-final-score.md); amends
@@ -65,22 +67,29 @@ Assessment-level Attempts.
    (1/N), Multiple choice takes its answer-key share with no weighted dimensions, weighted
    Questions use their published weights, and each displayed dimension is the equal-weight mean
    across weighted Questions. A Question with no scored Session (unanswered, unscored, failed
-   judge) counts **0** in the Attempt result under the 0-rule while its Session keeps its own
-   state (**No score** / **Assessment failed** / **Scoring in progress**); the report adds no
-   per-Question explanation and exposes no per-Question detail to examinees. The report carries
-   the Attempt's own score, the five-band **Learner label** (only when the version has at least one
-   weighted Question), mechanical strengths/gaps over the six behaviours, up to three catalogue
-   courses linked to Course Library rows, and the **Assessment comparison** against other
-   employees' submitted Attempts at the same Assessment and published version (peer average at
-   ≥3, percentile at ≥20, honest fallback below; aggregate only, self excluded, Preview Runs never
-   contribute). Nothing is written at Submit; per-Session records stay the immutable truth.
+   judge, or still pending) counts **0** in the Attempt result under the 0-rule while its Session
+   keeps its own state (**No score** / **Assessment failed** / **Scoring in progress**); the report
+   adds no per-Question explanation and exposes no per-Question detail to examinees. The report
+   carries the Attempt's own score, the four-band **Learner label** — Foundational [0, 40),
+   Emerging [40, 65), Practicing [65, 85), Fluent [85, 100] with the T-005 definitions — only when
+   the version has at least one weighted Question, mechanical strengths/gaps over the six
+   behaviours, **Next steps** (up to three catalogue courses with category and length, linked to
+   Course Library rows; any zero-weight dimension is removed from the report along with its gap
+   and course), and the **Assessment comparison** against other employees' submitted Attempts at
+   the same Assessment and published version (peer average at ≥3, percentile at ≥20, honest
+   fallback below; aggregate only, self excluded, Preview Runs never contribute). At Submit (or
+   the deadline auto-submit) each Question's Session scoring outcome is written once (Multiple
+   choice scored; weighted Questions become `scoring` with their judge job enqueued; a no-rubric
+   Conversation is `unscored`); the Attempt result and Final Score themselves are derived on read
+   and no aggregated result row is stored. Per-Session records stay the scoring truth.
 6. **Final Score is always labelled with Attempt context.** The **Final Score** aggregates the
    employee's finished Attempts under the policy (`first | latest | highest | average`) and is
    always called **Final Score** with the Attempt context beside it (for example "Attempt 2 of 2 ·
    highest counts · Final Score 78 (from Attempt 2)"). It may change on a retake and appears on
    the Assessments list, the home's completed row and each report's context line. The report
-   offers **Back to home**, **Return to Assessments** and **View Attempts**; **Retake** lives only
-   on the Assessments list while Attempts remain, never on the report.
+   offers **Back to home** and **Return to Assessments**, and its **Attempts** selector opens the
+   other finished Attempts' reports; **Retake** lives only on the Assessments list while Attempts
+   remain, never on the report.
 7. **The Session report is an admin-only per-Question surface.** A stored Session keeps its own
    Dimension Scores, Weighted Total, Submission and evidence and is read through the per-Question
    **Session report**. It is not an examinee report: there is no per-Question report designed for
@@ -115,11 +124,46 @@ Assessment-level Attempts.
     `src/lib/assessment-attempt-runtime.ts` and `src/lib/assessment-monitoring.ts`; the published
     contract is [assessment-attempt-api-contract.md](../specs/assessment-attempt-api-contract.md).
 
+## Amendment — deferred scoring and the four-label refinement (16 December 2026, #365–#369)
+
+The issuer settled that the **employee Assessment Attempt is the only scoring unit an employee can
+see**. This supersedes the original per-Question judging at Session finish for employee Attempts:
+
+- **Question finish inside an employee Attempt** records the Session's answer/transcript/
+  deliverable and evidence but calculates no score, stores no answer-key result and enqueues no
+  judge job. The Session record is created `pending`; the surface shows only the Question-finished
+  handoff (**Next question**, or **Submit assessment** on the last Question) and **Stay on this
+  question** shows no score, answer key, feedback, judge-progress view or result panel.
+- **Scoring happens exactly once at Submit assessment or the deadline auto-submit**: Multiple
+  choice is scored synchronously against its answer key; Single prompt and instrumented
+  Conversation enqueue their existing per-Question judge jobs; a no-rubric Conversation settles as
+  `unscored`. A repeat Submit and a read reconciliation are idempotent, and a Question that stays
+  pending, unscored, failed or unanswered counts 0 under the 0-rule.
+- **One scoring port.** The Attempt clock/runtime binds a shared idempotent pending-Session scorer
+  (`scorePendingSessions` / `engineAttemptScorer`) used by explicit Submit, the Engine's
+  auto-submit and read reconciliation. The Event log gains `scoring_requested` and `session_scored`
+  so projections rebuild to the scored state identically. Migration 0034 relaxes
+  `attempts_status_check` to allow the `pending` Session-record status.
+- **Direct delivery and Preview Runs are unchanged.** A legacy direct employee Session still
+  scores at finish for the admin Session report, but the employee never sees an immediate
+  per-Question result or Session-report link; Admin Preview Runs keep their preview scoring and
+  report behaviour. Seeded Attempts still end up scored through the Submit-time scoring path.
+- **Employee surfaces.** The Assessment report ships the **Dossier C** layout (left rail with score
+  ring, comparison and four-band learner label with definitions; right column with **Next steps**,
+  **Result breakdown** and two-up feedback) and removes zero-weight dimensions entirely. The same
+  four learner labels appear on the employee home's standing ladder and the Admin Organisation
+  overview's static level bands; the ten-course catalogue is grouped under the three learning
+  categories (Foundational AI Skills 3, Using AI Skills 5, Building AI Skills 2) and is the one
+  source for the Course Library, the home learning journey and report Next steps. The ticket
+  designs remain T-20261214-002/T-005/T-006/T-008; this ADR records the durable product and
+  backend decision.
+
 ## Consequences
 
 - The schema is additive: `assessment_attempts`, `sessions.assessment_attempt_id`,
   `assessments.time_limit_seconds`, `assessments.due_date` and the snapshot fields
-  `timeLimitSeconds`, `dueDate` and `resultRule`. Old snapshots resolve the 30-minute default, no
+  `timeLimitSeconds`, `dueDate` and `resultRule`; migration 0034 relaxes the Session-record status
+  constraint to add `pending` for deferred scoring. Old snapshots resolve the 30-minute default, no
   due date and `equal-question@1`; Sessions, snapshots and stored results are not rewritten.
 - The Question no longer authors a time limit, dimension weights or an Attempt Policy (the latter
   two already moved in ADR-0059); its stored legacy columns and historical limits stay readable

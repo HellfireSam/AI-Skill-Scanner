@@ -43,6 +43,7 @@ import {
 } from "../src/lib/assessment-attempts";
 import { reconcileDueAttempts } from "../src/lib/assessment-attempt-clock";
 import {
+  engineAttemptScorer,
   engineSessionFinaliser,
   startOrResumeAssessmentAttemptWithSessions,
   submitAssessmentAttemptWithSessions,
@@ -57,11 +58,25 @@ import {
 import { loadAssessmentMonitoringCounts } from "../src/lib/assessment-monitoring";
 import { closeDb, getDb } from "../src/lib/db/client";
 import * as schema from "../src/lib/db/schema";
-import { finishSession, startSession, submitTurn } from "../src/lib/engine";
+import {
+  applyJudgeOutcome,
+  beginJudging,
+  finishSession,
+  getSessionEvents,
+  getSessionProjectionSnapshot,
+  rebuildSessionProjections,
+  startSession,
+  submitTurn,
+} from "../src/lib/engine";
 import { SessionEngineError } from "../src/lib/engine/types";
 import type { AgentRunner, JudgeDispatcher } from "../src/lib/engine/ports";
+import type { JudgeWorkerRequest } from "../src/lib/judge/protocol";
+import type { JudgeWorkerRun } from "../src/lib/judge/worker";
+import type { JudgeJobData } from "../src/lib/queue/judge";
+import { fullMarksFieldValue } from "../src/lib/scoring-rules";
 import {
   createQuestion,
+  getQuestionByKey,
   insertEmployee,
   listEmployees,
   listFunctions,
@@ -90,29 +105,92 @@ function at(seconds: number): string {
   return new Date(BASE_MS + seconds * 1000).toISOString();
 }
 
-function engineOptions(now: string) {
+function engineOptionsWith(now: string, judgeDispatcher: JudgeDispatcher) {
   return {
     clock: () => now,
     agentRunner: fakeAgentRunner,
-    judgeDispatcher: stubJudgeDispatcher,
+    judgeDispatcher,
+  };
+}
+
+function engineOptions(now: string) {
+  return engineOptionsWith(now, stubJudgeDispatcher);
+}
+
+/** A job collector asserting no judge job is enqueued before Submit. */
+function collectingDispatcher(): { dispatcher: JudgeDispatcher; jobs: JudgeJobData[] } {
+  const jobs: JudgeJobData[] = [];
+  return {
+    jobs,
+    dispatcher: {
+      async enqueue(_tx, data) {
+        jobs.push(data);
+      },
+    } as JudgeDispatcher,
+  };
+}
+
+/** A job collector and a failing dispatcher for the retry scenario. */
+function failingDispatcher(): JudgeDispatcher {
+  return {
+    async enqueue() {
+      throw new Error("queue unavailable");
+    },
+  } as JudgeDispatcher;
+}
+
+/** A full-marks protocol v2 judge run for an Open-Ended Single prompt job. */
+function perfectOpenEndedJudgeRun(question: QuestionRecord, agentOutputs: { run: number }[]): JudgeWorkerRun {
+  const outputValues: Record<string, { value: number | boolean; evidence: string }> = {};
+  const promptValues: Record<string, { value: number | boolean; evidence: string }> = {};
+  for (const field of question.fields) {
+    const value = fullMarksFieldValue(field.kind, field.target);
+    const target = { value, evidence: "recorded evidence" };
+    if (field.dimension === "output") outputValues[field.key] = target;
+    else promptValues[field.key] = target;
+  }
+  return {
+    response: {
+      protocolVersion: 2,
+      ok: true,
+      judged: agentOutputs.map((output) => ({
+        run: output.run,
+        outputValues,
+        promptValues,
+        judgeTokens: { input: 5, output: 5, total: 10 },
+        judgeDurationMs: 1,
+      })),
+      warnings: [],
+    },
+    warnings: [],
+    wallMs: 1,
+    stderr: "",
   };
 }
 
 /** The Attempt core requires an injected Session-finaliser; these domain tests use a no-op fake. */
 const fakeFinaliser = async (): Promise<void> => undefined;
 
-type WithoutFinaliser<T> = Omit<T, "finalizeSession">;
+type WithoutAttemptPorts<T> = Omit<T, "finalizeSession" | "scorePendingSessions">;
 
 function startAttempt(
-  args: WithoutFinaliser<Parameters<typeof startOrResumeAssessmentAttempt>[0]>,
+  args: WithoutAttemptPorts<Parameters<typeof startOrResumeAssessmentAttempt>[0]>,
 ): ReturnType<typeof startOrResumeAssessmentAttempt> {
-  return startOrResumeAssessmentAttempt({ ...args, finalizeSession: fakeFinaliser });
+  return startOrResumeAssessmentAttempt({
+    ...args,
+    finalizeSession: fakeFinaliser,
+    scorePendingSessions: engineAttemptScorer,
+  });
 }
 
 function submitAttempt(
-  args: WithoutFinaliser<Parameters<typeof submitAssessmentAttempt>[0]>,
+  args: WithoutAttemptPorts<Parameters<typeof submitAssessmentAttempt>[0]>,
 ): ReturnType<typeof submitAssessmentAttempt> {
-  return submitAssessmentAttempt({ ...args, finalizeSession: fakeFinaliser });
+  return submitAssessmentAttempt({
+    ...args,
+    finalizeSession: fakeFinaliser,
+    scorePendingSessions: engineAttemptScorer,
+  });
 }
 
 async function expectEngineError(
@@ -257,6 +335,38 @@ suite("assessment-attempts", async () => {
       },
     ]);
     equal(failedResult.score, 0, "a failed Question folds into 0");
+    const pendingResult = computeAttemptResult(questions, [
+      {
+        sessionId: 11,
+        questionId: 1,
+        status: "finished",
+        startedAt: at(0),
+        endedAt: at(5),
+        judgeStatus: null,
+        judgeError: null,
+        outcome: {
+          id: 1,
+          status: "pending",
+          weightedTotal: null,
+          outputScore: null,
+          promptScore: null,
+          tokenScore: null,
+          resultJson: null,
+          scoredAt: null,
+          error: null,
+        },
+      },
+    ]);
+    equal(
+      pendingResult.resultState,
+      "completed",
+      "a pending Session record does not hold the Attempt in scoring (#366)",
+    );
+    equal(pendingResult.score, 0, "a pending Question counts 0 under the 0-rule (#366)");
+    assert(
+      pendingResult.zeroFlag && pendingResult.countedAsZeroQuestionIds.includes(1),
+      "a pending Question sets the zero flag (#366)",
+    );
     const averageFinal = aggregateFinalScore(
       [
         {
@@ -684,6 +794,7 @@ suite("assessment-attempts", async () => {
       attemptIds: [deadlineAttempt.attempt.id],
       now: at(301),
       finalizeSession: engineSessionFinaliser,
+      scorePendingSessions: engineAttemptScorer,
       engineOptions: engineOptions(at(301)),
     });
     const expiredAttempt = await getAssessmentAttemptByNumber(
@@ -698,6 +809,23 @@ suite("assessment-attempts", async () => {
     equal(lateQ2Row.status, "abandoned", "a zero-Turn Session at expiry is abandoned");
     const [lateQ1Row] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, lateQ1.id));
     equal(lateQ1Row.status, "finished", "the finished Session stays a finished Session");
+    const [lateQ1Record] = await getDb().select().from(schema.attempts).where(eq(schema.attempts.sessionId, lateQ1.id));
+    equal(lateQ1Record?.status, "scored", "deadline auto-submit scores the pending finished Question once (#366)");
+    equal(lateQ1Record?.weightedTotal, 100, "the auto-submitted Multiple choice Question carries its answer-key score");
+    const lateQ1EventCount = (await getSessionEvents(organizationId, lateQ1.id)).length;
+    await reconcileDueAttempts({
+      organizationId,
+      attemptIds: [deadlineAttempt.attempt.id],
+      now: at(302),
+      finalizeSession: engineSessionFinaliser,
+      scorePendingSessions: engineAttemptScorer,
+      engineOptions: engineOptions(at(302)),
+    });
+    equal(
+      (await getSessionEvents(organizationId, lateQ1.id)).length,
+      lateQ1EventCount,
+      "reconciling the auto-submitted Attempt never re-scores the Question (#366)",
+    );
     const deadlineResult = await buildAssessmentAttemptResultInput({
       organizationId,
       assessmentId: deadlineAssessment.assessmentId,
@@ -1212,6 +1340,390 @@ suite("assessment-attempts", async () => {
     });
     equal(bareBare?.attempt.attemptNumber, 1, "the bare report route opens the latest Attempt");
     equal(bareBare?.viewAttemptsHref, `/employee/assessments?expanded=${cohortAssessment.assessmentId}#assessment-${cohortAssessment.assessmentId}`, "the report links View Attempts");
+
+    console.log("Attempt Question finish defers scoring to Submit assessment (#366)");
+    const weightedQuestion = await getQuestionByKey(organizationId, "finance-vendor-invoice-audit");
+    if (!weightedQuestion) throw new Error("The pilot seed needs its open-ended Single prompt Question.");
+    const businessEmployee = (await listEmployees(organizationId)).find(
+      (entry) => entry.functionId === weightedQuestion.functionId && entry.departmentId !== null,
+    );
+    if (!businessEmployee || businessEmployee.departmentId === null) {
+      throw new Error("The pilot seed needs a Business Employee for the weighted Question.");
+    }
+    let weightedCounter = 0;
+    const newWeightedEmployee = async (label: string): Promise<number> => {
+      weightedCounter += 1;
+      return insertEmployee(
+        organizationId,
+        `Attempt Weighted ${label}`,
+        `attempt-weighted-${label.toLowerCase()}-${weightedCounter}@example.test`,
+        businessEmployee.functionId,
+        businessEmployee.departmentId,
+        "Analyst",
+      );
+    };
+    const weightedEmployee = await newWeightedEmployee("Deferred");
+    const deferredAssessment = await publishAssessmentWith("Deferred scoring", {
+      questionIds: [q1.id, weightedQuestion.id],
+      employeeIds: [weightedEmployee],
+      maxAttempts: 2,
+      aggregation: "highest",
+      timeLimitSeconds: 600,
+    });
+    const deferredAttempt = await startAttempt({
+      organizationId,
+      assessmentId: deferredAssessment.assessmentId,
+      employeeId: weightedEmployee,
+      now: at(0),
+    });
+    const finishCollector = collectingDispatcher();
+    const mcqSession = await startSession(
+      organizationId,
+      {
+        questionKey: q1.key,
+        origin: "examinee",
+        employeeId: weightedEmployee,
+        assessmentId: deferredAssessment.assessmentId,
+      },
+      engineOptionsWith(at(1), finishCollector.dispatcher),
+    );
+    await submitTurn(
+      organizationId,
+      mcqSession.id,
+      { selectedOptionIds: correctOptionIds(q1), timeSpentMs: 1000 },
+      engineOptionsWith(at(2), finishCollector.dispatcher),
+    );
+    const mcqFinished = await finishSession(
+      organizationId,
+      mcqSession.id,
+      engineOptionsWith(at(3), finishCollector.dispatcher),
+    );
+    equal(mcqFinished.status, "finished", "an Attempt Multiple choice Question finishes as a Session");
+    equal(mcqFinished.result, null, "no score is fabricated at Attempt Question finish (#366)");
+    equal(mcqFinished.judgeStatus, null, "no judge is pending at Attempt Question finish (#366)");
+    equal(mcqFinished.attempt?.status, "pending", "the Session record is pending at Question finish (#366)");
+    equal(mcqFinished.scoring, false, "a pending Session record is not scoring (#366)");
+    equal(finishCollector.jobs.length, 0, "finishing an Attempt Multiple choice Question enqueues no judge job");
+    const [mcqPendingRow] = await getDb().select().from(schema.attempts).where(eq(schema.attempts.sessionId, mcqSession.id));
+    equal(mcqPendingRow?.status, "pending", "the Multiple choice Session record stores status pending");
+    equal(mcqPendingRow?.resultJson, null, "the pending Session record stores no answer-key result");
+    equal(mcqPendingRow?.weightedTotal, null, "the pending Session record stores no score");
+    equal(
+      JSON.parse(mcqPendingRow?.selectedOptions ?? "[]").join(","),
+      correctOptionIds(q1).join(","),
+      "the pending Session record stores the selected answer fields",
+    );
+    const [mcqPendingSessionRow] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, mcqSession.id));
+    equal(mcqPendingSessionRow?.resultJson, null, "the Session projection carries no result at finish");
+    equal(mcqPendingSessionRow?.judgeStatus, null, "the Session projection carries no judge pending at finish");
+    const mcqPendingEvents = await getSessionEvents(organizationId, mcqSession.id);
+    const mcqTerminalEvent = mcqPendingEvents.at(-1);
+    equal(mcqTerminalEvent?.kind, "session_finished", "the terminal Event records the Question finish");
+    equal(mcqTerminalEvent?.payload.resultJson ?? null, null, "the terminal Event carries no result");
+    equal(mcqTerminalEvent?.payload.judgeStatus ?? null, null, "the terminal Event carries no judge pending");
+    assert(
+      !mcqPendingEvents.some((event) =>
+        ["judging_started", "judging_completed", "scoring_requested", "session_scored"].includes(event.kind),
+      ),
+      "no scoring or judging Event is recorded at Attempt Question finish",
+    );
+    const mcqPendingSnapshot = await getSessionProjectionSnapshot(organizationId, mcqSession.id);
+    await rebuildSessionProjections(organizationId, mcqSession.id);
+    equal(
+      await getSessionProjectionSnapshot(organizationId, mcqSession.id),
+      mcqPendingSnapshot,
+      "the pending Attempt Session rebuilds byte-identically from its Event log",
+    );
+
+    const weightedPrompt = "Audit the vendor invoice pack and report every discrepancy with evidence.";
+    const openSession = await startSession(
+      organizationId,
+      {
+        questionKey: weightedQuestion.key,
+        origin: "examinee",
+        employeeId: weightedEmployee,
+        assessmentId: deferredAssessment.assessmentId,
+      },
+      engineOptionsWith(at(10), finishCollector.dispatcher),
+    );
+    await submitTurn(
+      organizationId,
+      openSession.id,
+      { examineeInput: weightedPrompt, timeSpentMs: 1000 },
+      engineOptionsWith(at(11), finishCollector.dispatcher),
+    );
+    const openFinished = await finishSession(
+      organizationId,
+      openSession.id,
+      engineOptionsWith(at(12), finishCollector.dispatcher),
+    );
+    equal(openFinished.status, "finished", "an Attempt Single prompt Question finishes as a Session");
+    equal(openFinished.result, null, "the Single prompt Session stores no result at finish");
+    equal(openFinished.judgeStatus, null, "the Single prompt Session records no judge pending at finish");
+    equal(openFinished.attempt?.status, "pending", "the Single prompt Session record is pending at finish");
+    equal(finishCollector.jobs.length, 0, "finishing an Attempt Single prompt Question enqueues no judge job");
+    const [openPendingRow] = await getDb().select().from(schema.attempts).where(eq(schema.attempts.sessionId, openSession.id));
+    equal(openPendingRow?.status, "pending", "the Single prompt Session record stores status pending");
+    equal(openPendingRow?.promptText, weightedPrompt, "the pending Session record stores the prompt answer");
+    equal(openPendingRow?.resultJson, null, "the pending Single prompt Session record stores no result");
+
+    const beforeSubmitState = await buildAssessmentAttemptState({
+      organizationId,
+      assessmentId: deferredAssessment.assessmentId,
+      employeeId: weightedEmployee,
+      now: at(15),
+    });
+    equal(beforeSubmitState?.attemptId, deferredAttempt.attempt.id, "the state exposes this Attempt");
+    equal(beforeSubmitState?.questionsDone, 2, "both Questions are done before Submit");
+    equal(beforeSubmitState?.submitEligible, true, "Submit is eligible after the last Attempt Question");
+    const beforeSubmitResult = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: deferredAssessment.assessmentId,
+      employeeId: weightedEmployee,
+      now: at(15),
+      engineOptions: engineOptionsWith(at(15), finishCollector.dispatcher),
+    });
+    equal(beforeSubmitResult?.result.resultState, "in_progress", "no Attempt result exists before Submit");
+    equal(finishCollector.jobs.length, 0, "reading the in-progress Attempt scores and enqueues nothing");
+
+    const submitCollector = collectingDispatcher();
+    const deferredSubmitted = await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: deferredAssessment.assessmentId,
+      employeeId: weightedEmployee,
+      attemptNumber: 1,
+      now: at(20),
+      engineOptions: engineOptionsWith(at(20), submitCollector.dispatcher),
+    });
+    equal(deferredSubmitted.status, "submitted", "explicit Submit completes the deferred Attempt");
+    equal(submitCollector.jobs.length, 1, "Submit enqueues exactly one judge job for the weighted Question");
+    const deferredJob = submitCollector.jobs[0];
+    assert(deferredJob !== undefined, "the submit-time judge job is captured");
+    equal(deferredJob!.metadata.sessionId, openSession.id, "the submit-time judge job is keyed by the weighted Session");
+    equal(
+      deferredJob!.metadata.attemptId,
+      openPendingRow?.id,
+      "the submit-time judge job carries the per-Question Session record id as before",
+    );
+    equal((deferredJob!.request as JudgeWorkerRequest).protocolVersion, 2, "the submit-time job is the existing protocol v2 request");
+    equal(
+      (deferredJob!.request as JudgeWorkerRequest).agentOutputs.length,
+      weightedQuestion.nRuns,
+      "the submit-time judge request carries every recorded Agent run",
+    );
+    const [mcqScoredRow] = await getDb().select().from(schema.attempts).where(eq(schema.attempts.sessionId, mcqSession.id));
+    equal(mcqScoredRow?.status, "scored", "Submit scores the Multiple choice Session record synchronously");
+    assert(mcqScoredRow?.resultJson !== null, "the scored Multiple choice Session record stores its result");
+    equal(mcqScoredRow?.weightedTotal, 100, "the correct Multiple choice answer scores 100 at Submit");
+    const [openScoringRow] = await getDb().select().from(schema.attempts).where(eq(schema.attempts.sessionId, openSession.id));
+    equal(openScoringRow?.status, "scoring", "Submit moves the weighted Session record to scoring");
+    equal(openScoringRow?.resultJson, null, "no weighted score is fabricated at Submit");
+    const [openScoringSession] = await getDb().select().from(schema.sessions).where(eq(schema.sessions.id, openSession.id));
+    equal(openScoringSession?.judgeStatus, "pending", "Submit sets the weighted Session judgeStatus pending");
+    const mcqScoredEvents = await getSessionEvents(organizationId, mcqSession.id);
+    assert(mcqScoredEvents.some((event) => event.kind === "session_scored"), "the Multiple choice score appends session_scored");
+    const openScoringEvents = await getSessionEvents(organizationId, openSession.id);
+    assert(
+      openScoringEvents.some((event) => event.kind === "scoring_requested"),
+      "the weighted judge dispatch appends scoring_requested",
+    );
+    const mcqScoredSnapshot = await getSessionProjectionSnapshot(organizationId, mcqSession.id);
+    await rebuildSessionProjections(organizationId, mcqSession.id);
+    equal(
+      await getSessionProjectionSnapshot(organizationId, mcqSession.id),
+      mcqScoredSnapshot,
+      "the session_scored Multiple choice state rebuilds byte-identically from its Event log",
+    );
+    const openScoringSnapshot = await getSessionProjectionSnapshot(organizationId, openSession.id);
+    await rebuildSessionProjections(organizationId, openSession.id);
+    equal(
+      await getSessionProjectionSnapshot(organizationId, openSession.id),
+      openScoringSnapshot,
+      "the scoring_requested weighted state rebuilds byte-identically from its Event log",
+    );
+
+    // Repeat Submit and an idempotent read reconciliation re-enqueue nothing and
+    // never re-score the scored Question.
+    const mcqEventCount = (await getSessionEvents(organizationId, mcqSession.id)).length;
+    const openEventCount = (await getSessionEvents(organizationId, openSession.id)).length;
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: deferredAssessment.assessmentId,
+      employeeId: weightedEmployee,
+      attemptNumber: 1,
+      now: at(21),
+      engineOptions: engineOptionsWith(at(21), submitCollector.dispatcher),
+    });
+    equal(submitCollector.jobs.length, 1, "a repeat Submit enqueues no duplicate judge job");
+    equal(
+      (await getSessionEvents(organizationId, mcqSession.id)).length,
+      mcqEventCount,
+      "a repeat Submit does not re-score the Multiple choice Question",
+    );
+    equal(
+      (await getSessionEvents(organizationId, openSession.id)).length,
+      openEventCount,
+      "a repeat Submit does not re-dispatch the weighted Question",
+    );
+    const repeatedResultRead = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: deferredAssessment.assessmentId,
+      employeeId: weightedEmployee,
+      attemptNumber: 1,
+      now: at(22),
+      engineOptions: engineOptionsWith(at(22), submitCollector.dispatcher),
+    });
+    equal(repeatedResultRead?.result.resultState, "scoring", "the submitted Attempt is scoring while the judge is pending");
+    equal(repeatedResultRead?.result.score, null, "a scoring Attempt fabricates no figure");
+    equal(submitCollector.jobs.length, 1, "read reconciliation does not re-enqueue a dispatched judge job");
+
+    const openJudgeRun = perfectOpenEndedJudgeRun(
+      weightedQuestion,
+      (deferredJob!.request as JudgeWorkerRequest).agentOutputs,
+    );
+    await beginJudging(deferredJob!.metadata, engineOptionsWith(at(23), submitCollector.dispatcher));
+    const openJudged = await applyJudgeOutcome(
+      deferredJob!.metadata,
+      openJudgeRun,
+      engineOptionsWith(at(24), submitCollector.dispatcher),
+    );
+    equal(openJudged?.judgeStatus, "completed", "the existing applyJudgeOutcome path completes the weighted Session");
+    equal(openJudged?.attempt?.status, "scored", "the weighted Session record moves to scored");
+    equal(openJudged?.attempt?.weightedTotal, 100, "the weighted Question scores through the existing judge math");
+    const deferredResult = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: deferredAssessment.assessmentId,
+      employeeId: weightedEmployee,
+      attemptNumber: 1,
+      now: at(25),
+      engineOptions: engineOptionsWith(at(25), submitCollector.dispatcher),
+    });
+    equal(deferredResult?.result.resultState, "completed", "the Attempt result completes once the judge lands");
+    equal(deferredResult?.result.score, 100, "the Attempt result is the equal-question@1 mean of both scored Questions");
+    equal(submitCollector.jobs.length, 1, "completing the judge enqueues no further jobs");
+    const openJudgedSnapshot = await getSessionProjectionSnapshot(organizationId, openSession.id);
+    await rebuildSessionProjections(organizationId, openSession.id);
+    equal(
+      await getSessionProjectionSnapshot(organizationId, openSession.id),
+      openJudgedSnapshot,
+      "the judged weighted Session rebuilds byte-identically from its Event log",
+    );
+    const mcqEventCountAfterJudge = (await getSessionEvents(organizationId, mcqSession.id)).length;
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: deferredAssessment.assessmentId,
+      employeeId: weightedEmployee,
+      attemptNumber: 1,
+      now: at(26),
+      engineOptions: engineOptionsWith(at(26), submitCollector.dispatcher),
+    });
+    equal(submitCollector.jobs.length, 1, "Submit after completion enqueues nothing");
+    equal(
+      (await getSessionEvents(organizationId, mcqSession.id)).length,
+      mcqEventCountAfterJudge,
+      "Submit after completion never re-scores the Multiple choice Question",
+    );
+
+    console.log("a failed submit-time dispatch leaves pending rows and is retried by reconciliation (#366)");
+    const retryEmployee = await newWeightedEmployee("Retry");
+    const retryAssessment = await publishAssessmentWith("Deferred scoring retry", {
+      questionIds: [q1.id, weightedQuestion.id],
+      employeeIds: [retryEmployee],
+      maxAttempts: 1,
+      aggregation: "highest",
+      timeLimitSeconds: 600,
+    });
+    await startAttempt({
+      organizationId,
+      assessmentId: retryAssessment.assessmentId,
+      employeeId: retryEmployee,
+      now: at(100),
+    });
+    const retryMcqSession = await startSession(
+      organizationId,
+      {
+        questionKey: q1.key,
+        origin: "examinee",
+        employeeId: retryEmployee,
+        assessmentId: retryAssessment.assessmentId,
+      },
+      engineOptionsWith(at(101), finishCollector.dispatcher),
+    );
+    await submitTurn(
+      organizationId,
+      retryMcqSession.id,
+      { selectedOptionIds: correctOptionIds(q1), timeSpentMs: 1000 },
+      engineOptionsWith(at(102), finishCollector.dispatcher),
+    );
+    await finishSession(organizationId, retryMcqSession.id, engineOptionsWith(at(103), finishCollector.dispatcher));
+    const retryOpenSession = await startSession(
+      organizationId,
+      {
+        questionKey: weightedQuestion.key,
+        origin: "examinee",
+        employeeId: retryEmployee,
+        assessmentId: retryAssessment.assessmentId,
+      },
+      engineOptionsWith(at(104), finishCollector.dispatcher),
+    );
+    await submitTurn(
+      organizationId,
+      retryOpenSession.id,
+      { examineeInput: weightedPrompt, timeSpentMs: 1000 },
+      engineOptionsWith(at(105), finishCollector.dispatcher),
+    );
+    await finishSession(organizationId, retryOpenSession.id, engineOptionsWith(at(106), finishCollector.dispatcher));
+    const failedSubmit = await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: retryAssessment.assessmentId,
+      employeeId: retryEmployee,
+      attemptNumber: 1,
+      now: at(110),
+      engineOptions: engineOptionsWith(at(110), failingDispatcher()),
+    });
+    equal(failedSubmit.status, "submitted", "Submit still completes when the judge dispatch fails");
+    const [retryMcqRow] = await getDb().select().from(schema.attempts).where(eq(schema.attempts.sessionId, retryMcqSession.id));
+    equal(retryMcqRow?.status, "scored", "the Multiple choice Question is scored even when the weighted dispatch fails");
+    const [retryOpenPendingRow] = await getDb().select().from(schema.attempts).where(eq(schema.attempts.sessionId, retryOpenSession.id));
+    equal(retryOpenPendingRow?.status, "pending", "a failed judge dispatch leaves the weighted Session record pending");
+    equal(retryOpenPendingRow?.resultJson, null, "the pending weighted Session record stores no result");
+    const retryMcqEventCount = (await getSessionEvents(organizationId, retryMcqSession.id)).length;
+    const retryPendingResult = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: retryAssessment.assessmentId,
+      employeeId: retryEmployee,
+      attemptNumber: 1,
+      now: at(111),
+      engineOptions: engineOptionsWith(at(111), submitCollector.dispatcher),
+    });
+    // Read reconciliation retries the pending weighted Question through the same
+    // idempotent scoring port and enqueues its judge job.
+    equal(submitCollector.jobs.length, 2, "read reconciliation retries the pending weighted dispatch exactly once");
+    const retriedJob = submitCollector.jobs[1];
+    equal(retriedJob?.metadata.sessionId, retryOpenSession.id, "the retried job belongs to the pending Session");
+    equal(
+      retriedJob?.metadata.attemptId,
+      retryOpenPendingRow?.id,
+      "the retried job carries the per-Question Session record id as before",
+    );
+    equal(retryPendingResult?.result.resultState, "scoring", "the retried weighted Question moves the Attempt to scoring");
+    const [retryOpenScoringRow] = await getDb().select().from(schema.attempts).where(eq(schema.attempts.sessionId, retryOpenSession.id));
+    equal(retryOpenScoringRow?.status, "scoring", "the retried pending Session record moves to scoring");
+    equal(
+      (await getSessionEvents(organizationId, retryMcqSession.id)).length,
+      retryMcqEventCount,
+      "read reconciliation does not re-score the already-scored Multiple choice Question",
+    );
+    const retryAgain = await buildAssessmentAttemptResultInput({
+      organizationId,
+      assessmentId: retryAssessment.assessmentId,
+      employeeId: retryEmployee,
+      attemptNumber: 1,
+      now: at(112),
+      engineOptions: engineOptionsWith(at(112), submitCollector.dispatcher),
+    });
+    equal(retryAgain?.result.resultState, "scoring", "the retried Attempt stays scoring while its judge is pending");
+    equal(submitCollector.jobs.length, 2, "a repeated read reconciliation enqueues no duplicate judge job");
 
     console.log("Organization and employee scoping");
     const otherEmployee = await newEmployee("Other");

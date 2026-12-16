@@ -243,7 +243,7 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       expect(startBody.attempt).toBe(1);
 
       // The last Question opens the Submit confirmation overlay, never a
-      // per-Question report link.
+      // per-Question report link or a score before Submit (#366).
       const dialog = employee.getByRole("dialog", { name: `Submit ${ASSESSMENT_NAME}?` });
       await expect(dialog).toBeVisible({ timeout: 120_000 });
       await expect(dialog.getByText("All Questions finished", { exact: true })).toBeVisible();
@@ -251,6 +251,19 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await expect(dialog).toContainText("Attempt 1 of 1");
       await expect(dialog.getByRole("button", { name: "Keep working", exact: true })).toBeVisible();
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      await expect(employee.locator('a[href*="/result"]')).toHaveCount(0);
+      for (const absent of [
+        "Final Score",
+        "This Attempt's overall score",
+        "Your learner label",
+        "Result breakdown",
+        "What you did well",
+        "What to work on",
+        "Measurement certificate",
+        "Weighted total",
+      ]) {
+        await expect(employee.getByText(absent)).toHaveCount(0);
+      }
     });
 
     await test.step("Submit assessment opens the per-Attempt report and the Final Score reaches the home", async () => {
@@ -272,6 +285,24 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await expect(
         employee.getByRole("img", { name: "This Attempt's overall score 100.0 out of 100" }),
       ).toBeVisible();
+
+      // v5 Dossier C: Next steps replaces Recommended courses; a full-marks
+      // MCQ-only Attempt shows the honest fallback, no learner label and no
+      // per-Question result heading.
+      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
+      await expect(
+        employee.getByText("No recommended next steps for this Attempt.", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        employee.getByText(
+          "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
+      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
+      await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
+      await expect(employee.getByText("Multiple choice-only Assessment", { exact: true })).toBeVisible();
 
       // The report's Attempts selector and actions: Back to home + Return to
       // Assessments only (its tab follows the state); no View Attempts, no Retake.

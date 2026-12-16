@@ -27,12 +27,11 @@
   --band2: #fff3ea;
   --band3: #ffece0;
   --band4: #ffe4d4;
-  --band5: #ffd9c4;
-  --dotNovice: #f6cdb0;
-  --dotExplorer: #f5a97a;
-  --dotPractitioner: #ef7d46;
-  --dotAdvanced: #dd5a26;
-  --dotExpert: #b8461a;
+  /* Four-tone orange ramp for the four learner-label bands (lightest → darkest). */
+  --dotFoundational: #f6cdb0;
+  --dotEmerging: #f5a97a;
+  --dotPracticing: #ef7d46;
+  --dotFluent: #b8461a;
   --pagePad: clamp(22px, 2.15vw, 31px);
 
   /* Full-bleed inside `main.wrap`: cancel its 48px/72px block padding and its
@@ -461,10 +460,6 @@
   background: var(--band4);
 }
 
-.band5 {
-  background: var(--band5);
-}
-
 .bench {
   position: absolute;
   top: 0;
@@ -523,24 +518,20 @@
   bottom: calc(50% - var(--step) - var(--step) - var(--step));
 }
 
-.dotNovice {
-  background: var(--dotNovice);
+.dotFoundational {
+  background: var(--dotFoundational);
 }
 
-.dotExplorer {
-  background: var(--dotExplorer);
+.dotEmerging {
+  background: var(--dotEmerging);
 }
 
-.dotPractitioner {
-  background: var(--dotPractitioner);
+.dotPracticing {
+  background: var(--dotPracticing);
 }
 
-.dotAdvanced {
-  background: var(--dotAdvanced);
-}
-
-.dotExpert {
-  background: var(--dotExpert);
+.dotFluent {
+  background: var(--dotFluent);
 }
 
 .xaxis {

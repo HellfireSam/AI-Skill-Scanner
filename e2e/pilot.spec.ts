@@ -17,7 +17,8 @@ import {
 } from "./acceptance-inputs";
 
 /**
- * G5 — the pilot acceptance run (#170), retargeted to the refreshed UI (#186).
+ * G5 — the pilot acceptance run (#170), retargeted to the refined walkthrough UI
+ * (#365/#366/#367/#368/#369).
  *
  * One journey over the real compose stack in fixture mode, seeded with the
  * **pilot** profile (#168): the stack seeds the three-Question pilot bank and the
@@ -30,25 +31,30 @@ import {
  *   → admin configuration edit drops Ready (refreshed labels, Reference
  *     conversation tab and the replay log's three edit links)
  *   → employee account created by invite (Business Function), signs in to the
- *     confirmed Employee-home dashboard (T-20261211-001)
+ *     v2 Employee home (four-band standing ladder, three-category learning
+ *     journey, Courses completed of 10, the live empty Outstanding work)
  *   → the not-Ready Conversation is unavailable by direct link
  *   → admin replays the Reference conversation validation and Ready returns
  *   → a seeded scored demo Attempt (#169) opens its scored Session report
  *     (Scoring default, no Overview, the Score table and the field breakdowns)
- *   → employee takes the Conversation: Conversation · <model> header, Thinking…
- *     working state, streamed replies, branching by editing an earlier Turn, then
- *     the top-bar Submit conversation navigating directly to the report
+ *   → employee takes the Conversation as an Assessment Attempt: Start resolves
+ *     straight into Question 1 (no Attempt overview), Conversation · <model>
+ *     header, Thinking… working state, streamed replies, branching by editing an
+ *     earlier Turn, then Submit conversation → the last-Question Submit
+ *     confirmation (handoff only, no score/result before Submit)
+ *   → Submit assessment opens the per-Attempt v5 Dossier C Assessment report
+ *     (Attempt 1, Final Score context, no View Attempts/Retake, no per-Question
+ *     Session report link)
  *   → the Attempt is stored from the final Active-Path reply with its record
  *   → admin opens the stored Attempt's Session report.
  *
- * The employee's own Attempt settles honestly in fixture mode: the committed judge
- * verdicts for this Question replay through the real judge path, so it is scored
- * from recorded evidence (91 for this transaction) rather than failed or invented.
- *
- * No provider key, public network or token spend: the Standard harness replays the
- * committed `data/provider-fixtures/acceptance.json` bundle, which is derived from
- * the Question's recorded Reference conversation replay, and fixture-mode
- * Validation replays the committed judge verdicts instead of calling a judge.
+ * Deferred scoring (#366): finishing the Conversation records the answer and
+ * evidence and shows only the handoff; scoring is enqueued at Submit assessment.
+ * The Standard harness replays the committed `data/provider-fixtures/acceptance.json`
+ * bundle, and fixture-mode Validation replays the committed judge verdicts instead
+ * of calling a judge; the live employee Conversation judge is not replayed, so the
+ * report may open on its scoring panel (or settle with the failed Session counted
+ * 0) — the journey asserts that state honestly rather than waiting for a score.
  */
 
 async function signIn(page: Page, email: string, password: string): Promise<void> {
@@ -60,6 +66,10 @@ async function signIn(page: Page, email: string, password: string): Promise<void
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /**
@@ -511,9 +521,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee).toHaveURL(/\/login\?invited=1/);
       await signIn(employee, employeeEmail, EMPLOYEE_PASSWORD);
       await expect(employee).toHaveURL(/\/employee$/);
-      // The employee home is the confirmed AI-fluency dashboard (T-20261211-001),
-      // with the employee's real Department and Function in its sub-line and the
-      // agreed static demo figures on the cards.
+      // The employee home is the v2 AI-fluency dashboard (#365/#368): the real
+      // Department and Function in its sub-line, the four-band standing ladder,
+      // the three-category learning journey and the approved static figures.
       await expect(employee.getByRole("heading", { name: /^Welcome back, / })).toBeVisible();
       await expect(
         employee.getByText(new RegExp(`PwC Hong Kong · ${EMPLOYEE_DEPARTMENT}, ${EMPLOYEE_FUNCTION}`)),
@@ -523,10 +533,39 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
         "Learning progress",
         "Score breakdown",
         "Outstanding work",
-        "Key takeaways and next steps",
+        "Key takeaways",
       ]) {
         await expect(employee.getByRole("heading", { name: card, level: 2 })).toBeVisible();
       }
+      await expect(
+        employee.getByRole("heading", { name: "Key takeaways and next steps" }),
+      ).toHaveCount(0);
+      // Four-band ladder: Practicing at 78 (3 of 4), no old five-label copy.
+      await expect(employee.getByText("Practicing", { exact: true }).first()).toBeVisible();
+      await expect(
+        employee.getByRole("img", {
+          name: "Role level ladder. You are at Practicing, level 3 of 4: Foundational, Emerging, Practicing, Fluent.",
+        }),
+      ).toBeVisible();
+      // Learning journey categories with their catalogue totals: 1 of 3, 1 of 5, 0 of 2.
+      for (const [category, count] of [
+        ["Foundational AI Skills", "1 of 3"],
+        ["Using AI Skills", "1 of 5"],
+        ["Building AI Skills", "0 of 2"],
+      ] as const) {
+        await expect(employee.getByText(category, { exact: true })).toBeVisible();
+        await expect(employee.getByRole("img", { name: `${category}: ${count}` })).toBeVisible();
+      }
+      // Courses completed: 2 of 10 in the library.
+      const learning = employee.getByRole("region", { name: "Learning progress" });
+      const coursesCompleted = learning.getByText("Courses completed", { exact: true }).locator("..");
+      await expect(coursesCompleted.getByText("2", { exact: true })).toBeVisible();
+      await expect(
+        coursesCompleted.getByText("(of 10 in the library)", { exact: true }),
+      ).toBeVisible();
+      const homeText = await employee.locator("body").innerText();
+      expect(homeText).not.toMatch(/\b(Novice|Explorer|Practitioner|Advanced|Expert)\b/);
+      expect(homeText).not.toMatch(/\b(Foundation|Core|Advanced)\b/);
       for (const size of [
         { width: 1440, height: 900 },
         { width: 1280, height: 800 },
@@ -543,10 +582,22 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     });
 
     await test.step("the not-Ready Conversation is unavailable to the employee", async () => {
-      // The dashboard wires one real action to the next takeable piece of work; the
-      // stale Conversation is not it. A direct link cannot start it either — the
-      // gate is server-side.
-      await expect(employee.getByRole("link", { name: "Continue learning" })).toBeVisible();
+      // A fresh Business employee has nothing delivered yet: the home's live
+      // Outstanding work is the honest empty state with no next-work action (and
+      // no retired "Continue learning" link). A direct link cannot start the
+      // stale Conversation either — the gate is server-side.
+      const card = employee.getByRole("region", { name: "Outstanding work" });
+      await expect(card).toBeVisible();
+      await expect(card.locator("[data-home-row]")).toHaveCount(0);
+      await expect(card.getByText("No Assessments outstanding", { exact: true })).toBeVisible();
+      await expect(employee.locator("[data-home-status]")).toHaveAttribute(
+        "data-home-status",
+        "empty",
+      );
+      await expect(employee.getByRole("link", { name: "Continue learning" })).toHaveCount(0);
+      await expect(
+        employee.getByRole("link", { name: "Start assessment", exact: true }),
+      ).toHaveCount(0);
       await employee.goto(`/employee/questions/${CONVERSATION_KEY}`);
       await expect(employee.getByText("This Question is not available yet")).toBeVisible();
     });
@@ -773,25 +824,27 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
     await test.step("employee starts the Conversation and branches with streamed replies", async () => {
       // The employee takes the delivered Conversation as an Assessment Attempt
       // (the home's next-work action points at this Assessment); the take surface
-      // is the same Examinee View, under the Attempt shell.
+      // is the same Examinee View, under the Attempt shell. Start resolves
+      // straight into Question 1 — there is no Attempt overview / Start
+      // assessment step.
       await employee.goto("/employee");
       const card = employee.getByRole("region", { name: "Outstanding work" });
       const row = card.locator("[data-home-row]").filter({ hasText: conversationAssessmentName });
       await expect(row).toHaveCount(1);
       await row.getByRole("link", { name: `Start ${conversationAssessmentName}` }).click();
       await expect(employee).toHaveURL(
-        new RegExp(`/employee/assessments/${conversationAssessmentId}$`),
-      );
-      await employee.getByRole("button", { name: "Start assessment" }).click();
-      await expect(employee).toHaveURL(
         new RegExp(
           `/employee/questions/${CONVERSATION_KEY}\\?assessmentId=${conversationAssessmentId}&attempt=1$`,
         ),
+        { timeout: 30_000 },
       );
+      await expect(employee.getByText("Attempt overview")).toHaveCount(0);
+      await expect(employee.getByRole("button", { name: "Start assessment" })).toHaveCount(0);
       await expect(employee.locator("[data-attempt-shell]")).toContainText(
         conversationAssessmentName,
       );
       await expect(employee.locator("[data-attempt-shell]")).toContainText("Question 1 of 1");
+      await expect(employee.locator("[data-attempt-shell]")).toContainText("Attempt 1 of 1");
       await expect(employee.getByLabel("Message", { exact: true })).toBeEnabled();
       expect(eventStreamUrls.some((url) => url.includes("/events?after="))).toBe(true);
 
@@ -839,35 +892,31 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee.getByText("You · Turn 4", { exact: true })).toHaveCount(0);
     });
 
-    await test.step("employee confirms and submits the conversation", async () => {
-      // #143: there is no Submission editor. The rail offers one Submit
-      // conversation card; its action opens the shared confirmation Dialog.
+    await test.step("employee finishes the conversation and confirms the Submit assessment handoff", async () => {
+      // #143: there is no Submission editor; the rail offers one Submit
+      // conversation action. Inside an Assessment Attempt the journey's own
+      // Submit assessment window is the single submit confirmation, so this
+      // action finishes the Session directly — there is no standalone review
+      // dialog on the Attempt surface.
       const submitTrigger = employee.getByRole("button", { name: "Submit conversation" });
       await expect(submitTrigger).toBeVisible();
       await submitTrigger.click();
-      const submitDialog = employee.getByRole("dialog", { name: "Submit conversation" });
-      await expect(submitDialog).toBeVisible();
-      // The dialog shows the final Active-Path reply, the generated files that
-      // will be attached (none for this Question) and what will be assessed.
-      await expect(submitDialog.getByText(recordedReplySnippet(4)).first()).toBeVisible();
-      await expect(submitDialog.getByText("No files were generated on the active path.")).toBeVisible();
+      await expect(employee.getByRole("dialog", { name: "Submit conversation" })).toHaveCount(0);
+      // Finishing the last Question opens the explicit Submit assessment
+      // confirmation — never a per-Question Session report, score, result or
+      // judge-progress view. There is no Session finished notice and no
+      // Conversation submitted card.
+      const handoff = employee.getByRole("dialog", {
+        name: `Submit ${conversationAssessmentName}?`,
+      });
+      await expect(handoff).toBeVisible({ timeout: 120_000 });
+      await expect(handoff.getByText("All Questions finished", { exact: true })).toBeVisible();
+      await expect(handoff).toContainText("1 of 1 finished");
+      await expect(handoff).toContainText("Attempt 1 of 1");
       await expect(
-        submitDialog.getByText(/The last reply and every Turn on the active path will be assessed/),
+        handoff.getByRole("button", { name: "Submit assessment", exact: true }),
       ).toBeVisible();
-      // Cancelling is reversible and returns focus to the trigger.
-      await submitDialog.getByRole("button", { name: "Cancel" }).click();
-      await expect(submitDialog).toHaveCount(0);
-      await expect(submitTrigger).toBeFocused();
-      // Reopen and confirm: finishing needs at least one Turn and nothing else.
-      await submitTrigger.click();
-      await expect(submitDialog).toBeVisible();
-      await submitDialog.getByRole("button", { name: "Submit for evaluation" }).click();
-      // Inside an Attempt, finishing the Question offers the next Question or
-      // Submit assessment — never a per-Question Session report. There is no
-      // Session finished notice and no Conversation submitted card.
-      await expect(employee.getByText("Last Question complete")).toBeVisible({ timeout: 120_000 });
-      await expect(employee.getByRole("button", { name: "Submit assessment" })).toBeVisible();
-      await expect(submitDialog).toHaveCount(0);
+      await expect(handoff.getByRole("button", { name: "Keep working", exact: true })).toBeVisible();
       await expect(employee).toHaveURL(
         new RegExp(
           `/employee/questions/${CONVERSATION_KEY}\\?assessmentId=${conversationAssessmentId}&attempt=1$`,
@@ -876,30 +925,65 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee.getByText("Session finished")).toHaveCount(0);
       await expect(employee.getByText("Conversation submitted")).toHaveCount(0);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      await expect(employee.locator('a[href*="/result"]')).toHaveCount(0);
+      // Deferred scoring: no score, result or feedback is shown before Submit.
+      for (const absent of [
+        "Final Score",
+        "This Attempt's overall score",
+        "Your learner label",
+        "Result breakdown",
+        "What you did well",
+        "What to work on",
+        "Measurement certificate",
+        "Weighted total",
+      ]) {
+        await expect(employee.getByText(absent)).toHaveCount(0);
+      }
       // The planned 55-second SSE rotation is never reported as a dropped
       // connection: no reconnect banner may appear during the journey.
       await expect(employee.getByText(/event stream dropped/i)).toHaveCount(0);
     });
 
     await test.step("employee submits the Assessment and opens the per-Attempt Assessment report", async () => {
-      await employee.getByRole("button", { name: "Submit assessment" }).click();
+      await employee
+        .getByRole("dialog", { name: `Submit ${conversationAssessmentName}?` })
+        .getByRole("button", { name: "Submit assessment", exact: true })
+        .click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${conversationAssessmentId}/result\\?attempt=1$`),
+        { timeout: 60_000 },
       );
       await expect(employee.getByRole("heading", { name: "Assessment report", level: 1 })).toBeVisible();
       // The per-Attempt context line names this Attempt and its Final Score (or
-      // pending/scoring state); the report never offers Retake or the admin-only
-      // per-Question Session report.
+      // pending/scoring state). The fixture-mode Conversation judge is live
+      // (there is no judge replay on the worker path), so the report may open on
+      // the scoring panel or settle with the failed Session counted 0 — either
+      // way never a per-Question report, score before Submit or Retake.
       await expect(
-        employee.getByText(/Attempt 1 of 1 · highest counts · Final Score/),
+        employee.getByText(/Attempt 1 of 1 · highest score · Final Score (?:pending|\d+(?:\.\d+)?)/),
       ).toBeVisible();
+      await expect(
+        employee.getByText(
+          new RegExp(`^${escapeRegExp(conversationAssessmentName)} · Attempt 1 of 1 · (?:Completed|Submitted) `),
+        ),
+      ).toBeVisible();
+      await expect(
+        employee.getByText(/Scoring in progress|Result breakdown|No learner label for this Assessment/),
+      ).toBeVisible();
+      // No per-Question report surface, no retired report furniture, no Retake.
       await expect(employee.getByRole("tab", { name: "Overview" })).toHaveCount(0);
       await expect(employee.getByRole("tab", { name: "Session details" })).toHaveCount(0);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
       await expect(employee.getByRole("link", { name: /Retake/i })).toHaveCount(0);
-      await expect(employee.getByRole("link", { name: "Back to home" })).toBeVisible();
-      await expect(employee.getByRole("link", { name: "Return to Assessments" })).toBeVisible();
-      await expect(employee.getByRole("link", { name: "View Attempts" })).toBeVisible();
+      // The scoring panel repeats the hero's two actions, so target the first of
+      // each (the report presents them in both states).
+      await expect(employee.getByRole("link", { name: "Back to home" }).first()).toBeVisible();
+      await expect(
+        employee.getByRole("link", { name: "Return to Assessments" }).first(),
+      ).toBeVisible();
+      await expect(employee.getByRole("link", { name: /View Attempts/i })).toHaveCount(0);
+      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
+      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
       const reportText = await employee.locator("body").innerText();
       expect(reportText).not.toContain("Assessment result");
       expect(reportText).not.toMatch(/\bdemo\b/i);

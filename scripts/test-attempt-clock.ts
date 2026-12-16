@@ -29,6 +29,7 @@ import {
   hasAttemptDeadlinePassed,
   isAttemptDue,
   reconcileDueAttempts,
+  type AttemptScoring,
   type SessionFinaliserArgs,
 } from "../src/lib/assessment-attempt-clock";
 import {
@@ -90,6 +91,8 @@ function engineOptions(now: string) {
 
 /** Attempts started in these scenarios have no live Session yet; no-op finaliser suffices. */
 const noopFinaliser = async (): Promise<void> => undefined;
+/** Scenarios that do not finish any Question have no pending Session records to score. */
+const noopScorer: AttemptScoring = async () => undefined;
 
 suite("attempt-clock", async () => {
   async function main(): Promise<void> {
@@ -169,6 +172,7 @@ suite("attempt-clock", async () => {
 
     const attempt = await startOrResumeAssessmentAttempt({
       finalizeSession: noopFinaliser,
+      scorePendingSessions: noopScorer,
       organizationId,
       assessmentId: created.id,
       employeeId: employee,
@@ -204,13 +208,23 @@ suite("attempt-clock", async () => {
         );
     };
 
+    const scoredAttemptIds: number[] = [];
+    const spyScorer: AttemptScoring = async ({ attemptId }) => {
+      scoredAttemptIds.push(attemptId);
+    };
     const expiredIds = await reconcileDueAttempts({
       organizationId,
       employeeId: employee,
       now: at(301),
       finalizeSession: fakeFinalizer,
+      scorePendingSessions: spyScorer,
     });
     assert(expiredIds.includes(attempt.attempt.id), "reconciliation reports the due Attempt it submitted");
+    equal(
+      scoredAttemptIds.join(","),
+      String(attempt.attempt.id),
+      "auto-submit hands the submitted Attempt to the injected scoring port (#366)",
+    );
     equal(finalized.length, 1, "reconciliation hands the live Session to the injected finaliser");
     equal(finalized[0]!.sessionId, liveSession.id, "the live Session is the one finalised");
     equal(
@@ -228,13 +242,16 @@ suite("attempt-clock", async () => {
       employeeId: employee,
       now: at(400),
       finalizeSession: fakeFinalizer,
+      scorePendingSessions: spyScorer,
     });
     equal(again.length, 0, "reconciliation is idempotent for a submitted Attempt");
     equal(finalized.length, 1, "a submitted Attempt's Sessions are not re-finalised");
+    equal(scoredAttemptIds.length, 1, "a submitted Attempt with no pending records is not re-scored");
 
     // A later Attempt that is not yet due stays in progress.
     const secondAttempt = await startOrResumeAssessmentAttempt({
       finalizeSession: noopFinaliser,
+      scorePendingSessions: noopScorer,
       organizationId,
       assessmentId: created.id,
       employeeId: employee,
@@ -245,6 +262,7 @@ suite("attempt-clock", async () => {
       employeeId: employee,
       now: at(600),
       finalizeSession: fakeFinalizer,
+      scorePendingSessions: noopScorer,
     });
     equal(notDue.length, 0, "a not-yet-due Attempt is not auto-submitted");
     const stillInProgress = await getAssessmentAttemptById(organizationId, secondAttempt.attempt.id);
@@ -272,6 +290,7 @@ suite("attempt-clock", async () => {
       employeeId: employee,
       now: at(801),
       finalizeSession: failingFinalizer,
+      scorePendingSessions: noopScorer,
     });
     assert(
       settledDespiteOutage.includes(secondAttempt.attempt.id),
@@ -301,6 +320,7 @@ suite("attempt-clock", async () => {
     if ("error" in readPublished) throw new Error(`publish failed: ${readPublished.error}`);
     const readAttempt = await startOrResumeAssessmentAttempt({
       finalizeSession: noopFinaliser,
+      scorePendingSessions: noopScorer,
       organizationId,
       assessmentId: readCreated.id,
       employeeId: readEmployee,
@@ -484,6 +504,7 @@ suite("attempt-clock", async () => {
       employeeId: dueEmployee,
       now: at(0),
       finalizeSession: noopFinaliser,
+      scorePendingSessions: noopScorer,
     });
     const dueLive = await startSession(
       organizationId,

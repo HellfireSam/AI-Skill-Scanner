@@ -31,8 +31,15 @@ export type SessionStatus = "active" | "finished" | "expired" | "abandoned";
 /** Asynchronous judging state for Open-Ended Prompt. */
 export type JudgeStatus = "pending" | "completed" | "failed";
 
-/** `unscored`: a Conversation Attempt awaiting the deferred assessment framework. */
-export type AttemptStatus = "scored" | "scoring" | "failed" | "unscored";
+/**
+ * The stored per-Question Session record (`attempts` row) states:
+ * - `pending`: a finished Question inside an in-progress employee Assessment
+ *   Attempt, awaiting Submit assessment to apply its score or judge job (#366);
+ * - `scored` / `scoring` / `failed`: the scored or judged outcomes;
+ * - `unscored`: a Conversation with no instrument, which has no score and never
+ *   will (kept for direct and Preview Sessions and the Assessment Submit outcome).
+ */
+export type AttemptStatus = "pending" | "scored" | "scoring" | "failed" | "unscored";
 
 export type GuardrailOutcome = "allow" | "warn" | "throttle" | "block";
 
@@ -96,7 +103,25 @@ export type EventKind =
   | "judging_started"
   | "judging_completed"
   | "session_finished"
-  | "session_expired";
+  | "session_expired"
+  /**
+   * Deferred Assessment Attempt scoring (#366): Submit assessment scored a
+   * pending Multiple choice Session record synchronously from the answer key.
+   * Payload: `{ resultJson, attempt }` (the scored Session-record snapshot). The
+   * projection replay sets the Session's stored result and its Attempt snapshot;
+   * the Session's `judgeStatus` is unchanged (no judge ran).
+   */
+  | "session_scored"
+  /**
+   * Deferred Assessment Attempt scoring (#366): Submit assessment moved a
+   * pending Session record into its settled scoring state. Payload:
+   * `{ attempt, judgeStatus }` — `judgeStatus: "pending"` when a per-Question
+   * judge job was enqueued (Single prompt, instrumented Conversation), or
+   * `judgeStatus: null` when an uninstrumented Conversation settles `unscored`
+   * with no judge. The projection replay applies both explicitly; the judge
+   * outcome later lands through the existing `judging_completed` Event.
+   */
+  | "scoring_requested";
 
 /**
  * A Turn input a guardrail refused before it could become a Turn (#112).

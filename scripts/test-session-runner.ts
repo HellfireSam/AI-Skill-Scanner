@@ -16,8 +16,10 @@
  * - a fake delivery adapter plus a stubbed HTTP boundary drives start, resume,
  *   Turn, finish, Stop, a pending upload and the Attempt handoff through the
  *   same controller the React runner uses;
- * - single-turn recovery finishes a stored Turn on resume and reports closed
- *   Sessions instead of leaving a stale composer.
+ * - single-turn recovery finishes a stored Turn on resume and settles by
+ *   delivery: an Attempt hands off to the Assessment, the direct take leaves for
+ *   the employee home (never revealing a stored per-Question result), and only a
+ *   Preview Run opens its result or scoring state.
  *
  * Run with: npm run test:session-runner
  */
@@ -195,8 +197,13 @@ suite("session-runner", async () => {
     );
     equal(
       direct.finish("single_turn"),
-      { kind: "result", note: "Attempt recorded", reportLink: false, newAttempt: false },
-      "a finished direct single-turn Session stays on the result with no Session report link",
+      { kind: "leave", href: "/employee" },
+      "a finished direct single-turn Session returns to the employee home with no per-Question result",
+    );
+    equal(
+      singleTurnResultFooter(direct.finish("single_turn")),
+      null,
+      "the direct take never has an immediate result footer or Session-report link (#366)",
     );
     equal(direct.preview, null, "direct delivery carries no Preview disclosure");
     equal(direct.backHref, "/employee", "the header back link points at the employee home");
@@ -365,7 +372,7 @@ suite("session-runner", async () => {
     );
   }
 
-  console.log("Finish outcomes route the Conversation and single-turn result");
+  console.log("Finish outcomes route the Conversation and single-turn session");
   {
     equal(
       conversationFinishHref({ kind: "leave", href: "/employee" }, 5),
@@ -404,6 +411,20 @@ suite("session-runner", async () => {
       null,
       "an Attempt handoff has no single-turn result footer",
     );
+    equal(
+      singleTurnResultFooter(direct.finish("single_turn")),
+      null,
+      "a direct leave outcome has no single-turn result footer (#366)",
+    );
+    equal(
+      singleTurnResultFooter(questionPreview.finish("single_turn")),
+      {
+        note: "Preview Session stored — the Session report is read-only",
+        reportLink: true,
+        newAttempt: true,
+      },
+      "only a Preview single-turn finish keeps its result footer and Session report link",
+    );
   }
 
   console.log("The controller drives start, resume, Turn, finish and handoff through the seam");
@@ -419,7 +440,12 @@ suite("session-runner", async () => {
         return { ok: true, session: sessionFixture({ id: 42, turns: [{ id: 1 }] }) };
       }
       if (call.method === "POST" && call.url === "/api/sessions/42/finish") {
-        return { ok: true, session: sessionFixture({ id: 42, status: "finished", result: RESULT }) };
+        // #366: an Attempt Question finish stores no result and enqueues no judge;
+        // the Session record stays pending until Submit assessment.
+        return {
+          ok: true,
+          session: sessionFixture({ id: 42, status: "finished", attempt: { status: "pending" } }),
+        };
       }
       throw new Error(`unexpected request ${call.method} ${call.url}`);
     });
@@ -498,6 +524,12 @@ suite("session-runner", async () => {
 
     const finished = await controller.finish(42);
     equal(finished.status, "finished", "finish returns the finished Session");
+    equal(finished.result, null, "the finished Attempt Session carries no per-Question result");
+    equal(
+      finished.attempt?.status,
+      "pending",
+      "the finished Attempt Session waits for scoring at Submit assessment",
+    );
     equal(
       calls[5],
       { url: "/api/sessions/42/finish", method: "POST", body: undefined },
@@ -611,7 +643,189 @@ suite("session-runner", async () => {
     equal(controller.delivery.resume, null, "a Preview Run never resumes a Session");
   }
 
-  console.log("Single-turn recovery finishes a stored Turn and reports closed Sessions");
+  console.log("Single-turn recovery settles by delivery without revealing an employee result");
+  {
+    // Attempt mode: a stored Turn is finished and the surface lands on the
+    // Question-finished handoff; the finished Attempt Session stores no result.
+    const events: string[] = [];
+    const { request, calls } = stubSessionHttp((call) => {
+      if (call.method === "GET" && call.url === "/api/sessions/42") {
+        return { ok: true, session: sessionFixture({ id: 42, turns: [{ id: 1 }] }) };
+      }
+      if (call.method === "POST" && call.url === "/api/sessions/42/finish") {
+        events.push("finish");
+        return {
+          ok: true,
+          session: sessionFixture({ id: 42, status: "finished", attempt: { status: "pending" } }),
+        };
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    const controller = createSessionRunner({ delivery: fakeDelivery(), request });
+    const recovery = await controller.recoverSingleTurn(42, {
+      onFinishingStoredTurn: () => events.push("settling"),
+    });
+    equal(
+      recovery.kind,
+      "attempt-handoff",
+      "a stored Attempt Turn is finished into the Question handoff rather than resubmitted",
+    );
+    equal(
+      calls.map((call) => `${call.method} ${call.url}`),
+      ["GET /api/sessions/42", "POST /api/sessions/42/finish"],
+      "recovery reads the Session then finishes the stored Turn — no second Turn POST",
+    );
+    equal(
+      events,
+      ["settling", "finish"],
+      "the surface is told the stored Turn is settling before the finish call",
+    );
+    if (recovery.kind === "attempt-handoff") {
+      equal(recovery.attempt, ATTEMPT, "the handoff recovery carries the Attempt context");
+      equal(recovery.session.result, null, "the finished Attempt Session stores no per-Question result");
+    } else {
+      throw new Error("expected an Attempt handoff recovery");
+    }
+  }
+
+  {
+    // Attempt mode: an already-finished Session lands on the handoff even when a
+    // legacy stored result is present — the employee never sees a per-Question
+    // result (#366).
+    const { request, calls } = stubSessionHttp((call) => {
+      if (call.method === "GET" && call.url === "/api/sessions/42") {
+        return { ok: true, session: sessionFixture({ id: 42, status: "finished", result: RESULT }) };
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    const controller = createSessionRunner({ delivery: fakeDelivery(), request });
+    const recovery = await controller.recoverSingleTurn(42);
+    equal(
+      recovery.kind,
+      "attempt-handoff",
+      "a finished Attempt Session opens the handoff, never its stored result",
+    );
+    equal(calls.length, 1, "an already-finished Attempt Session is not finished again");
+  }
+
+  {
+    // Attempt mode: an abandoned zero-Turn Session keeps its closed notice.
+    const { request } = stubSessionHttp((call) => {
+      if (call.method === "GET" && call.url === "/api/sessions/42") {
+        return { ok: true, session: sessionFixture({ id: 42, status: "abandoned" }) };
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    const controller = createSessionRunner({ delivery: fakeDelivery(), request });
+    const recovery = await controller.recoverSingleTurn(42);
+    equal(recovery.kind, "closed", "an abandoned Attempt Session opens on its closed notice");
+    if (recovery.kind === "closed") {
+      assert(
+        recovery.message.includes("reached its time limit before a Turn was recorded"),
+        "the abandoned notice says the Session used no attempt",
+      );
+    } else {
+      throw new Error("expected a closed recovery");
+    }
+  }
+
+  {
+    // Direct mode: an already-finished Session must not reveal its stored result;
+    // the surface leaves for the employee home.
+    const { request, calls } = stubSessionHttp((call) => {
+      if (call.method === "GET" && call.url === "/api/sessions/42") {
+        return { ok: true, session: sessionFixture({ id: 42, status: "finished", result: RESULT }) };
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    const controller = createSessionRunner({ delivery: direct, request });
+    const recovery = await controller.recoverSingleTurn(42);
+    equal(
+      recovery.kind,
+      "leave",
+      "a finished direct Session leaves for the employee home instead of revealing its result",
+    );
+    if (recovery.kind === "leave") {
+      equal(recovery.href, "/employee", "the direct finish route is the employee home");
+    }
+    equal(calls.length, 1, "a finished direct Session is not finished again");
+  }
+
+  {
+    // Direct mode: finishing a stored Turn returns home, ignoring the stored result.
+    const { request, calls } = stubSessionHttp((call) => {
+      if (call.method === "GET" && call.url === "/api/sessions/42") {
+        return { ok: true, session: sessionFixture({ id: 42, turns: [{ id: 1 }] }) };
+      }
+      if (call.method === "POST" && call.url === "/api/sessions/42/finish") {
+        return { ok: true, session: sessionFixture({ id: 42, status: "finished", result: RESULT }) };
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    const controller = createSessionRunner({ delivery: direct, request });
+    const recovery = await controller.recoverSingleTurn(42);
+    equal(
+      recovery.kind,
+      "leave",
+      "finishing a stored direct Turn returns home instead of opening a per-Question result",
+    );
+    equal(
+      calls.map((call) => `${call.method} ${call.url}`),
+      ["GET /api/sessions/42", "POST /api/sessions/42/finish"],
+      "direct recovery finishes the stored Turn then leaves",
+    );
+  }
+
+  {
+    // Direct mode: an abandoned zero-Turn Session keeps its closed notice.
+    const { request } = stubSessionHttp((call) => {
+      if (call.method === "GET" && call.url === "/api/sessions/42") {
+        return { ok: true, session: sessionFixture({ id: 42, status: "abandoned" }) };
+      }
+      throw new Error(`unexpected request ${call.method} ${call.url}`);
+    });
+    const controller = createSessionRunner({ delivery: direct, request });
+    const recovery = await controller.recoverSingleTurn(42);
+    equal(recovery.kind, "closed", "an abandoned direct Session opens on its closed notice");
+    if (recovery.kind === "closed") {
+      assert(
+        recovery.message.includes("reached its time limit before a Turn was recorded"),
+        "the abandoned direct notice says the Session used no attempt",
+      );
+    } else {
+      throw new Error("expected a closed recovery");
+    }
+  }
+
+  {
+    // Both employee deliveries: an active zero-Turn Session stays ready to answer.
+    for (const [label, delivery] of [
+      ["Attempt", fakeDelivery()],
+      ["direct", direct],
+    ] as const) {
+      const { request, calls } = stubSessionHttp((call) => {
+        if (call.method === "GET" && call.url === "/api/sessions/42") {
+          return { ok: true, session: sessionFixture({ id: 42, turns: [] }) };
+        }
+        throw new Error(`unexpected request ${call.method} ${call.url}`);
+      });
+      const controller = createSessionRunner({ delivery, request });
+      const recovery = await controller.recoverSingleTurn(42);
+      equal(recovery.kind, "active", `a resumed active ${label} Session with no Turn stays ready to answer`);
+      equal(calls.length, 1, `an active zero-Turn ${label} Session is read but not finished`);
+    }
+  }
+
+  // Preview Runs keep their current per-Session scoring and result recovery.
+  const previewDelivery = deliveryAdapter({
+    mode: "preview",
+    scope: "question",
+    warning: null,
+    backHref: "/admin/questions",
+    backLabel: "Question log",
+    exitHref: "/admin/questions/q-one/config",
+  });
+
   {
     const events: string[] = [];
     const { request, calls } = stubSessionHttp((call) => {
@@ -624,20 +838,20 @@ suite("session-runner", async () => {
       }
       throw new Error(`unexpected request ${call.method} ${call.url}`);
     });
-    const controller = createSessionRunner({ delivery: fakeDelivery(), request });
+    const controller = createSessionRunner({ delivery: previewDelivery, request });
     const recovery = await controller.recoverSingleTurn(42, {
       onFinishingStoredTurn: () => events.push("settling"),
     });
-    equal(recovery.kind, "result", "a stored Turn is finished rather than resubmitted");
+    equal(recovery.kind, "result", "a stored Preview Turn is finished and opens its stored result");
     equal(
       calls.map((call) => `${call.method} ${call.url}`),
       ["GET /api/sessions/42", "POST /api/sessions/42/finish"],
-      "recovery reads the Session then finishes the stored Turn — no second Turn POST",
+      "Preview recovery reads the Session then finishes the stored Turn — no second Turn POST",
     );
     equal(
       events,
       ["settling", "finish"],
-      "the surface is told the stored Turn is settling before the finish call",
+      "Preview tells the surface the stored Turn is settling before the finish call",
     );
     if (recovery.kind === "result") {
       equal(recovery.result.weightedTotal, 80, "the recovery carries the stored result");
@@ -649,27 +863,18 @@ suite("session-runner", async () => {
   {
     const { request, calls } = stubSessionHttp((call) => {
       if (call.method === "GET" && call.url === "/api/sessions/42") {
-        return { ok: true, session: sessionFixture({ id: 42, turns: [] }) };
-      }
-      throw new Error(`unexpected request ${call.method} ${call.url}`);
-    });
-    const controller = createSessionRunner({ delivery: fakeDelivery(), request });
-    const recovery = await controller.recoverSingleTurn(42);
-    equal(recovery.kind, "active", "a resumed active Session with no Turn stays ready to answer");
-    equal(calls.length, 1, "an active zero-Turn Session is read but not finished");
-  }
-
-  {
-    const { request, calls } = stubSessionHttp((call) => {
-      if (call.method === "GET" && call.url === "/api/sessions/42") {
         return { ok: true, session: sessionFixture({ id: 42, status: "finished", result: RESULT }) };
       }
       throw new Error(`unexpected request ${call.method} ${call.url}`);
     });
-    const controller = createSessionRunner({ delivery: fakeDelivery(), request });
+    const controller = createSessionRunner({ delivery: previewDelivery, request });
     const recovery = await controller.recoverSingleTurn(42);
-    equal(recovery.kind, "result", "a Session that stored its result while the tab was away opens on that result");
-    equal(calls.length, 1, "an already-finished Session is not finished again");
+    equal(
+      recovery.kind,
+      "result",
+      "a Preview Session that stored its result while the tab was away opens on that result",
+    );
+    equal(calls.length, 1, "an already-finished Preview Session is not finished again");
   }
 
   {
@@ -686,29 +891,9 @@ suite("session-runner", async () => {
       }
       throw new Error(`unexpected request ${call.method} ${call.url}`);
     });
-    const controller = createSessionRunner({ delivery: fakeDelivery(), request });
+    const controller = createSessionRunner({ delivery: previewDelivery, request });
     const recovery = await controller.recoverSingleTurn(42);
-    equal(recovery.kind, "scoring", "a Session awaiting the judge opens on the scoring state");
-  }
-
-  {
-    const { request } = stubSessionHttp((call) => {
-      if (call.method === "GET" && call.url === "/api/sessions/42") {
-        return { ok: true, session: sessionFixture({ id: 42, status: "abandoned" }) };
-      }
-      throw new Error(`unexpected request ${call.method} ${call.url}`);
-    });
-    const controller = createSessionRunner({ delivery: fakeDelivery(), request });
-    const recovery = await controller.recoverSingleTurn(42);
-    equal(recovery.kind, "closed", "an abandoned Session opens on its closed notice");
-    if (recovery.kind === "closed") {
-      assert(
-        recovery.message.includes("reached its time limit before a Turn was recorded"),
-        "the abandoned notice says the Session used no attempt",
-      );
-    } else {
-      throw new Error("expected a closed recovery");
-    }
+    equal(recovery.kind, "scoring", "a Preview Session awaiting the judge opens on the scoring state");
   }
 
   {
@@ -721,9 +906,9 @@ suite("session-runner", async () => {
       }
       throw new Error(`unexpected request ${call.method} ${call.url}`);
     });
-    const controller = createSessionRunner({ delivery: fakeDelivery(), request });
+    const controller = createSessionRunner({ delivery: previewDelivery, request });
     const recovery = await controller.recoverSingleTurn(42);
-    equal(recovery.kind, "closed", "a closed Session with no result opens on its closed notice");
+    equal(recovery.kind, "closed", "a closed Preview Session with no result opens on its closed notice");
     if (recovery.kind === "closed") {
       equal(
         recovery.message,
@@ -748,8 +933,8 @@ suite("session-runner", async () => {
       }
       throw new Error(`unexpected request ${call.method} ${call.url}`);
     });
-    const controller = createSessionRunner({ delivery: fakeDelivery(), request });
+    const controller = createSessionRunner({ delivery: previewDelivery, request });
     const recovery = await controller.recoverSingleTurn(42);
-    equal(recovery.kind, "scoring", "finishing a stored Turn without a result lands on scoring");
+    equal(recovery.kind, "scoring", "finishing a stored Preview Turn without a result lands on scoring");
   }
 });

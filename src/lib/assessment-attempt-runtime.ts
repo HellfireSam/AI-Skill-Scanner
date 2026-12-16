@@ -18,11 +18,11 @@
 
 import { reconcileDueAttempts } from "./assessment-attempt-clock";
 import { startOrResumeAssessmentAttempt, submitAssessmentAttempt } from "./assessment-attempts";
-import { engineSessionFinaliser } from "./engine";
+import { engineAttemptScorer, engineSessionFinaliser } from "./engine";
 import type { EngineOptions } from "./engine/ports";
 import type { AssessmentAttemptRecord } from "./types";
 
-export { engineSessionFinaliser };
+export { engineAttemptScorer, engineSessionFinaliser };
 
 export interface ReconcileAttemptClockArgs {
   organizationId: number;
@@ -33,9 +33,16 @@ export interface ReconcileAttemptClockArgs {
   engineOptions?: EngineOptions;
 }
 
-/** Reconcile the Attempt clock with the Session Engine as its Session-finaliser. */
+/**
+ * Reconcile the Attempt clock with the Session Engine as its Session-finaliser
+ * and deferred-scoring port.
+ */
 export async function reconcileAttemptClock(args: ReconcileAttemptClockArgs): Promise<number[]> {
-  return reconcileDueAttempts({ ...args, finalizeSession: engineSessionFinaliser });
+  return reconcileDueAttempts({
+    ...args,
+    finalizeSession: engineSessionFinaliser,
+    scorePendingSessions: engineAttemptScorer,
+  });
 }
 
 export async function startOrResumeAssessmentAttemptWithSessions(args: {
@@ -51,6 +58,7 @@ export async function startOrResumeAssessmentAttemptWithSessions(args: {
     employeeId: args.employeeId,
     now: args.now,
     finalizeSession: engineSessionFinaliser,
+    scorePendingSessions: engineAttemptScorer,
     engineOptions: args.engineOptions,
   });
 }
@@ -70,6 +78,7 @@ export async function submitAssessmentAttemptWithSessions(args: {
     attemptNumber: args.attemptNumber ?? null,
     now: args.now,
     finalizeSession: engineSessionFinaliser,
+    scorePendingSessions: engineAttemptScorer,
     engineOptions: args.engineOptions,
   });
 }

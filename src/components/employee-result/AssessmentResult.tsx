@@ -46,8 +46,9 @@ function dashboardFits(app: HTMLElement): boolean {
     const panel = app.querySelector<HTMLElement>('[data-fit="panel"]');
     return !panel || panel.getBoundingClientRect().bottom <= window.innerHeight + 1;
   }
+  if (grid.scrollHeight > grid.clientHeight + 1) return false;
   for (const card of Array.from(grid.querySelectorAll<HTMLElement>('[data-fit="card"]'))) {
-    if (card.scrollHeight > card.clientHeight) return false;
+    if (card.scrollHeight > card.clientHeight + 1) return false;
   }
   const wrap = app.querySelector<HTMLElement>('[data-fit="wrap"]');
   return !wrap || wrap.scrollHeight <= wrap.clientHeight + 1;
@@ -111,6 +112,9 @@ export function AssessmentResult({
     report.dimensions.length,
     report.strengths.length,
     report.gaps.length,
+    report.courses.length,
+    report.notes.zero,
+    report.learnerLabel?.name ?? null,
   ]);
 
   const { composition } = report;

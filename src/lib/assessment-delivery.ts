@@ -16,7 +16,7 @@
 
 import { and, desc, eq } from "drizzle-orm";
 import { getAssessment, getAssessmentVersion } from "./assessment-repository";
-import type { SessionFinaliser } from "./assessment-attempt-clock";
+import type { AttemptScoring, SessionFinaliser } from "./assessment-attempt-clock";
 import { resolveAssessmentAttemptForSession } from "./assessment-attempts";
 import { normaliseAssessmentVersionSnapshot } from "./assessment-rules";
 import { getDb } from "./db/client";
@@ -82,6 +82,7 @@ export async function resolveAssessmentStart(args: {
   now: string;
   attemptNumber?: number | null;
   finalizeSession: SessionFinaliser;
+  scorePendingSessions: AttemptScoring;
   engineOptions?: EngineOptions;
 }): Promise<AssessmentSessionStart> {
   const resolved = await resolveAssessmentAttemptForSession({
@@ -92,6 +93,7 @@ export async function resolveAssessmentStart(args: {
     attemptNumber: args.attemptNumber ?? null,
     now: args.now,
     finalizeSession: args.finalizeSession,
+    scorePendingSessions: args.scorePendingSessions,
     engineOptions: args.engineOptions,
   });
   const context: AssessmentDeliveryContext = {

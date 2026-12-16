@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { LEARNER_LABEL_BANDS } from "../src/lib/learner-labels";
 
 /**
- * Browser coverage for the employee **Assessment report** (#344, T-20261214-006;
- * settled decisions 7–15, 21–22; spec §4–§5).
+ * Browser coverage for the employee **Assessment report** (#344; T-20261214-006
+ * v5 Dossier C, #367; settled decisions 7–15, 21–22; spec §4–§5).
  *
  * The seeded pilot stack is shared by every spec, so the main flow builds its own
  * Assessment and its own employee (the same invite/create/publish seam every
@@ -19,18 +20,20 @@ import type { Page } from "@playwright/test";
  *   → Continue returns to the Attempt entry; resume, answer wrongly, Submit
  *     assessment → the per-Attempt report (Attempt 1 of 2): the Attempts selector,
  *     score 0, no learner label, no dimension rows, honest feedback, the honest
- *     no-cohort comparison fallback, the catalogue's MCQ course link to its
- *     Course Library anchor, only Back to home / Return to Assessments and no
- *     View Attempts or Retake
+ *     no-cohort comparison fallback, Next steps (the catalogue's MCQ course link
+ *     with category · length and the Course Library footer), only Back to home /
+ *     Return to Assessments and no View Attempts or Retake
  *   → Return to Assessments opens the Completed tab; the row's View report link
  *     reopens the report
- *   → start Attempt 2 via the API, answer correctly → report 100; the Attempts
- *     selector navigates to Attempt 1, which shows the Final Score with its source
- *     Attempt and leaves the Highest score flag on Attempt 2; the bare route opens
- *     the latest Attempt
+ *   → start Attempt 2 via the API, answer correctly → report 100 with the Next
+ *     steps fallback; the Attempts selector navigates to Attempt 1, which shows
+ *     the Final Score with its source Attempt and leaves the Highest score flag
+ *     on Attempt 2; the bare route opens the latest Attempt
  *   → a seeded completed report with peers (the review employee's Vendor spend
- *     audit) shows the peer average, percentile, per-dimension peer values/markers
- *     and legend, and fits one 1440×900 screen
+ *     audit) shows the v5 Dossier C body — the four learner labels with all four
+ *     issuer definitions (Fluent active), peer average/percentile/markers/legend,
+ *     Result breakdown, two-up feedback, Next steps fallback — and fits one
+ *     1440×900 screen (5 cards, no page scroll)
  *   → the employee's own `/sessions/[sessionId]` redirects to the Assessment
  *     report; the admin's Session report at the same URL still renders
  *   → undelivered/unknown Assessments, unknown Attempts and invalid attempt
@@ -202,7 +205,7 @@ test("employee Assessment report: states, Final Score context, actions, course a
         employee.getByText("Attempt 1 of 2 · in progress · highest score · Final Score not yet available"),
       ).toBeVisible();
       // No fabricated completed figures.
-      await expect(employee.getByText("This Attempt's result")).toHaveCount(0);
+      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
       await expect(employee.getByRole("img", { name: /overall score/i })).toHaveCount(0);
       await expect(employee.getByText("Your learner label")).toHaveCount(0);
       // Back to home and Return to Assessments are the only flow actions; the
@@ -249,6 +252,25 @@ test("employee Assessment report: states, Final Score context, actions, course a
       await expect(
         employee.getByRole("img", { name: "This Attempt's overall score 0.0 out of 100" }),
       ).toBeVisible();
+
+      // v5 Dossier C: Next steps (not Recommended courses) carries the course
+      // linked to its Course Library row, with the course category and length.
+      // The per-Question result heading and the rail's Attempt context are gone.
+      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
+      await expect(
+        employee.getByRole("link", { name: "Choosing the Right Prompt: Evidence over Folklore" }),
+      ).toHaveAttribute("href", "/employee/course-library#choosing-the-right-prompt");
+      const nextStep = employee
+        .getByRole("link", { name: "Choosing the Right Prompt: Evidence over Folklore" })
+        .locator("xpath=ancestor::li");
+      await expect(nextStep).toContainText("Building AI Skills · 30 min");
+      expect(await nextStep.getAttribute("data-course-slug")).toBe("choosing-the-right-prompt");
+      await expect(
+        employee.getByRole("link", { name: "Open Course Library" }),
+      ).toHaveAttribute("href", "/employee/course-library");
+      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
+      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
+      await expect(employee.getByText("Attempt context")).toHaveCount(0);
 
       // Attempts selector: the viewed Attempt is the only item, selected, and
       // carries the Highest score flag because it is the Final Score source.
@@ -370,7 +392,24 @@ test("employee Assessment report: states, Final Score context, actions, course a
       await expect(
         employee.getByRole("img", { name: "This Attempt's overall score 100.0 out of 100" }),
       ).toBeVisible();
-      await expect(employee.getByText("No recommended courses for this Attempt.")).toBeVisible();
+      // A full-marks MCQ-only Attempt shows the Next steps fallback (with its
+      // explanatory note), no course link, no Recommended courses, no learner
+      // label and no per-Question result heading.
+      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
+      await expect(
+        employee.getByText("No recommended next steps for this Attempt.", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        employee.getByText(
+          "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(
+        employee.getByRole("link", { name: "Choosing the Right Prompt: Evidence over Folklore" }),
+      ).toHaveCount(0);
+      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
+      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
       await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
 
       // Both submitted Attempts are in the selector; the viewed Attempt 2 is
@@ -536,7 +575,30 @@ test("seeded completed Assessment report: peer values, markers, legend and 1440�
     await expect(attempts.locator('[aria-pressed="true"]')).toHaveCount(1);
     await expect(attempts.locator('[aria-pressed="true"]')).toContainText("Highest score");
 
+    // v5 Dossier C rail: score ring + peer comparison, then the four-band learner
+    // label with ALL four issuer definitions (the seed's 100 scores Fluent as the
+    // active band). The removed "This Attempt's result" heading, rail "Attempt
+    // context" footer and "Recommended courses" card must not come back.
+    await expect(employee.getByText("Your learner label", { exact: true })).toBeVisible();
+    for (const band of LEARNER_LABEL_BANDS) {
+      await expect(employee.getByText(band.name, { exact: true }).first()).toBeVisible();
+      await expect(employee.getByText(band.range, { exact: true })).toBeVisible();
+      await expect(employee.getByText(band.copy, { exact: true })).toBeVisible();
+    }
+    await expect(employee.getByText("Fluent", { exact: true }).first()).toBeVisible();
+    await expect(
+      employee.locator('[aria-current="true"]').filter({ hasText: "Fluent" }),
+    ).toHaveCount(1);
+    await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
+    await expect(employee.getByText("Attempt context")).toHaveCount(0);
+    await expect(employee.getByText("Recommended courses")).toHaveCount(0);
+    const seededBody = await employee.locator("body").innerText();
+    expect(seededBody).not.toMatch(/\b(Novice|Explorer|Practitioner|Advanced|Expert)\b/);
+    expect(seededBody).not.toContain("Assessment result");
+    expect(seededBody).not.toMatch(/\bdemo\b/i);
+
     // Cohort: peer average + percentile (the pilot seed has ≥20 peer Attempts).
+    await expect(employee.getByText("Peer average", { exact: true }).first()).toBeVisible();
     await expect(employee.getByText(/^from \d+ employees$/)).toBeVisible();
     await expect(
       employee.getByText(
@@ -550,9 +612,41 @@ test("seeded completed Assessment report: peer values, markers, legend and 1440�
     const peerMarkers = employee.locator("[data-peer-marker]");
     expect(await peerValues.count()).toBeGreaterThan(0);
     expect(await peerMarkers.count()).toBe(await peerValues.count());
-    await expect(peerValues.first()).toContainText(/^Peer: \d+\.\d$/);
+    await expect(peerValues.first()).toContainText(/^Peer \d+\.\d+$/);
     await expect(employee.locator("[data-legend-score]")).toContainText("Your score");
     await expect(employee.locator("[data-legend-peer]")).toContainText("Peer average");
+    await expect(employee.getByText("Result breakdown", { exact: true })).toBeVisible();
+
+    // Two-up feedback: the seeded 100-scoring Attempt has strengths and no gap,
+    // so "What you did well" lists behaviours and "What to work on" shows the
+    // honest empty note (no em-dash in either).
+    await expect(employee.getByRole("heading", { name: "What you did well" })).toBeVisible();
+    await expect(employee.getByRole("heading", { name: "What to work on" })).toBeVisible();
+    await expect(employee.getByText("You showed evidence discipline")).toBeVisible();
+    await expect(
+      employee.getByText("by using figures that were accurate and traceable to the source material."),
+    ).toBeVisible();
+    await expect(employee.getByText("You structured your prompts")).toBeVisible();
+    await expect(
+      employee.getByText("No behaviour fell below the strength threshold in this Attempt.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(employee.getByText("Refine your prompting structures")).toHaveCount(0);
+
+    // Next steps (not Recommended courses): at 100 with no gaps, the honest
+    // fallback copy and no course link.
+    await expect(employee.getByRole("heading", { name: "Next steps" })).toBeVisible();
+    await expect(
+      employee.getByText("No recommended next steps for this Attempt.", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      employee.getByText(
+        "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(employee.locator('a[href^="/employee/course-library#"]')).toHaveCount(0);
 
     // Actions only: Back to home + Return to Assessments; no View Attempts / Retake.
     await expect(employee.getByRole("link", { name: "Back to home", exact: true })).toHaveAttribute(
@@ -566,7 +660,9 @@ test("seeded completed Assessment report: peer values, markers, legend and 1440�
     await expect(employee.getByRole("link", { name: /Retake|New attempt/i })).toHaveCount(0);
     await expect(employee.getByRole("button", { name: /Retake|New attempt/i })).toHaveCount(0);
 
-    // 1440×900: the report fits one screen with no card overflow (no page scroll).
+    // 1440×900: the Dossier C report fits one screen with no card overflow (no
+    // page scroll): 5 cards (rail, Next steps, breakdown, well, work).
+    await expect(employee.locator('[data-fit="card"]')).toHaveCount(5);
     const fit = await employee.evaluate(() => {
       const wrap = document.querySelector<HTMLElement>('[data-fit="wrap"]');
       return {

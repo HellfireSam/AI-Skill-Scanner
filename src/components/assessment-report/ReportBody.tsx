@@ -1,14 +1,24 @@
 /**
- * The **Report body** (#358): one renderer for the Assessment report model in
- * every state, shared by the employee **Assessment report** page frame and the
- * **Assessment report in preview mode** page frame.
+ * The **Report body** (#358; T-20261214-006 C · Dossier): one renderer for the
+ * Assessment report model in every state, shared by the employee **Assessment
+ * report** page frame and the **Assessment report in preview mode** page frame.
  *
- * The body owns the report cards — this result, learner label, strengths/gaps,
- * result breakdown and recommended courses — plus the Attempts selector and the
- * scoring/incomplete/not-applicable panels. The page frames own the chrome and
- * pass a `ReportPresentation` context for the Attempt versus Preview Run wording
- * and the actions each pending state offers. The figures, card markup and card
- * copy therefore live once: a report change shows on both surfaces.
+ * The body owns the report cards — the C · Dossier rail (score ring, peer
+ * comparison, learner label and its four definitions), Next steps, Result
+ * breakdown, and the two-up What you did well / What to work on feedback — plus
+ * the Attempts selector and the scoring/incomplete/not-applicable panels. The
+ * page frames own the chrome and pass a `ReportPresentation` context for the
+ * Attempt versus Preview Run wording and the actions each pending state offers.
+ * The figures, card markup and card copy therefore live once: a report change
+ * shows on both surfaces.
+ *
+ * The C · Dossier body is shared identically by both surfaces: there is no
+ * per-card "This Attempt's result" / "This Preview Run's result" heading (the
+ * rail starts with the score), no "Recommended courses" card, no recommendation
+ * count or lede, no rail attempt-context footer and no conversation caveat. The
+ * subject wording survives in preview-only places: the score plate's aria-label,
+ * the pending-panel copy and the context-sensitive notes supplied by the
+ * presentation context.
  *
  * Notes come from the model (`report.notes`) or, where a surface words them
  * differently, from its presentation context (`presentation.notes`); the body
@@ -30,7 +40,7 @@ import {
   type AssessmentReportNotes,
   type PendingPanelCopy,
 } from "@/lib/employee-assessment-report";
-import { ResultIcon, type ResultIconName } from "./icons";
+import { ResultIcon } from "./icons";
 import type { ReportPresentation } from "./presentation";
 import styles from "./ReportBody.module.css";
 
@@ -41,6 +51,25 @@ function fmt(value: number): string {
 
 function clampPercent(value: number): number {
   return Math.max(0, Math.min(100, value));
+}
+
+/** The inline arrow used by Next steps rows and the Course Library footer. */
+function ArrowIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M3 10h13" />
+      <path d="M11 4.5L16.5 10 11 15.5" />
+    </svg>
+  );
 }
 
 export interface ReportBodyProps {
@@ -108,7 +137,9 @@ function AttemptsStrip({ report }: { report: AssessmentReportModel }) {
             aria-pressed={selected}
           >
             <span className={styles.attemptN}>Attempt {attempt.attemptNumber}</span>
-            <b className={styles.attemptScore}>{attempt.score !== null ? fmt(attempt.score) : "—"}</b>
+            <b className={styles.attemptScore}>
+              {attempt.score !== null ? fmt(attempt.score) : "Pending"}
+            </b>
             {date ? <span className={styles.attemptDate}>{date}</span> : null}
             {attempt.flag ? <span className={styles.attemptFlag}>{attempt.flag}</span> : null}
           </Link>
@@ -133,26 +164,23 @@ function ResultGrid({
   const gaugeRadius = 66;
   const gaugeCircumference = 2 * Math.PI * gaugeRadius;
   const gaugeOffset = gaugeCircumference * (1 - clampPercent(score) / 100);
-  const currentLabelIndex = report.learnerLabel
-    ? LEARNER_LABEL_BANDS.findIndex((entry) => entry.name === report.learnerLabel?.name)
-    : -1;
-  const resultTitle = `This ${presentation.subject}'s result`;
   const scoreLabel = `This ${presentation.subject}'s overall score ${fmt(score)} out of 100`;
+  const learnerLabel = report.learnerLabel;
+  const showPeerLegend = report.dimensions.some((dimension) => dimension.peerAverage !== null);
 
   return (
-    <div className={styles.repGrid} data-fit="grid">
-      {/* Overall result */}
+    <div
+      className={`${styles.repGrid} ${report.makeup === "mcq" ? styles.mcqGrid : ""}`}
+      data-fit="grid"
+      data-makeup={report.makeup}
+    >
+      {/* C · Dossier rail: score ring, peer comparison, learner label. */}
       <section
-        className={`${styles.repCard} ${styles.overallCard}`}
-        aria-labelledby="result-overall-title"
+        className={`${styles.repCard} ${styles.railCard}`}
+        aria-label="Score and learner label"
         data-fit="card"
       >
-        <div className={styles.cardHead}>
-          <h2 className={styles.cardTitle} id="result-overall-title">
-            {resultTitle}
-          </h2>
-        </div>
-        <div className={styles.overall}>
+        <div className={styles.scoreBody}>
           <div className={styles.gauge}>
             <div className={styles.gaugeWrap}>
               <svg viewBox="0 0 160 160" aria-hidden="true" focusable="false">
@@ -176,66 +204,169 @@ function ResultGrid({
                 <span className={styles.gaugeOut}>/ 100</span>
               </div>
             </div>
-            <div className={styles.gaugeLabel}>Overall score</div>
           </div>
-
-          <div className={styles.overallSide}>
+          <div className={styles.compareBlock}>
             <ComparisonSide comparison={report.comparison} />
           </div>
         </div>
-      </section>
 
-      {/* Learner label */}
-      <section
-        className={`${styles.repCard} ${styles.labelCard}`}
-        aria-labelledby="result-label-title"
-        data-fit="card"
-      >
-        <div className={styles.cardHead}>
-          <h2 className={styles.cardTitle} id="result-label-title">
-            Your learner label
-          </h2>
-        </div>
-        {report.learnerLabel ? (
-          <>
-            <div className={styles.labelMain}>
-              <div className={styles.labelHero}>
-                <div className={styles.labelName}>
-                  <b>{report.learnerLabel.name}</b>
-                </div>
-              </div>
-            </div>
+        <hr className={styles.topRule} />
 
-            <div className={styles.scale} aria-label="Learner label scale">
-              <div className={styles.scaleLine} aria-hidden="true" />
-              <div className={styles.scaleGrid}>
-                {LEARNER_LABEL_BANDS.map((entry, index) => {
-                  const current = index === currentLabelIndex;
+        <div className={styles.labelBlock}>
+          <div className={styles.labelHead}>
+            <span className={styles.eyebrow}>Your learner label</span>
+            {learnerLabel ? <span className={styles.labelName}>{learnerLabel.name}</span> : null}
+          </div>
+          {learnerLabel ? (
+            <>
+              <div className={styles.labelCards}>
+                {LEARNER_LABEL_BANDS.map((entry) => {
+                  const current = entry.name === learnerLabel.name;
                   return (
                     <div
                       key={entry.name}
-                      className={`${styles.scaleItem} ${current ? styles.scaleItemCurrent : ""}`}
-                      aria-current={current ? "step" : undefined}
+                      className={`${styles.labelCard} ${current ? styles.labelCardCurrent : ""}`}
+                      aria-current={current ? "true" : undefined}
                     >
-                      <div className={styles.scaleDot} />
-                      <span className={styles.scaleName}>{entry.name}</span>
-                      <span className={styles.scaleRange}>{entry.range}</span>
-                      <span className={styles.scaleCopy}>{entry.copy}</span>
+                      <span className={styles.lcardTop}>
+                        <span className={styles.lcardName}>{entry.name}</span>
+                        <span className={styles.lcardRange}>{entry.range}</span>
+                      </span>
+                      <span className={styles.lcardCopy}>{entry.copy}</span>
                     </div>
                   );
                 })}
               </div>
+              {presentation.learnerLabelCaveat ? (
+                <p className={styles.caveat}>{presentation.learnerLabelCaveat}</p>
+              ) : null}
+            </>
+          ) : (
+            <div className={styles.labelNa}>
+              <span className={styles.naHelper}>No learner label for this Assessment</span>
+              <p className={styles.naCopy}>{notes.labelUnavailable}</p>
             </div>
-            {presentation.learnerLabelCaveat ? (
-              <p className={styles.caveat}>{presentation.learnerLabelCaveat}</p>
-            ) : null}
+          )}
+        </div>
+      </section>
+
+      {/* Next steps: up to three course rows, or the honest fallback. */}
+      <section
+        className={`${styles.repCard} ${styles.nextCard}`}
+        aria-labelledby="result-next-title"
+        data-fit="card"
+      >
+        <div className={`${styles.cardHead} ${styles.nextHead}`}>
+          <h2 className={styles.cardTitle} id="result-next-title">
+            Next steps
+          </h2>
+        </div>
+        {report.courses.length > 0 ? (
+          <>
+            <ol className={styles.nextList}>
+              {report.courses.map((course, index) => (
+                <li key={course.slug} className={styles.step} data-course-slug={course.slug}>
+                  <span className={styles.stepNum} aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  <div className={styles.stepMain}>
+                    <a className={styles.stepTitle} href={course.href}>
+                      {course.name}
+                    </a>
+                    <span className={styles.stepMeta}>
+                      {course.category} · {course.lengthMinutes} min
+                    </span>
+                  </div>
+                  <span className={styles.stepArrow} aria-hidden="true">
+                    <ArrowIcon />
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <a className={styles.nextFooter} href={report.courseLibraryHref}>
+              Open Course Library
+              <span className={styles.nextFooterArrow} aria-hidden="true">
+                <ArrowIcon />
+              </span>
+            </a>
           </>
         ) : (
-          <div className={styles.labelNa}>
-            <span className={styles.helper}>No learner label for this Assessment</span>
-            <p className={styles.naCopy}>{notes.labelUnavailable}</p>
+          <div className={styles.nextEmpty}>
+            <p className={styles.emptyTitle}>{notes.coursesEmpty}</p>
+            <p className={styles.note}>{notes.coursesEmptyNote}</p>
           </div>
         )}
+      </section>
+
+      {/* Result breakdown */}
+      <section
+        className={`${styles.repCard} ${styles.breakdownCard}`}
+        aria-labelledby="result-breakdown-title"
+        data-fit="card"
+      >
+        <div className={`${styles.cardHead} ${styles.bdHead}`}>
+          <h2 className={styles.cardTitle} id="result-breakdown-title">
+            Result breakdown
+          </h2>
+          {report.dimensions.length > 0 ? (
+            <div className={styles.legend}>
+              <span data-legend-score>
+                <span className={`${styles.key} ${styles.keyYou}`} aria-hidden="true" />
+                Your score
+              </span>
+              {showPeerLegend ? (
+                <span data-legend-peer>
+                  <span className={`${styles.key} ${styles.keyPeer}`} aria-hidden="true" />
+                  Peer average
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+        {report.dimensions.length > 0 ? (
+          <div className={styles.brows}>
+            {report.dimensions.map((dimension) => (
+              <div key={dimension.key} className={styles.brow}>
+                <div className={styles.browHead}>
+                  <span className={styles.browLabel}>{dimension.label}</span>
+                  <span className={styles.browScore}>
+                    <b>{fmt(dimension.score)}</b>
+                    <small>/100</small>
+                  </span>
+                </div>
+                <span className={styles.bar} aria-hidden="true">
+                  <span
+                    className={styles.barFill}
+                    style={{ width: `${clampPercent(dimension.score)}%` }}
+                  />
+                  {dimension.peerAverage !== null ? (
+                    <span
+                      className={styles.barPeer}
+                      style={{ left: `${clampPercent(dimension.peerAverage)}%` }}
+                      data-peer-marker
+                    />
+                  ) : null}
+                </span>
+                <div className={styles.browMeta}>
+                  {dimension.peerAverage !== null ? (
+                    <span className={styles.browPeer} data-peer-value>
+                      Peer <b>{fmt(dimension.peerAverage)}</b>
+                    </span>
+                  ) : null}
+                  <span className={styles.browWeight}>
+                    Weight <b>{dimension.weight}%</b>
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className={styles.breakdownNa}>
+            <span className={styles.naHelper}>Multiple choice-only Assessment</span>
+            <p className={styles.naCopy}>{notes.breakdownUnavailable}</p>
+          </div>
+        )}
+        {notes.zero ? <p className={styles.note}>{notes.zero}</p> : null}
       </section>
 
       <FeedbackCard
@@ -248,70 +379,6 @@ function ResultGrid({
         emptyNote={notes.strengthsEmpty ?? notes.feedbackEmpty}
       />
 
-      {/* Result breakdown */}
-      <section
-        className={`${styles.repCard} ${styles.breakdownCard}`}
-        aria-labelledby="result-breakdown-title"
-        data-fit="card"
-      >
-        <div className={styles.cardHead}>
-          <h2 className={styles.cardTitle} id="result-breakdown-title">
-            Result breakdown
-          </h2>
-        </div>
-        {report.dimensions.length > 0 ? (
-          <>
-            <div className={styles.brows}>
-              {report.dimensions.map((dimension) => (
-                <div key={dimension.key} className={styles.brow}>
-                  <span className={styles.browLabel}>{dimension.label}</span>
-                  <span className={styles.browScore}>
-                    <b>{fmt(dimension.score)}</b> / 100
-                  </span>
-                  <span className={styles.bar} aria-hidden="true">
-                    <span
-                      className={styles.barFill}
-                      style={{ width: `${clampPercent(dimension.score)}%` }}
-                    />
-                    {dimension.peerAverage !== null ? (
-                      <span
-                        className={styles.barPeer}
-                        style={{ left: `${clampPercent(dimension.peerAverage)}%` }}
-                        data-peer-marker
-                      />
-                    ) : null}
-                  </span>
-                  {dimension.peerAverage !== null ? (
-                    <span className={styles.browPeer} data-peer-value>
-                      Peer: <b>{fmt(dimension.peerAverage)}</b>
-                    </span>
-                  ) : null}
-                  <span className={styles.browWeight}>Weight: {dimension.weight}%</span>
-                </div>
-              ))}
-            </div>
-            <div className={styles.legend}>
-              <span data-legend-score>
-                <span className={`${styles.key} ${styles.keyYou}`} aria-hidden="true" />
-                Your score
-              </span>
-              {report.dimensions.some((dimension) => dimension.peerAverage !== null) ? (
-                <span data-legend-peer>
-                  <span className={`${styles.key} ${styles.keyPeer}`} aria-hidden="true" />
-                  Peer average
-                </span>
-              ) : null}
-            </div>
-          </>
-        ) : (
-          <div className={styles.breakdownNa}>
-            <span className={styles.helper}>Multiple choice-only Assessment</span>
-            <p className={styles.naCopy}>{notes.breakdownUnavailable}</p>
-          </div>
-        )}
-        {notes.zero ? <p className={styles.note}>{notes.zero}</p> : null}
-      </section>
-
       <FeedbackCard
         cardClassName={styles.workCard}
         titleId="result-work-title"
@@ -322,33 +389,6 @@ function ResultGrid({
         emptyNote={notes.gapsEmpty ?? notes.feedbackEmpty}
         footerNote={notes.feedback}
       />
-
-      {/* Recommended courses */}
-      <section
-        className={`${styles.repCard} ${styles.coursesCard}`}
-        aria-labelledby="result-courses-title"
-        data-fit="card"
-      >
-        <div className={styles.cardHead}>
-          <h2 className={styles.cardTitle} id="result-courses-title">
-            Recommended courses
-          </h2>
-        </div>
-        {report.courses.length > 0 ? (
-          <ul className={styles.courseList}>
-            {report.courses.map((course) => (
-              <li key={course.slug}>
-                <a className={styles.courseLink} href={course.href}>
-                  <span>{course.name}</span>
-                  <ResultIcon name="chevronRight" className={styles.courseLinkIcon} />
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={styles.note}>{notes.coursesEmpty}</p>
-        )}
-      </section>
     </div>
   );
 }
@@ -375,16 +415,15 @@ function FeedbackCard({
 }) {
   return (
     <section
-      className={`${styles.repCard} ${cardClassName}`}
+      className={`${styles.repCard} ${styles.feedbackCard} ${cardClassName}`}
       aria-labelledby={titleId}
       data-fit="card"
     >
-      <div className={styles.cardHead}>
-        <h2 className={styles.cardTitle}>Feedback</h2>
-      </div>
-      <div className={styles.feedbackLabel}>
+      <div className={`${styles.cardHead} ${styles.feedbackHead}`}>
         <ResultIcon name={icon} className={iconClassName} />
-        <span id={titleId}>{title}</span>
+        <h2 className={styles.cardTitle} id={titleId}>
+          {title}
+        </h2>
       </div>
       {points.length > 0 ? (
         <ul className={styles.points}>
@@ -392,9 +431,9 @@ function FeedbackCard({
             <FeedbackItem key={point.behaviour} point={point} />
           ))}
         </ul>
-      ) : (
-        <p className={styles.note}>{emptyNote}</p>
-      )}
+      ) : emptyNote ? (
+        <p className={`${styles.note} ${styles.emptyNote}`}>{emptyNote}</p>
+      ) : null}
       {footerNote ? <p className={styles.note}>{footerNote}</p> : null}
     </section>
   );
@@ -410,7 +449,7 @@ function ComparisonSide({ comparison }: { comparison: AssessmentReportComparison
     comparison.percentileSentence !== null;
 
   // Below the peer-average threshold the whole comparison is the honest
-  // fallback block (no peer number, no percentile box).
+  // fallback block (no peer number, no percentile sentence).
   if (!showAverage) {
     const fallback = comparison.fallback ?? "Not enough completions yet.";
     return (
@@ -425,14 +464,15 @@ function ComparisonSide({ comparison }: { comparison: AssessmentReportComparison
 
   return (
     <>
-      <div className={styles.overline}>Peer average</div>
-      <div className={styles.peerNum}>
-        <span>{fmt(average)}</span> <span>/ 100</span>
+      <div className={styles.compareHead}>
+        <div className={styles.overline}>Peer average</div>
+        <div className={styles.peerNum}>
+          <span>{fmt(average)}</span> <span>/ 100</span>
+        </div>
+        <div className={styles.peerFrom}>
+          from <span>{comparison.peerCount}</span> employees
+        </div>
       </div>
-      <div className={styles.peerFrom}>
-        from <span>{comparison.peerCount}</span> employees
-      </div>
-      <hr className={styles.overallDivider} />
       <div className={styles.percentile}>
         <ResultIcon name="info" className={styles.percentileIcon} />
         {showPercentile ? (
@@ -477,10 +517,11 @@ function PercentileSentence({ sentence, percentile }: { sentence: string; percen
   );
 }
 
+/** One feedback bullet: `<b>lead</b> detail` with no em-dash. */
 function FeedbackItem({ point }: { point: AssessmentReportFeedbackPoint }) {
   return (
     <li>
-      <b>{point.lead}</b> — {point.detail}
+      <b>{point.lead}</b> {point.detail}
     </li>
   );
 }

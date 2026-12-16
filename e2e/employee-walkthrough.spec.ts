@@ -288,12 +288,38 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(takeaways).toBeVisible();
       await expect(takeaways.getByRole("heading", { name: "What you do well" })).toBeVisible();
       await expect(takeaways.getByRole("heading", { name: "What to improve" })).toBeVisible();
+      // Home v2 (#365/#368): four-band standing ladder at Practicing, the
+      // three-category learning journey (1 of 3, 1 of 5, 0 of 2) and Courses
+      // completed (of 10 in the library) — no five-label or Level copy.
+      await expect(employee.getByText("Practicing", { exact: true }).first()).toBeVisible();
+      await expect(
+        employee.getByRole("img", {
+          name: "Role level ladder. You are at Practicing, level 3 of 4: Foundational, Emerging, Practicing, Fluent.",
+        }),
+      ).toBeVisible();
+      const learning = employee.getByRole("region", { name: "Learning progress" });
+      for (const [category, count] of [
+        ["Foundational AI Skills", "1 of 3"],
+        ["Using AI Skills", "1 of 5"],
+        ["Building AI Skills", "0 of 2"],
+      ] as const) {
+        await expect(learning.getByText(category, { exact: true })).toBeVisible();
+        await expect(learning.getByRole("img", { name: `${category}: ${count}` })).toBeVisible();
+      }
+      const coursesCompleted = learning
+        .getByText("Courses completed", { exact: true })
+        .locator("..");
+      await expect(coursesCompleted.getByText("2", { exact: true })).toBeVisible();
+      await expect(
+        coursesCompleted.getByText("(of 10 in the library)", { exact: true }),
+      ).toBeVisible();
       expect(await card.innerText()).not.toMatch(/\bRetake\b/);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
       const homeText = await employee.locator("body").innerText();
       expect(homeText).not.toMatch(/\bdemo\b/i);
       expect(homeText).not.toContain("Assessment result");
       expect(homeText).not.toMatch(/highest counts/i);
+      expect(homeText).not.toMatch(/\b(Novice|Explorer|Practitioner|Advanced|Expert)\b/);
     });
 
     await test.step("start the dedicated Assessment from the home row — no overview, straight into Question 1 of Attempt 1", async () => {
@@ -361,12 +387,29 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
         dialog.getByRole("button", { name: "Submit assessment", exact: true }),
       ).toBeVisible();
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      await expect(employee.locator('a[href*="/result"]')).toHaveCount(0);
+      // Deferred scoring (#366): nothing is scored before Submit assessment.
+      for (const absent of [
+        "Final Score",
+        "This Attempt's overall score",
+        "Your learner label",
+        "Result breakdown",
+        "What you did well",
+        "What to work on",
+        "Measurement certificate",
+        "Weighted total",
+      ]) {
+        await expect(employee.getByText(absent)).toHaveCount(0);
+      }
 
-      // Keep working dismisses the overlay; the explicit Submit stays available.
+      // Keep working dismisses the overlay; the explicit Submit stays available
+      // and still reveals no score or result panel.
       await dialog.getByRole("button", { name: "Keep working", exact: true }).click();
       await expect(employee.getByRole("dialog", { name: `Submit ${assessmentName}?` })).toHaveCount(0);
       const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
       await expect(submit).toBeVisible();
+      await expect(employee.getByText("Final Score")).toHaveCount(0);
+      await expect(employee.getByText("Result breakdown")).toHaveCount(0);
       await submit.click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
@@ -387,6 +430,20 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       ).toBeVisible();
       await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
       await expect(employee.getByText("Multiple choice-only Assessment", { exact: true })).toBeVisible();
+      // v5 Dossier C: Next steps replaces Recommended courses; a full-marks
+      // MCQ-only Attempt shows the honest fallback and no learner label.
+      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
+      await expect(
+        employee.getByText("No recommended next steps for this Attempt.", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        employee.getByText(
+          "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
+      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
 
       // The Attempts selector lives inside the report and marks the viewed Attempt.
       const attempts = employee.getByRole("group", { name: "Attempts" });
@@ -581,6 +638,10 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(dialog).toBeVisible({ timeout: 120_000 });
       await expect(dialog).toContainText("Attempt 2 of 2");
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      // Deferred scoring: still no per-Question score or result before Submit.
+      await expect(employee.getByText("Final Score")).toHaveCount(0);
+      await expect(employee.getByText("Result breakdown")).toHaveCount(0);
+      await expect(employee.getByText("This Attempt's overall score")).toHaveCount(0);
       await dialog.getByRole("button", { name: "Submit assessment", exact: true }).click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=2$`),
@@ -594,6 +655,22 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(
         employee.getByRole("img", { name: "This Attempt's overall score 0.0 out of 100" }),
       ).toBeVisible();
+
+      // A below-full MCQ-only Attempt maps to the catalogue's MCQ course in Next
+      // steps, linked to its Course Library row with its category and length.
+      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
+      const nextStepLink = employee.getByRole("link", {
+        name: "Choosing the Right Prompt: Evidence over Folklore",
+      });
+      await expect(nextStepLink).toHaveAttribute(
+        "href",
+        "/employee/course-library#choosing-the-right-prompt",
+      );
+      const nextStep = nextStepLink.locator("xpath=ancestor::li");
+      await expect(nextStep).toContainText("Building AI Skills · 30 min");
+      expect(await nextStep.getAttribute("data-course-slug")).toBe("choosing-the-right-prompt");
+      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
+      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
 
       // The Attempts selector lists Attempt 1 then Attempt 2; Attempt 2 is viewed
       // and Attempt 1 carries the Final Score source flag and report link.

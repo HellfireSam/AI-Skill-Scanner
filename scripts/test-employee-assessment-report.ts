@@ -516,11 +516,15 @@ suite("employee-assessment-report", async () => {
     equal(dimensionWeight(mixed, "prompt"), 30, "Prompting carries 30% of the mixed result");
     equal(dimensionWeight(mixed, "token_efficiency"), 7, "Token Efficiency carries 7% of the mixed result");
     equal(mixed.weightingLine, "Multiple choice 33% · Deliverable 30% · Prompting 30% · Token Efficiency 7%", "mixed weighting line");
-    equal(mixed.learnerLabel?.name, "Practitioner", "74.4 is Practitioner");
-    equal(mixed.learnerLabel?.level, "3 of 5", "Practitioner is level 3 of 5");
-    close(mixed.learnerLabel?.pointsToNext, 0.6, "0.6 points to reach Advanced", 0.05);
-    equal(mixed.learnerLabel?.nextLabel, "Advanced", "next band is Advanced");
-    assert(mixed.notes.conversation !== null, "a scored Conversation carries the uncalibrated note");
+    equal(mixed.learnerLabel?.name, "Practicing", "74.4 is Practicing");
+    equal(mixed.learnerLabel?.level, "3 of 4", "Practicing is level 3 of 4");
+    close(mixed.learnerLabel?.pointsToNext, 10.6, "10.6 points to reach Fluent", 0.05);
+    equal(mixed.learnerLabel?.nextLabel, "Fluent", "next band is Fluent");
+    equal(mixed.learnerLabel?.nextLabelText, "to reach Fluent", "next-label wording names Fluent");
+    assert(
+      !("conversation" in mixed.notes),
+      "the uncalibrated-Conversation caveat is removed from the report notes",
+    );
 
     // Weighted-only: Single prompt 81.4 + Conversation 75.0 → 78.2.
     const weighted = computeEmployeeAssessmentReport(
@@ -539,9 +543,10 @@ suite("employee-assessment-report", async () => {
     equal(dimensionWeight(weighted, "prompt"), 45, "weighted-only Prompting weight 45%");
     equal(dimensionWeight(weighted, "token_efficiency"), 10, "weighted-only Token Efficiency weight 10%");
     equal(weighted.weightingLine, "Deliverable 45% · Prompting 45% · Token Efficiency 10%", "weighted-only weighting line");
-    equal(weighted.learnerLabel?.name, "Advanced", "78.2 is Advanced");
-    equal(weighted.learnerLabel?.level, "4 of 5", "Advanced is level 4 of 5");
-    close(weighted.learnerLabel?.pointsToNext, 11.8, "11.8 points to reach Expert", 0.05);
+    equal(weighted.learnerLabel?.name, "Practicing", "78.2 is Practicing");
+    equal(weighted.learnerLabel?.level, "3 of 4", "Practicing is level 3 of 4");
+    close(weighted.learnerLabel?.pointsToNext, 6.8, "6.8 points to reach Fluent", 0.05);
+    equal(weighted.learnerLabel?.nextLabel, "Fluent", "next band is Fluent");
     equal(weighted.makeup, "weighted", "weighted-only make-up");
   }
 
@@ -560,7 +565,7 @@ suite("employee-assessment-report", async () => {
     equal(dimensionScore(zero, "output"), 43.8, "zero Deliverable mean includes the failed Question at 0 (43.8)");
     equal(dimensionScore(zero, "prompt"), 37.5, "zero Prompting mean includes the failed Question at 0 (37.5)");
     equal(dimensionScore(zero, "token_efficiency"), 41.7, "zero Token Efficiency mean includes the failed Question at 0 (41.7)");
-    equal(zero.learnerLabel?.name, "Explorer", "49.4 is Explorer");
+    equal(zero.learnerLabel?.name, "Emerging", "49.4 is Emerging");
     assert(zero.notes.zero !== null && zero.notes.zero.includes("1 Question that counted as 0"), "aggregate counted-as-zero note");
     assert(!zero.notes.zero!.includes("Conversation question") && !zero.notes.zero!.includes("Prompt question"), "no per-Question explanation in the report");
     equal(zero.notes.feedback, "Feedback is based on the 2 Questions that were scored.", "feedback note names the scored Question count");
@@ -578,7 +583,7 @@ suite("employee-assessment-report", async () => {
       }),
     );
     equal(weightedZero.attemptScore, 40.7, "weighted-only zero reproduces 40.7");
-    equal(weightedZero.learnerLabel?.name, "Explorer", "40.7 is Explorer");
+    equal(weightedZero.learnerLabel?.name, "Emerging", "40.7 is Emerging");
     equal(weightedZero.notes.feedback, "Feedback is based on the Question that was scored.", "singular feedback note");
 
     // A genuinely scored 0 (all answer-key options wrong) is not described as unscorable.
@@ -622,31 +627,36 @@ suite("employee-assessment-report", async () => {
 
   console.log("Learner label bands and only-when-weighted");
   {
-    equal(learnerLabelForScore(0).name, "Novice", "0 is Novice");
-    equal(learnerLabelForScore(39.9).name, "Novice", "39.9 is Novice");
-    equal(learnerLabelForScore(40).name, "Explorer", "40 is Explorer");
-    equal(learnerLabelForScore(59.9).name, "Explorer", "59.9 is Explorer");
-    equal(learnerLabelForScore(60).name, "Practitioner", "60 is Practitioner");
-    equal(learnerLabelForScore(74.9).name, "Practitioner", "74.9 is Practitioner");
-    equal(learnerLabelForScore(75).name, "Advanced", "75 is Advanced");
-    equal(learnerLabelForScore(89.9).name, "Advanced", "89.9 is Advanced");
-    equal(learnerLabelForScore(90).name, "Expert", "90 is Expert");
-    equal(learnerLabelForScore(100).name, "Expert", "100 is Expert");
+    // Four T-005 bands: Foundational [0, 40), Emerging [40, 65), Practicing [65, 85), Fluent [85, 100].
+    equal(learnerLabelForScore(0).name, "Foundational", "0 is Foundational");
+    equal(learnerLabelForScore(39.9).name, "Foundational", "39.9 is Foundational");
+    equal(learnerLabelForScore(40).name, "Emerging", "40 is Emerging");
+    equal(learnerLabelForScore(64.9).name, "Emerging", "64.9 is Emerging");
+    equal(learnerLabelForScore(65).name, "Practicing", "65 is Practicing");
+    equal(learnerLabelForScore(84.9).name, "Practicing", "84.9 is Practicing");
+    equal(learnerLabelForScore(85).name, "Fluent", "85 is Fluent");
+    equal(learnerLabelForScore(100).name, "Fluent", "100 is Fluent");
+    equal(learnerLabelForScore(0).range, "0–39.9", "Foundational range");
+    equal(learnerLabelForScore(40).range, "40–64.9", "Emerging range");
+    equal(learnerLabelForScore(65).range, "65–84.9", "Practicing range");
+    equal(learnerLabelForScore(85).range, "85–100", "Fluent range");
 
     const weighted = computeEmployeeAssessmentReport(
       buildInput({ seeds: [singlePromptSeed(), conversationSeed()], resultState: "completed" }),
     );
     equal(weighted.labelAvailable, true, "a weighted version has a learner label");
-    equal(weighted.learnerLabel?.name, "Advanced", "weighted label is computed from this Attempt");
-    equal(weighted.learnerLabel?.nextLabel, "Expert", "Advanced's next band is Expert");
-    equal(weighted.learnerLabel?.pointsToNext, 11.8, "points to next band");
+    equal(weighted.learnerLabel?.name, "Practicing", "weighted label is computed from this Attempt");
+    equal(weighted.learnerLabel?.level, "3 of 4", "Practicing is the third of four bands");
+    equal(weighted.learnerLabel?.nextLabel, "Fluent", "Practicing's next band is Fluent");
+    equal(weighted.learnerLabel?.pointsToNext, 6.8, "points to next band");
 
-    const expert = computeEmployeeAssessmentReport(
+    const fluent = computeEmployeeAssessmentReport(
       buildInput({ seeds: [singlePromptSeed({ weightedTotal: 95 })], resultState: "completed" }),
     );
-    equal(expert.learnerLabel?.name, "Expert", "95 is Expert");
-    equal(expert.learnerLabel?.pointsToNext, null, "Expert has no next band");
-    equal(expert.learnerLabel?.nextLabelText, null, "Expert has no next-label text");
+    equal(fluent.learnerLabel?.name, "Fluent", "95 is Fluent");
+    equal(fluent.learnerLabel?.level, "4 of 4", "Fluent is the top band");
+    equal(fluent.learnerLabel?.pointsToNext, null, "Fluent has no next band");
+    equal(fluent.learnerLabel?.nextLabelText, null, "Fluent has no next-label text");
   }
 
   console.log("States: scoring (pending judge) and incomplete (in progress)");
@@ -954,11 +964,45 @@ suite("employee-assessment-report", async () => {
     );
     equal(gaps.strengths.length, 0, "all behaviour means at 0 are gaps");
     equal(gaps.gaps.length, 6, "all six behaviours with stored outcomes are gaps");
+    const gapCopy = new Map(gaps.gaps.map((point) => [point.behaviour, point]));
     for (const point of gaps.gaps) {
       assert(point.score < BEHAVIOUR_STRENGTH_THRESHOLD, "gap score is below the documented threshold");
       assert(point.lead.length > 0 && point.detail.length > 0, "gap has fixed platform copy");
       assert(!point.lead.includes("Conversation question") && !point.detail.includes("Conversation question"), "no question-specific title in feedback");
+      assert(!point.lead.includes("—") && !point.detail.includes("—"), "feedback copy has no em-dash");
     }
+    equal(
+      gapCopy.get("Prompt structure")?.lead,
+      "Refine your prompting structures",
+      "approved Prompt structure gap lead",
+    );
+    equal(
+      gapCopy.get("Prompt structure")?.detail,
+      "by stating the exact output format and the sections each response must contain.",
+      "approved Prompt structure gap detail",
+    );
+    equal(
+      gapCopy.get("Evidence discipline")?.lead,
+      "Ground every claim in the source material",
+      "approved Evidence discipline gap lead",
+    );
+    equal(
+      gapCopy.get("Evidence discipline")?.detail,
+      "by separating what the sources establish from what you inferred.",
+      "approved Evidence discipline gap detail",
+    );
+    equal(gapCopy.get("Audience and purpose")?.lead, "Define your audience", "approved Audience gap lead");
+    equal(
+      gapCopy.get("Audience and purpose")?.detail,
+      "so the model can tailor each response to them.",
+      "approved Audience gap detail",
+    );
+    equal(
+      gapCopy.get("Token efficiency")?.lead,
+      "Keep each question within its token target",
+      "approved Token efficiency gap lead",
+    );
+    equal(gapCopy.get("Token efficiency")?.detail, "to use fewer tokens.", "approved Token efficiency gap detail");
     equal(gaps.courses.length, 3, "courses are capped at three");
     equal(new Set(gaps.courses.map((course) => course.slug)).size, 3, "recommended courses are unique");
     for (const course of gaps.courses) {
@@ -980,8 +1024,19 @@ suite("employee-assessment-report", async () => {
         resultState: "completed",
       }),
     );
-    assert(strong.strengths.some((point) => point.behaviour === "Prompt structure" && point.score === 75), "a mean at 75 is a strength");
+    const strongStructure = strong.strengths.find((point) => point.behaviour === "Prompt structure");
+    assert(strongStructure !== undefined && strongStructure.score === 75, "a mean at 75 is a strength");
+    equal(strongStructure?.lead, "You structured your prompts", "approved Prompt structure strength lead");
+    equal(
+      strongStructure?.detail,
+      "with a clear role, task and context.",
+      "approved Prompt structure strength detail",
+    );
     assert(!strong.gaps.some((point) => point.behaviour === "Prompt structure"), "a strength is not also a gap");
+    assert(
+      strong.strengths.every((point) => !point.lead.includes("—") && !point.detail.includes("—")),
+      "strength copy has no em-dash",
+    );
     equal(BEHAVIOUR_STRENGTH_THRESHOLD, 75, "documented behaviour strength threshold");
 
     // MCQ-only with a perfect score recommends no course and invents nothing.
@@ -993,7 +1048,130 @@ suite("employee-assessment-report", async () => {
       }),
     );
     equal(perfectMcq.courses.length, 0, "a perfect MCQ-only Attempt recommends no course");
-    equal(perfectMcq.notes.coursesEmpty, "No recommended courses for this Attempt.", "honest empty-courses copy");
+    equal(
+      perfectMcq.notes.coursesEmpty,
+      "No recommended next steps for this Attempt.",
+      "honest empty Next-steps fallback title",
+    );
+    equal(
+      perfectMcq.notes.coursesEmptyNote,
+      "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
+      "honest empty Next-steps explanatory note",
+    );
+  }
+
+  console.log("Zero-weight dimensions: removed row, gap and course; MCQ-only kept");
+  {
+    // Demonstration state: Deliverable 50 / Prompting 50 / Token Efficiency 0.
+    const weights: DimensionWeights = { output: 50, prompt: 50, token_efficiency: 0 };
+    const zeroWeightResultJson = JSON.stringify({
+      fieldResults: [
+        { key: "del_no_invented_claims", label: "No invented claims", dimension: "output", score: 0 },
+      ],
+      promptFieldResults: [
+        { key: "prompt_role", label: "Role", dimension: "prompt", score: 0 },
+        { key: "conv_audience_defined", label: "Audience Defined", dimension: "prompt", score: 0 },
+      ],
+      dimensions: [
+        { dimension: "token_efficiency", label: "Token Efficiency", score: 0, weight: 0, applicable: true, basis: "" },
+      ],
+    });
+    const zeroWeight = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          singlePromptSeed({
+            weightedTotal: 70,
+            outputScore: 70,
+            promptScore: 70,
+            tokenScore: 0,
+            resultJson: zeroWeightResultJson,
+          }),
+        ],
+        resultState: "completed",
+        weights,
+      }),
+    );
+    equal(
+      zeroWeight.dimensions.map((dimension) => dimension.key).join(","),
+      "output,prompt",
+      "the weight-0 Token Efficiency breakdown row is removed",
+    );
+    equal(dimensionWeight(zeroWeight, "output"), 50, "Deliverable keeps its 50% weight");
+    equal(dimensionWeight(zeroWeight, "prompt"), 50, "Prompting keeps its 50% weight");
+    assert(
+      zeroWeight.dimensions.every((dimension) => dimension.weight > 0),
+      "every rendered dimension has a non-zero weight",
+    );
+    equal(
+      zeroWeight.dimensions.reduce((sum, dimension) => sum + dimension.weight, 0),
+      100,
+      "the rendered weights still total 100",
+    );
+    equal(
+      zeroWeight.weightingLine,
+      "Deliverable 50% · Prompting 50%",
+      "the weighting line omits the weight-0 dimension",
+    );
+    assert(
+      !zeroWeight.strengths.some((point) => point.behaviour === "Token efficiency"),
+      "the weight-0 Token Efficiency strength is removed",
+    );
+    assert(
+      !zeroWeight.gaps.some((point) => point.behaviour === "Token efficiency"),
+      "the weight-0 Token Efficiency gap is removed",
+    );
+    equal(
+      zeroWeight.gaps.map((point) => point.behaviour).join("|"),
+      "Prompt structure|Evidence discipline|Audience and purpose",
+      "the remaining gaps come only from active dimensions",
+    );
+    assert(
+      !zeroWeight.courses.some((course) => course.slug === "token-efficiency"),
+      "no Token Efficiency course is recommended",
+    );
+    equal(
+      zeroWeight.courses.map((course) => course.slug).join(","),
+      "prompting-foundations,grounding-in-source-material,defining-your-audience",
+      "Next steps fill from the active gaps and include Defining Your Audience",
+    );
+    equal(zeroWeight.courses.length, 3, "Next steps are capped at three courses");
+    for (const course of zeroWeight.courses) {
+      const entry = COURSE_CATALOGUE.find((candidate) => candidate.slug === course.slug);
+      assert(entry !== undefined, "Next steps course comes from the approved catalogue");
+      equal(course.category, entry!.category, "Next steps meta uses the catalogue category");
+      equal(course.lengthMinutes, entry!.lengthMinutes, "Next steps meta uses the catalogue length");
+    }
+
+    // A zero-weight Deliverable contributes no output field outcomes either.
+    const outputZero = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          singlePromptSeed({
+            weightedTotal: 70,
+            outputScore: 70,
+            promptScore: 70,
+            tokenScore: 0,
+            resultJson: zeroWeightResultJson,
+          }),
+        ],
+        resultState: "completed",
+        weights: { output: 0, prompt: 100, token_efficiency: 0 },
+      }),
+    );
+    equal(
+      outputZero.dimensions.map((dimension) => dimension.key).join(","),
+      "prompt",
+      "only the non-zero Prompting dimension row renders",
+    );
+    assert(
+      !outputZero.gaps.some((point) => point.behaviour === "Evidence discipline"),
+      "zero-weight Deliverable field contributions are removed from the rollup",
+    );
+    equal(
+      outputZero.gaps.map((point) => point.behaviour).join("|"),
+      "Prompt structure|Audience and purpose",
+      "only active prompt field contributions remain",
+    );
   }
 
   console.log("Context line, Final Score source, actions and route parameter");

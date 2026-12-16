@@ -258,11 +258,68 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await expect(
         employee.getByRole("heading", { name: "Key takeaways and next steps" }),
       ).toHaveCount(0);
+      expect(await employee.getByRole("heading", { name: "Key takeaways", level: 2 }).count()).toBe(1);
       const takeaways = employee.getByRole("region", { name: "Key takeaways" });
       await expect(takeaways).toBeVisible();
       await expect(takeaways.getByRole("heading", { name: "What you do well" })).toBeVisible();
       await expect(takeaways.getByRole("heading", { name: "What to improve" })).toBeVisible();
-      await expect(employee.getByText("Practitioner", { exact: true }).first()).toBeVisible();
+
+      // The four-band standing ladder (#365/#368): Foundational, Emerging,
+      // Practicing (active at 78) and Fluent — no five-label copy.
+      await expect(employee.getByText("Practicing", { exact: true }).first()).toBeVisible();
+      await expect(employee.getByText("Your standing", { exact: true })).toBeVisible();
+      for (const [label, definition] of [
+        [
+          "Foundational",
+          "A foundational AI user knows basic AI concepts, experiments with AI tools and understands AI outputs need checking.",
+        ],
+        [
+          "Emerging",
+          "An emerging AI user crafts clear, context-based prompts, knows AI's limits, and reviews AI outputs critically.",
+        ],
+        [
+          "Practicing",
+          "A practicing AI user plans and evaluates AI outputs carefully, designs safe and reusable AI prompts, and builds simple workflows incorporating human oversight.",
+        ],
+        [
+          "Fluent",
+          "A fluent AI user leads responsible AI projects with strong governance, data and access controls, and continually monitors AI performance.",
+        ],
+      ] as const) {
+        const band = employee.getByTitle(definition);
+        await expect(band).toBeVisible();
+        await expect(band).toHaveText(label);
+      }
+      await expect(
+        employee.getByRole("img", {
+          name: "Role level ladder. You are at Practicing, level 3 of 4: Foundational, Emerging, Practicing, Fluent.",
+        }),
+      ).toBeVisible();
+      await expect(
+        employee.getByRole("img", { name: "AI fluency 78 out of 100, Practicing level." }),
+      ).toBeVisible();
+
+      // The learning journey is the three learning categories with their
+      // catalogue totals and approved completion counts (1 of 3, 1 of 5, 0 of 2).
+      const progress = employee.getByRole("region", { name: "Learning progress" });
+      await expect(progress.getByText("Your learning journey", { exact: true })).toBeVisible();
+      for (const [category, count] of [
+        ["Foundational AI Skills", "1 of 3"],
+        ["Using AI Skills", "1 of 5"],
+        ["Building AI Skills", "0 of 2"],
+      ] as const) {
+        await expect(progress.getByText(category, { exact: true })).toBeVisible();
+        await expect(
+          progress.getByRole("img", { name: `${category}: ${count}` }),
+        ).toBeVisible();
+        await expect(progress.getByText(count, { exact: true })).toBeVisible();
+      }
+      // Courses completed: 2, labelled "Courses completed", meta "(of 10 in the library)".
+      const coursesCompleted = progress
+        .getByText("Courses completed", { exact: true })
+        .locator("..");
+      await expect(coursesCompleted.getByText("2", { exact: true })).toBeVisible();
+      await expect(coursesCompleted.getByText("(of 10 in the library)", { exact: true })).toBeVisible();
 
       // Shared employee header: Dashboard current, Assessments -> list,
       // Course Library -> library, no Insights.
@@ -303,7 +360,8 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
         employee.getByRole("link", { name: "Start assessment", exact: true }),
       ).toHaveCount(0);
 
-      // No client-facing "demo" wording and none of the retired home extras.
+      // No client-facing "demo" wording, none of the retired home extras and none
+      // of the five old learner labels.
       const homeText = await employee.locator("body").innerText();
       expect(homeText).not.toMatch(/\bdemo\b/i);
       expect(homeText).not.toContain("Assessment result");
@@ -312,6 +370,8 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       expect(homeText).not.toMatch(/\bnext module\b/i);
       expect(homeText).not.toMatch(/\brefresh\b/i);
       expect(homeText).not.toMatch(/\bRetake\b/);
+      expect(homeText).not.toMatch(/\b(Novice|Explorer|Practitioner|Advanced|Expert)\b/);
+      expect(homeText).not.toMatch(/\b(Foundation|Core|Advanced)\b/);
     });
 
     await test.step("the outstanding row carries the simplified Assessment + due date, Start, and no counts or Retake", async () => {

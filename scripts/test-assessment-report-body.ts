@@ -558,19 +558,31 @@ suite("assessment-report-body", async () => {
       }),
     );
 
-    equal(cardCount(html), 6, "the completed body renders the six report cards");
+    equal(cardCount(html), 5, "the completed C Dossier body renders five cards");
     assert(html.includes('data-fit="grid"'), "the completed body keeps the report grid");
+    assert(html.includes('data-makeup="mixed"'), "the completed body carries its make-up");
     for (const copy of [
-      "This Attempt's result",
-      "Overall score",
       "Your learner label",
       "What you did well",
       "Result breakdown",
       "What to work on",
-      "Recommended courses",
+      "Next steps",
+      "Open Course Library",
     ]) {
       assert(text.includes(copy), `the employee completed body renders ${copy}`);
     }
+    for (const removed of [
+      "This Attempt's result",
+      "This Preview Run's result",
+      "Overall score",
+      "Recommended courses",
+      "3 recommended",
+      "Recommended to close the gaps",
+      "Attempt context",
+    ]) {
+      assert(!text.includes(removed), `the C Dossier body removes ${removed}`);
+    }
+    assert(!text.includes("—"), "the completed report body has no visible em-dash");
     assert(
       /aria-label="This Attempt(?:&#x27;|')s overall score 90\.7 out of 100"/.test(html),
       "the score plate names the Attempt subject",
@@ -584,26 +596,35 @@ suite("assessment-report-body", async () => {
     // Canonical result figures and peer comparison present.
     for (const dimension of report.dimensions) {
       assert(text.includes(dimension.label), `the breakdown renders ${dimension.label}`);
-      assert(text.includes(`Weight: ${dimension.weight}%`), `the breakdown renders the weight for ${dimension.label}`);
+      assert(text.includes(`Weight ${dimension.weight}%`), `the breakdown renders the weight for ${dimension.label}`);
     }
     assert(html.includes("data-peer-value"), "per-dimension peer values render");
     assert(html.includes("data-peer-marker"), "per-dimension peer markers render");
     assert(html.includes("data-legend-score") && html.includes("data-legend-peer"), "the breakdown legend renders");
+    assert(text.includes("Peer 70.0"), "a dimension row prints its peer value");
     assert(text.includes("from 3 employees"), "the comparison names the peer count");
     assert(
       text.includes("Not enough completions yet to rank you."),
       "the honest percentile fallback renders",
     );
 
-    // Strengths, gaps and their catalogued course link.
+    // Strengths, gaps and their Next steps course links.
     for (const point of [...report.strengths, ...report.gaps]) {
       assert(text.includes(point.lead) && text.includes(point.detail), `the feedback renders ${point.lead}`);
     }
-    assert(report.courses.length > 0, "the fixture has a recommended course");
+    assert(report.courses.length > 0, "the fixture has recommended Next steps");
     for (const course of report.courses) {
-      assert(text.includes(course.name), `the recommended course ${course.name} renders`);
+      assert(text.includes(course.name), `the Next steps course ${course.name} renders`);
       assert(html.includes(`href="${course.href}"`), `the course links to ${course.href}`);
+      assert(
+        text.includes(`${course.category} · ${course.lengthMinutes} min`),
+        `the Next steps meta prints the category and length for ${course.slug}`,
+      );
     }
+    assert(
+      html.includes('href="/employee/course-library"'),
+      "the Next steps footer links to the Course Library",
+    );
   }
 
   console.log("Preview Run context: the same cards, presentation notes and no rewrite shim");
@@ -614,21 +635,29 @@ suite("assessment-report-body", async () => {
     const html = renderToStaticMarkup(createElement(ReportBody, { report, presentation }));
     const text = textFromHtml(html);
 
-    equal(cardCount(html), 6, "the preview context renders the same six cards as the employee report");
+    equal(cardCount(html), 5, "the preview context renders the same five cards as the employee report");
     assert(html.includes('data-fit="grid"'), "the preview context uses the shared report grid");
+    assert(html.includes('data-makeup="mixed"'), "the preview body carries its make-up");
     for (const copy of [
-      "This Preview Run's result",
-      "Overall score",
       "Your learner label",
       "What you did well",
       "Result breakdown",
       "What to work on",
-      "Recommended courses",
+      "Next steps",
+      "Open Course Library",
       "This is the preview's own result. It is not an Attempt and does not change any employee's figure.",
     ]) {
       assert(text.includes(copy), `the preview completed body renders ${copy}`);
     }
-    assert(!text.includes("This Attempt's result"), "the preview body does not use Attempt result wording");
+    for (const removed of [
+      "This Attempt's result",
+      "This Preview Run's result",
+      "Overall score",
+      "Recommended courses",
+    ]) {
+      assert(!text.includes(removed), `the preview C Dossier body removes ${removed}`);
+    }
+    assert(!text.includes("—"), "the preview report body has no visible em-dash");
     assert(
       /aria-label="This Preview Run(?:&#x27;|')s overall score 90\.7 out of 100"/.test(html),
       "the preview score plate names the Preview Run subject",
@@ -641,8 +670,13 @@ suite("assessment-report-body", async () => {
     const empty = previewReportFor([mcqSeed({ weightedTotal: 100 })]);
     equal(
       empty.notes.coursesEmpty,
-      "No recommended courses for this Attempt.",
-      "the read-only model keeps its Attempt note wording",
+      "No recommended next steps for this Attempt.",
+      "the read-only model keeps its Attempt fallback wording",
+    );
+    equal(
+      empty.notes.coursesEmptyNote,
+      "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
+      "the read-only model keeps its Attempt fallback note wording",
     );
     assert(
       empty.notes.feedbackEmpty !== null &&
@@ -658,16 +692,26 @@ suite("assessment-report-body", async () => {
       ),
     );
     assert(
-      emptyText.includes("No recommended courses for this Preview Run."),
-      "the preview context supplies the Preview Run empty-courses note",
+      emptyText.includes("No recommended next steps for this Preview Run."),
+      "the preview context supplies the Preview Run fallback title",
+    );
+    assert(
+      emptyText.includes(
+        "Recommendations appear here when a Preview Run identifies a gap that a course can help close.",
+      ),
+      "the preview context supplies the Preview Run fallback note",
     );
     assert(
       emptyText.includes("no behaviour feedback for this Preview Run."),
       "the preview context supplies the Preview Run empty-feedback note",
     );
     assert(
-      !emptyText.includes("No recommended courses for this Attempt."),
-      "the preview body never prints Attempt wording",
+      !emptyText.includes("No recommended next steps for this Attempt."),
+      "the preview body never prints Attempt fallback wording",
+    );
+    assert(
+      !emptyText.includes("Recommendations appear here when an Attempt identifies"),
+      "the preview body never prints the Attempt fallback note",
     );
 
     // The counted-as-zero note keeps its dynamic count in Preview Run wording.
@@ -700,8 +744,13 @@ suite("assessment-report-body", async () => {
     );
     equal(
       employeeDefault.notes.coursesEmpty,
-      "No recommended courses for this Attempt.",
-      "the employee model keeps its existing Attempt note wording",
+      "No recommended next steps for this Attempt.",
+      "the employee model keeps its Attempt fallback title",
+    );
+    equal(
+      employeeDefault.notes.coursesEmptyNote,
+      "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
+      "the employee model keeps its Attempt fallback note",
     );
   }
 
@@ -710,20 +759,27 @@ suite("assessment-report-body", async () => {
     const completed = previewReportFor([mcqSeed(), openSeed()]);
     const completedHtml = previewFrameHtml(PreviewReport, completed);
     const completedText = textFromHtml(completedHtml);
-    equal(cardCount(completedHtml), 6, "the preview frame renders the shared six-card body");
+    equal(cardCount(completedHtml), 5, "the preview frame renders the shared five-card body");
     assert(completedHtml.includes('data-fit="grid"'), "the preview frame has no second card implementation");
     for (const copy of [
       "Assessment report",
       "Preview Run — no Attempt recorded",
       "not an Attempt · Final Score not recorded",
-      "This Preview Run's result",
       "What you did well",
       "Result breakdown",
-      "Recommended courses",
+      "What to work on",
+      "Next steps",
+      "Open Course Library",
       "This is the preview's own result. It is not an Attempt and does not change any employee's figure.",
     ]) {
       assert(completedText.includes(copy), `the preview frame renders ${copy}`);
     }
+    assert(
+      /aria-label="This Preview Run(?:&#x27;|')s overall score 90\.7 out of 100"/.test(completedHtml),
+      "the preview frame's score plate keeps the Preview Run subject wording",
+    );
+    assert(!completedText.includes("This Preview Run's result"), "the preview C Dossier has no result heading");
+    assert(!completedText.includes("Recommended courses"), "the preview C Dossier has no Recommended courses card");
     assert(completedText.includes("Open builder"), "the preview frame offers Open builder");
     assert(completedHtml.includes('href="/admin/assessments/7"'), "Open builder links to the builder");
     assert(completedHtml.includes('href="/admin/assessments/7/preview"'), "Preview again links to the preview route");
@@ -778,7 +834,7 @@ suite("assessment-report-body", async () => {
       createElement(AssessmentResult, { identity: EMPLOYEE_IDENTITY, report: completed }),
     );
     const completedText = textFromHtml(completedHtml);
-    equal(cardCount(completedHtml), 6, "the employee frame renders the shared six-card body");
+    equal(cardCount(completedHtml), 5, "the employee frame renders the shared five-card body");
     assert(completedHtml.includes('data-fit="wrap"'), "the employee frame keeps the fit wrapper");
     for (const copy of [
       "Assessment report",
@@ -787,9 +843,14 @@ suite("assessment-report-body", async () => {
       "Back to home",
       "Return to Assessments",
       "Highest score",
+      "Next steps",
+      "Your learner label",
     ]) {
       assert(completedText.includes(copy), `the employee frame renders ${copy}`);
     }
+    assert(!completedText.includes("This Attempt's result"), "the employee C Dossier has no result heading");
+    assert(!completedText.includes("Attempt context"), "the employee rail has no Attempt context footer");
+    assert(!completedText.includes("Recommended courses"), "the employee C Dossier has no Recommended courses card");
     assert(
       completedHtml.includes('href="/employee"') &&
         completedHtml.includes('href="/employee/assessments?tab=completed"'),
@@ -837,6 +898,131 @@ suite("assessment-report-body", async () => {
     }
     assert(scoringHtml.includes('href="/employee/assessments?tab=scoring"'), "the scoring card returns to the scoring tab");
     equal(cardCount(scoringHtml), 0, "the employee scoring state renders no result cards");
+  }
+
+  console.log("Completed MCQ-only: Next steps fallback, below-full MCQ course and no dimension rows");
+  {
+    const presentationFor = (report: AssessmentReportModel) =>
+      attemptReportPresentation({
+        scoringActions: actionLink("Refresh report", report.reportHref),
+        incompleteActions: actionLink("Continue assessment", report.actions.continueAssessmentHref),
+      });
+
+    // Perfect MCQ-only: no gap, so Next steps shows the honest fallback.
+    const perfect = computeEmployeeAssessmentReport(
+      buildReportInput({ seeds: [mcqSeed({ weightedTotal: 100 })], weights: null }),
+    );
+    equal(perfect.state, "completed", "the perfect MCQ fixture is completed");
+    equal(perfect.makeup, "mcq", "the perfect MCQ fixture is Multiple choice only");
+    const perfectHtml = renderToStaticMarkup(
+      createElement(ReportBody, { report: perfect, presentation: presentationFor(perfect) }),
+    );
+    const perfectText = textFromHtml(perfectHtml);
+    for (const copy of [
+      "Next steps",
+      "No recommended next steps for this Attempt.",
+      "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
+      "No learner label for this Assessment",
+      "Multiple choice-only Assessment",
+      "The score is the answer-key share across all Questions.",
+      "What you did well",
+      "What to work on",
+      "Multiple choice Questions are scored against the answer key",
+    ]) {
+      assert(perfectText.includes(copy), `the completed MCQ body renders ${copy}`);
+    }
+    for (const removed of [
+      "This Attempt's result",
+      "Recommended courses",
+      "Open Course Library",
+      "Attempt context",
+      "Token Efficiency",
+    ]) {
+      assert(!perfectText.includes(removed), `the completed MCQ body has no ${removed}`);
+    }
+    assert(!perfectText.includes("—"), "the completed MCQ body has no visible em-dash");
+
+    // Below-full MCQ-only: the catalogue's MCQ course is the one Next step.
+    const below = computeEmployeeAssessmentReport(
+      buildReportInput({ seeds: [mcqSeed({ weightedTotal: 0, outputScore: 0 })], weights: null }),
+    );
+    const belowHtml = renderToStaticMarkup(
+      createElement(ReportBody, { report: below, presentation: presentationFor(below) }),
+    );
+    const belowText = textFromHtml(belowHtml);
+    for (const copy of [
+      "Choosing the Right Prompt: Evidence over Folklore",
+      "Building AI Skills · 30 min",
+      "Open Course Library",
+    ]) {
+      assert(belowText.includes(copy), `the below-full MCQ body renders ${copy}`);
+    }
+    assert(
+      belowHtml.includes('href="/employee/course-library#choosing-the-right-prompt"'),
+      "the below-full MCQ course links to its Course Library row anchor",
+    );
+    assert(
+      !belowText.includes("No recommended next steps for this Attempt."),
+      "the below-full MCQ body renders the course, not the fallback",
+    );
+    equal((belowHtml.match(/data-course-slug=/g) ?? []).length, 1, "the below-full MCQ body renders one Next step");
+  }
+
+  console.log("Zero-weight dimensions: no breakdown row, gap or course in the rendered body");
+  {
+    const weights: DimensionWeights = { output: 50, prompt: 50, token_efficiency: 0 };
+    const zeroWeightResultJson = JSON.stringify({
+      fieldResults: [
+        { key: "del_no_invented_claims", label: "No invented claims", dimension: "output", score: 0 },
+      ],
+      promptFieldResults: [
+        { key: "prompt_role", label: "Role", dimension: "prompt", score: 0 },
+        { key: "conv_audience_defined", label: "Audience Defined", dimension: "prompt", score: 0 },
+      ],
+      dimensions: [
+        { dimension: "token_efficiency", label: "Token Efficiency", score: 0, weight: 0, applicable: true, basis: "" },
+      ],
+    });
+    const report = computeEmployeeAssessmentReport(
+      buildReportInput({
+        seeds: [
+          openSeed({
+            weightedTotal: 70,
+            outputScore: 70,
+            promptScore: 70,
+            tokenScore: 0,
+            resultJson: zeroWeightResultJson,
+          }),
+        ],
+        weights,
+      }),
+    );
+    equal(
+      report.dimensions.map((dimension) => dimension.key).join(","),
+      "output,prompt",
+      "the model carries only the two non-zero dimensions",
+    );
+    const html = renderToStaticMarkup(
+      createElement(ReportBody, {
+        report,
+        presentation: attemptReportPresentation({
+          scoringActions: actionLink("Refresh report", report.reportHref),
+          incompleteActions: actionLink("Continue assessment", report.actions.continueAssessmentHref),
+        }),
+      }),
+    );
+    const text = textFromHtml(html);
+    assert(text.includes("Deliverable"), "the Deliverable row renders");
+    assert(text.includes("Prompting"), "the Prompting row renders");
+    assert(!text.includes("Token Efficiency"), "no weight-0 Token Efficiency row, gap or course renders");
+    assert(!text.includes("Weight 0%"), "no 0% weight row renders");
+    assert(text.includes("Weight 50%"), "the 50% weights render");
+    assert(text.includes("Keep each question within its token target") === false, "no token gap renders");
+    equal((html.match(/data-course-slug=/g) ?? []).length, 3, "three Next steps render from the active gaps");
+    assert(html.includes('data-course-slug="defining-your-audience"'), "Defining Your Audience is a Next step");
+    assert(!html.includes('data-course-slug="token-efficiency"'), "no Token Efficiency course renders");
+    assert(text.includes("Foundational AI Skills · 20 min"), "Next steps meta prints the catalogue category and length");
+    assert(!text.includes("—"), "the zero-weight report body has no visible em-dash");
   }
 
   console.log("Multiple choice-only not-applicable state renders the same panel in both contexts");

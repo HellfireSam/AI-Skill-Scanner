@@ -30,6 +30,9 @@ const fixtureEnvironment: Record<string, string> = {
   PFE_PROVIDER_MODE: "fixture",
   PROVIDER_FIXTURES_DIR: "data/provider-fixtures",
   OPERATOR_CONSOLE_ENABLED: "true",
+  // Match infra/compose.yml: the compose acceptance stack defaults file
+  // capabilities on, and the Materials/Files specs exercise that path locally.
+  FILE_CAPABILITIES_ENABLED: "true",
   APPROVED_AGENT_MODELS: "deepseek-flash,deepseek-chat",
   RATE_LIMIT_MUTATIONS_PER_MINUTE: "600",
   SEED_ADMIN_EMAIL: process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com",

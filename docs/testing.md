@@ -444,7 +444,7 @@ npm run test:peer-comparison-seam   # DB: the repository aggregate's scope and e
 npm run test:rubric-display         # pure: Scoring rule words, count/found evidence, Related course map
 ```
 
-## Employee walkthrough suites (#342–#346)
+## Employee walkthrough suites (#342–#346, #365–#368)
 
 ```bash
 npm run test:employee-home             # pure: Employee home mapping
@@ -458,12 +458,16 @@ npm run test:assessment-attempts       # DB: Assessment-level Attempt domain and
 The fast suites need no database, browser or network; `test:assessment-attempts` is a real-Postgres
 suite (described under the persistence foundation above).
 
-- **`test:employee-home`** (`src/components/employee-home/presentation.ts`, #345): the settled employee
-  navigation (Insights removed, Assessments and Course Library present), the next-work action, each
-  delivered row's state / Questions done of N / Attempts used / Final Score with its Attempt context /
-  muted display-only due date, the Start, Resume and View report hrefs (no Retake, no per-Question
-  report link), the page-head status strip and the empty state; the approved static figures carry no
-  client-facing provenance label.
+- **`test:employee-home`** (`src/components/employee-home/presentation.ts`, #345; T-005/#365/#368):
+  the settled employee navigation (Insights removed, Assessments and Course Library present), the
+  next-work action, each delivered row's state / Questions done of N / Attempts used / Final Score
+  with its Attempt context / muted display-only due date, the Start, Resume and View report hrefs
+  (no Retake, no per-Question report link), the page-head status strip and the empty state; the
+  approved static figures carry no client-facing provenance label; the four learner labels
+  (`STANDING_BANDS`/`FLUENCY.level = Practicing`, four ladder segments and definitions) and the three
+  learning categories whose totals derive from the ten-course catalogue (`1 of 3`, `1 of 5`, `0 of 2`;
+  `(of 10 in the library)`); the Admin Organisation overview's four bands and 64-dot distribution; and
+  a whole-`src` scan that no old five-label name survives outside the seeded rubric label.
 - **`test:employee-assessments-list`** (`src/lib/employee-assessments-list.ts`, #342): state labels,
   Questions done and Attempts used wording (including Unlimited), Final Score always labelled with its
   Attempt context and never fabricated while scoring, the actions per state (Start, Resume, View report,
@@ -471,35 +475,47 @@ suite (described under the persistence foundation above).
   display-only due date, `?expanded=<assessmentId>` parsing, and the absence of "demo" or "Assessment
   result" from the view text.
 - **`test:employee-assessment-report`** (`src/lib/employee-assessment-report.ts`, #344; canonical
-  result #357): the canonical `assessment-attempt-result.ts` computation — composition, weights,
-  per-question contribution, 0-rule/zero flags, dimensions and cohort parity — then the T-002
+  result #357; #365/#367): the canonical `assessment-attempt-result.ts` computation — composition,
+  weights, per-question contribution, 0-rule/zero flags, dimensions and cohort parity — then the T-002
   worked examples (mixed 74.4, zero 49.4, MCQ-only 66.7, weighted-only 78.2, weighted zero 40.7),
   including a proof that the report renders the canonical result rather than re-deriving it; the
   `scoring`, `incomplete` and completed states; the Assessment comparison thresholds (peer average ≥3,
-  percentile ≥20, honest fallback, self excluded, strict-lower percentile); the Learner label only with
-  a weighted Question; the six-behaviour rollup and up to three Course Library course links; the 0-rule
+  percentile ≥20, honest fallback, self excluded, strict-lower percentile); the four-band Learner
+  label (Foundational/Emerging/Practicing/Fluent, ranges and T-005 definitions) only with a weighted
+  Question; the six-behaviour rollup with the proposal feedback copy; **Next steps** (up to three
+  Course Library links with category and length, and the fallback title/note); zero-weight dimensions
+  removed from rows, gaps and courses (Deliverable 50 / Prompting 50 / Token Efficiency 0); the 0-rule
   wording; the context line with Final Score and source Attempt; and the report actions (no Retake).
 - **`test:assessment-preview`** (`src/lib/assessment-preview.ts`, #346; canonical result #357): the
   material-valid preview gate (Ready never gates an admin preview, empty Assessments block, the first
   blocker's reason word for word); the in-memory preview report input from Preview Sessions through the
   same `computeAttemptResult` and report computation, carrying the canonical `result`; no
   cohort/peers/percentiles, no Final Score and no Attempt context; no fabricated figures while scoring
-  or incomplete; a mixed preview's score, dimensions, learner label, strengths/gaps and course
-  anchors; and the never-published Draft snapshot.
-- **`test:assessment-report-body`** (`scripts/test-assessment-report-body.ts`, #358): renders the shared
-  Report body and both Assessment report page frames through `react-dom/server` (no database, browser or
-  network). It pins one six-card report and Attempts selector in the employee Attempt and Preview Run
-  contexts; the scoring, incomplete and Multiple choice-only not-applicable panels with Preview Run
-  wording and actions from the presentation context; notes from the model or the preview presentation
-  context with the report computation read-only and no rewrite shim; and the preview frame with no
-  second card implementation, copied report-card CSS or note rewrite.
-- **`test:assessment-attempts`** (`scripts/test-assessment-attempts.ts`, #338; canonical result #357):
-  see the persistence section for the full scenario list (lifecycle, deadline, policy across versions,
-  Submit/auto-submit, equal-question@1, Final Score, read models and Ready gate), plus the viewed and
-  cohort dimension-score parity from the one result module.
+  or incomplete; a mixed preview's score, dimensions, four-band learner label, strengths/gaps and
+  Next steps anchors; and the never-published Draft snapshot.
+- **`test:assessment-report-body`** (`scripts/test-assessment-report-body.ts`, #358; #367): renders the
+  shared Report body and both Assessment report page frames through `react-dom/server` (no database,
+  browser or network). It pins the **Dossier C** body — score/comparison/label rail, Next steps,
+  Result breakdown and two-up feedback, the Attempts selector, the four learner labels and
+  Next-step links/fallback — in the employee Attempt and Preview Run contexts; the scoring, incomplete
+  and Multiple choice-only not-applicable panels with Preview Run wording and actions from the
+  presentation context; notes from the model or the preview presentation context with the report
+  computation read-only and no rewrite shim; and the preview frame with no second card implementation,
+  copied report-card CSS or note rewrite.
+- **`test:assessment-attempts`** (`scripts/test-assessment-attempts.ts`, #338; canonical result #357;
+  deferred scoring #366): see the persistence section for the full scenario list (lifecycle, deadline,
+  policy across versions, Submit/auto-submit, equal-question@1, Final Score, read models and Ready
+  gate), plus the viewed and cohort dimension-score parity from the one result module, and the
+  deferred-scoring proofs: a finished Attempt Question persists a `pending` Session record with no
+  score, `resultJson` or judge job; Submit and deadline auto-submit score/queue every pending Question
+  exactly once; a repeat Submit and read reconciliation are idempotent; pending/unanswered/unscored/
+  failed Questions count 0; direct and Preview finish scoring stays unchanged; and seeded Attempts
+  score through the Submit path.
 
-The **Course Library** page (#340) has no separate unit suite; its ten-course catalogue source is
-covered by the employee e2e spec and the report suite's course anchors.
+The **Course Library** page (#340; #365) has no separate unit suite; its ten-course grouped catalogue
+source is covered by the employee e2e spec and the report suite's course anchors. Its grouping, the
+home journey totals and the four-band catalogue are asserted in `test:employee-home` and the
+`test:employee-assessment-report` Next steps.
 
 ## Attempt clock suite (#356)
 
@@ -514,7 +530,9 @@ Session Engine finaliser:
   the one-clock remaining-seconds arithmetic;
 - reconciliation hands live Sessions to the injected finaliser before the Attempt auto-submits
   with `time_limit`, reports the Attempts it settled, is idempotent, catches a finaliser failure,
-  and leaves not-yet-due Attempts in progress;
+  and leaves not-yet-due Attempts in progress; it then invokes the deferred-scoring port for
+  submitted Attempts that still hold `pending` Session records (#366) and retries it safely on
+  reads without re-scoring or re-enqueuing a Session already past `pending`;
 - every Attempt read surface — Assessments list, home, entry, state and report input — returns
   already-expired state without the caller expiring first;
 - the production Start/Resume path refuses a due Attempt that has a live Session with
@@ -536,13 +554,16 @@ Assessment Attempt journey, the admin Question preview and the admin Assessment 
 
 - the three delivery adapters carry only what differs — the `POST /api/sessions` start payload
   (a Preview Run never carries an Assessment or Attempt), whether the Attempt countdown and handoff
-  apply, resume, where finishing goes (direct home, Session report, Attempt handoff or single-turn
-  result) and the Preview disclosure; the Attempt countdown and handoff appear only in Attempt mode;
+  apply, resume, where finishing goes (direct home, Session report, Attempt handoff or preview
+  single-turn result) and the Preview disclosure; the Attempt countdown and handoff appear only in
+  Attempt mode, and a direct employee single-turn finish leaves for `/employee` (#366);
 - a fake delivery adapter plus a stubbed Session HTTP boundary drives `start`, `resume`, `sendTurn`
   (append/edit/regenerate with pending inputs), `finish` and the Attempt handoff through the same
   headless controller the React runner uses — no browser and no database;
-- single-turn recovery finishes a stored Turn through `finish` instead of resubmitting it, and
-  reports an already-finished, scoring, abandoned or closed Session correctly.
+- single-turn recovery finishes a stored Turn through `finish` instead of resubmitting it and settles
+  by delivery: Attempt → handoff only (no stored result/scoring), direct → return home (never a
+  per-Question result), Preview → result/scoring/closed as before; abandoned zero-Turn notices are
+  kept.
 
 The existing take-surface browser journeys (`employee-attempt-journey`,
 `employee-assessment-report`, `admin-assessment-preview`, `session-assessment-delivery` and the
@@ -729,7 +750,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 - **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; a Question may belong to more than one Assessment; and old Sessions/records without an Assessment link stay readable. It also proves the canonical employee read models (`buildEmployeeAssessmentsList`, `buildAssessmentAttemptEntry`) list the delivered Assessments and resolve their attempted counts, Final Score, live Session and delivery refusals, and that a Question outside the pinned version is refused on the canonical take path.
 - **`test:assessment-attempts`** proves the #338 Assessment-level Attempt domain against real Postgres with a scripted clock: one in-progress Attempt with a deadline and pinned policy/version, idempotent Start/Resume, a second in-progress Attempt refused; the Attempt Policy counting finished Attempts across versions, an in-progress Attempt never consuming one, Retake starting the next numbered Attempt, a republish mid-Attempt keeping the pinned version without resetting used Attempts; Sessions linking `sessions.assessment_attempt_id`, carrying the remaining Attempt seconds, enforcing snapshot order and one Session per Question, and refused/expired past the deadline; explicit idempotent Submit refused while any Question is unfinished; deadline auto-submit with a zero-Turn Session abandoned and unanswered Questions counted 0; the equal-question@1 Attempt score and Final Score per aggregation (`first`/`latest`/`highest`/`average`); the list, Attempt-state, entry, result-input, home and monitoring read models (Preview Runs excluded from counts and peers); the Ready gate inside an Attempt; and Organization/employee scoping.
 - **`test:attempt-clock`** proves the #356 Attempt clock: the due predicate and one-clock arithmetic, reconciliation with an injected fake Session finaliser (live Sessions first, then the `time_limit` auto-submit; idempotent; not-yet-due Attempts untouched), every Attempt read surface getting already-expired state without expiring first, and the direct-Question access gate delegating its live Sessions to the same clock and Session Engine finaliser.
-- **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 5 Departments, 66 Employees**, exactly 3 Questions (one per Question Type, all Ready), 2 Validations, **71 scored Session records** (the per-Question `attempts` rows: 20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5, #169, with no unscored rows) and **66 Assessment-level Attempts** (Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20); the explicit **full** profile rebuilds the same 2 Functions, 5 Departments and 66 Employees, 19 Questions (18 Ready), 16 Validations, **169 Attempts** as the historical per-Question Session records (161 scored — including the pilot Conversation's 5 scored demo Session records and the folded-function Single prompt counts — plus 8 unscored pre-instrument Conversation Session records) and **71 Assessment-level Attempts** (Prompt foundations 46, Vendor spend audit 5, Incident response essentials 20; 22 of the Session records are fixture-backed direct Sessions outside any Attempt). In both it proves every Session record is a real engine Session (finished, with a verifiable hash-chained Event log), every Assessment-level Attempt is pinned to a published Assessment version and its Sessions, and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the eight pre-instrument Conversation Session records stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the scored Conversation Session records store a protocol v5 result with Turn-anchored field evidence.
+- **`test:persistence`** proves both seed profiles into Postgres **offline** from committed fixtures. The default **pilot** profile rebuilds **2 Functions (Business and IT), 5 Departments, 66 Employees**, exactly 3 Questions (one per Question Type, all Ready), 2 Validations, **71 scored Session records** (the per-Question `attempts` rows: 20 IT Multiple Choice + 46 Business Single prompt + the pilot Conversation's 5, #169, with no unscored rows) and **66 Assessment-level Attempts** (Prompt foundations 5, Vendor spend audit 41, Incident response essentials 20); the explicit **full** profile rebuilds the same 2 Functions, 5 Departments and 66 Employees, 19 Questions (18 Ready), 16 Validations, **169 Attempts** as the historical per-Question Session records (161 scored — including the pilot Conversation's 5 scored demo Session records and the folded-function Single prompt counts — plus 8 unscored pre-instrument Conversation Session records) and **71 Assessment-level Attempts** (Prompt foundations 46, Vendor spend audit 5, Incident response essentials 20; 22 of the Session records are fixture-backed direct Sessions outside any Attempt). In both it proves every Session record is a real engine Session (finished, with a verifiable hash-chained Event log), every Assessment-level Attempt is pinned to a published Assessment version and its Sessions (the seeded Attempts finish their Questions `pending` and are scored through the Submit-time scoring path, #366), and every Validation a settled validation-pipeline run with harness/model provenance; that re-running it does not duplicate data; that the dashboard, Question log and readiness derive from Postgres; that another Organization's Questions and Attempts are invisible and unwritable; that the Question write path round-trips; and that no `node:sqlite` import or local database file remains. On the full profile it also proves the eight pre-instrument Conversation Session records stay unscored, linked to their Sessions and carrying their composed Submissions in the frozen evidence, while the scored Conversation Session records store a protocol v5 result with Turn-anchored field evidence.
 
 ### Seed profiles and demo data
 
@@ -1446,42 +1467,59 @@ own Questions, Assessments and employees and the rest restore what they change. 
   the pilot bank's mutable state. The #293 viewer **arithmetic** (zoom state, range→TSV,
   grid paging) is unit-tested by `test:material-workspace`; this spec covers the rendered
   workspace and the download-only fallback;
-- `e2e/course-library.spec.ts` (T-20261214-008, #340) — the ten-course Course Library list with
-  its name/level/length/behaviour rows, stable anchors, no per-course detail page, employee
+- `e2e/course-library.spec.ts` (T-20261214-008, #340; #365) — the ten-course Course Library grouped
+  under **Foundational AI Skills** (3), **Using AI Skills** (5) and **Building AI Skills** (2) with
+  Course/Length/Behaviour rows, group counts, stable anchors, no per-course detail page, employee
   navigation (Insights removed) and the absence of client-facing "demo" wording;
-- `e2e/employee-home.spec.ts` (#345) — the Employee home's real identity, settled navigation,
-  Course Library / Continue learning actions, unlabelled static cards, live Outstanding work
+- `e2e/employee-home.spec.ts` (#345; #365/#368) — the Employee home's real identity, settled
+  navigation, four-band **Practicing** ladder, the three learning-category journey counts, the
+  Courses-completed **2 of 10 in the library** stat, unlabelled static cards, live Outstanding work
   (state, progress, Attempts, muted display-only due date, Start/Resume, Completed Final Score
   context and View report), the matching next-work action and the empty state;
-- `e2e/employee-assessments-list.spec.ts` (#342) — the Assessments list rows, Start/Resume/Retake/
-  View report actions, Final Score with Attempt context, the Attempts expansion (including the
-  `?expanded=<id>#assessment-<id>` View Attempts target, keyboard toggle and Escape), publishing a
-  new version without resetting used Attempts, and no per-Question scores, "demo" wording or
-  "Assessment result" naming;
-- `e2e/employee-assessment-report.spec.ts` (#344) — the per-Attempt Assessment report states
-  (incomplete with Continue assessment, completed with Score/learner-label/feedback/course
-  links, no Retake), View Attempts and Retake flow across two Attempts, the Final Score context
-  when viewing an earlier Attempt, the bare route opening the latest Attempt, the employee's
-  `/sessions/[id]` redirect to the Assessment report versus the admin Session report, and the
-  404 boundaries;
-- `e2e/employee-attempt-journey.spec.ts` (#343) — the Attempt overview and Start, the one
-  Assessment clock across Exit/Resume, Single-turn **Expected output** visible throughout,
-  refused incomplete Submit, the last-Question **Submit assessment** opening the per-Attempt
-  Assessment report, Retake as Attempt 2 and `ATTEMPT_LIMIT_REACHED` once Attempts are exhausted;
-- `e2e/admin-assessment-preview.spec.ts` (#346) — the builder-bar and list-row Preview entries,
-  the Draft and published preview walking the Questions to the Assessment report in preview mode,
+- `e2e/employee-assessments-list.spec.ts` (#342; #366) — the Assessments list rows, Start/Resume/
+  Retake/View report actions, Final Score with Attempt context, the Attempts expansion (including
+  the `?expanded=<id>#assessment-<id>` View Attempts target, keyboard toggle and Escape),
+  publishing a new version without resetting used Attempts, the Submit confirmation handoff with no
+  score before the explicit Submit, and no per-Question scores, "demo" wording or "Assessment
+  result" naming;
+- `e2e/employee-assessment-report.spec.ts` (#344; #367) — the per-Attempt **Dossier C** Assessment
+  report states (incomplete with Continue assessment, completed with the score/comparison/label
+  rail, four learner labels and definitions, **Next steps** course links and fallback, Result
+  breakdown with peer value/marker/legend, two-up feedback, no Retake), the 1440×900 single-screen
+  fit, the Final Score context when viewing an earlier Attempt, the bare route opening the latest
+  Attempt, the employee's `/sessions/[id]` redirect to the Assessment report versus the admin
+  Session report, and the 404 boundaries;
+- `e2e/employee-multi-question-journey.spec.ts` (#369) — the dedicated multi-Question acceptance
+  journey: a fresh employee, two deterministic Multiple-choice Questions and a published
+  2-Question Assessment; entry from the home Outstanding work row with no overview; finishing
+  Question 1 shows only the handoff (**Stay on this question** reveals no score) and **Next
+  question** opens Question 2; an early submit is refused (`ATTEMPT_INCOMPLETE`); finishing the
+  last Question shows the Submit confirmation with no score before **Submit assessment**; Submit
+  opens exactly one consolidated report, MCQ-only scoring completes, and the home, Assessments
+  list, Final Score and report links reflect the finished Attempt; no `/sessions/...` link;
+- `e2e/employee-attempt-journey.spec.ts` (#343; #366) — the Attempt entry resolving straight into
+  the current Question, the one Assessment clock across Exit/Resume, Single-turn **Expected output**
+  visible throughout, the handoff with no per-Question score/result before Submit, refused
+  incomplete Submit, the last-Question **Submit assessment** opening the per-Attempt Assessment
+  report, Retake as Attempt 2 and `ATTEMPT_LIMIT_REACHED` once Attempts are exhausted;
+- `e2e/employee-attempt-deadline.spec.ts` (#343/#366) — the one clock across Questions, deadline
+  auto-submit landing on the report, and the below-full MCQ Next steps course link;
+- `e2e/admin-assessment-preview.spec.ts` (#346; #367) — the builder-bar and list-row Preview
+  entries, the Draft and published preview walking the Questions to the Assessment report in
+  preview mode (the same Dossier C body with Preview Run wording and no Attempt result heading),
   Single-turn Expected output, the persistent word-only `Preview Run — no Attempt recorded` line,
   no `assessment_attempts`/Attempt/monitoring/count write, Preview Runs in the Session register's
   Preview Runs section only, and the material-valid gate agreeing across the Question log, Session
   register, Examinee preview page, builder, Assessments list and preview page;
-- `e2e/employee-walkthrough.spec.ts` (#348) — the issued eight-step journey on a fresh pilot seed:
+- `e2e/employee-walkthrough.spec.ts` (#348; #365–#369) — the issued journey on a fresh pilot seed:
   the seeded outstanding Assessment entered from the home outstanding card and the Assessments tab,
-  a deterministic Multiple-choice Attempt in the Attempt shell with Expected output throughout,
-  **Submit assessment** on the last Question landing on the per-Attempt **Assessment report** (score,
-  Attempt/Final Score context, actions, no Retake), the updated home, the muted overdue due date and
-  Final Score row, Retake as Attempt 2 and `ATTEMPT_LIMIT_REACHED` once the policy is exhausted; no
-  client-facing "demo" or "Assessment result", and no employee link to the admin per-Question Session
-  report.
+  a deterministic Multiple-choice Attempt in the Attempt shell with Expected output throughout and
+  no score/result before Submit, **Submit assessment** on the last Question landing on the
+  per-Attempt Dossier C **Assessment report** (score, Attempt/Final Score context, Next steps,
+  actions, no Retake), the updated four-band/category home, the muted overdue due date and Final
+  Score row, Retake as Attempt 2 and `ATTEMPT_LIMIT_REACHED` once the policy is exhausted; no
+  client-facing "demo" or "Assessment result", and no employee link to the admin per-Question
+  Session report.
 
 The Playwright config's default test timeout is 300 s with a 20 s expect timeout; the longer
 multi-role journeys set their own budget where needed (up to 600 s for the Assessment report and

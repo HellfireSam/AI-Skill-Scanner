@@ -80,7 +80,7 @@
 
 .dashSub {
   margin: calc(5px * var(--rep-dh)) 0 0;
-  font-size: calc(13.5px * var(--rep-dh));
+  font-size: max(13px, calc(13.5px * var(--rep-dh)));
   line-height: 1.45;
   color: #3f2a1c;
 }
@@ -97,7 +97,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: calc(12.5px * var(--rep-dh));
+  font-size: max(12.5px, calc(12.5px * var(--rep-dh)));
   line-height: 1.4;
   color: #3f2a1c;
 }
@@ -112,7 +112,7 @@
 
 .contextLine {
   margin: calc(10px * var(--rep-dh)) 0 0;
-  font-size: calc(12.5px * var(--rep-dh));
+  font-size: max(12.5px, calc(12.5px * var(--rep-dh)));
   line-height: 1.5;
   color: var(--muted);
 }
@@ -131,7 +131,7 @@
 .dashActions :global(.btn) {
   height: calc(38px * var(--rep-dh));
   padding: 0 calc(17px * var(--rep-dh));
-  font-size: calc(13.5px * var(--rep-dh));
+  font-size: max(12px, calc(13.5px * var(--rep-dh)));
   background: #fff;
   border: 1px solid #fff;
   color: var(--ink);
@@ -153,16 +153,7 @@
   display: flex;
   flex-direction: column;
   max-width: none;
-  padding: calc(13px * var(--rep-dh)) 28px calc(12px * var(--rep-dh));
-}
-
-/* Unify the frame's hero copy at the same size as the shared Report body copy
-   (15.5px at the design scale). Labels, display numbers and titles keep their
-   own hierarchy. */
-.dashSub,
-.dashMetaItem,
-.contextLine {
-  font-size: calc(15.5px * var(--rep-dh));
+  padding: calc(10px * var(--rep-dh)) 28px calc(12px * var(--rep-dh));
 }
 
 /* ----------------------------------------------------- narrow screens */

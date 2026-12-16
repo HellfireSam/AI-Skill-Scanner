@@ -287,6 +287,9 @@
 
 /* ------------------------------------------------------------ A · table */
 .tableWrap {
+  /* Positioned so an absolutely-positioned screen-reader label in the last
+     header cell is clipped by this horizontal scroller, not the viewport. */
+  position: relative;
   overflow-x: auto;
   background: #fff;
   border: 1px solid var(--line);

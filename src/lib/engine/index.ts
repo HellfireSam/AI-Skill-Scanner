@@ -154,6 +154,7 @@ import { intakeTurn } from "./turn-intake";
 import { runAgentTurn } from "./agent-run";
 import { commitTurn } from "./turn-commit";
 import { finalizeSession } from "./session-finish";
+import { engineAttemptScorer } from "./attempt-scoring";
 import {
   SessionEngineError,
   type AttemptSnapshot,
@@ -173,6 +174,7 @@ import {
 
 export * from "./types";
 export { buildSessionReport, decodeConversationEvidence, type SessionReport } from "./session-report";
+export { engineAttemptScorer } from "./attempt-scoring";
 export type {
   SessionReportPeerLoader,
   SessionReportReadModel,
@@ -554,6 +556,7 @@ export async function startSession(
         now,
         attemptNumber: input.assessmentAttemptNumber ?? null,
         finalizeSession: engineSessionFinaliser,
+        scorePendingSessions: engineAttemptScorer,
         engineOptions: options,
       });
     } else if (employee.functionId !== question.functionId) {
@@ -798,6 +801,7 @@ async function settleAttemptAfterSession(
     attemptIds: [attemptId],
     now,
     finalizeSession: engineSessionFinaliser,
+    scorePendingSessions: engineAttemptScorer,
     engineOptions: options,
   });
 }

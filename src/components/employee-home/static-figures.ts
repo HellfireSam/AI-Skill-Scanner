@@ -8,10 +8,10 @@
  * stored Sessions/Attempts, and the client-facing surfaces never label their
  * provenance (settled decision 16). They stay unlabelled until their models land:
  *
- * - the AI-fluency score, role level and movement;
+ * - the AI-fluency score, learner label and movement;
  * - the Department / Function / Company percentiles;
  * - the peer averages (74 overall, 80 / 80 / 76 by assessment type);
- * - the learning progress and course/module names;
+ * - the learning journey's approved completion counts per category;
  * - the coaching copy.
  *
  * The live half of the home — the Outstanding work rows, the page-head status
@@ -24,20 +24,36 @@
  *
  * Keep this module free of JSX and of any database/identity import so the
  * approved figures stay easy to find, compare with the proposal and replace.
+ *
+ * The four learner labels come from `src/lib/learner-labels.ts`, and the
+ * learning-journey categories and totals come from `src/lib/course-catalogue.ts`
+ * (T-20261214-005 / T-20261214-008, ticket #365): the journey's names and totals
+ * are derived from the shared ten-course catalogue, never copied here, while its
+ * completion counts are approved static figures.
  */
 
-/** The five agreed role levels, lowest first (0–39 / 40–59 / 60–79 / 80–89 / 90–100). */
-export const LEVELS = ["Novice", "Explorer", "Practitioner", "Advanced", "Expert"] as const;
+import { LEARNER_LABEL_BANDS } from "../../lib/learner-labels";
+import {
+  COURSE_CATEGORIES,
+  COURSE_CATALOGUE,
+  courseCategoryCount,
+  type CourseCategory,
+} from "../../lib/course-catalogue";
 
-/** Which level the approved figures put the employee on (third of five). */
-export const CURRENT_LEVEL_INDEX = 2;
+/**
+ * The four learner label bands in standing order (Foundational → Emerging →
+ * Practicing → Fluent), from the shared `learner-labels` source. The standing
+ * ladder renders these bands; the current band is `FLUENCY.level`.
+ */
+export const STANDING_BANDS = LEARNER_LABEL_BANDS;
 
 // ---------------------------------------------------------------- AI fluency
 
 export const FLUENCY = {
   score: 78,
   scoreOutOf: 100,
-  level: "Practitioner",
+  /** The approved standing for 78 on the four-band scale (65–84.9). */
+  level: "Practicing",
   percentile: 76,
   movement: { points: 6, since: "August" },
   /**
@@ -54,6 +70,17 @@ export const FLUENCY = {
 } as const;
 
 // ---------------------------------------------------------- Learning progress
+
+/**
+ * The approved completion counts for the three learning categories (static
+ * figures). The category names and totals are derived from the ten-course
+ * catalogue below so the journey can never drift from the Course Library.
+ */
+const JOURNEY_COMPLETED: Record<CourseCategory, number> = {
+  "Foundational AI Skills": 1,
+  "Using AI Skills": 1,
+  "Building AI Skills": 0,
+};
 
 export const LEARNING = {
   stats: [
@@ -78,16 +105,24 @@ export const LEARNING = {
       icon: "cap",
       value: 2,
       label: "Courses completed",
-      meta: "(of 4 enrolled)",
+      meta: `(of ${COURSE_CATALOGUE.length} in the library)`,
       tone: "orange",
     },
   ],
-  /** The learning journey modules and their completion. */
-  journey: [
-    { title: "Prompting Foundations", done: 7, total: 10, percent: 70 },
-    { title: "Structuring context for AI", done: 1, total: 6, percent: 16.7 },
-    { title: "Judgement and verification", done: 0, total: 4, percent: 0 },
-  ],
+  /**
+   * The learning journey: the three catalogue categories in journey order, with
+   * the approved done count out of each category's catalogue total (3 / 5 / 2).
+   */
+  journey: COURSE_CATEGORIES.map((category) => {
+    const done = JOURNEY_COMPLETED[category];
+    const total = courseCategoryCount(category);
+    return {
+      title: category,
+      done,
+      total,
+      percent: total === 0 ? 0 : Math.round((done / total) * 1000) / 10,
+    };
+  }),
 } as const;
 
 // ----------------------------------------------------------- Score breakdown

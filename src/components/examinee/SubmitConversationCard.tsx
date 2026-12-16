@@ -16,7 +16,7 @@ interface Props {
   artifacts: SessionArtifactState[];
   /** Finishes the Session through the Session runner's HTTP seam. */
   onFinish: () => Promise<SessionState>;
-  /** Carries the finished Session back to the runner, which redirects to the report. */
+  /** Carries the finished Session back to the runner, which applies the delivery's finish routing. */
   onFinished: (session: SessionState) => void;
   /** A failed finish is an inline system message as well as a dialog error. */
   onFinishError?: (message: string | null) => void;
@@ -39,8 +39,10 @@ interface Props {
  * Turn will be assessed and the conversation becomes read-only. It stays
  * unavailable until a Turn exists, with the reason stated to assistive technology
  * and on hover. Confirming finishes through the same route the rest of the product
- * uses; the runner then navigates straight to the Session report, so there is no
- * intermediate submitted screen.
+ * uses; the runner then applies the delivery's finish routing (an employee
+ * Session returns home or hands off with no per-Question result, and an admin
+ * Preview Run opens its Session report), so there is no intermediate submitted
+ * screen.
  *
  * The preview shown in the dialog is built with the one shared composition the
  * engine uses at finish, so the examinee confirms exactly what will be stored.

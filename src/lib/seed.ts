@@ -1015,14 +1015,21 @@ async function seedAssessmentAttemptThroughEngine(args: {
   const attemptNumber = started.attempt.attemptNumber;
   const clock = seedClock(Date.parse(started.attempt.startedAt));
 
+  // One fixture dispatcher collects the judge jobs Submit assessment enqueues
+  // for every weighted Question (#366): finishing a Question inside the Attempt
+  // records only a pending Session record, so the recorded judge outcomes are
+  // applied from the submit-time jobs once the Attempt has submitted.
+  const jobs: JudgeJobData[] = [];
+  const dispatcher: JudgeDispatcher = {
+    async enqueue(_tx, data) {
+      jobs.push(data);
+    },
+  };
+  const baseOptions = { clock: clock.clock, judgeDispatcher: dispatcher };
+  const openEndedFixtures = new Map<string, AttemptFixture>();
+  const conversationFixtures = new Map<string, ScoredConversationAttemptFixture>();
+
   for (const question of questions) {
-    const dispatched: JudgeJobData[] = [];
-    const dispatcher: JudgeDispatcher = {
-      async enqueue(_tx, data) {
-        dispatched.push(data);
-      },
-    };
-    const baseOptions = { clock: clock.clock, judgeDispatcher: dispatcher };
     const startInput = {
       questionKey: question.key,
       origin: "examinee" as const,
@@ -1071,6 +1078,7 @@ async function seedAssessmentAttemptThroughEngine(args: {
       const fixtureIndex =
         question.key === "operations-forecast-handover-audit" ? planIndex : functionIndex;
       const fixture = candidates[fixtureIndex % candidates.length];
+      openEndedFixtures.set(question.key, fixture);
       const timeSpentMs = Math.round(
         fixture.baseTimeSpentMs * deterministicJitter(`${employeeId}:${question.key}:${fixture.variantId}`),
       );
@@ -1083,15 +1091,6 @@ async function seedAssessmentAttemptThroughEngine(args: {
       if (finished.status !== "finished") {
         throw new Error(`The seeded Single prompt Session for ${question.key} did not finish (${finished.status}).`);
       }
-      const job = dispatched[0];
-      if (!job) throw new Error(`Finishing ${question.key} did not dispatch a judge job.`);
-      const judgeOptions = { clock: clock.clock };
-      await beginJudging(job.metadata, judgeOptions);
-      await applyJudgeOutcome(
-        job.metadata,
-        recordedJudgeRun(fixture, (job.request as JudgeWorkerRequest).agentOutputs),
-        judgeOptions,
-      );
       continue;
     }
 
@@ -1104,6 +1103,7 @@ async function seedAssessmentAttemptThroughEngine(args: {
     if (fixture.turns.length === 0) {
       throw new Error(`The scored-Attempt fixture "${fixture.label}" for ${question.key} has no Turns.`);
     }
+    conversationFixtures.set(question.key, fixture);
     const material = question.material;
     if (!material) throw new Error(`The seeded Conversation ${question.key} has no configuration.`);
     const runner = createRecordedConversationRunner(material, replay);
@@ -1130,17 +1130,6 @@ async function seedAssessmentAttemptThroughEngine(args: {
     if (finished.status !== "finished") {
       throw new Error(`The seeded Conversation Session for ${question.key} did not finish (${finished.status}).`);
     }
-    const job = dispatched[0];
-    if (!job) {
-      throw new Error(`Finishing the seeded Conversation Session for ${question.key} did not dispatch a judge job.`);
-    }
-    const request = job.request as ConversationJudgeRequest;
-    if (request.protocolVersion !== CONVERSATION_JUDGE_PROTOCOL_VERSION) {
-      throw new Error(`The scored Conversation Session for ${question.key} did not dispatch a protocol v5 job.`);
-    }
-    const judgeOptions = { clock: clock.clock };
-    await beginJudging(job.metadata, judgeOptions);
-    await applyJudgeOutcome(job.metadata, conversationJudgeRunFor(fixture, request), judgeOptions);
   }
 
   const submitted = await submitAssessmentAttemptWithSessions({
@@ -1149,10 +1138,54 @@ async function seedAssessmentAttemptThroughEngine(args: {
     employeeId,
     attemptNumber,
     now: clock.clock(),
+    // Submit assessment scores the Multiple choice Questions and enqueues the
+    // weighted Questions' judge jobs through the scoring port; the fixture
+    // dispatcher captures them so the recorded judge outcomes can be applied.
+    engineOptions: { clock: clock.clock, judgeDispatcher: dispatcher },
   });
   if (submitted.status !== "submitted" || submitted.submissionReason !== "employee") {
     throw new Error(
       `The seeded Attempt for employee ${employeeId} on Assessment ${assessmentId} did not submit cleanly (${submitted.status}/${submitted.submissionReason ?? "none"}).`,
+    );
+  }
+
+  const expectedJudgeKeys = new Set([...openEndedFixtures.keys(), ...conversationFixtures.keys()]);
+  const dispatchedKeys = new Set(jobs.map((job) => String(job.metadata.questionKey)));
+  for (const key of expectedJudgeKeys) {
+    if (!dispatchedKeys.has(key)) {
+      throw new Error(
+        `Submitting the seeded Attempt for employee ${employeeId} on Assessment ${assessmentId} did not enqueue the judge job for ${key}.`,
+      );
+    }
+  }
+  const judgeOptions = { clock: clock.clock, judgeDispatcher: dispatcher };
+  for (const job of jobs) {
+    const questionKey = String(job.metadata.questionKey);
+    const openEndedFixture = openEndedFixtures.get(questionKey);
+    if (openEndedFixture) {
+      await beginJudging(job.metadata, judgeOptions);
+      await applyJudgeOutcome(
+        job.metadata,
+        recordedJudgeRun(openEndedFixture, (job.request as JudgeWorkerRequest).agentOutputs),
+        judgeOptions,
+      );
+      continue;
+    }
+    const conversationFixture = conversationFixtures.get(questionKey);
+    if (!conversationFixture) {
+      throw new Error(
+        `The submit-time judge job for ${questionKey} has no recorded fixture for employee ${employeeId}.`,
+      );
+    }
+    const request = job.request as ConversationJudgeRequest;
+    if (request.protocolVersion !== CONVERSATION_JUDGE_PROTOCOL_VERSION) {
+      throw new Error(`The scored Conversation Session for ${questionKey} did not dispatch a protocol v5 job.`);
+    }
+    await beginJudging(job.metadata, judgeOptions);
+    await applyJudgeOutcome(
+      job.metadata,
+      conversationJudgeRunFor(conversationFixture, request),
+      judgeOptions,
     );
   }
 }

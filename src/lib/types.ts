@@ -275,7 +275,7 @@ export const DEFAULT_EGRESS_POLICY: EgressPolicy = {
 /** One stored Attempt's score facts, used to derive a Final Score. */
 export interface AttemptScoreFact {
   id: number;
-  status: "scored" | "scoring" | "failed" | "unscored";
+  status: "pending" | "scored" | "scoring" | "failed" | "unscored";
   weightedTotal: number | null;
   /** The Attempt Policy aggregation snapshotted on the Attempt (#334); absent on legacy rows. */
   attemptAggregation?: AttemptAggregation;
@@ -1646,7 +1646,12 @@ export interface AssessmentAttemptSessionFact {
   judgeError: string | null;
   outcome: {
     id: number;
-    status: "scored" | "scoring" | "failed" | "unscored";
+    /**
+     * `pending`: a finished Question inside an in-progress Assessment Attempt
+     * awaiting Submit assessment (#366); it counts 0 and never holds the Attempt
+     * in `scoring` (only `scoring` does).
+     */
+    status: "pending" | "scored" | "scoring" | "failed" | "unscored";
     weightedTotal: number | null;
     outputScore: number | null;
     promptScore: number | null;

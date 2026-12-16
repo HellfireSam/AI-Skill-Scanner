@@ -454,7 +454,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   (serif title, Organization · quarter · headcount, a Function segmented control, a team select and
   Export — the filters and Export are illustrative in this cut), then one aligned 2x2 grid: two
   ring-stat tiles over the individual-score plot (one dot per assessed employee inside the
-  Novice–Expert bands, pattern-coded company/Business/IT benchmark lines, level pills and a
+  Foundational–Fluent bands, pattern-coded company/Business/IT benchmark lines, level pills and a
   0–100 axis); three 270-degree target gauges with the 60% tick; a Function x Department heat map
   with a five-step orange scale and legend; and the Employees list whose Complete / In progress /
   Not started tabs and level badges open an assigned-work window (shared Dialog primitive;
@@ -489,7 +489,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   and reason as the Question log, Session register and Examinee preview page; a blocked gate shows
   the reason and the blocker list. The journey offers **Next question** and on the last Question
   **Finish preview**, ending on the **Assessment report in preview mode**, computed in memory from
-  the Preview Sessions with the same aggregation, learner label, strengths/gaps and courses — no
+  the Preview Sessions with the same aggregation, learner label, strengths/gaps and **Next steps** — no
   cohort, no percentile, no Final Score and no Attempt context — with **Back to Assessments**, **Open
   builder** and **Preview again**. Preview Runs never create an Attempt, a report row, a monitoring
   count, a peer or a percentile; their Preview Sessions remain in the Session register's **Preview
@@ -659,7 +659,7 @@ and never fabricates one.
   **Breakdown of Deliverable score** / **Breakdown of Prompting score** with the shared subtitle and
   a percentage + field-count aside. A historical
   Session record renders only the content it stored; no overview, criteria, tip or peer figure is ever
-  fabricated. The examinee result view keeps its older `ScoreSummary` presentation; a Conversation
+  fabricated. The Admin Preview result view keeps its older `ScoreSummary` presentation; a Conversation
   replay log reuses this Scoring presentation (the Score plate and the field breakdown rows) without the
   Feedback block or peer comparisons (#192), and its Overview keeps the validation dimension roll-up and
   assessor model row.
@@ -705,21 +705,29 @@ the Attempt in progress and the timer running, and the Attempt resumes from the 
 home (there is no abandon action and no submit-and-exit). A finished Question offers **Next question**
 (or **Stay on this question**); the last Question's explicit **Submit assessment** finishes the Attempt
 and opens its report — there is no per-Question report link in the journey and no Attempt overview
-page (Start / Resume / New attempt resolve straight into the current Question).
+page (Start / Resume / New attempt resolve straight into the current Question). Finishing a Question
+inside an Attempt records its answer/transcript/deliverable and evidence but calculates no score and
+queues no judge: the surface shows only the Question-finished handoff (**Next question**, or the
+last-Question **Submit assessment** confirmation). Dismissing the handoff with **Stay on this
+question** leaves the submitted answer and a quiet finished state, with no score, answer key,
+feedback, judge-progress view or result panel. Scoring happens once at **Submit assessment** or the
+deadline auto-submit; the report then opens in its scoring or completed state.
 
 **Single-Turn runners** (Multiple Choice, Single prompt) keep the page shell: a serif question title and
-ledge, the Statement/Materials, one response surface, a countdown, and the result view. On desktop the
+ledge, the Statement/Materials, one response surface, a countdown, and (for Admin Preview Runs only)
+the result view. On desktop the
 Materials | Response split is resizable — a 24px drag handle with a 1px hairline, keyboard operable as a
 vertical separator (Arrow keys, Home/End) and restored from browser storage per surface; double-click
 restores the designed 5/12 split. Below 1280px the panes stack and the handle is not rendered.
 **Expected output** is shown in the brief rail throughout Single prompt and Multiple choice Sessions,
 as Conversation does; the earlier hidden-while-working rule (#226) is superseded (#343, ADR-0065). The
-result view shows the weighted total, the dimension scores as a labelled flat strip, the answer key or the
-same explanatory field sections the Session report's Scoring section uses (measurement, formatted score
-and progress, full-marks requirement, judge evidence), and the agent output, all read-only. A Preview
-finish keeps its **View report** path; a legacy direct employee finish shows **Attempt recorded** with a
-return to the employee home and no per-Question report link; inside an Attempt the result view is
-followed by the **Next question** / **Submit assessment** completion plate instead.
+result view (Admin Preview Runs) shows the weighted total, the dimension scores as a labelled flat strip,
+the answer key or the same explanatory field sections the Session report's Scoring section uses
+(measurement, formatted score and progress, full-marks requirement, judge evidence), and the agent
+output, all read-only. A Preview finish keeps its **View report** path. Inside an Attempt a finished
+Question shows only the handoff and the completion plate, with no result view. A legacy direct employee
+finish shows no immediate per-Question result, answer key, feedback or Session-report link and returns
+to the employee home.
 
 **The Conversation chat surface (focus mode; `src/components/examinee/Chat*`, Variant A "case file")**
 has no app chrome:
@@ -808,8 +816,13 @@ mentions "demo".
   on the Outstanding work row. The grid is **Your AI
   fluency**, **Learning progress**, **Score breakdown**, **Outstanding work** (the only live card; the
   others keep the approved static figures, unlabelled), and a full-width **Key takeaways** row with two
-  columns (**What you do well** / **What to improve**). **Your AI fluency** shows the score dial, level,
-  percentile, standing ladder and rank percentiles; the movement delta is not shown on the home.
+  columns (**What you do well** / **What to improve**). **Your AI fluency** shows the score dial, the
+  four-band learner label (**Foundational / Emerging / Practicing / Fluent**, with the issuer
+  definitions), percentile, four-band standing ladder and rank percentiles; the movement delta is not
+  shown on the home. **Learning progress** shows the three learning categories with catalogue totals
+  (**Foundational AI Skills** `1 of 3`, **Using AI Skills** `1 of 5`, **Building AI Skills** `0 of 2`)
+  and the Courses-completed stat **2 Courses completed (of 10 in the library)**; the category names and
+  totals come from the ten-course catalogue.
   **Outstanding work** has no "Live" tag: its rows
   show the state marker + Assessment name, the simplified metadata (`Assessment · Due …` for
   outstanding; `Assessment · Completed 14 Dec 2026 · Final Score 78.2 · from Attempt 2` for completed;
@@ -850,32 +863,43 @@ mentions "demo".
   Session tokens/details). Band: Assessment | name | Question X of Y | Attempt N of M | **Exit
   assessment**. Exit opens the truthful resumable confirmation dialog (Keep working / Exit assessment;
   leaving keeps the Attempt in progress and the clock running). Materials start closed; Expected output
-  stays in the rail throughout. A finished Question opens the handoff overlay (**Next question** /
-  **Stay on this question**); the last Question opens the Submit confirmation (**All Questions
+  stays in the rail throughout. A finished Question records its evidence and opens the handoff overlay
+  (**Next question** / **Stay on this question**) with no per-Question score, answer key, feedback,
+  judge-progress view or result panel; the last Question opens the Submit confirmation (**All Questions
   finished** — **Submit assessment** / **Keep working**). The deadline auto-submits and opens the report;
   a Not-Ready Question shows the newest unavailable plate while the Attempt stays resumable. No
   Previous question.
 - **Assessment report** (`/employee/assessments/[assessmentId]/result`, `?attempt=<n>`; the bare route
-  opens the latest Attempt): the approved Dashboard visual language (T-20261214-002) wired to real data
-  on the shared 52px header. Hero: **Assessment report**, identity line, composition strip, Final Score
-  context, and only **Back to home** + **Return to Assessments** (tab-aware; no View Attempts, no
+  opens the latest Attempt): the **Dossier C** layout (T-20261214-002 / T-20261214-006) wired to real
+  data on the shared 52px header. Hero: **Assessment report**, identity line, composition strip, Final
+  Score context, and only **Back to home** + **Return to Assessments** (tab-aware; no View Attempts, no
   Retake/New attempt). The **Attempts** selector sits in the content area under the hero: Attempt N,
   score, date, selected state, the **Highest score** (or other aggregation) flag on the Final Score
-  source. Cards: **This Attempt's result** (overall score + Assessment comparison: peer average and
-  percentile at their thresholds, or the honest fallback), **Your learner label** (five bands with the
-  approved descriptions; only when the version has a weighted Question, otherwise **No learner label
-  for this Assessment**), **Feedback / What you did well**, **Result breakdown** (dimension rows with
-  weights and, when the cohort qualifies, `Peer:` value + marker + "Peer average" legend; otherwise no
-  peer markers), **Feedback / What to work on**, and **Recommended courses** (up to three, linking to
-  their Course Library row anchors). States: **incomplete**, **scoring**, and completed (with the
+  source. A full-height left rail carries the overall score ring, the Assessment comparison (peer
+  average and percentile at their thresholds, or the honest fallback), and the learner label — the four
+  **Foundational / Emerging / Practicing / Fluent** bands with their issuer definitions; only when the
+  version has a weighted Question, otherwise **No learner label for this Assessment**. The right column
+  carries **Next steps** (up to three course rows with plain `1 2 3` numerals, category · length, and
+  the **Open Course Library** footer; fallback **No recommended next steps for this Attempt.**), **Result
+  breakdown** (dimension rows with weights and, when the cohort qualifies, peer value + marker +
+  "Peer average" legend; otherwise no peer markers), and two-up **What you did well** / **What to work
+  on** feedback. Any dimension with weight 0 is removed entirely from the report — no breakdown row, no
+  related gap and no related course. States: **incomplete**, **scoring**, and completed (with the
   zero-flag note); no per-Question detail. Context wording is `first score` / `latest score` /
   `highest score` / `average score`; the source Attempt is named when the Final Score comes from a
-  different Attempt.
+  different Attempt. At 1440×900 the report fits one screen with no page scroll; the left rail and score
+  ring scale with the viewport while short screens hide the Next steps footer. The Dossier C surface
+  declares its approved five-step type scale and three text colours (`#000`, `#4c5056`, `#c52b09`)
+  as report-scoped custom properties in `ReportBody.module.css`, with the design's legibility floors;
+  this is the documented report-surface exception to the global token sheet, matching the locked
+  T-20261214-006 / T-002 proposal.
 - **Course Library** (`/employee/course-library`): the shared 52px header, white hero ("Course
-  Library" + subtitle + **Back to home** over the art), "All courses" heading/description/count, and the
-  ten-course variant A table — **Course · Level · Length · Behaviour** — with numbered rows, level
-  tags, behaviour tags, inert rows carrying stable fragment anchors and no per-course detail page. The
-  report's course links target `/employee/course-library#<slug>`.
+  Library" + subtitle + **Back to home** over the art), "All courses" heading/description/count
+  (**10 courses · 3 categories**), and the ten-course grouped table — category group rows **Foundational
+  AI Skills** (3 courses) / **Using AI Skills** (5 courses) / **Building AI Skills** (2 courses) over
+  **Course · Length · Behaviour** columns — with numbered rows, category group counts, behaviour tags,
+  inert rows carrying stable fragment anchors and no per-course detail page. The report's **Next steps**
+  links target `/employee/course-library#<slug>`.
 - A **Session report** is admin-only (§8): an employee never reads a per-Question Session report.
 
 ## 11. Accessibility and responsiveness

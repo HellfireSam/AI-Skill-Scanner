@@ -1,18 +1,43 @@
 /**
- * Employee home mapping (#345; revised T-20261214-006 home + T-005 sizing).
+ * Employee home mapping and the four-label pass (#345; revised T-20261214-006
+ * home + T-005 sizing; #365 / T-20261214-005 four learner labels and the
+ * three-category learning journey).
  *
  * Pure checks over the presentation mapping the Employee home renders: the
  * simplified outstanding/completed row metadata, the Start / Resume / View
  * report hrefs (no Retake, no per-Question report link), the page-head status
  * strip, the All Assessments tab targets and the next-work action. The approved
  * static figures carry no client-facing provenance label and the retired
- * "next steps" column is gone. No database, browser or network.
+ * "next steps" column is gone. The four learner labels replace every five-label
+ * name in product copy, the learning journey's names and totals derive from the
+ * ten-course catalogue, and the Admin Organisation overview uses the same four
+ * bands. No database, browser or network.
  *
  * Run with: npm run test:employee-home
  */
 
+import fs from "node:fs";
+import path from "node:path";
 import { DEFAULT_ASSESSMENT_REPORT_GRANULARITY } from "../src/lib/assessment-rules";
-import { COURSE_LIBRARY_PATH } from "../src/lib/course-catalogue";
+import {
+  COURSE_CATEGORIES,
+  COURSE_CATALOGUE,
+  COURSE_LIBRARY_PATH,
+  courseCategoryCount,
+} from "../src/lib/course-catalogue";
+import {
+  LEARNER_LABEL_BANDS,
+  LEARNER_LABEL_NAMES,
+  learnerLabelForScore,
+} from "../src/lib/learner-labels";
+import {
+  EMPLOYEE_TABS,
+  LEVEL_BANDS,
+  LEVEL_PILLS,
+  RING_STATS,
+  SCORE_DOTS,
+  levelForScore,
+} from "../src/components/admin-dashboard/demo-data";
 import type {
   AssessmentQuestionSummary,
   EmployeeAssessmentRow,
@@ -37,6 +62,7 @@ import {
   BREAKDOWN,
   FLUENCY,
   LEARNING,
+  STANDING_BANDS,
   TAKEAWAYS,
 } from "../src/components/employee-home/static-figures";
 import { assert, equal, suite } from "../tests/harness/index";
@@ -456,17 +482,163 @@ function testStatusAndNextWork(): void {
 }
 
 function testStaticFigures(): void {
-  console.log("the approved static figures carry no provenance label and no retired sections");
+  console.log("the approved static figures use four learner labels, no provenance label and no retired sections");
   const rendered = JSON.stringify({ FLUENCY, LEARNING, BREAKDOWN, TAKEAWAYS });
   assert(!/\bdemo\b/i.test(rendered), "no approved static figure or copy says demo");
   equal(FLUENCY.score, 78, "the approved AI-fluency score stays 78");
-  equal(FLUENCY.level, "Practitioner", "the approved role level stays Practitioner");
+  equal(FLUENCY.level, "Practicing", "78 sits in the Practicing band (65–84.9)");
+  equal(
+    learnerLabelForScore(FLUENCY.score).name,
+    FLUENCY.level,
+    "the approved standing agrees with the shared learner-label thresholds",
+  );
+  equal(
+    STANDING_BANDS.map((band) => band.name),
+    ["Foundational", "Emerging", "Practicing", "Fluent"],
+    "the standing ladder has the four learner labels in band order",
+  );
+  equal(STANDING_BANDS, LEARNER_LABEL_BANDS, "the home ladder uses the shared band definitions");
+  equal(STANDING_BANDS.length, 4, "the standing ladder has four bands");
+  equal(
+    STANDING_BANDS.findIndex((band) => band.name === FLUENCY.level),
+    2,
+    "Practicing is the third of four bands",
+  );
   equal(LEARNING.stats.length, 3, "the three learning-progress counters stay");
   equal(BREAKDOWN.peers.yourScore, 78, "the approved score-breakdown peers stay 78 / 74");
   equal(BREAKDOWN.types.length, 3, "the three assessment types stay");
   equal(Object.keys(TAKEAWAYS).sort(), ["improvements", "strengths"], "only the two takeaway columns remain");
   assert(!("nextSteps" in TAKEAWAYS), "the retired Your next steps column is gone");
   equal(TAKEAWAYS.improvements.items.length, 2, "two improvement points");
+
+  console.log("the learning journey is the three catalogue categories with approved static completion counts");
+  equal(
+    LEARNING.stats[2],
+    {
+      key: "courses",
+      icon: "cap",
+      value: 2,
+      label: "Courses completed",
+      meta: `(of ${COURSE_CATALOGUE.length} in the library)`,
+      tone: "orange",
+    },
+    "Courses completed reads 2 of the ten-course library (total from the catalogue)",
+  );
+  equal(
+    COURSE_CATEGORIES.map((category) => courseCategoryCount(category)),
+    [3, 5, 2],
+    "the catalogue totals are 3 / 5 / 2",
+  );
+  equal(
+    LEARNING.journey.map((item) => item.title),
+    [...COURSE_CATEGORIES],
+    "journey category names come from the catalogue in journey order",
+  );
+  for (const item of LEARNING.journey) {
+    equal(
+      item.total,
+      courseCategoryCount(item.title),
+      `${item.title} total derives from the catalogue (${item.total})`,
+    );
+    equal(
+      item.total,
+      COURSE_CATALOGUE.filter((course) => course.category === item.title).length,
+      `${item.title} total matches the catalogue entries`,
+    );
+    equal(
+      item.percent,
+      Math.round((item.done / item.total) * 1000) / 10,
+      `${item.title} bar percentage follows its done/total`,
+    );
+  }
+  equal(
+    LEARNING.journey.map((item) => ({ title: item.title, done: item.done, total: item.total })),
+    [
+      { title: "Foundational AI Skills", done: 1, total: 3 },
+      { title: "Using AI Skills", done: 1, total: 5 },
+      { title: "Building AI Skills", done: 0, total: 2 },
+    ],
+    "the approved journey counts are 1 of 3, 1 of 5 and 0 of 2",
+  );
+}
+
+function testAdminFourLabelBands(): void {
+  console.log("the Admin Organisation overview uses the same four learner labels and bands");
+  equal(
+    LEVEL_BANDS,
+    [
+      { name: "Foundational", from: 0, to: 40 },
+      { name: "Emerging", from: 40, to: 65 },
+      { name: "Practicing", from: 65, to: 85 },
+      { name: "Fluent", from: 85, to: 101 },
+    ],
+    "four bands: [0,40), [40,65), [65,85), [85,100] (Fluent to=101)",
+  );
+  equal(
+    LEVEL_PILLS.map((pill) => pill.name),
+    [...LEARNER_LABEL_NAMES],
+    "the level pills name the four bands",
+  );
+  const boundaries: [number, string][] = [
+    [0, "Foundational"],
+    [39.9, "Foundational"],
+    [40, "Emerging"],
+    [64.9, "Emerging"],
+    [65, "Practicing"],
+    [84.9, "Practicing"],
+    [85, "Fluent"],
+    [100, "Fluent"],
+  ];
+  for (const [score, expected] of boundaries) {
+    equal(levelForScore(score), expected, `${score} falls in ${expected}`);
+  }
+  equal(SCORE_DOTS.length, 64, "the plot still places 64 assessed employees");
+  equal(
+    LEARNER_LABEL_NAMES.map((name) => SCORE_DOTS.filter((dot) => dot.level === name).length),
+    [9, 24, 23, 8],
+    "the 64-dot distribution is 9 / 24 / 23 / 8 across the four bands",
+  );
+  const mostCommon = RING_STATS.find((stat) => stat.label === "most common level");
+  equal(mostCommon?.value, "Emerging", "the most common level is Emerging (24 people)");
+  equal(mostCommon?.meta, "24 people", "the most common level names 24 people");
+  equal(mostCommon?.percent, 37, "the most common level fills 37% of its ring");
+
+  const badgeLevels = EMPLOYEE_TABS.flatMap((tab) =>
+    tab.employees.map((employee) => employee.level),
+  ).filter((level) => level !== "In progress" && level !== "Not started");
+  const fourLabels = new Set<string>(LEARNER_LABEL_NAMES);
+  assert(
+    badgeLevels.every((level) => fourLabels.has(level)),
+    "employee rows carry only the four learner labels (plus the non-scoring states)",
+  );
+}
+
+const OLD_LABEL_NAMES = /\b(?:Novice|Explorer|Practitioner|Advanced|Expert)\b/;
+/** Seed rubric labels keep their wording ("Expert — complete and format-exact"). */
+const ALLOWED_SEED_RUBRIC = "Expert — complete and format-exact";
+const PRODUCT_SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".css", ".json"]);
+
+function productSourceFiles(directory: string): string[] {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) return productSourceFiles(fullPath);
+    return PRODUCT_SOURCE_EXTENSIONS.has(path.extname(entry.name)) ? [fullPath] : [];
+  });
+}
+
+function testProductCopy(): void {
+  console.log("every five-label name is gone from product copy (seed rubric labels excepted)");
+  const root = path.join(process.cwd(), "src");
+  const hits: string[] = [];
+  for (const file of productSourceFiles(root)) {
+    const content = fs
+      .readFileSync(file, "utf8")
+      .split(ALLOWED_SEED_RUBRIC)
+      .join("");
+    const match = OLD_LABEL_NAMES.exec(content);
+    if (match !== null) hits.push(`${path.relative(process.cwd(), file)} (${match[0]})`);
+  }
+  equal(hits, [], "no product source names an old five-label level");
 }
 
 testRoutesAndNavigation();
@@ -475,5 +647,7 @@ testRowMetadata();
 testActions();
 testStatusAndNextWork();
 testStaticFigures();
+testAdminFourLabelBands();
+testProductCopy();
 
 });

@@ -1,13 +1,19 @@
 /* ==========================================================================
-   Assessment report body (#358).
+   Assessment report body (#358; T-20261214-006 C · Dossier).
 
    One card implementation for the Assessment report model, shared by the
    employee Assessment report page frame and the Assessment report in preview
-   mode. Every length scales with the page frame's `--rep-dh` factor: the
-   employee frame fits it to the viewport, and the preview frame sets it to 1.
+   mode. C · Dossier is the shipped layout: a 440px left rail (score ring, peer
+   comparison, learner label and its four definitions) and a right column with
+   Next steps, Result breakdown rows and the two-up feedback cards.
 
-   Extracted from the per-Assessment employee result (ticket T-20261214-002) so
-   a card or copy change is made once. Design tokens come from `src/app/styles/tokens.css`.
+   Every length scales with the page frame's `--rep-dh` factor: the employee
+   frame fits it to the viewport (0.6–1.02), and the preview frame sets it to 1.
+   The final C sizing tokens and floors are from the v9 adaptive-sizing pass.
+
+   Design tokens `--ink`, `--muted`, `--orange`, `--success`, … come from
+   `src/app/styles/tokens.css`; the report-local type scale and three text
+   colours live on `.repGrid` so both page frames share them.
    ========================================================================== */
 
 /* ------------------------------------------------------- attempts selector */
@@ -24,15 +30,14 @@
 
 .attemptsLabel {
   margin-right: calc(4px * var(--rep-dh));
-  font-size: calc(11.5px * var(--rep-dh));
+  font-size: max(11px, calc(11.5px * var(--rep-dh)));
   font-weight: 700;
   color: #3f3a35;
   white-space: nowrap;
 }
 
-/* Attempt chips: one aligned row (name · score · date · flag) with no mixed
-   baselines or mismatched type sizes; the selected chip gets an ink edge and a
-   quiet orange underline so the current Attempt reads at a glance. */
+/* Attempt chips: one aligned row (name · score · date · flag) with the selected
+   chip carrying an ink edge and the Final Score source its aggregation flag. */
 .attempt {
   display: inline-flex;
   align-items: center;
@@ -63,7 +68,7 @@
 }
 
 .attemptN {
-  font-size: calc(12px * var(--rep-dh));
+  font-size: max(11px, calc(12px * var(--rep-dh)));
   font-weight: 700;
   line-height: 1;
   color: var(--ink);
@@ -76,7 +81,7 @@
   padding-left: calc(9px * var(--rep-dh));
   border-left: 1px solid #c9c2ba;
   font-family: var(--sans);
-  font-size: calc(15.5px * var(--rep-dh));
+  font-size: max(11px, calc(15.5px * var(--rep-dh)));
   font-weight: 700;
   line-height: 1;
   color: var(--ink);
@@ -85,7 +90,7 @@
 }
 
 .attemptDate {
-  font-size: calc(11.5px * var(--rep-dh));
+  font-size: max(11px, calc(11.5px * var(--rep-dh)));
   line-height: 1;
   color: var(--muted);
   white-space: nowrap;
@@ -99,131 +104,99 @@
   border: 1px solid #f0d4bd;
   border-radius: 999px;
   background: var(--orange-wash);
-  font-size: calc(10.5px * var(--rep-dh));
+  font-size: max(11px, calc(10.5px * var(--rep-dh)));
   font-weight: 700;
   line-height: 1;
   color: var(--orange-deep);
   white-space: nowrap;
 }
 
+/* ------------------------------------------------------------ dossier grid */
+
 .repGrid {
+  /* Report-local type scale (C · Dossier final sizing) and three text colours. */
+  --rp-ink: #000000;
+  --rp-muted: #4c5056;
+  --rp-accent: #c52b09;
+  --rp-line: #e7e1da;
+  --rp-line-soft: #ece7e1;
+  --rp-wash: #fff5ed;
+  --rp-orange: #fd5108;
+  --rp-success: #059669;
+  --t-xl: max(32px, calc(48px * var(--rep-dh)));
+  --t-lg: max(18px, calc(26px * var(--rep-dh)));
+  --t-md: max(13px, calc(18px * var(--rep-dh)));
+  --t-sm: max(12px, calc(16px * var(--rep-dh)));
+  --t-xs: max(11px, calc(14px * var(--rep-dh)));
+  --t-aux: max(12.5px, calc(14.5px * var(--rep-dh)));
+
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  grid-template-columns: minmax(0, 440px) minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-areas:
+    "rail next next"
+    "rail breakdown breakdown"
+    "rail well work";
   grid-template-rows: auto auto auto;
-  grid-auto-rows: auto;
   align-content: stretch;
   align-items: stretch;
-  gap: calc(13px * var(--rep-dh));
+  gap: calc(10px * var(--rep-dh));
   margin-top: 0;
+  color: var(--rp-ink);
+}
+
+/* Multiple choice-only completed reports sit at the top of the sheet: no
+   dimension rows, and the rail matches the three stacked cards beside it. */
+.mcqGrid {
+  align-content: start;
 }
 
 .repCard {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid #e7e1da;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rp-line);
   border-radius: calc(8px * var(--rep-dh));
   background: #fff;
-  padding: calc(14px * var(--rep-dh)) calc(18px * var(--rep-dh)) calc(16px * var(--rep-dh));
+  padding: calc(11px * var(--rep-dh)) calc(18px * var(--rep-dh)) calc(12px * var(--rep-dh));
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 18px rgba(16, 24, 40, 0.04);
 }
 
-.overallCard {
-  grid-column: 1;
-  grid-row: 1;
-  display: flex;
-  flex-direction: column;
-  padding-top: calc(22px * var(--rep-dh));
-  padding-bottom: calc(26px * var(--rep-dh));
+/* ---------------------------------------------------------- dossier rail */
+
+.railCard {
+  grid-area: rail;
+  gap: calc(7px * var(--rep-dh));
+  padding: calc(14px * var(--rep-dh)) calc(18px * var(--rep-dh));
 }
 
-.labelCard {
-  grid-column: 2;
-  grid-row: 1;
-  padding-top: calc(22px * var(--rep-dh));
-  padding-bottom: calc(26px * var(--rep-dh));
-}
-
-.wellCard {
-  grid-column: 1;
-  grid-row: 2;
-}
-
-/* The takeaway cards carry the report's coaching voice: give their text more
-   visual weight and tighten the surrounding padding, so the feedback reads as
-   the focus of the lower-left column rather than small print in a large card. */
-.wellCard,
-.workCard {
-  padding: calc(12px * var(--rep-dh)) calc(16px * var(--rep-dh)) calc(14px * var(--rep-dh));
-}
-
-.breakdownCard {
-  grid-column: 2;
-  grid-row: 2;
-}
-
-.workCard {
-  grid-column: 1;
-  grid-row: 3;
-}
-
-.coursesCard {
-  grid-column: 2;
-  grid-row: 3;
-}
-
-.cardHead {
+.scoreBody {
   display: flex;
   align-items: center;
-  gap: calc(9px * var(--rep-dh));
-  margin-bottom: calc(8px * var(--rep-dh));
-}
-
-.cardHead::before {
-  content: "";
-  flex: none;
-  width: 3px;
-  height: calc(15px * var(--rep-dh));
-  background: var(--orange);
-  border-radius: 2px;
-}
-
-.cardTitle {
-  margin: 0;
-  font-family: var(--sans);
-  font-size: calc(14.5px * var(--rep-dh));
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--ink);
-}
-
-/* -------------------------------------------------------- overall result */
-
-.overall {
-  display: flex;
-  flex: 1 1 auto;
-  gap: calc(26px * var(--rep-dh));
-  align-items: center;
+  gap: calc(14px * var(--rep-dh));
+  text-align: left;
 }
 
 .gauge {
   flex: none;
-  width: calc(162px * var(--rep-dh));
+  width: max(120px, calc(180px * var(--rep-dh)));
   text-align: center;
 }
 
 .gaugeWrap {
   position: relative;
-  width: calc(162px * var(--rep-dh));
-  height: calc(162px * var(--rep-dh));
+  width: max(120px, calc(180px * var(--rep-dh)));
+  height: max(120px, calc(180px * var(--rep-dh)));
+  margin: 0 auto;
 }
 
 .gaugeWrap svg {
   display: block;
-  width: calc(162px * var(--rep-dh));
-  height: calc(162px * var(--rep-dh));
+  width: 100%;
+  height: 100%;
 }
 
 .gaugeArc {
@@ -242,92 +215,96 @@
 
 .gaugeNum {
   font-family: var(--sans);
-  font-size: calc(42px * var(--rep-dh));
+  font-size: var(--t-xl);
   font-weight: 700;
-  color: var(--ink);
+  color: var(--rp-ink);
   font-variant-numeric: tabular-nums;
 }
 
 .gaugeOut {
   margin-top: 4px;
-  font-size: calc(11.5px * var(--rep-dh));
-  color: var(--muted);
+  font-size: max(11px, calc(14px * var(--rep-dh)));
+  color: var(--rp-muted);
 }
 
-.gaugeLabel {
-  margin-top: calc(8px * var(--rep-dh));
-  font-size: calc(12.5px * var(--rep-dh));
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.overallSide {
+.compareBlock {
   flex: 1 1 auto;
   min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(7px * var(--rep-dh));
+  text-align: left;
+}
+
+.compareHead {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .overline {
-  font-size: calc(12px * var(--rep-dh));
+  font-size: var(--t-aux);
   line-height: 1.4;
-  color: var(--muted);
+  color: var(--rp-muted);
 }
 
 .peerNum {
-  margin-top: 4px;
+  margin-top: 1px;
   font-family: var(--sans);
-  font-size: calc(28px * var(--rep-dh));
+  font-size: max(26px, calc(36px * var(--rep-dh)));
   font-weight: 700;
   line-height: 1.05;
-  color: var(--ink);
+  color: var(--rp-ink);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .peerNum span {
-  font-size: calc(14px * var(--rep-dh));
+  font-size: var(--t-aux);
   font-weight: 400;
-  color: var(--muted);
+  color: var(--rp-muted);
 }
 
 .peerFrom {
-  margin-top: 4px;
-  font-size: calc(12px * var(--rep-dh));
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-.overallDivider {
-  margin: calc(12px * var(--rep-dh)) 0 calc(10px * var(--rep-dh));
-  border: 0;
-  border-top: 1px solid var(--line);
+  margin-top: 2px;
+  font-size: var(--t-aux);
+  line-height: 1.4;
+  color: var(--rp-muted);
+  white-space: nowrap;
 }
 
 .percentile {
   display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: calc(7px * var(--rep-dh)) calc(9px * var(--rep-dh));
-  border: 1px solid var(--orange-tint);
-  border-radius: calc(7px * var(--rep-dh));
-  background: var(--orange-wash);
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
 }
 
 .percentileIcon {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   margin-top: 2px;
-  color: var(--orange-deep);
+  color: var(--rp-accent);
 }
 
 .percentile p {
   margin: 0;
-  font-size: calc(12.5px * var(--rep-dh));
-  line-height: 1.45;
-  color: var(--text);
+  font-size: var(--t-aux);
+  line-height: 1.4;
+  color: var(--rp-muted);
 }
 
 .percentile b {
-  color: var(--ink);
+  font-weight: 700;
+  color: var(--rp-ink);
 }
 
 /* Below the peer-average threshold the whole comparison is the honest
@@ -337,213 +314,425 @@
 }
 
 .fallback p {
-  margin: calc(6px * var(--rep-dh)) 0 0;
-  font-size: calc(13px * var(--rep-dh));
-  line-height: 1.55;
-  color: var(--text);
+  margin: calc(5px * var(--rep-dh)) 0 0;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--rp-ink);
 }
 
 .fallback b {
-  color: var(--ink);
+  font-weight: 700;
 }
 
-/* --------------------------------------------------------- learner label */
+.topRule {
+  height: 1px;
+  margin: calc(10px * var(--rep-dh)) 0;
+  border: 0;
+  background: var(--rp-line-soft);
+}
 
-.labelMain {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: calc(8px * var(--rep-dh)) calc(22px * var(--rep-dh));
+/* learner label */
+.labelBlock {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.labelHead {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(10px * var(--rep-dh));
+  margin-bottom: calc(6px * var(--rep-dh));
+}
+
+.eyebrow {
+  font-family: var(--sans);
+  font-size: max(12px, calc(15px * var(--rep-dh)));
+  font-weight: 700;
+  color: var(--rp-muted);
 }
 
 .labelName {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: calc(8px * var(--rep-dh));
-}
-
-.labelName b {
   font-family: var(--sans);
-  font-size: calc(34px * var(--rep-dh));
+  font-size: max(22px, calc(32px * var(--rep-dh)));
   font-weight: 700;
   line-height: 1.05;
-  color: var(--ink);
+  color: var(--rp-ink);
 }
 
-.labelChip {
-  display: inline-flex;
-  align-items: center;
-  height: calc(22px * var(--rep-dh));
-  padding: 0 calc(8px * var(--rep-dh));
-  border: 1px solid var(--orange-tint);
-  border-radius: 999px;
-  background: var(--orange-wash);
-  color: var(--orange-deep);
-  font-size: calc(11.5px * var(--rep-dh));
+/* The four label definitions fill the rail to its bottom padding. */
+.labelCards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(4px * var(--rep-dh)) calc(10px * var(--rep-dh));
+  flex: 1 1 auto;
+  align-content: space-between;
+}
+
+.labelCard {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: calc(5px * var(--rep-dh)) calc(9px * var(--rep-dh));
+  border: 0;
+  border-radius: calc(6px * var(--rep-dh));
+  background: transparent;
+}
+
+.labelCardCurrent {
+  background: var(--rp-wash);
+}
+
+.lcardTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.lcardName {
+  font-size: max(12px, calc(18px * var(--rep-dh)));
   font-weight: 700;
+  line-height: 1.25;
+  color: var(--rp-ink);
+}
+
+.lcardRange {
+  font-size: max(11px, calc(15px * var(--rep-dh)));
+  color: var(--rp-muted);
   white-space: nowrap;
 }
 
-.labelGoal {
-  flex: none;
-  text-align: right;
+.lcardCopy {
+  display: block;
+  font-size: max(12px, calc(18px * var(--rep-dh)));
+  line-height: 1.36;
+  color: var(--rp-muted);
+  text-wrap: pretty;
 }
 
-.labelGoal b {
+.labelCardCurrent .lcardCopy {
+  color: var(--rp-ink);
+}
+
+.labelNa {
+  margin-top: 0;
+}
+
+.naHelper {
   display: block;
-  font-family: var(--sans);
-  font-size: calc(24px * var(--rep-dh));
+  margin-bottom: 4px;
+  font-size: max(12px, calc(18px * var(--rep-dh)));
   font-weight: 700;
-  line-height: 1.2;
-  color: var(--ink);
+  color: var(--rp-ink);
 }
 
-.labelGoal span {
-  display: block;
-  margin-top: 3px;
-  font-size: calc(11.5px * var(--rep-dh));
-  line-height: 1.4;
-  color: var(--muted);
+.naCopy {
+  margin: 0;
+  max-width: 64ch;
+  font-size: max(12px, calc(18px * var(--rep-dh)));
+  line-height: 1.36;
+  color: var(--rp-muted);
 }
 
-/* five-label scale */
-.scale {
-  position: relative;
-  margin-top: calc(20px * var(--rep-dh));
+/* The preview's own-result caveat sits under the learner label; the employee
+   report omits it. */
+.caveat {
+  flex: none;
+  margin-top: calc(10px * var(--rep-dh));
+  border-top: 1px solid var(--line);
+  padding-top: calc(8px * var(--rep-dh));
+  font-size: calc(12px * var(--rep-dh));
+  line-height: 1.45;
+  color: var(--rp-muted);
 }
 
-.scaleLine {
-  position: absolute;
-  top: 4px;
-  left: 10%;
-  right: 10%;
-  height: 1px;
-  background: var(--line-strong);
+/* --------------------------------------------------------------- next steps */
+
+.nextCard {
+  grid-area: next;
+  padding: calc(12px * var(--rep-dh)) calc(18px * var(--rep-dh)) calc(12px * var(--rep-dh));
 }
 
-.scaleGrid {
-  position: relative;
+.cardHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--rep-dh));
+  margin-bottom: calc(7px * var(--rep-dh));
+}
+
+.cardHead::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  height: calc(16px * var(--rep-dh));
+  background: var(--rp-orange);
+  border-radius: 2px;
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: var(--t-md);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--rp-ink);
+}
+
+.nextHead {
+  margin-bottom: calc(4px * var(--rep-dh));
+}
+
+.nextHead::before,
+.feedbackHead::before {
+  display: none;
+}
+
+.nextList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  justify-content: space-evenly;
+}
+
+.step {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: calc(6px * var(--rep-dh));
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(11px * var(--rep-dh));
+  padding: calc(8px * var(--rep-dh)) 0;
+  border-bottom: 1px solid var(--rp-line-soft);
 }
 
-.scaleItem {
+.step:last-child {
+  border-bottom: 0;
+}
+
+/* Plain 1 2 3 numerals in the step-title face, accent colour. */
+.stepNum {
+  flex: none;
+  font-family: var(--sans);
+  font-size: var(--t-md);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--rp-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.stepMain {
   min-width: 0;
-  text-align: center;
-  padding: 0 calc(5px * var(--rep-dh)) calc(14px * var(--rep-dh));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.scaleItemCurrent {
-  background: var(--orange-wash);
-  border: 1px solid var(--orange-tint);
-  border-radius: calc(7px * var(--rep-dh));
+.stepTitle {
+  font-size: var(--t-md);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--rp-ink);
+  text-decoration: none;
 }
 
-.scaleDot {
-  width: 10px;
-  height: 10px;
-  margin: 0 auto calc(6px * var(--rep-dh));
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  background: #fff;
-  position: relative;
-  z-index: 1;
-  box-shadow: 0 0 0 3px #fff;
+.stepTitle:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.scaleItemCurrent .scaleDot {
-  border-color: var(--orange);
-  background: var(--orange);
+.stepMeta {
+  font-size: var(--t-xs);
+  line-height: 1.3;
+  color: var(--rp-muted);
 }
 
-.scaleName {
+.stepArrow {
+  flex: none;
+  display: inline-flex;
+  width: calc(16px * var(--rep-dh));
+  height: calc(16px * var(--rep-dh));
+  color: var(--rp-accent);
+}
+
+.stepArrow svg,
+.nextFooterArrow svg {
   display: block;
-  font-size: calc(13px * var(--rep-dh));
+  width: 100%;
+  height: 100%;
+}
+
+.nextFooter {
+  margin-top: auto;
+  padding-top: calc(8px * var(--rep-dh));
+  font-size: var(--t-sm);
+  font-weight: 700;
+  color: var(--rp-accent);
+  text-decoration: none;
+}
+
+.nextFooter:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nextFooterArrow {
+  display: inline-flex;
+  width: calc(16px * var(--rep-dh));
+  height: calc(16px * var(--rep-dh));
+  margin-left: 3px;
+  vertical-align: -2px;
+}
+
+.nextEmpty {
+  margin: auto 0;
+  max-width: 34ch;
+}
+
+.emptyTitle {
+  margin: 0 0 calc(4px * var(--rep-dh));
+  font-size: var(--t-md);
   font-weight: 700;
   line-height: 1.35;
-  color: var(--ink);
+  color: var(--rp-ink);
 }
 
-.scaleRange {
-  display: block;
-  margin-top: 1px;
-  font-size: calc(11.5px * var(--rep-dh));
-  line-height: 1.4;
-  color: var(--muted);
+.nextEmpty .note {
+  font-size: var(--t-xs);
 }
 
-.scaleCopy {
-  display: block;
-  margin-top: calc(4px * var(--rep-dh));
-  font-size: calc(12px * var(--rep-dh));
-  line-height: 1.4;
-  color: var(--muted);
+/* Short screens (laptop / ticket viewer): keep Next steps on-screen by dropping
+   its footer link and tightening the rows; the course titles remain the links. */
+@media (max-height: 800px) {
+  .nextFooter {
+    display: none;
+  }
+  .step {
+    padding: calc(4px * var(--rep-dh)) 0;
+  }
+  .nextHead {
+    margin-bottom: calc(2px * var(--rep-dh));
+  }
+  .nextList {
+    justify-content: space-evenly;
+  }
 }
 
-.scaleItemCurrent .scaleCopy {
-  color: var(--text);
+/* ------------------------------------------------------------ result breakdown */
+
+.breakdownCard {
+  grid-area: breakdown;
 }
 
-/* ------------------------------------------------------ result breakdown */
-
-.weighting {
-  margin: -2px 0 calc(3px * var(--rep-dh));
-  font-size: calc(12px * var(--rep-dh));
-  line-height: 1.5;
-  color: var(--muted);
+.bdHead {
+  justify-content: flex-start;
+  margin-bottom: calc(6px * var(--rep-dh));
 }
 
-.weighting b {
-  color: var(--ink);
+.bdHead .legend {
+  margin-left: auto;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4px * var(--rep-dh)) calc(16px * var(--rep-dh));
+}
+
+.legend span {
+  font-size: var(--t-xs);
+  color: var(--rp-muted);
+}
+
+.key {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+}
+
+.keyYou {
+  background: var(--rp-orange);
+}
+
+.keyPeer {
+  background: var(--rp-ink);
+  transform: rotate(45deg);
 }
 
 .brows {
-  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--rp-line);
+  flex: 1 1 auto;
 }
 
 .brow {
+  min-width: 0;
   display: grid;
-  grid-template-columns: minmax(88px, 116px) 58px minmax(0, 1fr) 70px 64px;
+  grid-template-columns: minmax(max-content, 1.25fr) minmax(0, 2fr) auto;
   align-items: center;
-  gap: calc(8px * var(--rep-dh));
+  gap: calc(12px * var(--rep-dh));
   padding: calc(5px * var(--rep-dh)) 0;
-  border-bottom: 1px solid var(--line);
+  border: 0;
+  border-bottom: 1px solid var(--rp-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.browHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: calc(8px * var(--rep-dh));
 }
 
 .browLabel {
-  font-size: calc(12.5px * var(--rep-dh));
+  font-size: var(--t-md);
   font-weight: 700;
-  line-height: 1.35;
-  color: var(--ink);
+  line-height: 1.3;
+  color: var(--rp-ink);
+  white-space: nowrap;
 }
 
 .browScore {
-  font-size: calc(12px * var(--rep-dh));
-  color: var(--muted);
+  font-size: var(--t-xs);
+  color: var(--rp-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .browScore b {
-  font-size: calc(14px * var(--rep-dh));
-  color: var(--ink);
+  font-size: var(--t-lg);
+  font-weight: 700;
+  color: var(--rp-ink);
+}
+
+.browScore small {
+  font-size: var(--t-xs);
 }
 
 .bar {
   position: relative;
-  height: calc(10px * var(--rep-dh));
-  border: 1px solid #e7e1da;
+  height: calc(9px * var(--rep-dh));
   border-radius: 999px;
-  background: #f1eeea;
+  background: #efe9e2;
 }
 
 .barFill {
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 999px;
-  background: var(--orange);
+  background: var(--rp-orange);
 }
 
 .barPeer {
@@ -552,129 +741,97 @@
   width: 9px;
   height: 9px;
   transform: translate(-50%, -50%) rotate(45deg);
-  background: var(--ink);
+  background: var(--rp-ink);
 }
 
-.browPeer {
-  font-size: calc(11.5px * var(--rep-dh));
-  color: var(--muted);
-  white-space: nowrap;
+.browMeta {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(10px * var(--rep-dh));
+  font-size: var(--t-xs);
+  line-height: 1.3;
+  color: var(--rp-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.browPeer b {
-  color: var(--ink);
+.browMeta b {
+  color: var(--rp-ink);
+}
+
+.browPeer,
+.browWeight {
+  white-space: nowrap;
 }
 
 .browWeight {
-  font-size: calc(11.5px * var(--rep-dh));
-  color: var(--muted);
   text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(5px * var(--rep-dh)) calc(18px * var(--rep-dh));
-  margin-top: calc(3px * var(--rep-dh));
-}
-
-.legend span {
-  font-size: calc(11.5px * var(--rep-dh));
-  color: var(--muted);
-}
-
-.key {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 7px;
-}
-
-.keyYou {
-  background: var(--orange);
-}
-
-.keyPeer {
-  background: var(--ink);
-  transform: rotate(45deg);
+.breakdownNa {
+  margin-top: calc(2px * var(--rep-dh));
 }
 
 .note {
   margin: calc(3px * var(--rep-dh)) 0 0;
-  font-size: calc(11.5px * var(--rep-dh));
-  line-height: 1.45;
-  color: var(--muted);
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  color: var(--rp-muted);
+  text-wrap: pretty;
 }
 
 .note b {
-  color: var(--ink);
+  color: var(--rp-ink);
 }
 
-.labelNa,
-.breakdownNa {
-  margin-top: calc(4px * var(--rep-dh));
+/* --------------------------------------------------------------- feedback */
+
+.feedbackCard {
+  padding: calc(12px * var(--rep-dh)) calc(18px * var(--rep-dh)) calc(13px * var(--rep-dh));
 }
 
-.labelNa .helper,
-.breakdownNa .helper {
-  display: block;
-  margin-bottom: 6px;
+.wellCard {
+  grid-area: well;
 }
 
-.naCopy {
-  margin: 0;
-  max-width: 62ch;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text);
+.workCard {
+  grid-area: work;
 }
 
-/* -------------------------------------------------------------- feedback */
-
-.feedbackLabel {
-  display: flex;
-  align-items: center;
-  gap: calc(9px * var(--rep-dh));
-  margin: -2px 0 0;
+.feedbackHead {
+  gap: calc(8px * var(--rep-dh));
+  margin-bottom: calc(4px * var(--rep-dh));
 }
 
 .feedbackIcon {
   flex: none;
-  width: calc(18px * var(--rep-dh));
-  height: calc(18px * var(--rep-dh));
   display: block;
+  width: calc(22px * var(--rep-dh));
+  height: calc(22px * var(--rep-dh));
 }
 
 .feedbackIconWell {
-  color: var(--success);
+  color: var(--rp-success);
 }
 
 .feedbackIconWork {
-  color: var(--orange);
-}
-
-.feedbackLabel span {
-  font-size: calc(15.5px * var(--rep-dh));
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--ink);
+  color: var(--rp-orange);
 }
 
 .points {
   list-style: disc;
-  margin: calc(6px * var(--rep-dh)) 0 0;
-  padding-left: 20px;
+  margin: calc(2px * var(--rep-dh)) 0 0;
+  padding: 0 0 0 19px;
 }
 
 .points li {
-  margin: 0 0 calc(7px * var(--rep-dh));
-  font-size: calc(15.5px * var(--rep-dh));
-  line-height: 1.55;
-  color: #2b3034;
+  margin: 0 0 calc(4px * var(--rep-dh));
+  font-size: var(--t-sm);
+  line-height: 1.42;
+  color: var(--rp-muted);
+  text-wrap: pretty;
 }
 
 .points li:last-child {
@@ -682,63 +839,12 @@
 }
 
 .points b {
-  color: var(--ink);
-}
-
-/* Empty-feedback lines sit in the same takeaway cards; keep them legible. */
-.wellCard .note,
-.workCard .note {
-  margin-top: calc(6px * var(--rep-dh));
-  font-size: calc(13px * var(--rep-dh));
-  line-height: 1.5;
-  color: #2b3034;
-}
-
-/* --------------------------------------------------------------- courses */
-
-.courseList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 0;
-}
-
-.courseList li {
-  border: 1px solid #e7e1da;
-  border-radius: calc(7px * var(--rep-dh));
-  margin-bottom: calc(6px * var(--rep-dh));
-}
-
-.courseList li:last-child {
-  border-bottom: 1px solid #e7e1da;
-  margin-bottom: 0;
-}
-
-.courseLink {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: calc(9px * var(--rep-dh)) calc(12px * var(--rep-dh));
-  font-family: var(--sans);
-  font-size: calc(13px * var(--rep-dh));
   font-weight: 700;
-  line-height: 1.4;
-  color: var(--ink);
-  text-decoration: none;
+  color: var(--rp-ink);
 }
 
-.courseLink:hover {
-  background: #faf8f4;
-  text-decoration: none;
-}
-
-.courseLinkIcon {
-  flex: none;
-  display: block;
-  width: 15px;
-  height: 15px;
-  color: var(--muted);
+.emptyNote {
+  margin-top: calc(2px * var(--rep-dh));
 }
 
 /* ------------------------------------------------- finish-state panels */
@@ -973,6 +1079,7 @@
   text-decoration: none;
 }
 
+/* The not-applicable panel's helper line (the report cards use .naHelper). */
 .helper {
   font-size: 13px;
   line-height: 1.5;
@@ -1001,56 +1108,6 @@
   }
 }
 
-/* The learner-label card keeps the same min-width rule as its frame host. */
-.labelHero {
-  min-width: 0;
-}
-
-/* The preview's own-result caveat sits under the learner label; the employee
-   report omits it. */
-.caveat {
-  margin-top: calc(10px * var(--rep-dh));
-  border-top: 1px solid var(--rule);
-  padding-top: calc(8px * var(--rep-dh));
-  font-size: calc(12px * var(--rep-dh));
-  color: var(--muted);
-}
-
-/* Unify the page's content copy at the same size as the What you did well /
-   What to work on feedback text (15.5px at the design scale). Labels, display
-   numbers and titles keep their own hierarchy. */
-.percentile p,
-.fallback p,
-.scaleName,
-.scaleRange,
-.scaleCopy,
-.browLabel,
-.browScore,
-.browScore b,
-.browPeer,
-.browWeight,
-.legend span,
-.note,
-.courseLink,
-.stateCopy,
-.stateHelp,
-.pendingRow,
-.pendingRow b,
-.pendingLegend,
-.wellCard .note,
-.workCard .note {
-  font-size: calc(15.5px * var(--rep-dh));
-}
-
-/* The breakdown grid must make room for the larger row copy without clipping
-   the peer and weight columns. */
-.brow {
-  grid-template-columns: minmax(110px, 130px) 76px minmax(0, 1fr) 94px 92px;
-}
-.browScore b {
-  font-size: calc(16px * var(--rep-dh));
-}
-
 @media (prefers-reduced-motion: reduce) {
   .pendingDot,
   .pendingTrack > span::after {
@@ -1065,57 +1122,32 @@
 
 @media (max-width: 1100px) {
   .repGrid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-  }
-  .overallCard,
-  .labelCard,
-  .wellCard,
-  .breakdownCard,
-  .workCard,
-  .coursesCard {
-    grid-column: 1;
-    grid-row: auto;
+    display: flex;
+    flex-direction: column;
   }
   .repCard {
     overflow: visible;
   }
-  .overall {
+  .scoreBody {
     flex-wrap: wrap;
   }
-  .labelMain {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .scaleLine {
-    display: none;
-  }
-  .scaleGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .scaleItem {
-    text-align: left;
-    padding: 8px;
-  }
-  .scaleDot {
-    margin-left: 0;
+  .labelCards {
+    align-content: start;
   }
   .brow {
-    grid-template-columns: minmax(0, 1fr) 66px 72px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: calc(5px * var(--rep-dh));
   }
-  .bar {
+  .browLabel {
+    white-space: normal;
+  }
+  .brow .bar {
     grid-column: 1 / -1;
     grid-row: 2;
   }
-  .browPeer {
-    grid-column: 2;
-    grid-row: 1;
-    text-align: right;
-  }
-  .browWeight {
-    grid-column: 3;
-    grid-row: 1;
+  .browMeta {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
   .statePending {
     grid-template-columns: minmax(0, 1fr);

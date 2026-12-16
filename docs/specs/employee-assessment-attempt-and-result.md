@@ -2,7 +2,11 @@
 
 **Status: accepted / implemented · 14 December 2026** (drafted and revised through the issuer's
 four grilling rounds; accepted when the issuer confirmed the settled decisions; implemented in
-#337–#347). The durable decision is [ADR-0065](../adr/0065-assessment-level-attempt-model.md). The
+#337–#347). **Revised 16 December 2026 by the employee-walkthrough refinement batch (#365–#369):**
+scoring deferred to Submit assessment (#366), four learner labels and three learning categories
+(#365), the Dossier C report with Next steps and zero-weight removal (#367), the home v2 pass
+(#368) and the multi-Question acceptance journey (#369). The durable decision is
+[ADR-0065](../adr/0065-assessment-level-attempt-model.md). The
 design of the employee surfaces stays in T-20261214-006 / T-007 / T-008. Related UIUX
 tickets **T-20261214-006** (employee walkthrough), **T-20261214-007** (admin preview) and
 **T-20261214-008** (Course Library). Look and copy stay in the tickets; this page covers storage,
@@ -50,10 +54,11 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
 - **Result package:** an Assessment-level **Assessment comparison** (peer average and percentile) —
   same Organization + same Assessment + same published version, other employees with submitted
   Attempts, same 0-rule; peer average at **≥3**, percentile at **≥20**, honest fallback below;
-  **Learner label** in the five T-002 bands (only when the version has ≥1 weighted Question, no
-  rolling profile, can move down); strengths/gaps as the mechanical six-behaviour rollup of stored
-  field outcomes; the report recommends up to three of the ten-course catalogue, linking to the
-  Course Library.
+  **Learner label** in the four T-005 bands — Foundational [0, 40), Emerging [40, 65), Practicing
+  [65, 85), Fluent [85, 100] with the issuer definitions (only when the version has ≥1 weighted
+  Question, no rolling profile, can move down); strengths/gaps as the mechanical six-behaviour rollup
+  of stored field outcomes; **Next steps** recommending up to three of the ten-course catalogue with
+  the course's learning category and length, linking to the Course Library rows.
 - **Legacy:** direct delivery is retired for new Attempts — only Assessments deliver and are taken;
   legacy Function-bound Questions and their Sessions stay readable in the admin Session report;
   old per-Question `attempts` rows stay as Session records; seeded history is rebuilt as
@@ -96,9 +101,10 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
   context line states the **Final Score** and where it comes from ("Attempt 2 of 2 · highest
   counts · Final Score 78"; viewing another Attempt: "Attempt 1 of 2 · highest counts · Final Score
   78 (from Attempt 2)").
-- **Report actions (answer B):** the report keeps **Back to home** and **Return to Assessments**,
-  plus **View Attempts**; **Retake lives only on the Assessments list** (while Attempts remain).
-  The home's completed row shows the Final Score and **View report**.
+- **Report actions (answer B):** the report keeps **Back to home** and **Return to Assessments**;
+  the earlier **View Attempts** action was retired in favour of the **Attempts** selector, and
+  **Retake lives only on the Assessments list** (while Attempts remain). The home's completed row
+  shows the Final Score and **View report**.
 - **Single-turn Expected output (answer A):** show Expected output in the rail throughout
   single-turn sessions (Single prompt and Multiple choice), as Conversation does; #226 / DESIGN §9
   are superseded and DESIGN is updated with the implementation. No backend change.
@@ -107,6 +113,35 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
   stays resumable and the deadline still runs (auto-submit counts unstarted Questions 0); the admin
   restores Ready to unblock.
 - **Truncated item "7"/"11":** dropped by the issuer.
+
+**Round 5 (2026-12-16) — deferred scoring (ticket #366)**
+
+- **The employee Assessment Attempt is the only scoring unit the employee can see.** Finishing a
+  Question inside an employee Attempt records the Session's answer/transcript/deliverable and
+  evidence but calculates **no score**, stores **no answer-key result** and enqueues **no judge
+  job**; the Session record is created as `pending` and the Session shows only the Question-finished
+  handoff (**Next question**, or **Submit assessment** on the last Question). **Stay on this
+  question** shows no score, answer key, feedback, judge-progress view or result panel.
+- **Scoring happens once at Submit assessment or the deadline auto-submit.** Every Question in the
+  Attempt is scored together: Multiple choice synchronously against its answer key; Single prompt
+  and instrumented Conversation enqueue their existing per-Question judge jobs. A repeat Submit is
+  idempotent (no re-score, no duplicate job), and a read reconciles any still-pending Session
+  records for a submitted Attempt. The **Assessment report** opens in its scoring state with no
+  figures while judged Questions are pending, and moves to completed when the results land; an
+  unanswered, unscored, failed or still-pending Question counts **0** under the 0-rule.
+- **Legacy direct delivery and Admin Preview Runs are unchanged.** A direct employee
+  Question-take Session still scores at finish for the admin Session report, but the employee
+  never sees an immediate per-Question result or Session-report link; Admin Preview Runs keep their
+  preview scoring and report behaviour. Retake, the Attempt Policy, the one clock, Exit/Resume and
+  the final Assessment report surface are unchanged.
+- **Supervision of scoring.** The Attempt clock/runtime owns a scoring port
+  (`scorePendingSessions` / `engineAttemptScorer`): explicit Submit, the Engine's auto-submit and
+  read reconciliation all call the same idempotent pending-Session scorer. The Session record
+  status adds `pending`; at scoring it moves to `scored` (answer key), `scoring` (judge job
+  enqueued) or `unscored` (no-rubric Conversation); the Event log records `scoring_requested` and
+  `session_scored` so projections rebuild identically. Per-Question judge application and the
+  Attempt result computation are otherwise unchanged; the Attempt result and Final Score remain
+  derived on read.
 
 No open issuer decisions remain. The remaining choices are design variants on the tickets (see
 [After the decisions](#after-the-decisions--design-variants-and-later-work)).
@@ -173,8 +208,14 @@ they are not Attempts and not an examinee report.
   Question of the in-progress Attempt; (3) the first Question of a not-started delivered Assessment;
   (4) the report entry for a completed Assessment (or Retake if Attempts remain) — resolved with the
   round-3 Final Score/attempts decision; (5) legacy fallback.
-- **Scoring.** Judging stays per Question Session (asynchronous where it applies); the Attempt moves
-  to `scoring` while any judged Question is pending. No Assessment-level judge runs.
+- **Deferred scoring.** For an employee Attempt, a finished Question records a `pending` Session
+  record (answer/transcript/deliverable + evidence) with no score and no judge job; the Attempt's
+  Questions are scored exactly once at **Submit assessment** or the deadline auto-submit through the
+  shared scoring port: Multiple choice synchronously, weighted Questions through their per-Question
+  judge jobs. Direct employee Sessions and Admin Preview Runs keep scoring at finish. Judging stays
+  per Question Session (no Assessment-level judge runs); the Attempt moves to `scoring` while any
+  judged Question is pending, and a still-pending/unscored/failed Question counts 0 under the
+  0-rule. A repeat Submit and a read reconciliation are idempotent.
 
 ## 3. Assessment-level time limit (issuer item 10)
 
@@ -201,10 +242,11 @@ Reference: T-20261214-002 issuer decisions (no question-level breakdown in the r
 feedback, course names only, course catalogue in its notes).
 
 - **Question result.** Each Session stores its own Dimension Scores, Weighted Total, Submission and
-  evidence (shipped scoring unchanged). A Question with no scored Session (unanswered, failed judge,
-  unscored Conversation) counts as **0** in the Attempt result; its Session still reads **No score**
-  / **Assessment failed** / **Scoring in progress**; the report counts it 0 without a per-Question
-  explanation (round 3, answer C).
+  evidence (shipped scoring unchanged; in an employee Attempt the scoring outcome is calculated at
+  Submit assessment / deadline auto-submit, see §2). A Question with no scored Session (unanswered,
+  failed judge, unscored Conversation or a still-pending score) counts as **0** in the Attempt result;
+  its Session still reads **No score** / **Assessment failed** / **Scoring in progress**; the report
+  counts it 0 without a per-Question explanation (round 3, answer C).
 - **Attempt result.** Every Question in the version counts equally (1/N). Multiple choice uses its
   answer-key score and takes its share with no weighted dimensions; weighted Questions use the
   published weights for their Question score, and each displayed dimension is the equal-weight mean
@@ -214,11 +256,16 @@ feedback, course names only, course catalogue in its notes).
   Final Score context; the employee report, the preview report and the comparison cohort consume
   that one result, and the report only renders it.
 - **Derived, not stored.** The Attempt result and Final Score are computed on read from the
-  Attempts/Sessions + pinned snapshot; nothing is written at Submit. Per-Session records stay the
-  immutable truth.
-- **States in the Assessment report.** `scoring` (any judged Session still scoring; no figures;
-  refresh), `completed`, the `zero` flag, and `incomplete` for an in-progress Attempt (offers
-  Continue). The report route refuses an undelivered Assessment; it never fabricates a completed
+  Attempts/Sessions + pinned snapshot; no aggregated Attempt result is stored. At Submit (or the
+  deadline auto-submit) the per-Question Session scoring outcome is written once: Multiple choice
+  becomes `scored`; weighted Questions become `scoring` and their judge jobs are enqueued, then
+  their results land on the Session record; a no-rubric Conversation becomes `unscored`. Per-Session
+  records stay the immutable scoring truth, and the Attempt result is derived from them.
+- **States in the Assessment report.** `scoring` (any judged Session has `scoring` + a pending
+  judge; no figures; refresh), `completed`, the `zero` flag, and `incomplete` for an in-progress
+  Attempt (offers Continue). An unanswered, unscored, failed or still-pending Question counts 0
+  under the 0-rule once the Attempt is submitted, and a pending Question does not hold the report
+  in `scoring`. The report route refuses an undelivered Assessment; it never fabricates a completed
   figure for an unfinished Attempt.
 - **Assessment comparison (new term).** Cohort = same Organization + same Assessment + same published
   version; peers = other employees with a submitted Attempt evaluated under the same 0-rule; self
@@ -226,20 +273,34 @@ feedback, course names only, course catalogue in its notes).
   fallback below. Version-scoped; aggregate only, no individual peer data, no small-cell output. The
   glossary's per-Question **Peer comparison** stays in the Session report; this is the
   Assessment-level term and the glossary's "avoid percentile" applies only to the Session report.
-- **Learner label.** Five T-002 bands (Novice <40 · Explorer 40–59.9 · Practitioner 60–74.9 ·
-  Advanced 75–89.9 · Expert 90–100) from this Attempt's result; shown only when the version has ≥1
-  weighted Question (MCQ-only gets a score, no label); no rolling profile in v1; a label can move
-  down. Distinct from the retired per-Question Proficiency Bands.
+- **Learner label.** Four T-005 bands — **Foundational** [0, 40), **Emerging** [40, 65),
+  **Practicing** [65, 85), **Fluent** [85, 100] — with the issuer definitions (Foundational: knows
+  basic AI concepts, experiments with AI tools and understands AI outputs need checking; Emerging:
+  crafts clear, context-based prompts, knows AI's limits, and reviews AI outputs critically;
+  Practicing: plans and evaluates AI outputs carefully, designs safe and reusable AI prompts, and
+  builds simple workflows incorporating human oversight; Fluent: leads responsible AI projects with
+  strong governance, data and access controls, and continually monitors AI performance), from this
+  Attempt's result; shown only when the version has ≥1 weighted Question (MCQ-only gets a score and
+  **No learner label for this Assessment**); no rolling profile in v1; a label can move down. The
+  same four bands are the employee home's ladder and the Admin Organisation overview's static level
+  bands. Distinct from the retired per-Question Proficiency Bands.
 - **Strengths/gaps and coaching.** Mechanical rollup of stored field outcomes through a fixed
   platform mapping onto the six T-002 behaviours; no authored copy; question-specific feedback is
   not in the report.
-- **Courses.** The approved ten-course mock catalogue is the Course Library content; the report
-  recommends up to three by behaviour and links each to its Course Library row (T-20261214-008).
-- **Report surface.** One **Assessment report** per finished Attempt: the main result is that
-  Attempt's own result; the context line states the Attempt (N of M, the aggregation) and the Final
-  Score with its source; actions are **Back to home**, **Return to Assessments** and **View
-  Attempts** (no Retake here — it lives on the Assessments list); no per-Question report for
-  examinees. The report adds no per-Question explanation for counted-as-0 Questions.
+- **Courses.** The approved ten-course catalogue (`src/lib/course-catalogue.ts`) is the one source
+  for the Course Library, the home learning journey and the report's **Next steps**; it is grouped
+  under the three learning categories — **Foundational AI Skills** (3), **Using AI Skills** (5) and
+  **Building AI Skills** (2). The report's Next steps lists up to three recommended courses with the
+  course's category and length, linking each to its Course Library row (T-20261214-008). Any
+  dimension with weight 0 is removed entirely from the report — no Result breakdown row, no related
+  gap and no related course; weights total 100 with at least one non-zero dimension.
+- **Report surface.** One **Assessment report** per finished Attempt in the **Dossier C** layout:
+  a left rail with the score ring, Assessment comparison and the four-band learner label with
+  definitions; a right column with **Next steps**, **Result breakdown** and two-up **What you did
+  well** / **What to work on**; the **Attempts** selector and Final Score context; actions **Back to
+  home** and **Return to Assessments** (no Retake here — it lives on the Assessments list); no
+  per-Question report for examinees. The report adds no per-Question explanation for counted-as-0
+  Questions. The employee report and the preview report render the same shared Report body.
 - **Real in v1:** Attempt lifecycle/states, time limit, per-Session and per-Attempt result, Final
   Score, MCQ key, 0-rule, weights, completion date, learner label, mechanical strengths/gaps,
   catalogue course names, Assessment comparison when the sample threshold is met. **Later:** rolling
@@ -263,8 +324,10 @@ feedback, course names only, course catalogue in its notes).
 - **Admin monitoring** — real `startedCount` (distinct employees with an Attempt or a Session under
   the Assessment); in-progress/submitted Attempt counts; Preview Runs never count.
 - **API** — Attempt start/submit/state; existing Session endpoints keep their shape with the
-  effective limit derived from the Attempt deadline. No per-Question report route for employees
-  (the admin Session report route stays for admin readers).
+  effective limit derived from the Attempt deadline. Explicit Submit (and the deadline auto-submit
+  through reconciliation) triggers the idempotent scoring of the Attempt's pending Session records;
+  the Session finish response for an employee Attempt carries no result and no judge pending. No
+  per-Question report route for employees (the admin Session report route stays for admin readers).
 
 ## 6. Data model and migration
 
@@ -372,6 +435,12 @@ T-20261214-006 (employee), T-20261214-007 (preview), T-20261214-008 (Course Libr
 8. **Course Library and copy pass (T-20261214-008 + T-006).** Static course catalogue list, report
    course links, remove client-facing "demo" wording and update "Assessment result" → "Assessment
    report" copy.
+9. **Employee walkthrough refinement batch (#365–#369, 16 December 2026).** Four learner labels and
+   three learning categories across the home, report, admin static bands and Course Library (#365);
+   deferred scoring at Submit with the Session record's `pending` status and the shared scoring port
+   (#366); the Dossier C report with Next steps and zero-weight removal (#367); the home v2
+   four-band ladder, journey categories and live navigation (#368); and the multi-Question
+   acceptance browser journey with the repaired pilot spec (#369).
 
 ## After the decisions — design variants and later work
 

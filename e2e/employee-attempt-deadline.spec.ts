@@ -195,6 +195,25 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
       ).toBeVisible();
       await expect(employee.getByText(MCQ_TITLE)).toHaveCount(0);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
+      // v5 Dossier C: a below-full MCQ-only Attempt maps to the catalogue's MCQ
+      // course in Next steps (category · length, linked to its Course Library row),
+      // with no Recommended courses and no per-Question result heading.
+      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
+      const nextStepLink = employee.getByRole("link", {
+        name: "Choosing the Right Prompt: Evidence over Folklore",
+      });
+      await expect(nextStepLink).toHaveAttribute(
+        "href",
+        "/employee/course-library#choosing-the-right-prompt",
+      );
+      await expect(nextStepLink.locator("xpath=ancestor::li")).toContainText(
+        "Building AI Skills · 30 min",
+      );
+      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
+      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
+      const reportText = await employee.locator("body").innerText();
+      expect(reportText).not.toContain("Assessment result");
+      expect(reportText).not.toMatch(/\bdemo\b/i);
 
       // The server-authoritative state records the time-limit submission and the
       // zero-rule; the Attempt is finished and no longer editable.

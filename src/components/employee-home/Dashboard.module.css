@@ -296,7 +296,7 @@
 }
 .ladderLabels {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   text-align: center;
   font-size: var(--fs-small);
   color: var(--fc-mut);
@@ -308,7 +308,7 @@
 }
 .ladderBand {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   height: calc(var(--vs) * 12px);
   margin-top: calc(var(--vs) * 5px);
   border-radius: 99px;
@@ -320,7 +320,8 @@
 }
 .ladderMarker {
   position: absolute;
-  left: calc(50% - 5px);
+  /* Centre of the third of four bands (Practicing, index 2): (2 + 0.5) / 4. */
+  left: calc(62.5% - 5px);
   top: calc(100% + 2px);
   width: 0;
   height: 0;

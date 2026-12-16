@@ -399,7 +399,10 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     await expect(page.getByRole("heading", { name: "Assessment report", level: 1 })).toBeVisible();
     await expect(page.locator("[data-preview-disclosure]")).toHaveText("Preview Run — no Attempt recorded");
     await expect(page.getByText(/not an Attempt · Final Score not recorded/)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "This Preview Run's result" })).toBeVisible();
+    // v5 Dossier C: the shared body drops the per-Attempt / per-Preview result
+    // heading; the preview keeps its own wording in the gauge and state panels.
+    await expect(page.getByText("This Preview Run's result")).toHaveCount(0);
+    await expect(page.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
     await expect(
       page.getByRole("img", { name: "This Preview Run's overall score 50.0 out of 100" }),
     ).toBeVisible();
@@ -407,10 +410,25 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     await expect(page.getByText("Not enough completions yet.")).toBeVisible();
     await expect(page.getByText("No learner label for this Assessment")).toBeVisible();
     await expect(page.getByText("Multiple choice-only Assessment", { exact: true })).toBeVisible();
-    // MCQ below full maps to the catalogue's course linked to its Course Library row.
-    await expect(
-      page.getByRole("link", { name: "Choosing the Right Prompt: Evidence over Folklore" }),
-    ).toHaveAttribute("href", "/employee/course-library#choosing-the-right-prompt");
+    await expect(page.getByText("Result breakdown", { exact: true })).toBeVisible();
+    await expect(page.getByText("Recommended courses")).toHaveCount(0);
+    // Next steps replaces Recommended courses: MCQ below full maps to the
+    // catalogue's course, linked to its Course Library row with category + length.
+    await expect(page.getByRole("heading", { name: "Next steps" })).toBeVisible();
+    const previewCourse = page.getByRole("link", {
+      name: "Choosing the Right Prompt: Evidence over Folklore",
+    });
+    await expect(previewCourse).toHaveAttribute(
+      "href",
+      "/employee/course-library#choosing-the-right-prompt",
+    );
+    await expect(previewCourse.locator("xpath=ancestor::li")).toContainText(
+      "Building AI Skills · 30 min",
+    );
+    await expect(page.getByRole("link", { name: "Open Course Library" })).toHaveAttribute(
+      "href",
+      "/employee/course-library",
+    );
     // Return paths to the builder and the list.
     await expect(page.getByRole("link", { name: "Open builder" }).first()).toHaveAttribute(
       "href",

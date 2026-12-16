@@ -2215,7 +2215,15 @@ export async function listFinalScoreFacts(organizationId: number): Promise<Final
     .from(attempts)
     .innerJoin(questions, eq(questions.id, attempts.questionId))
     .leftJoin(functions, eq(functions.id, questions.functionId))
-    .where(and(eq(attempts.organizationId, organizationId), eq(questions.organizationId, organizationId)))
+    .where(
+      and(
+        eq(attempts.organizationId, organizationId),
+        eq(questions.organizationId, organizationId),
+        // A `pending` Session record belongs to an in-progress Assessment Attempt
+        // awaiting Submit assessment (#366); it is not a final score fact yet.
+        ne(attempts.status, "pending"),
+      ),
+    )
     .orderBy(asc(attempts.createdAt), asc(attempts.id));
   return rows.map((row) => ({
     id: row.id,
@@ -2350,7 +2358,7 @@ export interface TerminalSessionRow {
   startedAt: string;
   endedAt: string | null;
   attemptId: number | null;
-  attemptStatus: "scored" | "scoring" | "failed" | "unscored" | null;
+  attemptStatus: "pending" | "scored" | "scoring" | "failed" | "unscored" | null;
   /** The Session's judging state; a Preview has no Attempt to carry it. */
   judgeStatus: "pending" | "completed" | "failed" | null;
   /** The Attempt's Weighted Total, or a scored Preview's result total (it has no Attempt row). */

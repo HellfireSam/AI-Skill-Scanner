@@ -1,8 +1,8 @@
-import { FLUENCY, LEVELS } from "./static-figures";
+import { FLUENCY, STANDING_BANDS } from "./static-figures";
 import styles from "./Dashboard.module.css";
 
-/** Colours of the five standing segments; the current level's segment is the solid orange. */
-const SEGMENT_COLOURS = ["#ffe3cf", "#ffb98c", "#fd5108", "#f6ece4", "#f6ece4"];
+/** Colours of the four standing segments; the current band's segment is the solid orange. */
+const SEGMENT_COLOURS = ["#ffe3cf", "#ffb98c", "#fd5108", "#f6ece4"];
 
 /** 76 → "76th" (the proposal prints ordinals beside the percentile bars). */
 function ordinal(value: number): string {
@@ -21,10 +21,12 @@ function ordinal(value: number): string {
 }
 
 /**
- * Card 1 — "Your AI fluency": the score dial with the percentile ring, the level
- * and movement, the five-level standing ladder and the Department → Function →
- * Company percentile columns. All figures are the approved static figures; the
- * Department and Function names are the employee's real ones.
+ * Card 1 — "Your AI fluency": the score dial with the percentile ring, the
+ * learner label and movement, the four-band standing ladder (Foundational /
+ * Emerging / Practicing / Fluent, with each band's issuer definition as its
+ * title) and the Department → Function → Company percentile columns. All
+ * figures are the approved static figures; the Department and Function names
+ * are the employee's real ones.
  */
 export function FluencyCard({
   organizationName,
@@ -36,7 +38,7 @@ export function FluencyCard({
   functionName: string | null;
 }) {
   const percentile = ordinal(FLUENCY.percentile);
-  const currentLevel = LEVELS.indexOf(FLUENCY.level);
+  const currentLevel = STANDING_BANDS.findIndex((band) => band.name === FLUENCY.level);
   /*
    * The proposal's sentence names the Department and the Organization. Real
    * Department names are longer than the proposal's "Finance", and the standing
@@ -111,19 +113,23 @@ export function FluencyCard({
           <h3 className={styles.standingH}>Your standing</h3>
           <div className={styles.ladder}>
             <div className={styles.ladderLabels} aria-hidden="true">
-              {LEVELS.map((level, index) => (
-                <span key={level} className={index === currentLevel ? styles.ladderLabelCurrent : undefined}>
-                  {level}
+              {STANDING_BANDS.map((band, index) => (
+                <span
+                  key={band.name}
+                  className={index === currentLevel ? styles.ladderLabelCurrent : undefined}
+                  title={band.copy}
+                >
+                  {band.name}
                 </span>
               ))}
             </div>
             <div
               className={styles.ladderBand}
               role="img"
-              aria-label={`Role level ladder. You are at ${FLUENCY.level}, level ${currentLevel + 1} of ${LEVELS.length}: ${LEVELS.join(", ")}.`}
+              aria-label={`Role level ladder. You are at ${FLUENCY.level}, level ${currentLevel + 1} of ${STANDING_BANDS.length}: ${STANDING_BANDS.map((band) => band.name).join(", ")}.`}
             >
-              {LEVELS.map((level, index) => (
-                <i key={level} style={{ background: SEGMENT_COLOURS[index] }} />
+              {STANDING_BANDS.map((band, index) => (
+                <i key={band.name} style={{ background: SEGMENT_COLOURS[index] }} />
               ))}
             </div>
             <span className={styles.ladderMarker} aria-hidden="true" />

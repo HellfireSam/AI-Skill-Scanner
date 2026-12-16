@@ -4,8 +4,10 @@ import styles from "./Dashboard.module.css";
 
 /**
  * Card 2 — "Learning progress": the outstanding/completed counters and the three
- * learning-journey modules with their bars. The figures are the approved static
- * figures; the revised T-006 home removes the Q4 cycle selector and the
+ * learning-journey categories (Foundational AI Skills / Using AI Skills /
+ * Building AI Skills) with their bars. The category names and totals come from
+ * the ten-course catalogue; the completion counts are the approved static
+ * figures. The revised T-006 home removes the Q4 cycle selector and the
  * next-module hint.
  */
 export function LearningProgressCard() {

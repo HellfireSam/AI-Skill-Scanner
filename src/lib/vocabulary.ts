@@ -43,6 +43,10 @@ export const SESSION_STATUS_COPY: Record<SessionStatus, StateCopy> = {
 };
 
 export const ATTEMPT_STATUS_COPY: Record<AttemptStatus, StateCopy> = {
+  // A finished Question inside an in-progress Assessment Attempt keeps its
+  // Session record `pending` until Submit assessment scores it (#366). It is
+  // admin-side only: the employee sees just the Question-finished handoff.
+  pending: { label: "Pending scoring", tone: "pending" },
   // A Conversation Attempt with no instrument has no score and never will: it
   // reads No score as plain text, with no marker — never a fabricated score and
   // never an assessment that is still expected. The stored `unscored` token is

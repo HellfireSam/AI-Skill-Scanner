@@ -13,10 +13,11 @@
  * shows or where it goes.
  */
 
+import type { AttemptRunnerContext } from "@/components/assessment-attempt/attempt-context";
 import { requestJson } from "@/lib/client-http";
 import type { EvaluationResult } from "@/lib/types";
 import type { SessionState } from "@/lib/engine/types";
-import type { DeliveryAdapter } from "./delivery";
+import type { DeliveryAdapter, FinishOutcome } from "./delivery";
 
 /** One HTTP call against the Session API; injectable so tests stub the boundary. */
 export type SessionRequester = <T>(url: string, init?: RequestInit) => Promise<T>;
@@ -56,13 +57,20 @@ export interface UploadedTurnInput {
  *
  * A single-turn Session holds at most one Turn, so a reload between the Turn
  * and Finish finishes the stored Turn rather than asking for a resubmission
- * (which the Turn cap would refuse). A Session that closed while the tab was
- * away reports its outcome instead of a stale composer.
+ * (which the Turn cap would refuse). What the settled Session becomes follows
+ * the delivery's finish plan (#366): a Preview Run reports its per-Session
+ * result or scoring state, an Assessment Attempt hands off to the Assessment,
+ * and the direct employee take leaves for the employee home — neither employee
+ * surface reveals a per-Question result or judge progress, even when the stored
+ * Session carries one. A Session that closed while the tab was away reports its
+ * outcome instead of a stale composer.
  */
 export type SingleTurnRecovery =
   | { kind: "active"; session: SessionState }
   | { kind: "result"; session: SessionState; result: EvaluationResult }
   | { kind: "scoring"; session: SessionState }
+  | { kind: "attempt-handoff"; session: SessionState; attempt: AttemptRunnerContext }
+  | { kind: "leave"; session: SessionState; href: string }
   | { kind: "closed"; session: SessionState; message: string };
 
 /** Observers the single-turn surface passes into recovery. */
@@ -106,6 +114,33 @@ export interface CreateSessionRunnerOptions {
 export function newTurnClientRequestId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `turn-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+/** Finish outcomes where the employee surface must not render a Session result. */
+type EmployeeFinishOutcome = Extract<FinishOutcome, { kind: "leave" | "attempt-handoff" }>;
+
+function isEmployeeFinishOutcome(outcome: FinishOutcome): outcome is EmployeeFinishOutcome {
+  return outcome.kind === "leave" || outcome.kind === "attempt-handoff";
+}
+
+/** The existing closed-Session notices, kept for abandoned and Preview Sessions. */
+function closedSingleTurnMessage(session: SessionState): string {
+  return session.status === "abandoned"
+    ? "That Session reached its time limit before a Turn was recorded, so it used no attempt. You can start again"
+    : "That Session has already closed; its record is in your Attempts";
+}
+
+/**
+ * Settles a terminal employee single-turn Session without revealing a stored
+ * result: an Attempt hands off to the Assessment and a direct Session leaves for
+ * the employee home (#366).
+ */
+function employeeTerminalRecovery(
+  session: SessionState,
+  outcome: EmployeeFinishOutcome,
+): SingleTurnRecovery {
+  if (outcome.kind === "leave") return { kind: "leave", session, href: outcome.href };
+  return { kind: "attempt-handoff", session, attempt: outcome.attempt };
 }
 
 /**
@@ -195,17 +230,31 @@ export function createSessionRunner(options: CreateSessionRunnerOptions): Sessio
     options: RecoverSingleTurnOptions = {},
   ): Promise<SingleTurnRecovery> {
     const session = await resume(sessionId);
+    const outcome = delivery.finish("single_turn");
+
+    // Employee surfaces never reveal a per-Question result: an Attempt hands off
+    // to the Assessment and a direct Session returns to the employee home,
+    // whether the Session is already terminal or a stored Turn must be finished.
+    if (isEmployeeFinishOutcome(outcome)) {
+      if (session.status === "active") {
+        if (session.turns.length === 0) return { kind: "active", session };
+        // The stored Turn is finished rather than resubmitted; the surface shows
+        // its measuring state while the finish call settles.
+        options.onFinishingStoredTurn?.();
+        const finished = await finish(sessionId);
+        return employeeTerminalRecovery(finished, outcome);
+      }
+      if (session.status === "abandoned") {
+        return { kind: "closed", session, message: closedSingleTurnMessage(session) };
+      }
+      return employeeTerminalRecovery(session, outcome);
+    }
+
+    // Preview Runs keep their current per-Session result and scoring recovery.
     if (session.result) return { kind: "result", session, result: session.result };
     if (session.status !== "active") {
       if (session.attempt?.status === "scoring") return { kind: "scoring", session };
-      return {
-        kind: "closed",
-        session,
-        message:
-          session.status === "abandoned"
-            ? "That Session reached its time limit before a Turn was recorded, so it used no attempt. You can start again"
-            : "That Session has already closed; its record is in your Attempts",
-      };
+      return { kind: "closed", session, message: closedSingleTurnMessage(session) };
     }
     if (session.turns.length > 0) {
       // The stored Turn is finished rather than resubmitted; the surface shows its

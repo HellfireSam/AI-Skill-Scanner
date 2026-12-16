@@ -239,6 +239,13 @@
       "when": 1797265485408,
       "tag": "0033_fair_monster_badoon",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797393914415,
+      "tag": "0034_deferred_attempt_scoring",
+      "breakpoints": true
     }
   ]
 }

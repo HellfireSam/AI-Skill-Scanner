@@ -123,7 +123,11 @@ function previewReportNotes(report: AssessmentReportModel): Partial<AssessmentRe
     coursesEmpty:
       report.notes.coursesEmpty === null
         ? null
-        : "No recommended courses for this Preview Run.",
+        : "No recommended next steps for this Preview Run.",
+    coursesEmptyNote:
+      report.notes.coursesEmptyNote === null
+        ? null
+        : "Recommendations appear here when a Preview Run identifies a gap that a course can help close.",
   };
 }
 
