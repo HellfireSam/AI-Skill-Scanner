@@ -376,4 +376,16 @@ Practicing cell keeps its wash. Description copy, type and the card's 5px bottom
 unchanged; the standing block is now ~180px high (descriptions 117.5px) and the card keeps its
 252.7px height at 1440×900. Fit is unchanged (single screen at the verified sizes).
 
+
+## Revision round 14 — description type increased (2026-12-17)
+
+**R14-1 — label descriptions up to ~14px.** With the repeated label names hidden (round 13) the
+descriptions step up from ~12.5px to **~14px** (`calc(var(--fs-small) * 1.08)`) with line-height
+1.25. At 1440 the longest description (Practicing) is 8 lines; the description block now ends at
+420.2px against a card bottom of 423.2px (body ends 417.2px), so it uses the bottom padding space.
+The card height stays 252.7px with no clipped content; the ladder, the four label names above the
+bar, the dial and the learner label are unchanged. Fit stays single-screen at 1440×900, 1280×800,
+1366×768, 1440×790 and 1920×1080 (at 1280/1366 the short-canvas auto-height layout gives the card
+the extra ~5px it needs and the page still fits the viewport).
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.
