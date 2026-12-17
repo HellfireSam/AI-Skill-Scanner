@@ -1134,6 +1134,19 @@ export interface QuestionWriteInput {
   materials?: MaterialItem[];
 }
 
+/** One embedded config-file Asset already validated and stored by the importer (#426). */
+export interface EmbeddedQuestionAssetInput {
+  sourceAssetId: number;
+  contentHash: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageKey: string;
+  scanStatus: "clean";
+  extractedText: string | null;
+  extraction: QuestionAssetExtraction | null;
+}
+
 export interface QuestionWriteOptions {
   actor?: ConfigurationActor;
   /** Rollback appends a version even when the restored instrument is identical. */
@@ -1152,6 +1165,13 @@ export interface QuestionWriteOptions {
    * self-contained and the source Question can be edited independently.
    */
   cloneMaterialAssetsFromQuestionId?: number;
+  /**
+   * Embed Assets imported from a `pfe-question-config/2` file (#426): the bytes
+   * are already content-addressed in storage; Create records the new Question's
+   * immutable Asset rows, deduplicates by content hash + file name, and remaps the
+   * configuration references to the new ids without needing the source Question.
+   */
+  embeddedQuestionAssets?: readonly EmbeddedQuestionAssetInput[];
 }
 
 /**
@@ -1270,23 +1290,46 @@ export async function createQuestion(
   assertRegisteredSkills(capabilities.skills);
   assertCapabilitiesMatchModel(capabilities, configuration);
   const configuredMaterialIds = configuration ? configurationAssetIds(configuration) : [];
+  const embeddedAssets = options.embeddedQuestionAssets ?? [];
+  if (embeddedAssets.length > 0 && configuredMaterialIds.length === 0) {
+    throw new MaterialAssetError(
+      "The imported configuration does not reference the embedded Assets it carries.",
+    );
+  }
   let importedSourceAssets: QuestionAssetRecord[] = [];
   if (configuredMaterialIds.length > 0) {
-    const sourceQuestionId = options.cloneMaterialAssetsFromQuestionId;
-    if (sourceQuestionId === undefined) {
-      throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
-    }
-    importedSourceAssets = await getQuestionAssetsByIds(organizationId, sourceQuestionId, configuredMaterialIds);
-    const byId = new Map(importedSourceAssets.map((asset) => [asset.id, asset]));
-    const missing = configuredMaterialIds.filter((id) => !byId.has(id));
-    if (missing.length > 0) {
-      throw new MaterialAssetError(
-        "The imported configuration references file Materials that are not on the source Question in this Organization.",
-      );
-    }
-    for (const asset of importedSourceAssets) {
-      if (asset.scanStatus !== "clean") {
-        throw new MaterialAssetError(`The imported file Material "${asset.filename}" did not pass the malware scan.`);
+    if (embeddedAssets.length > 0) {
+      const embeddedBySource = new Map(embeddedAssets.map((asset) => [asset.sourceAssetId, asset]));
+      const missingEmbedded = configuredMaterialIds.filter((id) => !embeddedBySource.has(id));
+      if (missingEmbedded.length > 0) {
+        throw new MaterialAssetError(
+          `The imported configuration references Asset id${missingEmbedded.length === 1 ? "" : "s"} ${missingEmbedded.join(", ")}, which the file does not embed.`,
+        );
+      }
+      for (const asset of embeddedAssets) {
+        if (asset.scanStatus !== "clean") {
+          throw new MaterialAssetError(
+            `The imported file Material "${asset.filename}" did not pass the malware scan.`,
+          );
+        }
+      }
+    } else {
+      const sourceQuestionId = options.cloneMaterialAssetsFromQuestionId;
+      if (sourceQuestionId === undefined) {
+        throw new Error("Upload Material files after the Question exists, then add them in the workbench.");
+      }
+      importedSourceAssets = await getQuestionAssetsByIds(organizationId, sourceQuestionId, configuredMaterialIds);
+      const byId = new Map(importedSourceAssets.map((asset) => [asset.id, asset]));
+      const missing = configuredMaterialIds.filter((id) => !byId.has(id));
+      if (missing.length > 0) {
+        throw new MaterialAssetError(
+          `The imported configuration references Asset id${missing.length === 1 ? "" : "s"} ${missing.join(", ")}, which are not on the source Question in this Organization.`,
+        );
+      }
+      for (const asset of importedSourceAssets) {
+        if (asset.scanStatus !== "clean") {
+          throw new MaterialAssetError(`The imported file Material "${asset.filename}" did not pass the malware scan.`);
+        }
       }
     }
   }
@@ -1353,8 +1396,42 @@ export async function createQuestion(
       .returning({ id: questions.id });
     let finalConfiguration = configuration;
     const assetHashes: Record<number, string> = {};
-    if (importedSourceAssets.length > 0) {
-      const remap = new Map<number, number>();
+    const remap = new Map<number, number>();
+    if (embeddedAssets.length > 0) {
+      // Deduplicate by the Question Asset identity (Question + content hash + file
+      // name, ADR-0076): identical embedded entries share one new immutable row,
+      // while identical content under another file name stays a distinct Asset
+      // sharing the content-addressed storage object.
+      const createdByKey = new Map<string, number>();
+      for (const asset of embeddedAssets) {
+        const key = `${asset.contentHash}\u0000${asset.filename}`;
+        let createdId = createdByKey.get(key);
+        if (createdId === undefined) {
+          const [created] = await tx
+            .insert(questionAssets)
+            .values({
+              organizationId,
+              questionId: row.id,
+              storageKey: asset.storageKey,
+              filename: asset.filename,
+              mimeType: asset.mimeType,
+              sizeBytes: asset.sizeBytes,
+              contentHash: asset.contentHash,
+              scanStatus: asset.scanStatus,
+              extractedText: asset.extractedText,
+              extractionJson: asset.extraction === null ? null : JSON.stringify(asset.extraction),
+              createdByUserId: actor.userId,
+              createdByName: actor.name,
+              createdAt: now,
+            })
+            .returning({ id: questionAssets.id });
+          createdId = created.id;
+          createdByKey.set(key, createdId);
+          assetHashes[createdId] = asset.contentHash;
+        }
+        remap.set(asset.sourceAssetId, createdId);
+      }
+    } else if (importedSourceAssets.length > 0) {
       for (const source of importedSourceAssets) {
         const [cloned] = await tx
           .insert(questionAssets)
@@ -1377,6 +1454,8 @@ export async function createQuestion(
         remap.set(source.id, cloned.id);
         assetHashes[cloned.id] = source.contentHash;
       }
+    }
+    if (remap.size > 0) {
       const remapMaterials = (items: MaterialItem[]): MaterialItem[] =>
         items.map((item) => {
           if (item.kind !== "file" || item.assetId === undefined) return item;

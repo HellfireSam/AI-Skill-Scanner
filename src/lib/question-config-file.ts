@@ -23,15 +23,35 @@ import { isAuthoredFieldBehaviour } from "./classification-taxonomy";
 import {
   isAnswerKeyQuestionType,
   QUESTION_TYPE_LABELS,
+  type QuestionAssetExtraction,
   type QuestionConfigurationSnapshot,
   type QuestionType,
 } from "./types";
 
-/** The file's format id; a mismatch is refused rather than guessed at. */
-export const QUESTION_CONFIG_FILE_FORMAT = "pfe-question-config/1";
+/** The current file format id; a mismatch is refused rather than guessed at. */
+export const QUESTION_CONFIG_FILE_FORMAT = "pfe-question-config/2";
+
+/** The legacy format id, still importable while its Asset ids resolve (#426). */
+export const QUESTION_CONFIG_FILE_LEGACY_FORMAT = "pfe-question-config/1";
 
 /** The largest file Import config accepts (checked before parsing). */
-export const QUESTION_CONFIG_FILE_MAX_BYTES = 1024 * 1024;
+export const QUESTION_CONFIG_FILE_MAX_BYTES = 10 * 1024 * 1024;
+
+/** One embedded Question Asset carried by a v2 file (ADR-0084). */
+export interface QuestionConfigFileAsset {
+  /** The source Question's Asset id, which the snapshot's references name. */
+  assetId: number;
+  /** SHA-256 hex of the decoded bytes (the content address). */
+  contentHash: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  /** The immutable bytes, standard base64. */
+  base64: string;
+  /** Extraction metadata preserved when the source Asset carried it. */
+  extractedText?: string | null;
+  extraction?: QuestionAssetExtraction | null;
+}
 
 /** The provenance every exported configuration file carries. */
 export interface QuestionConfigFileProvenance {
@@ -42,16 +62,20 @@ export interface QuestionConfigFileProvenance {
   hashes: { configHash: string; harnessHash: string; materialHash: string };
 }
 
-/** One exported Question configuration file (`pfe-question-config/1`). */
+/** One exported Question configuration file (v2 with embedded Assets, or a legacy v1). */
 export interface QuestionConfigFile extends QuestionConfigFileProvenance {
-  format: typeof QUESTION_CONFIG_FILE_FORMAT;
+  format: typeof QUESTION_CONFIG_FILE_FORMAT | typeof QUESTION_CONFIG_FILE_LEGACY_FORMAT;
   questionType: QuestionType;
   snapshot: QuestionConfigurationSnapshot;
+  /** Embedded Asset bytes; always empty for a v1 file and for an answer-key file. */
+  assets: QuestionConfigFileAsset[];
 }
 
 export interface BuildQuestionConfigFileInput extends QuestionConfigFileProvenance {
   questionType: QuestionType;
   snapshot: QuestionConfigurationSnapshot;
+  /** Every Asset the snapshot references; omitted only when it references none. */
+  assets?: readonly QuestionConfigFileAsset[];
 }
 
 /** The downloadable filename for one saved version. */
@@ -61,6 +85,24 @@ export function questionConfigFileName(questionKey: string, version: number): st
 
 /** Composes the file from one saved version; the body never reads the editor. */
 export function buildQuestionConfigFile(input: BuildQuestionConfigFileInput): QuestionConfigFile {
+  const answerKey = isAnswerKeyQuestionType(input.questionType);
+  // Deterministic asset order so the same saved version always exports the same
+  // bytes. An answer-key file never carries Materials or embedded Assets (#421).
+  const assets = answerKey
+    ? []
+    : [...(input.assets ?? [])]
+        .map((asset) => ({ ...asset }))
+        .sort((left, right) =>
+          left.contentHash < right.contentHash
+            ? -1
+            : left.contentHash > right.contentHash
+              ? 1
+              : left.filename < right.filename
+                ? -1
+                : left.filename > right.filename
+                  ? 1
+                  : left.assetId - right.assetId,
+        );
   return {
     format: QUESTION_CONFIG_FILE_FORMAT,
     questionKey: input.questionKey,
@@ -81,6 +123,7 @@ export function buildQuestionConfigFile(input: BuildQuestionConfigFileInput): Qu
       shell: input.snapshot.shell,
       configuration: input.snapshot.configuration ?? null,
     },
+    assets,
   };
 }
 
@@ -333,6 +376,120 @@ function configurationShapeError(configuration: unknown, questionType: QuestionT
   return null;
 }
 
+const INVALID_ASSETS = "The configuration file's embedded assets are not valid.";
+
+/** Standard base64 decode without Node or DOM globals (pure/client-safe). */
+function decodeBase64Strict(value: string): Uint8Array | null {
+  if (value.length === 0 || value.length % 4 !== 0) return null;
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return null;
+  const padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
+  if (padding > 0 && /[^=]/.test(value.slice(-padding))) return null;
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const bytes: number[] = [];
+  for (let index = 0; index < value.length; index += 4) {
+    const chunk = value.slice(index, index + 4);
+    const values = [0, 1, 2, 3].map((offset) => {
+      const char = chunk[offset] ?? "=";
+      return char === "=" ? -1 : alphabet.indexOf(char);
+    });
+    if (values.some((entry) => entry < -1)) return null;
+    // Only the final quantum may carry padding.
+    if ((values[2] === -1 || values[3] === -1) && index + 4 !== value.length) return null;
+    if (values[0] === -1 || values[1] === -1) return null;
+    bytes.push((values[0] << 2) | (values[1] >> 4));
+    if (values[2] !== -1) {
+      bytes.push(((values[1] & 0x0f) << 4) | (values[2] >> 2));
+      if (values[3] !== -1) {
+        bytes.push(((values[2] & 0x03) << 6) | values[3]);
+      }
+    }
+  }
+  return Uint8Array.from(bytes);
+}
+
+function extractionShapeError(value: unknown): string | null {
+  if (!isRecord(value)) return INVALID_ASSETS;
+  for (const name of ["extractor", "extractorVersion", "format"] as const) {
+    if (typeof value[name] !== "string") return INVALID_ASSETS;
+  }
+  for (const name of ["pageCount", "sheetCount"] as const) {
+    if (value[name] !== null && !Number.isInteger(value[name])) return INVALID_ASSETS;
+  }
+  for (const name of ["characterCount", "originalCharacterCount", "durationMs"] as const) {
+    if (!isFiniteNumber(value[name])) return INVALID_ASSETS;
+  }
+  if (typeof value.truncated !== "boolean") return INVALID_ASSETS;
+  if (!Array.isArray(value.warnings) || !value.warnings.every((warning) => typeof warning === "string")) {
+    return INVALID_ASSETS;
+  }
+  return null;
+}
+
+/** One embedded Asset's shape and base64/size agreement. */
+function configAssetShapeError(value: unknown, index: number): string | null {
+  const label = `The configuration file's asset ${index + 1}`;
+  if (!isRecord(value)) return `${label} is not valid.`;
+  const filename = isNonEmptyString(value.filename) ? ` ("${value.filename}")` : "";
+  if (!Number.isInteger(value.assetId) || (value.assetId as number) <= 0) {
+    return `${label}${filename} does not declare a valid source Asset id.`;
+  }
+  if (typeof value.contentHash !== "string" || !/^[0-9a-f]{64}$/.test(value.contentHash)) {
+    return `${label}${filename} does not carry a valid SHA-256 content hash.`;
+  }
+  if (!isNonEmptyString(value.filename)) return `${label} does not name its file.`;
+  if (!isNonEmptyString(value.mimeType)) return `${label}${filename} does not declare a MIME type.`;
+  if (!Number.isInteger(value.sizeBytes) || (value.sizeBytes as number) <= 0) {
+    return `${label}${filename} does not declare a valid byte size.`;
+  }
+  if (typeof value.base64 !== "string" || !isNonEmptyString(value.base64)) {
+    return `${label}${filename} does not carry its base64 bytes.`;
+  }
+  const decoded = decodeBase64Strict(value.base64);
+  if (decoded === null) return `${label}${filename} does not carry valid base64 bytes.`;
+  if (decoded.byteLength !== value.sizeBytes) {
+    return `${label}${filename} base64 bytes do not match its declared byte size.`;
+  }
+  if (value.extractedText !== undefined && value.extractedText !== null && typeof value.extractedText !== "string") {
+    return `${label}${filename} carries invalid extraction text.`;
+  }
+  if (value.extraction !== undefined && value.extraction !== null) {
+    if (extractionShapeError(value.extraction) !== null) {
+      return `${label}${filename} carries invalid extraction provenance.`;
+    }
+  }
+  return null;
+}
+
+/** Asset ids the validated snapshot references (file Material Items and upload attachments). */
+function referencedAssetIds(rawSnapshot: Record<string, unknown>, questionType: QuestionType): number[] {
+  if (isAnswerKeyQuestionType(questionType)) return [];
+  const configuration = rawSnapshot.configuration;
+  if (!isRecord(configuration)) return [];
+  const ids = new Set<number>();
+  const addUploads = (value: unknown): void => {
+    if (!Array.isArray(value)) return;
+    for (const attachment of value) {
+      if (isRecord(attachment) && attachment.source === "upload" && Number.isInteger(attachment.assetId)) {
+        ids.add(attachment.assetId as number);
+      }
+    }
+  };
+  if (Array.isArray(configuration.materials)) {
+    for (const material of configuration.materials) {
+      if (isRecord(material) && material.kind === "file" && Number.isInteger(material.assetId)) {
+        ids.add(material.assetId as number);
+      }
+    }
+  }
+  addUploads(configuration.referencePromptAttachments);
+  if (isRecord(configuration.referenceConversation) && Array.isArray(configuration.referenceConversation.turns)) {
+    for (const turn of configuration.referenceConversation.turns) {
+      if (isRecord(turn)) addUploads(turn.attachments);
+    }
+  }
+  return [...ids].sort((left, right) => left - right);
+}
+
 /**
  * Parses and validates a candidate configuration file against the Question the
  * import targets. Every refusal is a readable sentence and changes nothing.
@@ -357,12 +514,13 @@ export function parseQuestionConfigFile(
   }
   if (!isRecord(raw)) return { ok: false, error: "This file is not a PFE question configuration." };
 
-  if (raw.format !== QUESTION_CONFIG_FILE_FORMAT) {
+  if (raw.format !== QUESTION_CONFIG_FILE_FORMAT && raw.format !== QUESTION_CONFIG_FILE_LEGACY_FORMAT) {
     return {
       ok: false,
-      error: `This file's format version is not supported; expected "${QUESTION_CONFIG_FILE_FORMAT}".`,
+      error: `This file's format version is not supported; expected "${QUESTION_CONFIG_FILE_FORMAT}" or the legacy "${QUESTION_CONFIG_FILE_LEGACY_FORMAT}".`,
     };
   }
+  const legacyFormat = raw.format === QUESTION_CONFIG_FILE_LEGACY_FORMAT;
   if (!isNonEmptyString(raw.questionKey)) {
     return { ok: false, error: "This file does not name the Question it belongs to." };
   }
@@ -423,11 +581,83 @@ export function parseQuestionConfigFile(
   if (raw.snapshot.materials !== undefined && !isAnswerKeyQuestionType(targetType)) {
     return { ok: false, error: INVALID_CONFIGURATION };
   }
+  const answerKey = isAnswerKeyQuestionType(targetType);
+  const embedded: QuestionConfigFileAsset[] = [];
+  if (legacyFormat) {
+    // v1 never embeds bytes (#426): a legacy import clones Assets from the source
+    // Question when its ids resolve.
+    if (raw.assets !== undefined) {
+      return {
+        ok: false,
+        error: `A ${QUESTION_CONFIG_FILE_LEGACY_FORMAT} file does not carry embedded assets; export the Question as ${QUESTION_CONFIG_FILE_FORMAT}.`,
+      };
+    }
+  } else {
+    if (!Array.isArray(raw.assets)) {
+      return {
+        ok: false,
+        error: `A ${QUESTION_CONFIG_FILE_FORMAT} file must carry an assets array.`,
+      };
+    }
+    if (answerKey && raw.assets.length > 0) {
+      return {
+        ok: false,
+        error: "An answer-key Question configuration carries no Materials or embedded assets.",
+      };
+    }
+    const seenAssetIds = new Set<number>();
+    for (const [index, candidate] of raw.assets.entries()) {
+      const shapeError = configAssetShapeError(candidate, index);
+      if (shapeError !== null) return { ok: false, error: shapeError };
+      const asset = candidate as Record<string, unknown>;
+      const assetId = asset.assetId as number;
+      if (seenAssetIds.has(assetId)) {
+        return {
+          ok: false,
+          error: `The configuration file carries more than one asset with Asset id ${assetId}.`,
+        };
+      }
+      seenAssetIds.add(assetId);
+      embedded.push({
+        assetId,
+        contentHash: asset.contentHash as string,
+        filename: asset.filename as string,
+        mimeType: asset.mimeType as string,
+        sizeBytes: asset.sizeBytes as number,
+        base64: asset.base64 as string,
+        ...(asset.extractedText !== undefined
+          ? { extractedText: asset.extractedText as string | null }
+          : {}),
+        ...(asset.extraction !== undefined
+          ? { extraction: asset.extraction as QuestionAssetExtraction | null }
+          : {}),
+      });
+    }
+    // v2 carries the bytes for every referenced Asset, so the import never needs
+    // the source Question; a missing or unused embedded entry is malformed.
+    const referenced = referencedAssetIds(raw.snapshot as Record<string, unknown>, targetType);
+    for (const assetId of referenced) {
+      if (!seenAssetIds.has(assetId)) {
+        return {
+          ok: false,
+          error: `The configuration file references Asset id ${assetId}, but its embedded assets do not include it.`,
+        };
+      }
+    }
+    for (const assetId of seenAssetIds) {
+      if (!referenced.includes(assetId)) {
+        return {
+          ok: false,
+          error: `The configuration file embeds Asset id ${assetId}, but the configuration does not reference it.`,
+        };
+      }
+    }
+  }
 
   return {
     ok: true,
     file: {
-      format: QUESTION_CONFIG_FILE_FORMAT,
+      format: raw.format,
       questionKey: raw.questionKey,
       questionType: raw.questionType,
       version: raw.version as number,
@@ -443,6 +673,7 @@ export function parseQuestionConfigFile(
         shell: raw.snapshot.shell as unknown as QuestionConfigurationSnapshot["shell"],
         configuration: raw.snapshot.configuration as unknown as QuestionConfigurationSnapshot["configuration"],
       },
+      assets: embedded,
     },
   };
 }

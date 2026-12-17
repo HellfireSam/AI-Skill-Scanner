@@ -2,23 +2,20 @@ import { NextResponse } from "next/server";
 import { apiError, internalError, invalidInput } from "@/lib/api-error";
 import { createLogger } from "@/lib/logging";
 import { getAssessment } from "@/lib/assessment-repository";
-import { createQuestion, getFunctionById, getQuestionByKey, MaterialAssetError } from "@/lib/repository";
+import { createQuestion, getFunctionById, MaterialAssetError } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
-import {
-  ConfigurationSaveError,
-  prepareImportedQuestionConfiguration,
-  referenceAttachmentGateError,
-} from "@/lib/configuration-service";
+import { ConfigurationSaveError } from "@/lib/configuration-service";
 import { parseQuestionConfigFile } from "@/lib/question-config-file";
+import { prepareQuestionConfigImport } from "@/lib/question-config-import";
 import { requireAdmin } from "@/lib/auth/session";
 import { ProviderCatalogError } from "@/lib/provider/catalog";
-import { getQuestionAssetsByIds } from "@/lib/repository";
-import {
-  configurationReferenceAssetIds,
-  configurationReferenceAttachments,
-} from "@/lib/reference-attachments";
-import { isAnswerKeyQuestionType, resolveAllowCopy } from "@/lib/types";
-import type { AllowCopySettings, MaterialItem, QuestionConfigurationDocument } from "@/lib/types";
+import { isAnswerKeyQuestionType } from "@/lib/types";
+import type {
+  AllowCopySettings,
+  MaterialItem,
+  QuestionConfigurationDocument,
+} from "@/lib/types";
+import type { EmbeddedQuestionAssetInput } from "@/lib/repository";
 
 export const dynamic = "force-dynamic";
 
@@ -57,71 +54,38 @@ export async function POST(request: Request) {
       // ASSESSMENT_NOT_FOUND response, matching the Assessment Question route.
       return apiError("ASSESSMENT_NOT_FOUND", "Assessment not found.", 404);
     }
-    // Import config (#319): a new Question created from a saved configuration
-    // file receives the whole imported document, not only the shell. File
-    // Materials are cloned from the source Question (same-Organization lookup)
-    // so the new Question owns its own Asset rows rather than dangling ids.
+    // Import config (#319/#426): a new Question created from a saved configuration
+    // file receives the whole imported document, not only the shell. A v2 file
+    // embeds its Asset bytes, so Prepare recreates them without the source
+    // Question; a legacy v1 file clones the Assets that resolve on its source.
     let importedConfiguration: QuestionConfigurationDocument | null | undefined;
     let importedMaterials: MaterialItem[] | undefined;
     let importedAllowCopy: AllowCopySettings | undefined;
     let cloneMaterialAssetsFromQuestionId: number | undefined;
+    let embeddedQuestionAssets: EmbeddedQuestionAssetInput[] = [];
     if (body.importedFile !== undefined) {
       const importedFile = parseQuestionConfigFile(
         typeof body.importedFile === "string" ? body.importedFile : JSON.stringify(body.importedFile),
         { questionType: parsed.value.type },
       );
       if (!importedFile.ok) return invalidInput(importedFile.error);
+      const preparedImport = await prepareQuestionConfigImport({
+        organizationId,
+        file: importedFile.file,
+        type: parsed.value.type,
+        capabilities: parsed.value.capabilities,
+        actor: { userId: guarded.identity.userId, name: guarded.identity.name },
+      });
+      if (!preparedImport.ok) return invalidInput(preparedImport.error);
       // #389: the imported snapshot is the source of truth for Allow copying; a
       // caller cannot silently override the file's protection settings.
-      importedAllowCopy = resolveAllowCopy(importedFile.file.snapshot.shell);
-      let prepared: ReturnType<typeof prepareImportedQuestionConfiguration>;
-      try {
-        prepared = prepareImportedQuestionConfiguration(importedFile.file.snapshot, parsed.value.type);
-      } catch (error) {
-        if (error instanceof ConfigurationSaveError) return invalidInput(error.message);
-        throw error;
-      }
-      const importedFileAssetIds = [
-        ...new Set([
-          ...[...(prepared.configuration?.materials ?? []), ...prepared.materials]
-            .filter((item) => item.kind === "file" && typeof item.assetId === "number")
-            .map((item) => item.assetId as number),
-          ...configurationReferenceAssetIds(prepared.configuration),
-        ]),
-      ];
-      if (importedFileAssetIds.length > 0) {
-        const source = await getQuestionByKey(organizationId, importedFile.file.questionKey);
-        if (!source) {
-          return invalidInput(
-            `This file references file Materials from Question "${importedFile.file.questionKey}", which is not available in this Organization.`,
-          );
-        }
-        cloneMaterialAssetsFromQuestionId = source.id;
-        // Reference attachments (#391) are gated by the importing Question's own
-        // capabilities and must refer to clean Assets on the source Question.
-        if (prepared.configuration) {
-          const attachments = configurationReferenceAttachments(prepared.configuration);
-          if (attachments.length > 0) {
-            const assets = await getQuestionAssetsByIds(organizationId, source.id, importedFileAssetIds);
-            const attachmentError = referenceAttachmentGateError({
-              questionType: parsed.value.type,
-              configuration: prepared.configuration,
-              capabilities: parsed.value.capabilities,
-              assets,
-            });
-            if (attachmentError !== null) return invalidInput(attachmentError);
-          }
-        }
-      } else if (prepared.configuration) {
-        const attachments = configurationReferenceAttachments(prepared.configuration);
-        if (attachments.length > 0) {
-          return invalidInput(
-            "Reference attachments need their source Question's Assets; the file does not name an importable source Question.",
-          );
-        }
-      }
-      importedConfiguration = prepared.configuration;
-      importedMaterials = isAnswerKeyQuestionType(parsed.value.type) ? prepared.materials : undefined;
+      importedAllowCopy = preparedImport.value.allowCopy;
+      importedConfiguration = preparedImport.value.configuration;
+      importedMaterials = isAnswerKeyQuestionType(parsed.value.type)
+        ? preparedImport.value.materials
+        : undefined;
+      cloneMaterialAssetsFromQuestionId = preparedImport.value.cloneMaterialAssetsFromQuestionId;
+      embeddedQuestionAssets = preparedImport.value.embeddedQuestionAssets;
     }
     const question = await createQuestion(organizationId, {
       functionId: parsed.value.functionId,
@@ -146,6 +110,7 @@ export async function POST(request: Request) {
     }, {
       actor: { userId: guarded.identity.userId, name: guarded.identity.name },
       ...(cloneMaterialAssetsFromQuestionId !== undefined ? { cloneMaterialAssetsFromQuestionId } : {}),
+      ...(embeddedQuestionAssets.length > 0 ? { embeddedQuestionAssets } : {}),
     });
     return NextResponse.json({ ok: true, key: question.key });
   } catch (error) {

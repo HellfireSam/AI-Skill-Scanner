@@ -86,8 +86,10 @@ import {
 } from "../src/lib/question-config";
 import { importedConfigurationValues } from "../src/lib/question-draft";
 import { attachmentResponse } from "../src/lib/download-response";
+import { buildQuestionConfigAssets } from "../src/lib/question-config-assets";
 import {
   QUESTION_CONFIG_FILE_FORMAT,
+  QUESTION_CONFIG_FILE_LEGACY_FORMAT,
   QUESTION_CONFIG_FILE_MAX_BYTES,
   buildQuestionConfigFile,
   exportConfigUnavailableReason,
@@ -95,11 +97,13 @@ import {
   questionConfigFileName,
   serialiseQuestionConfigFile,
 } from "../src/lib/question-config-file";
+import { sha256Bytes } from "../src/lib/hash";
 import { checkReadiness, materialGate } from "../src/lib/readiness";
 import {
   createQuestion,
   getLatestValidation,
   getQuestionByKey,
+  getQuestionAssetsByIds,
   insertFunction,
   listEmployees,
   listFunctions,
@@ -178,6 +182,30 @@ async function reload(organizationId: number, key: string): Promise<QuestionReco
   const question = await getQuestionByKey(organizationId, key);
   if (!question) throw new Error(`Question ${key} disappeared.`);
   return question;
+}
+
+/** Builds a v2 configuration file for a saved version, embedding its Assets (#426). */
+async function buildConfigFileFor(
+  organizationId: number,
+  question: QuestionRecord,
+  latest: NonNullable<Awaited<ReturnType<typeof configurationHistory>>[number]>,
+  questionId: number = question.id,
+) {
+  const assets = await buildQuestionConfigAssets(organizationId, questionId, latest.snapshot);
+  return buildQuestionConfigFile({
+    questionKey: question.key,
+    questionType: question.type,
+    version: latest.version,
+    createdAt: latest.createdAt,
+    actor: { userId: latest.actorUserId, name: latest.actorName },
+    hashes: {
+      configHash: latest.configHash,
+      harnessHash: latest.harnessHash,
+      materialHash: latest.materialHash,
+    },
+    snapshot: latest.snapshot,
+    assets,
+  });
 }
 
 async function testSeedMigration(organizationId: number): Promise<void> {
@@ -399,22 +427,9 @@ async function testConfigurationFileContract(organizationId: number, admin: Auth
     latest.snapshot.configuration?.materials ?? [],
     question.materialAssets,
   );
-  const build = () =>
-    buildQuestionConfigFile({
-      questionKey: question.key,
-      questionType: question.type,
-      version: latest.version,
-      createdAt: latest.createdAt,
-      actor: { userId: latest.actorUserId, name: latest.actorName },
-      hashes: {
-        configHash: latest.configHash,
-        harnessHash: latest.harnessHash,
-        materialHash: latest.materialHash,
-      },
-      snapshot: latest.snapshot,
-    });
-  const text = serialiseQuestionConfigFile(build());
-  equal(serialiseQuestionConfigFile(build()), text, "the same saved version exports byte-identically");
+  const build = () => buildConfigFileFor(organizationId, question, latest);
+  const text = serialiseQuestionConfigFile(await build());
+  equal(serialiseQuestionConfigFile(await build()), text, "the same saved version exports byte-identically");
 
   const parsed = parseQuestionConfigFile(text, {
     questionKey: question.key,
@@ -440,7 +455,7 @@ async function testConfigurationFileContract(organizationId: number, admin: Auth
   equal(parsed.file.snapshot, latest.snapshot, "the file carries the immutable snapshot unchanged");
   equal(
     Object.keys(parsed.file).sort(),
-    ["actor", "createdAt", "format", "hashes", "questionKey", "questionType", "snapshot", "version"],
+    ["actor", "assets", "createdAt", "format", "hashes", "questionKey", "questionType", "snapshot", "version"],
     "the file declares only its contract fields",
   );
   equal(
@@ -633,7 +648,7 @@ async function testConfigurationFileContract(organizationId: number, admin: Auth
   const file = JSON.parse(text) as Record<string, unknown>;
   refuse("this is not json", /not valid JSON/, "a non-JSON file is refused as unreadable JSON");
   refuse([], /not a PFE question configuration/, "a JSON array is refused as not a configuration file");
-  refuse({ ...file, format: "pfe-question-config/2" }, /format version is not supported/, "a wrong format version is refused");
+  refuse({ ...file, format: "pfe-question-config/3" }, /format version is not supported/, "a wrong format version is refused");
   refuse({ ...file, questionKey: "another-question" }, /belongs to Question "another-question"/, "a file from another Question is refused");
   refuse(
     { ...file, questionType: "open_ended" },
@@ -655,7 +670,7 @@ async function testConfigurationFileContract(organizationId: number, admin: Auth
   );
   refuse(
     text,
-    /larger than the 1 MB configuration-file limit/,
+    /larger than the 10 MB configuration-file limit/,
     "a file over the size limit is refused before parsing",
     QUESTION_CONFIG_FILE_MAX_BYTES + 1,
   );
@@ -1297,19 +1312,7 @@ async function testConfigurationFileClone(organizationId: number, admin: AuthIde
   const source = await reload(organizationId, "finance-gross-margin-bridge-workbook");
   const [latest] = await configurationHistory(organizationId, source.id);
   if (!latest) throw new Error("The source Conversation needs a saved configuration version.");
-  const file = buildQuestionConfigFile({
-    questionKey: source.key,
-    questionType: source.type,
-    version: latest.version,
-    createdAt: latest.createdAt,
-    actor: { userId: latest.actorUserId, name: latest.actorName },
-    hashes: {
-      configHash: latest.configHash,
-      harnessHash: latest.harnessHash,
-      materialHash: latest.materialHash,
-    },
-    snapshot: latest.snapshot,
-  });
+  const file = await buildConfigFileFor(organizationId, source, latest);
   const parsed = parseQuestionConfigFile(serialiseQuestionConfigFile(file), { questionType: source.type });
   assert(parsed.ok, "the source exports as a valid configuration file");
   if (!parsed.ok) return;
@@ -1449,19 +1452,7 @@ async function testConfigurationFileClone(organizationId: number, admin: AuthIde
   const [forwardableLatest] = await configurationHistory(organizationId, created.id);
   if (!forwardableLatest) throw new Error("the forwardable Question has no version to export");
   const forwardableExportText = serialiseQuestionConfigFile(
-    buildQuestionConfigFile({
-      questionKey: patchedForwardable.key,
-      questionType: patchedForwardable.type,
-      version: forwardableLatest.version,
-      createdAt: forwardableLatest.createdAt,
-      actor: { userId: forwardableLatest.actorUserId, name: forwardableLatest.actorName },
-      hashes: {
-        configHash: forwardableLatest.configHash,
-        harnessHash: forwardableLatest.harnessHash,
-        materialHash: forwardableLatest.materialHash,
-      },
-      snapshot: forwardableLatest.snapshot,
-    }),
+    await buildConfigFileFor(organizationId, patchedForwardable, forwardableLatest),
   );
   const forwardableParsed = parseQuestionConfigFile(forwardableExportText, {
     questionKey: patchedForwardable.key,
@@ -1581,6 +1572,437 @@ async function testConfigurationFileClone(organizationId: number, admin: AuthIde
       importedHistorical.materials.at(-1)?.disclosure.forwardable === false,
     "an imported historical Material resolves Forwardable from Allow download off (#399)",
   );
+}
+
+async function testQuestionConfigV2EmbeddedAssets(
+  organizationId: number,
+  admin: AuthIdentity,
+): Promise<void> {
+  const cookie = (await createSessionCookie(admin)).header;
+  const source = await reload(organizationId, "finance-gross-margin-bridge-workbook");
+  const [latest] = await configurationHistory(organizationId, source.id);
+  if (!latest) throw new Error("The source Conversation needs a saved configuration version.");
+  const sourceConfiguration = latest.snapshot.configuration;
+  if (!sourceConfiguration) throw new Error("The source Conversation needs a configuration document.");
+  const referencedIds = [
+    ...new Set([
+      ...sourceConfiguration.materials
+        .filter((item) => item.kind === "file" && typeof item.assetId === "number")
+        .map((item) => item.assetId as number),
+      ...(sourceConfiguration.referenceConversation?.turns ?? []).flatMap((turn) =>
+        (turn.attachments ?? [])
+          .filter((attachment) => attachment.source === "upload" && typeof attachment.assetId === "number")
+          .map((attachment) => attachment.assetId as number),
+      ),
+      ...(sourceConfiguration.referencePromptAttachments ?? [])
+        .filter((attachment) => attachment.source === "upload" && typeof attachment.assetId === "number")
+        .map((attachment) => attachment.assetId as number),
+    ]),
+  ];
+  assert(referencedIds.length > 0, "the source Conversation carries referenced file Assets to embed");
+
+  // The export route embeds every referenced Asset with hash, filename, MIME,
+  // size, base64 bytes and preserved extraction metadata.
+  const exportResponse = await exportConfigurationRoute(
+    request("GET", `/api/admin/questions/${source.key}/configuration/export`, cookie),
+    { params: Promise.resolve({ key: source.key }) },
+  );
+  const exportedText = await exportResponse.text();
+  assert(exportResponse.status === 200, "a weighted Question exports as a configuration file");
+  const exported = parseQuestionConfigFile(exportedText, {
+    questionKey: source.key,
+    questionType: source.type,
+  });
+  assert(exported.ok, `the exported v2 file parses (${exported.ok ? "ok" : exported.error})`);
+  if (!exported.ok) return;
+  equal(exported.file.format, "pfe-question-config/2", "the exported file is pfe-question-config/2");
+  equal(
+    exported.file.assets.map((asset) => asset.assetId).sort((a, b) => a - b),
+    [...referencedIds].sort((a, b) => a - b),
+    "the file embeds every referenced Asset exactly once",
+  );
+  const sourceAssets = await getQuestionAssetsByIds(organizationId, source.id, referencedIds);
+  for (const asset of exported.file.assets) {
+    const record = sourceAssets.find((candidate) => candidate.id === asset.assetId);
+    if (!record) throw new Error(`Asset ${asset.assetId} was not loaded from the source Question.`);
+    equal(asset.filename, record.filename, "the embedded Asset carries its filename");
+    equal(asset.mimeType, record.mimeType, "the embedded Asset carries its MIME type");
+    equal(asset.sizeBytes, record.sizeBytes, "the embedded Asset carries its byte size");
+    equal(asset.contentHash, record.contentHash, "the embedded Asset carries its content hash");
+    const decoded = Uint8Array.from(Buffer.from(asset.base64, "base64"));
+    equal(decoded.byteLength, record.sizeBytes, "the embedded base64 bytes decode to the declared size");
+    equal(sha256Bytes(decoded), record.contentHash, "the embedded base64 bytes match the content hash");
+    equal(asset.extractedText, record.extractedText, "the embedded Asset preserves its extracted text");
+    equal(asset.extraction, record.extraction, "the embedded Asset preserves its extraction provenance");
+  }
+  const secondExport = await (await exportConfigurationRoute(
+    request("GET", `/api/admin/questions/${source.key}/configuration/export`, cookie),
+    { params: Promise.resolve({ key: source.key }) },
+  )).text();
+  equal(secondExport, exportedText, "two exports of the same v2 version are byte-identical");
+
+  // v2 import works with no source Question: mutate the provenance key so the
+  // source lookup cannot resolve, then import through POST /api/questions.
+  const sourceAbsentFile = structuredClone(exported.file);
+  sourceAbsentFile.questionKey = "source-question-absent-from-this-organization";
+  const importAssessment = await createAssessment(organizationId, {
+    name: "Embedded Asset import assessment",
+  });
+  const importResponse = await createQuestionRoute(
+    request("POST", "/api/questions", cookie, {
+      title: "Imported embedded Assets",
+      assessmentId: importAssessment.id,
+      functionId: null,
+      type: sourceAbsentFile.snapshot.shell.type,
+      statement: sourceAbsentFile.snapshot.shell.statement,
+      desiredAnswer: "",
+      timeLimitSeconds: sourceAbsentFile.snapshot.shell.timeLimitSeconds,
+      nRuns: sourceAbsentFile.snapshot.shell.nRuns,
+      dimensionWeights: sourceAbsentFile.snapshot.shell.dimensionWeights,
+      capabilities: sourceAbsentFile.snapshot.shell.capabilities,
+      maxAttempts: sourceAbsentFile.snapshot.shell.maxAttempts,
+      unlimitedAttempts: sourceAbsentFile.snapshot.shell.unlimitedAttempts === true,
+      attemptAggregation: sourceAbsentFile.snapshot.shell.attemptAggregation,
+      fields: sourceAbsentFile.snapshot.shell.fields,
+      options: sourceAbsentFile.snapshot.shell.options,
+      importedFile: sourceAbsentFile,
+    }),
+  );
+  const importBody = (await importResponse.json()) as { ok?: boolean; key?: string; error?: string };
+  assert(
+    importResponse.status === 200 && importBody.ok === true && typeof importBody.key === "string",
+    `a v2 file imports without its source Question (${importBody.error ?? importResponse.status})`,
+  );
+  if (!importBody.key) return;
+  const imported = await reload(organizationId, importBody.key);
+  const importedConfiguration = imported.configuration;
+  if (!importedConfiguration) throw new Error("The imported Conversation has no configuration.");
+  const importedAssetIds = [
+    ...new Set([
+      ...importedConfiguration.materials
+        .filter((item) => item.kind === "file" && typeof item.assetId === "number")
+        .map((item) => item.assetId as number),
+      ...(importedConfiguration.referenceConversation?.turns ?? []).flatMap((turn) =>
+        (turn.attachments ?? [])
+          .filter((attachment) => attachment.source === "upload" && typeof attachment.assetId === "number")
+          .map((attachment) => attachment.assetId as number),
+      ),
+      ...(importedConfiguration.referencePromptAttachments ?? [])
+        .filter((attachment) => attachment.source === "upload" && typeof attachment.assetId === "number")
+        .map((attachment) => attachment.assetId as number),
+    ]),
+  ];
+  assert(
+    importedAssetIds.length === referencedIds.length &&
+      importedAssetIds.every((id) => !referencedIds.includes(id)),
+    "the imported Question gets its own Asset rows, never the source ids",
+  );
+  assert(
+    importedAssetIds.every((id) => imported.materialAssets.some((asset) => asset.id === id)),
+    "the imported Asset rows belong to the new Question",
+  );
+  for (const id of importedAssetIds) {
+    const asset = imported.materialAssets.find((candidate) => candidate.id === id);
+    const sourceAsset = sourceAssets.find(
+      (candidate) => candidate.contentHash === asset?.contentHash && candidate.filename === asset?.filename,
+    );
+    assert(asset !== undefined && sourceAsset !== undefined, "the imported Asset matches a source Asset by content and name");
+    equal(asset?.mimeType, sourceAsset?.mimeType, "import preserves the embedded MIME type");
+    equal(asset?.sizeBytes, sourceAsset?.sizeBytes, "import preserves the embedded byte size");
+    equal(asset?.extractedText, sourceAsset?.extractedText, "import preserves the embedded extracted text");
+    equal(asset?.extraction, sourceAsset?.extraction, "import preserves the embedded extraction provenance");
+    equal(asset?.scanStatus, "clean", "the imported Asset is recorded clean");
+  }
+
+  // Duplicate embedded content under the same content hash and filename
+  // deduplicates to one new Asset row and both references remap to it.
+  const duplicateFile = structuredClone(exported.file);
+  const duplicateConfiguration = duplicateFile.snapshot.configuration;
+  if (!duplicateConfiguration) throw new Error("The exported file has no configuration.");
+  const firstMaterial = duplicateConfiguration.materials.find((item) => item.kind === "file");
+  if (!firstMaterial || firstMaterial.assetId === undefined) throw new Error("The source needs a file Material.");
+  const firstAsset = duplicateFile.assets.find((asset) => asset.assetId === firstMaterial.assetId);
+  if (!firstAsset) throw new Error("The first file Material Asset was not embedded.");
+  const duplicateSourceId = Math.max(...duplicateFile.assets.map((asset) => asset.assetId)) + 1000;
+  duplicateFile.assets.push({ ...firstAsset, assetId: duplicateSourceId });
+  duplicateConfiguration.materials.push({
+    ...firstMaterial,
+    id: "duplicate-material-item",
+    title: "Duplicate content Material",
+    assetId: duplicateSourceId,
+  });
+  duplicateFile.questionKey = "duplicate-content-source-absent";
+  const duplicateAssessment = await createAssessment(organizationId, {
+    name: "Duplicate embedded Asset assessment",
+  });
+  const duplicateResponse = await createAssessmentQuestionRoute(
+    request("POST", `/api/admin/assessments/${duplicateAssessment.id}/questions`, cookie, {
+      mode: "import",
+      text: serialiseQuestionConfigFile(duplicateFile),
+      byteLength: new TextEncoder().encode(serialiseQuestionConfigFile(duplicateFile)).byteLength,
+    }),
+    { params: Promise.resolve({ id: String(duplicateAssessment.id) }) },
+  );
+  const duplicateBody = (await duplicateResponse.json()) as { ok?: boolean; key?: string; error?: string };
+  assert(
+    duplicateResponse.status === 200 && duplicateBody.ok === true && typeof duplicateBody.key === "string",
+    `duplicate embedded content imports through the Assessment route (${duplicateBody.error ?? duplicateResponse.status})`,
+  );
+  if (!duplicateBody.key) return;
+  const duplicateCreated = await reload(organizationId, duplicateBody.key);
+  const duplicateMaterials = (duplicateCreated.configuration?.materials ?? []).filter(
+    (item) => item.kind === "file",
+  );
+  const originalRemapped = duplicateMaterials.find((item) => item.id === firstMaterial.id)?.assetId;
+  const duplicateRemapped = duplicateMaterials.find((item) => item.id === "duplicate-material-item")?.assetId;
+  equal(originalRemapped, duplicateRemapped, "duplicate identical content and filename shares one new Asset");
+  equal(
+    duplicateCreated.materialAssets.filter((asset) => asset.contentHash === firstAsset.contentHash).length,
+    1,
+    "duplicate identical content and filename records one immutable Asset row",
+  );
+
+  // The same bytes under a different file name stay a separate Asset sharing the
+  // content-addressed storage object (ADR-0076).
+  const renamedFile = structuredClone(exported.file);
+  const renamedConfiguration = renamedFile.snapshot.configuration;
+  if (!renamedConfiguration) throw new Error("The exported file has no configuration.");
+  const renamedMaterial = renamedConfiguration.materials.find((item) => item.kind === "file");
+  if (!renamedMaterial || renamedMaterial.assetId === undefined) throw new Error("The source needs a file Material.");
+  const renamedAsset = renamedFile.assets.find((asset) => asset.assetId === renamedMaterial.assetId);
+  if (!renamedAsset) throw new Error("The first file Material Asset was not embedded.");
+  const renamedSourceId = Math.max(...renamedFile.assets.map((asset) => asset.assetId)) + 2000;
+  const renamedExtension =
+    renamedAsset.filename.lastIndexOf(".") >= 0
+      ? renamedAsset.filename.slice(renamedAsset.filename.lastIndexOf("."))
+      : "";
+  renamedFile.assets.push({
+    ...renamedAsset,
+    assetId: renamedSourceId,
+    filename: `renamed-copy${renamedExtension}`,
+  });
+  renamedConfiguration.materials.push({
+    ...renamedMaterial,
+    id: "renamed-material-item",
+    title: "Renamed content Material",
+    assetId: renamedSourceId,
+  });
+  renamedFile.questionKey = "renamed-content-source-absent";
+  const renamedAssessment = await createAssessment(organizationId, {
+    name: "Renamed embedded Asset assessment",
+  });
+  const renamedResponse = await createAssessmentQuestionRoute(
+    request("POST", `/api/admin/assessments/${renamedAssessment.id}/questions`, cookie, {
+      mode: "import",
+      text: serialiseQuestionConfigFile(renamedFile),
+    }),
+    { params: Promise.resolve({ id: String(renamedAssessment.id) }) },
+  );
+  const renamedBody = (await renamedResponse.json()) as { ok?: boolean; key?: string; error?: string };
+  assert(
+    renamedResponse.status === 200 && renamedBody.ok === true && typeof renamedBody.key === "string",
+    `same content under a new file name imports (${renamedBody.error ?? renamedResponse.status})`,
+  );
+  if (!renamedBody.key) return;
+  const renamedCreated = await reload(organizationId, renamedBody.key);
+  const renamedMaterials = (renamedCreated.configuration?.materials ?? []).filter((item) => item.kind === "file");
+  const originalRenamedId = renamedMaterials.find((item) => item.id === renamedMaterial.id)?.assetId;
+  const renamedCopyId = renamedMaterials.find((item) => item.id === "renamed-material-item")?.assetId;
+  assert(
+    originalRenamedId !== undefined && renamedCopyId !== undefined && originalRenamedId !== renamedCopyId,
+    "same content under a new file name records a separate immutable Asset",
+  );
+  equal(
+    renamedCreated.materialAssets.find((asset) => asset.id === originalRenamedId)?.contentHash,
+    renamedCreated.materialAssets.find((asset) => asset.id === renamedCopyId)?.contentHash,
+    "the separate Assets share the same content hash",
+  );
+
+  // Legacy v1 compatibility: a v1 file never embeds bytes; when its Asset ids
+  // resolve on the source Question it imports by cloning them.
+  const legacyFile = structuredClone(exported.file) as unknown as Record<string, unknown>;
+  delete legacyFile.assets;
+  legacyFile.format = QUESTION_CONFIG_FILE_LEGACY_FORMAT;
+  const legacyText = JSON.stringify(legacyFile);
+  const legacyParsed = parseQuestionConfigFile(legacyText, {
+    questionKey: source.key,
+    questionType: source.type,
+  });
+  assert(legacyParsed.ok, `the v1 compatibility file parses (${legacyParsed.ok ? "ok" : legacyParsed.error})`);
+  if (legacyParsed.ok) {
+    equal(legacyParsed.file.format, QUESTION_CONFIG_FILE_LEGACY_FORMAT, "the v1 file keeps its legacy format id");
+    equal(legacyParsed.file.assets.length, 0, "a v1 file never carries embedded Assets");
+  }
+  const legacyAssessment = await createAssessment(organizationId, {
+    name: "Legacy v1 import assessment",
+  });
+  const legacyResponse = await createAssessmentQuestionRoute(
+    request("POST", `/api/admin/assessments/${legacyAssessment.id}/questions`, cookie, {
+      mode: "import",
+      text: legacyText,
+    }),
+    { params: Promise.resolve({ id: String(legacyAssessment.id) }) },
+  );
+  const legacyBody = (await legacyResponse.json()) as { ok?: boolean; key?: string; error?: string };
+  assert(
+    legacyResponse.status === 200 && legacyBody.ok === true && typeof legacyBody.key === "string",
+    `a v1 file imports when its Asset ids resolve (${legacyBody.error ?? legacyResponse.status})`,
+  );
+  if (legacyBody.key) {
+    const legacyCreated = await reload(organizationId, legacyBody.key);
+    const legacyAssetIds = (legacyCreated.configuration?.materials ?? [])
+      .filter((item) => item.kind === "file" && typeof item.assetId === "number")
+      .map((item) => item.assetId as number);
+    assert(
+      legacyAssetIds.length > 0 && legacyAssetIds.every((id) => !referencedIds.includes(id)),
+      "the v1 import clones the source Assets onto the new Question",
+    );
+  }
+
+  // v1 with a missing source Question fails clearly.
+  const legacyMissing = structuredClone(exported.file) as unknown as Record<string, unknown>;
+  delete legacyMissing.assets;
+  legacyMissing.format = QUESTION_CONFIG_FILE_LEGACY_FORMAT;
+  legacyMissing.questionKey = "legacy-source-question-not-here";
+  const legacyMissingAssessment = await createAssessment(organizationId, {
+    name: "Legacy v1 missing source assessment",
+  });
+  const legacyMissingResponse = await createAssessmentQuestionRoute(
+    request("POST", `/api/admin/assessments/${legacyMissingAssessment.id}/questions`, cookie, {
+      mode: "import",
+      text: JSON.stringify(legacyMissing),
+    }),
+    { params: Promise.resolve({ id: String(legacyMissingAssessment.id) }) },
+  );
+  const legacyMissingBody = (await legacyMissingResponse.json()) as { ok?: boolean; error?: string };
+  assert(
+    legacyMissingResponse.status === 422 &&
+      typeof legacyMissingBody.error === "string" &&
+      legacyMissingBody.error.includes("legacy-source-question-not-here") &&
+      legacyMissingBody.error.includes("pfe-question-config/2"),
+    "a v1 file whose source Assets do not resolve fails with a clear reason",
+  );
+
+  // v1 with the source Question present but a missing Asset id also fails clearly.
+  const legacyBadAsset = structuredClone(legacyFile) as unknown as {
+    snapshot: { configuration: { materials: Array<Record<string, unknown>> } };
+  };
+  const legacyMaterial = legacyBadAsset.snapshot.configuration.materials.find((item) => item.kind === "file");
+  if (legacyMaterial) legacyMaterial.assetId = 999999;
+  const legacyBadAssessment = await createAssessment(organizationId, {
+    name: "Legacy v1 missing Asset assessment",
+  });
+  const legacyBadResponse = await createAssessmentQuestionRoute(
+    request("POST", `/api/admin/assessments/${legacyBadAssessment.id}/questions`, cookie, {
+      mode: "import",
+      text: JSON.stringify(legacyBadAsset),
+    }),
+    { params: Promise.resolve({ id: String(legacyBadAssessment.id) }) },
+  );
+  const legacyBadBody = (await legacyBadResponse.json()) as { ok?: boolean; error?: string };
+  assert(
+    legacyBadResponse.status === 422 &&
+      typeof legacyBadBody.error === "string" &&
+      legacyBadBody.error.includes("999999") &&
+      legacyBadBody.error.includes("not on Question"),
+    "a v1 file with a missing Asset id fails naming the id and source Question",
+  );
+
+  // Malformed v2 files are refused with errors naming the offending part.
+  const noAssets = structuredClone(exported.file) as unknown as Record<string, unknown>;
+  delete noAssets.assets;
+  const noAssetsParsed = parseQuestionConfigFile(JSON.stringify(noAssets), { questionType: source.type });
+  assert(
+    !noAssetsParsed.ok && /must carry an assets array/.test(noAssetsParsed.error),
+    "a v2 file without assets is refused clearly",
+  );
+  const badBase64 = structuredClone(exported.file);
+  badBase64.assets[0].base64 = "not base64!";
+  const badBase64Parsed = parseQuestionConfigFile(JSON.stringify(badBase64), { questionType: source.type });
+  assert(
+    !badBase64Parsed.ok &&
+      new RegExp(`asset 1 \\(\"`).test(badBase64Parsed.error) &&
+      /base64/.test(badBase64Parsed.error),
+    "a malformed embedded base64 value is refused naming the asset",
+  );
+  const missingEmbedded = structuredClone(exported.file);
+  const sourceConfigForMissing = missingEmbedded.snapshot.configuration;
+  const missingMaterial = sourceConfigForMissing?.materials.find((item) => item.kind === "file");
+  if (missingMaterial && missingMaterial.assetId !== undefined) {
+    missingEmbedded.assets = missingEmbedded.assets.filter((asset) => asset.assetId !== missingMaterial.assetId);
+  }
+  const missingEmbeddedParsed = parseQuestionConfigFile(JSON.stringify(missingEmbedded), {
+    questionType: source.type,
+  });
+  assert(
+    !missingEmbeddedParsed.ok && /references Asset id/.test(missingEmbeddedParsed.error),
+    "a v2 file missing an embedded Asset for a reference is refused naming the Asset id",
+  );
+  const v1WithAssets = structuredClone(exported.file);
+  v1WithAssets.format = QUESTION_CONFIG_FILE_LEGACY_FORMAT;
+  const v1WithAssetsParsed = parseQuestionConfigFile(JSON.stringify(v1WithAssets), {
+    questionType: source.type,
+  });
+  assert(
+    !v1WithAssetsParsed.ok && /does not carry embedded assets/.test(v1WithAssetsParsed.error),
+    "a v1 file carrying embedded Assets is refused",
+  );
+  const tampered = structuredClone(exported.file);
+  tampered.questionKey = "tampered-hash-source-absent";
+  const tamperedAsset = tampered.assets[0];
+  const tamperedBytes = Uint8Array.from(Buffer.from(tamperedAsset.base64, "base64"));
+  tamperedBytes[0] = (tamperedBytes[0] + 1) % 256;
+  tamperedAsset.base64 = Buffer.from(tamperedBytes).toString("base64");
+  const tamperedAssessment = await createAssessment(organizationId, {
+    name: "Tampered embedded Asset assessment",
+  });
+  const tamperedResponse = await createAssessmentQuestionRoute(
+    request("POST", `/api/admin/assessments/${tamperedAssessment.id}/questions`, cookie, {
+      mode: "import",
+      text: serialiseQuestionConfigFile(tampered),
+    }),
+    { params: Promise.resolve({ id: String(tamperedAssessment.id) }) },
+  );
+  const tamperedBody = (await tamperedResponse.json()) as { ok?: boolean; error?: string };
+  assert(
+    tamperedResponse.status === 422 &&
+      typeof tamperedBody.error === "string" &&
+      tamperedBody.error.includes("content hash") &&
+      tamperedBody.error.includes(tamperedAsset.filename),
+    "an embedded Asset whose bytes do not match its content hash is refused naming it",
+  );
+  equal(
+    QUESTION_CONFIG_FILE_MAX_BYTES,
+    10 * 1024 * 1024,
+    "the Question configuration file cap is 10 MiB",
+  );
+  const oversizeParsed = parseQuestionConfigFile(exportedText, {
+    questionKey: source.key,
+    questionType: source.type,
+    byteLength: QUESTION_CONFIG_FILE_MAX_BYTES + 1,
+  });
+  assert(
+    !oversizeParsed.ok && /larger than the 10 MB configuration-file limit/.test(oversizeParsed.error),
+    "an over-cap v2 file is refused before parsing with the 10 MB limit message",
+  );
+
+  // Answer-key files never emit or retain Materials in v2.
+  const answerKey = await reload(organizationId, "it-json-incident-extraction");
+  const answerKeyResponse = await exportConfigurationRoute(
+    request("GET", `/api/admin/questions/${answerKey.key}/configuration/export`, cookie),
+    { params: Promise.resolve({ key: answerKey.key }) },
+  );
+  const answerKeyText = await answerKeyResponse.text();
+  const answerKeyParsed = parseQuestionConfigFile(answerKeyText, {
+    questionKey: answerKey.key,
+    questionType: answerKey.type,
+  });
+  assert(answerKeyParsed.ok, `the answer-key v2 file parses (${answerKeyParsed.ok ? "ok" : answerKeyParsed.error})`);
+  if (answerKeyParsed.ok) {
+    equal(answerKeyParsed.file.format, "pfe-question-config/2", "the answer-key export is v2");
+    equal(answerKeyParsed.file.assets.length, 0, "an answer-key v2 file carries no embedded Assets");
+    assert(!("materials" in answerKeyParsed.file.snapshot), "an answer-key v2 file carries no Materials");
+  }
 }
 
 async function testSaveSemantics(organizationId: number, admin: AuthIdentity): Promise<void> {
@@ -3149,6 +3571,16 @@ function testReferencePromptContract(): void {
       ) === promptHash,
       "an empty Reference prompt attachment list leaves the fingerprint unchanged",
     );
+    const embeddedAssets = [7, 12].map((assetId) => ({
+      assetId,
+      contentHash: "a".repeat(64),
+      filename: `asset-${assetId}.txt`,
+      mimeType: "text/plain",
+      sizeBytes: 3,
+      base64: "YWJj",
+      extractedText: "abc",
+      extraction: null,
+    }));
     const parsedWithAttachments = parseQuestionConfigFile(
       JSON.stringify({
         format: QUESTION_CONFIG_FILE_FORMAT,
@@ -3159,10 +3591,14 @@ function testReferencePromptContract(): void {
         actor: { userId: 1, name: "Admin" },
         hashes: { configHash: withAttachmentHash, harnessHash: "h", materialHash: "m" },
         snapshot: { shell, configuration: withAttachments.value },
+        assets: embeddedAssets,
       }),
       { questionKey: "finance-vendor-invoice-audit", questionType: "open_ended" },
     );
-    assert(parsedWithAttachments.ok, "an exported file carrying Reference prompt attachments parses cleanly");
+    assert(
+      parsedWithAttachments.ok,
+      `an exported file carrying Reference prompt attachments parses cleanly (${parsedWithAttachments.ok ? "ok" : parsedWithAttachments.error})`,
+    );
     if (parsedWithAttachments.ok) {
       equal(
         parsedWithAttachments.file.snapshot.configuration?.referencePromptAttachments?.length,
@@ -3183,6 +3619,7 @@ function testReferencePromptContract(): void {
           shell,
           configuration: { ...withAttachments.value, referencePromptAttachments: "not-an-array" },
         },
+        assets: embeddedAssets,
       }),
       { questionKey: "finance-vendor-invoice-audit", questionType: "open_ended" },
     );
@@ -3199,6 +3636,7 @@ function testReferencePromptContract(): void {
       actor: { userId: 1, name: "Admin" },
       hashes: { configHash: legacyHash, harnessHash: "h", materialHash: "m" },
       snapshot: { shell, configuration: authored.value },
+      assets: [],
     }),
     { questionKey: "finance-vendor-invoice-audit", questionType: "open_ended" },
   );
@@ -3273,6 +3711,10 @@ testCase(
 testCase(
   "config import clones the full Question configuration (#319)",
   withShared(({ organizationId, admin }) => testConfigurationFileClone(organizationId, admin)),
+);
+testCase(
+  "Question config v2 embeds Assets, imports without the source, deduplicates and keeps v1 compatible (#426)",
+  withShared(({ organizationId, admin }) => testQuestionConfigV2EmbeddedAssets(organizationId, admin)),
 );
 testCase(
   "save appends an immutable version and drops Ready",

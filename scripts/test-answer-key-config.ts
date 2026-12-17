@@ -207,6 +207,42 @@ suite("answer-key-config", async () => {
         `${type}: the legacy import maps no Materials`,
       );
     }
+    // v2 answer-key files carry an empty assets array and never Materials.
+    equal(built.assets.length, 0, `${type}: the exported v2 answer-key file carries no embedded Assets`);
+    assert(
+      !("materials" in JSON.parse(builtText)),
+      `${type}: the exported v2 answer-key file carries no Materials`,
+    );
+    const v1LegacyText = JSON.stringify({
+      ...built,
+      format: "pfe-question-config/1",
+      assets: undefined,
+      snapshot: { ...built.snapshot, materials: [legacyMaterial] },
+    });
+    const parsedV1 = parseQuestionConfigFile(v1LegacyText, { questionType: type });
+    assert(parsedV1.ok, `${type}: a v1 legacy file with Materials still imports`);
+    if (parsedV1.ok) {
+      assert(!("materials" in parsedV1.file.snapshot), `${type}: the v1 legacy Materials are stripped on import`);
+      equal(parsedV1.file.assets.length, 0, `${type}: a v1 answer-key file carries no embedded Assets`);
+    }
+    const answerKeyWithAssets = JSON.stringify({
+      ...built,
+      assets: [
+        {
+          assetId: 1,
+          contentHash: "a".repeat(64),
+          filename: "legacy.txt",
+          mimeType: "text/plain",
+          sizeBytes: 3,
+          base64: "YWJj",
+        },
+      ],
+    });
+    const parsedWithAssets = parseQuestionConfigFile(answerKeyWithAssets, { questionType: type });
+    assert(
+      !parsedWithAssets.ok && /answer-key Question configuration carries no Materials/.test(parsedWithAssets.error),
+      `${type}: a v2 answer-key file embedding Assets is refused`,
+    );
 
     // Normalisation, examinee view and readiness all ignore legacy Materials.
     equal(normaliseMaterialItems([legacyMaterial], type).length, 0, `${type}: Material normalisation drops legacy answer-key items`);

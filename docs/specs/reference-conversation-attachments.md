@@ -50,8 +50,10 @@ a non-vision Model. A Single prompt never claims the Conversation Files In certi
 
 ## Import/export
 
-The configuration file includes attachments and re-parses/normalises them. Import validates the
-source Question and cloned Assets, refuses capability gaps and reports a clear error when the source
-Question is absent. Export/import replay evidence round-trips. For a Single prompt the same file
-carries `referencePromptAttachments`; a cloned Question remaps reference-only upload Assets to its
-own rows.
+The configuration file includes attachments and re-parses/normalises them. A
+`pfe-question-config/2` file embeds every referenced upload Asset's bytes and import recreates
+them on the new Question without the source Question; a legacy `pfe-question-config/1` file
+validates the source Question and cloned Assets and reports a clear error when the source or an
+Asset id is absent. Import refuses capability gaps. Export/import replay evidence round-trips.
+For a Single prompt the same file carries `referencePromptAttachments`; an imported or cloned
+Question remaps reference-only upload Assets to its own rows (#426, ADR-0084).

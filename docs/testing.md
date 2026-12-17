@@ -1610,9 +1610,13 @@ and Reference Answer, and configured with no `questions/<key>/` directory; rollb
 a snapshot as a **new** version and requires revalidation, keeping history linear; and the
 HTTP workbench read/save/rollback routes enforce the flag, Admin role and Organization
 scope. It also pins the exported configuration file contract (#208/#209): the
-`pfe-question-config/1` shape with its provenance and fingerprints, deterministic bytes for
-the same saved version, the filename and attachment headers (including a hostile Question
-key), the same-Question/same-type/format/shape/size refusals, the round trip of an exported
+`pfe-question-config/2` shape with embedded referenced Asset bytes (content hash, filename,
+MIME type, byte size, base64 and extraction metadata) and the legacy `pfe-question-config/1`
+compatibility, deterministic bytes for the same saved version, the 10 MiB cap and malformed
+v2 refusals naming the offending part, v2 import without the source Question, asset
+clone/dedup and remap, v1 success-and-clear-failure, answer-key v2 files carrying no
+Materials/assets, the filename and attachment headers (including a hostile Question key),
+the same-question/same-type/format/shape/size refusals, the round trip of an exported
 file back through the unchanged save path (appending no version when nothing changed), the
 New-question Import clone keeping the full configuration (Reference, agent document, rubric
 fields/guidance and the Deliverable Behaviour tag, Materials with new Asset rows cloned from the

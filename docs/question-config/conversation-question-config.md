@@ -1,6 +1,6 @@
 # Conversation question configuration file: schema and field guide
 
-**Status:** written 9 December 2026 against commit `dc62bd3` (the config export/import batch #208/#209 and the Material-title identifier wave #215/#216). The format is `pfe-question-config/1`. The code is the final authority: `src/lib/question-config-file.ts` owns the import/export contract and `src/lib/question-configuration.ts` owns save-time validation.
+**Status:** written 9 December 2026 against commit `dc62bd3` (the config export/import batch #208/#209 and the Material-title identifier wave #215/#216); **advanced 17 December 2026 (#426):** the current format is `pfe-question-config/2`, which embeds referenced Asset bytes, and the legacy `pfe-question-config/1` shape remains importable while its Asset ids resolve ([ADR-0084](../adr/0084-versioned-config-files-with-embedded-materials.md), [spec](../specs/config-files-with-embedded-materials.md)). The code is the final authority: `src/lib/question-config-file.ts` owns the import/export contract and `src/lib/question-configuration.ts` owns save-time validation. The schema files in this folder describe the v1 shape; a v2 file adds the top-level `assets` array described in §5.10.
 
 This document exists for one job: **an author — human or model — who has never seen this repository should be able to read it and produce a valid Conversation question configuration JSON, and understand what every value means.** It is written to be read alongside three files in this folder:
 
@@ -29,7 +29,7 @@ Consequences an author must internalise:
 | **Clones into a new Question** | Import starts a new Question with its own key; the file's `questionKey` is provenance and the source of file Material Assets, not the new key. Importing into an existing Question from the editor is not offered; rollback restores that Question's own versions. |
 | **Carries no display metadata** | Title, Function and Expected output are *not* in a versioned snapshot. A clone derives a title from the source key and leaves Expected output for the author. They live on the Question row, not in this document. |
 | **Is a draft seed, not a trusted write** | Import checks the file's *shape* only. Create re-validates semantics (template placeholders, weights, model allowlist, capability/model compatibility, Material titles, field targets, and so on) and recomputes `hashes`. A file may pass Import and still be refused by Create, with a readable reason. |
-| **Is capped at 1 MiB** | Checked before parsing. |
+| **Is capped at 10 MiB** | Checked before parsing. |
 | **Is deterministic, not hand-owned** | Real exports are byte-identical for the same version. The `hashes`, `version`, `createdAt` and `actor` are server provenance. For a file authored from scratch they may be plausible placeholders; Import does not verify them and Save recomputes them. |
 
 ---
@@ -60,8 +60,9 @@ Consequences an author must internalise:
 ## 3. The file at a glance
 
 ```text
-pfe-question-config/1 file
-├── format                  "pfe-question-config/1"
+pfe-question-config/2 file
+├── format                  "pfe-question-config/2" (v1 remains importable)
+├── assets[]                embedded referenced Assets (v2; §5.10)
 ├── questionKey             the target Question's immutable key
 ├── questionType            "conversation"
 ├── version                 saved configuration version (provenance)
@@ -119,7 +120,7 @@ Legend: **Req** = required by the schema and present in every real export. Optio
 
 | Field | Req | Type | What to put, and what it means |
 | --- | --- | --- | --- |
-| `format` | ✓ | const string | Exactly `"pfe-question-config/1"`. Any other value is refused ("format version is not supported"). |
+| `format` | ✓ | const string | Exactly `"pfe-question-config/2"` for a current export; `"pfe-question-config/1"` is accepted as the legacy format. Any other value is refused ("format version is not supported"). |
 | `questionKey` | ✓ | string | The target Question's immutable key (`^[a-z0-9]+(-[a-z0-9]+)*$`, ≤60 chars). Import refuses a mismatch: `This file belongs to Question "a", not "b".` |
 | `questionType` | ✓ | const string | Exactly `"conversation"`. Import refuses a type that differs from the target Question ("a Question's type is fixed at creation"). |
 | `version` | ✓ | integer ≥1 | The saved version this snapshot came from. Import never trusts it; Save appends a new version if the instrument changed. Use `1` for a from-scratch file. |
@@ -306,6 +307,23 @@ A Single prompt's configuration also carries the optional `referencePromptAttach
 
 ---
 
+### 5.10 Top-level `assets` (v2)
+
+A `pfe-question-config/2` file carries one entry for every referenced file Material,
+image Material and reference upload (Reference prompt / Reference conversation
+upload attachments). A v1 file has no `assets` array and never embeds bytes; a v2
+file without `assets`, missing a referenced id, embedding an unreferenced id, or
+carrying an answer-key Material/asset is refused. Each entry has `assetId` (the
+source Asset id the snapshot references), `contentHash` (lowercase SHA-256 hex of
+the decoded bytes), `filename`, `mimeType`, `sizeBytes`, `base64` (standard base64
+bytes), and optionally `extractedText` / `extraction` preserving the exported
+Asset's extraction metadata. Import verifies the hash, size, base64 and accepted
+file type, stores the bytes content-addressed, recreates immutable Assets on the
+new Question (deduplicating identical content hash + filename) and remaps every
+material and reference-upload id. It works without the source Question; a v1 file
+still requires its source Question and Asset ids in the Organization. Answer-key
+files export `assets: []` and no Materials.
+
 ## 6. Cross-field rules the JSON Schema cannot express
 
 These are enforced by the importer, save-time normalisation or Ready. The schema states as much as a schema can; the rest is here.
@@ -382,10 +400,10 @@ For a new file, start from [template-conversation-question-config.json](template
 
 | Refusal (or symptom) | Cause | Fix |
 | --- | --- | --- |
-| `This file's format version is not supported; expected "pfe-question-config/1".` | Wrong/missing `format` | Use exactly `"pfe-question-config/1"` |
+| `This file's format version is not supported; expected "pfe-question-config/2" or the legacy "pfe-question-config/1".` | Wrong/missing `format` | Use exactly `"pfe-question-config/2"` (or a legacy v1 file) |
 | `This file belongs to Question "a", not "b".` | `questionKey` does not match the target | Author the file for the target's key; do not cross-import |
 | `This file is a … Question configuration, but "…" is a … Question; a Question's type is fixed at creation.` | Wrong `questionType` or `snapshot.shell.type` | Create the target as a Conversation, or edit the matching Question |
-| `This file is not valid JSON.` / `This file is larger than the 1 MB configuration-file limit.` | Malformed or oversized file | Validate the JSON; keep the file under 1 MiB |
+| `This file is not valid JSON.` / `This file is larger than the 10 MB configuration-file limit.` | Malformed or oversized file | Validate the JSON; keep the file under 10 MiB |
 | `Unknown template variable {{x}}. Supported: …` | System prompt references a variable that is neither reserved nor an in-context Material title | Fix or remove the placeholder; insert only variables the chips/preview offer |
 | `Material reference {{x}} not available: no Material Item in the Agent's context has that identifier. Available: …` | You referenced a Material that is not `inAgentContext`, or the title changed | Toggle the item into the agent context or fix the reference |
 | `Material Item N's title "…" is reserved for a built-in template variable` / `… share the title "…"` | Title equals `materials`/`problemStatement`/`questionContext`/`material_N`, or is duplicated | Rename the Material |
@@ -408,7 +426,7 @@ Import is intentionally more tolerant than Save. If a file imports, review the d
 
 Two layers:
 
-**JSON Schema (shape).** The schema is draft-07 and validates with the repository's already-installed `ajv` v6:
+**JSON Schema (shape).** The schema file below is draft-07 and describes the legacy `pfe-question-config/1` shape (it validates with the repository's already-installed `ajv` v6); a v2 file is the same shape plus the top-level `assets` array in §5.10:
 
 ```bash
 node -e '
@@ -430,7 +448,7 @@ Any draft-07 validator works (`ajv-cli validate --spec=draft7`, Python `jsonsche
 
 ## 11. Pre-flight checklist
 
-- [ ] `format` is `pfe-question-config/1`; `questionKey`/`questionType` match an existing Conversation Question.
+- [ ] `format` is `pfe-question-config/2` (with `assets` embedding every referenced Asset) or a legacy `pfe-question-config/1`; `questionKey`/`questionType` match the Conversation Question (a v2 import does not need the source Question).
 - [ ] `snapshot.shell.type` is `conversation`; `options` is `[]`; `testCases` is `[]`.
 - [ ] Weights are 0–100 and sum to exactly 100 (default 45/45/10).
 - [ ] `goalSessionTokens`, if present, ≤ `maxSessionTokens`.

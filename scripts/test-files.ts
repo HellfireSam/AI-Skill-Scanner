@@ -82,6 +82,7 @@ import {
   parseQuestionConfigFile,
   serialiseQuestionConfigFile,
 } from "../src/lib/question-config-file";
+import { buildQuestionConfigAssets } from "../src/lib/question-config-assets";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { executionCertificateNotes } from "../src/lib/validation-report";
@@ -1501,19 +1502,7 @@ async function testReferenceConversationAttachments(
   const [latestVersion] = await configurationHistory(organizationId, reloaded.id);
   if (!latestVersion) throw new Error("the configured Question has no version to export");
   const configText = serialiseQuestionConfigFile(
-    buildQuestionConfigFile({
-      questionKey: reloaded.key,
-      questionType: reloaded.type,
-      version: latestVersion.version,
-      createdAt: latestVersion.createdAt,
-      actor: { userId: latestVersion.actorUserId, name: latestVersion.actorName },
-      hashes: {
-        configHash: latestVersion.configHash,
-        harnessHash: latestVersion.harnessHash,
-        materialHash: latestVersion.materialHash,
-      },
-      snapshot: latestVersion.snapshot,
-    }),
+    await buildConfigFileFor(organizationId, reloaded, latestVersion),
   );
   const parsedFile = parseQuestionConfigFile(configText, {
     questionKey: QUESTION_KEY,
@@ -1870,6 +1859,29 @@ async function saveSinglePromptMaterials(
 }
 
 /** Direct configuration write for historical/grandfathered/negative fixtures. */
+/** Builds a v2 file for a saved version with its embedded Asset bytes (#426). */
+async function buildConfigFileFor(
+  organizationId: number,
+  question: QuestionRecord,
+  latest: NonNullable<Awaited<ReturnType<typeof configurationHistory>>[number]>,
+): Promise<ReturnType<typeof buildQuestionConfigFile>> {
+  const assets = await buildQuestionConfigAssets(organizationId, question.id, latest.snapshot);
+  return buildQuestionConfigFile({
+    questionKey: question.key,
+    questionType: question.type,
+    version: latest.version,
+    createdAt: latest.createdAt,
+    actor: { userId: latest.actorUserId, name: latest.actorName },
+    hashes: {
+      configHash: latest.configHash,
+      harnessHash: latest.harnessHash,
+      materialHash: latest.materialHash,
+    },
+    snapshot: latest.snapshot,
+    assets,
+  });
+}
+
 async function writeSinglePromptConfiguration(
   organizationId: number,
   key: string,
@@ -1966,19 +1978,7 @@ async function testSinglePromptForwardableAuthoring(
   const [latest] = await configurationHistory(organizationId, saved.id);
   if (!latest) throw new Error("the Single prompt has no configuration version to export");
   const exported = serialiseQuestionConfigFile(
-    buildQuestionConfigFile({
-      questionKey: saved.key,
-      questionType: saved.type,
-      version: latest.version,
-      createdAt: latest.createdAt,
-      actor: { userId: latest.actorUserId, name: latest.actorName },
-      hashes: {
-        configHash: latest.configHash,
-        harnessHash: latest.harnessHash,
-        materialHash: latest.materialHash,
-      },
-      snapshot: latest.snapshot,
-    }),
+    await buildConfigFileFor(organizationId, saved, latest),
   );
   const parsed = parseQuestionConfigFile(exported, { questionKey: key, questionType: "open_ended" });
   assert(parsed.ok, "a Single prompt export carrying Forwardable parses cleanly (#408)");
@@ -2037,7 +2037,7 @@ async function testSinglePromptForwardableAuthoring(
     "a historical Single prompt Material resolves Forwardable from Allow download on (#408)",
   );
   const historicalParsed = parseQuestionConfigFile(
-    serialiseQuestionConfigFile({
+    JSON.stringify({
       format: "pfe-question-config/1",
       questionKey: key,
       questionType: "open_ended",
@@ -2514,19 +2514,7 @@ async function testSinglePromptReferencePromptAttachments(
   const [latest] = await configurationHistory(organizationId, saved.id);
   if (!latest) throw new Error("the Single prompt Reference prompt question has no version to export");
   const exported = serialiseQuestionConfigFile(
-    buildQuestionConfigFile({
-      questionKey: saved.key,
-      questionType: saved.type,
-      version: latest.version,
-      createdAt: latest.createdAt,
-      actor: { userId: latest.actorUserId, name: latest.actorName },
-      hashes: {
-        configHash: latest.configHash,
-        harnessHash: latest.harnessHash,
-        materialHash: latest.materialHash,
-      },
-      snapshot: latest.snapshot,
-    }),
+    await buildConfigFileFor(organizationId, saved, latest),
   );
   const parsed = parseQuestionConfigFile(exported, { questionKey: key, questionType: "open_ended" });
   assert(parsed.ok, "an exported Single prompt file carrying Reference prompt attachments parses");

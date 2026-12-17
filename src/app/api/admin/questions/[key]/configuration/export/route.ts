@@ -4,6 +4,7 @@ import { configurationHistory } from "@/lib/configuration-service";
 import { attachmentResponse } from "@/lib/download-response";
 import { createLogger } from "@/lib/logging";
 import { buildQuestionConfigFile, questionConfigFileName, serialiseQuestionConfigFile } from "@/lib/question-config-file";
+import { buildQuestionConfigAssets, QuestionConfigAssetError } from "@/lib/question-config-assets";
 import { getQuestionByKey } from "@/lib/repository";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,10 @@ export async function GET(
         404,
       );
     }
+    // Embed every referenced Asset's bytes in the v2 file (#426). The snapshot is
+    // the last saved version, never the editor; missing or unclean bytes refuse
+    // the export rather than emit a file that cannot be imported truthfully.
+    const assets = await buildQuestionConfigAssets(guarded.identity.organizationId, question.id, latest.snapshot);
     const body = serialiseQuestionConfigFile(
       buildQuestionConfigFile({
         questionKey: question.key,
@@ -53,6 +58,7 @@ export async function GET(
           materialHash: latest.materialHash,
         },
         snapshot: latest.snapshot,
+        assets,
       }),
     );
     return attachmentResponse({
@@ -63,6 +69,9 @@ export async function GET(
       cacheControl: "private, no-store",
     });
   } catch (error) {
+    if (error instanceof QuestionConfigAssetError) {
+      return apiError("CONFIGURATION_ASSET_UNAVAILABLE", error.message, 500);
+    }
     logger.error("configuration export failed", { error });
     return internalError();
   }
