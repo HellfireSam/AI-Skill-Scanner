@@ -1,0 +1,581 @@
+<!--
+  T-20261216-001 · MCQ-only Assessment report — seven options (A/B/C; D/E smaller type; F/G = E + peer beside/below).
+  Revised 17 Dec 2026 (issuer): the screen shows only
+    1) the score
+    2) the learner label with its four band descriptions
+    3) Next steps with the Foundational AI Skills courses
+  No answer-key-only / "no info" notes, no comparison, no fallback cards.
+  Uses the locked Dossier C report language and chrome; the shared hero,
+  topbar, actions and Attempts strip are unchanged. ?option=A|B|C preselects,
+  ?chrome=0 hides the review bar.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>T-20261216-001 · MCQ-only Assessment report — seven options</title>
+<link rel="stylesheet" href="../../../src/assets/captured.css" />
+<link rel="stylesheet" href="assets/current-src.css" />
+<link rel="stylesheet" href="../../../kit/kit.css" />
+<style>
+  html, body { margin: 0; min-height: 100%; background: var(--white); }
+  [hidden] { display: none !important; }
+  .kit-rb, .kit-rb-controls, .kit-rb a, .kit-rb button { font-size: 10.5px; line-height: 1.45; }
+  .kit-rb-inner { gap: 10px; padding: 6px 16px; }
+  .kit-seg { gap: 4px; }
+  .kit-seg button { padding: 0 7px; }
+  @media (max-width: 1320px) { .kit-rb-note { display: none; } }
+  @media (max-width: 1500px) { .kit-rb-title { display: none; } }
+
+  /* The captured source sets a fixed hero height; the report hero sizes itself. */
+  .AssessmentResult_dashHero__5B5Ym { height: auto; }
+  body:not(.kit-chrome-off) .AssessmentResult_app__lQtaL { height: calc(100dvh - var(--rp-bar, 44px)); }
+  body.kit-chrome-off .AssessmentResult_app__lQtaL { height: 100dvh; }
+
+  /* ------------------------------------------------------------------
+     Dossier C tokens and components. One five-step type scale and three
+     text colours; the options only regroup the score, the learner label
+     and the Next steps courses.
+     ------------------------------------------------------------------ */
+  .rp-wrap {
+    flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+    padding: calc(10px * var(--rep-dh)) 28px calc(12px * var(--rep-dh));
+    --rp-ink: #000000;
+    --rp-muted: #4c5056;
+    --rp-accent: #c52b09;
+    --rp-line: #e7e1da;
+    --rp-line-soft: #ece7e1;
+    --rp-wash: #fff5ed;
+    --rp-orange: #fd5108;
+    --rp-success: #059669;
+    --t-xl: max(32px, calc(48px * var(--rep-dh)));
+    --t-lg: max(18px, calc(26px * var(--rep-dh)));
+    --t-md: max(13px, calc(18px * var(--rep-dh)));
+    --t-sm: max(12px, calc(16px * var(--rep-dh)));
+    --t-xs: max(11px, calc(14px * var(--rep-dh)));
+    --t-aux: max(12.5px, calc(14.5px * var(--rep-dh)));
+    color: var(--rp-ink);
+  }
+
+  /* Keep the shared Attempts strip legible at every fit scale. */
+  .rp-wrap .AssessmentResult_attemptsLabel__JmQ6u { font-size: max(11px, calc(11.5px * var(--rep-dh))); }
+  .rp-wrap .AssessmentResult_attemptN__R8nbu { font-size: max(11px, calc(12px * var(--rep-dh))); }
+  .rp-wrap .AssessmentResult_attemptDate__JMQLu { font-size: max(11px, calc(11.5px * var(--rep-dh))); }
+  .rp-wrap .AssessmentResult_attemptFlag__g01QZ { font-size: max(11px, calc(10.5px * var(--rep-dh))); }
+  .rp-wrap .AssessmentResult_attemptScore__9TkPC { font-size: max(11px, calc(15.5px * var(--rep-dh))); }
+  .rp-wrap .AssessmentResult_dashSub__H3zI2 { font-size: max(13px, calc(13.5px * var(--rep-dh))); }
+  .rp-wrap .AssessmentResult_dashMetaItem__3fFds,
+  .rp-wrap .AssessmentResult_contextLine__KY0b7 { font-size: max(12px, calc(12.5px * var(--rep-dh))); }
+
+  /* Cards */
+  .rp-card {
+    min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column;
+    border: 1px solid var(--rp-line); border-radius: calc(8px * var(--rep-dh));
+    background: #fff; padding: calc(12px * var(--rep-dh)) calc(18px * var(--rep-dh)) calc(13px * var(--rep-dh));
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 6px 18px rgba(16, 24, 40, .04);
+  }
+  .rp-card-head { display: flex; align-items: center; gap: calc(8px * var(--rep-dh)); margin-bottom: calc(7px * var(--rep-dh)); }
+  .rp-card-head::before { content: ""; flex: none; width: 3px; height: calc(16px * var(--rep-dh)); background: var(--rp-orange); border-radius: 2px; }
+  .rp-next-head::before { display: none; }
+  .rp-card-title { margin: 0; font-family: var(--sans); font-size: var(--t-md); font-weight: 700; line-height: 1.3; color: var(--rp-ink); }
+  .rp-eyebrow { display: block; font-family: var(--sans); font-size: var(--t-xs); font-weight: 700; letter-spacing: .01em; color: var(--rp-muted); }
+  .rp-overline { display: block; font-size: var(--t-aux); line-height: 1.4; color: var(--rp-muted); }
+  .rp-top-rule { height: 1px; margin: calc(9px * var(--rep-dh)) 0; border: 0; background: var(--rp-line-soft); }
+
+  /* Score ring */
+  .mcq-score { display: flex; flex-direction: column; align-items: center; gap: calc(3px * var(--rep-dh)); }
+  .mcq-gauge { flex: none; width: max(120px, calc(180px * var(--rep-dh))); }
+  .mcq-gauge-wrap { position: relative; width: max(120px, calc(180px * var(--rep-dh))); height: max(120px, calc(180px * var(--rep-dh))); }
+  .mcq-gauge-wrap svg { display: block; width: 100%; height: 100%; }
+  .mcq-gauge-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+  .mcq-gauge-num { font-family: var(--sans); font-size: var(--t-xl); font-weight: 700; color: var(--rp-ink); font-variant-numeric: tabular-nums; }
+  .mcq-gauge-out { margin-top: 4px; font-size: max(11px, calc(14px * var(--rep-dh))); color: var(--rp-muted); }
+
+  /* Learner label and the four band descriptions */
+  .mcq-label { min-width: 0; display: flex; flex-direction: column; }
+  .mcq-label-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: calc(6px * var(--rep-dh)); }
+  .mcq-label-name { font-family: var(--sans); font-size: max(22px, calc(32px * var(--rep-dh))); font-weight: 700; line-height: 1.05; color: var(--rp-ink); }
+  .mcq-label-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(4px * var(--rep-dh)); }
+  .mcq-label-cards.is-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(8px * var(--rep-dh)) calc(20px * var(--rep-dh)); }
+  .mcq-label-card { min-width: 0; padding: calc(5px * var(--rep-dh)) calc(9px * var(--rep-dh)); border-radius: calc(6px * var(--rep-dh)); }
+  .mcq-label-card.is-current { background: var(--rp-wash); }
+  .mcq-lcard-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .mcq-lcard-name { font-size: max(12px, calc(18px * var(--rep-dh))); font-weight: 700; line-height: 1.25; color: var(--rp-ink); }
+  .mcq-lcard-range { font-size: max(11px, calc(15px * var(--rep-dh))); line-height: 1.25; color: var(--rp-muted); white-space: nowrap; }
+  .mcq-lcard-copy { display: block; font-size: max(12px, calc(18px * var(--rep-dh))); line-height: 1.36; color: var(--rp-muted); text-wrap: pretty; }
+  .mcq-label-card.is-current .mcq-lcard-copy { color: var(--rp-ink); }
+
+  /* Next steps: the three Foundational AI Skills courses, as rows or tiles. */
+  .mcq-next { min-width: 0; }
+  .mcq-next-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .mcq-step { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(11px * var(--rep-dh)); padding: calc(8px * var(--rep-dh)) 0; border-bottom: 1px solid var(--rp-line-soft); }
+  .mcq-step:last-child { border-bottom: 0; }
+  .mcq-step-num { font-family: var(--sans); font-size: var(--t-md); font-weight: 700; line-height: 1.3; color: var(--rp-accent); font-variant-numeric: tabular-nums; }
+  .mcq-step-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .mcq-step-title { font-size: var(--t-md); font-weight: 700; line-height: 1.3; color: var(--rp-ink); text-decoration: none; }
+  .mcq-step-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .mcq-step-meta { font-size: var(--t-xs); line-height: 1.3; color: var(--rp-muted); }
+  .mcq-step-arrow { flex: none; width: calc(18px * var(--rep-dh)); height: calc(18px * var(--rep-dh)); color: var(--rp-accent); }
+  .mcq-step-arrow svg { display: block; width: 100%; height: 100%; }
+  .mcq-next-footer { margin-top: auto; padding-top: calc(8px * var(--rep-dh)); display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-sm); font-weight: 700; line-height: 1.4; color: var(--rp-accent); text-decoration: none; }
+  .mcq-next-footer:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .mcq-next-footer svg { width: calc(16px * var(--rep-dh)); height: calc(16px * var(--rep-dh)); }
+
+  /* B: three course tiles in one row. */
+  .mcq-course-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 1 auto; }
+  .mcq-course { min-width: 0; display: flex; flex-direction: column; gap: calc(4px * var(--rep-dh)); padding: calc(4px * var(--rep-dh)) calc(18px * var(--rep-dh)) calc(8px * var(--rep-dh)); border-left: 1px solid var(--rp-line-soft); color: inherit; text-decoration: none; }
+  .mcq-course:first-child { border-left: 0; padding-left: 0; }
+  .mcq-course:last-child { padding-right: 0; }
+  .mcq-course-num { font-family: var(--sans); font-size: var(--t-md); font-weight: 700; line-height: 1.3; color: var(--rp-accent); font-variant-numeric: tabular-nums; }
+  .mcq-course-title { font-size: var(--t-md); font-weight: 700; line-height: 1.35; color: var(--rp-ink); }
+  .mcq-course:hover .mcq-course-title { text-decoration: underline; text-underline-offset: 3px; }
+  .mcq-course-meta { margin-top: auto; padding-top: calc(8px * var(--rep-dh)); font-size: var(--t-xs); line-height: 1.3; color: var(--rp-muted); }
+  .mcq-course-arrow { width: calc(18px * var(--rep-dh)); height: calc(18px * var(--rep-dh)); margin-top: calc(4px * var(--rep-dh)); color: var(--rp-accent); }
+  .mcq-course-arrow svg { display: block; width: 100%; height: 100%; }
+
+  /* Option switch */
+  .mcq-opt { display: none; min-height: 0; }
+  body[data-option="A"] .mcq-opt-a,
+  body[data-option="B"] .mcq-opt-b,
+  body[data-option="C"] .mcq-opt-c,
+  body[data-option="D"] .mcq-opt-c,
+  body[data-option="E"] .mcq-opt-c,
+  body[data-option="F"] .mcq-opt-c,
+  body[data-option="G"] .mcq-opt-c { display: grid; }
+  .mcq-opt > * { min-width: 0; }
+
+  /* ============================ A · Dossier ============================ */
+  body[data-option="A"] .mcq-opt-a {
+    display: flex; align-items: stretch; gap: calc(10px * var(--rep-dh));
+  }
+  .mcq-opt-a .mcq-rail {
+    flex: 0 0 440px; width: 440px; gap: calc(8px * var(--rep-dh));
+    padding: calc(14px * var(--rep-dh)) calc(18px * var(--rep-dh));
+  }
+  .mcq-opt-a .mcq-label { flex: 1 1 auto; min-height: 0; }
+  .mcq-opt-a .mcq-label-cards { flex: 1 1 auto; align-content: space-between; }
+  .mcq-opt-a .mcq-next { flex: 1 1 auto; padding: calc(14px * var(--rep-dh)) calc(20px * var(--rep-dh)) calc(13px * var(--rep-dh)); }
+  .mcq-opt-a .mcq-step { flex: 1 1 0; }
+
+  /* ============================ B · Summary ============================ */
+  body[data-option="B"] .mcq-opt-b {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(10px * var(--rep-dh));
+    align-content: start;
+  }
+  .mcq-opt-b .mcq-summary { padding: calc(16px * var(--rep-dh)) calc(22px * var(--rep-dh)); }
+  .mcq-summary-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(28px * var(--rep-dh)); }
+  .mcq-summary-grid .mcq-label { border-left: 1px solid var(--rp-line-soft); padding-left: calc(28px * var(--rep-dh)); }
+  .mcq-opt-b .mcq-next { padding: calc(14px * var(--rep-dh)) calc(22px * var(--rep-dh)) calc(13px * var(--rep-dh)); }
+  .mcq-opt-b .mcq-next-footer { padding-top: calc(10px * var(--rep-dh)); }
+
+  /* ============================ C · One card ============================ */
+  body[data-option="C"] .mcq-opt-c {
+    grid-template-columns: minmax(0, 1fr); align-content: start;
+  }
+  .mcq-opt-c .mcq-focus { padding: calc(16px * var(--rep-dh)) calc(22px * var(--rep-dh)); }
+  .mcq-focus-grid { display: grid; grid-template-columns: auto minmax(0, 0.95fr) minmax(0, 1.05fr); align-items: stretch; gap: calc(28px * var(--rep-dh)); }
+  .mcq-focus-score { display: flex; align-items: center; justify-content: center; }
+  .mcq-focus-label { display: flex; flex-direction: column; border-left: 1px solid var(--rp-line-soft); padding-left: calc(28px * var(--rep-dh)); }
+  .mcq-focus-label .mcq-label-cards { flex: 1 1 auto; align-content: space-between; }
+  .mcq-focus-next { display: flex; flex-direction: column; border-left: 1px solid var(--rp-line-soft); padding-left: calc(28px * var(--rep-dh)); }
+  .mcq-focus-next .mcq-next-list { flex: 1 1 auto; }
+  .mcq-focus-next .mcq-step { flex: 1 1 0; }
+
+  /* ============ D & E · same one-card layout as C, smaller report type ============
+     Only font sizes change; the ring, spacing, columns and card structure stay C. */
+  body[data-option="D"] .mcq-opt-c {
+    --t-xl: max(32px, calc(44px * var(--rep-dh)));
+    --t-md: max(13px, calc(16px * var(--rep-dh)));
+    --t-sm: max(12px, calc(14px * var(--rep-dh)));
+    --t-xs: max(11px, calc(12.5px * var(--rep-dh)));
+    --t-aux: max(11.5px, calc(13px * var(--rep-dh)));
+  }
+  /* Keep the C card proportions while only the type gets smaller. */
+  body[data-option="D"] .mcq-opt-c .mcq-focus { min-height: calc(485px * var(--rep-dh)); }
+  body[data-option="E"] .mcq-opt-c .mcq-focus,
+  body[data-option="F"] .mcq-opt-c .mcq-focus,
+  body[data-option="G"] .mcq-opt-c .mcq-focus { min-height: calc(455px * var(--rep-dh)); }
+  body[data-option="D"] .mcq-opt-c .mcq-focus-grid,
+  body[data-option="E"] .mcq-opt-c .mcq-focus-grid,
+  body[data-option="F"] .mcq-opt-c .mcq-focus-grid,
+  body[data-option="G"] .mcq-opt-c .mcq-focus-grid { flex: 1 1 auto; }
+  body[data-option="D"] .mcq-opt-c .mcq-focus-label .mcq-label,
+  body[data-option="E"] .mcq-opt-c .mcq-focus-label .mcq-label,
+  body[data-option="F"] .mcq-opt-c .mcq-focus-label .mcq-label,
+  body[data-option="G"] .mcq-opt-c .mcq-focus-label .mcq-label { flex: 1 1 auto; min-height: 0; }
+  body[data-option="D"] .mcq-opt-c .mcq-label-name { font-size: max(24px, calc(28px * var(--rep-dh))); }
+  body[data-option="D"] .mcq-opt-c .mcq-lcard-name,
+  body[data-option="D"] .mcq-opt-c .mcq-lcard-copy { font-size: max(12px, calc(16px * var(--rep-dh))); }
+  body[data-option="D"] .mcq-opt-c .mcq-lcard-range { font-size: max(11px, calc(12.5px * var(--rep-dh))); }
+  body[data-option="D"] .mcq-opt-c .mcq-gauge-out { font-size: max(11px, calc(12.5px * var(--rep-dh))); }
+
+  body[data-option="E"] .mcq-opt-c,
+  body[data-option="F"] .mcq-opt-c,
+  body[data-option="G"] .mcq-opt-c {
+    --t-xl: max(32px, calc(42px * var(--rep-dh)));
+    --t-md: max(13px, calc(15px * var(--rep-dh)));
+    --t-sm: max(12px, calc(13px * var(--rep-dh)));
+    --t-xs: max(11px, calc(11.5px * var(--rep-dh)));
+    --t-aux: max(11.5px, calc(12px * var(--rep-dh)));
+  }
+  body[data-option="E"] .mcq-opt-c .mcq-label-name,
+  body[data-option="F"] .mcq-opt-c .mcq-label-name,
+  body[data-option="G"] .mcq-opt-c .mcq-label-name { font-size: max(22px, calc(26px * var(--rep-dh))); }
+  body[data-option="E"] .mcq-opt-c .mcq-lcard-name,
+  body[data-option="E"] .mcq-opt-c .mcq-lcard-copy,
+  body[data-option="F"] .mcq-opt-c .mcq-lcard-name,
+  body[data-option="F"] .mcq-opt-c .mcq-lcard-copy,
+  body[data-option="G"] .mcq-opt-c .mcq-lcard-name,
+  body[data-option="G"] .mcq-opt-c .mcq-lcard-copy { font-size: max(12px, calc(14px * var(--rep-dh))); }
+  body[data-option="E"] .mcq-opt-c .mcq-lcard-range,
+  body[data-option="F"] .mcq-opt-c .mcq-lcard-range,
+  body[data-option="G"] .mcq-opt-c .mcq-lcard-range { font-size: max(11px, calc(12px * var(--rep-dh))); }
+  body[data-option="E"] .mcq-opt-c .mcq-gauge-out,
+  body[data-option="F"] .mcq-opt-c .mcq-gauge-out,
+  body[data-option="G"] .mcq-opt-c .mcq-gauge-out { font-size: max(11px, calc(12px * var(--rep-dh))); }
+
+  /* ============ F · E (14px) + peer comparison in the score panel ============
+     F mirrors the weighted Dossier C rail: the score wheel and the peer
+     average / percentile sit side by side in the left panel. */
+  .mcq-peer { display: none; min-width: 0; flex: 0 0 200px; width: 200px; flex-direction: column; gap: calc(7px * var(--rep-dh)); }
+  body[data-option="F"] .mcq-peer { display: flex; }
+  body[data-option="F"] .mcq-focus-score { justify-content: flex-start; gap: calc(14px * var(--rep-dh)); }
+  .mcq-peer-num { display: block; margin-top: 1px; font-family: var(--sans); font-size: max(24px, calc(28px * var(--rep-dh))); font-weight: 700; line-height: 1.05; color: var(--rp-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mcq-peer-num span { font-size: var(--t-aux); font-weight: 400; color: var(--rp-muted); }
+  .mcq-peer-from { display: block; margin-top: 2px; font-size: var(--t-aux); line-height: 1.4; color: var(--rp-muted); white-space: nowrap; }
+  .mcq-percentile { display: flex; align-items: flex-start; gap: 6px; }
+  .mcq-percentile-icon { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--rp-accent); }
+  .mcq-percentile p { margin: 0; font-size: var(--t-aux); line-height: 1.4; color: var(--rp-muted); text-wrap: pretty; }
+  .mcq-percentile b { font-weight: 700; color: var(--rp-ink); }
+
+  /* ============ G · E (14px) + peer comparison below the score wheel ============
+     The peer block sits under the wheel in the same narrow score panel as E;
+     the label and Next steps columns keep E's widths. */
+  body[data-option="G"] .mcq-peer { display: flex; flex: 0 0 auto; width: max(120px, calc(180px * var(--rep-dh))); }
+  body[data-option="G"] .mcq-focus-score { flex-direction: column; align-items: center; justify-content: center; gap: calc(10px * var(--rep-dh)); }
+
+  @media (max-width: 1100px) {
+    body:not(.kit-chrome-off) .AssessmentResult_app__lQtaL,
+    body.kit-chrome-off .AssessmentResult_app__lQtaL { height: auto; min-height: calc(100dvh - var(--rp-bar, 0px)); overflow: visible; }
+    body[data-option="A"] .mcq-opt-a { flex-direction: column; align-items: stretch; }
+    .mcq-opt-a .mcq-rail { flex: 1 1 auto; width: 100%; }
+    .mcq-opt-a .mcq-next { flex: 0 0 auto; }
+    .mcq-opt-a .mcq-step, .mcq-focus-next .mcq-step { flex: 0 0 auto; }
+    .mcq-summary-grid, .mcq-focus-grid { grid-template-columns: minmax(0, 1fr); align-items: start; }
+    .mcq-focus-score { justify-content: flex-start; }
+    .mcq-summary-grid .mcq-label, .mcq-focus-label, .mcq-focus-next { border-left: 0; padding-left: 0; border-top: 1px solid var(--rp-line-soft); padding-top: calc(12px * var(--rep-dh)); }
+    .mcq-label-cards.is-grid { grid-template-columns: minmax(0, 1fr); }
+    .mcq-course-cols { grid-template-columns: minmax(0, 1fr); }
+    .mcq-course { border-left: 0; padding-left: 0; padding-right: 0; border-top: 1px solid var(--rp-line-soft); padding-top: calc(12px * var(--rep-dh)); }
+    .mcq-course:first-child { border-top: 0; padding-top: calc(4px * var(--rep-dh)); }
+    .rp-wrap { display: block; }
+  }
+
+  .rp-wrap ::selection { background: var(--rp-wash); color: var(--rp-ink); }
+  .mcq-step-title:focus-visible, .mcq-next-footer:focus-visible, .mcq-course:focus-visible { outline: 2px solid var(--rp-ink); outline-offset: 3px; border-radius: 2px; }
+</style>
+</head>
+<body data-option="A">
+<div class="kit-rb" role="note" aria-label="Proposal review controls">
+  <div class="kit-rb-inner">
+    <span class="kit-rb-id">T-20261216-001</span>
+    <span class="kit-rb-title">MCQ-only Assessment report · score, learner label and Next steps</span>
+    <div class="kit-rb-controls">
+      <span class="kit-seg"><span class="kit-seg-label">Option</span><button type="button" data-kit-set="option:A" aria-pressed="true">A · Dossier</button><button type="button" data-kit-set="option:B" aria-pressed="false">B · Summary</button><button type="button" data-kit-set="option:C" aria-pressed="false">C · One card</button><button type="button" data-kit-set="option:D" aria-pressed="false">D · One card, 16px</button><button type="button" data-kit-set="option:E" aria-pressed="false">E · One card, 14px</button><button type="button" data-kit-set="option:F" aria-pressed="false">F · Peer beside</button><button type="button" data-kit-set="option:G" aria-pressed="false">G · Peer below</button></span>
+      <span class="kit-rb-note">G recommended · E (14px) + peer below the wheel · F keeps it beside · Hide chrome for 1:1</span>
+      <a href="?chrome=0" onclick="event.preventDefault(); document.body.classList.toggle('kit-chrome-off');">Hide chrome</a>
+    </div>
+  </div>
+</div>
+<div class="AssessmentResult_app__lQtaL"><header class="EmployeeTopbar_topbar__xHm4N"><div class="EmployeeTopbar_inner__J2M4f"><a class="EmployeeTopbar_brand__IE9ji" href="../../T-20261214-005/proposal/employee-home-sizing.html"><svg viewBox="0 0 70 53" aria-hidden="true" focusable="false" class="EmployeeTopbar_logo__icpK_"><path d="M51.7,30.3c-2.5.4-3.7,2.2-3.7,5.4s1.7,5.4,4.2,5.4,2.3-.4,4.6-1.5v2.6c-2.7,1.3-4.3,1.6-6.6,1.6s-4.1-.6-5.4-2c-1.4-1.4-2.1-3.3-2.1-5.3,0-4.6,3.4-7.7,8.4-7.7s5.6,1.5,5.6,3.7-1.1,2.4-2.6,2.4-1.5-.2-2.3-.7v-3.9h0ZM39.6,36.4c2.2-2.8,3-3.9,3-5.3s-1.1-2.5-2.5-2.5-1.7.4-2.1.9v5.7l-3.6,4.8v-11h-3.4l-5.7,9.5v-9.5h-2l-5.2,1.3v1.3l2.8.3v11.6h3.7l5.5-9v9h4l5.6-7.1h-.1ZM7.2,32c.8,0,1.3-.2,1.7-.2,2.4,0,3.7,1.6,3.7,4.6s-1.6,5.4-4.5,5.4-.4,0-.8,0v-9.7h0ZM7.2,43.4c.9,0,1.9,0,2.4,0,4.9,0,8-3.1,8-7.8s-2.3-6.9-5.5-6.9-2.3.3-4.9,1.9v-1.9h-1.5l-5.7,1.7v1.4h2.4v16.2l-2.1.5v1.3h9.3v-1.3l-2.4-.5v-4.7h0Z" fill="#000000" fill-rule="nonzero"></path><path d="M49.1,24.8h-15.5l2.6-4.4h15.5l-2.6,4.4ZM69.9,16h-15.5l-2.6,4.4h15.5l2.6-4.4Z" fill="#fd5108" fill-rule="nonzero"></path></svg><span class="EmployeeTopbar_brandWord__HcnZs">AI Skill Scanner</span></a><nav class="EmployeeTopbar_nav__1mjz2" aria-label="Primary"><a class="EmployeeTopbar_link__31zwq " href="../../T-20261214-005/proposal/employee-home-sizing.html">Dashboard</a><a class="EmployeeTopbar_link__31zwq EmployeeTopbar_active__n1GhC" aria-current="page" href="../../T-20261214-006/proposal/employee-assessments.html?list=C&tab=completed">Assessments</a><a class="EmployeeTopbar_link__31zwq " href="../../T-20261214-008/proposal/employee-course-library.html">Course Library</a></nav><div class="EmployeeTopbar_utils__GhEMo"><div class="menu-wrap"><button type="button" class="avatar" aria-label="Account menu" aria-expanded="false"><span aria-hidden="true">KD</span></button></div></div></div></header><div class="AssessmentResult_dashHero__5B5Ym"><div class="AssessmentResult_dashHeroImg__jwBa6" aria-hidden="true"></div><div class="AssessmentResult_dashHeroInner__GtQc1"><div class="AssessmentResult_heroMain__qzJy6"><h1 class="AssessmentResult_dashTitle__7SBXB">Assessment report</h1><p class="AssessmentResult_dashSub__H3zI2">Incident response essentials · Attempt 1 of 1 · Completed 10 December 2026</p><div class="AssessmentResult_dashMeta__wC_bL"><span class="AssessmentResult_dashMetaItem__3fFds"><svg class="AssessmentResult_dashMetaIcon__nKvR2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h14M5 18h14"></path></svg>Total questions: 1</span><span class="AssessmentResult_dashMetaItem__3fFds"><svg class="AssessmentResult_dashMetaIcon__nKvR2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="7" height="7"></rect><rect x="13" y="4" width="7" height="7"></rect><rect x="4" y="13" width="7" height="7"></rect><rect x="13" y="13" width="7" height="7"></rect></svg>Multiple choice: 1</span><span class="AssessmentResult_dashMetaItem__3fFds"><svg class="AssessmentResult_dashMetaIcon__nKvR2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h10M4 17h7"></path></svg>Single prompt: 0</span><span class="AssessmentResult_dashMetaItem__3fFds"><svg class="AssessmentResult_dashMetaIcon__nKvR2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"></path></svg>Conversation: 0</span></div><p class="AssessmentResult_contextLine__KY0b7">Attempt 1 of 1 · average score · <span class="AssessmentResult_contextScore__8PQJi">Final Score 100</span></p></div><div class="AssessmentResult_dashActions__iy0C1"><a class="btn btn-secondary" href="../../T-20261214-005/proposal/employee-home-sizing.html">Back to home</a><a class="btn btn-primary" href="../../T-20261214-006/proposal/employee-assessments.html?list=C&tab=completed">Return to Assessments</a></div></div></div>
+<main class="rp-wrap" data-fit="wrap">
+  <div class="AssessmentResult_attempts__waZ90" role="group" aria-label="Attempts">
+    <span class="AssessmentResult_attemptsLabel__JmQ6u">Attempts</span>
+    <a class="AssessmentResult_attempt__yM2Qz" aria-pressed="true" href="#" onclick="return false;"><span class="AssessmentResult_attemptN__R8nbu">Attempt 1</span><b class="AssessmentResult_attemptScore__9TkPC">100.0</b><span class="AssessmentResult_attemptDate__JMQLu">10 Dec 2026</span></a>
+  </div>
+
+  <!-- A · Dossier: the locked 440px rail carries the score and the learner label
+       with its four descriptions; the right card carries the three Next steps
+       courses. Closest to the weighted report. -->
+  <div class="mcq-opt mcq-opt-a" data-opt="A" data-fit="grid">
+    <section class="rp-card mcq-rail" aria-label="Score and learner label" data-fit="card">
+      <div class="mcq-score">
+        <span class="rp-overline">Overall score</span>
+        <div class="mcq-gauge">
+          <div class="mcq-gauge-wrap">
+            <svg viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+              <circle cx="80" cy="80" r="66" fill="none" stroke="var(--grey-100)" stroke-width="12"></circle>
+              <circle class="mcq-gauge-arc" cx="80" cy="80" r="66" fill="none" stroke="var(--orange)" stroke-width="12" stroke-linecap="round" transform="rotate(-90 80 80)" stroke-dasharray="414.6902302738527" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="mcq-gauge-center" role="img" aria-label="Overall score 100.0 out of 100">
+              <span class="mcq-gauge-num">100.0</span><span class="mcq-gauge-out">/ 100</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <hr class="rp-top-rule" />
+      <div class="mcq-label">
+        <div class="mcq-label-head">
+          <span class="rp-eyebrow">Your learner label</span>
+          <span class="mcq-label-name">Fluent</span>
+        </div>
+        <div class="mcq-label-cards">
+          <div class="mcq-label-card">
+            <span class="mcq-lcard-top"><span class="mcq-lcard-name">Foundational</span><span class="mcq-lcard-range">0–39.9</span></span>
+            <span class="mcq-lcard-copy">A foundational AI user knows basic AI concepts, experiments with AI tools and understands AI outputs need checking.</span>
+          </div>
+          <div class="mcq-label-card">
+            <span class="mcq-lcard-top"><span class="mcq-lcard-name">Emerging</span><span class="mcq-lcard-range">40–64.9</span></span>
+            <span class="mcq-lcard-copy">An emerging AI user crafts clear, context-based prompts, knows AI's limits, and reviews AI outputs critically.</span>
+          </div>
+          <div class="mcq-label-card">
+            <span class="mcq-lcard-top"><span class="mcq-lcard-name">Practicing</span><span class="mcq-lcard-range">65–84.9</span></span>
+            <span class="mcq-lcard-copy">A practicing AI user plans and evaluates AI outputs carefully, designs safe and reusable AI prompts, and builds simple workflows incorporating human oversight.</span>
+          </div>
+          <div class="mcq-label-card is-current" aria-current="true">
+            <span class="mcq-lcard-top"><span class="mcq-lcard-name">Fluent</span><span class="mcq-lcard-range">85–100</span></span>
+            <span class="mcq-lcard-copy">A fluent AI user leads responsible AI projects with strong governance, data and access controls, and continually monitors AI performance.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="rp-card mcq-next" aria-labelledby="next-a-title" data-fit="card">
+      <div class="rp-card-head rp-next-head"><h2 class="rp-card-title" id="next-a-title">Next steps</h2></div>
+      <ol class="mcq-next-list">
+        <li class="mcq-step">
+          <span class="mcq-step-num" aria-hidden="true">1</span>
+          <div class="mcq-step-main"><a class="mcq-step-title" href="../../T-20261214-008/proposal/employee-course-library.html#prompting-foundations">Prompting Foundations: Role, Task and Context</a><span class="mcq-step-meta">Foundational AI Skills · 25 min</span></div>
+          <span class="mcq-step-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></span>
+        </li>
+        <li class="mcq-step">
+          <span class="mcq-step-num" aria-hidden="true">2</span>
+          <div class="mcq-step-main"><a class="mcq-step-title" href="../../T-20261214-008/proposal/employee-course-library.html#structuring-ai-output">Structuring AI Output: Formats and Sections</a><span class="mcq-step-meta">Foundational AI Skills · 20 min</span></div>
+          <span class="mcq-step-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></span>
+        </li>
+        <li class="mcq-step">
+          <span class="mcq-step-num" aria-hidden="true">3</span>
+          <div class="mcq-step-main"><a class="mcq-step-title" href="../../T-20261214-008/proposal/employee-course-library.html#defining-your-audience">Defining Your Audience in AI Prompts</a><span class="mcq-step-meta">Foundational AI Skills · 20 min</span></div>
+          <span class="mcq-step-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></span>
+        </li>
+      </ol>
+      <a class="mcq-next-footer" href="../../T-20261214-008/proposal/employee-course-library.html">Open Course Library <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></a>
+    </section>
+  </div>
+
+  <!-- B · Summary: one wide card with the score on the left and the learner
+       label with its four descriptions in a 2×2 grid on the right; below it,
+       the three Next steps courses as three columns. -->
+  <div class="mcq-opt mcq-opt-b" data-opt="B" data-fit="grid">
+    <section class="rp-card mcq-summary" aria-label="Score and learner label" data-fit="card">
+      <div class="mcq-summary-grid">
+        <div class="mcq-score">
+          <span class="rp-overline">Overall score</span>
+          <div class="mcq-gauge">
+            <div class="mcq-gauge-wrap">
+              <svg viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+                <circle cx="80" cy="80" r="66" fill="none" stroke="var(--grey-100)" stroke-width="12"></circle>
+                <circle class="mcq-gauge-arc" cx="80" cy="80" r="66" fill="none" stroke="var(--orange)" stroke-width="12" stroke-linecap="round" transform="rotate(-90 80 80)" stroke-dasharray="414.6902302738527" stroke-dashoffset="0"></circle>
+              </svg>
+              <div class="mcq-gauge-center" role="img" aria-label="Overall score 100.0 out of 100">
+                <span class="mcq-gauge-num">100.0</span><span class="mcq-gauge-out">/ 100</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="mcq-label">
+          <div class="mcq-label-head">
+            <span class="rp-eyebrow">Your learner label</span>
+            <span class="mcq-label-name">Fluent</span>
+          </div>
+          <div class="mcq-label-cards is-grid">
+            <div class="mcq-label-card">
+              <span class="mcq-lcard-top"><span class="mcq-lcard-name">Foundational</span><span class="mcq-lcard-range">0–39.9</span></span>
+              <span class="mcq-lcard-copy">A foundational AI user knows basic AI concepts, experiments with AI tools and understands AI outputs need checking.</span>
+            </div>
+            <div class="mcq-label-card">
+              <span class="mcq-lcard-top"><span class="mcq-lcard-name">Emerging</span><span class="mcq-lcard-range">40–64.9</span></span>
+              <span class="mcq-lcard-copy">An emerging AI user crafts clear, context-based prompts, knows AI's limits, and reviews AI outputs critically.</span>
+            </div>
+            <div class="mcq-label-card">
+              <span class="mcq-lcard-top"><span class="mcq-lcard-name">Practicing</span><span class="mcq-lcard-range">65–84.9</span></span>
+              <span class="mcq-lcard-copy">A practicing AI user plans and evaluates AI outputs carefully, designs safe and reusable AI prompts, and builds simple workflows incorporating human oversight.</span>
+            </div>
+            <div class="mcq-label-card is-current" aria-current="true">
+              <span class="mcq-lcard-top"><span class="mcq-lcard-name">Fluent</span><span class="mcq-lcard-range">85–100</span></span>
+              <span class="mcq-lcard-copy">A fluent AI user leads responsible AI projects with strong governance, data and access controls, and continually monitors AI performance.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="rp-card mcq-next" aria-labelledby="next-b-title" data-fit="card">
+      <div class="rp-card-head rp-next-head"><h2 class="rp-card-title" id="next-b-title">Next steps</h2></div>
+      <div class="mcq-course-cols">
+        <a class="mcq-course" href="../../T-20261214-008/proposal/employee-course-library.html#prompting-foundations">
+          <span class="mcq-course-num" aria-hidden="true">1</span>
+          <span class="mcq-course-title">Prompting Foundations: Role, Task and Context</span>
+          <span class="mcq-course-meta">Foundational AI Skills · 25 min</span>
+          <span class="mcq-course-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></span>
+        </a>
+        <a class="mcq-course" href="../../T-20261214-008/proposal/employee-course-library.html#structuring-ai-output">
+          <span class="mcq-course-num" aria-hidden="true">2</span>
+          <span class="mcq-course-title">Structuring AI Output: Formats and Sections</span>
+          <span class="mcq-course-meta">Foundational AI Skills · 20 min</span>
+          <span class="mcq-course-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></span>
+        </a>
+        <a class="mcq-course" href="../../T-20261214-008/proposal/employee-course-library.html#defining-your-audience">
+          <span class="mcq-course-num" aria-hidden="true">3</span>
+          <span class="mcq-course-title">Defining Your Audience in AI Prompts</span>
+          <span class="mcq-course-meta">Foundational AI Skills · 20 min</span>
+          <span class="mcq-course-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></span>
+        </a>
+      </div>
+      <a class="mcq-next-footer" href="../../T-20261214-008/proposal/employee-course-library.html">Open Course Library <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></a>
+    </section>
+  </div>
+
+  <!-- C · One card: the score, the learner label with descriptions and the
+       Next steps courses in one card, three columns. -->
+  <div class="mcq-opt mcq-opt-c" data-opt="C" data-fit="grid">
+    <section class="rp-card mcq-focus" aria-label="Assessment result" data-fit="card">
+      <div class="mcq-focus-grid">
+        <div class="mcq-focus-score">
+          <div class="mcq-score">
+            <span class="rp-overline">Overall score</span>
+            <div class="mcq-gauge">
+              <div class="mcq-gauge-wrap">
+                <svg viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+                  <circle cx="80" cy="80" r="66" fill="none" stroke="var(--grey-100)" stroke-width="12"></circle>
+                  <circle class="mcq-gauge-arc" cx="80" cy="80" r="66" fill="none" stroke="var(--orange)" stroke-width="12" stroke-linecap="round" transform="rotate(-90 80 80)" stroke-dasharray="414.6902302738527" stroke-dashoffset="0"></circle>
+                </svg>
+                <div class="mcq-gauge-center" role="img" aria-label="Overall score 100.0 out of 100">
+                  <span class="mcq-gauge-num">100.0</span><span class="mcq-gauge-out">/ 100</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mcq-peer" aria-label="Assessment comparison">
+            <div class="mcq-peer-head">
+              <span class="rp-overline">Peer average</span>
+              <span class="mcq-peer-num">47.4 <span>/ 100</span></span>
+              <span class="mcq-peer-from">from <span>19</span> employees</span>
+            </div>
+            <div class="mcq-percentile">
+              <svg class="mcq-percentile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.4v.2"></path></svg>
+              <p>You scored higher than <b>100%</b> of employees who completed this Assessment.</p>
+            </div>
+          </div>
+        </div>
+        <div class="mcq-focus-label">
+          <div class="mcq-label">
+            <div class="mcq-label-head">
+              <span class="rp-eyebrow">Your learner label</span>
+              <span class="mcq-label-name">Fluent</span>
+            </div>
+            <div class="mcq-label-cards">
+              <div class="mcq-label-card">
+                <span class="mcq-lcard-top"><span class="mcq-lcard-name">Foundational</span><span class="mcq-lcard-range">0–39.9</span></span>
+                <span class="mcq-lcard-copy">A foundational AI user knows basic AI concepts, experiments with AI tools and understands AI outputs need checking.</span>
+              </div>
+              <div class="mcq-label-card">
+                <span class="mcq-lcard-top"><span class="mcq-lcard-name">Emerging</span><span class="mcq-lcard-range">40–64.9</span></span>
+                <span class="mcq-lcard-copy">An emerging AI user crafts clear, context-based prompts, knows AI's limits, and reviews AI outputs critically.</span>
+              </div>
+              <div class="mcq-label-card">
+                <span class="mcq-lcard-top"><span class="mcq-lcard-name">Practicing</span><span class="mcq-lcard-range">65–84.9</span></span>
+                <span class="mcq-lcard-copy">A practicing AI user plans and evaluates AI outputs carefully, designs safe and reusable AI prompts, and builds simple workflows incorporating human oversight.</span>
+              </div>
+              <div class="mcq-label-card is-current" aria-current="true">
+                <span class="mcq-lcard-top"><span class="mcq-lcard-name">Fluent</span><span class="mcq-lcard-range">85–100</span></span>
+                <span class="mcq-lcard-copy">A fluent AI user leads responsible AI projects with strong governance, data and access controls, and continually monitors AI performance.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="mcq-focus-next">
+          <div class="rp-card-head rp-next-head"><h2 class="rp-card-title" id="next-c-title">Next steps</h2></div>
+          <ol class="mcq-next-list">
+            <li class="mcq-step">
+              <span class="mcq-step-num" aria-hidden="true">1</span>
+              <div class="mcq-step-main"><a class="mcq-step-title" href="../../T-20261214-008/proposal/employee-course-library.html#prompting-foundations">Prompting Foundations: Role, Task and Context</a><span class="mcq-step-meta">Foundational AI Skills · 25 min</span></div>
+              <span class="mcq-step-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></span>
+            </li>
+            <li class="mcq-step">
+              <span class="mcq-step-num" aria-hidden="true">2</span>
+              <div class="mcq-step-main"><a class="mcq-step-title" href="../../T-20261214-008/proposal/employee-course-library.html#structuring-ai-output">Structuring AI Output: Formats and Sections</a><span class="mcq-step-meta">Foundational AI Skills · 20 min</span></div>
+              <span class="mcq-step-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></span>
+            </li>
+            <li class="mcq-step">
+              <span class="mcq-step-num" aria-hidden="true">3</span>
+              <div class="mcq-step-main"><a class="mcq-step-title" href="../../T-20261214-008/proposal/employee-course-library.html#defining-your-audience">Defining Your Audience in AI Prompts</a><span class="mcq-step-meta">Foundational AI Skills · 20 min</span></div>
+              <span class="mcq-step-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></span>
+            </li>
+          </ol>
+          <a class="mcq-next-footer" href="../../T-20261214-008/proposal/employee-course-library.html">Open Course Library <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10h13"></path><path d="M11 4.5L16.5 10 11 15.5"></path></svg></a>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+</div>
+<script src="../../../kit/kit.js"></script>
+<script>
+KIT.init();
+// The revised one-card options (D/E) are the recommended direction; open on D
+// unless a specific option is requested. A/B/C stay available unchanged.
+if (!new URLSearchParams(window.location.search).has("option")) {
+  var recommended = document.querySelector('[data-kit-set="option:G"]');
+  if (recommended) recommended.click();
+}
+</script>
+<script>
+(function () {
+  var MIN = 0.6, MAX = 1.02, STEP = 0.02;
+  var root = document.documentElement;
+  function syncBar() {
+    var rb = document.querySelector('.kit-rb');
+    var off = document.body.classList.contains('kit-chrome-off');
+    var h = (!off && rb) ? rb.getBoundingClientRect().height : 0;
+    root.style.setProperty('--rp-bar', h.toFixed(2) + 'px');
+  }
+  function currentOpt() {
+    var opt = document.body.getAttribute('data-option') || 'A';
+    var key = (opt === 'D' || opt === 'E' || opt === 'F' || opt === 'G') ? 'C' : opt;
+    return document.querySelector('.mcq-opt[data-opt="' + key + '"]');
+  }
+  function fits(opt) {
+    if (!opt) return true;
+    var cards = opt.querySelectorAll('[data-fit="card"]');
+    for (var i = 0; i < cards.length; i += 1) {
+      if (cards[i].scrollHeight > cards[i].clientHeight + 1) return false;
+    }
+    var wrap = document.querySelector('[data-fit="wrap"]');
+    return !wrap || wrap.scrollHeight <= wrap.clientHeight + 1;
+  }
+  function fit() {
+    var opt = currentOpt();
+    var best = MIN;
+    for (var scale = MAX; scale >= MIN - 1e-9; scale -= STEP) {
+      root.style.setProperty('--rep-dh', scale.toFixed(4));
+      if (fits(opt)) { best = scale; break; }
+    }
+    root.style.setProperty('--rep-dh', best.toFixed(4));
+  }
+  function show() { syncBar(); fit(); }
+  document.querySelectorAll('[data-kit-set]').forEach(function (b) {
+    b.addEventListener('click', function () { requestAnimationFrame(function () { show(); }); });
+  });
+  document.querySelectorAll('a[href="?chrome=0"]').forEach(function (a) {
+    a.addEventListener('click', function () { requestAnimationFrame(function () { syncBar(); fit(); }); });
+  });
+  window.addEventListener('resize', function () { syncBar(); fit(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { show(); });
+  show();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "id": "T-20261216-001",
+  "title": "MCQ-only Assessment report — simple, filled design alternatives",
+  "status": "consideration",
+  "target": "uiux",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "employee-assessment-result"
+  ],
+  "brief": "The Dossier C report was approved for weighted Attempts (T-20261214-002 / T-20261214-006) and locked, but the MCQ-only state is currently very sparse: score ring, Attempt/Final Score context, Attempts selector, peer comparison, a no-learner-label note, no dimension breakdown or field feedback, and a Next steps fallback — leaving large empty areas on the page. This is a new proposal for the **MCQ-only Assessment report state** only.\n\nExplore 2–3 simple, data-only alternatives that fill the page without inventing content. Use only data the product already has for an MCQ-only Assessment: score and Attempt result, Final Score/Attempt context, Attempts selector, Assessment comparison (peer average and percentile, now shown from at least one peer), the honest no-learner-label / no-breakdown / no-feedback states, and Next steps/course fallback. Do **not** add per-question correctness, answer keys, question review, topic breakdowns or any new employee-facing data; if there is little to show, keep the design deliberately compact and balanced rather than stretching empty space.\n\nKeep the existing report chrome and Dossier language (a new direction for this state may reopen the locked MCQ-only layout only), accessible real product copy, no demo wording, no em dash in fixed report copy. It is a UIUX proposal on `employee-assessment-result`; the peer-comparison rule is being changed separately to ≥1 peer, so show the comparison populated when peers exist. Design at 1440 desktop; compose from the review kit + captured.css; no iframe-specific CSS/JS. Start from the current report source screen, but the assessment type names are becoming Foundational AI Skills / Using AI Skills / Building AI Skills, so avoid stale static course-type labels where relevant.",
+  "summary": "MCQ-only (answer-key-only) Assessment report: the score, the learner label with its four band descriptions, and Next steps with the three Foundational AI Skills courses. Seven options: A · Dossier, B · Summary, C · One card (unchanged); D · One card 16px; E · One card 14px; F · Peer beside; new G · Peer below (recommended) = E with the peer average and percentile below the score wheel, like the conversation and single-prompt reports. F keeps the comparison beside the wheel. Opens on G. No fallback or no-info cards.",
+  "createdAt": "2026-12-16T15:40:30.593Z",
+  "updatedAt": "2026-12-17T07:37:01.158Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {
+      "employee-assessment-result": "proposal/mcq-only.html"
+    },
+    "nodes": {},
+    "groups": null
+  },
+  "notes": ""
+}
