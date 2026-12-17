@@ -105,7 +105,7 @@ export default async function SessionRegisterPage({
         title={question.title}
         meta={
           <>
-            <TypeMark type={question.type} multiSelect={correctCount > 1} />
+            <TypeMark type={question.type} />
             <StatusStamp status={readiness.status} reason={readiness.reason} />
             <Stamp tone="neutral">
               {attempts.length} Employee Session{attempts.length === 1 ? "" : "s"} ·{" "}

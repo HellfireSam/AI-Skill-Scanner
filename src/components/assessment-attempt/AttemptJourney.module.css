@@ -16,11 +16,6 @@
   color: var(--muted);
 }
 
-.bandName {
-  font-weight: 700;
-  color: var(--ink);
-}
-
 .bandNav {
   display: inline-flex;
   align-items: center;

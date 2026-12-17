@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  attemptPositionLabel,
-  questionPositionLabel,
-  type AttemptRunnerContext,
-} from "./attempt-context";
+import { questionPositionLabel, type AttemptRunnerContext } from "./attempt-context";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/icons";
 import { AttemptExitButton } from "./AttemptExitDialog";
 import styles from "./AttemptJourney.module.css";
@@ -13,8 +9,9 @@ import styles from "./AttemptJourney.module.css";
  * The Assessment band inside the session shell (T-20261214-006).
  *
  * The session header owns the Question title and the one **Time remaining**
- * clock; the band below names the Assessment, the Question position, the
- * Attempt position and the **Exit assessment** confirmation action.
+ * clock; the band below carries only the Question position and the **Exit
+ * assessment** confirmation action (#423). The Assessment name and the Attempt
+ * position stay on the Assessment report and the Assessments list.
  *
  * Every Attempt is the quiz journey: the band carries **Previous** and **Next**
  * arrow buttons either side of the Question position. The arrows save the current
@@ -36,8 +33,6 @@ export function AttemptShellBar({
   const nextHref = context.nextQuestionHref;
   return (
     <div className={styles.band} data-attempt-shell>
-      <span className="micro faint">Assessment</span>
-      <span className={styles.bandName}>{context.assessmentName}</span>
       {context.quiz ? (
         <span className={styles.bandNav}>
           <button
@@ -69,7 +64,6 @@ export function AttemptShellBar({
       ) : (
         <span>{questionPositionLabel(context.questionNumber, context.questionTotal)}</span>
       )}
-      <span>{attemptPositionLabel(context.attemptNumber, context.attemptPolicy)}</span>
       <span className={styles.bandAction}>
         <AttemptExitButton context={context} />
       </span>

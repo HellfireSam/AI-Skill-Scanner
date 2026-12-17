@@ -37,7 +37,7 @@ import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
  *   completed rows and no Retake;
  * - no Attempt overview: Start / New attempt / Resume resolve straight into the
  *   current Question (or the report once completed);
- * - the Attempt band (Assessment | name | Question X of Y | Attempt N of M |
+ * - the Attempt band (Question X of Y with Previous/Next arrows and Exit assessment;
  *   Exit assessment), the one Time remaining clock in the session header and the
  *   last-Question Submit confirmation overlay;
  * - the report's Attempts selector, Final Score context wording (`highest
@@ -361,14 +361,15 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(employee.getByText("Time remaining", { exact: true })).toHaveCount(1);
       await expect(employee.locator("[data-attempt-clock]")).toHaveText(/^\d+:\d{2}$/);
 
-      // The Attempt band: Assessment | name | Question X of Y | Attempt N of M |
-      // Exit assessment (button, not an Exit link; no clock; no Previous question).
+      // The Attempt band: Question X of Y with Previous/Next arrows and Exit
+      // assessment (button, not an Exit link; no clock; no Assessment name or
+      // Attempt position).
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toBeVisible();
-      await expect(shell).toContainText("Assessment");
-      await expect(shell).toContainText(assessmentName);
       await expect(shell).toContainText("Question 1 of 1");
-      await expect(shell).toContainText("Attempt 1 of 2");
+      await expect(shell).not.toContainText(assessmentName);
+      await expect(shell).not.toContainText("Attempt 1 of 2");
+      await expect(shell.getByText("Assessment", { exact: true })).toHaveCount(0);
       await expect(shell.getByRole("button", { name: "Exit assessment", exact: true })).toBeVisible();
       await expect(shell.getByRole("link", { name: "Exit", exact: true })).toHaveCount(0);
       await expect(shell.locator("[data-attempt-clock]")).toHaveCount(0);
@@ -624,9 +625,9 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       );
       await expect(employee.getByText("Attempt overview")).toHaveCount(0);
       const shell = employee.locator("[data-attempt-shell]");
-      await expect(shell).toContainText(assessmentName);
+      await expect(shell).not.toContainText(assessmentName);
       await expect(shell).toContainText("Question 1 of 1");
-      await expect(shell).toContainText("Attempt 2 of 2");
+      await expect(shell).not.toContainText("Attempt 2 of 2");
       await expect(shell.getByRole("button", { name: "Exit assessment", exact: true })).toBeVisible();
       // Retake / New attempt is never offered inside the journey.
       await expect(employee.getByRole("link", { name: /Retake|New attempt/i })).toHaveCount(0);
@@ -747,9 +748,9 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       );
       await expect(employee.getByText("Attempt overview")).toHaveCount(0);
       const promptShell = employee.locator("[data-attempt-shell]");
-      await expect(promptShell).toContainText(PROMPT_FOUNDATIONS);
+      await expect(promptShell).not.toContainText(PROMPT_FOUNDATIONS);
       await expect(promptShell).toContainText("Question 1 of 1");
-      await expect(promptShell).toContainText("Attempt 1 of 2");
+      await expect(promptShell).not.toContainText("Attempt 1 of 2");
       await expect(
         employee.getByRole("heading", { name: PROMPT_QUESTION_TITLE }),
       ).toBeVisible();

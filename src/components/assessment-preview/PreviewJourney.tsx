@@ -17,7 +17,6 @@ import styles from "./PreviewJourney.module.css";
  * Attempt shell, no per-Question report redirect.
  */
 export interface PreviewJourneyProps {
-  assessmentName: string;
   sourceLabel: string;
   question: SessionRunnerQuestion;
   materialItems: ExamineeMaterialItem[];
@@ -34,7 +33,6 @@ export interface PreviewJourneyProps {
 }
 
 export function PreviewJourney({
-  assessmentName,
   sourceLabel,
   question,
   materialItems,
@@ -58,8 +56,6 @@ export function PreviewJourney({
         <Link href={listHref} className="btn btn-secondary btn-sm">
           Exit preview
         </Link>
-        <span className="micro faint">Assessment</span>
-        <span className="font-bold text-ink">{assessmentName}</span>
         <span className="faint">{sourceLabel}</span>
         <span>
           Question {questionNumber} of {questionTotal}

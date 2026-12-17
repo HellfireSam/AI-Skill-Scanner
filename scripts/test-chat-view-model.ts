@@ -13,6 +13,8 @@
  * Run with: npm run test:chat-view-model
  */
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   activeTranscript,
   initialTranscriptState,
@@ -30,7 +32,6 @@ import {
   projectChat,
   REFUSAL_REPLY,
   sessionTokenMeasure,
-  singleTurnSubline,
   STEP_READ_LABEL,
   STEP_WRITE_LABEL,
   toolStepLabel,
@@ -962,21 +963,22 @@ function main(): void {
     "the session header names the Conversation and the model only, with no harness version",
   );
   equal(chatSubline(null), "Conversation · model pending", "the subline still reads when the model is not yet resolved");
-  equal(
-    singleTurnSubline("multiple_choice", false),
-    "Multiple choice · single-select",
-    "a single-select Multiple choice Session names its one constraint in the subline (T-R1-271)",
+  // #423: single-turn Session headers carry no Question-type sub-line, and the
+  // view model no longer produces the removed type-marker variants.
+  const viewModelSource = readFileSync(
+    path.join(process.cwd(), "src/lib/chat-view-model.ts"),
+    "utf8",
   );
-  equal(
-    singleTurnSubline("multiple_choice", true),
-    "Multiple choice · select all that apply",
-    "a multi-select Multiple choice Session says so",
-  );
-  equal(
-    singleTurnSubline("open_ended", false),
+  for (const removed of [
+    "singleTurnSubline",
+    "Multiple choice ·",
+    "single-select",
+    "select all that apply",
+    "Ordering ·",
     "Single prompt",
-    "a Single prompt Session's subline is its Type, with no model to name before it starts",
-  );
+  ]) {
+    assert(!viewModelSource.includes(removed), `chat-view-model no longer carries the removed ${removed}`);
+  }
   equal(
     CHAT_EMPTY_STATE,
     "No messages yet. Send your first message below",

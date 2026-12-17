@@ -41,7 +41,6 @@ import {
 import { SEED_QUESTIONS } from "../src/lib/seed-content";
 import { orderingCorrectness, scoreOrdering } from "../src/lib/engine/ordering-scoring";
 import { explainScore } from "../src/lib/score-explanation";
-import { singleTurnSubline } from "../src/lib/chat-view-model";
 import {
   addEditableOrderingItem,
   applyImportedConfiguration,
@@ -889,18 +888,19 @@ suite("ordering", async () => {
     );
   }
 
-  console.log("the Ordering header sub-line names the arrangement (#402)");
-  equal(
-    singleTurnSubline("ordering", false),
-    "Ordering · arrange the items in order",
-    "the Ordering Session header names the arrangement instruction",
-  );
+  console.log("the Ordering Type mark is the label only (#423)");
   {
     const markHtml = renderToStaticMarkup(createElement(TypeMark, { type: "ordering" }));
-    assert(markHtml.includes("Ordering"), "the shared Type mark reads Ordering (#404)");
-    const multiMarkHtml = renderToStaticMarkup(
-      createElement(TypeMark, { type: "multiple_choice", multiSelect: true }),
-    );
-    assert(multiMarkHtml.includes("Multiple choice · multi-select"), "the Multiple choice multi-select mark is unchanged");
+    assert(markHtml.includes(">Ordering<"), "the shared Type mark reads Ordering (#404)");
+    assert(!markHtml.includes("arrange"), "the Type mark carries no arrangement helper");
+    const mcMarkHtml = renderToStaticMarkup(createElement(TypeMark, { type: "multiple_choice" }));
+    assert(mcMarkHtml.includes(">Multiple choice<"), "the Multiple choice Type mark is the label alone");
+    for (const removed of ["single-select", "multi-select", "·"]) {
+      assert(!mcMarkHtml.includes(removed), `the Multiple choice Type mark no longer carries ${removed}`);
+    }
+    for (const type of ["open_ended", "conversation"] as const) {
+      const html = renderToStaticMarkup(createElement(TypeMark, { type }));
+      assert(!html.includes("·"), `${type}: the Type mark carries no marker suffix`);
+    }
   }
 });

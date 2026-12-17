@@ -128,7 +128,6 @@ export default async function AssessmentPreviewPage({
 
   return (
     <PreviewJourney
-      assessmentName={context.assessment.name}
       sourceLabel={sourceLabel}
       question={toSessionRunnerQuestion({
         key: question.key,

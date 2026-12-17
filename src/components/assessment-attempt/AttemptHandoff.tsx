@@ -6,11 +6,7 @@ import { ATTEMPT_AGGREGATION_LABELS, QUESTION_TYPE_LABELS } from "@/lib/types";
 import { AttemptSubmitAction } from "./AttemptSubmitAction";
 import { AttemptExitButton } from "./AttemptExitDialog";
 import { useAttemptClock } from "./attempt-clock";
-import {
-  attemptPositionLabel,
-  formatAttemptClock,
-  type AttemptRunnerContext,
-} from "./attempt-context";
+import { formatAttemptClock, type AttemptRunnerContext } from "./attempt-context";
 import styles from "./AttemptJourney.module.css";
 
 interface Fact {
@@ -53,10 +49,6 @@ function SubmitConfirmation({
       <Facts
         facts={[
           { label: "Questions", value: `${attempt.questionTotal} of ${attempt.questionTotal} finished` },
-          {
-            label: "Attempt",
-            value: attemptPositionLabel(attempt.attemptNumber, attempt.attemptPolicy),
-          },
           {
             label: "Attempt rule",
             value: ATTEMPT_AGGREGATION_LABELS[attempt.attemptPolicy.attemptAggregation],
@@ -164,10 +156,6 @@ export function AttemptQuestionHandoff({
             value: `${attempt.questionNumber} of ${attempt.questionTotal} finished`,
           },
           {
-            label: "Attempt",
-            value: attemptPositionLabel(attempt.attemptNumber, attempt.attemptPolicy),
-          },
-          {
             label: "Next",
             value: `Question ${next.number} · ${QUESTION_TYPE_LABELS[next.type]}`,
           },
@@ -233,10 +221,6 @@ export function AttemptUnavailablePlate({
               value: `${context.questionNumber} of ${context.questionTotal} · ${
                 QUESTION_TYPE_LABELS[context.questionType]
               }`,
-            },
-            {
-              label: "Attempt",
-              value: attemptPositionLabel(context.attemptNumber, context.attemptPolicy),
             },
             { label: "Time remaining", value: formatAttemptClock(remaining ?? 0) },
           ]}

@@ -273,10 +273,10 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       await expectSimpleAnswerKeySurface(employee);
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toBeVisible();
-      await expect(shell).toContainText("Assessment");
-      await expect(shell).toContainText(assessmentName);
       await expect(shell).toContainText("Question 1 of 2");
-      await expect(shell).toContainText("Attempt 1 of 1");
+      await expect(shell).not.toContainText(assessmentName);
+      await expect(shell).not.toContainText("Attempt 1 of 1");
+      await expect(shell.getByText("Assessment", { exact: true })).toHaveCount(0);
       await expect(shell.getByRole("button", { name: "Exit assessment", exact: true })).toBeVisible();
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
       expect(visitedUrls.some((url) => url.includes("/sessions/"))).toBe(false);
@@ -309,7 +309,7 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       await expect(employee.getByText("Attempt overview")).toHaveCount(0);
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toContainText("Question 2 of 2");
-      await expect(shell).toContainText("Attempt 1 of 1");
+      await expect(shell).not.toContainText("Attempt 1 of 1");
       await expect(employee.getByRole("button", { name: "Submit assessment", exact: true })).toBeEnabled();
 
       const state = await readAttemptState(employee, assessmentId, 1);

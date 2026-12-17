@@ -231,6 +231,27 @@ Question has a finished Session" rule.
   reading, and **Answer every question to submit** is removed from the copy (#420; the copy ticket
   records it as already handled).
 
+**Round 9 (2026-12-17) — cleaned session chrome and Question-type markers (ticket #423)**
+
+This supersedes the earlier session-chrome descriptions above where they name the Assessment or the
+Attempt position.
+
+- **Removed from every session surface** (employee Attempt, admin Preview, direct Session): the
+  `Multiple choice · single-select` / `Multiple choice · multi-select` type-marker variants,
+  `Single-select`, `Your selection`, the save-on-navigate and judging helper sentences, the
+  `Assessment` label and Assessment name in the Attempt/preview band, `Attempt N` from the band,
+  Exit confirmation and handoff dialogs, and Ordering's `Your order` heading and save helper.
+  `Answer every question to submit` stays absent from #420.
+- **Kept:** the Question position (`Question X of Y`), **Previous**/**Next** arrows, **Exit
+  assessment**, the one **Time remaining** clock, **Submit assessment**, transient saving/error
+  feedback, the Exit dialog's Question-position fact, and Conversation's `Conversation · <model>`
+  sub-line.
+- **Question-type markers** are the Question Type label only everywhere (admin and session):
+  `Multiple choice`, `Ordering`, `Single prompt`, `Conversation`; `single-select` / `multi-select`
+  stop being type metadata, and every single-turn Question drops its header sub-line.
+- **Attempt context stays** on the Assessment report, the Assessments list and the Session report;
+  reports and lists keep `Attempt N`.
+
 No open issuer decisions remain. The remaining choices are design variants on the tickets (see
 [After the decisions](#after-the-decisions--design-variants-and-later-work)).
 

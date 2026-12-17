@@ -24,6 +24,7 @@
  * Run with: npm run test:session-runner
  */
 
+import fs from "node:fs";
 import { createElement } from "react";
 import { AnswerKeySurface } from "../src/components/session-runner/AnswerKeySurface";
 import type { AttemptRunnerContext } from "../src/components/assessment-attempt/attempt-context";
@@ -1135,6 +1136,24 @@ suite("session-runner", async () => {
       false,
       "an unanswered Single prompt is never treated as saved",
     );
+  }
+
+  console.log("The Attempt band, Exit dialog and handoff keep only the Question position and controls (#423)");
+  {
+    const bandSource = fs.readFileSync("src/components/assessment-attempt/AttemptShellBar.tsx", "utf8");
+    for (const kept of ["Previous question", "Next question", "AttemptExitButton"]) {
+      assert(bandSource.includes(kept), `the Attempt band keeps ${kept}`);
+    }
+    assert(bandSource.includes("questionPositionLabel"), "the Attempt band keeps the Question position label");
+    for (const removed of ["attemptPositionLabel", "assessmentName", ">Assessment<", "bandName"]) {
+      assert(!bandSource.includes(removed), `the Attempt band no longer carries ${removed}`);
+    }
+    const exitSource = fs.readFileSync("src/components/assessment-attempt/AttemptExitDialog.tsx", "utf8");
+    assert(exitSource.includes("questionPositionLabel"), "the Exit dialog keeps its Question-position fact");
+    assert(!exitSource.includes("attemptPositionLabel") && !exitSource.includes("<span>Attempt</span>"), "the Exit dialog no longer prints the Attempt fact");
+    const handoffSource = fs.readFileSync("src/components/assessment-attempt/AttemptHandoff.tsx", "utf8");
+    assert(!handoffSource.includes("attemptPositionLabel"), "the handoff dialogs no longer print the Attempt position");
+    assert(handoffSource.includes("label: \"Attempt rule\"") || handoffSource.includes("Attempt rule"), "the handoff keeps its Attempt rule fact");
   }
 
   console.log("Answer-key Questions use the simple single-column surface (#422)");

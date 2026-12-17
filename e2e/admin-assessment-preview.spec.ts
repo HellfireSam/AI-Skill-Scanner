@@ -320,6 +320,8 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     await expect(page).toHaveURL(new RegExp(`/admin/assessments/${journeyId}/preview$`));
     // Draft preview: the never-published Assessment walks its saved Questions.
     await expect(page.locator("[data-preview-shell]")).toContainText("Draft — not published yet");
+    await expect(page.locator("[data-preview-shell]")).not.toContainText(journeyName);
+    await expect(page.locator("[data-preview-shell]").getByText("Assessment", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: q1Title })).toBeVisible();
     await expect(page.locator("[data-preview-shell]")).toContainText("Question 1 of 2");
     await expect(page.locator("[data-preview-disclosure]")).toHaveText("Preview Run — no Attempt recorded");

@@ -20,8 +20,8 @@ import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
  * 3. starts Attempt 1 from the home Upcoming Assessments row and lands straight on
  *    Question 1 of 1 — the entry links resolve directly into the Question (no
  *    Attempt overview). The session header owns Employee home and the one Time
- *    remaining clock; the Attempt band names the Assessment, Question 1 of 1,
- *    Attempt 1 of 1 and Exit assessment; the Multiple choice Question renders the
+ *    remaining clock; the Attempt band keeps Question 1 of 1 and Exit assessment
+ *    (no Assessment name or Attempt position); the Multiple choice Question renders the
  *    simple answer-key card (#422), with no rail, Materials, Expected output or
  *    Brief/Materials header controls;
  * 4. finishing the Question posts `assessmentId` and `attempt` on the Session
@@ -215,14 +215,15 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await expect(employee.getByText("Time remaining", { exact: true })).toHaveCount(1);
       await expect(employee.locator("[data-attempt-clock]")).toHaveText(/^\d+:\d{2}$/);
 
-      // The Attempt band names the Assessment, Question, Attempt and Exit
-      // assessment (button, not an Exit link; no clock; no Previous question).
+      // The Attempt band keeps the Question position and Exit assessment
+      // (button, not an Exit link; no clock; no Previous question; no Assessment
+      // name or Attempt position).
       const shell = employee.locator("[data-attempt-shell]");
       await expect(shell).toBeVisible();
-      await expect(shell).toContainText("Assessment");
-      await expect(shell).toContainText(ASSESSMENT_NAME);
       await expect(shell).toContainText("Question 1 of 1");
-      await expect(shell).toContainText("Attempt 1 of 1");
+      await expect(shell).not.toContainText(ASSESSMENT_NAME);
+      await expect(shell).not.toContainText("Attempt 1 of 1");
+      await expect(shell.getByText("Assessment", { exact: true })).toHaveCount(0);
       await expect(shell.getByRole("button", { name: "Exit assessment", exact: true })).toBeVisible();
       await expect(shell.getByRole("link", { name: "Exit", exact: true })).toHaveCount(0);
       await expect(shell.locator("[data-attempt-clock]")).toHaveCount(0);

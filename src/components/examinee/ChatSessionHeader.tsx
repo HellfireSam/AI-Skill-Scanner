@@ -126,7 +126,6 @@ export function ChatSessionHeader({
   materialsOpen = false,
   onOpenMaterials,
   submitAction,
-  subline,
   variant = "conversation",
   showTime = true,
   showWorkspaceControls = true,
@@ -153,8 +152,6 @@ export function ChatSessionHeader({
   onOpenMaterials?: () => void;
   /** The Submit action beside the measures: the conversation card, or the single-turn submit and its reason. */
   submitAction?: ReactNode;
-  /** Overrides the Conversation model sub-line, e.g. the single-turn Question type. */
-  subline?: string;
   /** `single-turn` drops the token ring, Session details and Exit (T-R1-271). */
   variant?: SessionHeaderVariant;
   /**
@@ -180,7 +177,7 @@ export function ChatSessionHeader({
         </Link>
         <div className="session-title">
           <h1 className="name">{title}</h1>
-          <div className="sub">{subline ?? chatSubline(modelId)}</div>
+          {conversation ? <div className="sub">{chatSubline(modelId)}</div> : null}
         </div>
         <div className="session-meta">
           {showTime ? (
