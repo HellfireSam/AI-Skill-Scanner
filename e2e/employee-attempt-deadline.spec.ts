@@ -247,8 +247,11 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
         .filter({ has: employee.getByRole("link", { name: assessmentName, exact: true }) });
       await expect(listRow).toHaveAttribute("data-state", "completed");
       await expect(listRow.getByRole("link", { name: /^Retake/ })).toHaveCount(0);
-      await expect(listRow.getByRole("link", { name: /^New attempt/ })).toHaveCount(0);
-      await expect(listRow.locator("[data-attempts-used]")).toContainText("1 of 1 used");
+      await expect(listRow.locator('[data-action="new_attempt"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await expect(listRow.locator("[data-attempts-used]")).toContainText("1 of 1");
       const refusal = await employee.evaluate(
         async (url) => {
           const response = await fetch(url, {

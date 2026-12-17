@@ -423,9 +423,12 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       await expect(employee).toHaveURL(/\/employee\/assessments\?tab=completed$/);
       const row = assessmentRow(employee, assessmentName);
       await expect(row).toBeVisible();
-      await expect(row.getByRole("link", { name: `New attempt ${assessmentName}` })).toHaveCount(0);
+      await expect(row.locator('[data-action="new_attempt"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
       await expect(row.getByRole("link", { name: `View report for ${assessmentName}` })).toBeVisible();
-      await expect(row.locator("[data-attempts-used]")).toContainText("2 of 2 used");
+      await expect(row.locator("[data-attempts-used]")).toContainText("2 of 2");
 
       const refusal = await employee.evaluate(
         async ({ url }) => {

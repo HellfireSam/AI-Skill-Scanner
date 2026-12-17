@@ -3,30 +3,35 @@ import { EmployeeTopbar } from "@/components/EmployeeTopbar";
 import type { AuthIdentity } from "@/lib/auth/identity";
 import type {
   EmployeeAssessmentListView,
+  EmployeeAssessmentListSort,
   EmployeeAssessmentTab,
 } from "@/lib/employee-assessments-list";
+import type { ListControlsState } from "@/lib/list-controls";
 import { AssessmentsTabs } from "./AssessmentsTabs";
 import styles from "./AssessmentsList.module.css";
 
 /**
  * The employee **Assessments list** at `/employee/assessments` (#342,
- * T-20261214-006; newest issuer design — white surface, flat table, three tabs).
+ * T-20261214-006; #417 — white surface, flat table, two tabs and shared toolbar).
  *
  * Every delivered Assessment comes from `buildEmployeeAssessmentsList`; this
  * server component renders the shared employee chrome and the white hero band
  * with the issuer-supplied faceted art. The client `AssessmentsTabs` owns the
- * three tabs, URL sync, keyboard semantics and the per-tab table/empty state.
- * There is no inline Attempts expansion on this list (the report owns the
- * Attempts selector), no per-Question score and no question count.
+ * two tabs, the shared List controls toolbar, URL sync, keyboard semantics and
+ * the per-tab table/empty state. There is no inline Attempts expansion on this
+ * list (the report owns the Attempts selector), no per-Question score and no
+ * question count.
  */
 export function AssessmentsList({
   identity,
   views,
   initialTab,
+  initialControls,
 }: {
   identity: AuthIdentity;
   views: EmployeeAssessmentListView[];
   initialTab: EmployeeAssessmentTab;
+  initialControls: ListControlsState<EmployeeAssessmentListSort>;
 }) {
   return (
     <div className={styles.shell}>
@@ -49,7 +54,11 @@ export function AssessmentsList({
       <hr className={styles.ruleOrange} aria-hidden="true" />
 
       <main className={styles.main}>
-        <AssessmentsTabs views={views} initialTab={initialTab} />
+        <AssessmentsTabs
+          views={views}
+          initialTab={initialTab}
+          initialControls={initialControls}
+        />
       </main>
     </div>
   );

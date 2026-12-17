@@ -3,8 +3,8 @@ import type { Locator, Page } from "@playwright/test";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
 
 /**
- * Browser coverage for the employee **Assessments list** (#342; newest
- * T-20261214-006 design: white hero, three tabs, flat table variant A).
+ * Browser coverage for the employee **Assessments list** (#342, #417; two tabs,
+ * Status/type/completion columns, separate action columns and shared toolbar).
  *
  * Against the seeded pilot stack:
  * 1. an admin creates a fresh Business employee, adds them by name to the two
@@ -13,24 +13,26 @@ import { createOwnedMcqQuestion } from "./support/owned-questions";
  *    Examinees) and republishes so the new account is in their frozen snapshots;
  * 2. the admin creates a dedicated one-Question Assessment delivered to that
  *    employee by name, with a display-only past due date and max 2 Attempts;
- * 3. the list opens on Outstanding with its three tabs, never shows question
- *    counts or inline Attempts expansion, and renders each row's description,
- *    state line, Attempts used, Time limit, due date and Start action;
- * 4. Scoring in Progress and Completed render honest empty states while those
- *    tabs have no rows; clicking tabs syncs `?tab=` and deep links open the
- *    requested tab; arrow keys move between tabs;
- * 5. starting the dedicated Attempt flips it to In progress in Outstanding with
+ * 3. the list opens on Outstanding with its two tabs, never shows question
+ *    counts or inline Attempts expansion, and renders each row's Assessment
+ *    type, Attempts (`N of N`), Time limit, due date, Status, completion date,
+ *    Score column absence and Start action — with no description or state line;
+ * 4. the shared toolbar filters by keyword/type/status and sorts by Due date,
+ *    Completion date most recent, Score high-to-low and Name A–Z, keeps state in
+ *    the URL, updates the live count and empty state, and restores on Back;
+ * 5. clicking tabs syncs `?tab=`, deep links open the requested tab, legacy
+ *    `?tab=scoring` resolves to Completed and arrow keys move between tabs;
+ * 6. starting the dedicated Attempt flips it to In progress in Outstanding with
  *    Resume — and no expansion toggle;
- * 6. answering and submitting its Multiple-choice Question and submitting the
- *    Attempt moves it to Completed with its state line, Final Score column and
- *    "from Attempt 1 · highest score" context, View report and New attempt, and
- *    the legacy `?expanded=<id>` target opens Completed gracefully;
- * 7. publishing a new version with max 1 Attempt does not reset used Attempts
- *    and hides New attempt once Attempts are exhausted;
- * 8. a fresh Business employee sees the per-tab empty state; the employee auth
+ * 7. answering and submitting its Multiple-choice Question and submitting the
+ *    Attempt moves it to Completed with Status, completion date, a plain Score,
+ *    View report and New attempt, and the legacy `?expanded=<id>` opens Completed;
+ * 8. publishing a new version with max 1 Attempt does not reset used Attempts
+ *    and leaves New attempt present but disabled once Attempts are exhausted;
+ * 9. a fresh Business employee sees the per-tab empty state; the employee auth
  *    guard keeps the surface employee-only; the layout holds at 1440 and the
  *    mobile breakpoint without horizontal overflow;
- * 9. the list carries no per-Question scores, no "demo" wording and no
+ * 10. the list carries no per-Question scores, no "demo" wording and no
  *    "Assessment result" naming.
  *
  * The spec creates its own Assessment and fresh employees so it never depends on
@@ -297,16 +299,13 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
       ).toHaveAttribute("href", "/employee/course-library");
       await expect(primary.getByText("Insights", { exact: true })).toHaveCount(0);
 
-      // The three tabs are always present; Outstanding is the default.
+      // The two tabs are always present; Outstanding is the default.
       const tablist = employee.getByRole("tablist", { name: "Assessment status" });
       await expect(tablist).toBeVisible();
+      await expect(tablist.getByRole("tab")).toHaveCount(2);
       await expect(assessmentsTab(employee, "Outstanding")).toHaveAttribute("aria-selected", "true");
-      await expect(assessmentsTab(employee, "Scoring in Progress")).toHaveAttribute(
-        "aria-selected",
-        "false",
-      );
       await expect(assessmentsTab(employee, "Completed")).toHaveAttribute("aria-selected", "false");
-      await expect(employee.locator('[data-tab-panel="scoring"]')).toBeHidden();
+      await expect(assessmentsTab(employee, "Scoring in Progress")).toHaveCount(0);
       await expect(employee.locator('[data-tab-panel="completed"]')).toBeHidden();
 
       const outstanding = assessmentsPanel(employee, "Outstanding");
@@ -319,28 +318,45 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
       const promptRow = assessmentRow(employee, PROMPT_FOUNDATIONS);
       await expect(promptRow).toBeVisible();
       await expect(promptRow).toHaveAttribute("data-state", "not_started");
-      await expect(promptRow).toContainText("A short check of prompt foundations");
-      await expect(promptRow.locator("[data-state-line]")).toHaveText("Not started");
-      await expect(promptRow.locator("[data-attempts-used]")).toHaveText("0 of 2 used");
+      // The description and under-title state line are gone; type is its own column.
+      await expect(promptRow).not.toContainText("A short check of prompt foundations");
+      await expect(promptRow.locator("[data-state-line]")).toHaveCount(0);
+      await expect(promptRow.locator("[data-type-cell]")).toHaveText(/\S/);
+      await expect(promptRow.locator("[data-status-cell]")).toHaveText("Not started");
+      await expect(promptRow.locator("[data-completion-date]")).toHaveText("—");
+      await expect(promptRow.locator("[data-attempts-used]")).toHaveText("0 of 2");
       await expect(promptRow.locator("[data-time-limit]")).toHaveText("30 min");
       await expect(promptRow.locator("[data-due-date]")).toHaveText("No due date");
       await expect(promptRow.locator("[data-due-date]")).toHaveAttribute("data-due-status", "none");
+      await expect(promptRow.locator("[data-score]")).toHaveCount(0);
       const promptId = await promptRow.getAttribute("data-assessment-id");
       expect(promptId).toBeTruthy();
       await expect(
         promptRow.getByRole("link", { name: `Start ${PROMPT_FOUNDATIONS}` }),
       ).toHaveAttribute("href", `/employee/assessments/${promptId}?action=start`);
       await expect(promptRow.getByRole("link", { name: /^Retake/ })).toHaveCount(0);
-      await expect(promptRow.getByRole("link", { name: /^New attempt/ })).toHaveCount(0);
-      await expect(promptRow.getByRole("link", { name: /^View report/ })).toHaveCount(0);
+      // View report and New attempt columns stay present but disabled on Outstanding rows.
+      await expect(promptRow.locator('[data-action="view_report"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await expect(promptRow.locator('[data-action="new_attempt"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await expect(promptRow.locator('[data-action-column="action"] [data-action="start"]')).toHaveAttribute(
+        "href",
+        `/employee/assessments/${promptId}?action=start`,
+      );
       await expect(promptRow.getByRole("button")).toHaveCount(0);
 
       // Seeded Vendor spend audit: one Question, max 1 Attempt, not started.
       const vendorRow = assessmentRow(employee, VENDOR_SPEND_AUDIT);
       await expect(vendorRow).toBeVisible();
       await expect(vendorRow).toHaveAttribute("data-state", "not_started");
-      await expect(vendorRow.locator("[data-state-line]")).toHaveText("Not started");
-      await expect(vendorRow.locator("[data-attempts-used]")).toHaveText("0 of 1 used");
+      await expect(vendorRow.locator("[data-status-cell]")).toHaveText("Not started");
+      await expect(vendorRow.locator("[data-completion-date]")).toHaveText("—");
+      await expect(vendorRow.locator("[data-attempts-used]")).toHaveText("0 of 1");
       await expect(vendorRow.locator("[data-time-limit]")).toHaveText("30 min");
       await expect(vendorRow.getByRole("link", { name: `Start ${VENDOR_SPEND_AUDIT}` })).toHaveAttribute(
         "href",
@@ -352,8 +368,9 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
       await expect(dedicatedRow).toBeVisible();
       await expect(dedicatedRow).toHaveAttribute("data-assessment-id", String(dedicatedId));
       await expect(dedicatedRow).toHaveAttribute("data-state", "not_started");
-      await expect(dedicatedRow.locator("[data-state-line]")).toHaveText("Not started");
-      await expect(dedicatedRow.locator("[data-attempts-used]")).toHaveText("0 of 2 used");
+      await expect(dedicatedRow.locator("[data-status-cell]")).toHaveText("Not started");
+      await expect(dedicatedRow.locator("[data-completion-date]")).toHaveText("—");
+      await expect(dedicatedRow.locator("[data-attempts-used]")).toHaveText("0 of 2");
       await expect(dedicatedRow.locator("[data-time-limit]")).toHaveText("30 min");
       const dueDate = dedicatedRow.locator("[data-due-date]");
       await expect(dueDate).toHaveText("Due 3 days ago");
@@ -390,31 +407,18 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
     });
 
     await test.step("the tabs switch their own rows and empty states, sync the URL and support deep links and arrow keys", async () => {
-      await assessmentsTab(employee, "Scoring in Progress").click();
-      await expect(employee).toHaveURL(/\/employee\/assessments\?tab=scoring$/);
-      await expect(assessmentsTab(employee, "Scoring in Progress")).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      await expect(assessmentsTab(employee, "Outstanding")).toHaveAttribute("aria-selected", "false");
-      const scoringPanel = assessmentsPanel(employee, "Scoring in Progress");
-      await expect(scoringPanel).toBeVisible();
-      await expect(
-        scoringPanel.getByRole("heading", { name: "No Assessments in this view" }),
-      ).toBeVisible();
-      await expect(scoringPanel).toContainText("Nothing is waiting in this tab right now.");
-      await expect(scoringPanel.locator("[data-assessment-row]")).toHaveCount(0);
-      await expect(employee.getByRole("tablist", { name: "Assessment status" })).toBeVisible();
-
       await assessmentsTab(employee, "Completed").click();
       await expect(employee).toHaveURL(/\/employee\/assessments\?tab=completed$/);
       await expect(assessmentsTab(employee, "Completed")).toHaveAttribute("aria-selected", "true");
+      await expect(assessmentsTab(employee, "Outstanding")).toHaveAttribute("aria-selected", "false");
       const completedPanel = assessmentsPanel(employee, "Completed");
       await expect(completedPanel).toBeVisible();
       await expect(
         completedPanel.getByRole("heading", { name: "No Assessments in this view" }),
       ).toBeVisible();
+      await expect(completedPanel).toContainText("Nothing is waiting in this tab right now.");
       await expect(completedPanel.locator("[data-assessment-row]")).toHaveCount(0);
+      await expect(employee.getByRole("tablist", { name: "Assessment status" })).toBeVisible();
 
       await assessmentsTab(employee, "Outstanding").click();
       await expect(employee).toHaveURL(/\/employee\/assessments\?tab=outstanding$/);
@@ -427,22 +431,116 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
       await expect(assessmentsTab(employee, "Completed")).toHaveAttribute("aria-selected", "true");
       await expect(assessmentsPanel(employee, "Completed")).toBeVisible();
 
-      // Arrow keys move focus and selection across the tablist.
+      // The legacy scoring tab deep link lands on Completed.
+      await employee.goto("/employee/assessments?tab=scoring");
+      await expect(assessmentsTab(employee, "Completed")).toHaveAttribute("aria-selected", "true");
+      await expect(assessmentsPanel(employee, "Completed")).toBeVisible();
+
+      // Arrow keys move focus and selection across the two tabs.
       await employee.goto("/employee/assessments?tab=outstanding");
       await assessmentsTab(employee, "Outstanding").focus();
       await employee.keyboard.press("ArrowRight");
-      await expect(assessmentsTab(employee, "Scoring in Progress")).toBeFocused();
-      await expect(assessmentsTab(employee, "Scoring in Progress")).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      await expect(employee).toHaveURL(/tab=scoring/);
+      await expect(assessmentsTab(employee, "Completed")).toBeFocused();
+      await expect(assessmentsTab(employee, "Completed")).toHaveAttribute("aria-selected", "true");
+      await expect(employee).toHaveURL(/tab=completed/);
       await employee.keyboard.press("ArrowLeft");
       await expect(assessmentsTab(employee, "Outstanding")).toBeFocused();
-      await expect(assessmentsTab(employee, "Outstanding")).toHaveAttribute(
-        "aria-selected",
-        "true",
+      await expect(assessmentsTab(employee, "Outstanding")).toHaveAttribute("aria-selected", "true");
+    });
+
+    await test.step("the shared toolbar filters and sorts the loaded views, updates the live count/empty state and restores from the URL and Back", async () => {
+      await employee.goto("/employee/assessments?tab=outstanding");
+      const controls = employee.getByRole("search", { name: "Assessments list controls" });
+      await expect(controls).toBeVisible();
+      const keyword = controls.getByLabel("Keyword");
+      const typeFacet = controls.getByLabel("Assessment type");
+      const statusFacet = controls.getByLabel("Status");
+      const sortBy = controls.getByLabel("Sort by");
+      await expect(controls.getByRole("status")).toHaveText("3 assessments");
+      await expect(assessmentsPanel(employee, "Outstanding").locator("[data-assessment-row]")).toHaveCount(3);
+
+      // Keyword filter: live count, filtered table, URL-held keyword.
+      await keyword.fill("Prompt");
+      await expect(employee).toHaveURL(/q=Prompt/);
+      await expect(controls.getByRole("status")).toHaveText("Showing 1 of 3 assessments");
+      await expect(assessmentRow(employee, PROMPT_FOUNDATIONS)).toBeVisible();
+      await expect(assessmentRow(employee, VENDOR_SPEND_AUDIT)).toHaveCount(0);
+      await expect(assessmentRow(employee, dedicatedName)).toHaveCount(0);
+
+      // No match: honest filtered empty state.
+      await keyword.fill("no assessment matches this");
+      await expect(controls.getByRole("status")).toHaveText("0 assessments");
+      const filteredEmpty = assessmentsPanel(employee, "Outstanding");
+      await expect(
+        filteredEmpty.getByRole("heading", { name: "No Assessments match" }),
+      ).toBeVisible();
+      await expect(filteredEmpty.locator("[data-empty-reason='filtered']")).toBeVisible();
+      await expect(filteredEmpty.locator("[data-assessment-row]")).toHaveCount(0);
+
+      // A copied URL restores the keyword view.
+      const copiedFilterUrl = employee.url();
+      await employee.goto(copiedFilterUrl);
+      await expect(employee.getByRole("search", { name: "Assessments list controls" }).getByLabel("Keyword")).toHaveValue(
+        "no assessment matches this",
       );
+      await expect(
+        assessmentsPanel(employee, "Outstanding").getByRole("heading", {
+          name: "No Assessments match",
+        }),
+      ).toBeVisible();
+
+      // Type facet narrows to the dedicated Assessment's own type.
+      await keyword.fill("");
+      const dedicatedRow = assessmentRow(employee, dedicatedName);
+      const dedicatedType = await dedicatedRow.locator("[data-type-cell]").getAttribute("data-type-cell");
+      expect(dedicatedType).toBeTruthy();
+      await typeFacet.selectOption({ label: dedicatedType! });
+      await expect(employee).toHaveURL(/type=/);
+      await expect(assessmentRow(employee, dedicatedName)).toBeVisible();
+      await expect(assessmentRow(employee, PROMPT_FOUNDATIONS)).toHaveCount(0);
+      await expect(assessmentRow(employee, VENDOR_SPEND_AUDIT)).toHaveCount(0);
+      await typeFacet.selectOption({ label: "All types" });
+
+      // Status facet: In progress matches no outstanding row here.
+      await statusFacet.selectOption({ label: "In progress" });
+      await expect(employee).toHaveURL(/status=in_progress/);
+      await expect(
+        assessmentsPanel(employee, "Outstanding").getByRole("heading", {
+          name: "No Assessments match",
+        }),
+      ).toBeVisible();
+      await statusFacet.selectOption({ label: "Not started" });
+      await expect(employee).toHaveURL(/status=not_started/);
+      await expect(assessmentsPanel(employee, "Outstanding").locator("[data-assessment-row]")).toHaveCount(3);
+
+      // Browser Back restores the previous Status view.
+      await statusFacet.selectOption({ label: "In progress" });
+      await expect(
+        assessmentsPanel(employee, "Outstanding").getByRole("heading", {
+          name: "No Assessments match",
+        }),
+      ).toBeVisible();
+      await employee.goBack();
+      await expect(employee).toHaveURL(/status=not_started/);
+      await expect(
+        employee.getByRole("search", { name: "Assessments list controls" }).getByLabel("Status"),
+      ).toHaveValue("not_started");
+      await expect(assessmentsPanel(employee, "Outstanding").locator("[data-assessment-row]")).toHaveCount(3);
+      await statusFacet.selectOption({ label: "All statuses" });
+
+      // Sort by: URL-held and reorders the rows Name A–Z.
+      await sortBy.selectOption({ label: "Name A–Z" });
+      await expect(employee).toHaveURL(/sort=name/);
+      const visibleNames = await assessmentsPanel(employee, "Outstanding")
+        .locator("[data-assessment-row] td:first-child a")
+        .allTextContents();
+      const expectedNames = [...visibleNames].sort((left, right) =>
+        left.localeCompare(right, "en", { numeric: true, sensitivity: "base" }),
+      );
+      expect(visibleNames).toEqual(expectedNames);
+      await sortBy.selectOption({ label: "Due date" });
+      await expect(employee).not.toHaveURL(/sort=/);
+      await expect(employee).toHaveURL(/\/employee\/assessments\?tab=outstanding$/);
     });
 
     let attemptNumber = 1;
@@ -464,20 +562,28 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
       const row = assessmentRow(employee, dedicatedName);
       await expect(row).toBeVisible();
       await expect(row).toHaveAttribute("data-state", "in_progress");
-      await expect(row.locator("[data-state-line]")).toHaveText("In progress");
-      await expect(row.locator("[data-attempts-used]")).toHaveText("0 of 2 used");
+      await expect(row.locator("[data-status-cell]")).toHaveText("In progress");
+      await expect(row.locator("[data-completion-date]")).toHaveText("—");
+      await expect(row.locator("[data-attempts-used]")).toHaveText("0 of 2");
       await expect(row.getByRole("link", { name: `Resume ${dedicatedName}` })).toHaveAttribute(
         "href",
         `/employee/assessments/${dedicatedId}`,
       );
       await expect(row.getByRole("link", { name: `Start ${dedicatedName}` })).toHaveCount(0);
       await expect(row.getByRole("link", { name: /^Retake/ })).toHaveCount(0);
-      await expect(row.getByRole("link", { name: /^New attempt/ })).toHaveCount(0);
+      await expect(row.locator('[data-action="view_report"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await expect(row.locator('[data-action="new_attempt"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
       await expect(row.getByRole("button")).toHaveCount(0);
       await expect(employee.locator(`#assessment-${dedicatedId}-attempts`)).toHaveCount(0);
     });
 
-    await test.step("finishing and submitting the Attempt shows Completed, Final Score context, View report and New attempt", async () => {
+    await test.step("finishing and submitting the Attempt shows Completed, plain Score, View report and New attempt", async () => {
       await employee.goto(
         `/employee/questions/${MCQ_KEY}?assessmentId=${dedicatedId}&attempt=${attemptNumber}`,
       );
@@ -505,17 +611,20 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
       const row = assessmentRow(employee, dedicatedName);
       await expect(row).toBeVisible();
       await expect(row).toHaveAttribute("data-state", "completed");
-      await expect(row.locator("[data-state-line]")).toHaveText(
-        /^Completed \d{1,2} [A-Z][a-z]{2} \d{4}$/,
+      await expect(row.locator("[data-status-cell]")).toHaveText("Completed");
+      await expect(row.locator("[data-completion-date]")).toHaveText(
+        /^\d{1,2} [A-Z][a-z]+ \d{4}$/,
       );
-      await expect(row.locator("[data-attempts-used]")).toHaveText("1 of 2 used");
+      await expect(row.locator("[data-attempts-used]")).toHaveText("1 of 2");
       await expect(row.locator("[data-time-limit]")).toHaveText("30 min");
       await expect(row.locator("[data-due-date]")).toHaveText("Due 3 days ago");
       await expect(row.locator("[data-due-date]")).toHaveAttribute("data-due-status", "overdue");
-      const finalScore = row.locator("[data-final-score]");
-      await expect(finalScore).toContainText("Final Score");
-      await expect(finalScore.locator("[data-final-score-value]")).toHaveText(/^\d+(?:\.\d)?$/);
-      await expect(finalScore).toContainText("from Attempt 1 · highest score");
+      const finalScore = row.locator("[data-score]");
+      await expect(finalScore.locator("[data-score-value]")).toHaveText(/^\d+(?:\.\d)?$/);
+      await expect(finalScore).not.toContainText("from Attempt");
+      await expect(finalScore).not.toContainText("Final Score");
+      await expect(row.locator('[data-action-column="view_report"]')).toBeVisible();
+      await expect(row.locator('[data-action-column="new_attempt"]')).toBeVisible();
 
       const reportLink = row.getByRole("link", { name: `View report for ${dedicatedName}` });
       await expect(reportLink).toHaveAttribute(
@@ -562,15 +671,20 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
       const row = assessmentRow(employee, dedicatedName);
       await expect(row).toBeVisible();
       await expect(row).toHaveAttribute("data-state", "completed");
-      await expect(row.locator("[data-attempts-used]")).toHaveText("1 of 1 used");
-      await expect(row.locator("[data-final-score]")).toContainText(
-        "from Attempt 1 · highest score",
-      );
+      await expect(row.locator("[data-attempts-used]")).toHaveText("1 of 1");
+      await expect(row.locator("[data-score]")).toHaveText(/^\d+(?:\.\d)?$/);
       await expect(row.getByRole("link", { name: `View report for ${dedicatedName}` })).toHaveAttribute(
         "href",
         `/employee/assessments/${dedicatedId}/result?attempt=${attemptNumber}`,
       );
-      await expect(row.getByRole("link", { name: `New attempt ${dedicatedName}` })).toHaveCount(0);
+      await expect(row.locator('[data-action="new_attempt"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await expect(row.locator('[data-action="new_attempt"]')).toHaveAttribute(
+        "aria-label",
+        `New attempt ${dedicatedName}`,
+      );
       await expect(row.getByRole("link", { name: /^Retake/ })).toHaveCount(0);
       await expect(row.getByRole("link", { name: `Start ${dedicatedName}` })).toHaveCount(0);
       await expect(row.getByRole("link", { name: `Resume ${dedicatedName}` })).toHaveCount(0);
@@ -595,6 +709,7 @@ test("employee Assessments list: tabs, flat table, actions per state and empty s
         "true",
       );
       await expect(emptyEmployee.getByRole("tablist", { name: "Assessment status" })).toBeVisible();
+      await expect(assessmentsTab(emptyEmployee, "Scoring in Progress")).toHaveCount(0);
       const emptyOutstanding = assessmentsPanel(emptyEmployee, "Outstanding");
       await expect(emptyOutstanding).toBeVisible();
       await expect(
