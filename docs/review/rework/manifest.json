@@ -1,8 +1,8 @@
 {
   "title": "Rework space",
   "description": "Confirmed changes only. Unconfirmed tickets are not reflected here.",
-  "updatedAt": "2026-12-14T11:22:07.330Z",
-  "sourceCommit": "192a88a",
+  "updatedAt": "2026-12-17T13:50:58.156Z",
+  "sourceCommit": "7f3536c",
   "capturedFrom": "http://127.0.0.1:3100",
   "defaultNode": "admin-dashboard",
   "groups": [
@@ -258,9 +258,9 @@
     "employee-assessment-result": {
       "label": "Assessment report · Examinee",
       "group": "Employee · Results",
-      "src": "../tickets/T-20261214-002/proposal/assessment-result.html?design=dashboard",
-      "path": "/employee/assessments/176/result",
-      "reworkTicket": "T-20261214-002"
+      "src": "../tickets/T-20261216-001/proposal/mcq-only.html",
+      "path": "/employee/assessments/1049/result",
+      "reworkTicket": "T-20261216-001"
     },
     "employee-session-mcq": {
       "label": "Session · Multiple choice",
@@ -315,6 +315,7 @@
     "T-20261211-001",
     "T-20261211-002",
     "T-20261214-001",
-    "T-20261214-002"
+    "T-20261214-002",
+    "T-20261216-001"
   ]
 }

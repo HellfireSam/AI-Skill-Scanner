@@ -83,3 +83,11 @@ All sizes are the 1440×900 rendered values and still scale down with `--rep-dh`
 - The brief's "MCQ-only" label maps to the product's current answer-key-only state; the shared hero and Attempts strip are unchanged chrome.
 - The ticket brief still contains the earlier direction (comparison, no-label fallback, Next steps fallback); this note records the revisions. The ticket description can be updated on the board with Edit.
 - Out of scope: scoring/pending/incomplete states, below-full course recommendations, backend or spec changes, and the other report states.
+
+## Implemented (17 December 2026)
+
+Option G shipped on `main`: implementation commit `b419eff`, review follow-up `2cc21aa`, on top of the ticket commit `7c6b028`. The shared Report body and report model now render the one-card answer-key layout for every completed answer-key-only Attempt (Multiple choice-only, Ordering-only and mixed Multiple choice + Ordering): score wheel with the Assessment comparison below it, learner label with all four definitions, and the three Foundational AI Skills Next steps; no dimension rows, feedback cards, zero note, no-label/no-breakdown/no-feedback notes or Next steps fallback. Every completed Attempt gets its learner label; answer-key-only Next steps never offer the answer-key concept course. Weighted and mixed Attempts keep Dossier C; the preview report uses the same body and Preview Run caveat. Recorded in ADR-0079 with the report spec, CONTEXT, DESIGN and testing docs updated.
+
+Verification: `npm test` (35/35 fast suites), `npm run test:integration` (35/35), `npm run typecheck`, `npm run typecheck:test`, `npm run lint`, `npm run check:docs`, plus browser specs for report, preview, ordering, deadline, attempt journey, multi-question, walkthrough and delivery (9 tests) and a 1440×900 visual check of the employee answer-key reports with peers.
+
+Source tree: the `employee-assessment-result` node is refreshed from the shipped app at `7f3536c` (the review IT employee's seeded Incident response essentials report, showing the new answer-key layout with the populated peer comparison; `scripts/review/src-pages.mjs` and `scripts/review/capture-src.mjs` updated for the current pilot-seed report routes). Only that node was refreshed; the other source pages remain their earlier snapshots. Ticket marked implemented 17 December 2026.

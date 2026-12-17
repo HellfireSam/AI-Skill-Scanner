@@ -317,10 +317,11 @@ async function main() {
   try {
     const employeeStyles = await contextFor(browser, "employee", states);
     styleContexts.push({ context: employeeStyles, path: "/employee" });
-    // The per-Assessment result (T-20261214-002) is its own route with a
-    // route-scoped CSS Module; without its stylesheet the captured page would
-    // render unstyled, so collect it from the same employee session.
-    styleContexts.push({ context: employeeStyles, path: "/employee/assessments/176/result" });
+    // The per-Assessment result (T-20261214-002 / T-20261216-001) is its own
+    // route with a route-scoped CSS Module; without its stylesheet the captured
+    // page would render unstyled, so collect it from the same employee session
+    // (the review employee's seeded Prompt foundations report).
+    styleContexts.push({ context: employeeStyles, path: "/employee/assessments/1047/result" });
   } catch (error) {
     console.warn(`employee styles skipped: ${String(error.message || error)}`);
   }
