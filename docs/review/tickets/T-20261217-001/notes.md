@@ -351,4 +351,17 @@ slightly larger descriptions, the dashboard now fits with no page scroll at **12
 at every one). The below-860px content-height fallback stays in the CSS for still shorter
 canvases, but it no longer produces a page scrollbar at the verified sizes.
 
+
+## Revision round 12 — label descriptions no longer repeat the label (2026-12-17)
+
+**R12-1 — descriptions start with the verb.** The four descriptions under the ladder now read:
+"Knows basic AI concepts, experiments with AI tools and understands AI outputs need checking." /
+"Crafts clear, context-based prompts, knows AI's limits, and reviews AI outputs critically." /
+"Plans and evaluates AI outputs carefully, designs safe and reusable AI prompts, and builds simple
+workflows incorporating human oversight." / "Leads responsible AI projects with strong governance,
+data and access controls, and continually monitors AI performance." The label names (<dt>) stay as
+the column headings, and the ladder hover titles were updated to the same shortened descriptions.
+The rest of the copy and its punctuation are unchanged; layout and fit are unaffected (1440×900
+still one screen).
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.
