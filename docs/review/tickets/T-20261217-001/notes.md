@@ -405,4 +405,20 @@ above the band are unchanged.
 
 **Fit.** No page scroll at 1440×900, 1280×800, 1366×768, 1440×790, 1390×720 or 1920×1080.
 
+
+## Revision round 16 — descriptions down, ladder labels up (2026-12-17)
+
+**R16-1 — description type reduced.** Descriptions go from ~16px back to **~14.5px**
+(`calc(var(--fs-small) * 1.12)`, line-height 1.25). At 1440 the longest (Practicing) is 8 lines
+and the block ends at 403.1px against the card bottom of 423.2px; the card height stays 252.7px.
+The under-1320px description override was removed because the smaller base size fits 1280×800
+again.
+
+**R16-2 — the four labels above the bar are larger.** Foundational / Emerging / Practicing /
+Fluent step from 13px to **15px** (`var(--fs-body)`); the current label stays bold ink, the others
+muted. The labels row grows from 15.6px to 18px, pushing the bar and descriptions down ~2.4px.
+The large learner label under the dial (24px "Practicing") is unchanged.
+
+**Fit.** No page scroll at 1440×900, 1280×800, 1366×768, 1440×790, 1390×720 or 1920×1080.
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.

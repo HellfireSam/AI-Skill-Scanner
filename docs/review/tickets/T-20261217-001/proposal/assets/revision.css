@@ -78,9 +78,13 @@
 }
 .rev-def dd {
   margin: 0;
-  font-size: calc(var(--fs-small) * 1.23);
+  font-size: calc(var(--fs-small) * 1.12);
   line-height: 1.25;
   color: var(--fc-mut);
+}
+/* 26 — the four labels above the bar read as column headings; up to body size */
+.rev-fluency .Dashboard_ladderLabels__VZzv3 {
+  font-size: var(--fs-body);
 }
 .rev-def--current {
   background: var(--rf-wash-2);
@@ -291,13 +295,5 @@
   }
   .rev-grid .Dashboard_dueRow__ZlPAN {
     flex: none;
-  }
-}
-
-/* Narrower desktop widths: the same four columns have less room per description,
-   so step the description type down a little to keep 1280×800 on one screen. */
-@media (max-width: 1320px) {
-  .rev-def dd {
-    font-size: calc(var(--fs-small) * 1.16);
   }
 }
