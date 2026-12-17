@@ -21,6 +21,7 @@ const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 export function Dialog({
+  id,
   ariaLabel,
   labelledBy,
   onClose,
@@ -28,6 +29,8 @@ export function Dialog({
   initialFocus,
   panelClassName = "dialog-panel",
 }: {
+  /** Optional panel id, so a trigger can point `aria-controls` at the open dialog. */
+  id?: string;
   /** The dialog's accessible name when its title is not already an element. */
   ariaLabel?: string;
   /** The id of the heading that labels the dialog, preferred over ariaLabel. */
@@ -105,6 +108,7 @@ export function Dialog({
       }}
     >
       <div
+        id={id}
         className={panelClassName}
         role="dialog"
         aria-modal="true"

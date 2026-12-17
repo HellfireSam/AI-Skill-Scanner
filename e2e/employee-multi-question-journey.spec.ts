@@ -502,9 +502,11 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       await expect(card.locator(`[data-home-row="${assessmentId}"]`)).toHaveCount(0);
       await expect(card.getByText("No Assessments outstanding", { exact: true })).toBeVisible();
       await expect(card.getByRole("link", { name: `View report for ${assessmentName}` })).toHaveCount(0);
+      // With only the completed result left, All Assessments follows the home
+      // state to the Completed tab (the shipped state-following target).
       await expect(card.getByRole("link", { name: /All Assessments/ })).toHaveAttribute(
         "href",
-        "/employee/assessments?tab=outstanding",
+        "/employee/assessments?tab=completed",
       );
       // The live status strip names the completed Assessment.
       const status = employee.locator("[data-home-status]");

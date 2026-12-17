@@ -8,7 +8,7 @@ import { STANDING_BANDS } from "./static-figures";
 import styles from "./Dashboard.module.css";
 
 /**
- * Card 1 — "Your AI Fluency Score" (T-202611/001; revised T-20261217-001): the
+ * Card 1 — "Your AI Fluency Score" (T-20261211-001; revised T-20261217-001): the
  * score dial, the learner label with its peer line, the four-band standing
  * ladder and the four learner-label descriptions in one row under the ladder.
  * The score is the unweighted mean of the employee's per-Assessment Final

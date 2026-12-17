@@ -842,10 +842,14 @@
   /* flat filter links (scope / readiness strips) ------------------ */
   .filter-link {
     display: inline-block;
+    border: 0;
     border-bottom: 2px solid transparent;
-    padding-bottom: 4px;
+    padding: 0 0 4px;
+    background: none;
+    font-family: inherit;
     font-size: 14px;
     color: var(--muted);
+    cursor: pointer;
     transition: color 150ms var(--ease), border-color 150ms var(--ease);
   }
   .filter-link:hover {

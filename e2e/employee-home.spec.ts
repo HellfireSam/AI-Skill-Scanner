@@ -515,12 +515,14 @@ test("employee home: revised dashboard, upcoming rows, live states, nav, sizing 
 
       // T-20261217-001: completed rows are no longer on the home. With nothing
       // left to work on the Upcoming Assessments card shows its all-clear state,
-      // and the completed report lives on the Assessments list.
+      // and the completed report lives on the Assessments list. The card's
+      // All Assessments link follows the home state, so a completed-only
+      // employee lands on the Completed tab rather than an empty Outstanding one.
       await expect(card.locator(`[data-home-row="${assessmentId}"]`)).toHaveCount(0);
       await expect(card.getByText("No Assessments outstanding", { exact: true })).toBeVisible();
       await expect(card.getByRole("link", { name: /All Assessments/ })).toHaveAttribute(
         "href",
-        OUTSTANDING_TAB,
+        COMPLETED_TAB,
       );
       await expect(
         card.getByRole("link", { name: `View report for ${assessmentName}` }),
@@ -541,7 +543,7 @@ test("employee home: revised dashboard, upcoming rows, live states, nav, sizing 
       // The real dashboard updates on the new completed Attempt: AI Fluency
       // Score 100 (Fluent), the peer line reworded, no movement/percentile
       // columns, the four learner-label descriptions, Foundational progress and
-      // the weakest-category Next Steps courses.
+      // the Foundational Next Steps courses.
       const fluency = employee.getByRole("region", { name: "Your AI Fluency Score" });
       await expect(fluency.getByText("Fluent", { exact: true }).first()).toBeVisible();
       await expect(

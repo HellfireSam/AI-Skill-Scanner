@@ -509,18 +509,21 @@ their configuration names, **Prompt injection** and **Relevance check**.
 - **Manage Accounts** (`/admin/people`, T-20261214-004): a **Directory-led** page with the page-head
   **Manage Accounts** title/subtitle and one **New account** primary action; the always-expanded
   Employee access form is retired from the page flow. **New account** opens the add-account workflow
-  in a **right-hand drawer** (the ticket's recommended placement A): the shipped **Employee access**
-  heading and copy, Name / Email / Job title / Function → Department selects and **Create account &
-  invite**, plus Cancel and a close control. The drawer traps focus, focuses Name, closes on
-  Escape / Cancel / close / backdrop, locks page scroll and returns focus to New account; a failed
-  submit retains the typed fields and shows the shipped error. The invite-link result is a state of
+  in a **right-hand drawer** (the ticket's recommended placement A), a right-hand panel of the shared
+  **Dialog** primitive: the current shipped **Employee access** heading and copy (including the
+  Account-column guidance), Name / Email / Job title / Function → Department selects and **Create
+  account & invite**, plus Cancel and a secondary **Close** button (icon plus label). The shared
+  Dialog carries the backdrop, focus trap, Escape/backdrop close and scroll lock; the caller focuses
+  Name and returns focus to New account; a failed submit retains the typed fields and shows the
+  shipped error. The invite-link result is a state of
   the drawer (sub-heading, copy, link, **Copy link**, **Done**, **Create another account**); **Done**
   closes it and leaves the link in the **Invite links to pass on out of band** band above the
   Directory, and the new account appears in the Directory with its **Invite pending** state and
   Reissue link action. The Directory table keeps the Account column and the Invite / Reissue
   semantics (Not invited · Invite pending · Active), and adds the Question log's flat filter
-  treatment: Function filter buttons, Department filter buttons, a Keyword search over name, email,
-  job title, Function and Department, a live `Showing … people` status and the honest empty state.
+  treatment: Function and Department filter buttons on the shared `.filter-link` treatment, a Keyword
+  search over name, email, job title, Function and Department, a live `Showing … people` status and
+  the honest empty state.
   The retired `/admin/employees` path permanently redirects to `/admin/people`.
 - **Config workbench (Config View)**: one save bar above four task tabs, with the **Validation** rail
   fixed in the aside. Reading down, the save action bar (**Save** · **Save & validate** · **Archive /
@@ -881,8 +884,10 @@ mentions "demo".
     96px orange **Start** / **Resume** button, with vertical padding around the row divider. There are
     no due-date or Assessment meta lines, no completed or scoring rows, no Question/Attempt counts,
     no View report, no Retake and no per-Question report link; completed reports and New attempt live
-    on the Assessments list. **All Assessments →** targets the Outstanding tab. The empty state says
-    **No Assessments outstanding**, with an in-card **View Assessments →** link.
+    on the Assessments list. **All Assessments →** follows the home state as shipped — Outstanding
+    while work remains or nothing is delivered, Completed once only completed results remain. The
+    empty state says **No Assessments outstanding**, with an in-card **View Assessments →** link to
+    the same target.
   - **Your Performance** shows **Your score** (the overall average of completed types) in a narrow
     left block, and a **Score** chart against the peer average and the **80** target with the
     You / Peer average legend and side-by-side bars; there is no "Your performance vs peers" heading,

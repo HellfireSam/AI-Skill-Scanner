@@ -13,10 +13,10 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  * 1. invites an IT employee and republishes that Assessment so its frozen
  *    Examinee snapshot includes the new account (delivery is frozen at publish);
  * 2. checks the employee home's live **Upcoming Assessments**: the delivered
- *    Assessment's simplified row (status + name + `Assessment`, no Question or
- *    Attempt counts), its Start action, the shared nav and a page head without
- *    duplicated action buttons;
- * 3. starts Attempt 1 from the home Outstanding row and lands straight on
+ *    Assessment's simplified row (status marker + name only, no Assessment
+ *    meta, due date, Question or Attempt counts), its Start action, the shared
+ *    nav and a page head without duplicated action buttons;
+ * 3. starts Attempt 1 from the home Upcoming Assessments row and lands straight on
  *    Question 1 of 1 — the entry links resolve directly into the Question (no
  *    Attempt overview). The session header owns Employee home and the one Time
  *    remaining clock; the Attempt band names the Assessment, Question 1 of 1,
@@ -330,13 +330,14 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await expect(employee).toHaveURL(/\/employee$/);
       // T-20261217-001: completed rows are no longer shown on the home; the
       // Upcoming Assessments card shows its all-clear state and the report is on
-      // the Assessments list.
+      // the Assessments list. With only the completed result left, its All
+      // Assessments link follows the home state to the Completed tab.
       const card = employee.getByRole("region", { name: "Upcoming Assessments" });
       await expect(card.locator(`[data-home-row="${assessmentId}"]`)).toHaveCount(0);
       await expect(card.getByText("No Assessments outstanding", { exact: true })).toBeVisible();
       await expect(card.getByRole("link", { name: /All Assessments/ })).toHaveAttribute(
         "href",
-        "/employee/assessments?tab=outstanding",
+        "/employee/assessments?tab=completed",
       );
       await expect(card.getByRole("link", { name: /^View report\b/ })).toHaveCount(0);
       // The status strip now names the completed Assessment and its date.

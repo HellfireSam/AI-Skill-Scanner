@@ -1,12 +1,7 @@
 import Link from "next/link";
 import type { EmployeeAssessmentRow } from "@/lib/types";
 import { Icon } from "./icons";
-import {
-  allAssessmentsHref,
-  outstandingRowAction,
-  statePresentation,
-  type HomeNextWork,
-} from "./presentation";
+import { outstandingRowAction, statePresentation, type HomeNextWork } from "./presentation";
 import styles from "./Dashboard.module.css";
 
 /**
@@ -16,16 +11,19 @@ import styles from "./Dashboard.module.css";
  * Resume action. Completed and scoring rows are removed from the home; their
  * reports live on the Assessments list. The rows carry no due-date or
  * Assessment meta line, and the card's empty state covers both "nothing
- * outstanding" and "nothing delivered".
+ * outstanding" and "nothing delivered". Its All Assessments and View
+ * Assessments links follow the home state (Outstanding, or Completed when only
+ * results remain), unchanged from the shipped card.
  */
 export function OutstandingWorkCard({
   outstanding,
   nextWork,
+  allHref,
 }: {
   outstanding: EmployeeAssessmentRow[];
   nextWork: HomeNextWork;
+  allHref: string;
 }) {
-  const allHref = allAssessmentsHref("outstanding");
   return (
     <section className={`${styles.card} ${styles.upcoming}`} aria-labelledby="employee-outstanding-title">
       <div className={styles.cardHead}>

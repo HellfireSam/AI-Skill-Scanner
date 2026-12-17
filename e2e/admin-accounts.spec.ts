@@ -3,17 +3,21 @@ import type { Page } from "@playwright/test";
 
 /**
  * Manage Accounts (T-20261214-004): the Directory leads the page; **New account**
- * in the page head opens the add-account workflow as a right-hand drawer with
- * focus management, Escape/Cancel/close dismissal, the invite-link result kept
- * as a state of the page, and the Directory's Function / Department / Keyword
- * filters. The existing account semantics stay: the Account column shows the
- * shipped state and only the allowed invite/reissue action.
+ * in the page head opens the add-account workflow as a right-hand drawer (the
+ * shared Dialog primitive) with focus management, Escape/Cancel/Close/backdrop
+ * dismissal, the invite-link result kept as a state of the page, and the
+ * Directory's Function / Department / Keyword filters. The existing account
+ * semantics stay: the Account column shows the shipped state and only the
+ * allowed invite/reissue action.
  */
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@hk.pwc.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "admin";
 
-test.use({ viewport: { width: 1440, height: 950 } });
+test.use({
+  viewport: { width: 1440, height: 950 },
+  permissions: ["clipboard-read", "clipboard-write"],
+});
 
 async function signIn(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
@@ -28,6 +32,8 @@ test("Manage Accounts: directory-led page, New account drawer, filters and invit
   const stamp = `${Date.now()}.${Math.random().toString(16).slice(2, 8)}`;
   const newName = `Accounts Drawer ${stamp}`;
   const newEmail = `accounts.drawer.${stamp}@hk.pwc.com`;
+  const secondName = `Accounts Drawer Two ${stamp}`;
+  const secondEmail = `accounts.drawer.two.${stamp}@hk.pwc.com`;
 
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await page.goto("/admin/people");
@@ -41,6 +47,7 @@ test("Manage Accounts: directory-led page, New account drawer, filters and invit
   const newAccount = page.getByRole("button", { name: "New account", exact: true });
   await expect(newAccount).toBeVisible();
   await expect(newAccount).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(newAccount).toHaveAttribute("aria-controls", "employee-access-drawer");
   await expect(newAccount).toHaveAttribute("aria-expanded", "false");
   const dirStatus = page.locator('p[role="status"]').first();
   await expect(dirStatus).toHaveText(/^Showing all \d+ people$/);
@@ -67,21 +74,46 @@ test("Manage Accounts: directory-led page, New account drawer, filters and invit
   await filters.getByLabel("Keyword").fill("");
   await expect(dirStatus).toHaveText(`Showing all ${initialCount} people`);
 
-  // New account opens the right-hand drawer: focus moves to Name, the dialog
-  // owns the workflow, and Escape closes it and returns focus to the button.
+  // New account opens the right-hand Dialog panel: focus moves to Name, the
+  // trigger points at the panel, Escape closes it and focus returns to the
+  // button.
   await newAccount.click();
   const dialog = page.getByRole("dialog", { name: "Employee access" });
   await expect(dialog).toBeVisible();
+  await expect(page.locator("#employee-access-drawer")).toBeVisible();
   await expect(newAccount).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByLabel("Name")).toBeFocused();
-  await expect(dialog.getByText("Create the account and the invite link in one step.")).toBeVisible();
+  await expect(dialog.getByText("Create a new account and its invite link in one step.")).toBeVisible();
+  await expect(dialog.getByText("To invite someone already in the directory below, use the Account column.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Create account & invite" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(newAccount).toBeFocused();
 
+  // The shared Dialog traps Tab inside the panel: from the first focusable
+  // (Close) Shift+Tab wraps to the last (Cancel), and Tab wraps back. The
+  // secondary Close button dismisses and returns focus.
+  await newAccount.click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(newAccount).toBeFocused();
+
+  // A backdrop click dismisses too; focus returns to New account.
+  await newAccount.click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(100, 100);
+  await expect(dialog).toHaveCount(0);
+  await expect(newAccount).toBeFocused();
+
   // Open the workflow and create an account: the result is a state of the page
-  // inside the drawer, with the invite link and both follow-up actions.
+  // inside the drawer, with the invite link and its Copy link / Done /
+  // Create another account actions.
   await newAccount.click();
   await page.getByLabel("Name").fill(newName);
   await page.getByLabel("Email").fill(newEmail);
@@ -93,9 +125,11 @@ test("Manage Accounts: directory-led page, New account drawer, filters and invit
   const resultInvite = dialog.locator("code").filter({ hasText: "/invite/" });
   await expect(resultInvite).toBeVisible();
   await expect(resultInvite).toContainText("/invite/");
-  await expect(dialog.getByRole("button", { name: "Copy link" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Done" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Create another account" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Copy link" }).click();
+  await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("/invite/");
 
   // Done closes the drawer and leaves the link in the shipped Invite links band
   // above the Directory; the new row is marked with its pending-invite state and
@@ -119,4 +153,29 @@ test("Manage Accounts: directory-led page, New account drawer, filters and invit
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(newAccount).toBeFocused();
+
+  // Create another account: the result's Create another account action returns
+  // to a fresh form, focused on Name; Cancel closes it and the band carries both
+  // invite links. The second Directory row is present too.
+  await newAccount.click();
+  await page.getByLabel("Name").fill(secondName);
+  await page.getByLabel("Email").fill(secondEmail);
+  await page.getByLabel("Job title").fill("Manager");
+  await page.getByLabel("Function").selectOption({ label: "IT" });
+  await page.getByLabel("Department").selectOption({ label: "IT Infrastructure" });
+  await dialog.getByRole("button", { name: "Create account & invite" }).click();
+  await expect(dialog.getByText("Invite links to pass on out of band", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Create another account" }).click();
+  await expect(page.getByLabel("Name")).toHaveValue("");
+  await expect(page.getByLabel("Name")).toBeFocused();
+  await expect(page.getByLabel("Email")).toHaveValue("");
+  await expect(dialog.getByRole("button", { name: "Create account & invite" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(newAccount).toBeFocused();
+  await expect(page.locator("code").filter({ hasText: "/invite/" })).toHaveCount(2);
+  await expect(page.getByRole("row").filter({ hasText: secondName }).first()).toContainText(
+    "Invite pending",
+  );
+  await expect(dirStatus).toHaveText(`Showing all ${initialCount + 2} people`);
 });

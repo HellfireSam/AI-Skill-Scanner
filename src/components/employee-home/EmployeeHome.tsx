@@ -6,7 +6,7 @@ import { LearningProgressCard } from "./LearningProgressCard";
 import { OutstandingWorkCard } from "./OutstandingWorkCard";
 import { ScoreBreakdownCard } from "./ScoreBreakdownCard";
 import { TakeawaysCard } from "./TakeawaysCard";
-import { homeStatus } from "./presentation";
+import { allAssessmentsHref, homeStatus } from "./presentation";
 import { IconSprite } from "./icons";
 import styles from "./Dashboard.module.css";
 
@@ -82,7 +82,11 @@ export function EmployeeHome({
           <FluencyCard fluency={model.dashboard.fluency} />
           <LearningProgressCard learning={model.dashboard.learning} upcomingCount={model.outstanding.length} />
           <TakeawaysCard takeaways={model.dashboard.takeaways} nextSteps={model.dashboard.nextSteps} />
-          <OutstandingWorkCard outstanding={model.outstanding} nextWork={model.nextWork} />
+          <OutstandingWorkCard
+            outstanding={model.outstanding}
+            nextWork={model.nextWork}
+            allHref={allAssessmentsHref(status.kind)}
+          />
           <ScoreBreakdownCard breakdown={model.dashboard.breakdown} />
         </div>
       </main>

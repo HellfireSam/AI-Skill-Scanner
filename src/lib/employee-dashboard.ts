@@ -14,9 +14,8 @@
  * Preview Runs and in-progress Attempts never enter (the caller passes only
  * submitted Assessment Attempts); the Assessment-level 0-rule is already applied
  * when each Attempt result is computed. The Admin Organisation overview stays
- * static and is not derived here. Course counters stay the approved static
- * figures in the component; the course journey was removed from Learning
- * progress. This module only owns the real Assessment parts.
+ * static and is not derived here. This module only owns the real Assessment
+ * parts; the home no longer keeps static course counters (T-20261217-001).
  */
 
 import {
@@ -140,7 +139,6 @@ export interface DashboardTakeaways {
 export interface DashboardNextStepCourse {
   slug: string;
   name: string;
-  category: string;
   lengthMinutes: number;
   /** The Course Library row anchor. */
   href: string;
@@ -392,7 +390,6 @@ export function computeEmployeeDashboard(args: {
         : coursesInCategory(defaultAssessmentType()).slice(0, 3).map((course) => ({
             slug: course.slug,
             name: course.name,
-            category: course.category,
             lengthMinutes: course.lengthMinutes,
             href: courseLibraryHref(course.slug),
           })),

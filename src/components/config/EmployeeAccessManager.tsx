@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Dialog } from "@/components/Dialog";
 import { CheckIcon, CloseIcon, PlusIcon } from "@/components/icons";
 import { PageHeader, Stamp } from "@/components/ui";
 import styles from "./EmployeeAccessManager.module.css";
@@ -68,11 +69,47 @@ async function postJson(body: Record<string, unknown>): Promise<PostInviteResult
   return { ok: true, invite: payload.invite };
 }
 
-const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 function formatExpiry(expiresAt: string): string {
   return `expires ${new Date(expiresAt).toLocaleString("en-GB")}`;
+}
+
+/** One invite link: who it is for, when it expires, the URL and the copy action. */
+function InviteLink({
+  invite,
+  copied,
+  onCopy,
+}: {
+  invite: InviteResult;
+  copied: boolean;
+  onCopy: (invite: InviteResult) => void;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="row-title">
+          {invite.name} · {invite.email}
+        </span>
+        <span className="helper faint">{formatExpiry(invite.expiresAt)}</span>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <code className="min-w-0 flex-1 break-all helper">{invite.url}</code>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => onCopy(invite)}
+        >
+          {copied ? (
+            <>
+              <CheckIcon className="icon" aria-hidden="true" />
+              Copied
+            </>
+          ) : (
+            "Copy link"
+          )}
+        </button>
+      </div>
+    </>
+  );
 }
 
 /**
@@ -80,9 +117,10 @@ function formatExpiry(expiresAt: string): string {
  *
  * The Directory leads the page: the add-account workflow (Name, Email, Job
  * title, Function, Department, Create account & invite) lives behind the page
- * head's **New account** button in a right-hand drawer. The drawer preserves
- * the page state behind it, traps focus, closes on Escape / Cancel / the close
- * control / a backdrop click, and returns focus to **New account**.
+ * head's **New account** button in a right-hand drawer styled on the shared
+ * `Dialog` primitive (focus trap, Escape/backdrop close, scroll lock). The
+ * page state is preserved behind it, and closing returns focus to **New
+ * account**. The drawer's fields, validation and copy stay the shipped ones.
  *
  * The Directory keeps the account semantics: the Account column still shows
  * each employee's login state and offers only the invite/reissue action that
@@ -126,7 +164,6 @@ export function EmployeeAccessManager({
   const [keyword, setKeyword] = useState("");
 
   const openButtonRef = useRef<HTMLButtonElement>(null);
-  const drawerRef = useRef<HTMLDivElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const doneButtonRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -143,62 +180,30 @@ export function EmployeeAccessManager({
   const functionDepartments = departments.filter((department) => department.functionId === functionId);
   const departmentNames = [...new Set(departments.map((department) => department.name))];
 
-  const closeWorkflow = useCallback(() => {
+  function closeWorkflow(): void {
     setDrawerOpen(false);
-  }, []);
+  }
 
-  // Focus returns to the page-head action when the drawer closes.
+  // The shared Dialog owns focus-on-open, the Tab trap, Escape/backdrop close
+  // and the page scroll lock. The caller returns focus to the trigger on close;
+  // the frame retry keeps focus on the trigger after a backdrop pointer click.
   useEffect(() => {
-    if (wasOpen.current && !drawerOpen) openButtonRef.current?.focus();
-    wasOpen.current = drawerOpen;
+    if (!wasOpen.current || drawerOpen) {
+      wasOpen.current = drawerOpen;
+      return undefined;
+    }
+    wasOpen.current = false;
+    openButtonRef.current?.focus();
+    const frame = requestAnimationFrame(() => openButtonRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
   }, [drawerOpen]);
 
-  // The page behind the modal drawer does not scroll while it is open.
-  useEffect(() => {
-    if (!drawerOpen) return undefined;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [drawerOpen]);
-
-  // The first field gets focus on open; Done gets it when the result appears.
+  // Done gets focus when the result appears; a fresh form focuses Name.
   useEffect(() => {
     if (!drawerOpen) return;
     const target = drawerView === "result" ? doneButtonRef.current : nameInputRef.current;
     target?.focus();
   }, [drawerOpen, drawerView]);
-
-  // Escape closes the drawer, and Tab stays inside it while open.
-  useEffect(() => {
-    if (!drawerOpen) return undefined;
-    function onKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeWorkflow();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const root = drawerRef.current;
-      if (!root) return;
-      const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-        (element) => element.offsetWidth > 0 || element.offsetHeight > 0,
-      );
-      if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [drawerOpen, closeWorkflow]);
 
   function chooseFunction(nextFunctionId: number): void {
     setFunctionId(nextFunctionId);
@@ -327,7 +332,7 @@ export function EmployeeAccessManager({
           <button
             ref={openButtonRef}
             type="button"
-            className={`btn btn-primary ${styles.newAccount}`}
+            className="btn btn-primary"
             aria-haspopup="dialog"
             aria-controls="employee-access-drawer"
             aria-expanded={drawerOpen}
@@ -348,29 +353,11 @@ export function EmployeeAccessManager({
           <ul className={styles.inviteList}>
             {invites.map((invite) => (
               <li key={invite.employeeId} className="note">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="row-title">
-                    {invite.name} · {invite.email}
-                  </span>
-                  <span className="helper faint">{formatExpiry(invite.expiresAt)}</span>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-3">
-                  <code className="min-w-0 flex-1 break-all helper">{invite.url}</code>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => void copyLink(invite)}
-                  >
-                    {copied === invite.employeeId ? (
-                      <>
-                        <CheckIcon className="icon" aria-hidden="true" />
-                        Copied
-                      </>
-                    ) : (
-                      "Copy link"
-                    )}
-                  </button>
-                </div>
+                <InviteLink
+                  invite={invite}
+                  copied={copied === invite.employeeId}
+                  onCopy={(entry) => void copyLink(entry)}
+                />
               </li>
             ))}
           </ul>
@@ -397,8 +384,8 @@ export function EmployeeAccessManager({
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
               <button
                 type="button"
-                className={`${styles.filterButton} ${functionFilter === "" ? styles.filterButtonActive : ""}`}
-                aria-current={functionFilter === "" ? "page" : undefined}
+                className={functionFilter === "" ? "filter-link filter-link-active" : "filter-link"}
+                aria-pressed={functionFilter === ""}
                 onClick={() => chooseFunctionFilter("")}
               >
                 All functions
@@ -407,8 +394,8 @@ export function EmployeeAccessManager({
                 <button
                   key={fn.id}
                   type="button"
-                  className={`${styles.filterButton} ${functionFilter === fn.name ? styles.filterButtonActive : ""}`}
-                  aria-current={functionFilter === fn.name ? "page" : undefined}
+                  className={functionFilter === fn.name ? "filter-link filter-link-active" : "filter-link"}
+                  aria-pressed={functionFilter === fn.name}
                   onClick={() => chooseFunctionFilter(fn.name)}
                 >
                   {fn.name}
@@ -421,8 +408,8 @@ export function EmployeeAccessManager({
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
               <button
                 type="button"
-                className={`${styles.filterButton} ${departmentFilter === "" ? styles.filterButtonActive : ""}`}
-                aria-current={departmentFilter === "" ? "page" : undefined}
+                className={departmentFilter === "" ? "filter-link filter-link-active" : "filter-link"}
+                aria-pressed={departmentFilter === ""}
                 onClick={() => setDepartmentFilter("")}
               >
                 All departments
@@ -431,10 +418,8 @@ export function EmployeeAccessManager({
                 <button
                   key={departmentName}
                   type="button"
-                  className={`${styles.filterButton} ${
-                    departmentFilter === departmentName ? styles.filterButtonActive : ""
-                  }`}
-                  aria-current={departmentFilter === departmentName ? "page" : undefined}
+                  className={departmentFilter === departmentName ? "filter-link filter-link-active" : "filter-link"}
+                  aria-pressed={departmentFilter === departmentName}
                   onClick={() => setDepartmentFilter(departmentName)}
                 >
                   {departmentName}
@@ -539,179 +524,148 @@ export function EmployeeAccessManager({
       </section>
 
       {drawerOpen ? (
-        <>
-          <div
-            className={styles.scrim}
-            aria-hidden="true"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) closeWorkflow();
-            }}
-          />
-          <div
-            ref={drawerRef}
-            id="employee-access-drawer"
-            className={styles.drawer}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="employee-access-title"
-          >
-            <div className={styles.drawerHead}>
-              <div className={styles.drawerHeadCopy}>
-                <h2 className={styles.drawerTitle} id="employee-access-title">
-                  Employee access
-                </h2>
-                <p className={styles.drawerSub}>
-                  Create the account and the invite link in one step. Every employee belongs to a Function and to a
-                  Department within it. No email provider is required — copy the link and send it to the employee
-                  yourself
-                </p>
-              </div>
-              <button
-                type="button"
-                className={styles.close}
-                aria-label="Close the add-account workflow"
-                onClick={closeWorkflow}
-              >
-                <CloseIcon />
-              </button>
+        <Dialog
+          id="employee-access-drawer"
+          labelledBy="employee-access-title"
+          onClose={closeWorkflow}
+          initialFocus={nameInputRef}
+          panelClassName={styles.drawer}
+        >
+          <div className="replay-head">
+            <div className="min-w-0">
+              <h2 className="replay-title" id="employee-access-title">
+                Employee access
+              </h2>
+              <p className="section-sub">
+                Create a new account and its invite link in one step. To invite someone already in the
+                directory below, use the Account column. Every employee belongs to a Function and to a
+                Department within it. No email is sent by the platform — copy the link and send it to the
+                employee yourself
+              </p>
             </div>
-
-            <div className={styles.drawerBody}>
-              {drawerView === "form" ? (
-                <>
-                  {formError ? (
-                    <p role="alert" className="note note-danger mt-4 max-w-[72ch]">
-                      {formError}
-                    </p>
-                  ) : null}
-                  <form onSubmit={(event) => void createAndInvite(event)} className={`access-form ${styles.form}`}>
-                    <label className="field">
-                      <span className="label">Name</span>
-                      <input
-                        ref={nameInputRef}
-                        className="input"
-                        name="name"
-                        placeholder="Full name"
-                        required
-                        value={name}
-                        onChange={(event) => setName(event.target.value)}
-                      />
-                    </label>
-                    <label className="field">
-                      <span className="label">Email</span>
-                      <input
-                        className="input"
-                        name="email"
-                        type="email"
-                        placeholder="name@hk.pwc.com"
-                        required
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                      />
-                    </label>
-                    <label className="field">
-                      <span className="label">Job title</span>
-                      <input
-                        className="input"
-                        name="jobTitle"
-                        placeholder="Senior Consultant"
-                        required
-                        maxLength={120}
-                        value={jobTitle}
-                        onChange={(event) => setJobTitle(event.target.value)}
-                      />
-                    </label>
-                    <label className="field">
-                      <span className="label">Function</span>
-                      <select
-                        className="select"
-                        name="functionId"
-                        required
-                        value={functionId}
-                        onChange={(event) => chooseFunction(Number(event.target.value))}
-                      >
-                        {functions.map((fn) => (
-                          <option key={fn.id} value={fn.id}>
-                            {fn.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="field">
-                      <span className="label">Department</span>
-                      <select
-                        className="select"
-                        name="departmentId"
-                        required
-                        value={departmentId}
-                        onChange={(event) => setDepartmentId(Number(event.target.value))}
-                        disabled={functionDepartments.length === 0}
-                      >
-                        {functionDepartments.map((department) => (
-                          <option key={department.id} value={department.id}>
-                            {department.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      type="submit"
-                      className="btn btn-primary w-full"
-                      disabled={creating || departmentId === 0}
-                    >
-                      {creating ? "Creating…" : "Create account & invite"}
-                    </button>
-                  </form>
-                  <p className={styles.cancel}>
-                    <button type="button" className={styles.textButton} onClick={closeWorkflow}>
-                      Cancel
-                    </button>
-                  </p>
-                </>
-              ) : resultInvite ? (
-                <>
-                  <h3 className="sub-title">Invite links to pass on out of band</h3>
-                  <p className={`section-sub ${styles.resultLead}`}>
-                    No email is sent by the platform. Each link can be redeemed once and expires
-                  </p>
-                  <div className={`note ${styles.invite}`}>
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="row-title">
-                        {resultInvite.name} · {resultInvite.email}
-                      </span>
-                      <span className="helper faint">{formatExpiry(resultInvite.expiresAt)}</span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-3">
-                      <code className="min-w-0 flex-1 break-all helper">{resultInvite.url}</code>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => void copyLink(resultInvite)}
-                      >
-                        {copied === resultInvite.employeeId ? (
-                          <>
-                            <CheckIcon className="icon" aria-hidden="true" />
-                            Copied
-                          </>
-                        ) : (
-                          "Copy link"
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                  <div className={styles.resultActions}>
-                    <button ref={doneButtonRef} type="button" className="btn btn-primary" onClick={closeWorkflow}>
-                      Done
-                    </button>
-                    <button type="button" className={styles.textButton} onClick={showFormAgain}>
-                      Create another account
-                    </button>
-                  </div>
-                </>
-              ) : null}
-            </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={closeWorkflow}>
+              <CloseIcon className="icon" aria-hidden="true" />
+              Close
+            </button>
           </div>
-        </>
+
+          <div className={styles.drawerBody}>
+            {drawerView === "form" ? (
+              <>
+                {formError ? (
+                  <p role="alert" className="note note-danger mt-4 max-w-[72ch]">
+                    {formError}
+                  </p>
+                ) : null}
+                <form onSubmit={(event) => void createAndInvite(event)} className={`access-form ${styles.form}`}>
+                  <label className="field">
+                    <span className="label">Name</span>
+                    <input
+                      ref={nameInputRef}
+                      className="input"
+                      name="name"
+                      placeholder="Full name"
+                      required
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="label">Email</span>
+                    <input
+                      className="input"
+                      name="email"
+                      type="email"
+                      placeholder="name@hk.pwc.com"
+                      required
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="label">Job title</span>
+                    <input
+                      className="input"
+                      name="jobTitle"
+                      placeholder="Senior Consultant"
+                      required
+                      maxLength={120}
+                      value={jobTitle}
+                      onChange={(event) => setJobTitle(event.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="label">Function</span>
+                    <select
+                      className="select"
+                      name="functionId"
+                      required
+                      value={functionId}
+                      onChange={(event) => chooseFunction(Number(event.target.value))}
+                    >
+                      {functions.map((fn) => (
+                        <option key={fn.id} value={fn.id}>
+                          {fn.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span className="label">Department</span>
+                    <select
+                      className="select"
+                      name="departmentId"
+                      required
+                      value={departmentId}
+                      onChange={(event) => setDepartmentId(Number(event.target.value))}
+                      disabled={functionDepartments.length === 0}
+                    >
+                      {functionDepartments.map((department) => (
+                        <option key={department.id} value={department.id}>
+                          {department.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="submit"
+                    className="btn btn-primary w-full"
+                    disabled={creating || departmentId === 0}
+                  >
+                    {creating ? "Creating…" : "Create account & invite"}
+                  </button>
+                </form>
+                <p className={styles.cancel}>
+                  <button type="button" className="btn btn-link" onClick={closeWorkflow}>
+                    Cancel
+                  </button>
+                </p>
+              </>
+            ) : resultInvite ? (
+              <>
+                <h3 className="sub-title">Invite links to pass on out of band</h3>
+                <p className={`section-sub ${styles.resultLead}`}>
+                  No email is sent by the platform. Each link can be redeemed once and expires
+                </p>
+                <div className={`note ${styles.invite}`}>
+                  <InviteLink
+                    invite={resultInvite}
+                    copied={copied === resultInvite.employeeId}
+                    onCopy={(entry) => void copyLink(entry)}
+                  />
+                </div>
+                <div className={styles.resultActions}>
+                  <button ref={doneButtonRef} type="button" className="btn btn-primary" onClick={closeWorkflow}>
+                    Done
+                  </button>
+                  <button type="button" className="btn btn-link" onClick={showFormAgain}>
+                    Create another account
+                  </button>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </Dialog>
       ) : null}
 
       <span role="status" aria-live="polite" className="sr-only">

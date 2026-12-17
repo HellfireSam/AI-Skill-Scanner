@@ -820,7 +820,7 @@
 .start:hover {
   border-color: var(--fc-ink);
   background: var(--fc-ink);
-  color: #fff;
+  color: var(--white);
 }
 .start svg {
   width: calc(var(--ts) * 11px);
@@ -1076,10 +1076,12 @@
     grid-row: auto;
   }
   .fluencyBody {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
   }
   .standing {
-    grid-column: 1 / -1;
+    grid-column: 1;
+    grid-row: 3;
   }
   .breakdownBody {
     grid-template-columns: minmax(0, 1fr);

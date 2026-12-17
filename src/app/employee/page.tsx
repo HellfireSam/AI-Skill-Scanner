@@ -6,14 +6,15 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Employee home" };
 
 /**
- * The employee's home: the agreed AI-fluency dashboard (ticket T-20261211-001),
- * with the live Outstanding work from ticket #345 (settled T-20261214-006).
+ * The employee's home: the agreed AI-fluency dashboard (ticket T-20261211-001;
+ * revised by T-20261217-001).
  *
  * The auth guard is unchanged — only the signed-in Employee reaches this page.
  * The read model supplies the employee's real identity, the delivered
- * Assessments (outstanding / completed with real state, progress, Attempts,
- * Final Score context and due date) and the one next-work action. The four
- * analytics cards keep their approved static figures, unlabelled.
+ * Assessments (the outstanding rows the Upcoming Assessments card renders, and
+ * the completed ones behind the status strip, fluency, performance and
+ * takeaways) and the one next-work action. All five cards are real; the static
+ * course counters and completed-row meta are gone.
  */
 export default async function EmployeePage() {
   const identity = await requireEmployeeIdentity();

@@ -79,6 +79,16 @@ there is also no coaching feedback, the card keeps its honest **No feedback yet*
 When one coaching column is empty but the card is populated, that column shows its honest hint. The
 latest feedback-bearing Attempt supplies the source for advice only; it is not rendered as meta.
 
+## Upcoming Assessments and the home links
+
+The revised home (T-20261217-001) renders only the upcoming rows: state marker, name and the
+**Start** / **Resume** action, with no due-date or Assessment meta, no completed or scoring rows, no
+Question/Attempt counts, no View report, no Retake and no per-Question report link. The page-head
+status strip still summarises the delivered Assessments. The card's **All Assessments** link and the
+empty state's **View Assessments** link follow the home state as shipped: the **Outstanding** tab
+while any upcoming row exists or nothing has been delivered, the **Completed** tab when only
+completed results remain.
+
 ## Payload
 
 `EmployeeHomeModel.dashboard` carries only rendered data (fluency, learning counts/Assessment

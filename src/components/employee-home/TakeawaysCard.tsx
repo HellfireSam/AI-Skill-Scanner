@@ -6,8 +6,9 @@ import styles from "./Dashboard.module.css";
 
 /**
  * Card 5 — "Key takeaways" (T-20261217-001): three columns — What you do well,
- * What to improve and a new Next Steps column of the three courses in the
- * employee's weakest completed Assessment type. The two coaching columns still
+ * What to improve and a new Next Steps column of the three Foundational AI
+ * Skills courses (the catalogue's default category) once the employee has a
+ * completed Assessment. The two coaching columns still
  * render up to two strengths and two improvements from the most recent
  * completed Attempt with scored field outcomes (#397, #412); each item is one
  * sentence of code-owned general prompting advice with its terminal full stop

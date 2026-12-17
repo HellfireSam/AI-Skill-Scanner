@@ -32,7 +32,9 @@ the Department / Function / Organization percentile columns (the model still der
 and **Assessments completed**, plus the three Assessment types by delivered/completed; the course
 counters and course journey are removed. **Upcoming Assessments** lists only upcoming rows (state
 marker, name, Start or Resume) — completed and scoring rows, due-date lines and completed meta are
-gone, and reports live on the Assessments list. **Your Performance** compares the employee's average
+gone, and reports live on the Assessments list; its All Assessments / View Assessments links follow
+the home state (Outstanding while work remains or nothing is delivered, Completed once only
+completed results remain). **Your Performance** compares the employee's average
 Final Score with the peer average by Assessment type against the **80** target, showing **Your score**
 and the **Score** chart with You / Peer average bars and legend and no per-category meta lines.
 **Key takeaways** renders **general prompting advice** from the shared catalogue for the most recent
@@ -499,7 +501,7 @@ The admin surfaces: the **Organisation overview** dashboard, **Assessments** lis
 _Avoid_: back office
 
 **Manage Accounts**:
-The Admin View surface for Employee accounts: a Directory-led page whose **New account** page-head action opens the add-account drawer (the **Employee access** workflow: Name, Email, **Job title**, **Function** and **Department**) and whose Directory lists each Employee's Job title, Function, Department and Account state (Not invited / Invite pending / Active, with the one allowed Invite or Reissue link action). The Directory has Function and Department filter buttons, a Keyword search, a live count and an honest empty state; a created account appears in it with its pending invite, and invite links pass on in the band above the Directory. The add-account drawer closes on Escape / Cancel / close / backdrop, traps focus and returns it to New account.
+The Admin View surface for Employee accounts: a Directory-led page whose **New account** page-head action opens the add-account drawer (the **Employee access** workflow: Name, Email, **Job title**, **Function** and **Department**) and whose Directory lists each Employee's Job title, Function, Department and Account state (Not invited / Invite pending / Active, with the one allowed Invite or Reissue link action). The drawer is a right-hand panel of the shared Dialog primitive with the current shipped copy (including the Account-column guidance) and a secondary **Close** action; Escape / Close / Cancel / backdrop dismiss it, focus is trapped and returned to New account. The Directory has Function and Department filter buttons on the shared flat filter treatment, a Keyword search, a live count and an honest empty state; a created account appears in it with its pending invite, and invite links pass on in the band above the Directory.
 _Avoid_: people (retired label), employees tab, user management, HR directory
 
 **Config View**:

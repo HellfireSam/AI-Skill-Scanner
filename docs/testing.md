@@ -1627,11 +1627,12 @@ own Questions, Assessments and employees and the rest restore what they change. 
   Course/Length/Behaviour rows, group counts, stable anchors, no per-course detail page, employee
   navigation (Insights removed) and the absence of client-facing "demo" wording;
 - `e2e/admin-accounts.spec.ts` (T-20261214-004) — the directory-led **Manage Accounts** page
-  (Directory first, no Name/Email inputs until **New account** opens the right-hand drawer), Function
-  / Department / Keyword filters with a live count and empty state, the drawer's focus handoff and
-  Escape/Cancel dismissal returning focus to **New account**, the create flow's invite-link result
-  (Copy link, Done, Create another account), the persistent Invite links band above the Directory
-  and the new row's **Invite pending** / Reissue link state, and the fresh form on reopening;
+  (Directory first, no Name/Email inputs until **New account** opens the drawer), Function /
+  Department / Keyword filters with a live count and empty state, the shared Dialog's focus trap,
+  Escape / Close / Cancel / backdrop dismissal and focus return to **New account**, the create
+  flow's invite-link result (Copy link writes the link and shows Copied, Done, Create another
+  account returns to a fresh focused form), the persistent Invite links band above the Directory
+  and each new row's **Invite pending** / Reissue link state;
 - `e2e/employee-home.spec.ts` (#345; #365/#368; #412; T-20261217-001) — the revised Employee home:
   real identity and shared navigation; the five cards (**Your AI Fluency Score**, **Learning
   progress**, **Key takeaways**, **Upcoming Assessments**, **Your Performance**) with honest empty
@@ -1639,7 +1640,8 @@ own Questions, Assessments and employees and the rest restore what they change. 
   status, title and Start / Resume (no due/meta/completed rows, no View report, no Retake); the
   real AI Fluency Score/label/peer line, Learning progress stats and journey, Your Performance chart
   with the Score title and You/Peer legend, and Key takeaways' Next Steps courses with the shortened
-  first title; the completed Attempt's removal from Upcoming and the status strip; the 1440×900 fit,
+  first title; the completed Attempt's removal from Upcoming, the state-following All Assessments
+  link (Completed when only a finished result remains) and the status strip; the 1440×900 fit,
   full-bleed 1920×1080 layout and 1280×800 / 1366×768 / 1440×790 / 1390×720 fits; and the fresh
   employee's empty states and Outstanding-tab links;
 - `e2e/employee-assessments-list.spec.ts` (#342; #366) — the Assessments list rows, Start/Resume/

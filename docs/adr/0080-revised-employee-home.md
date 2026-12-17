@@ -25,9 +25,12 @@ the employee against peers, and Key takeaways should point to courses.
    scoring rows and their metadata (`Assessment · Completed … · Final Score …`,
    due-date lines, Question/Attempt counts and View report) are removed from the
    home; completed reports and New attempt stay on the Assessments list. The
-   card's All Assessments link targets the Outstanding tab, and its empty state
-   covers nothing outstanding. The page-head status strip still summarises the
-   delivered Assessments, including the latest completed one.
+   card's All Assessments link (and the empty state's View Assessments link)
+   keeps the shipped state-following target: the Outstanding tab while there is
+   work to do or nothing has been delivered, the Completed tab once a completed
+   result is all the employee has. The empty state covers nothing outstanding.
+   The page-head status strip still summarises the delivered Assessments,
+   including the latest completed one.
 2. **Your AI Fluency Score.** The card is titled **Your AI Fluency Score** and
    keeps the score dial, learner label and four-band standing ladder, now with
    the four issuer definitions in a 1×4 row below the ladder. The home strips the

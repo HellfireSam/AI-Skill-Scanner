@@ -6,7 +6,7 @@
  * Pure checks over the revised Employee home (T-20261217-001): the learner-label
  * descriptions, the short coaching and Next Steps titles, the Start / Resume
  * hrefs (no Retake, no per-Question report link), the page-head status strip,
- * the All Assessments tab targets, the weakest-category Next Steps model and
+ * the state-following All Assessments targets, the Foundational Next Steps model and
  * the removal of the static course counters and retired row metadata. The four
  * learner labels replace every five-label name in product copy, the Assessment
  * journey's names and totals derive from the ten-course catalogue, and the
@@ -546,11 +546,6 @@ function testDashboardModel(): void {
       "/employee/course-library#defining-your-audience",
     ].join(","),
     "Next Steps links each course to its Course Library row",
-  );
-  equal(
-    model.nextSteps.every((course) => course.category === "Foundational AI Skills"),
-    true,
-    "Next Steps stays inside the Foundational AI Skills category",
   );
   equal(model.takeaways.strengths.length, 2, "Key takeaways caps strengths at two");
   equal(model.takeaways.improvements.length, 2, "Key takeaways caps improvements at two");
