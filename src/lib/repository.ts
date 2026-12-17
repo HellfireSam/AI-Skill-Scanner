@@ -93,6 +93,7 @@ import {
   DEFAULT_ALLOW_COPY,
   DEFAULT_CAPABILITIES,
   resolveAllowCopy,
+  isAnswerKeyQuestionType,
   isWeightedQuestionType,
   DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_EGRESS_POLICY,
@@ -1058,7 +1059,7 @@ export interface QuestionWriteInput {
   attemptAggregation?: AttemptAggregation;
   fields: RubricField[];
   options?: { label: string; text: string; isCorrect: boolean }[];
-  /** Multiple choice only: the optional examinee-facing rationale (#326). */
+  /** Answer-key only: the optional examinee-facing rationale (#326). */
   rationale?: string;
   /** The three per-Question Allow copying settings (#389). */
   allowCopy?: AllowCopySettings;
@@ -1138,7 +1139,7 @@ function shellFromValues(values: {
 }): QuestionInstrumentShell {
   // The optional rationale enters the snapshot only when authored, so a Question
   // without one hashes exactly as before (#326).
-  const rationale = values.type === "multiple_choice" ? (values.rationale ?? "").trim() : "";
+  const rationale = isAnswerKeyQuestionType(values.type) ? (values.rationale ?? "").trim() : "";
   return {
     type: values.type,
     statement: values.statement,
@@ -1191,13 +1192,14 @@ export async function createQuestion(
   if (await questionKeyExists(organizationId, key)) {
     throw new Error(`Question key "${key}" already exists.`);
   }
-  const configuration =
-    input.type === "multiple_choice"
-      ? null
-      : (input.configuration ?? defaultConfigurationFor(input.type));
+  const configuration = isAnswerKeyQuestionType(input.type)
+    ? null
+    : (input.configuration ?? defaultConfigurationFor(input.type));
   // An answer-key Question has no configuration document; its examinee-only
   // Materials are frozen alongside the shell (#265).
-  const answerKeyMaterials: MaterialItem[] = input.type === "multiple_choice" ? (input.materials ?? []) : [];
+  const answerKeyMaterials: MaterialItem[] = isAnswerKeyQuestionType(input.type)
+    ? (input.materials ?? [])
+    : [];
   const capabilities = input.capabilities ?? DEFAULT_CAPABILITIES;
   assertRegisteredSkills(capabilities.skills);
   assertCapabilitiesMatchModel(capabilities, configuration);
@@ -1401,16 +1403,16 @@ export async function updateQuestion(
   // A type change clears incompatible configuration instead of leaving stale
   // settings that no longer apply (user story 50).
   const suppliedConfiguration = patch.configuration !== undefined ? patch.configuration : existing.configuration;
-  const configuration =
-    type === "multiple_choice"
-      ? null
-      : type !== existing.type && !(options.forceVersion === true && patch.configuration !== undefined)
-        ? defaultConfigurationFor(type)
-        : suppliedConfiguration ?? defaultConfigurationFor(type);
+  const configuration = isAnswerKeyQuestionType(type)
+    ? null
+    : type !== existing.type && !(options.forceVersion === true && patch.configuration !== undefined)
+      ? defaultConfigurationFor(type)
+      : suppliedConfiguration ?? defaultConfigurationFor(type);
   // An answer-key Question keeps its Materials at the snapshot top level (#265);
   // a save that omits them preserves the stored list.
-  const answerKeyMaterials: MaterialItem[] =
-    type === "multiple_choice" ? (patch.materials ?? existing.materials) : [];
+  const answerKeyMaterials: MaterialItem[] = isAnswerKeyQuestionType(type)
+    ? (patch.materials ?? existing.materials)
+    : [];
   const capabilities = normaliseCapabilities(patch.capabilities ?? existing.capabilities);
   assertRegisteredSkills(capabilities.skills);
   const materialAssets = await materialAssetRecords(

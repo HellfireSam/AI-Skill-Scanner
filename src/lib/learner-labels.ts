@@ -17,7 +17,7 @@
  *   strong governance, data and access controls, and continually monitors AI
  *   performance.
  *
- * The Multiple choice-only "No learner label" fallback stays: a label is shown
+ * The answer-key-only "No learner label" fallback stays: a label is shown
  * only when the published version has at least one weighted Question. A label is
  * computed from the current Attempt's result only; there is no rolling profile
  * in v1 and a label can move down.

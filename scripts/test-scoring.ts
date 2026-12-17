@@ -533,7 +533,7 @@ assert(
 );
 
 console.log("seeded defaults");
-for (const type of ["open_ended", "multiple_choice", "conversation"] as const) {
+for (const type of ["open_ended", "multiple_choice", "conversation", "ordering"] as const) {
   const applicable = applicableDimensions(type);
   const sum = applicable.reduce((total, dimension) => total + DEFAULT_WEIGHTS[type][dimension], 0);
   assert(close(sum, 100), `${type} seeded defaults sum to 100 over applicable dimensions`);
@@ -542,7 +542,9 @@ for (const type of ["open_ended", "multiple_choice", "conversation"] as const) {
 equalWeights(DEFAULT_WEIGHTS.open_ended, { output: 50, prompt: 35, token_efficiency: 15 }, "open-ended defaults are 50/35/15");
 equalWeights(DEFAULT_WEIGHTS.multiple_choice, { output: 100, prompt: 0, token_efficiency: 0 }, "multiple choice defaults are 100 Output");
 equalWeights(DEFAULT_WEIGHTS.conversation, { output: 45, prompt: 45, token_efficiency: 10 }, "conversation defaults are 45/45/10");
+equalWeights(DEFAULT_WEIGHTS.ordering, { output: 100, prompt: 0, token_efficiency: 0 }, "ordering defaults are 100 Output");
 assert(applicableDimensions("multiple_choice").join(",") === "output", "Multiple Choice applies Only Output Scoring");
+assert(applicableDimensions("ordering").join(",") === "output", "Ordering applies Only Output Scoring");
 assert(
   applicableDimensions("open_ended").join(",") === "output,prompt,token_efficiency",
   "Open-Ended applies all three dimensions",

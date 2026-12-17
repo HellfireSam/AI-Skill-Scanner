@@ -213,5 +213,5 @@ test("a seeded Multiple-choice-only Assessment has no Scoring surface", async ({
   await expect(index.getByRole("tab", { name: "Publish", exact: true })).toBeVisible();
   await expect(index.getByRole("tab", { name: "Scoring", exact: true })).toHaveCount(0);
   await index.getByRole("tab", { name: "Publish", exact: true }).click();
-  await expect(page.getByText("No weighted Questions — Multiple choice only")).toBeVisible();
+  await expect(page.getByText("No weighted Questions — answer-key-only")).toBeVisible();
 });

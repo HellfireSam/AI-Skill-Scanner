@@ -65,7 +65,13 @@ import {
 } from "./screening";
 import { deriveTaskScope } from "./question-configuration";
 import type { SkillSummary } from "./skills/types";
-import { DEFAULT_EGRESS_POLICY, DEFAULT_FILE_CREATION, guardrailsEnabled, isWeightedQuestionType } from "./types";
+import {
+  DEFAULT_EGRESS_POLICY,
+  DEFAULT_FILE_CREATION,
+  guardrailsEnabled,
+  isAnswerKeyQuestionType,
+  isWeightedQuestionType,
+} from "./types";
 import type {
   ConfigurationReferenceConversation,
   DeveloperMaterial,
@@ -278,7 +284,7 @@ function resolveConfigurationDocument(
   shell: ConfigurationShellInput,
   raw: unknown,
 ): QuestionConfigurationDocument | null {
-  if (shell.type === "multiple_choice") return null;
+  if (isAnswerKeyQuestionType(shell.type)) return null;
   // A type change clears incompatible configuration behind the confirmation the
   // UI shows: restored defaults are the only honest state for the new type.
   if (shell.type !== question.type) return defaultConfigurationFor(shell.type);
@@ -299,13 +305,13 @@ function resolveAnswerKeyMaterials(
   shell: ConfigurationShellInput,
   raw: unknown,
 ): MaterialItem[] | null {
-  if (shell.type !== "multiple_choice") return null;
+  if (!isAnswerKeyQuestionType(shell.type)) return null;
   if (raw !== undefined && !Array.isArray(raw)) {
     throw new ConfigurationSaveError("INVALID_CONFIGURATION", "Materials must be an ordered array of Material Items.");
   }
   let materials: MaterialItem[];
   try {
-    materials = normaliseMaterialItems(raw === undefined ? question.materials : raw, "multiple_choice");
+    materials = normaliseMaterialItems(raw === undefined ? question.materials : raw, shell.type);
   } catch (error) {
     throw new ConfigurationSaveError("INVALID_CONFIGURATION", (error as Error).message);
   }
@@ -325,11 +331,14 @@ export function prepareImportedQuestionConfiguration(
   snapshot: QuestionConfigurationSnapshot,
   type: QuestionConfigurationSnapshot["shell"]["type"],
 ): { configuration: QuestionConfigurationDocument | null; materials: MaterialItem[] } {
-  if (type === "multiple_choice") {
+  if (isAnswerKeyQuestionType(type)) {
     if (snapshot.configuration !== null) {
-      throw new ConfigurationSaveError("INVALID_CONFIGURATION", "A Multiple choice configuration cannot carry an agent document.");
+      throw new ConfigurationSaveError(
+        "INVALID_CONFIGURATION",
+        "An answer-key Question configuration cannot carry an agent document.",
+      );
     }
-    const materials = normaliseMaterialItems(snapshot.materials ?? [], "multiple_choice");
+    const materials = normaliseMaterialItems(snapshot.materials ?? [], type);
     const titleError = firstExamineeMaterialTitleError(materials);
     if (titleError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", titleError);
     if (!isFileCapabilitiesEnabled() && materials.some((item) => item.kind === "file")) {
@@ -558,8 +567,8 @@ export async function rollbackQuestionConfiguration(
   // An answer-key snapshot freezes its Materials at the top level (#265): restore
   // them with the shell, validated by the same title rules a save uses.
   const answerKeyMaterials =
-    snapshot.configuration === null && snapshot.shell.type === "multiple_choice"
-      ? normaliseMaterialItems(snapshot.materials ?? [], "multiple_choice")
+    snapshot.configuration === null && isAnswerKeyQuestionType(snapshot.shell.type)
+      ? normaliseMaterialItems(snapshot.materials ?? [], snapshot.shell.type)
       : null;
   if (answerKeyMaterials !== null) {
     const titleError = firstExamineeMaterialTitleError(answerKeyMaterials);
@@ -689,7 +698,7 @@ export interface ConfigurationWorkbench {
     archived: boolean;
     fields: QuestionRecord["fields"];
     options: QuestionRecord["options"];
-    /** Multiple choice only: the optional examinee-facing rationale (#326). */
+    /** Answer-key only: the optional examinee-facing rationale (#326). */
     rationale: string;
     /** The three per-Question Allow copying settings (#389). */
     allowCopy: QuestionRecord["allowCopy"];

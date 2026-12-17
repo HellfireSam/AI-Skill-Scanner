@@ -7,7 +7,8 @@
  */
 
 import type { attempts } from "../db/schema";
-import { DEFAULT_EGRESS_POLICY, DEFAULT_GUARDRAIL_POLICY } from "../types";
+import { orderingAnswerKeyIds } from "../ordering";
+import { DEFAULT_EGRESS_POLICY, DEFAULT_GUARDRAIL_POLICY, isAnswerKeyQuestionType } from "../types";
 import type { UsageTotals } from "../cost";
 import type { Dimension, EgressPolicy, EvaluationResult, QuestionRecord } from "../types";
 import type { SessionSnapshot, TurnSnapshot } from "./types";
@@ -48,7 +49,13 @@ export function buildRubricSnapshot(
     modelId: session.modelId,
     dimensionWeights: question.dimensionWeights,
     fields: question.fields,
-    answerKey: question.options.filter((option) => option.isCorrect).map((option) => option.id),
+    // The answer key frozen with the Session: Multiple choice's correct option
+    // ids, or Ordering's authored item order — the top-to-bottom order is the key.
+    answerKey: isAnswerKeyQuestionType(question.type)
+      ? question.type === "ordering"
+        ? orderingAnswerKeyIds(question.options)
+        : question.options.filter((option) => option.isCorrect).map((option) => option.id)
+      : [],
     questionType: question.type,
     // Question capabilities are snapshotted so a later admin edit cannot change
     // how this Session is read or enforced. There is no Turn cap (ADR-0043).
@@ -103,7 +110,11 @@ export function tokenGoalsFromRubricSnapshot(rubricSnapshot: string | null | und
 }
 import { SessionEngineError } from "./types";
 
-/** Multiple Choice selections are stored as a JSON array of option ids. */
+/**
+ * Answer-key answers are stored as a JSON array of item/option ids. The decoder
+ * preserves the stored order; Multiple Choice encoding collapses a selection to a
+ * set, while Ordering encoding keeps the submitted arrangement's order (#402).
+ */
 export function decodeSelectedOptionIds(selectedOptions: string | null): number[] {
   if (!selectedOptions) return [];
   try {
@@ -116,6 +127,21 @@ export function decodeSelectedOptionIds(selectedOptions: string | null): number[
 
 export function encodeSelectedOptionIds(ids: number[]): string {
   return JSON.stringify([...new Set(ids)]);
+}
+
+/** Ordering arrangements are stored as an ordered JSON array; order is the answer. */
+export function encodeOrderedOptionIds(ids: number[]): string {
+  return JSON.stringify(ids);
+}
+
+/**
+ * The stored answer channel for a scored result: a Multiple choice selection is a
+ * set, an Ordering arrangement is the ordered sequence.
+ */
+export function encodeAnswerForResult(result: EvaluationResult): string | null {
+  if (result.mc) return encodeSelectedOptionIds(result.mc.selectedOptionIds);
+  if (result.ordering) return encodeOrderedOptionIds(result.ordering.submittedOrder);
+  return null;
 }
 
 function dimensionScore(result: EvaluationResult, dimension: Dimension): number | null {
@@ -234,8 +260,10 @@ export function pendingAttemptInsertValues(args: {
     // `evidenceJson` (and its composed Submission on the Session row).
     promptText: question.type === "open_ended" ? (turn?.examineeInput ?? null) : null,
     selectedOptions:
-      question.type === "multiple_choice" && turn !== null
-        ? encodeSelectedOptionIds(decodeSelectedOptionIds(turn.selectedOptions))
+      isAnswerKeyQuestionType(question.type) && turn !== null
+        ? question.type === "ordering"
+          ? encodeOrderedOptionIds(decodeSelectedOptionIds(turn.selectedOptions))
+          : encodeSelectedOptionIds(decodeSelectedOptionIds(turn.selectedOptions))
         : null,
     agentOutput: null,
     resultJson: null,
@@ -280,7 +308,7 @@ export function attemptInsertValues(args: {
     status: "scored",
     scoredAt: now,
     promptText: result.prompt,
-    selectedOptions: result.mc ? encodeSelectedOptionIds(result.mc.selectedOptionIds) : null,
+    selectedOptions: encodeAnswerForResult(result),
     agentOutput: result.agentOutput,
     resultJson: JSON.stringify(result),
     configurationVersion: session.configurationVersion,
@@ -292,7 +320,7 @@ export function attemptInsertValues(args: {
     // The Unlimited attempts policy value is snapshotted with the Attempt (#128).
     unlimitedAttempts: question.unlimitedAttempts === true,
     attemptAggregation: question.attemptAggregation,
-    // A scored synchronous Attempt (Multiple Choice) makes no model call; an
+    // A scored synchronous Attempt (an answer-key Question) makes no model call; an
     // Open-Ended Attempt is created in `scoring` before judging (ADR-0034).
     tokensTotal: result.tokens?.total ?? 0,
     costAmount: 0,

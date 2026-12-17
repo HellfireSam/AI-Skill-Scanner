@@ -23,6 +23,7 @@ export {
 } from "./assessment-preview-gate";
 import {
   ASSESSMENT_RESULT_RULE,
+  isWeightedQuestionType,
   type AssessmentAttemptRecord,
   type AssessmentAttemptResultInput,
   type AssessmentAttemptSessionFact,
@@ -60,7 +61,7 @@ export function previewTimeLimitLabel(seconds: number): string {
 
 /** The snapshot a never-published Draft previews (what publishing would freeze). */
 export function draftPreviewSnapshot(assessment: AssessmentRecord): AssessmentVersionSnapshot {
-  const hasWeighted = assessment.questions.some((question) => question.type !== "multiple_choice");
+  const hasWeighted = assessment.questions.some((question) => isWeightedQuestionType(question.type));
   return {
     name: assessment.name,
     description: assessment.description,

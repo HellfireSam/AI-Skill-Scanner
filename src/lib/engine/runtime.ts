@@ -23,6 +23,7 @@ import {
   DEFAULT_CAPABILITIES,
   DEFAULT_EGRESS_POLICY,
   DEFAULT_GUARDRAIL_POLICY,
+  isAnswerKeyQuestionType,
   type DeveloperMaterial,
   type EgressPolicy,
   type GuardrailPolicy,
@@ -123,8 +124,8 @@ export async function questionForSessionRow(
 }
 
 export function materialFor(question: QuestionRecord): DeveloperMaterial | null {
-  // Multiple Choice Selection has no agent and no material.
-  if (question.type === "multiple_choice") return null;
+  // An answer-key Question has no agent and no configuration document.
+  if (isAnswerKeyQuestionType(question.type)) return null;
   if (!question.material) {
     throw new SessionEngineError(
       "NOT_READY",

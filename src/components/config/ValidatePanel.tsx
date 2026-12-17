@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   VALIDATION_IN_PROGRESS_REASON,
+  isAnswerKeyQuestionType,
   isValidationInFlight,
+  type QuestionType,
   type ValidationRecord,
 } from "@/lib/types";
 
@@ -17,7 +19,7 @@ import { ReplayLogDialog } from "./ReplayLogDialog";
 
 interface Props {
   questionKey: string;
-  questionType: "open_ended" | "multiple_choice" | "conversation";
+  questionType: QuestionType;
   structuralOk: boolean;
   structuralReason: string;
   status: "ready" | "not_ready";
@@ -148,7 +150,7 @@ export function ValidatePanel({
           >
             {saving ? "Saving…" : "Save"}
           </button>
-          {questionType === "multiple_choice" ? null : (
+          {isAnswerKeyQuestionType(questionType) ? null : (
             <button
               type="button"
               className="btn btn-primary"
@@ -160,7 +162,7 @@ export function ValidatePanel({
           )}
         </div>
 
-        {questionType === "multiple_choice" ? null : (
+        {isAnswerKeyQuestionType(questionType) ? null : (
           <>
             {!structuralOk ? (
               <div className="note note-warn">
@@ -240,7 +242,7 @@ export function ValidatePanel({
       ) : (
         <div className="plate-foot">
           <span className="margin-note">
-            {questionType === "multiple_choice"
+            {isAnswerKeyQuestionType(questionType)
               ? "No pipeline validation applies to answer-key scoring."
               : "No Result stored for this configuration yet."}
           </span>

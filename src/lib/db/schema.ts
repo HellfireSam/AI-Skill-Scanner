@@ -239,7 +239,7 @@ export const questions = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).notNull(),
   },
   (table) => [
-    check("questions_type_check", sql`${table.type} in ('open_ended', 'multiple_choice', 'conversation')`),
+    check("questions_type_check", sql`${table.type} in ('open_ended', 'multiple_choice', 'conversation', 'ordering')`),
     check("questions_n_runs_check", sql`${table.nRuns} between 1 and 5`),
     check("questions_max_attempts_check", sql`${table.maxAttempts} >= 0`),
     check("questions_attempt_aggregation_check", sql`${table.attemptAggregation} in ('first', 'latest', 'highest', 'average')`),

@@ -28,4 +28,4 @@
 - Delivery, employee list, `EmployeeAssessmentRow.type`, grouping and filters read the type and
   named Examinee tests. A draft with no named Examinees has none; an Assessment not naming the
   employee is not delivered.
-- MCQ-only reports still show no Learner label (per-Attempt rule unchanged).
+- Answer-key-only reports (Multiple choice-only, Ordering-only or mixed) still show no Learner label (per-Attempt rule unchanged).

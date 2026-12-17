@@ -105,8 +105,11 @@ function previewReportNotes(report: AssessmentReportModel): Partial<AssessmentRe
   // In a completed report, Questions without a scored Session are exactly the
   // Questions the model's zero note counted as unscored zeros.
   const unscoredZeros = Math.max(0, report.questionsTotal - report.questionsScored);
-  const mcqOnly =
-    report.composition.multipleChoice === report.composition.total && report.composition.total > 0;
+  // An answer-key-only Attempt is Multiple choice only, Ordering only or a mix of
+  // the two (#403/#404).
+  const answerKeyOnly =
+    report.composition.total > 0 &&
+    report.composition.multipleChoice + report.composition.ordering === report.composition.total;
   return {
     zero:
       report.notes.zero === null
@@ -115,9 +118,13 @@ function previewReportNotes(report: AssessmentReportModel): Partial<AssessmentRe
     feedbackCoverage:
       report.notes.feedbackCoverage === null
         ? null
-        : feedbackCoverageNote(report.coverage, "Preview Run"),
+        : feedbackCoverageNote(
+            report.coverage,
+            "Preview Run",
+            report.composition.multipleChoice + report.composition.ordering,
+          ),
     feedbackEmpty:
-      report.notes.feedbackEmpty === null ? null : feedbackEmptyNote("Preview Run", mcqOnly),
+      report.notes.feedbackEmpty === null ? null : feedbackEmptyNote("Preview Run", answerKeyOnly),
     strengthsEmpty:
       report.notes.strengthsEmpty === null
         ? null

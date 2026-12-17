@@ -302,7 +302,7 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await expect(employee.getByText("Recommended courses")).toHaveCount(0);
       await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
       await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
-      await expect(employee.getByText("Multiple choice-only Assessment", { exact: true })).toBeVisible();
+      await expect(employee.getByText("Answer-key-only Assessment", { exact: true })).toBeVisible();
 
       // The report's Attempts selector and actions: Back to home + Return to
       // Assessments only (its tab follows the state); no View Attempts, no Retake.

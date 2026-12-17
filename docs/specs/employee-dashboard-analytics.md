@@ -13,7 +13,7 @@ with the pinned policy; an Assessment with any `scoring` Attempt is not complete
 ## AI fluency
 
 `score` = unweighted mean of the Final Score of every completed Assessment delivered to the employee,
-including Multiple-choice-only Assessments; rounded to one decimal. `label` =
+including answer-key-only Assessments (Multiple choice and/or Ordering); rounded to one decimal. `label` =
 `learnerLabelForScore(score)` using the shared four bands. `movement` = latest completed Assessment
 Final Score − previous completed Assessment Final Score, ordered by the latest completed Attempt
 submission instant; fewer than two completed Assessments → `null`. No qualifying Attempt → score,

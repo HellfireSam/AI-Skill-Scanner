@@ -39,7 +39,7 @@ import {
 } from "../judge";
 import type { JudgeJobData } from "../queue/judge";
 import { JUDGE_EXECUTION_TIMING_MS, type QuestionRecord } from "../types";
-import { encodeSelectedOptionIds, scoringColumns } from "./attempts";
+import { encodeAnswerForResult, scoringColumns } from "./attempts";
 import { activePathTurns } from "./conversation";
 import { appendSessionEvents } from "./event-store";
 import {
@@ -239,14 +239,15 @@ async function scorePendingSession(args: {
     });
 
     if (outcome.kind === "scored") {
-      // Multiple choice: apply the answer-key result synchronously at Submit.
+      // Answer-key Question (Multiple choice or Ordering): apply the result
+      // synchronously at Submit.
       const result = outcome.result;
       const resultJson = JSON.stringify(result);
       await updateAttemptProjection(tx, organizationId, attempt.id, {
         status: "scored",
         scoredAt: now,
         promptText: result.prompt,
-        selectedOptions: result.mc ? encodeSelectedOptionIds(result.mc.selectedOptionIds) : null,
+        selectedOptions: encodeAnswerForResult(result),
         agentOutput: result.agentOutput,
         resultJson,
         error: null,

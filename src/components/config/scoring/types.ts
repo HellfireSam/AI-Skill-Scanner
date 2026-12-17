@@ -2,9 +2,9 @@ import type { Dispatch, SetStateAction } from "react";
 import type { Dimension, DimensionWeights, FieldDimension, FieldKind, QuestionType } from "@/lib/types";
 import type { MaterialIdentifierContext } from "@/lib/conversation-template";
 
-import type { EditableField, EditableOption } from "@/lib/question-draft";
+import type { EditableField, EditableOption, EditableOrderingItem } from "@/lib/question-draft";
 
-export type { EditableField, EditableOption };
+export type { EditableField, EditableOption, EditableOrderingItem };
 
 /** The Assessment-criteria identifier assist one Conversation field receives (#216). */
 export interface CriteriaTemplateAssist {
@@ -47,6 +47,18 @@ export interface AnswerOptionsSectionProps {
   addOption: () => void;
   /** Reorder one option to another position; the list re-letters A, B, C… */
   moveOption: (from: number, to: number) => void;
+  /** The optional examinee-facing rationale shown after answering (#326). */
+  rationale: string;
+  setRationale: (value: string) => void;
+}
+
+export interface OrderingItemsSectionProps {
+  items: EditableOrderingItem[];
+  updateItem: (index: number, text: string) => void;
+  removeItem: (index: number) => void;
+  addItem: () => void;
+  /** Reorder one item to another position; the new order is the answer key. */
+  moveItem: (from: number, to: number) => void;
   /** The optional examinee-facing rationale shown after answering (#326). */
   rationale: string;
   setRationale: (value: string) => void;

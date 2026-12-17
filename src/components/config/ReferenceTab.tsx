@@ -41,6 +41,7 @@ import {
 import { isImageMimeType } from "@/lib/extraction/formats";
 import { resolveMaterialForwardable } from "@/lib/material-items";
 import { referenceAttachmentId } from "@/lib/reference-attachments";
+import { isAnswerKeyQuestionType } from "@/lib/types";
 import type { MaterialItem, QuestionAssetRecord, ReferenceTurnAttachment } from "@/lib/types";
 
 interface Props {
@@ -52,7 +53,7 @@ interface Props {
 /** The Reference surface; the workbench Index mounts exactly one section (#318). */
 export function ReferenceSection({ draft, section }: Props) {
   const type = draft.question.type;
-  if (type === "multiple_choice") return null;
+  if (isAnswerKeyQuestionType(type)) return null;
 
   return (
     <div className="space-y-6">

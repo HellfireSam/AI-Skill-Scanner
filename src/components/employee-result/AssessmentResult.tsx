@@ -124,6 +124,7 @@ export function AssessmentResult({
   const meta: { icon: ResultIconName; label: string }[] = [
     { icon: "list", label: `Total questions: ${composition.total}` },
     { icon: "grid", label: `Multiple choice: ${composition.multipleChoice}` },
+    { icon: "list", label: `Ordering: ${composition.ordering}` },
     { icon: "lines", label: `Single prompt: ${composition.singlePrompt}` },
     { icon: "chat", label: `Conversation: ${composition.conversation}` },
   ];

@@ -18,7 +18,7 @@ historical snapshots or fixtures.
   Skills (journey order);
 - `courses`: the ten-course catalogue with category and linked behaviour;
 - `fieldBehaviourByKey`: the explicit default mapping for seeded/legacy field keys;
-- `mcqCourseBehaviour`: the behaviour used for Multiple-choice-only Next steps.
+- `mcqCourseBehaviour`: the behaviour used for the answer-key concept course in Next steps (Multiple choice and Ordering).
 
 `resolveFieldBehaviour` order: authored Behaviour tag → explicit mapping → Unclassified. An unknown
 non-empty authored value is Unclassified, never a key fallback. `coursesForBehaviour` and

@@ -97,6 +97,8 @@ export const SUITES: SuiteEntry[] = [
   // Fast lane — no database, no public network, no Python and no build (the registry's harness self-test spawns only local node:test fixtures).
   { id: "scoring", script: "test:scoring", file: "scripts/test-scoring.ts", lane: "fast", mode: "harness", description: "Scoring engine, score explanation and canonical rule set", gates: ["G1"] },
   { id: "questions", script: "test:questions", file: "scripts/test-question-input.ts", lane: "fast", mode: "harness", description: "Question input and validation rules", gates: ["G1"] },
+  { id: "answer-key", script: "test:answer-key", file: "scripts/test-answer-key.ts", lane: "fast", mode: "harness", description: "The answer-key family: one definition for answer-key vs weighted semantics (#400)", gates: ["G1"] },
+  { id: "ordering", script: "test:ordering", file: "scripts/test-ordering.ts", lane: "fast", mode: "harness", tsconfig: "scripts/tsconfig.test-render.json", description: "Ordering authoring, readiness, presentation, exact-order scoring and configuration-file round-trip (#401/#402)", gates: ["G1"] },
   { id: "scoring-editor", script: "test:scoring-editor", file: "scripts/test-scoring-editor.ts", lane: "fast", mode: "harness", description: "Scoring-tab ruler, library and edit forms", gates: ["G1"] },
   { id: "rubric-display", script: "test:rubric-display", file: "scripts/test-rubric-display.ts", lane: "fast", mode: "harness", description: "Rubric table display words and related course map", gates: ["G1"] },
   { id: "split-pane", script: "test:split-pane", file: "scripts/test-split-pane.ts", lane: "fast", mode: "harness", description: "Split-pane clamp, pointer, keyboard and persistence maths", gates: ["G1"] },

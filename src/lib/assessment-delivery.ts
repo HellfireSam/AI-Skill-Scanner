@@ -35,7 +35,7 @@ import type {
 export interface AssessmentDeliveryContext {
   assessment: AssessmentRecord;
   version: AssessmentVersionRecord;
-  /** Null when the version has no weighted Question (Multiple choice only). */
+  /** Null when the version has no weighted Question (answer-key-only). */
   weights: DimensionWeights | null;
   attemptPolicy: AttemptPolicy;
 }

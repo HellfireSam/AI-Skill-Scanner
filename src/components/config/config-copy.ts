@@ -52,7 +52,15 @@ export const CONFIG_COPY = {
     limitsHint:
       "Created files count against the Submission file limits, are scanned and extracted, and are assessed with the deliverable. The session UI for created files is a separate ticket.",
   },
-  /** The optional MCQ rationale (#326); both authoring surfaces share these words. */
+  /** The Ordering items editor (#401): the authored order is the answer key. */
+  orderingItems: {
+    title: "Ordering items",
+    subtitle: "The top-to-bottom order is the answer key",
+    empty: "No ordering items yet. Add at least two distinct items.",
+    readyHint: "The authored order is saved as the answer key; the examinee arranges the same items into it.",
+    readinessHint: "The Question stays Not ready until the answer key is complete.",
+  },
+  /** The optional answer-key rationale (#326); both answer-key authoring surfaces share these words. */
   rationale: {
     title: "Rationale (Optional)",
     hint: "Shown to the examinee after they answer. It is not scored and does not reveal the key before submission.",

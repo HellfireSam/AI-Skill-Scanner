@@ -96,17 +96,19 @@ import {
   type LearnerLabelBand,
   type LearnerLabelName,
 } from "./learner-labels";
-import type {
-  AssessmentAttemptMakeup,
-  AssessmentAttemptQuestionResult,
-  AssessmentAttemptResultComposition,
-  AssessmentAttemptResultDimension,
-  AssessmentAttemptResultInput,
-  AssessmentAttemptSessionFact,
-  AssessmentFinalScoreContext,
-  AttemptAggregation,
-  EvaluationResult,
-  FieldResult,
+import {
+  isAnswerKeyQuestionType,
+  isWeightedQuestionType,
+  type AssessmentAttemptMakeup,
+  type AssessmentAttemptQuestionResult,
+  type AssessmentAttemptResultComposition,
+  type AssessmentAttemptResultDimension,
+  type AssessmentAttemptResultInput,
+  type AssessmentAttemptSessionFact,
+  type AssessmentFinalScoreContext,
+  type AttemptAggregation,
+  type EvaluationResult,
+  type FieldResult,
 } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -167,7 +169,7 @@ export type AssessmentReportMakeup = AssessmentAttemptMakeup;
 export type AssessmentReportComposition = AssessmentAttemptResultComposition;
 
 export interface AssessmentReportDimension {
-  key: "multiple_choice" | "output" | "prompt" | "token_efficiency";
+  key: "multiple_choice" | "ordering" | "output" | "prompt" | "token_efficiency";
   label: string;
   /** Equal-weight mean of the Questions in this dimension, one decimal (0–100). */
   score: number;
@@ -433,11 +435,11 @@ export const INCOMPLETE_COPY: PendingPanelCopy = {
   help: "Your finished Questions are saved. Continue this Assessment at the next unfinished Question.",
 };
 
-/** Multiple choice only: the honest "no judging step" panel, never a fake wait. */
-export const MCQ_NOT_APPLICABLE_COPY = {
+/** Answer-key-only: the honest "no judging step" panel, never a fake wait (#404). */
+export const ANSWER_KEY_NOT_APPLICABLE_COPY = {
   helper: "Not applicable to an answer-key Assessment",
-  title: "Multiple choice has no judging step",
-  copy: "Multiple choice Questions are scored against the answer key at finish. There is no judge, so an Assessment of Multiple choice Questions only never waits in Scoring and a Question cannot be counted as unscorable. If submitting errors, no Attempt is recorded at all.",
+  title: "Answer-key Questions have no judging step",
+  copy: "Multiple choice and Ordering Questions are scored against their answer keys at finish. There is no judge, so an Assessment of answer-key Questions only never waits in Scoring and a Question cannot be counted as unscorable. If submitting errors, no Attempt is recorded at all.",
   help: "There is nothing to wait for on this Assessment; the answer-key result is final.",
 };
 
@@ -682,8 +684,8 @@ function collectFieldOutcomes(
   let questionsWithoutFieldOutcomes = 0;
 
   questions.forEach((question, index) => {
-    // Multiple choice records its answer-key share and no field outcomes.
-    if (question.type === "multiple_choice") return;
+    // An answer-key Question records its answer-key share and no field outcomes.
+    if (isAnswerKeyQuestionType(question.type)) return;
     const outcome = scoredOutcome(question);
     // Unscored / failed / unanswered Questions contribute no field outcomes.
     if (!outcome) return;
@@ -770,7 +772,7 @@ function collectTokenScores(
   if (!dimensionIsActive(activeDimensions, "token_efficiency")) return [];
   const scores: number[] = [];
   for (const question of questions) {
-    if (question.type === "multiple_choice") continue;
+    if (isAnswerKeyQuestionType(question.type)) continue;
     const outcome = scoredOutcome(question);
     if (!outcome) continue;
     const parsed = parseStoredResult(outcome.resultJson);
@@ -989,11 +991,13 @@ function subjectArticle(subject: AssessmentReportSubject): string {
 
 /**
  * The empty-feedback copy. Shared by the Attempt model and the Preview Run
- * presentation so the two only ever differ by their subject word.
+ * presentation so the two only ever differ by their subject word. Answer-key
+ * Questions of either Type (Multiple choice and Ordering) record no Rubric Field
+ * outcomes, so an answer-key-only Attempt is never described as missing feedback.
  */
-export function feedbackEmptyNote(subject: AssessmentReportSubject, mcqOnly: boolean): string {
-  return mcqOnly
-    ? `Multiple choice Questions are scored against the answer key and do not record Rubric Field outcomes, so there is no feedback for this ${subject}.`
+export function feedbackEmptyNote(subject: AssessmentReportSubject, answerKeyOnly: boolean): string {
+  return answerKeyOnly
+    ? `Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys and do not record Rubric Field outcomes, so there is no feedback for this ${subject}.`
     : `This ${subject} has no stored Rubric Field outcomes, so there is no feedback.`;
 }
 
@@ -1031,6 +1035,7 @@ export function coursesEmptyNote(subject: AssessmentReportSubject, gapsExist: bo
 export function feedbackCoverageNote(
   coverage: AssessmentReportCoverage,
   subject: AssessmentReportSubject,
+  answerKeyQuestionCount = 0,
 ): string | null {
   const parts: string[] = [];
   if (coverage.fieldsWithoutCommentary > 0) {
@@ -1063,6 +1068,16 @@ export function feedbackCoverageNote(
       count === 1
         ? `One scored Question recorded no Rubric Field outcomes and is not covered by the feedback for this ${subject}.`
         : `${count} scored Questions recorded no Rubric Field outcomes and are not covered by the feedback for this ${subject}.`,
+    );
+  }
+  // A mixed Attempt that also holds answer-key Questions is explicit that those
+  // Questions record no Rubric Field outcomes by design (#404), so their absence
+  // is never read as missing feedback.
+  if (parts.length > 0 && answerKeyQuestionCount > 0) {
+    parts.push(
+      answerKeyQuestionCount === 1
+        ? `Its one answer-key Question (Multiple choice or Ordering) is scored against its answer key and records no Rubric Field outcomes.`
+        : `Its ${answerKeyQuestionCount} answer-key Questions (Multiple choice and Ordering) are scored against their answer keys and record no Rubric Field outcomes.`,
     );
   }
   return parts.length === 0 ? null : parts.join(" ");
@@ -1106,30 +1121,38 @@ function recommendCourses(args: {
       if (chosen.length >= 3) break;
     }
   }
-  // Multiple choice below full marks maps to the catalogue's own MCQ course; the
-  // field-level feedback deliberately records no invented field point for it. The
-  // MCQ course is only offered when the MCQ dimension is active (or the
-  // Assessment is Multiple choice-only and has no dimension rows).
-  const mcqAllowed =
+  // An answer-key Question (Multiple choice or Ordering) below full marks maps to
+  // the catalogue's own answer-key concept course; the field-level feedback
+  // deliberately records no invented field point for it. The course is only
+  // offered when the answer-key dimension is active (or the Assessment is
+  // answer-key-only and has no dimension rows) — an answer-key-only Attempt has
+  // `activeDimensions === null`, while a mixed Attempt has the Multiple choice
+  // and/or Ordering row (#403/#404).
+  const answerKeyQuestionCount = args.questions.filter((question) =>
+    isAnswerKeyQuestionType(question.type),
+  ).length;
+  const answerKeyAllowed =
     args.activeDimensions === null
-      ? args.composition.multipleChoice > 0
-      : args.activeDimensions.has("multiple_choice");
-  const mcqBelowFull =
-    args.composition.multipleChoice > 0 &&
-    args.questions.some((question) => question.type === "multiple_choice" && (question.value ?? 0) < 100);
+      ? answerKeyQuestionCount > 0
+      : args.activeDimensions.has("multiple_choice") || args.activeDimensions.has("ordering");
+  const answerKeyBelowFull =
+    answerKeyQuestionCount > 0 &&
+    args.questions.some(
+      (question) => isAnswerKeyQuestionType(question.type) && (question.value ?? 0) < 100,
+    );
   const mcq = mcqCourse(args.taxonomy);
-  if (chosen.length < 3 && mcqBelowFull && mcqAllowed) add(mcq);
+  if (chosen.length < 3 && answerKeyBelowFull && answerKeyAllowed) add(mcq);
   const tokenCourse = args.taxonomy.courses.find(
     (entry) =>
       entry.slug === args.taxonomy.behaviourCourseSlugs[args.taxonomy.tokenEfficiencyBehaviour]?.[0],
   );
 
   // A zero-weight dimension contributes no related course: never offer the
-  // Token Efficiency or MCQ course when that dimension is inactive.
+  // Token Efficiency or answer-key concept course when that dimension is inactive.
   const tokenAllowed = dimensionIsActive(args.activeDimensions, "token_efficiency");
   return chosen
     .filter((entry) => tokenAllowed || entry.slug !== tokenCourse?.slug)
-    .filter((entry) => mcqAllowed || entry.slug !== mcq?.slug)
+    .filter((entry) => answerKeyAllowed || entry.slug !== mcq?.slug)
     .map((entry) => ({
       slug: entry.slug,
       name: entry.name,
@@ -1215,11 +1238,13 @@ function buildReportDimensions(args: {
         const value =
           key === "multiple_choice"
             ? scores.multipleChoice
-            : key === "output"
-              ? scores.output
-              : key === "prompt"
-                ? scores.prompt
-                : scores.token_efficiency;
+            : key === "ordering"
+              ? scores.ordering
+              : key === "output"
+                ? scores.output
+                : key === "prompt"
+                  ? scores.prompt
+                  : scores.token_efficiency;
         return typeof value === "number" && Number.isFinite(value) ? value : null;
       })
       .filter((value): value is number => value !== null);
@@ -1283,13 +1308,15 @@ export function computeEmployeeAssessmentReport(
   const unscoredZeroCount = state === "completed" ? result.unscoredZeroQuestionCount : 0;
 
   // Learner label only when the pinned version has ≥1 weighted Question.
-  const hasWeightedQuestions = composition.singlePrompt + composition.conversation > 0;
+  const hasWeightedQuestions = result.questions.some((question) =>
+    isWeightedQuestionType(question.type),
+  );
   const learnerLabel = state === "completed" && hasWeightedQuestions && attemptScore !== null
     ? learnerLabelFor(attemptScore)
     : null;
   const labelAvailable = hasWeightedQuestions;
   const labelUnavailable = !hasWeightedQuestions && state === "completed"
-    ? "A learner label is shown only when the Assessment has at least one weighted Question. This Multiple choice-only Assessment shows a score and no label; the label is not a qualification."
+    ? "A learner label is shown only when the Assessment has at least one weighted Question. This answer-key-only Assessment shows a score and no label; the label is not a qualification."
     : null;
 
   const comparison = state === "completed" ? buildComparison(attemptScore, input) : null;
@@ -1346,12 +1373,17 @@ export function computeEmployeeAssessmentReport(
   if (state === "completed" && !hasFeedback) {
     feedbackEmpty = feedbackEmptyNote(
       "Attempt",
-      composition.multipleChoice === composition.total && composition.total > 0,
+      result.questions.length > 0 &&
+        result.questions.every((question) => isAnswerKeyQuestionType(question.type)),
     );
   }
   // Coverage is explained even when no feedback could be computed, so an all
   // not-elicited or all outcome-less Attempt does not get a silent gap.
-  const feedbackCoverage = state === "completed" ? feedbackCoverageNote(coverage, "Attempt") : null;
+  const answerKeyQuestionCount = result.questions.filter((question) =>
+    isAnswerKeyQuestionType(question.type),
+  ).length;
+  const feedbackCoverage =
+    state === "completed" ? feedbackCoverageNote(coverage, "Attempt", answerKeyQuestionCount) : null;
 
   const courses = state === "completed"
     ? recommendCourses({ gaps, questions, composition, taxonomy, activeDimensions })

@@ -20,10 +20,12 @@ import {
 } from "@/lib/reference-attachments";
 import { isPromptingCustomisationEnabled } from "@/lib/feature-flags";
 import { withFixedConversationRubrics } from "@/lib/conversation-fixed-rubrics";
+import { defaultOrderingItemPayloads } from "@/lib/ordering";
 import {
   DEFAULT_ALLOW_COPY,
   DEFAULT_CAPABILITIES,
   QUESTION_TYPE_LABELS,
+  isAnswerKeyQuestionType,
   type QuestionConfigurationDocument,
   type QuestionType,
 } from "@/lib/types";
@@ -32,7 +34,12 @@ export const dynamic = "force-dynamic";
 
 const logger = createLogger({ component: "web", route: "admin-assessment-questions" });
 
-const QUESTION_TYPES: readonly QuestionType[] = ["open_ended", "multiple_choice", "conversation"];
+const QUESTION_TYPES: readonly QuestionType[] = [
+  "open_ended",
+  "multiple_choice",
+  "conversation",
+  "ordering",
+];
 
 function isQuestionType(value: unknown): value is QuestionType {
   return typeof value === "string" && (QUESTION_TYPES as readonly string[]).includes(value);
@@ -190,18 +197,23 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const title = `New ${QUESTION_TYPE_LABELS[type]} question`;
     const weights = defaultWeights(type);
     const capabilities = { ...DEFAULT_CAPABILITIES, branching: true };
-    const configuration: QuestionConfigurationDocument | null =
-      type === "multiple_choice" ? null : defaultQuestionConfiguration({ type });
+    const configuration: QuestionConfigurationDocument | null = isAnswerKeyQuestionType(type)
+      ? null
+      : defaultQuestionConfiguration({ type });
     const fields =
       type === "conversation"
         ? conversationInstrumentDefaults().fields
         : type === "open_ended"
           ? defaultPromptFields().map((field, index) => ({ ...field, sortOrder: index }))
           : [];
+    // A new Multiple choice Question starts with four options; a new Ordering
+    // Question starts with a default set of empty items in authored key order.
     const options =
       type === "multiple_choice"
         ? ["A", "B", "C", "D"].map((label, index) => ({ label, text: "", isCorrect: index === 0 }))
-        : undefined;
+        : type === "ordering"
+          ? defaultOrderingItemPayloads()
+          : undefined;
     const question = await createQuestion(
       organizationId,
       {

@@ -172,13 +172,17 @@ export function chatSubline(modelId: string | null): string {
 
 /**
  * The single-turn Session header's sub-line (T-R1-271): the Question Type, and
- * for Multiple choice the one constraint marker the answer pane repeats —
- * whether the answer is one option or every option that applies.
+ * for the answer-key types the one constraint marker the answer pane repeats —
+ * Multiple choice's selection rule, or Ordering's arrangement instruction (#402).
  */
-export function singleTurnSubline(type: "multiple_choice" | "open_ended", multiSelect: boolean): string {
+export function singleTurnSubline(
+  type: "multiple_choice" | "ordering" | "open_ended",
+  multiSelect: boolean,
+): string {
   if (type === "multiple_choice") {
     return `Multiple choice · ${multiSelect ? "select all that apply" : "single-select"}`;
   }
+  if (type === "ordering") return "Ordering · arrange the items in order";
   return "Single prompt";
 }
 

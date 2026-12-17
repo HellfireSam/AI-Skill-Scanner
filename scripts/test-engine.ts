@@ -321,6 +321,186 @@ async function main(): Promise<void> {
     );
   }
 
+  console.log("Ordering Session lifecycle: ordered answer channel and exact-order scoring (#402)");
+  {
+    const orderingQuestion = await createQuestion(organizationId, {
+      key: "ordering-engine-lifecycle",
+      functionId: itFunctionId,
+      title: "Ordering engine lifecycle",
+      type: "ordering",
+      statement: "Arrange the steps in the order they happened.",
+      desiredAnswer: "",
+      timeLimitSeconds: 300,
+      nRuns: 1,
+      dimensionWeights: defaultWeights("ordering"),
+      fields: [],
+      options: [
+        { label: "1", text: "Alert raised", isCorrect: false },
+        { label: "2", text: "Incident declared", isCorrect: false },
+        { label: "3", text: "Rollback completed", isCorrect: false },
+      ],
+      rationale: "Alert then declaration then rollback.",
+      materials: [],
+    });
+    const orderingKeyIds = orderingQuestion.options.map((option) => option.id);
+    equal(orderingKeyIds.length, 3, "the Ordering test Question has three items");
+    const orderingClock = makeClock("2026-01-09T09:00:00.000Z");
+    const startOrderingPreview = () =>
+      startSession(
+        organizationId,
+        { questionKey: orderingQuestion.key, origin: "preview" },
+        { clock: orderingClock.clock },
+      );
+    const finishOrderingPreview = async (sessionId: number) =>
+      finishSession(organizationId, sessionId, { clock: orderingClock.clock });
+
+    // Exact sequence match: 100, the submitted order and key recorded, preview only.
+    const exactSession = await startOrderingPreview();
+    const exactStartedProjection = await getSessionProjectionSnapshot(organizationId, exactSession.id);
+    const pinnedKey = (
+      JSON.parse(exactStartedProjection.session.rubricSnapshot) as { answerKey?: number[] }
+    ).answerKey;
+    equal(pinnedKey, orderingKeyIds, "the Session snapshot pins the authored item order as the answer key");
+    await submitTurn(
+      organizationId,
+      exactSession.id,
+      { selectedOptionIds: orderingKeyIds, timeSpentMs: 15_000 },
+      { clock: orderingClock.clock },
+    );
+    const exactFinished = await finishOrderingPreview(exactSession.id);
+    equal(exactFinished.result?.weightedTotal, 100, "an exact Ordering arrangement scores 100");
+    equal(exactFinished.result?.ordering?.correct, true, "the exact match is recorded as correct");
+    equal(exactFinished.result?.ordering?.submittedOrder, orderingKeyIds, "the result freezes the submitted order");
+    equal(exactFinished.result?.ordering?.correctOrder, orderingKeyIds, "the result freezes the answer key order");
+    equal(
+      exactFinished.result?.ordering?.items.map((item) => item.text),
+      ["Alert raised", "Incident declared", "Rollback completed"],
+      "the result freezes the items",
+    );
+    equal(
+      exactFinished.result?.ordering?.rationale,
+      "Alert then declaration then rollback.",
+      "the optional Rationale is frozen in the result",
+    );
+    equal(exactFinished.result?.mc, null, "Ordering carries no Multiple choice detail");
+    equal(
+      exactFinished.result?.dimensions.map((dimension) => [dimension.dimension, dimension.score]),
+      [["output", 100]],
+      "Ordering scores Deliverable only",
+    );
+    assert(exactFinished.result?.preview === true, "an Ordering Preview Session is flagged as a preview");
+    assert(exactFinished.attempt === null, "an Ordering Preview Session never creates an Attempt");
+
+    // Any other arrangement scores 0; a partially correct arrangement is still 0.
+    const reversedSession = await startOrderingPreview();
+    const reversedOrder = [...orderingKeyIds].reverse();
+    await submitTurn(
+      organizationId,
+      reversedSession.id,
+      { selectedOptionIds: reversedOrder, timeSpentMs: 9_000 },
+      { clock: orderingClock.clock },
+    );
+    const reversedFinished = await finishOrderingPreview(reversedSession.id);
+    equal(reversedFinished.result?.weightedTotal, 0, "a reversed Ordering arrangement scores 0");
+    equal(reversedFinished.result?.ordering?.correct, false, "a non-key arrangement is not correct");
+    equal(reversedFinished.result?.ordering?.submittedOrder, reversedOrder, "the wrong submitted order is frozen as submitted");
+    assert(
+      reversedFinished.result?.dimensions[0]?.basis.includes("does not match the answer key") === true,
+      "the wrong arrangement carries an explanatory basis",
+    );
+
+    const partialSession = await startOrderingPreview();
+    await submitTurn(
+      organizationId,
+      partialSession.id,
+      { selectedOptionIds: [orderingKeyIds[0], orderingKeyIds[2], orderingKeyIds[1]], timeSpentMs: 9_000 },
+      { clock: orderingClock.clock },
+    );
+    const partialFinished = await finishOrderingPreview(partialSession.id);
+    equal(partialFinished.result?.weightedTotal, 0, "a partially correct Ordering arrangement scores 0 — exact order only");
+
+    // An empty submission is a recorded zero.
+    const emptySession = await startOrderingPreview();
+    await submitTurn(organizationId, emptySession.id, { selectedOptionIds: [] }, { clock: orderingClock.clock });
+    const emptyFinished = await finishOrderingPreview(emptySession.id);
+    equal(emptyFinished.result?.weightedTotal, 0, "an empty Ordering submission scores 0");
+    equal(emptyFinished.result?.ordering?.submittedOrder, [], "the empty arrangement is stored");
+    equal(emptyFinished.result?.ordering?.correct, false, "an empty arrangement is not correct");
+    assert(
+      emptyFinished.result?.dimensions[0]?.basis.includes("No arrangement submitted") === true,
+      "the empty submission carries an explanatory basis",
+    );
+
+    // Invalid answers are rejected by the Ordering strategy before anything is recorded.
+    const invalidCases: { label: string; ids: number[] }[] = [
+      { label: "duplicate item ids", ids: [orderingKeyIds[0], orderingKeyIds[0]] },
+      { label: "a missing item id", ids: [orderingKeyIds[0]] },
+      { label: "an unknown item id", ids: [orderingKeyIds[0], orderingKeyIds[1], 999_999] },
+      { label: "a non-integer item id", ids: [orderingKeyIds[0], 1.5, orderingKeyIds[2]] },
+    ];
+    for (const invalidCase of invalidCases) {
+      const invalidSession = await startOrderingPreview();
+      await expectEngineError(
+        "INVALID_INPUT",
+        () =>
+          submitTurn(
+            organizationId,
+            invalidSession.id,
+            { selectedOptionIds: invalidCase.ids },
+            { clock: orderingClock.clock },
+          ),
+        `an Ordering submission with ${invalidCase.label} is rejected`,
+      );
+      const afterInvalid = await getSession(organizationId, invalidSession.id, { clock: orderingClock.clock });
+      assert(afterInvalid.turns.length === 0, `an Ordering submission with ${invalidCase.label} records no Turn`);
+      // Close the Preview cleanly with an empty recorded answer.
+      await submitTurn(organizationId, invalidSession.id, { selectedOptionIds: [] }, { clock: orderingClock.clock });
+      await finishOrderingPreview(invalidSession.id);
+    }
+
+    // An examinee Ordering Session stores the arrangement in order, not as a set.
+    const examineeOrdering = await startSession(
+      organizationId,
+      { questionKey: orderingQuestion.key, origin: "examinee", employeeId: lifecycleEmployeeId },
+      { clock: orderingClock.clock },
+    );
+    const submittedOrder = [orderingKeyIds[2] as number, orderingKeyIds[0] as number, orderingKeyIds[1] as number];
+    await submitTurn(
+      organizationId,
+      examineeOrdering.id,
+      { selectedOptionIds: submittedOrder, timeSpentMs: 20_000 },
+      { clock: orderingClock.clock },
+    );
+    const afterOrderingTurn = await getSession(organizationId, examineeOrdering.id, { clock: orderingClock.clock });
+    equal(
+      afterOrderingTurn.turns[0]?.selectedOptionIds,
+      submittedOrder,
+      "the stored answer channel carries the arrangement order, not a set",
+    );
+    const examineeOrderingFinished = await finishSession(organizationId, examineeOrdering.id, {
+      clock: orderingClock.clock,
+    });
+    assert(examineeOrderingFinished.attempt !== null, "a finished examinee Ordering Session creates an Attempt");
+    equal(examineeOrderingFinished.attempt?.status, "scored", "Ordering is scored synchronously");
+    equal(examineeOrderingFinished.result?.weightedTotal, 0, "a non-key arrangement scores 0");
+    equal(examineeOrderingFinished.result?.ordering?.submittedOrder, submittedOrder, "the result freezes the ordered answer");
+    const orderingProjection = await getSessionProjectionSnapshot(organizationId, examineeOrdering.id);
+    equal(
+      JSON.parse(orderingProjection.attempt?.selectedOptions ?? "null"),
+      submittedOrder,
+      "the Session record stores the ordered arrangement",
+    );
+    equal(
+      (
+        JSON.parse(orderingProjection.session.resultJson ?? "null") as {
+          ordering?: { submittedOrder?: number[] };
+        } | null
+      )?.ordering?.submittedOrder,
+      submittedOrder,
+      "the stored result carries the submitted sequence",
+    );
+  }
+
   console.log("Preview Sessions are persisted but never Attempts");
   const attemptsBeforePreview = await countAttempts(organizationId, itQuestion.id);
   const dashboardBeforePreview = await buildDashboard(organizationId, null);

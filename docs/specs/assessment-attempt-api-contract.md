@@ -118,15 +118,21 @@ Attempt through the clock after a Session is finalised.
 `AssessmentAttemptResultModel`: the equal-question@1 `score`, per-question
 `questions` contribution model, `zeroFlag` / `zeroQuestionCount` /
 `unscoredZeroQuestionCount` and `countedAsZeroQuestionIds` (0-rule), `makeup`
-(`mcq` / `weighted` / `mixed`), `composition`, display `dimensions` with their
-whole-percent `weights`, and the cohort `dimensionScores`. The viewed Attempt's
-dimensions and every peer's comparison dimensions come from this one function, so
-the 0-rule and weighting cannot diverge. `aggregateFinalScore` computes the Final
-Score and its `AttemptContext`; `selectAttemptSession` / `isAttemptSessionDone`
-are the shared per-Question Session-fact rules. The Attempt core, the employee
-Assessment report, the preview report builder and the Assessment comparison cohort
-all consume this module; the report renders the canonical result and does not
-re-derive its score, zero counts or dimension arithmetic.
+(`answer-key` / `weighted` / `mixed`), `composition`
+(`{ total, multipleChoice, ordering, singlePrompt, conversation }`), display
+`dimensions` with their whole-percent `weights`, and the cohort `dimensionScores`
+(`{ multipleChoice, ordering, output, prompt, token_efficiency }`). The viewed
+Attempt's dimensions and every peer's comparison dimensions come from this one
+function, so the 0-rule and weighting cannot diverge. An `answer-key` Attempt
+(Multiple choice and/or Ordering, with no weighted Question) shows no display
+dimension rows and no learner label; a `mixed` Attempt shows the Multiple choice
+and/or Ordering rows alongside the weighted rows; a `weighted` Attempt shows the
+weighted rows only. `aggregateFinalScore` computes the Final Score and its
+`AttemptContext`; `selectAttemptSession` / `isAttemptSessionDone` are the shared
+per-Question Session-fact rules. The Attempt core, the employee Assessment report,
+the preview report builder and the Assessment comparison cohort all consume this
+module; the report renders the canonical result and does not re-derive its score,
+zero counts or dimension arithmetic.
 
 ### `src/lib/assessment-attempts.ts` (Engine-free domain core)
 
@@ -210,10 +216,14 @@ started work and are reported separately.
 ## Semantics the surfaces rely on
 
 - **One Attempt = one pass (the quiz journey).** Questions open in snapshot order;
-  an answered Question reopens with its saved answer — Multiple choice and Single
-  prompt can be re-answered (a new Session; the latest Session is the Question's
-  answer and the earlier Session record stays readable), a finished Conversation
-  reopens read-only. Starting a later unanswered Question early is refused
+  an answered Question reopens with its saved answer — Multiple choice, Ordering
+  and Single prompt can be re-answered (a new Session; the latest Session is the
+  Question's answer and the earlier Session record stays readable). An Ordering
+  Question's answer is the submitted arrangement, stored as an ordered list of item
+  ids: an unanswered Ordering Question reopens in its stable scrambled order, an
+  answered one reopens in the submitted order, and a pure reorder of the same items
+  is a changed answer that is saved again. A finished Conversation reopens
+  read-only. Starting a later unanswered Question early is refused
   (`QUESTION_OUT_OF_ORDER`).
 - **One clock.** `deadline_at = started_at + snapshot.timeLimitSeconds`, never paused.
   A Session's `time_limit_seconds` is the remaining Attempt seconds at start, and
@@ -223,8 +233,9 @@ started work and are reported separately.
   has a finished Session; a repeat Submit is a no-op. At/after the deadline the
   Attempt completes as `submission_reason = time_limit` regardless (unanswered
   Questions count 0). Submit triggers the idempotent scoring of the Attempt's
-  `pending` Session records: Multiple choice is scored synchronously against its
-  answer key; Single prompt and instrumented Conversation enqueue their existing
+  `pending` Session records: Multiple choice and Ordering are scored synchronously
+  against their answer keys (Ordering by exact sequence match — 100 or 0 — with no
+  judge); Single prompt and instrumented Conversation enqueue their existing
   per-Question judge jobs (Session record `scoring`, Session `judge_status =
   pending`); a no-rubric Conversation settles `unscored`. A repeat Submit never
   re-scores or re-enqueues a Session that has left `pending`.
@@ -245,14 +256,25 @@ started work and are reported separately.
   stays resumable and the deadline keeps running; restoring Ready allows
   continuation.
 - **Attempt score (`equal-question@1`).** Every Question in the pinned snapshot
-  counts equally (1/N). MCQ uses its answer-key score; weighted Questions use their
-  published weights; a Question with no scored Session (unanswered, unscored,
-  failed judge or a still-`pending` Session record) counts 0 and sets the zero
-  flag; an outcome row in `scoring` with a pending judge keeps the Attempt in
-  `scoring` with `score: null`. `assessment-attempt-result.ts` computes the score,
-  per-question contributions, zero counts, display dimensions/weights and cohort
-  dimension scores once; the report, preview and cohort consume that result.
-  Nothing per-Question is explained in the report.
+  counts equally (1/N). Answer-key Questions (Multiple choice and Ordering) use
+  their answer-key score; weighted Questions use their published weights; a
+  Question with no scored Session (unanswered, unscored, failed judge or a
+  still-`pending` Session record) counts 0 and sets the zero flag; an outcome row
+  in `scoring` with a pending judge keeps the Attempt in `scoring` with
+  `score: null`. `assessment-attempt-result.ts` computes the score, per-question
+  contributions, zero counts, display dimensions/weights and cohort dimension
+  scores once; the report, preview and cohort consume that result. Nothing
+  per-Question is explained in the report.
+- **Composition, makeup and dimensions.** `composition` counts every Question Type
+  separately (`multipleChoice`, `ordering`, `singlePrompt`, `conversation`).
+  `makeup` is `answer-key` when there is no weighted Question (Multiple choice
+  and/or Ordering), `weighted` when there is no answer-key Question, and `mixed`
+  when both families are present. The display rows and cohort dimension keys are
+  `multiple_choice`, `ordering` and the three weighted dimensions `output`,
+  `prompt`, `token_efficiency`; an `answer-key` Attempt has no display rows and no
+  learner label, and `labelAvailable` is false with the answer-key-only fallback.
+  An Ordering answer's stored Session record keeps the submitted item order;
+  historical records stay readable and no stored score is rewritten.
 - **Final Score.** Always labelled **Final Score** with its Attempt context:
   `finalScore`, `finalScoreContext` (`aggregation`, `attemptsUsed`,
   `scoredAttempts`, `sourceAttemptId`, `sourceAttemptNumber`). Aggregation comes

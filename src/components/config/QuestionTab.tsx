@@ -23,6 +23,7 @@ import { CONFIG_COPY } from "@/components/config/config-copy";
 import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
 import { addQuestionDraftMaterialAsset } from "@/lib/question-draft";
+import { isAnswerKeyQuestionType, isWeightedQuestionType } from "@/lib/types";
 
 interface Props {
   draft: ConfigurationDraft;
@@ -131,9 +132,9 @@ export function QuestionSection({ draft, section }: Props) {
         assets={draft.materialAssets}
         assetUrls={draft.materialAssetUrls}
         fileCapabilitiesEnabled={question.fileCapabilitiesEnabled}
-        // A Multiple choice Question has no agent, so it authors only the
-        // Examinee channel (#265); every weighted Type authors both.
-        examineeOnly={type === "multiple_choice"}
+        // An answer-key Question has no agent, so it authors only the Examinee
+        // channel (#265, #400); every weighted Type authors both.
+        examineeOnly={isAnswerKeyQuestionType(type)}
         // Only a Conversation can attach a Material to the prompt (#399); the
         // independent Forwardable permission is authored there.
         forwardableSupported={type === "conversation"}
@@ -147,7 +148,7 @@ export function QuestionSection({ draft, section }: Props) {
       ) : null}
 
       {section === "capabilities" && type === "conversation" ? <CapabilitiesSection draft={draft} /> : null}
-      {section === "guardrails" && type !== "multiple_choice" ? <GuardrailsSection draft={draft} /> : null}
+      {section === "guardrails" && isWeightedQuestionType(type) ? <GuardrailsSection draft={draft} /> : null}
 
     </div>
   );

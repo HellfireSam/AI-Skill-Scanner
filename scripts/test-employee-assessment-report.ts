@@ -46,6 +46,7 @@ import { SEED_QUESTIONS } from "../src/lib/seed-content";
 import type {
   AssessmentAttemptResultInput,
   AssessmentAttemptSessionFact,
+  AssessmentCohortDimensionScores,
   AssessmentCohortScore,
   AssessmentFinalScoreContext,
   AssessmentQuestionSummary,
@@ -55,6 +56,7 @@ import type {
   DimensionWeights,
   QuestionType,
 } from "../src/lib/types";
+import { isWeightedQuestionType } from "../src/lib/types";
 import { assert, close, equal, suite } from "../tests/harness/index";
 
 const ASSESSMENT_ID = 7;
@@ -167,6 +169,19 @@ function mcqSeed(overrides: Partial<QuestionSeed> = {}): QuestionSeed {
   };
 }
 
+function orderingSeed(overrides: Partial<QuestionSeed> = {}): QuestionSeed {
+  return {
+    id: 4,
+    key: "ordering",
+    title: "Ordering question",
+    type: "ordering",
+    outcomeStatus: "scored",
+    weightedTotal: 100,
+    outputScore: 100,
+    ...overrides,
+  };
+}
+
 function singlePromptSeed(overrides: Partial<QuestionSeed> = {}): QuestionSeed {
   return {
     id: 2,
@@ -247,7 +262,7 @@ function buildInput(options: BuildInputOptions): AssessmentAttemptResultInput {
   const submitted = options.resultState !== "in_progress";
   const summaries = options.seeds.map(summaryOf);
   const facts = factsForSeeds(options.seeds);
-  const hasWeighted = options.seeds.some((seed) => seed.type !== "multiple_choice");
+  const hasWeighted = options.seeds.some((seed) => isWeightedQuestionType(seed.type));
   const weights = options.weights !== undefined ? options.weights : hasWeighted ? WEIGHTS_45_45_10 : null;
   const snapshot: AssessmentVersionSnapshot = {
     name: "Prompt foundations",
@@ -389,7 +404,7 @@ suite("employee-assessment-report", async () => {
       factsForSeeds([mcqSeed()]),
       null,
     );
-    equal(mcq.makeup, "mcq", "Multiple choice-only make-up");
+    equal(mcq.makeup, "answer-key", "Multiple choice-only make-up");
     equal(mcq.dimensions.length, 0, "an MCQ-only Attempt has no display dimension rows");
     equal(mcq.dimensionScores.multipleChoice, 66.7, "MCQ-only still exposes the cohort Multiple choice score");
     equal(mcq.dimensionScores.output, null, "MCQ-only has no Deliverable cohort score");
@@ -645,7 +660,7 @@ suite("employee-assessment-report", async () => {
       }),
     );
     equal(mcq.attemptScore, 66.7, "MCQ-only reproduces 66.7");
-    equal(mcq.makeup, "mcq", "MCQ-only make-up");
+    equal(mcq.makeup, "answer-key", "MCQ-only make-up");
     equal(mcq.dimensions.length, 0, "MCQ-only has no dimension rows");
     equal(mcq.weightingLine, null, "MCQ-only has no weighting line");
     equal(mcq.learnerLabel, null, "MCQ-only gets no learner label");
@@ -661,6 +676,163 @@ suite("employee-assessment-report", async () => {
     assert(mcq.notes.feedbackEmpty !== null && mcq.notes.feedbackEmpty.includes("Multiple choice"), "the empty-feedback copy is honest about answer-key Questions");
     equal(mcq.courses.map((course) => course.slug), ["choosing-the-right-prompt"], "a below-full MCQ maps to the catalogue's MCQ course");
     equal(mcq.courses[0]?.href, courseLibraryHref("choosing-the-right-prompt"), "MCQ course links to its library anchor");
+  }
+
+  console.log("Ordering and answer-key-only reports (#404)");
+  {
+    // Ordering-only full marks: answer-key-only copy, no label, no feedback, no course.
+    const orderingPerfect = computeEmployeeAssessmentReport(
+      buildInput({ seeds: [orderingSeed()], resultState: "completed" }),
+    );
+    equal(orderingPerfect.makeup, "answer-key", "an Ordering-only Attempt is answer-key makeup");
+    equal(orderingPerfect.composition.ordering, 1, "the report composition counts the Ordering Question");
+    equal(orderingPerfect.composition.multipleChoice, 0, "Ordering is not counted as Multiple choice");
+    equal(orderingPerfect.dimensions.length, 0, "an Ordering-only report shows no dimension rows");
+    equal(orderingPerfect.weightingLine, null, "an Ordering-only report has no weighting line");
+    equal(orderingPerfect.learnerLabel, null, "an Ordering-only Attempt gets no learner label");
+    equal(orderingPerfect.labelAvailable, false, "the learner label is not available without a weighted Question");
+    assert(
+      orderingPerfect.notes.labelUnavailable?.includes("answer-key-only Assessment") === true,
+      "the no-label fallback names an answer-key-only Assessment",
+    );
+    assert(
+      orderingPerfect.notes.feedbackEmpty?.includes(
+        "Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys",
+      ) === true,
+      "the empty-feedback copy names both answer-key Question Types",
+    );
+    equal(orderingPerfect.courses.length, 0, "a full-marks Ordering Attempt offers no course");
+
+    // Ordering-only below full marks: the answer-key concept course is the Next step.
+    const orderingBelow = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [orderingSeed({ weightedTotal: 0, outputScore: 0 })],
+        resultState: "completed",
+      }),
+    );
+    equal(
+      orderingBelow.courses.map((course) => course.slug),
+      ["choosing-the-right-prompt"],
+      "a below-full Ordering Attempt offers the answer-key concept course",
+    );
+    equal(orderingBelow.strengths.length, 0, "a below-full Ordering Attempt invents no strengths");
+    equal(orderingBelow.gaps.length, 0, "a below-full Ordering Attempt invents no field gaps");
+
+    // Mixed answer-key-only (Multiple choice + Ordering): answer-key-only copy and one course.
+    const answerKeyOnly = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [mcqSeed(), orderingSeed({ weightedTotal: 0, outputScore: 0 })],
+        resultState: "completed",
+        weights: null,
+      }),
+    );
+    equal(answerKeyOnly.makeup, "answer-key", "Multiple choice plus Ordering is answer-key-only makeup");
+    equal(answerKeyOnly.composition.total, 2, "the mixed answer-key-only composition totals both Questions");
+    equal(answerKeyOnly.composition.multipleChoice, 1, "the mixed answer-key-only composition counts Multiple choice");
+    equal(answerKeyOnly.composition.ordering, 1, "the mixed answer-key-only composition counts Ordering");
+    equal(answerKeyOnly.dimensions.length, 0, "a mixed answer-key-only report shows no dimension rows");
+    assert(
+      answerKeyOnly.notes.labelUnavailable?.includes("answer-key-only Assessment") === true,
+      "a mixed answer-key-only Attempt uses the answer-key-only no-label copy",
+    );
+    assert(
+      answerKeyOnly.notes.feedbackEmpty?.includes("Answer-key Questions (Multiple choice and Ordering)") === true,
+      "a mixed answer-key-only Attempt explains empty feedback as answer-key",
+    );
+    equal(
+      answerKeyOnly.courses.map((course) => course.slug),
+      ["choosing-the-right-prompt"],
+      "a below-full mixed answer-key-only Attempt offers the answer-key concept course once",
+    );
+
+    // Mixed weighted + Ordering: the Ordering row, weighting line and Next step are present.
+    const mixedOrdering = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [orderingSeed({ weightedTotal: 0, outputScore: 0 }), singlePromptSeed()],
+        resultState: "completed",
+      }),
+    );
+    equal(mixedOrdering.makeup, "mixed", "Ordering plus a weighted Question is mixed makeup");
+    equal(
+      mixedOrdering.dimensions.map((dimension) => dimension.key).join(","),
+      "ordering,output,prompt,token_efficiency",
+      "a mixed weighted report shows the Ordering row ahead of the weighted rows",
+    );
+    equal(dimensionScore(mixedOrdering, "ordering"), 0, "the Ordering row carries its score");
+    equal(dimensionWeight(mixedOrdering, "ordering"), 50, "the Ordering row carries its question share");
+    assert(
+      mixedOrdering.weightingLine?.includes("Ordering 50%") === true,
+      "the weighting line names Ordering",
+    );
+    assert(
+      mixedOrdering.learnerLabel !== null,
+      "a mixed weighted Attempt keeps its learner label",
+    );
+    assert(
+      mixedOrdering.notes.feedbackEmpty === null,
+      "a mixed Attempt has feedback from its weighted Question",
+    );
+    equal(
+      mixedOrdering.courses.map((course) => course.slug),
+      ["choosing-the-right-prompt"],
+      "a below-full Ordering Question in a mixed Attempt offers the answer-key concept course",
+    );
+    assert(
+      mixedOrdering.notes.feedbackCoverage?.includes(
+        "answer-key Question (Multiple choice or Ordering) is scored against its answer key and records no Rubric Field outcomes",
+      ) === true,
+      "a mixed Attempt's coverage note explains that its answer-key Question records no Rubric Field outcomes",
+    );
+
+    // Feedback coverage stays honest when a weighted Question lacks outcomes and
+    // an answer-key Question is also present.
+    const partialFields = JSON.stringify({
+      fieldResults: [
+        { key: "unsupported_claims", label: "Unsupported claims", dimension: "output", score: 100 },
+        { key: "evidence_gaps", label: "Missing evidence quotes", dimension: "output" },
+      ],
+      promptFieldResults: [
+        { key: "prompt_role", label: "Role", dimension: "prompt", score: 100 },
+      ],
+      dimensions: [
+        { dimension: "token_efficiency", label: "Token Efficiency", score: 90, weight: 10, applicable: true, basis: "" },
+      ],
+    });
+    const mixedCoverage = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [
+          orderingSeed({ weightedTotal: 100, outputScore: 100 }),
+          singlePromptSeed({ resultJson: partialFields }),
+        ],
+        resultState: "completed",
+      }),
+    );
+    assert(
+      mixedCoverage.notes.feedbackCoverage?.includes(
+        "answer-key Question (Multiple choice or Ordering) is scored against its answer key and records no Rubric Field outcomes",
+      ) === true,
+      "the coverage note explains that the answer-key Question records no Rubric Field outcomes",
+    );
+
+    // An answer-key dimension that is inactive (its row weight rounds to 0) never
+    // offers the answer-key concept course.
+    const manyWeighted = Array.from({ length: 200 }, (_, index) =>
+      singlePromptSeed({ id: 500 + index, key: `single-${index}`, title: `Single ${index}` }),
+    );
+    const inactiveAnswerKey = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [orderingSeed({ weightedTotal: 0, outputScore: 0 }), ...manyWeighted],
+        resultState: "completed",
+      }),
+    );
+    assert(
+      !inactiveAnswerKey.dimensions.some((dimension) => dimension.key === "ordering"),
+      "an answer-key row whose whole-percent weight rounds to 0 is removed",
+    );
+    assert(
+      !inactiveAnswerKey.courses.some((course) => course.slug === "choosing-the-right-prompt"),
+      "an inactive answer-key dimension never offers the answer-key concept course",
+    );
   }
 
   console.log("Learner label bands and only-when-weighted");
@@ -927,12 +1099,7 @@ suite("employee-assessment-report", async () => {
     const peer = (
       index: number,
       score: number,
-      dimensionScores: {
-        multipleChoice: number | null;
-        output: number | null;
-        prompt: number | null;
-        token_efficiency: number | null;
-      },
+      dimensionScores: AssessmentCohortDimensionScores,
     ): AssessmentCohortScore => ({
       attemptId: 600 + index,
       employeeId: 60 + index,
@@ -943,9 +1110,9 @@ suite("employee-assessment-report", async () => {
     const three = computeEmployeeAssessmentReport({
       ...mixedBase,
       cohort: [
-        peer(1, 60, { multipleChoice: 50, output: 60, prompt: 60, token_efficiency: 70 }),
-        peer(2, 70, { multipleChoice: 70, output: 70, prompt: 70, token_efficiency: 80 }),
-        peer(3, 80, { multipleChoice: 90, output: 80, prompt: 80, token_efficiency: 90 }),
+        peer(1, 60, { multipleChoice: 50, ordering: null, output: 60, prompt: 60, token_efficiency: 70 }),
+        peer(2, 70, { multipleChoice: 70, ordering: null, output: 70, prompt: 70, token_efficiency: 80 }),
+        peer(3, 80, { multipleChoice: 90, ordering: null, output: 80, prompt: 80, token_efficiency: 90 }),
       ],
     });
     equal(three.comparison?.averageAvailable, true, "3 peer Attempts show the comparison");
@@ -959,8 +1126,8 @@ suite("employee-assessment-report", async () => {
     const two = computeEmployeeAssessmentReport({
       ...mixedBase,
       cohort: [
-        peer(1, 60, { multipleChoice: 50, output: 60, prompt: 60, token_efficiency: 70 }),
-        peer(2, 70, { multipleChoice: 70, output: 70, prompt: 70, token_efficiency: 80 }),
+        peer(1, 60, { multipleChoice: 50, ordering: null, output: 60, prompt: 60, token_efficiency: 70 }),
+        peer(2, 70, { multipleChoice: 70, ordering: null, output: 70, prompt: 70, token_efficiency: 80 }),
       ],
     });
     equal(

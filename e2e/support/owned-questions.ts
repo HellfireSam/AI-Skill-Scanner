@@ -57,6 +57,71 @@ export async function createOwnedMcqQuestion(
 }
 
 /**
+ * Creates a Ready Ordering Question inside its owning Assessment through the
+ * admin create seam (#394, #405). The authored top-to-bottom order is the answer
+ * key; item labels are positions and every item is `isCorrect: false`. A browser
+ * spec that walks the Ordering journey can use this for the second Question (or
+ * its deterministic setup) alongside the UI-authored one.
+ */
+export async function createOwnedOrderingQuestion(
+  page: Page,
+  input: {
+    assessmentId: number;
+    title?: string;
+    items?: string[];
+    statement?: string;
+    rationale?: string;
+  },
+): Promise<string> {
+  const title = input.title ?? "Incident response order";
+  const items = input.items ?? [
+    "Contain the account: disable sign-in and revoke active sessions.",
+    "Confirm the scope: review logs for affected accounts and systems.",
+    "Eradicate the cause: remove the unauthorised access.",
+    "Recover and verify: restore access and confirm no further activity.",
+  ];
+  const result = await page.evaluate(
+    async ({ assessmentId, title, items, statement, rationale }) => {
+      const response = await fetch("/api/questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          assessmentId,
+          functionId: null,
+          type: "ordering",
+          statement,
+          desiredAnswer: "",
+          rationale,
+          options: items.map((text, index) => ({
+            label: String(index + 1),
+            text,
+            isCorrect: false,
+          })),
+        }),
+      });
+      const body = (await response.json().catch(() => ({}))) as { ok?: boolean; key?: string; error?: string };
+      return { status: response.status, body };
+    },
+    {
+      assessmentId: input.assessmentId,
+      title,
+      items,
+      statement:
+        input.statement ??
+        `Arrange the steps for ${title} in the correct order, from first to last.`,
+      rationale:
+        input.rationale ??
+        "The steps must happen in sequence: contain first, then confirm scope, eradicate the cause, recover and verify.",
+    },
+  );
+  expect(result.status, JSON.stringify(result.body)).toBe(200);
+  expect(result.body.ok).toBe(true);
+  expect(typeof result.body.key).toBe("string");
+  return result.body.key!;
+}
+
+/**
  * Creates a Ready owned copy of a seeded weighted Question inside an Assessment
  * (#394): imports the source's exported configuration through the public
  * Assessment import route, then clones the source's settled Validation

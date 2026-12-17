@@ -542,7 +542,14 @@ their configuration names, **Prompt injection** and **Relevance check**.
   images**, **Download files the agent creates** — with one-line descriptions; editing and retrying
   earlier messages is always available, so branching is not a toggle. **Guardrails** are the two
   always-enforced cards described in §6 (Prompt injection, Relevance check) with no checkboxes, badges
-  or classifier choice and the required task-relevant statement. The Question no longer authors a
+  or classifier choice and the required task-relevant statement. An **Answer-key Question** (Multiple
+  choice or Ordering) offers no Agent, rubric, Guardrails, Limits or Reference surface: Multiple choice
+  keeps Question design and **Answer options** (auto-lettered options with the correct toggle and the
+  optional Rationale), while Ordering offers Question design and **Ordering items** — plain-text rows
+  with a position number and no correct/incorrect flag, authored top-to-bottom as the answer key, under
+  the subtitle **The top-to-bottom order is the answer key**, with the optional Rationale. Both item
+  lists use the shared grip drag and keyboard reorder, show the specific Ready reason inline while the
+  key is incomplete, and keep Materials examinee-only. The Question no longer authors a
   Function, dimension weights, an Attempt policy or a time limit (#325, #341): those are
   Assessment-owned (ADR-0059, ADR-0062, ADR-0065) and an inline note on the Scoring tab says so,
   while stored legacy values stay readable for historical Sessions. The **Scoring** tab opens directly on the
@@ -712,25 +719,31 @@ of the Question position, there is no per-Question **Submit & evaluate**, **Subm
 handoff overlay, and the header's one **Submit assessment** submits the whole Attempt — there is no
 per-Question report link in the journey and no Attempt overview page (Start / Resume / New attempt
 resolve straight into the current Question). Moving with an arrow records the answer as a pending
-Session (Multiple choice selection, the Single prompt run, or the finished Conversation) with no
-score and no judge; an answered Question reopens with its saved answer (Multiple choice and Single
-prompt editable and re-answerable; a finished Conversation read-only), Next is inert until the
+Session (Multiple choice selection, the Ordering arrangement, the Single prompt run, or the finished Conversation) with no
+score and no judge; an answered Question reopens with its saved answer (Multiple choice, Ordering and Single
+prompt editable and re-answerable; an unanswered Ordering Question reopens in its stable scrambled order and an answered one in the submitted order; a finished Conversation read-only), Next is inert until the
 current Question has an answer, and **Submit assessment** is enabled once every Question has an
 answer. Judging starts only at **Submit assessment** or the deadline auto-submit; the report then
 opens in its scoring or completed state.
 
-**Single-Turn runners** (Multiple Choice, Single prompt) keep the page shell: a serif question title and
+**Single-Turn runners** (Multiple Choice, Ordering, Single prompt) keep the page shell: a serif question title and
 ledge, the Statement/Materials, one response surface, a countdown, and (for Admin Preview Runs only)
 the result view. On desktop the
 Materials | Response split is resizable — a 24px drag handle with a 1px hairline, keyboard operable as a
 vertical separator (Arrow keys, Home/End) and restored from browser storage per surface; double-click
 restores the designed 5/12 split. Below 1280px the panes stack and the handle is not rendered.
-**Expected output** is shown in the brief rail throughout Single prompt and Multiple choice Sessions,
+**Expected output** is shown in the brief rail throughout Single prompt, Multiple choice and Ordering Sessions,
 as Conversation does; the earlier hidden-while-working rule (#226) is superseded (#343, ADR-0065). The
 result view (Admin Preview Runs) shows the weighted total, the dimension scores as a labelled flat strip,
 the answer key or the same explanatory field sections the Session report's Scoring section uses
 (measurement, formatted score and progress, full-marks requirement, judge evidence), and the agent
-output, all read-only. A Preview finish keeps its **View report** path. Inside an Attempt the quiz
+output, all read-only. An **Ordering** response surface shows the same items in a stable scrambled
+order — positions 1..N, no item labels from the answer key and no editable item text — in a reorderable
+list with the shared grip drag and keyboard fallback; its Preview result and the admin Session report
+show the **Answer key** plate: the submitted sequence against the answer key, position marks, the
+exact-order outcome and the optional Rationale, with no judge evidence panel (#402). The Score
+explanation uses Ordering wording — full marks means every item is in the correct position and no judge
+is involved. A Preview finish keeps its **View report** path. Inside an Attempt the quiz
 journey never shows a per-Question finished handoff or result: moving saves the answer and the
 report waits for **Submit assessment**. A legacy direct employee finish shows no immediate
 per-Question result, answer key, feedback or Session-report link and returns to the employee home.
@@ -876,9 +889,9 @@ mentions "demo".
   Question has an answer). Exit opens the truthful resumable confirmation dialog (Keep working /
   Exit assessment; leaving keeps the Attempt in progress and the clock running). Materials start
   closed; Expected output stays in the rail throughout. Moving with an arrow records the answer as a
-  pending Session — Multiple choice selection, the Single prompt run, or the finished Conversation —
+  pending Session — Multiple choice selection, the Ordering arrangement, the Single prompt run, or the finished Conversation —
   and opens the next Question with no handoff overlay; an answered Question reopens with its saved
-  answer (Multiple choice and Single prompt editable/re-answerable; a finished Conversation
+  answer (Multiple choice, Ordering and Single prompt editable/re-answerable; a finished Conversation
   read-only), and the one **Submit assessment** submits the whole Attempt. The deadline auto-submits
   and opens the report; a Not-Ready Question shows the newest unavailable plate while the Attempt
   stays resumable. There is no per-Question Submit & evaluate, Submit conversation, handoff overlay,
@@ -893,12 +906,19 @@ mentions "demo".
   average and percentile at their thresholds, or the honest fallback), and the learner label — the four
   **Foundational / Emerging / Practicing / Fluent** bands with their issuer definitions stacked at
   their natural height; only when the version has a weighted Question, otherwise **No learner label
-  for this Assessment**. The right column
+  for this Assessment** with the answer-key-only explanation (Multiple choice-only, Ordering-only or
+  mixed answer-key-only). The composition strip names **Multiple choice** and **Ordering** separately.
+  The right column
   carries **Next steps** (up to three course rows with plain `1 2 3` numerals, category · length, and
   the **Open Course Library** footer; fallback **No recommended next steps for this Attempt.**), **Result
-  breakdown** (dimension rows with weights and, when the cohort qualifies, peer value + marker +
-  "Peer average" legend; otherwise no peer markers), and two-up **What you did well** / **What to work
-  on** feedback, each card showing at most its three highest-priority points. Any dimension with
+  breakdown** (dimension rows with weights — a mixed Attempt shows the Multiple choice and/or Ordering
+  row beside the weighted rows, an answer-key-only Attempt instead reads **Answer-key-only Assessment**
+  — and, when the cohort qualifies, peer value + marker + "Peer average" legend; otherwise no peer
+  markers), and two-up **What you did well** / **What to work on** feedback, each card showing at most
+  its three highest-priority points. Empty-feedback and coverage notes say that answer-key Questions
+  (Multiple choice and Ordering) are scored against their answer keys and record no Rubric Field
+  outcomes; a below-full answer-key Attempt offers the answer-key concept course when that dimension is
+  active or the Assessment is answer-key-only (never when it is inactive). Any dimension with
   weight 0 is removed entirely from the report — no breakdown row, no related gap and no related
   course. States: **incomplete**, **scoring**, and completed (with the
   zero-flag note); no per-Question detail. Context wording is `first score` / `latest score` /

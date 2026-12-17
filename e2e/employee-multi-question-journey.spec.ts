@@ -467,7 +467,7 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       // fallback (both Questions were answered correctly), no Recommended courses
       // and no per-Question result heading or Session-report link.
       await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
-      await expect(employee.getByText("Multiple choice-only Assessment", { exact: true })).toBeVisible();
+      await expect(employee.getByText("Answer-key-only Assessment", { exact: true })).toBeVisible();
       await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
       await expect(
         employee.getByText("No recommended next steps for this Attempt.", { exact: true }),

@@ -17,6 +17,8 @@ import { formatScore } from "./format";
 import { currentDimensions, displayWeightedTotal, round } from "./scoring";
 import { fieldFullMarksText, fieldMeasurementText } from "./scoring-rules";
 import {
+  isAnswerKeyQuestionType,
+  isWeightedQuestionType,
   type Dimension,
   type DimensionScore,
   type EvaluationResult,
@@ -168,6 +170,9 @@ function dimensionFullMarks(
   options: ScoreExplanationOptions,
 ): string {
   if (dimension === "output") {
+    if (!isAnswerKeyQuestionType(result.type)) return JUDGED_FULL_MARKS;
+    // Answer-key wording; each answer-key Type names its own full-marks rule.
+    if (result.type === "ordering") return "Every item is in the correct position.";
     return result.type === "multiple_choice" ? "Select exactly the correct options." : JUDGED_FULL_MARKS;
   }
   if (dimension === "prompt") return JUDGED_FULL_MARKS;
@@ -224,15 +229,19 @@ export function explainScore(
   const total = displayWeightedTotal(result);
   const earned = round(dimensions.reduce((sum, dimension) => sum + dimension.pointsEarned, 0));
   const available = round(100 - earned);
-  const judged = result.type !== "multiple_choice";
+  const judged = isWeightedQuestionType(result.type);
   return {
     total,
     totalLabel: formatScore(total),
     howComputed:
-      "The weighted total is the average of the scored dimensions in proportion to their weights; each dimension is out of 100.",
+      result.type === "ordering"
+        ? "The score is 100 when every item is in the correct position — an exact match with the answer key — and 0 otherwise; there is no judge."
+        : "The weighted total is the average of the scored dimensions in proportion to their weights; each dimension is out of 100.",
     fullMarks: judged
       ? `Full marks is 100: every judged field meets its target and ${tokenEfficiencySentence(options.tokenGoal)}`
-      : "Full marks is 100: select exactly the correct options.",
+      : result.type === "ordering"
+        ? "Full marks is 100: every item is in the correct position; no judge is involved."
+        : "Full marks is 100: select exactly the correct options.",
     dimensions,
     excluded,
     earned,

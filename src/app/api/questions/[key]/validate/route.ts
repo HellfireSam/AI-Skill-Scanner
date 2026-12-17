@@ -10,7 +10,7 @@ import {
   insertQueuedValidation,
 } from "@/lib/repository";
 import { checkReadiness, materialGate } from "@/lib/readiness";
-import { isValidationInFlight } from "@/lib/types";
+import { isAnswerKeyQuestionType, isValidationInFlight } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +37,10 @@ export async function POST(request: Request, context: { params: Promise<{ key: s
   const { key } = await context.params;
   const question = await getQuestionByKey(organizationId, key);
   if (!question) return errorResponse("QUESTION_NOT_FOUND", "Question not found.", 404);
-  if (question.type !== "open_ended" && question.type !== "conversation") {
+  if (isAnswerKeyQuestionType(question.type)) {
     return errorResponse(
       "VALIDATION_NOT_APPLICABLE",
-      "Multiple Choice questions are scored by answer key and need no pipeline validation.",
+      "Answer-key questions are scored by answer key and need no pipeline validation.",
       422,
     );
   }

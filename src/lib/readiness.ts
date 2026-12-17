@@ -9,6 +9,7 @@ import {
   materialIdentifierContext,
 } from "./material-items";
 import { hasImageInAgentContext } from "./material-images";
+import { orderingItemsReadinessError } from "./ordering";
 import { skillWhitelistError } from "./skills/registry";
 import {
   capabilityCompatibilityError,
@@ -16,6 +17,7 @@ import {
   resolveProviderCatalog,
 } from "./provider/catalog";
 import {
+  isAnswerKeyQuestionType,
   isValidationInFlight,
   VALIDATION_IN_PROGRESS_REASON,
   type DeveloperMaterial,
@@ -94,8 +96,12 @@ function templateGate(question: QuestionRecord, material: DeveloperMaterial): st
 }
 
 export function materialGate(question: QuestionRecord): MaterialGate {
-  if (question.type === "multiple_choice") {
-    return { ok: false, reason: "Multiple Choice questions are scored deterministically.", material: null };
+  if (isAnswerKeyQuestionType(question.type)) {
+    return {
+      ok: false,
+      reason: "Answer-key questions are scored deterministically and have no material gate.",
+      material: null,
+    };
   }
   const material = question.material;
   if (!material) {
@@ -177,7 +183,7 @@ export function previewMaterialValid(question: QuestionRecord): { ok: boolean; r
   if (question.archived) {
     return { ok: false, reason: "Archived — hidden from examinees." };
   }
-  if (question.type === "multiple_choice") {
+  if (isAnswerKeyQuestionType(question.type)) {
     const readiness = checkReadiness(question, null);
     return { ok: readiness.status === "ready", reason: readiness.reason };
   }
@@ -203,23 +209,33 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
       validation,
     };
   }
-  if (question.type === "multiple_choice") {
-    const correctOptions = question.options.filter((option) => option.isCorrect);
-    if (correctOptions.length === 0) {
-      return {
-        status: "not_ready",
-        reason: "Answer key incomplete — mark at least one correct option.",
-        material: null,
-        validation,
-      };
-    }
-    if (question.options.length < 2) {
-      return {
-        status: "not_ready",
-        reason: "At least two answer options are required.",
-        material: null,
-        validation,
-      };
+  if (isAnswerKeyQuestionType(question.type)) {
+    if (question.type === "ordering") {
+      // Ordering's answer key is its authored top-to-bottom items (#401): Ready
+      // needs at least two distinct non-empty items, with the shared specific
+      // reason otherwise.
+      const itemError = orderingItemsReadinessError(question.options);
+      if (itemError !== null) {
+        return { status: "not_ready", reason: itemError, material: null, validation };
+      }
+    } else {
+      const correctOptions = question.options.filter((option) => option.isCorrect);
+      if (correctOptions.length === 0) {
+        return {
+          status: "not_ready",
+          reason: "Answer key incomplete — mark at least one correct option.",
+          material: null,
+          validation,
+        };
+      }
+      if (question.options.length < 2) {
+        return {
+          status: "not_ready",
+          reason: "At least two answer options are required.",
+          material: null,
+          validation,
+        };
+      }
     }
     // An answer-key Question's Materials never reach an agent, so they cannot make
     // the answer key ambiguous; their titles must still be usable labels because

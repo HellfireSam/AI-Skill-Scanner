@@ -4,12 +4,14 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { SessionState } from "@/lib/engine/types";
-import type { EvaluationResult } from "@/lib/types";
+import { isAnswerKeyQuestionType, type EvaluationResult } from "@/lib/types";
 import type { ExamineeMaterialItem } from "@/lib/examinee-view";
 import { EvaluationResultView } from "@/components/EvaluationResultView";
 import { ChatSessionHeader } from "@/components/examinee/ChatSessionHeader";
+import { OrderingAnswerList } from "@/components/examinee/OrderingAnswerList";
 import { SingleTurnAnswerPanel } from "@/components/examinee/SingleTurnAnswerPanel";
 import { singleTurnSubline } from "@/lib/chat-view-model";
+import { sameOrderingOrder } from "@/lib/ordering";
 import { AttemptQuestionComplete } from "@/components/assessment-attempt/AttemptQuestionComplete";
 import {
   AttemptRequestError,
@@ -57,6 +59,15 @@ const MC_STAGES = [
   },
 ];
 
+/** Ordering uses the same synchronous answer-key scoring, in its own words (#402). */
+const ORDERING_STAGES = [
+  {
+    at: 0,
+    label: "Scoring your order",
+    detail: "Answer-key scoring is deterministic and synchronous — no agent or judge is involved",
+  },
+];
+
 /**
  * Employee Multiple Choice records the answer only: no score, answer key or
  * judge runs when a Question finishes (#366).
@@ -75,6 +86,22 @@ const MC_ATTEMPT_STAGES = [
     at: 0,
     label: "Recording your answer",
     detail: "Your answer is saved with this Question; it is scored when you submit the assessment",
+  },
+];
+
+const ORDERING_RECORD_STAGES = [
+  {
+    at: 0,
+    label: "Recording your order",
+    detail: "Your order is saved with this Question",
+  },
+];
+
+const ORDERING_ATTEMPT_STAGES = [
+  {
+    at: 0,
+    label: "Recording your order",
+    detail: "Your order is saved with this Question; it is scored when you submit the assessment",
   },
 ];
 
@@ -108,6 +135,7 @@ const JUDGE_TIMEOUT_MS = 180_000;
 
 /** The header's stated reason while the one primary submit is inert (T-R1-271). */
 const SUBMIT_REASON_MC = "Select an option to submit";
+const SUBMIT_REASON_ORDERING = "Arrange the items to submit";
 const SUBMIT_REASON_PROMPT = "Write a prompt to submit";
 const QUIZ_SUBMIT_REASON = "Answer every question to submit";
 
@@ -152,6 +180,8 @@ export function SingleTurnSurface({
 }) {
   const router = useRouter();
   const isMc = question.type === "multiple_choice";
+  const isOrdering = question.type === "ordering";
+  const answerKey = isAnswerKeyQuestionType(question.type);
   // Every Attempt is the quiz journey (#372/#376): answers are saved as the
   // employee moves between Questions through the band arrows, and the only
   // scoring submission is the header's Submit assessment. No per-Question
@@ -160,9 +190,21 @@ export function SingleTurnSurface({
   const quizContext = quiz ? adapter.attempt : null;
   const [phase, setPhase] = useState<Phase>("writing");
   const [prompt, setPrompt] = useState(() =>
-    quiz && !isMc ? (quizContext?.savedInput ?? "") : "",
+    quiz && !answerKey ? (quizContext?.savedInput ?? "") : "",
   );
-  const [selected, setSelected] = useState<number[]>(() => quizContext?.savedSelection ?? []);
+  const [selected, setSelected] = useState<number[]>(() => {
+    const saved = quizContext?.savedSelection ?? [];
+    if (!isOrdering) return saved;
+    // An answered Ordering Question reopens in the submitted order; an
+    // unanswered one opens in its stable scrambled presentation order (#403).
+    const optionIds = new Set(question.options.map((option) => option.id));
+    const complete =
+      saved.length === question.options.length &&
+      saved.length > 0 &&
+      saved.every((id) => optionIds.has(id)) &&
+      new Set(saved).size === saved.length;
+    return complete ? saved : question.options.map((option) => option.id);
+  });
   const [savedSelection, setSavedSelection] = useState<number[]>(() => quizContext?.savedSelection ?? []);
   const [savedInput, setSavedInput] = useState<string | null>(() => quizContext?.savedInput ?? null);
   const [savedSessionId, setSavedSessionId] = useState<number | null>(() => quizContext?.savedSessionId ?? null);
@@ -293,7 +335,7 @@ export function SingleTurnSurface({
         setPhase("result");
         return;
       }
-      if (isMc) {
+      if (answerKey) {
         setError("The Session finished without a stored result");
         setPhase("error");
         return;
@@ -301,7 +343,7 @@ export function SingleTurnSurface({
       setScoringSeconds(0);
       setPhase("scoring");
     },
-    [adapter, isMc, router],
+    [adapter, answerKey, router],
   );
 
   const submit = useCallback(
@@ -318,9 +360,10 @@ export function SingleTurnSurface({
       });
       try {
         const activeSessionId = await openSession();
-        if (isMc) {
-          // Multiple Choice runs through the Session Engine: a persisted Session is
-          // started (or resumed), answered, and finished.
+        if (answerKey) {
+          // An answer-key Question (Multiple choice or Ordering) runs through the
+          // Session Engine: a persisted Session is started (or resumed), answered,
+          // and finished. The ordered answer travels as selectedOptionIds.
           await controller.sendTurn(activeSessionId, {
             selectedOptionIds: selected,
             timeSpentMs: measuredTimeSpentMs,
@@ -352,7 +395,7 @@ export function SingleTurnSurface({
         setPhase("error");
       }
     },
-    [adapter, controller, isMc, openSession, prompt, question.timeLimitSeconds, selected, settleFinished],
+    [adapter, answerKey, controller, openSession, prompt, question.timeLimitSeconds, selected, settleFinished],
   );
 
   /**
@@ -367,9 +410,15 @@ export function SingleTurnSurface({
     const selection = selected;
     const input = prompt;
     const inputValid = input.trim().length >= 10;
+    // A Multiple choice selection compares as a set; an Ordering arrangement
+    // compares as an ordered sequence, so a pure reorder is a changed answer (#403).
     const unchanged =
       savedSessionId !== null &&
-      (isMc ? sameSelection(savedSelection, selection) : savedInput !== null && savedInput === input);
+      (isOrdering
+        ? sameOrderingOrder(savedSelection, selection)
+        : isMc
+          ? sameSelection(savedSelection, selection)
+          : savedInput !== null && savedInput === input);
     if (unchanged) {
       if (savedSessionStatus === "active") {
         try {
@@ -382,8 +431,9 @@ export function SingleTurnSurface({
       return;
     }
     // No answer yet (or a Single prompt left below its minimum length): nothing
-    // new to record; a saved answer stays as it was.
-    if (isMc ? savedSessionId === null && selection.length === 0 : !inputValid) return;
+    // new to record; a saved answer stays as it was. An Ordering arrangement is
+    // already present in the scrambled order, so moving away records it.
+    if (isOrdering ? selection.length === 0 : isMc ? savedSessionId === null && selection.length === 0 : !inputValid) return;
     if (savedSessionId !== null && savedSessionStatus === "active") {
       try {
         await controller.finish(savedSessionId);
@@ -394,20 +444,22 @@ export function SingleTurnSurface({
     const started = await controller.start(question.key);
     await controller.sendTurn(
       started.id,
-      isMc
+      answerKey
         ? { selectedOptionIds: selection, timeSpentMs: Math.max(0, Date.now() - startedAt.current) }
         : { examineeInput: input, timeSpentMs: Math.max(0, Date.now() - startedAt.current) },
     );
     await controller.finish(started.id);
     setSessionId(started.id);
     setSavedSessionId(started.id);
-    if (isMc) setSavedSelection(selection);
+    if (answerKey) setSavedSelection(selection);
     else setSavedInput(input);
     setSavedSessionStatus("finished");
   }, [
     adapter.attempt,
+    answerKey,
     controller,
     isMc,
+    isOrdering,
     prompt,
     question.key,
     quiz,
@@ -549,19 +601,27 @@ export function SingleTurnSurface({
   const stages =
     phase === "scoring"
       ? JUDGE_STAGES
-      : isMc
+      : isOrdering
         ? adapter.mode === "preview"
-          ? MC_STAGES
+          ? ORDERING_STAGES
           : adapter.mode === "attempt"
-            ? MC_ATTEMPT_STAGES
-            : MC_RECORD_STAGES
-        : AGENT_STAGES;
+            ? ORDERING_ATTEMPT_STAGES
+            : ORDERING_RECORD_STAGES
+        : isMc
+          ? adapter.mode === "preview"
+            ? MC_STAGES
+            : adapter.mode === "attempt"
+              ? MC_ATTEMPT_STAGES
+              : MC_RECORD_STAGES
+          : AGENT_STAGES;
   const runningLabel =
     phase === "scoring"
       ? "Awaiting judge scoring"
-      : isMc && adapter.mode !== "preview"
-        ? "Recording your answer"
-        : "Measuring response";
+      : isOrdering && adapter.mode !== "preview"
+        ? "Recording your order"
+        : isMc && adapter.mode !== "preview"
+          ? "Recording your answer"
+          : "Measuring response";
   const activeStage = useMemo(() => {
     const elapsed = phase === "scoring" ? scoringSeconds : runSeconds;
     let index = 0;
@@ -581,10 +641,42 @@ export function SingleTurnSurface({
     }
   };
 
+  /** Move one Ordering item to another position; the new order is the answer. */
+  const moveOrderingItem = (from: number, to: number) => {
+    if (phase !== "writing") return;
+    if (from === to || from < 0 || to < 0 || from >= selected.length || to >= selected.length) return;
+    if (quiz) setQuizError(null);
+    setSelected((current) => {
+      if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return current;
+      const next = [...current];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  };
+
   const writing = phase === "writing";
-  const hasAnswer = isMc ? selected.length > 0 : prompt.trim().length >= 10;
+  // An Ordering arrangement is present as soon as the items are shown; an empty
+  // list has nothing to submit.
+  const hasAnswer = isOrdering
+    ? question.options.length > 0 && selected.length === question.options.length
+    : isMc
+      ? selected.length > 0
+      : prompt.trim().length >= 10;
   const canSubmit = hasAnswer;
-  const submitReason = isMc ? SUBMIT_REASON_MC : SUBMIT_REASON_PROMPT;
+  const submitReason = isOrdering
+    ? SUBMIT_REASON_ORDERING
+    : isMc
+      ? SUBMIT_REASON_MC
+      : SUBMIT_REASON_PROMPT;
+  // The Ordering arrangement's text, in the current order (the ids alone are the
+  // answer channel; the text is presentation from the scrambled payload).
+  const selectedOrderingItems = isOrdering
+    ? selected.map((id) => ({
+        id,
+        text: question.options.find((option) => option.id === id)?.text ?? "",
+      }))
+    : [];
   // Quiz: the current answer counts toward "every question answered" when it is
   // saved or the employee has a valid answer (Submit persists it first). The
   // server-side state's questionsDone already includes a Question answered before
@@ -607,12 +699,18 @@ export function SingleTurnSurface({
       : adapter.mode === "attempt"
         ? question.type === "open_ended"
           ? "The Agent Under Test runs your prompt; scoring happens when you submit the assessment"
-          : "Your answer is saved with this Question; it is scored when you submit the assessment"
+          : isOrdering
+            ? "Your order is saved with this Question; it is scored when you submit the assessment"
+            : "Your answer is saved with this Question; it is scored when you submit the assessment"
         : adapter.mode === "direct"
           ? question.type === "open_ended"
             ? "The Agent Under Test runs your prompt"
-            : "Your answer is saved with this Question"
-          : `Usually 20–60 seconds · ${question.type === "open_ended" ? "the judge is queued after execution" : "no agent or judge is involved"}`;
+            : isOrdering
+              ? "Your order is saved with this Question; it is scored against the answer key"
+              : "Your answer is saved with this Question"
+          : isOrdering
+            ? "Answer-key scoring is deterministic and synchronous · no agent or judge is involved"
+            : `Usually 20–60 seconds · ${question.type === "open_ended" ? "the judge is queued after execution" : "no agent or judge is involved"}`;
   // The admin Question preview owns its Preview disclosure here; direct delivery
   // passes its Session facts from the page, and the Attempt band / Assessment
   // preview journey shell carry their own.
@@ -636,7 +734,14 @@ export function SingleTurnSurface({
     <div className="focus-root">
       <ChatSessionHeader
         title={question.title}
-        subline={singleTurnSubline(question.type === "multiple_choice" ? "multiple_choice" : "open_ended", multiSelect)}
+        subline={singleTurnSubline(
+          question.type === "multiple_choice"
+            ? "multiple_choice"
+            : question.type === "ordering"
+              ? "ordering"
+              : "open_ended",
+          multiSelect,
+        )}
         status={writing ? "active" : "finished"}
         remainingSeconds={displayedRemaining}
         backHref={adapter.backHref}
@@ -708,7 +813,39 @@ export function SingleTurnSurface({
       >
         <div className="chat-main" role="region" aria-label="Answer">
           {writing ? (
-            isMc ? (
+            isOrdering ? (
+              <SingleTurnAnswerPanel
+                title="Your order"
+                meta="Drag the grip, or press Alt / Ctrl / Cmd + Arrow to move an item"
+              >
+                {refusalNotice}
+                {quizError !== null ? (
+                  <div role="alert" className="note note-danger mb-3">
+                    <span className="note-title">{quizError.title}</span>
+                    <p>{quizError.message}</p>
+                  </div>
+                ) : null}
+                <OrderingAnswerList items={selectedOrderingItems} onMove={moveOrderingItem} />
+                {quiz ? (
+                  <>
+                    <p className="helper faint mt-3">
+                      Your order is saved when you move between questions; scoring happens once you submit
+                      the assessment.
+                    </p>
+                    {quizBusy || quizSubmitting ? (
+                      <p role="status" className="helper faint mt-2">
+                        Saving your order…
+                      </p>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="helper faint mt-3">
+                    Drag a grip to rearrange the items. Scoring is exact order against the answer key — no
+                    agent or judge is involved.
+                  </p>
+                )}
+              </SingleTurnAnswerPanel>
+            ) : isMc ? (
               <SingleTurnAnswerPanel
                 title="Your selection"
                 meta={multiSelect ? "Select all that apply" : "Single-select"}
@@ -802,16 +939,24 @@ export function SingleTurnSurface({
           ) : (
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
               <div>
-                <div className="label">{isMc ? "Submitted selection" : "Submitted prompt"}</div>
+                <div className="label">
+                  {isOrdering ? "Submitted order" : isMc ? "Submitted selection" : "Submitted prompt"}
+                </div>
                 <pre className="mono-block max-h-[220px] scroll-thin">
-                  {isMc
+                  {isOrdering
                     ? selected.length > 0
-                      ? question.options
-                          .filter((option) => selected.includes(option.id))
-                          .map((option) => `${option.label}. ${option.text}`)
+                      ? selectedOrderingItems
+                          .map((item, index) => `${index + 1}. ${item.text}`)
                           .join("\n")
-                      : "No option selected"
-                    : prompt}
+                      : "No arrangement submitted"
+                    : isMc
+                      ? selected.length > 0
+                        ? question.options
+                            .filter((option) => selected.includes(option.id))
+                            .map((option) => `${option.label}. ${option.text}`)
+                            .join("\n")
+                        : "No option selected"
+                      : prompt}
                 </pre>
               </div>
 

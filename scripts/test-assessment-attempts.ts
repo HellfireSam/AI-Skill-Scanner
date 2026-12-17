@@ -62,6 +62,7 @@ import {
   applyJudgeOutcome,
   beginJudging,
   finishSession,
+  getSession,
   getSessionEvents,
   getSessionProjectionSnapshot,
   rebuildSessionProjections,
@@ -372,6 +373,126 @@ suite("assessment-attempts", async () => {
       pendingResult.zeroFlag && pendingResult.countedAsZeroQuestionIds.includes(1),
       "a pending Question sets the zero flag (#366)",
     );
+    console.log("Ordering in the canonical Attempt result (#403)");
+    {
+      const orderingSummary = {
+        questionId: 3,
+        key: "ordering",
+        title: "Ordering",
+        type: "ordering" as const,
+        sortOrder: 2,
+        functionSlug: "business",
+        functionName: "Business",
+      };
+      const openSummary = {
+        questionId: 4,
+        key: "open",
+        title: "Open",
+        type: "open_ended" as const,
+        sortOrder: 3,
+        functionSlug: "business",
+        functionName: "Business",
+      };
+      const conversationSummary = {
+        questionId: 5,
+        key: "conversation",
+        title: "Conversation",
+        type: "conversation" as const,
+        sortOrder: 4,
+        functionSlug: "business",
+        functionName: "Business",
+      };
+      const fact = (
+        questionId: number,
+        type: "multiple_choice" | "ordering" | "open_ended" | "conversation",
+        total: number,
+      ) => ({
+        sessionId: 100 + questionId,
+        questionId,
+        status: "finished" as const,
+        startedAt: at(0),
+        endedAt: at(5),
+        judgeStatus: null,
+        judgeError: null,
+        outcome: {
+          id: 100 + questionId,
+          status: "scored" as const,
+          weightedTotal: total,
+          outputScore: type === "ordering" || type === "multiple_choice" ? total : 80,
+          promptScore: type === "open_ended" || type === "conversation" ? 80 : null,
+          tokenScore: type === "open_ended" || type === "conversation" ? 80 : null,
+          resultJson: "{}",
+          scoredAt: at(5),
+          error: null,
+        },
+      });
+
+      const orderingOnly = computeAttemptResult(
+        [orderingSummary],
+        [fact(3, "ordering", 100)],
+        { output: 45, prompt: 45, token_efficiency: 10 },
+      );
+      equal(orderingOnly.makeup, "answer-key", "an Ordering-only Attempt is answer-key makeup");
+      equal(orderingOnly.composition.ordering, 1, "Ordering is counted in the composition");
+      equal(orderingOnly.composition.multipleChoice, 0, "Ordering is counted separately from Multiple choice");
+      equal(orderingOnly.dimensions.length, 0, "an answer-key-only Attempt shows no dimension rows");
+      equal(orderingOnly.score, 100, "an Ordering-only Attempt scores its answer-key value");
+      equal(orderingOnly.dimensionScores.ordering, 100, "the Ordering cohort dimension score is exposed");
+      equal(orderingOnly.dimensionScores.multipleChoice, null, "Ordering does not populate the Multiple choice score");
+
+      const answerKeyOnly = computeAttemptResult(
+        [questions[0]!, orderingSummary],
+        [fact(1, "multiple_choice", 0), fact(3, "ordering", 100)],
+        { output: 45, prompt: 45, token_efficiency: 10 },
+      );
+      equal(answerKeyOnly.makeup, "answer-key", "Multiple choice plus Ordering is answer-key-only makeup");
+      equal(answerKeyOnly.dimensions.length, 0, "a mixed answer-key-only Attempt still shows no dimension rows");
+      equal(answerKeyOnly.dimensionScores.multipleChoice, 0, "the Multiple choice score stays separate");
+      equal(answerKeyOnly.dimensionScores.ordering, 100, "the Ordering score stays separate");
+      equal(answerKeyOnly.score, 50, "an answer-key-only Attempt averages its Questions equally");
+
+      const fourType = computeAttemptResult(
+        [questions[0]!, orderingSummary, openSummary, conversationSummary],
+        [
+          fact(1, "multiple_choice", 0),
+          fact(3, "ordering", 100),
+          fact(4, "open_ended", 80),
+          fact(5, "conversation", 60),
+        ],
+        { output: 45, prompt: 45, token_efficiency: 10 },
+      );
+      equal(fourType.makeup, "mixed", "a four-Type Attempt is mixed");
+      equal(
+        JSON.stringify(fourType.composition),
+        JSON.stringify({ total: 4, multipleChoice: 1, ordering: 1, singlePrompt: 1, conversation: 1 }),
+        "a four-Type Attempt counts every Question Type separately",
+      );
+      equal(
+        fourType.dimensions.map((dimension) => dimension.key).join(","),
+        "multiple_choice,ordering,output,prompt,token_efficiency",
+        "a mixed four-Type Attempt shows the Multiple choice, Ordering and weighted rows",
+      );
+      equal(fourType.dimensions.find((dimension) => dimension.key === "ordering")?.score, 100, "the Ordering row shows its score");
+      equal(fourType.dimensions.find((dimension) => dimension.key === "multiple_choice")?.score, 0, "the Multiple choice row shows its score");
+      equal(fourType.dimensionScores.multipleChoice, 0, "the mixed cohort Multiple choice score is the MC mean");
+      equal(fourType.dimensionScores.ordering, 100, "the mixed cohort Ordering score is the Ordering mean");
+      equal(fourType.dimensionScores.output, 80, "the mixed cohort Deliverable score averages the weighted Questions");
+      equal(fourType.score, 60, "a four-Type Attempt averages every Question equally");
+
+      const weightedOnly = computeAttemptResult(
+        [openSummary],
+        [fact(4, "open_ended", 80)],
+        { output: 45, prompt: 45, token_efficiency: 10 },
+      );
+      equal(weightedOnly.makeup, "weighted", "a weighted-only Attempt stays weighted");
+      equal(weightedOnly.dimensionScores.ordering, null, "a weighted-only Attempt has no Ordering dimension score");
+      equal(
+        weightedOnly.dimensions.map((dimension) => dimension.key).join(","),
+        "output,prompt,token_efficiency",
+        "a weighted-only Attempt shows the weighted rows only",
+      );
+    }
+
     const averageFinal = aggregateFinalScore(
       [
         {
@@ -445,6 +566,24 @@ suite("assessment-attempts", async () => {
     };
 
     const employee = await newEmployee("Main");
+    const makeOrderingQuestion = async (title: string): Promise<QuestionRecord> =>
+      createQuestion(organizationId, {
+        functionId: null,
+        title,
+        type: "ordering",
+        statement: `Arrange the steps for ${title}.`,
+        desiredAnswer: "",
+        timeLimitSeconds: 600,
+        nRuns: 1,
+        dimensionWeights: { output: 100, prompt: 0, token_efficiency: 0 },
+        fields: [],
+        options: [
+          { label: "1", text: "First step", isCorrect: false },
+          { label: "2", text: "Second step", isCorrect: false },
+          { label: "3", text: "Third step", isCorrect: false },
+        ],
+        rationale: `The answer key order for ${title}.`,
+      });
     const makeQuestion = async (title: string, withSecondCorrect = false): Promise<QuestionRecord> =>
       createQuestion(organizationId, {
         functionId: null,
@@ -471,12 +610,12 @@ suite("assessment-attempts", async () => {
       ownerAssessmentId: number,
       source: QuestionRecord,
     ): Promise<QuestionRecord> => {
-      if (source.type === "multiple_choice") {
+      if (source.type === "multiple_choice" || source.type === "ordering") {
         return createQuestion(organizationId, {
           ownerAssessmentId,
           functionId: source.functionId,
           title: source.title,
-          type: "multiple_choice",
+          type: source.type,
           statement: source.statement,
           desiredAnswer: source.desiredAnswer,
           timeLimitSeconds: source.timeLimitSeconds,
@@ -485,6 +624,7 @@ suite("assessment-attempts", async () => {
           capabilities: source.capabilities,
           fields: [],
           options: source.options,
+          rationale: source.rationale ?? "",
         }, { actor });
       }
       const material = source.material;
@@ -1812,6 +1952,262 @@ suite("assessment-attempts", async () => {
     });
     equal(retryAgain?.result.resultState, "scoring", "the retried Attempt stays scoring while its judge is pending");
     equal(submitCollector.jobs.length, 2, "a repeated read reconciliation enqueues no duplicate judge job");
+
+    console.log("Ordering delivery, save/reorder, deferred scoring and the answer-key Attempt result (#403)");
+    {
+      const orderingEmployee = await newEmployee("Ordering");
+      const sourceOrdering = await makeOrderingQuestion("Attempt Ordering");
+      const orderingAssessment = await publishAssessmentWith("Ordering attempt", {
+        questions: [sourceOrdering],
+        employeeIds: [orderingEmployee],
+        maxAttempts: 2,
+        aggregation: "highest",
+        timeLimitSeconds: 600,
+      });
+      const orderingQuestion = orderingAssessment.questions[0]!;
+      const answerKey = orderingQuestion.options.map((option) => option.id);
+      const reordered = [answerKey[2]!, answerKey[0]!, answerKey[1]!];
+
+      await startAttempt({
+        organizationId,
+        assessmentId: orderingAssessment.assessmentId,
+        employeeId: orderingEmployee,
+        now: at(2000),
+      });
+      // First saved answer: the exact key.
+      const firstOrderingSession = await startSession(
+        organizationId,
+        {
+          questionKey: orderingQuestion.key,
+          origin: "examinee",
+          employeeId: orderingEmployee,
+          assessmentId: orderingAssessment.assessmentId,
+        },
+        engineOptions(at(2001)),
+      );
+      await submitTurn(
+        organizationId,
+        firstOrderingSession.id,
+        { selectedOptionIds: answerKey, timeSpentMs: 1000 },
+        engineOptions(at(2002)),
+      );
+      const firstOrderingFinished = await finishSession(
+        organizationId,
+        firstOrderingSession.id,
+        engineOptions(at(2003)),
+      );
+      equal(firstOrderingFinished.result, null, "no Ordering score is fabricated at Question finish");
+      equal(firstOrderingFinished.attempt?.status, "pending", "the Ordering Session record is pending at Question finish");
+      // Second saved answer: the same items in a different order (a pure reorder).
+      const secondOrderingSession = await startSession(
+        organizationId,
+        {
+          questionKey: orderingQuestion.key,
+          origin: "examinee",
+          employeeId: orderingEmployee,
+          assessmentId: orderingAssessment.assessmentId,
+        },
+        engineOptions(at(2004)),
+      );
+      await submitTurn(
+        organizationId,
+        secondOrderingSession.id,
+        { selectedOptionIds: reordered, timeSpentMs: 1000 },
+        engineOptions(at(2005)),
+      );
+      const secondOrderingFinished = await finishSession(
+        organizationId,
+        secondOrderingSession.id,
+        engineOptions(at(2006)),
+      );
+      equal(secondOrderingFinished.result, null, "the reordered Ordering Question stores no score at finish");
+      equal(secondOrderingFinished.attempt?.status, "pending", "the reordered Ordering Session record is pending at finish");
+      const orderingRows = await getDb()
+        .select()
+        .from(schema.attempts)
+        .where(eq(schema.attempts.questionId, orderingQuestion.id));
+      const firstOrderingRow = orderingRows.find((row) => row.sessionId === firstOrderingSession.id);
+      const secondOrderingRow = orderingRows.find((row) => row.sessionId === secondOrderingSession.id);
+      equal(
+        JSON.parse(firstOrderingRow?.selectedOptions ?? "[]"),
+        answerKey,
+        "the first Ordering answer stores the key order as submitted",
+      );
+      equal(
+        JSON.parse(secondOrderingRow?.selectedOptions ?? "[]"),
+        reordered,
+        "a pure reorder is stored as a new ordered answer, not collapsed to a set",
+      );
+      assert(
+        firstOrderingRow?.status === "pending" && secondOrderingRow?.status === "pending",
+        "both Ordering Session records stay pending before Submit",
+      );
+      const resumedOrdering = await getSession(organizationId, secondOrderingSession.id);
+      equal(
+        resumedOrdering.turns[0]?.selectedOptionIds,
+        reordered,
+        "an answered Ordering Question reopens in the submitted order",
+      );
+
+      const orderingSubmitted = await submitAssessmentAttemptWithSessions({
+        organizationId,
+        assessmentId: orderingAssessment.assessmentId,
+        employeeId: orderingEmployee,
+        attemptNumber: 1,
+        now: at(2010),
+      });
+      equal(orderingSubmitted.status, "submitted", "Submit completes the Ordering Attempt");
+      equal(orderingSubmitted.submissionReason, "employee", "the Ordering Attempt records the employee reason");
+      const orderingScoredRows = await getDb()
+        .select()
+        .from(schema.attempts)
+        .where(eq(schema.attempts.questionId, orderingQuestion.id));
+      for (const row of orderingScoredRows) {
+        equal(row.status, "scored", "Submit scores the Ordering Session record synchronously");
+        assert(row.resultJson !== null, "the scored Ordering Session record stores its result");
+      }
+      const firstScored = orderingScoredRows.find((row) => row.sessionId === firstOrderingSession.id);
+      const secondScored = orderingScoredRows.find((row) => row.sessionId === secondOrderingSession.id);
+      equal(firstScored?.weightedTotal, 100, "the exact saved Ordering answer scores 100 at Submit");
+      equal(secondScored?.weightedTotal, 0, "the reordered saved Ordering answer scores 0 at Submit");
+      equal(
+        JSON.parse(secondScored?.selectedOptions ?? "[]"),
+        reordered,
+        "the scored reordered answer keeps its stored order",
+      );
+      const orderingFirstEvents = await getSessionEvents(organizationId, firstOrderingSession.id);
+      assert(
+        orderingFirstEvents.some((event) => event.kind === "session_scored"),
+        "Submit appends session_scored for the Ordering Session",
+      );
+      const orderingResult = await buildAssessmentAttemptResultInput({
+        organizationId,
+        assessmentId: orderingAssessment.assessmentId,
+        employeeId: orderingEmployee,
+        attemptNumber: 1,
+        now: at(2011),
+      });
+      assert(orderingResult !== null, "the Ordering Attempt result input is readable");
+      equal(orderingResult!.result.resultState, "completed", "the Ordering Attempt result completes at Submit");
+      equal(orderingResult!.result.makeup, "answer-key", "an Ordering-only Attempt is answer-key makeup");
+      equal(orderingResult!.result.composition.ordering, 1, "the composition counts Ordering separately");
+      equal(orderingResult!.result.composition.multipleChoice, 0, "Ordering is not counted as Multiple choice");
+      equal(orderingResult!.result.dimensions.length, 0, "an answer-key-only Attempt shows no dimension rows");
+      equal(orderingResult!.result.dimensionScores.ordering, 0, "the cohort Ordering score uses the latest reordered answer");
+      equal(orderingResult!.result.score, 0, "the canonical result takes the latest Ordering answer (0)");
+      equal(
+        orderingResult!.result.questions[0]?.session?.sessionId,
+        secondOrderingSession.id,
+        "the canonical result picks the latest finished Ordering Session",
+      );
+      equal(orderingResult!.result.questions[0]?.type, "ordering", "the per-question result keeps the Ordering Type");
+      assert(orderingResult!.result.zeroFlag, "a genuinely scored Ordering zero sets the zero flag");
+
+      // Repeat Submit and read reconciliation never re-score the Ordering records.
+      const firstOrderingEventCount = (await getSessionEvents(organizationId, firstOrderingSession.id)).length;
+      const secondOrderingEventCount = (await getSessionEvents(organizationId, secondOrderingSession.id)).length;
+      await submitAssessmentAttemptWithSessions({
+        organizationId,
+        assessmentId: orderingAssessment.assessmentId,
+        employeeId: orderingEmployee,
+        attemptNumber: 1,
+        now: at(2012),
+      });
+      equal(
+        (await getSessionEvents(organizationId, firstOrderingSession.id)).length,
+        firstOrderingEventCount,
+        "a repeat Submit never re-scores the first Ordering Session",
+      );
+      equal(
+        (await getSessionEvents(organizationId, secondOrderingSession.id)).length,
+        secondOrderingEventCount,
+        "a repeat Submit never re-scores the reordered Ordering answer",
+      );
+      const reReadOrdering = await buildAssessmentAttemptResultInput({
+        organizationId,
+        assessmentId: orderingAssessment.assessmentId,
+        employeeId: orderingEmployee,
+        attemptNumber: 1,
+        now: at(2013),
+      });
+      equal(reReadOrdering?.result.score, 0, "read reconciliation leaves the Ordering result unchanged");
+      equal(
+        (await getSessionEvents(organizationId, secondOrderingSession.id)).length,
+        secondOrderingEventCount,
+        "read reconciliation never re-scores the Ordering answer",
+      );
+    }
+
+    console.log("an unanswered Ordering Question counts 0 at the deadline (#403)");
+    {
+      const deadlineEmployee = await newEmployee("OrderingDeadline");
+      const sourceOne = await makeOrderingQuestion("Deadline Ordering One");
+      const sourceTwo = await makeOrderingQuestion("Deadline Ordering Two");
+      const deadlineAssessment = await publishAssessmentWith("Ordering deadline", {
+        questions: [sourceOne, sourceTwo],
+        employeeIds: [deadlineEmployee],
+        maxAttempts: 2,
+        aggregation: "highest",
+        timeLimitSeconds: 300,
+      });
+      const firstQuestion = deadlineAssessment.questions[0]!;
+      const secondQuestion = deadlineAssessment.questions[1]!;
+      await startAttempt({
+        organizationId,
+        assessmentId: deadlineAssessment.assessmentId,
+        employeeId: deadlineEmployee,
+        now: at(3000),
+      });
+      const answeredSession = await startSession(
+        organizationId,
+        {
+          questionKey: firstQuestion.key,
+          origin: "examinee",
+          employeeId: deadlineEmployee,
+          assessmentId: deadlineAssessment.assessmentId,
+        },
+        engineOptions(at(3001)),
+      );
+      await submitTurn(
+        organizationId,
+        answeredSession.id,
+        { selectedOptionIds: firstQuestion.options.map((option) => option.id), timeSpentMs: 1000 },
+        engineOptions(at(3002)),
+      );
+      await finishSession(organizationId, answeredSession.id, engineOptions(at(3003)));
+      const deadlineSubmitted = await submitAssessmentAttemptWithSessions({
+        organizationId,
+        assessmentId: deadlineAssessment.assessmentId,
+        employeeId: deadlineEmployee,
+        attemptNumber: 1,
+        now: at(3400),
+      });
+      equal(deadlineSubmitted.status, "submitted", "a Submit past the deadline completes the Ordering Attempt");
+      equal(deadlineSubmitted.submissionReason, "time_limit", "past the deadline records the time_limit reason");
+      const deadlineResult = await buildAssessmentAttemptResultInput({
+        organizationId,
+        assessmentId: deadlineAssessment.assessmentId,
+        employeeId: deadlineEmployee,
+        attemptNumber: 1,
+        now: at(3401),
+      });
+      assert(deadlineResult !== null, "the deadline Ordering Attempt result is readable");
+      equal(
+        deadlineResult!.result.score,
+        50,
+        "the answered Ordering Question scores 100 and the unanswered Ordering Question counts 0",
+      );
+      assert(
+        deadlineResult!.result.unansweredQuestionIds.includes(secondQuestion.id),
+        "the unanswered Ordering Question is reported unanswered",
+      );
+      assert(
+        deadlineResult!.result.countedAsZeroQuestionIds.includes(secondQuestion.id),
+        "the unanswered Ordering Question is counted as 0",
+      );
+      equal(deadlineResult!.result.composition.ordering, 2, "both Ordering Questions are in the composition");
+      equal(deadlineResult!.result.makeup, "answer-key", "the deadline Ordering Attempt is answer-key makeup");
+    }
 
     console.log("Organization and employee scoping");
     const otherEmployee = await newEmployee("Other");

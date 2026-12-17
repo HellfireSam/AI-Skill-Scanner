@@ -5,12 +5,14 @@ import { SessionEngineError } from "../types";
 import { conversationStrategy } from "./conversation";
 import { multipleChoiceStrategy } from "./multiple-choice";
 import { openEndedStrategy } from "./open-ended";
+import { orderingStrategy } from "./ordering";
 import type { QuestionStrategy } from "./types";
 
 const STRATEGIES: Partial<Record<QuestionType, QuestionStrategy>> = {
   multiple_choice: multipleChoiceStrategy,
   open_ended: openEndedStrategy,
   conversation: conversationStrategy,
+  ordering: orderingStrategy,
 };
 
 export function getStrategy(type: QuestionType): QuestionStrategy {

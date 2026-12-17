@@ -433,7 +433,7 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
         employee.getByRole("img", { name: "This Attempt's overall score 100.0 out of 100" }),
       ).toBeVisible();
       await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
-      await expect(employee.getByText("Multiple choice-only Assessment", { exact: true })).toBeVisible();
+      await expect(employee.getByText("Answer-key-only Assessment", { exact: true })).toBeVisible();
       // v5 Dossier C: Next steps replaces Recommended courses; a full-marks
       // MCQ-only Attempt shows the honest fallback and no learner label.
       await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();

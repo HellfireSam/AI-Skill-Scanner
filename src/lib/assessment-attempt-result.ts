@@ -18,6 +18,7 @@ import {
   DEFAULT_ASSESSMENT_WEIGHTS,
 } from "./assessment-rules";
 import { resolveFinalScore } from "./attempt-policy";
+import { isAnswerKeyQuestionType, isWeightedQuestionType } from "./types";
 import type {
   AssessmentAttemptMakeup,
   AssessmentAttemptQuestionResult,
@@ -84,15 +85,25 @@ function compositionFor(questions: readonly AssessmentQuestionSummary[]): Assess
   return {
     total: questions.length,
     multipleChoice: questions.filter((question) => question.type === "multiple_choice").length,
+    ordering: questions.filter((question) => question.type === "ordering").length,
     singlePrompt: questions.filter((question) => question.type === "open_ended").length,
     conversation: questions.filter((question) => question.type === "conversation").length,
   };
 }
 
-function makeupFor(composition: AssessmentAttemptResultComposition): AssessmentAttemptMakeup {
+/**
+ * The Attempt makeup is decided by the answer-key family, never by a concrete
+ * Question Type (#403): a version with no weighted Question is `answer-key`
+ * (Multiple choice and/or Ordering), one with no answer-key Question is
+ * `weighted`, and one with both is `mixed`.
+ */
+function makeupFor(
+  composition: AssessmentAttemptResultComposition,
+  answerKeyQuestionCount: number,
+): AssessmentAttemptMakeup {
   const weighted = composition.singlePrompt + composition.conversation;
-  if (composition.multipleChoice > 0 && weighted > 0) return "mixed";
-  return composition.multipleChoice > 0 ? "mcq" : "weighted";
+  if (answerKeyQuestionCount > 0 && weighted > 0) return "mixed";
+  return answerKeyQuestionCount > 0 ? "answer-key" : "weighted";
 }
 
 /**
@@ -111,7 +122,9 @@ function dimensionValue(
   if (fact === null || !isAttemptSessionDone(fact) || isPendingJudge(fact)) return 0;
   const outcome = fact.outcome;
   if (outcome === null || outcome.status !== "scored") return 0;
-  if (key === "multiple_choice") {
+  // Both answer-key Types score through their stored weighted total (their
+  // deterministic answer-key score out of 100).
+  if (key === "multiple_choice" || key === "ordering") {
     return typeof outcome.weightedTotal === "number" && Number.isFinite(outcome.weightedTotal)
       ? outcome.weightedTotal
       : 0;
@@ -158,18 +171,30 @@ function computeDimensions(args: {
 }): { dimensions: AssessmentAttemptResultDimension[]; dimensionScores: AssessmentCohortDimensionScores } {
   const { questions, facts, makeup, weights } = args;
   const total = questions.length;
-  const mcqQuestions = questions.filter((question) => question.type === "multiple_choice");
-  const weightedQuestions = questions.filter((question) => question.type !== "multiple_choice");
+  // The dimension split follows the answer-key family (#400) and counts Ordering
+  // separately from Multiple choice (#403): each answer-key Type has its own
+  // dimension row and cohort score, and every weighted Question takes the judged
+  // weights.
+  const multipleChoiceQuestions = questions.filter((question) => question.type === "multiple_choice");
+  const orderingQuestions = questions.filter((question) => question.type === "ordering");
+  const weightedQuestions = questions.filter((question) => isWeightedQuestionType(question.type));
 
-  const mcqValues = mcqQuestions.map((question) =>
+  const mcValues = multipleChoiceQuestions.map((question) =>
     dimensionValue(selectAttemptSession(facts, question.questionId), "multiple_choice"),
+  );
+  const orderingValues = orderingQuestions.map((question) =>
+    dimensionValue(selectAttemptSession(facts, question.questionId), "ordering"),
   );
   const weightedValues = (key: "output" | "prompt" | "token_efficiency"): (number | null)[] =>
     weightedQuestions.map((question) => dimensionValue(selectAttemptSession(facts, question.questionId), key));
-  const mcqScore =
-    mcqQuestions.length === 0
+  const mcScore =
+    multipleChoiceQuestions.length === 0
       ? null
-      : roundOneDecimal(mean(mcqValues.filter((value): value is number => value !== null)));
+      : roundOneDecimal(mean(mcValues.filter((value): value is number => value !== null)));
+  const orderingScore =
+    orderingQuestions.length === 0
+      ? null
+      : roundOneDecimal(mean(orderingValues.filter((value): value is number => value !== null)));
   const weightedScores = {
     output: weightedQuestions.length === 0 ? null : meanScored(weightedValues("output")),
     prompt: weightedQuestions.length === 0 ? null : meanScored(weightedValues("prompt")),
@@ -177,23 +202,32 @@ function computeDimensions(args: {
       weightedQuestions.length === 0 ? null : meanScored(weightedValues("token_efficiency")),
   };
   const dimensionScores: AssessmentCohortDimensionScores = {
-    multipleChoice: mcqScore,
+    multipleChoice: mcScore,
+    ordering: orderingScore,
     output: weightedScores.output,
     prompt: weightedScores.prompt,
     token_efficiency: weightedScores.token_efficiency,
   };
 
-  // MCQ-only Assessments show no dimension rows; mixed and weighted ones show
-  // the answer-key row (when present) and the three weighted rows with their
-  // whole-percent share of the result.
+  // An answer-key-only Assessment shows no dimension rows; mixed and weighted
+  // ones show the Multiple choice row, the Ordering row (each when present) and
+  // the three weighted rows with their whole-percent share of the result.
   const dimensions: AssessmentAttemptResultDimension[] = [];
-  if (makeup !== "mcq" && total > 0) {
-    if (mcqScore !== null) {
+  if (makeup !== "answer-key" && total > 0) {
+    if (mcScore !== null) {
       dimensions.push({
         key: "multiple_choice",
         label: "Multiple choice",
-        score: mcqScore,
-        weight: Math.round((mcqQuestions.length / total) * 100),
+        score: mcScore,
+        weight: Math.round((multipleChoiceQuestions.length / total) * 100),
+      });
+    }
+    if (orderingScore !== null) {
+      dimensions.push({
+        key: "ordering",
+        label: "Ordering",
+        score: orderingScore,
+        weight: Math.round((orderingQuestions.length / total) * 100),
       });
     }
     const weightedShare = weightedQuestions.length / total;
@@ -242,7 +276,8 @@ export function computeAttemptResult(
 ): AssessmentAttemptResultModel {
   const inProgress = options.inProgress === true;
   const composition = compositionFor(questions);
-  const makeup = makeupFor(composition);
+  const answerKeyQuestionCount = questions.filter((question) => isAnswerKeyQuestionType(question.type)).length;
+  const makeup = makeupFor(composition, answerKeyQuestionCount);
   let pending = false;
   let sum = 0;
   let done = 0;
@@ -322,6 +357,7 @@ export function computeAttemptResult(
           dimensions: [],
           dimensionScores: {
             multipleChoice: null,
+            ordering: null,
             output: null,
             prompt: null,
             token_efficiency: null,

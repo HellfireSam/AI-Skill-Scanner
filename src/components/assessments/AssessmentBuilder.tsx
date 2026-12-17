@@ -40,10 +40,17 @@ import {
   type AssessmentType,
 } from "@/lib/classification-taxonomy";
 import {
+  BUILDER_QUESTION_TYPE_OPTIONS,
+  BUILDER_WEIGHTING_LEDE,
+  builderFrozenWeightsText,
+  builderScoringSummaryText,
+  builderWeightingAppliesText,
+} from "@/lib/assessment-builder-copy";
+import {
   ATTEMPT_AGGREGATIONS,
   ATTEMPT_AGGREGATION_LABELS,
-  QUESTION_TYPE_LABELS,
   attemptLimitText,
+  isWeightedQuestionType,
   type AssessmentRecord,
   type AttemptPolicy,
   type DimensionWeights,
@@ -122,8 +129,7 @@ const SECTION_LEDES: Record<SectionId, string> = {
     "The Assessment name, required type, description and optional due date. Questions, Scoring, Examinees and the Attempt policy are configured in the sections after this one.",
   questions:
     "The Examinee answers these in order. Add a Question inside this Assessment with New question or Import config; only Ready Questions can be published.",
-  scoring:
-    "One weighting for the whole Assessment. Every Single prompt and Conversation Question is scored with the same Deliverable, Prompting and Token Efficiency split; Multiple choice Questions are scored by their answer key.",
+  scoring: BUILDER_WEIGHTING_LEDE,
   examinees:
     "The selected named Examinees are the exact audience. Function and Department filters are only a convenience for bulk selection; only explicit Examinee ids are saved and snapshotted when the Assessment is published.",
   "attempt-policy":
@@ -172,7 +178,7 @@ export function AssessmentBuilder({
   const selectedQuestions = draft.questionIds
     .map((id) => questionsById.get(id))
     .filter((question): question is AssessmentQuestionOption => question !== undefined);
-  const weightedQuestions = selectedQuestions.filter((question) => question.type !== "multiple_choice");
+  const weightedQuestions = selectedQuestions.filter((question) => isWeightedQuestionType(question.type));
   const notReady = selectedQuestions.filter((question) => !question.ready);
   const examineeCount = assessmentDraftExamineeCount(draft, employeeOptions);
   const publishBlocker = assessmentDraftPublishBlocker(draft, questionOptions);
@@ -713,9 +719,11 @@ function QuestionsSection({
                 value={newType}
                 onChange={(event) => setNewType(event.target.value as QuestionType)}
               >
-                <option value="open_ended">{QUESTION_TYPE_LABELS.open_ended}</option>
-                <option value="multiple_choice">{QUESTION_TYPE_LABELS.multiple_choice}</option>
-                <option value="conversation">{QUESTION_TYPE_LABELS.conversation}</option>
+                {BUILDER_QUESTION_TYPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </div>
             <button
@@ -793,8 +801,7 @@ function ScoringSection({
       </div>
       <div className="plate-body">
         <p className="mb-4 text-[12.5px] leading-relaxed text-muted">
-          Applies to {weightedCount} weighted {weightedCount === 1 ? "Question" : "Questions"}. Multiple choice Questions
-          are scored by their answer key and take no weight.
+          {builderWeightingAppliesText(weightedCount)}
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           {ASSESSMENT_WEIGHT_KEYS.map((key) => (
@@ -1218,9 +1225,7 @@ function PublishSection({
               {notReady.length > 0 ? ` · ${notReady.length} not ready` : ""}
             </SummaryItem>
             <SummaryItem label="Scoring">
-              {weightedCount === 0
-                ? "No weighted Questions — Multiple choice only"
-                : `${ASSESSMENT_WEIGHT_LABELS.output} ${draft.weights.output}% · ${ASSESSMENT_WEIGHT_LABELS.prompt} ${draft.weights.prompt}% · ${ASSESSMENT_WEIGHT_LABELS.token_efficiency} ${draft.weights.token_efficiency}%`}
+              {builderScoringSummaryText(weightedCount, draft.weights)}
             </SummaryItem>
             <SummaryItem label="Attempt policy">
               {attemptLimitText(draft.attemptPolicy)} · {ATTEMPT_AGGREGATION_LABELS[draft.attemptPolicy.attemptAggregation]}
@@ -1276,11 +1281,7 @@ function PublishSection({
           <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted">
             <li>The Questions and their order.</li>
             <li>
-              The scoring weights (
-              {weightedCount === 0
-                ? "none: Multiple choice only, scored by its answer key"
-                : "Deliverable / Prompting / Token Efficiency"}
-              ).
+              The scoring weights ({builderFrozenWeightsText(weightedCount)}).
             </li>
             <li>The Attempt policy: {attemptLimitText(draft.attemptPolicy)} · {ATTEMPT_AGGREGATION_LABELS[draft.attemptPolicy.attemptAggregation]}.</li>
             <li>

@@ -21,6 +21,7 @@
 
 import { isAuthoredFieldBehaviour } from "./classification-taxonomy";
 import {
+  isAnswerKeyQuestionType,
   QUESTION_TYPE_LABELS,
   type QuestionConfigurationSnapshot,
   type QuestionType,
@@ -139,7 +140,12 @@ function byteLengthOf(text: string): number {
 }
 
 function isQuestionType(value: unknown): value is QuestionType {
-  return value === "open_ended" || value === "multiple_choice" || value === "conversation";
+  return (
+    value === "open_ended" ||
+    value === "multiple_choice" ||
+    value === "conversation" ||
+    value === "ordering"
+  );
 }
 
 /** The saved shell's required shape; the server re-validates semantics on Save. */
@@ -227,7 +233,7 @@ function materialShapeError(value: unknown): string | null {
  */
 function answerKeyMaterialsShapeError(materials: unknown, questionType: QuestionType): string | null {
   if (materials === undefined) return null;
-  if (questionType !== "multiple_choice") return INVALID_CONFIGURATION;
+  if (!isAnswerKeyQuestionType(questionType)) return INVALID_CONFIGURATION;
   if (!Array.isArray(materials)) return INVALID_CONFIGURATION;
   for (const material of materials) {
     if (materialShapeError(material) !== null) return INVALID_CONFIGURATION;
@@ -241,7 +247,7 @@ function answerKeyMaterialsShapeError(materials: unknown, questionType: Question
  * with a readable reason instead of loading a draft that throws (#209).
  */
 function configurationShapeError(configuration: unknown, questionType: QuestionType): string | null {
-  if (questionType === "multiple_choice") {
+  if (isAnswerKeyQuestionType(questionType)) {
     return configuration === null ? null : INVALID_CONFIGURATION;
   }
   const invalid = INVALID_CONFIGURATION;

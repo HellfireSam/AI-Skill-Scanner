@@ -26,6 +26,7 @@
 import {
   AgentOutputPanel,
   AnswerKey,
+  OrderingAnswer,
   ResultWarnings,
 } from "@/components/EvaluationResultView";
 import { ReportScoreSection } from "@/components/report/ReportScoreSection";
@@ -600,7 +601,7 @@ function ScoredFieldBreakdowns({
   );
 }
 
-/** The scored open-ended or Multiple Choice result, split into readable plates. */
+/** The scored open-ended or answer-key result, split into readable plates. */
 function NonConversationScoring({
   result,
   tokenGoal,
@@ -616,6 +617,7 @@ function NonConversationScoring({
     <div className="space-y-6">
       <ReportScoreSection result={result} tokenGoal={tokenGoal} peerTrack={peerTracks.overall} />
       {result.mc ? <AnswerKey mc={result.mc} /> : null}
+      {result.ordering ? <OrderingAnswer ordering={result.ordering} /> : null}
       <ScoredFieldBreakdowns
         result={result}
         questionType={result.type}

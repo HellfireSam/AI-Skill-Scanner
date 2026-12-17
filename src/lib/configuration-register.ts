@@ -25,6 +25,7 @@ import { driftNote, referenceDrift, referenceScoreOfValidation, type ReferenceDr
 import {
   CONVERSATION_INSTRUMENT_LABEL,
   CONVERSATION_INSTRUMENT_STATUS,
+  isAnswerKeyQuestionType,
   type HarnessProfile,
   type QuestionRecord,
   type QuestionType,
@@ -133,11 +134,11 @@ function describeHarness(harness: HarnessProfile): AgentDescription {
 }
 
 /**
- * The effective agent configuration for one Question. Multiple Choice has no
- * agent; an unconfigured Question returns null.
+ * The effective agent configuration for one Question. An answer-key Question has
+ * no agent; an unconfigured Question returns null.
  */
 function describeAgent(question: QuestionRecord): AgentDescription | null {
-  if (question.type === "multiple_choice") {
+  if (isAnswerKeyQuestionType(question.type)) {
     return {
       model: null,
       harnessVersion: null,

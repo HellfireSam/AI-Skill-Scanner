@@ -66,6 +66,8 @@ export interface SeedQuestion {
   guardrails?: GuardrailPolicy;
   fields: SeedField[];
   options?: SeedOption[];
+  /** Answer-key only: the optional examinee-facing rationale (#326, #402). */
+  rationale?: string;
   /** Optional cap on demo Attempts seeded for this Question. */
   demoAttempts?: number;
 }
@@ -407,6 +409,54 @@ Option A is too vague about structure. Option C invites commentary after the JSO
       {
         label: "D",
         text: "Convert the incident report to JSON. incident_id should be an integer, severity should be High/Medium/Low, and owner should be omitted when unassigned.",
+        isCorrect: false,
+      },
+    ],
+  },
+  {
+    key: "it-incident-response-order",
+    functionSlug: "it",
+    title: "IT incident response order",
+    type: "ordering",
+    timeLimitSeconds: 180,
+    statement: `A suspicious sign-in has been reported on a colleague's account. You are the on-call IT responder and the incident playbook has five steps:
+
+- Contain the account: disable sign-in and revoke all active sessions.
+- Confirm the scope: review sign-in and audit logs to find every affected account and system.
+- Eradicate the cause: remove the unauthorised access and close the exploited path.
+- Recover and verify: restore normal access and confirm monitoring shows no further activity.
+- Review and report: document the timeline and notify the incident owner.
+
+Arrange the five steps in the correct order, from first to last.`,
+    desiredAnswer: "",
+    rationale:
+      "Contain the account first so the attacker cannot keep acting. Only then can the scope you confirm be trusted, the cause you find be removed, recovery be verified, and the incident be reviewed and reported.",
+    fields: [],
+    dimensionWeights: { output: 100, prompt: 0, token_efficiency: 0 },
+    options: [
+      {
+        label: "1",
+        text: "Contain the account: disable sign-in and revoke all active sessions.",
+        isCorrect: false,
+      },
+      {
+        label: "2",
+        text: "Confirm the scope: review sign-in and audit logs to find every affected account and system.",
+        isCorrect: false,
+      },
+      {
+        label: "3",
+        text: "Eradicate the cause: remove the unauthorised access and close the exploited path.",
+        isCorrect: false,
+      },
+      {
+        label: "4",
+        text: "Recover and verify: restore normal access and confirm monitoring shows no further activity.",
+        isCorrect: false,
+      },
+      {
+        label: "5",
+        text: "Review and report: document the timeline and notify the incident owner.",
         isCorrect: false,
       },
     ],
@@ -829,14 +879,17 @@ export type SeedProfile = "pilot" | "full";
 export const DEFAULT_SEED_PROFILE: SeedProfile = "pilot";
 
 /**
- * The pilot bank: one Question per Question Type (#168).
+ * The pilot bank: one Question per Question Type (#168, #396, #405).
  *
  * - Multiple Choice Selection: `it-json-incident-extraction`;
+ * - Ordering: `it-incident-response-order`;
  * - Open-Ended Prompt: `finance-vendor-invoice-audit`;
- * - Conversation: `operations-fix-prioritisation-evidence`.
+ * - Conversation: `operations-fix-prioritisation-evidence` and
+ *   `meeting-notes-to-action-list`.
  */
 export const PILOT_SEED_QUESTION_KEYS = [
   "it-json-incident-extraction",
+  "it-incident-response-order",
   "finance-vendor-invoice-audit",
   "operations-fix-prioritisation-evidence",
   "meeting-notes-to-action-list",
@@ -851,7 +904,7 @@ const PILOT_SEED_QUESTION_KEY_SET: ReadonlySet<string> = new Set(PILOT_SEED_QUES
  *
  * The caller resolves the profile explicitly (the CLI flag or a suite's pinned
  * choice); there is no ambient default here. The pilot profile fails loudly if
- * its three keys ever drift out of the catalogue or stop covering three Types.
+ * its five keys ever drift out of the catalogue or stop covering four Types.
  */
 export function seedQuestionsForProfile(profile: SeedProfile): SeedQuestion[] {
   if (profile === "full") return SEED_QUESTIONS;
@@ -861,8 +914,8 @@ export function seedQuestionsForProfile(profile: SeedProfile): SeedQuestion[] {
     const missing = PILOT_SEED_QUESTION_KEYS.filter((key) => !found.has(key));
     throw new Error(`The pilot seed profile is missing Question(s): ${missing.join(", ")}`);
   }
-  if (new Set(pilot.map((question) => question.type)).size !== 3) {
-    throw new Error("The pilot seed profile must cover all three Question Types.");
+  if (new Set(pilot.map((question) => question.type)).size !== 4) {
+    throw new Error("The pilot seed profile must cover all four Question Types.");
   }
   return pilot;
 }
@@ -1004,6 +1057,18 @@ export const ANSWER_PATTERNS: Record<string, { correct: boolean; timeSpentMs: nu
     { correct: false, timeSpentMs: 88_000 },
     { correct: true, timeSpentMs: 47_000 },
     { correct: false, timeSpentMs: 110_000 },
+  ],
+  "it-incident-response-order": [
+    { correct: true, timeSpentMs: 62_000 },
+    { correct: false, timeSpentMs: 88_000 },
+    { correct: true, timeSpentMs: 54_000 },
+    { correct: false, timeSpentMs: 105_000 },
+    { correct: true, timeSpentMs: 71_000 },
+    { correct: false, timeSpentMs: 96_000 },
+    { correct: true, timeSpentMs: 48_000 },
+    { correct: false, timeSpentMs: 112_000 },
+    { correct: true, timeSpentMs: 67_000 },
+    { correct: false, timeSpentMs: 84_000 },
   ],
   "it-prompt-reconciliation-techniques": [
     { correct: true, timeSpentMs: 62_000 },

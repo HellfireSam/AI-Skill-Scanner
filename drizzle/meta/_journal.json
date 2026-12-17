@@ -281,6 +281,13 @@
       "when": 1797442489490,
       "tag": "0039_question_assessment_ownership",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797478909723,
+      "tag": "0040_ordering_question_type",
+      "breakpoints": true
     }
   ]
 }

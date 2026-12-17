@@ -27,6 +27,7 @@ import {
 } from "./conversation-template";
 import { stableStringify } from "./canonical";
 import { materialIdentifierContext, conversationTemplateValues } from "./material-items";
+import { DEFAULT_ORDERING_ITEM_COUNT } from "./ordering";
 import { normaliseQuestionConfiguration } from "./question-configuration-contract";
 import {
   alwaysOnGuardrailPolicy,
@@ -50,6 +51,8 @@ import {
   DEFAULT_FILE_CREATION,
   DEFAULT_GUARDRAIL_POLICY,
   DEFAULT_HARNESS_TEMPERATURE,
+  isAnswerKeyQuestionType,
+  isWeightedQuestionType,
   normaliseCapabilities,
   type AllowCopySettings,
   type AttemptAggregation,
@@ -103,6 +106,13 @@ export interface EditableOption {
   isCorrect: boolean;
 }
 
+/** The editable shape of one Ordering item: plain text, no correctness flag (#401). */
+export interface EditableOrderingItem {
+  /** Client-only stable identity for keyed reorder rows. */
+  clientId?: string;
+  text: string;
+}
+
 /** One editable Reference-conversation turn. */
 export interface EditableTurn {
   /** Client-only identity so a reordered row keeps its DOM node (T-20261214-001). */
@@ -144,6 +154,8 @@ export interface QuestionDraft {
   weights: DimensionWeights;
   fields: EditableField[];
   options: EditableOption[];
+  /** Ordering only: the authored top-to-bottom items (the answer key, #401). */
+  orderingItems: EditableOrderingItem[];
   rationale: string;
   /** The three per-Question Allow copying settings (#389). */
   allowCopy: AllowCopySettings;
@@ -255,6 +267,14 @@ function defaultPromptDraftFields(defaults: NewQuestionDraftDefaults): EditableF
   }));
 }
 
+/** A new Ordering draft's default set of empty item rows (#401). */
+function defaultOrderingDraftItems(): EditableOrderingItem[] {
+  return Array.from({ length: DEFAULT_ORDERING_ITEM_COUNT }, () => ({
+    clientId: nextClientId("ordering-item"),
+    text: "",
+  }));
+}
+
 /** A readable default title from an imported file's source Question key. */
 export function questionTitleFromKey(key: string): string {
   const words = key.split(/[-_]+/).filter(Boolean).join(" ");
@@ -305,6 +325,10 @@ export function questionDraftFromQuestion(
     weights: { ...question.dimensionWeights },
     fields: editableFieldsFrom(question.fields),
     options: editableOptionsFrom(question.options),
+    orderingItems:
+      question.type === "ordering"
+        ? question.options.map((option) => ({ clientId: nextClientId("ordering-item"), text: option.text }))
+        : [],
     rationale: question.rationale ?? "",
     allowCopy: resolveAllowCopy(question),
     referencePrompt: referencePromptFromConfiguration(configuration),
@@ -354,6 +378,7 @@ export function questionDraftFromNewQuestion(defaults: NewQuestionDraftDefaults)
       text: "",
       isCorrect: index === 0,
     })),
+    orderingItems: [],
     rationale: "",
     allowCopy: { ...DEFAULT_ALLOW_COPY },
     referencePrompt: "",
@@ -367,14 +392,17 @@ export function changeQuestionDraftType(
   next: QuestionType,
   defaults: NewQuestionDraftDefaults,
 ): QuestionDraft {
-  const weights =
-    next === "open_ended"
+  const weights = isAnswerKeyQuestionType(next)
+    ? { ...defaults.defaultMcWeights }
+    : next === "open_ended"
       ? { ...defaults.defaultOpenWeights }
-      : next === "multiple_choice"
-        ? { ...defaults.defaultMcWeights }
-        : { ...defaults.defaultConversationWeights };
+      : { ...defaults.defaultConversationWeights };
   const fields = next === "open_ended" ? defaultPromptDraftFields(defaults) : [];
-  return { ...draft, type: next, weights, fields };
+  // An Ordering draft starts with a default set of empty items; another type
+  // keeps no stale item list.
+  const orderingItems =
+    next === "ordering" ? (draft.orderingItems.length > 0 ? draft.orderingItems : defaultOrderingDraftItems()) : [];
+  return { ...draft, type: next, weights, fields, orderingItems };
 }
 
 // ---------------------------------------------------------------------------
@@ -418,11 +446,15 @@ export interface ImportedConfigurationValues {
   attemptAggregation: AttemptAggregation;
   fields: EditableField[];
   options: EditableOption[];
-  /** Multiple Choice Selection only: the optional examinee-facing rationale (#326). */
+  /** Ordering only: the imported authored item list (the answer key, #401). */
+  orderingItems: EditableOrderingItem[];
+  /** Answer-key only: the optional examinee-facing rationale (#326). */
   rationale: string;
+  /** The Material Items the snapshot carries (top-level for an answer-key Question). */
+  materials: MaterialItem[];
   /** The imported Allow copying settings (#389); historical files default on. */
   allowCopy: AllowCopySettings;
-  /** Null for an answer-key (Multiple Choice) Question. */
+  /** Null for an answer-key Question. */
   agent: ImportedAgentConfiguration | null;
 }
 
@@ -450,7 +482,14 @@ export function importedConfigurationValues(
     attemptAggregation: shell.attemptAggregation,
     fields: editableFieldsFrom(shell.fields),
     options: editableOptionsFrom(shell.options),
+    orderingItems:
+      shell.type === "ordering"
+        ? shell.options.map((option) => ({ clientId: `ordering-item-${option.id}`, text: option.text }))
+        : [],
     rationale: shell.rationale ?? "",
+    // An answer-key snapshot carries its Materials at the top level (#265); a
+    // weighted one carries them in the document. Both shapes restore here.
+    materials: configuration === null ? [...(snapshot.materials ?? [])] : [...configuration.materials],
     allowCopy: resolveAllowCopy(shell),
     agent:
       configuration === null
@@ -520,7 +559,12 @@ export function applyImportedConfiguration(
     ...(options.preserveOptionsOnEmpty === true && values.options.length === 0
       ? {}
       : { options: values.options }),
-    ...(options.applyRationale === true ? { rationale: values.rationale } : {}),
+    // Ordering items, the answer-key Rationale and Materials round-trip through
+    // every import (#401): an imported answer-key draft carries the file's
+    // authored key and examinee-only Materials.
+    orderingItems: values.orderingItems,
+    rationale: values.rationale,
+    materialItems: values.materials,
     allowCopy: { ...values.allowCopy },
   };
   if (values.agent === null) return next;
@@ -700,6 +744,51 @@ export function moveEditableOption(draft: QuestionDraft, from: number, to: numbe
   return { ...draft, options: relabelOptions(next) };
 }
 
+/** Edit one Ordering item's text; the position (not a flag) is the answer key (#401). */
+export function updateEditableOrderingItem(
+  draft: QuestionDraft,
+  index: number,
+  text: string,
+): QuestionDraft {
+  return {
+    ...draft,
+    orderingItems: draft.orderingItems.map((item, itemIndex) =>
+      itemIndex === index ? { ...item, text } : item,
+    ),
+  };
+}
+
+export function addEditableOrderingItem(draft: QuestionDraft): QuestionDraft {
+  return {
+    ...draft,
+    orderingItems: [...draft.orderingItems, { clientId: nextClientId("ordering-item"), text: "" }],
+  };
+}
+
+export function removeEditableOrderingItem(draft: QuestionDraft, index: number): QuestionDraft {
+  return {
+    ...draft,
+    orderingItems: draft.orderingItems.filter((_, itemIndex) => itemIndex !== index),
+  };
+}
+
+/** Grip drag / keyboard reorder: the authored order is the Ordering answer key. */
+export function moveEditableOrderingItem(draft: QuestionDraft, from: number, to: number): QuestionDraft {
+  if (
+    from === to ||
+    from < 0 ||
+    to < 0 ||
+    from >= draft.orderingItems.length ||
+    to >= draft.orderingItems.length
+  ) {
+    return draft;
+  }
+  const next = [...draft.orderingItems];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return { ...draft, orderingItems: next };
+}
+
 export function updateEditableTurn(
   draft: QuestionDraft,
   index: number,
@@ -839,6 +928,7 @@ export function questionDraftSignature(draft: QuestionDraft): string {
     weights: draft.weights,
     fields: draft.fields,
     options: draft.options,
+    orderingItems: draft.orderingItems,
     rationale: draft.rationale,
     allowCopy: draft.allowCopy,
     referencePrompt: draft.referencePrompt,
@@ -893,7 +983,7 @@ function editableFieldCore(field: EditableField): Record<string, unknown> {
 }
 
 function shellFieldsForSave(draft: QuestionDraft): Record<string, unknown>[] {
-  if (draft.type !== "open_ended" && draft.type !== "conversation") return [];
+  if (!isWeightedQuestionType(draft.type)) return [];
   return draft.fields.map((field) => ({
     key: field.key,
     ...editableFieldCore(field),
@@ -907,7 +997,7 @@ function shellFieldsForSave(draft: QuestionDraft): Record<string, unknown>[] {
 }
 
 function shellFieldsForCreate(draft: QuestionDraft): Record<string, unknown>[] {
-  if (draft.type !== "open_ended" && draft.type !== "conversation") return [];
+  if (!isWeightedQuestionType(draft.type)) return [];
   return draft.fields.map((field) => ({
     ...(field.key !== undefined ? { key: field.key } : {}),
     ...editableFieldCore(field),
@@ -915,9 +1005,23 @@ function shellFieldsForCreate(draft: QuestionDraft): Record<string, unknown>[] {
   }));
 }
 
+/**
+ * The shell option rows: Multiple choice answer options, or the Ordering items
+ * in authored (answer-key) order. An Ordering item stores its position as the
+ * label and carries no correctness flag (#401).
+ */
 function optionsPayload(draft: QuestionDraft): { label: string; text: string; isCorrect: boolean }[] | undefined {
-  if (draft.type !== "multiple_choice") return undefined;
-  return draft.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect }));
+  if (draft.type === "multiple_choice") {
+    return draft.options.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect }));
+  }
+  if (draft.type === "ordering") {
+    return draft.orderingItems.map((item, index) => ({
+      label: String(index + 1),
+      text: item.text,
+      isCorrect: false,
+    }));
+  }
+  return undefined;
 }
 
 function weightsPayload(weights: DimensionWeights): Record<string, number> {
@@ -926,7 +1030,7 @@ function weightsPayload(weights: DimensionWeights): Record<string, number> {
 
 /** Builds the raw configuration document the shared normaliser owns. */
 function rawConfigurationPayload(draft: QuestionDraft, context: QuestionDraftSaveContext): unknown {
-  if (draft.type === "multiple_choice") return null;
+  if (isAnswerKeyQuestionType(draft.type)) return null;
   const templateVariables = deriveTemplateVariables(draft.systemPrompt);
   const parsedTemperature = Number(draft.temperature);
   const model: { id: string; temperature: number; topP?: number; reasoningEffort?: string } = {
@@ -1023,7 +1127,7 @@ function shellBasePayload(draft: QuestionDraft): Record<string, unknown> {
     nRuns: nRunsPayload(draft),
     dimensionWeights: weightsPayload(draft.weights),
     options: optionsPayload(draft),
-    rationale: draft.type === "multiple_choice" ? draft.rationale.trim() : "",
+    rationale: isAnswerKeyQuestionType(draft.type) ? draft.rationale.trim() : "",
     allowCopy: resolveAllowCopy(draft),
     // Branching is always available (#181): the draft normalises it on so a save
     // cannot switch editing or retrying an earlier Turn off.
@@ -1076,7 +1180,7 @@ export function questionDraftSavePayload(
     payload: {
       question,
       configuration: normalised.value,
-      ...(draft.type === "multiple_choice" ? { materials: draft.materialItems } : {}),
+      ...(isAnswerKeyQuestionType(draft.type) ? { materials: draft.materialItems } : {}),
     },
   };
 }

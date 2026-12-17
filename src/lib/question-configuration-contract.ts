@@ -60,6 +60,7 @@ import {
   type QuestionType,
   type ScreeningAction,
   type ScreeningPolicy,
+  isAnswerKeyQuestionType,
   isWeightedQuestionType,
 } from "./types";
 
@@ -139,7 +140,7 @@ function defaultGuardrails(type: QuestionType): GuardrailPolicy {
 export function defaultQuestionConfiguration(
   context: QuestionConfigurationDefaultsContext,
 ): QuestionConfigurationDocument | null {
-  if (context.type === "multiple_choice") return null;
+  if (isAnswerKeyQuestionType(context.type)) return null;
   const modelId = context.defaultModel;
   return {
     harness: defaultHarness(context.type, modelId),
@@ -438,7 +439,7 @@ export function normaliseGuardrailPolicy(raw: unknown, type: QuestionType): Guar
       isPlainObject(raw) &&
       (isPlainObject(raw.promptInjection) && raw.promptInjection.enabled === true ||
         isPlainObject(raw.taskRelevance) && raw.taskRelevance.enabled === true);
-    if (anyEnabled) throw new Error("Guardrails do not apply to Multiple choice Questions.");
+    if (anyEnabled) throw new Error("Guardrails do not apply to answer-key Questions.");
     return {
       ...DEFAULT_GUARDRAIL_POLICY,
       promptInjection: { ...DEFAULT_GUARDRAIL_POLICY.promptInjection },
@@ -760,7 +761,7 @@ export function normaliseQuestionConfiguration(
   raw: unknown,
   context: ConfigurationContractContext,
 ): ConfigurationResult {
-  if (context.type === "multiple_choice") return { ok: true, value: null };
+  if (isAnswerKeyQuestionType(context.type)) return { ok: true, value: null };
   try {
     if (!isPlainObject(raw)) throw new Error("Configuration is required.");
     const approvedModels = context.approvedModels;

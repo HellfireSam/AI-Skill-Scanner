@@ -16,6 +16,7 @@
 
 import { criteriaTemplateFor } from "@/components/config/scoring/criteria-template";
 import { AnswerOptionsSection } from "@/components/config/scoring/AnswerOptionsSection";
+import { OrderingItemsSection } from "@/components/config/scoring/OrderingItemsSection";
 import { RubricSection } from "@/components/config/scoring/RubricSection";
 import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
@@ -23,12 +24,16 @@ import {
   addDefaultConversationRubrics,
   addEditableField,
   addEditableOption,
+  addEditableOrderingItem,
   moveEditableField,
   moveEditableOption,
+  moveEditableOrderingItem,
   removeEditableField,
   removeEditableOption,
+  removeEditableOrderingItem,
   updateEditableField,
   updateEditableOption,
+  updateEditableOrderingItem,
 } from "@/lib/question-draft";
 
 interface Props {
@@ -56,6 +61,13 @@ export function ScoringSection({ draft, section, promptingCustomisationEnabled }
   const addOption = () => draft.updateDraft((current) => addEditableOption(current));
   const moveOption = (from: number, to: number) =>
     draft.updateDraft((current) => moveEditableOption(current, from, to));
+  const updateOrderingItem = (index: number, text: string) =>
+    draft.updateDraft((current) => updateEditableOrderingItem(current, index, text));
+  const removeOrderingItem = (index: number) =>
+    draft.updateDraft((current) => removeEditableOrderingItem(current, index));
+  const addOrderingItem = () => draft.updateDraft((current) => addEditableOrderingItem(current));
+  const moveOrderingItem = (from: number, to: number) =>
+    draft.updateDraft((current) => moveEditableOrderingItem(current, from, to));
   // A Conversation's Assessment criteria may reference the same Material-title
   // identifiers the system prompt offers (#216); other Question Types have no
   // Materials, so they get no chips and no reference warning.
@@ -96,6 +108,20 @@ export function ScoringSection({ draft, section, promptingCustomisationEnabled }
         removeOption={removeOption}
         addOption={addOption}
         moveOption={moveOption}
+        rationale={draft.rationale}
+        setRationale={(value) => draft.updateDraft((current) => ({ ...current, rationale: value }))}
+      />
+    );
+  }
+
+  if (section === "ordering-items") {
+    return (
+      <OrderingItemsSection
+        items={draft.orderingItems}
+        updateItem={updateOrderingItem}
+        removeItem={removeOrderingItem}
+        addItem={addOrderingItem}
+        moveItem={moveOrderingItem}
         rationale={draft.rationale}
         setRationale={(value) => draft.updateDraft((current) => ({ ...current, rationale: value }))}
       />

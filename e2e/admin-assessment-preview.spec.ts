@@ -397,7 +397,7 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     // Real comparison fallback, honest MCQ-only label and result breakdown.
     await expect(page.getByText("No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.")).toBeVisible();
     await expect(page.getByText("No learner label for this Assessment")).toBeVisible();
-    await expect(page.getByText("Multiple choice-only Assessment", { exact: true })).toBeVisible();
+    await expect(page.getByText("Answer-key-only Assessment", { exact: true })).toBeVisible();
     await expect(page.getByText("Result breakdown", { exact: true })).toBeVisible();
     await expect(page.getByText("Recommended courses")).toHaveCount(0);
     // Next steps replaces Recommended courses: MCQ below full maps to the

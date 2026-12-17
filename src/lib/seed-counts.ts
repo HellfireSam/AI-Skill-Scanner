@@ -37,50 +37,53 @@ export interface SeedProfileCounts {
   awaitingAttempts: number;
   /** Conversation Sessions that carry a scored instrument result. */
   conversationScoredAttempts: number;
-  /** Demo Assessments the seed authors (four published, one draft Q3; #394/#396). */
+  /** Demo Assessments the seed authors (five published, one draft Q3; #394/#396/#405). */
   assessments: number;
 }
 
 export const SEED_COUNTS: Readonly<Record<SeedProfileName, SeedProfileCounts>> = {
-  // The default `npm run seed` profile: four Questions (one per Question Type plus
-  // the Meeting notes Conversation, #396). All 71 per-Question Sessions are
+  // The default `npm run seed` profile: five Questions (one per Question Type plus
+  // the Meeting notes Conversation, #396/#405). All 91 per-Question Sessions are
   // Assessment-level Attempts: Prompt foundations (5 Conversation), Vendor spend
-  // audit (41 Single prompt), Incident response essentials (20 Multiple choice)
-  // and Meeting notes to action list (5 Conversation). No direct Sessions remain.
+  // audit (41 Single prompt), Incident response essentials (20 Multiple choice),
+  // Ordering essentials (20 Ordering) and Meeting notes to action list (5
+  // Conversation). No direct Sessions remain.
   pilot: {
     functions: 2,
     departments: 5,
     employees: 66,
-    questions: 4,
-    readyQuestions: 4,
+    questions: 5,
+    readyQuestions: 5,
     validations: 3,
-    attempts: 71,
-    assessmentAttempts: 71,
-    scoredAttempts: 71,
+    attempts: 91,
+    assessmentAttempts: 91,
+    scoredAttempts: 91,
     awaitingAttempts: 0,
     conversationScoredAttempts: 10,
-    assessments: 5,
+    assessments: 6,
   },
-  // The explicit `npm run seed:full` catalogue: 20 Questions (#396 adds Meeting
-  // notes), all owned by exactly one Assessment. 268 per-Question Sessions are all
-  // Assessment-level Attempts: Prompt foundations (46 Business x 3 Single prompt),
-  // Vendor spend audit (5 cohort x 9 Conversation), Incident response essentials
-  // (20 IT x 4: two Multiple choice + two Conversation) and Meeting notes to action
-  // list (5 cohort x 1 Conversation). The Q3 draft holds the not-ready/undelivered
-  // fixture Questions and carries no history. No direct Sessions remain.
+  // The explicit `npm run seed:full` catalogue: 21 Questions (#396 adds Meeting
+  // notes, #405 adds Ordering), all owned by exactly one Assessment. 288
+  // per-Question Sessions are all Assessment-level Attempts: Prompt foundations
+  // (46 Business x 3 Single prompt), Vendor spend audit (5 cohort x 9
+  // Conversation), Incident response essentials (20 IT x 4: two Multiple choice +
+  // two Conversation), Ordering essentials (20 IT x 1 Ordering) and Meeting notes
+  // to action list (5 cohort x 1 Conversation). The Q3 draft holds the
+  // not-ready/undelivered fixture Questions and carries no history. No direct
+  // Sessions remain.
   full: {
     functions: 2,
     departments: 5,
     employees: 66,
-    questions: 20,
-    readyQuestions: 19,
+    questions: 21,
+    readyQuestions: 20,
     validations: 16,
-    attempts: 268,
-    assessmentAttempts: 76,
-    scoredAttempts: 268,
+    attempts: 288,
+    assessmentAttempts: 96,
+    scoredAttempts: 288,
     awaitingAttempts: 0,
     conversationScoredAttempts: 90,
-    assessments: 5,
+    assessments: 6,
   },
 } as const;
 
@@ -101,6 +104,12 @@ export const SEED_DEMO_BREAKDOWN = {
   fullMeetingNotesAttempts: 5,
   /** Both profiles: Incident response essentials finished Attempts, all IT. */
   incidentResponseAttempts: 20,
+  /** Both profiles: Ordering essentials finished Attempts, all IT (#405). */
+  orderingAttempts: 20,
+  /** Both profiles: Ordering demo Attempts submitting the authored key order (100). */
+  orderingCorrect: 10,
+  /** Both profiles: Ordering demo Attempts submitting a wrong arrangement (0). */
+  orderingIncorrect: 10,
   /** Full: Prompt foundations (three Single prompt Questions) finished Attempts, all Business. */
   fullPromptFoundationsAttempts: 46,
   /** Full: Vendor spend audit (nine Conversation Questions) finished Attempts, the conversation cohort. */
@@ -111,10 +120,12 @@ export const SEED_DEMO_BREAKDOWN = {
   pilotConversationScored: 5,
   /** Full profile: Multiple choice scored Sessions (Incident response essentials: 20 IT x 2). */
   multipleChoiceScored: 40,
+  /** Both profiles: Ordering scored Sessions (Ordering essentials: 20 IT x 1). */
+  orderingScored: 20,
   /** Full profile: Business scored Sessions (Prompt foundations 138 + Vendor spend 45 + Meeting notes 5). */
   businessScored: 188,
-  /** Full profile: IT scored Sessions (Incident response essentials 20 x 4). */
-  itScored: 80,
+  /** Full profile: IT scored Sessions (Incident response essentials 20 x 4 + Ordering essentials 20 x 1). */
+  itScored: 100,
   /** Full profile: the `sales-northwind-client-brief` Conversation's scored demo Attempts. */
   demoConversationScored: 5,
   /** Full profile: Conversation Sessions kept unscored (no pre-instrument history remains). */

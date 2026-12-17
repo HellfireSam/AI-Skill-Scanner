@@ -317,7 +317,7 @@ async function testDataLayer(organizationId: number): Promise<void> {
     );
   }
 
-  for (const type of ["conversation", "open_ended", "multiple_choice"] as const) {
+  for (const type of ["conversation", "open_ended", "multiple_choice", "ordering"] as const) {
     const expected = SEED_QUESTIONS.filter((question) => question.type === type).length;
     const rows = await listQuestionSummaries(organizationId, { functionSlug: null, type, keyword: "" });
     equal(rows.length, expected, `the ${type} Type facet returns its ${expected} Questions`);
@@ -404,12 +404,12 @@ async function testPilotBank(organizationId: number): Promise<void> {
   console.log("Pilot bank (the default seed)");
   const pilotKeySet = new Set<string>(PILOT_SEED_QUESTION_KEYS);
   const all = await listQuestionSummaries(organizationId);
-  equal(all.length, PILOT_SEED_QUESTION_KEYS.length, "the unfiltered list returns exactly the four pilot Questions");
+  equal(all.length, PILOT_SEED_QUESTION_KEYS.length, "the unfiltered list returns exactly the five pilot Questions");
   assert(
     all.every((row) => pilotKeySet.has(row.key)),
     "no Question outside the pilot bank appears in the pilot Question Log",
   );
-  const pilotTypeCounts = { conversation: 2, open_ended: 1, multiple_choice: 1 } as const;
+  const pilotTypeCounts = { conversation: 2, open_ended: 1, multiple_choice: 1, ordering: 1 } as const;
   for (const seed of seedQuestionsForProfile("pilot")) {
     const rows = await listQuestionSummaries(organizationId, {
       functionSlug: null,
@@ -429,8 +429,8 @@ async function testPilotBank(organizationId: number): Promise<void> {
   );
   equal(
     (await listQuestionSummaries(organizationId, { functionSlug: "it", type: null, keyword: "" })).length,
-    1,
-    "the IT Function facet returns its one pilot Question",
+    2,
+    "the IT Function facet returns its two pilot Questions",
   );
   for (const functionSlug of ["sales", "finance", "operations"]) {
     equal(
@@ -467,12 +467,13 @@ async function testPilotBank(organizationId: number): Promise<void> {
     ).some((row) => row.key === "operations-fix-prioritisation-evidence"),
     "the title-named search still matches the Question key (recorded choice)",
   );
-  // Four pilot Questions (#396): 20 IT Multiple Choice + 41 Business Single
-  // prompt + 5 Business Conversation + 5 Meeting notes Conversation = 71.
+  // Five pilot Questions (#396/#405): 20 IT Multiple Choice + 20 IT Ordering +
+  // 41 Business Single prompt + 5 Business Conversation + 5 Meeting notes
+  // Conversation = 91.
   equal(
     all.reduce((sum, row) => sum + row.attempts, 0),
-    71,
-    "the pilot per-Question attempt footnote sums to the 71 pilot demo Attempts (20 + 41 + 5 + 5)",
+    91,
+    "the pilot per-Question attempt footnote sums to the 91 pilot demo Attempts (20 + 20 + 41 + 5 + 5)",
   );
 }
 

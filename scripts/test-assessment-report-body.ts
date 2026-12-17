@@ -8,7 +8,7 @@
  * `react-dom/server` and pins:
  *
  * - one set of cards in both employee Attempt and Preview Run contexts:
- *   completed, scoring, incomplete and the Multiple choice-only not-applicable
+ *   completed, scoring, incomplete and the answer-key-only not-applicable
  *   state;
  * - Preview Run wording and actions come from the presentation context, while
  *   the figures and cards are the ones employees receive;
@@ -46,6 +46,7 @@ import type {
   DimensionWeights,
   QuestionType,
 } from "../src/lib/types";
+import { isWeightedQuestionType } from "../src/lib/types";
 import { assert, equal, renderToStaticMarkup, suite } from "../tests/harness/index";
 
 /**
@@ -129,6 +130,19 @@ function mcqSeed(overrides: Partial<Seed> = {}): Seed {
     key: "mcq",
     title: "Answer-key question",
     type: "multiple_choice",
+    outcome: "scored",
+    weightedTotal: 100,
+    outputScore: 100,
+    ...overrides,
+  };
+}
+
+function orderingSeed(overrides: Partial<Seed> = {}): Seed {
+  return {
+    id: 3,
+    key: "ordering",
+    title: "Ordering question",
+    type: "ordering",
     outcome: "scored",
     weightedTotal: 100,
     outputScore: 100,
@@ -259,7 +273,7 @@ function buildReportInput(args: {
   const facts = args.seeds
     .map(factOf)
     .filter((fact): fact is AssessmentAttemptSessionFact => fact !== null);
-  const hasWeighted = args.seeds.some((seed) => seed.type !== "multiple_choice");
+  const hasWeighted = args.seeds.some((seed) => isWeightedQuestionType(seed.type));
   const weights = args.weights !== undefined ? args.weights : hasWeighted ? WEIGHTS : null;
   const result = computeAttemptResult(summaries, facts, weights, {
     inProgress: args.inProgress === true,
@@ -335,9 +349,9 @@ function completedMixedReport(): AssessmentReportModel {
       seeds: [mcqSeed(), openSeed()],
       attemptNumber: 2,
       cohort: [
-        peer(801, 71, 60, { multipleChoice: 50, output: 60, prompt: 60, token_efficiency: 70 }),
-        peer(802, 72, 70, { multipleChoice: 70, output: 70, prompt: 70, token_efficiency: 80 }),
-        peer(803, 73, 80, { multipleChoice: 90, output: 80, prompt: 80, token_efficiency: 90 }),
+        peer(801, 71, 60, { multipleChoice: 50, ordering: null, output: 60, prompt: 60, token_efficiency: 70 }),
+        peer(802, 72, 70, { multipleChoice: 70, ordering: null, output: 70, prompt: 70, token_efficiency: 80 }),
+        peer(803, 73, 80, { multipleChoice: 90, ordering: null, output: 80, prompt: 80, token_efficiency: 90 }),
       ],
       attemptScores: [
         {
@@ -381,7 +395,7 @@ function incompleteReport(): AssessmentReportModel {
 }
 
 function previewResultJson(seed: Seed): string {
-  if (seed.type === "multiple_choice") {
+  if (seed.type === "multiple_choice" || seed.type === "ordering") {
     return JSON.stringify({ weightedTotal: seed.weightedTotal ?? 100 });
   }
   return JSON.stringify({
@@ -409,7 +423,7 @@ function previewResultJson(seed: Seed): string {
  */
 function previewReportFor(seeds: Seed[]): AssessmentReportModel {
   const summaries = seeds.map(summaryOf);
-  const hasWeighted = seeds.some((seed) => seed.type !== "multiple_choice");
+  const hasWeighted = seeds.some((seed) => isWeightedQuestionType(seed.type));
   const sessions: PreviewSessionRecord[] = seeds.map((seed, index) => ({
     id: 500 + index,
     questionId: seed.id,
@@ -998,7 +1012,7 @@ suite("assessment-report-body", async () => {
       buildReportInput({ seeds: [mcqSeed({ weightedTotal: 100 })], weights: null }),
     );
     equal(perfect.state, "completed", "the perfect MCQ fixture is completed");
-    equal(perfect.makeup, "mcq", "the perfect MCQ fixture is Multiple choice only");
+    equal(perfect.makeup, "answer-key", "the perfect answer-key fixture is Multiple choice only");
     const perfectHtml = renderToStaticMarkup(
       createElement(ReportBody, { report: perfect, presentation: presentationFor(perfect) }),
     );
@@ -1008,11 +1022,11 @@ suite("assessment-report-body", async () => {
       "No recommended next steps for this Attempt.",
       "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
       "No learner label for this Assessment",
-      "Multiple choice-only Assessment",
+      "Answer-key-only Assessment",
       "The score is the answer-key share across all Questions.",
       "What you did well",
       "What to work on",
-      "Multiple choice Questions are scored against the answer key",
+      "Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys",
     ]) {
       assert(perfectText.includes(copy), `the completed MCQ body renders ${copy}`);
     }
@@ -1051,6 +1065,112 @@ suite("assessment-report-body", async () => {
       "the below-full MCQ body renders the course, not the fallback",
     );
     equal((belowHtml.match(/data-course-slug=/g) ?? []).length, 1, "the below-full MCQ body renders one Next step");
+  }
+
+  console.log("Answer-key-only and mixed Ordering reports render honestly across report and preview (#404)");
+  {
+    const presentationFor = (report: AssessmentReportModel) =>
+      attemptReportPresentation({
+        scoringActions: actionLink("Refresh report", report.reportHref),
+        incompleteActions: actionLink("Continue assessment", report.actions.continueAssessmentHref),
+      });
+
+    // Ordering-only below full marks: answer-key-only copy, answer-key concept course, no label.
+    const orderingOnly = computeEmployeeAssessmentReport(
+      buildReportInput({ seeds: [orderingSeed({ weightedTotal: 0, outputScore: 0 })], weights: null }),
+    );
+    equal(orderingOnly.makeup, "answer-key", "an Ordering-only Attempt has answer-key makeup");
+    equal(orderingOnly.composition.ordering, 1, "the composition counts Ordering");
+    equal(orderingOnly.composition.multipleChoice, 0, "Ordering is not counted as Multiple choice");
+    const orderingHtml = renderToStaticMarkup(
+      createElement(ReportBody, { report: orderingOnly, presentation: presentationFor(orderingOnly) }),
+    );
+    const orderingText = textFromHtml(orderingHtml);
+    for (const copy of [
+      "Answer-key-only Assessment",
+      "No learner label for this Assessment",
+      "Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys",
+      "Choosing the Right Prompt: Evidence over Folklore",
+    ]) {
+      assert(orderingText.includes(copy), `the Ordering-only report renders ${copy}`);
+    }
+    assert(!orderingText.includes("Multiple choice-only Assessment"), "the retired Multiple choice-only wording is gone");
+    assert(orderingHtml.includes('data-makeup="answer-key"'), "the Ordering-only report carries the answer-key makeup");
+    assert(!orderingText.includes("—"), "the Ordering-only report body has no visible em-dash");
+
+    const orderingEmployeeHtml = renderToStaticMarkup(
+      createElement(AssessmentResult, { identity: EMPLOYEE_IDENTITY, report: orderingOnly }),
+    );
+    assert(orderingEmployeeHtml.includes("Ordering: 1"), "the employee report meta shows the Ordering composition count");
+    assert(orderingEmployeeHtml.includes("Multiple choice: 0"), "the employee report meta still shows the Multiple choice count");
+
+    const orderingPreview = previewReportFor([orderingSeed({ weightedTotal: 0, outputScore: 0 })]);
+    equal(orderingPreview.makeup, "answer-key", "the Ordering-only Preview report is answer-key makeup");
+    const orderingPreviewHtml = previewFrameHtml(PreviewReport, orderingPreview);
+    const orderingPreviewText = textFromHtml(orderingPreviewHtml);
+    assert(orderingPreviewText.includes("Ordering: 1"), "the preview report meta shows the Ordering composition count");
+    assert(
+      orderingPreviewText.includes("Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys"),
+      "the Preview report uses the answer-key-only empty-feedback copy",
+    );
+    assert(orderingPreviewText.includes("Answer-key-only Assessment"), "the Preview report uses the answer-key-only breakdown copy");
+    assert(
+      orderingPreviewText.includes("Choosing the Right Prompt: Evidence over Folklore"),
+      "the below-full Ordering Preview report offers the answer-key concept course",
+    );
+
+    // Mixed answer-key-only (Multiple choice + Ordering): still answer-key-only wording.
+    const mixedAnswerKeyOnly = computeEmployeeAssessmentReport(
+      buildReportInput({
+        seeds: [mcqSeed(), orderingSeed({ weightedTotal: 0, outputScore: 0 })],
+        weights: null,
+      }),
+    );
+    equal(mixedAnswerKeyOnly.makeup, "answer-key", "Multiple choice plus Ordering is answer-key-only makeup");
+    equal(mixedAnswerKeyOnly.composition.ordering, 1, "the mixed answer-key-only composition counts Ordering");
+    const mixedAnswerKeyText = textFromHtml(
+      renderToStaticMarkup(
+        createElement(ReportBody, { report: mixedAnswerKeyOnly, presentation: presentationFor(mixedAnswerKeyOnly) }),
+      ),
+    );
+    assert(mixedAnswerKeyText.includes("Answer-key-only Assessment"), "a mixed answer-key-only report uses answer-key-only copy");
+    assert(
+      mixedAnswerKeyText.includes("Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys"),
+      "a mixed answer-key-only report explains empty feedback as answer-key",
+    );
+
+    // Mixed weighted + Ordering: the Ordering row, weight and answer-key course render.
+    const mixedOrdering = computeEmployeeAssessmentReport(
+      buildReportInput({
+        seeds: [orderingSeed({ weightedTotal: 0, outputScore: 0 }), openSeed()],
+      }),
+    );
+    equal(mixedOrdering.makeup, "mixed", "Ordering plus a weighted Question is mixed makeup");
+    const mixedOrderingHtml = renderToStaticMarkup(
+      createElement(ReportBody, { report: mixedOrdering, presentation: presentationFor(mixedOrdering) }),
+    );
+    const mixedOrderingText = textFromHtml(mixedOrderingHtml);
+    assert(mixedOrderingHtml.includes('data-makeup="mixed"'), "the mixed Ordering report carries the mixed makeup");
+    assert(mixedOrderingText.includes("Ordering"), "the mixed report breakdown shows the Ordering row");
+    assert(mixedOrderingText.includes("Weight 50%"), "the Ordering row shows its whole-percent weight");
+    assert(
+      mixedOrderingText.includes("Choosing the Right Prompt: Evidence over Folklore"),
+      "a below-full Ordering Question in a mixed Attempt offers the answer-key concept course",
+    );
+    assert(!mixedOrderingText.includes("Answer-key-only Assessment"), "a mixed Attempt does not use answer-key-only breakdown copy");
+
+    const mixedOrderingEmployeeHtml = renderToStaticMarkup(
+      createElement(AssessmentResult, { identity: EMPLOYEE_IDENTITY, report: mixedOrdering }),
+    );
+    assert(mixedOrderingEmployeeHtml.includes("Ordering: 1"), "the mixed employee report meta shows the Ordering count");
+    const mixedOrderingPreview = previewReportFor([
+      orderingSeed({ weightedTotal: 0, outputScore: 0 }),
+      openSeed(),
+    ]);
+    assert(
+      previewFrameHtml(PreviewReport, mixedOrderingPreview).includes("Ordering: 1"),
+      "the mixed preview report meta shows the Ordering count",
+    );
   }
 
   console.log("Zero-weight dimensions: no breakdown row, gap or course in the rendered body");
@@ -1110,13 +1230,13 @@ suite("assessment-report-body", async () => {
     assert(!text.includes("—"), "the zero-weight report body has no visible em-dash");
   }
 
-  console.log("Multiple choice-only not-applicable state renders the same panel in both contexts");
+  console.log("Answer-key-only not-applicable state renders the same panel in both contexts");
   {
     const employee = computeEmployeeAssessmentReport(
       buildReportInput({ seeds: [mcqSeed({ outcome: "scoring" })], weights: null }),
     );
     equal(employee.state, "scoring", "the employee fixture is scoring");
-    equal(employee.makeup, "mcq", "the employee fixture is Multiple choice only");
+    equal(employee.makeup, "answer-key", "the employee fixture is Multiple choice only");
     const employeeHtml = renderToStaticMarkup(
       createElement(ReportBody, {
         report: employee,
@@ -1128,7 +1248,7 @@ suite("assessment-report-body", async () => {
     );
     const preview = previewReportFor([mcqSeed({ outcome: "scoring" })]);
     equal(preview.state, "scoring", "the preview fixture is scoring");
-    equal(preview.makeup, "mcq", "the preview fixture is Multiple choice only");
+    equal(preview.makeup, "answer-key", "the preview fixture is Multiple choice only");
     const previewHtml = renderToStaticMarkup(
       createElement(ReportBody, {
         report: preview,
@@ -1140,7 +1260,7 @@ suite("assessment-report-body", async () => {
       ["preview", previewHtml],
     ] as const) {
       const text = textFromHtml(html);
-      assert(text.includes("Multiple choice has no judging step"), `${label} renders the shared not-applicable panel`);
+      assert(text.includes("Answer-key Questions have no judging step"), `${label} renders the shared not-applicable panel`);
       assert(text.includes("Not applicable to an answer-key Assessment"), `${label} names the honest no-judge state`);
       assert(!text.includes("Questions scored"), `${label} does not fabricate a scoring wait`);
       equal(cardCount(html), 0, `${label} renders no result cards`);

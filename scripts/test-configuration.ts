@@ -28,6 +28,7 @@
 import { GET as workbenchGetRoute, PUT as workbenchPutRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
 import { GET as exportConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/export/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
+import { POST as createAssessmentQuestionRoute } from "../src/app/api/admin/assessments/[id]/questions/route";
 import { PATCH as patchQuestionRoute } from "../src/app/api/questions/[key]/route";
 import { createAssessment, getAssessment } from "../src/lib/assessment-repository";
 import { POST as rollbackRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
@@ -76,6 +77,7 @@ import {
   conversationInstrumentFromCatalogue,
 } from "../src/lib/conversation-instrument";
 import { FIXED_CONVERSATION_KEYS, fixedConversationFields } from "../src/lib/conversation-fixed-rubrics";
+import { DEFAULT_ORDERING_ITEM_COUNT } from "../src/lib/ordering";
 import {
   defaultPromptFields,
   defaultWeights,
@@ -148,7 +150,7 @@ function shellOf(question: QuestionRecord): ConfigurationShellInput {
     unlimitedAttempts: question.unlimitedAttempts,
     attemptAggregation: question.attemptAggregation,
     fields: question.fields,
-    ...(question.type === "multiple_choice"
+    ...(question.type === "multiple_choice" || question.type === "ordering"
       ? {
           options: question.options.map((option) => ({
             label: option.label,
@@ -874,6 +876,185 @@ async function testQuestionCreationOwnership(organizationId: number, admin: Auth
     assessment?.questions.some((entry) => entry.questionId === question.id) === true,
     "creating a Question inside an Assessment appends it to the ordered membership",
   );
+}
+
+/**
+ * Ordering authoring (#401): creation inside an Assessment, the default empty item
+ * set, save/version/reload of the authored item order (the answer key), Rationale
+ * and examinee-only Materials, export and import round-trip, and Ready.
+ */
+async function testOrderingAuthoring(organizationId: number, admin: AuthIdentity): Promise<void> {
+  const cookie = (await createSessionCookie(admin)).header;
+  const owner = await createAssessment(organizationId, { name: "Ordering authoring assessment" });
+
+  const created = await createAssessmentQuestionRoute(
+    request("POST", `/api/admin/assessments/${owner.id}/questions`, cookie, {
+      mode: "new",
+      type: "ordering",
+    }),
+    { params: Promise.resolve({ id: String(owner.id) }) },
+  );
+  const createdBody = await body<{ ok?: boolean; key?: string; error?: string }>(created);
+  assert(
+    created.status === 200 && createdBody.ok === true && typeof createdBody.key === "string",
+    `an Ordering Question is created inside its owning Assessment (${createdBody.error ?? created.status})`,
+  );
+  if (typeof createdBody.key !== "string") return;
+  const key = createdBody.key;
+  let question = await reload(organizationId, key);
+  equal(question.type, "ordering", "the created Question is persisted with type ordering");
+  equal(question.ownerAssessmentId, owner.id, "the Ordering Question is owned by the Assessment");
+  equal(question.options.length, DEFAULT_ORDERING_ITEM_COUNT, "creation starts with the default set of empty items");
+  assert(
+    question.options.every((option) => option.text === "" && option.isCorrect === false),
+    "the default items are empty and carry no correctness flag",
+  );
+  equal(question.configuration, null, "Ordering has no agent configuration document");
+  equal(question.configurationVersion, 1, "creation records configuration version 1");
+  equal(
+    checkReadiness(question, null).status,
+    "not_ready",
+    "the empty default items keep the Question Not ready",
+  );
+  equal(
+    checkReadiness(question, null).reason,
+    "Ordering item 1 is empty — add its text or remove the item.",
+    "the Not-ready reason names the first empty item",
+  );
+
+  const timelineMaterial = {
+    id: "material-1",
+    kind: "text",
+    title: "Timeline",
+    text: "Alert, then declaration, then rollback.",
+    disclosure: { shownToExaminee: true, inAgentContext: false, downloadable: false, forwardable: false },
+  };
+  const shell = {
+    functionId: null,
+    title: "Ordering round-trip probe",
+    type: "ordering",
+    statement: "Arrange the steps in the order they happened.",
+    desiredAnswer: "",
+    timeLimitSeconds: 600,
+    nRuns: 1,
+    dimensionWeights: defaultWeights("ordering"),
+    capabilities: { ...DEFAULT_CAPABILITIES, branching: true },
+    maxAttempts: 1,
+    unlimitedAttempts: false,
+    attemptAggregation: "highest",
+    fields: [],
+    options: ["Alert raised", "Incident declared", "Rollback completed"].map((text, index) => ({
+      label: String(index + 1),
+      text,
+      isCorrect: false,
+    })),
+    rationale: "Alert then declaration then rollback.",
+    allowCopy: { problemStatement: true, expectedOutput: true, materials: true },
+    archived: false,
+  };
+  const save = async (payload: Record<string, unknown>): Promise<Response> =>
+    workbenchPutRoute(
+      request("PUT", `/api/admin/questions/${key}/configuration`, cookie, payload),
+      { params: Promise.resolve({ key }) },
+    );
+  const savedResponse = await save({ question: shell, configuration: null, materials: [timelineMaterial] });
+  const savedBody = await body<{ ok?: boolean; error?: string }>(savedResponse);
+  assert(savedResponse.status === 200 && savedBody.ok === true, `an Ordering save succeeds (${savedBody.error ?? savedResponse.status})`);
+  question = await reload(organizationId, key);
+  equal(
+    question.options.map((option) => option.text).join("|"),
+    "Alert raised|Incident declared|Rollback completed",
+    "the authored top-to-bottom order round-trips as the answer key",
+  );
+  equal(question.rationale, "Alert then declaration then rollback.", "the Rationale round-trips");
+  equal(question.materials.length, 1, "the examinee-only Material round-trips");
+  equal(question.materials[0]?.title, "Timeline", "the Material keeps its title");
+  equal(question.materials[0]?.disclosure.inAgentContext, false, "the Material stays examinee-only");
+  equal(question.configurationVersion, 2, "the instrument save appends configuration version 2");
+  equal(checkReadiness(question, null).status, "ready", "a complete Ordering key is Ready with no Validation");
+  equal(checkReadiness(question, null).reason, "Ready — deterministic answer key.", "the Ready reason is the deterministic key");
+
+  // A pure reorder is an instrument edit: it appends a version and changes the key.
+  const reorderedShell = {
+    ...shell,
+    options: [shell.options[2], shell.options[0], shell.options[1]],
+  };
+  const reorderedResponse = await save({ question: reorderedShell, configuration: null, materials: [timelineMaterial] });
+  assert(reorderedResponse.status === 200, "a same-items reorder saves");
+  question = await reload(organizationId, key);
+  equal(
+    question.options.map((option) => option.text).join("|"),
+    "Rollback completed|Alert raised|Incident declared",
+    "the reordered items are the new answer key",
+  );
+  equal(question.configurationVersion, 3, "a reorder appends configuration version 3");
+
+  // Reload: the workbench read model returns items, Rationale and Materials.
+  const workbench = await workbenchGetRoute(
+    request("GET", `/api/admin/questions/${key}/configuration`, cookie),
+    { params: Promise.resolve({ key }) },
+  );
+  const workbenchBody = await body<{
+    question: { options: { text: string }[]; rationale: string; materials: { title: string }[] };
+    readiness: { status: string };
+  }>(workbench);
+  equal(
+    workbenchBody.question.options.map((option) => option.text).join("|"),
+    "Rollback completed|Alert raised|Incident declared",
+    "the workbench reloads the reordered answer key",
+  );
+  equal(workbenchBody.question.rationale, "Alert then declaration then rollback.", "the workbench reloads the Rationale");
+  equal(workbenchBody.question.materials[0]?.title, "Timeline", "the workbench reloads the Materials");
+  equal(workbenchBody.readiness.status, "ready", "the workbench reads Ready");
+
+  // Export and import: the Ordering file round-trips and is refused by another type.
+  const exported = await exportConfigurationRoute(
+    request("GET", `/api/admin/questions/${key}/configuration/export`, cookie),
+    { params: Promise.resolve({ key }) },
+  );
+  const exportedText = await exported.text();
+  const parsedFile = parseQuestionConfigFile(exportedText, { questionType: "ordering" });
+  assert(parsedFile.ok, "the exported Ordering file parses as an Ordering configuration");
+  assert(!parseQuestionConfigFile(exportedText, { questionType: "multiple_choice" }).ok, "a Multiple choice Question refuses the Ordering file");
+  if (parsedFile.ok) {
+    equal(parsedFile.file.questionType, "ordering", "the exported file declares ordering");
+    equal(
+      parsedFile.file.snapshot.shell.options.map((option) => option.text).join("|"),
+      "Rollback completed|Alert raised|Incident declared",
+      "the exported snapshot carries the item order",
+    );
+    equal(parsedFile.file.snapshot.shell.rationale, "Alert then declaration then rollback.", "the exported snapshot carries the Rationale");
+    equal(parsedFile.file.snapshot.materials?.[0]?.title, "Timeline", "the exported snapshot carries the Materials");
+  }
+
+  const importer = await createAssessment(organizationId, { name: "Ordering import assessment" });
+  const imported = await createAssessmentQuestionRoute(
+    request("POST", `/api/admin/assessments/${importer.id}/questions`, cookie, {
+      mode: "import",
+      text: exportedText,
+      byteLength: exportedText.length,
+    }),
+    { params: Promise.resolve({ id: String(importer.id) }) },
+  );
+  const importedBody = await body<{ ok?: boolean; key?: string; error?: string }>(imported);
+  assert(
+    imported.status === 200 && importedBody.ok === true && typeof importedBody.key === "string",
+    `an Ordering configuration imports into a new owned Question (${importedBody.error ?? imported.status})`,
+  );
+  if (typeof importedBody.key === "string") {
+    const importedQuestion = await reload(organizationId, importedBody.key);
+    equal(importedQuestion.type, "ordering", "the imported Question is Ordering");
+    equal(importedQuestion.ownerAssessmentId, importer.id, "the imported Question is owned by the importing Assessment");
+    equal(
+      importedQuestion.options.map((option) => option.text).join("|"),
+      "Rollback completed|Alert raised|Incident declared",
+      "the imported answer key keeps the authored order",
+    );
+    equal(importedQuestion.rationale, "Alert then declaration then rollback.", "the imported Rationale round-trips");
+    equal(importedQuestion.materials[0]?.title, "Timeline", "the imported examinee-only Materials round-trip");
+    equal(importedQuestion.materials[0]?.disclosure.inAgentContext, false, "the imported Material stays examinee-only");
+    equal(checkReadiness(importedQuestion, null).status, "ready", "the imported Ordering Question is Ready");
+  }
 }
 
 /**
@@ -2852,6 +3033,10 @@ testCase(
 testCase(
   "Question creation requires its owning Assessment (#394)",
   withShared(({ organizationId, admin }) => testQuestionCreationOwnership(organizationId, admin)),
+);
+testCase(
+  "Ordering authoring: creation, item order as answer key, Rationale, Materials and export/import (#401)",
+  withShared(({ organizationId, admin }) => testOrderingAuthoring(organizationId, admin)),
 );
 testCase(
   "Allow copying settings round-trip through save, patch, workbench, export and import (#389)",

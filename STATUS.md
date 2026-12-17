@@ -8,7 +8,7 @@ This is the one generated status ledger. The [README](README.md), the architectu
 
 | Gate | Purpose | Suites | CI |
 |---|---|---|---|
-| G1 | Unit baseline | `scoring`, `questions`, `scoring-editor`, `rubric-display`, `split-pane` | quality (fast lane) |
+| G1 | Unit baseline | `scoring`, `questions`, `answer-key`, `ordering`, `scoring-editor`, `rubric-display`, `split-pane` | quality (fast lane) |
 | G2 | Fixture parity | `parity`, `engine` | quality (fast lane) + integration shards |
 | G3 | Rebuildability | `engine`, `conversation` | integration shards |
 | G4 | HTTP-boundary isolation | `security` | integration shards |
@@ -42,7 +42,7 @@ Every non-e2e suite runs under the one harness. Both lane commands default to fo
 
 | Lane | Default command | Suites | Membership |
 |---|---|---:|---|
-| `fast` | `npm test` | 33 | `scoring`, `questions`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate`, `ci-changes`, `employee-home`, `employee-assessments-list`, `employee-assessment-report`, `assessment-preview`, `assessment-report-body`, `session-runner`, `authoring-draft` |
+| `fast` | `npm test` | 35 | `scoring`, `questions`, `answer-key`, `ordering`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate`, `ci-changes`, `employee-home`, `employee-assessments-list`, `employee-assessment-report`, `assessment-preview`, `assessment-report-body`, `session-runner`, `authoring-draft` |
 | `integration` | `npm run test:integration` | 35 | `db`, `template-db`, `persistence`, `assessments`, `assessment-delivery`, `assessment-attempts`, `attempt-clock`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`, `turn-finish`, `harness-teardown`<br>serial: `template-db`, `queue`, `boot`, `judge` |
 
 The parity oracle (`npm run test:parity`) is the one dependency-free script entry; it blocks the network and empties `PATH` before importing the scorer.
@@ -53,12 +53,12 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 
 | Profile | Command | Functions | Departments | Employees | Questions (Ready) | Validations | Attempts (scored / awaiting) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `pilot` | `npm run seed` | 2 | 5 | 66 | 4 (4) | 3 | 71 (71 / 0) |
-| `full` | `npm run seed:full` | 2 | 5 | 66 | 20 (19) | 16 | 268 (268 / 0) |
+| `pilot` | `npm run seed` | 2 | 5 | 66 | 5 (5) | 3 | 91 (91 / 0) |
+| `full` | `npm run seed:full` | 2 | 5 | 66 | 21 (20) | 16 | 288 (288 / 0) |
 
 ## Decisions
 
-73 ADRs, read from each record's own `Status:` line: 12 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
+74 ADRs, read from each record's own `Status:` line: 12 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
 
 | # | Decision | Status | Related |
 |---|---|---|---|
@@ -135,6 +135,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 | 0071 | [ADR-0071: Employee dashboard analytics and the static-course exception](docs/adr/0071-employee-dashboard-analytics.md) | accepted (16 December 2026; ticket #397). | — |
 | 0072 | [ADR-0072: Shared application chrome and the tab underline convention](docs/adr/0072-shared-application-chrome-and-underline-convention.md) | accepted (16 December 2026; ticket #398). | extends [0056](docs/adr/0056-ai-skill-scanner-identity.md) |
 | 0073 | [ADR-0073: Forwardable is an independent Material permission](docs/adr/0073-forwardable-material-permission.md) | accepted (17 December 2026; ticket #399). | amends [0028](docs/adr/0028-material-items-assets-and-pinning.md); amends [0031](docs/adr/0031-file-capability-enforcement-and-turn-inputs.md); amends [0067](docs/adr/0067-question-content-controls-and-editable-prompting-rubrics.md); amends [0068](docs/adr/0068-reference-conversation-attachments.md) |
+| 0074 | [ADR-0074: Ordering Question Type and the answer-key family](docs/adr/0074-ordering-question-type-and-the-answer-key-family.md) | accepted (17 December 2026; tickets #400–#405). | extends [0041](docs/adr/0041-three-dimension-scoring.md); extends [0059](docs/adr/0059-assessment-container-owned-scoring.md); amends [0065](docs/adr/0065-assessment-level-attempt-model.md) |
 
 ## Refresh
 

@@ -141,7 +141,11 @@ export function ConfigEditor({
     if (activeSection === "question-design" || activeSection === "capabilities" || activeSection === "guardrails") {
       return <QuestionSection draft={draft} section={activeSection} />;
     }
-    if (activeSection === "rubric-fields" || activeSection === "answer-options") {
+    if (
+      activeSection === "rubric-fields" ||
+      activeSection === "answer-options" ||
+      activeSection === "ordering-items"
+    ) {
       return (
         <ScoringSection
           draft={draft}

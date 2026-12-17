@@ -301,11 +301,11 @@ test("employee Assessment report: states, Final Score context, actions, course a
         employee.getByText("A learner label is shown only when the Assessment has at least one weighted Question."),
       ).toBeVisible();
       await expect(
-        employee.getByText("Multiple choice-only Assessment", { exact: true }),
+        employee.getByText("Answer-key-only Assessment", { exact: true }),
       ).toBeVisible();
       await expect(employee.getByText(/There are no weighted dimension rows/)).toBeVisible();
       await expect(
-        employee.getByText(/Multiple choice Questions are scored against the answer key/).first(),
+        employee.getByText(/Answer-key Questions \(Multiple choice and Ordering\) are scored against their answer keys/).first(),
       ).toBeVisible();
       await expect(employee.getByText("Refine your prompting structures")).toHaveCount(0);
       // A genuinely scored 0 is not described as an unscorable Question.

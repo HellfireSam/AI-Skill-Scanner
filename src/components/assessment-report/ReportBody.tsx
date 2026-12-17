@@ -35,7 +35,7 @@ import { formatHomeDate } from "@/components/employee-home/presentation";
 import {
   FEEDBACK_POINT_LIMIT,
   LEARNER_LABEL_BANDS,
-  MCQ_NOT_APPLICABLE_COPY,
+  ANSWER_KEY_NOT_APPLICABLE_COPY,
   type AssessmentReportComparison,
   type AssessmentReportFeedbackPointView,
   type AssessmentReportNotes,
@@ -83,9 +83,9 @@ export interface ReportBodyProps {
 export function ReportBody({ report, presentation }: ReportBodyProps) {
   const { state, makeup } = report;
   const showsResult = state === "completed";
-  const showsScoring = state === "scoring" && makeup !== "mcq";
+  const showsScoring = state === "scoring" && makeup !== "answer-key";
   const showsIncomplete = state === "incomplete";
-  const showsNotApplicable = makeup === "mcq" && state === "scoring";
+  const showsNotApplicable = makeup === "answer-key" && state === "scoring";
   const notes: AssessmentReportNotes = { ...report.notes, ...(presentation.notes ?? {}) };
 
   return (
@@ -172,7 +172,7 @@ function ResultGrid({
 
   return (
     <div
-      className={`${styles.repGrid} ${report.makeup === "mcq" ? styles.mcqGrid : ""}`}
+      className={`${styles.repGrid} ${report.makeup === "answer-key" ? styles.mcqGrid : ""}`}
       data-fit="grid"
       data-makeup={report.makeup}
     >
@@ -364,7 +364,7 @@ function ResultGrid({
           </div>
         ) : (
           <div className={styles.breakdownNa}>
-            <span className={styles.naHelper}>Multiple choice-only Assessment</span>
+            <span className={styles.naHelper}>Answer-key-only Assessment</span>
             <p className={styles.naCopy}>{notes.breakdownUnavailable}</p>
           </div>
         )}
@@ -635,20 +635,20 @@ function PendingPanel({
   );
 }
 
-/** Multiple choice only: the honest "no judging step" panel, never a fake wait. */
+/** Answer-key-only: the honest "no judging step" panel, never a fake wait (#404). */
 function NotApplicablePanel() {
   return (
     <section
       className={`${styles.statePanel} ${styles.stateNote}`}
-      aria-labelledby="result-mcq-na-title"
+      aria-labelledby="result-answer-key-na-title"
       data-fit="panel"
     >
-      <span className={styles.helper}>{MCQ_NOT_APPLICABLE_COPY.helper}</span>
-      <h2 className={styles.stateTitle} id="result-mcq-na-title">
-        {MCQ_NOT_APPLICABLE_COPY.title}
+      <span className={styles.helper}>{ANSWER_KEY_NOT_APPLICABLE_COPY.helper}</span>
+      <h2 className={styles.stateTitle} id="result-answer-key-na-title">
+        {ANSWER_KEY_NOT_APPLICABLE_COPY.title}
       </h2>
-      <p className={styles.stateCopy}>{MCQ_NOT_APPLICABLE_COPY.copy}</p>
-      <p className={styles.stateHelp}>{MCQ_NOT_APPLICABLE_COPY.help}</p>
+      <p className={styles.stateCopy}>{ANSWER_KEY_NOT_APPLICABLE_COPY.copy}</p>
+      <p className={styles.stateHelp}>{ANSWER_KEY_NOT_APPLICABLE_COPY.help}</p>
     </section>
   );
 }

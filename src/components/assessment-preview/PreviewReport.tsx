@@ -106,8 +106,8 @@ export function PreviewReport({
         </p>
         <p className={styles.meta}>
           {sourceLabel} · Total questions: {composition.total} · Multiple choice:{" "}
-          {composition.multipleChoice} · Single prompt: {composition.singlePrompt} · Conversation:{" "}
-          {composition.conversation} · {previewRuns} Preview{" "}
+          {composition.multipleChoice} · Ordering: {composition.ordering} · Single prompt:{" "}
+          {composition.singlePrompt} · Conversation: {composition.conversation} · {previewRuns} Preview{" "}
           {previewRuns === 1 ? "Run" : "Runs"} recorded
         </p>
 

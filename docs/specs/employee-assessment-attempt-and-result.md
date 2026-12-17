@@ -148,7 +148,7 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
 
 **Round 6 (2026-12-16) — MCQ quiz navigation (tickets #372/#373)**
 
-- **The MCQ-only Attempt runs as a quiz.** When every Question in the pinned version is Multiple
+- **An answer-key-only Attempt runs as a quiz.** When every Question in the pinned version is Multiple
   choice, the Attempt band offers **Previous** and **Next** arrows either side of the Question
   position, and the header's primary action is **Submit assessment** (the whole Attempt). There is
   no per-Question **Submit & evaluate** and no Question-finished handoff overlay on this journey.
@@ -168,7 +168,7 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
 
 **Round 7 (2026-12-16) — the quiz journey across every Attempt (tickets #376/#377/#378)**
 
-This supersedes round 6's MCQ-only scope: **every Attempt** now runs the quiz journey.
+This supersedes round 6's Multiple choice-only scope: **every Attempt** now runs the quiz journey.
 
 - **Every Attempt shows the arrows and one Submit assessment.** The Attempt band carries
   **Previous** and **Next** arrows either side of the Question position and the header's primary
@@ -303,18 +303,20 @@ feedback, course names only, course catalogue in its notes).
   failed judge, unscored Conversation or a still-pending score) counts as **0** in the Attempt result;
   its Session still reads **Pending scoring** (before Submit) / **No score** / **Assessment failed** /
   **Scoring in progress**; the report counts it 0 without a per-Question explanation (round 3, answer C).
-- **Attempt result.** Every Question in the version counts equally (1/N). Multiple choice uses its
-  answer-key score and takes its share with no weighted dimensions; weighted Questions use the
-  published weights for their Question score, and each displayed dimension is the equal-weight mean
-  across the weighted Questions. MCQ-only has no dimension rows. Rule frozen in the snapshot as
-  `equal-question@1`. One computation (`assessment-attempt-result.ts`, #357) owns the score,
+- **Attempt result.** Every Question in the version counts equally (1/N). Answer-key Questions
+  (Multiple choice and Ordering) use their answer-key score and take their share with no weighted
+  dimensions; Ordering is counted separately from Multiple choice in the composition and shows its
+  own row in a mixed Attempt. Weighted Questions use the published weights for their Question score,
+  and each displayed dimension is the equal-weight mean across the weighted Questions. An
+  answer-key-only Attempt (Multiple choice and/or Ordering) has no dimension rows. Rule frozen in the
+  snapshot as `equal-question@1`. One computation (`assessment-attempt-result.ts`, #357) owns the score,
   per-question contribution, 0-rule flags, dimension scores/weights, cohort dimension scores and
   Final Score context; the employee report, the preview report and the comparison cohort consume
   that one result, and the report only renders it.
 - **Derived, not stored.** The Attempt result and Final Score are computed on read from the
   Attempts/Sessions + pinned snapshot; no aggregated Attempt result is stored. At Submit (or the
   deadline auto-submit) the per-Question Session scoring outcome is written once: Multiple choice
-  becomes `scored`; weighted Questions become `scoring` and their judge jobs are enqueued, then
+  and Ordering become `scored`; weighted Questions become `scoring` and their judge jobs are enqueued, then
   their results land on the Session record; a no-rubric Conversation becomes `unscored`. Per-Session
   records stay the immutable scoring truth, and the Attempt result is derived from them.
 - **States in the Assessment report.** `scoring` (any judged Session has `scoring` + a pending
@@ -336,8 +338,9 @@ feedback, course names only, course catalogue in its notes).
   Practicing: plans and evaluates AI outputs carefully, designs safe and reusable AI prompts, and
   builds simple workflows incorporating human oversight; Fluent: leads responsible AI projects with
   strong governance, data and access controls, and continually monitors AI performance), from this
-  Attempt's result; shown only when the version has ≥1 weighted Question (MCQ-only gets a score and
-  **No learner label for this Assessment**); no rolling profile in v1; a label can move down. The
+  Attempt's result; shown only when the version has ≥1 weighted Question (an answer-key-only Attempt — Multiple
+  choice-only, Ordering-only or mixed — gets a score and **No learner label for this Assessment**
+  with answer-key-only wording); no rolling profile in v1; a label can move down. The
   same four bands are the employee home's ladder and the Admin Organisation overview's static level
   bands. Distinct from the retired per-Question Proficiency Bands.
 - **Strengths/gaps and coaching.** Derived per **Rubric Field** from the stored field outcomes

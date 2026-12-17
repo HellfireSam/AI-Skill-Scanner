@@ -1,6 +1,8 @@
 import {
   DEFAULT_WEIGHTS,
   HARNESS_LIMIT_DEFAULTS,
+  isAnswerKeyQuestionType,
+  isWeightedQuestionType,
   type DimensionWeights,
   type FieldKind,
   type GuardrailPolicy,
@@ -37,6 +39,7 @@ export type ConfigSectionId =
   | "scoring-dimensions"
   | "rubric-fields"
   | "answer-options"
+  | "ordering-items"
   | "agent-configuration"
   | "limits"
   | "reference-conversation"
@@ -101,12 +104,19 @@ export function configSectionsFor(type: QuestionType): ConfigSectionDefinition[]
   if (type === "conversation") {
     question.push({ id: "capabilities", label: "Capabilities", group: "question" });
   }
-  if (type !== "multiple_choice") {
+  if (isWeightedQuestionType(type)) {
     question.push({ id: "guardrails", label: "Guardrails", group: "question" });
   }
 
   if (type === "multiple_choice") {
     return [...question, { id: "answer-options", label: "Answer options", group: "scoring" }];
+  }
+
+  if (type === "ordering") {
+    // Ordering is an answer-key Question like Multiple choice: Question design and
+    // the Ordering items section (with its optional Rationale) only — no rubric,
+    // Agent, Limits or Reference surface (#401).
+    return [...question, { id: "ordering-items", label: "Ordering items", group: "scoring" }];
   }
 
   return [
@@ -120,9 +130,11 @@ export function configSectionsFor(type: QuestionType): ConfigSectionDefinition[]
   ];
 }
 
-/** The section a Question Type opens on: Answer options for Multiple Choice, else Question design. */
+/** The section a Question Type opens on: its answer-key editor for the answer-key types, else Question design. */
 export function initialConfigSection(type: QuestionType): ConfigSectionId {
-  return type === "multiple_choice" ? "answer-options" : "question-design";
+  if (type === "multiple_choice") return "answer-options";
+  if (type === "ordering") return "ordering-items";
+  return "question-design";
 }
 
 /** One edit link in the Validation replay log (#183). */
@@ -144,7 +156,7 @@ export interface ReplayLogEditTarget {
  * never opens a replay log and gets no links.
  */
 export function replayLogEditTargets(type: QuestionType): ReplayLogEditTarget[] {
-  if (type === "multiple_choice") return [];
+  if (isAnswerKeyQuestionType(type)) return [];
   if (type === "open_ended") {
     return [
       { label: "Edit scoring rubric", section: "rubric-fields", sectionId: "rubric" },
@@ -168,6 +180,9 @@ export function configLedeFor(type: QuestionType): string {
   // process sentence then one scoring sentence, third-person and subject-first.
   if (type === "multiple_choice") {
     return "The examinee picks from a fixed set of options and the answer key decides the score. There is no agent and no AI assessor.";
+  }
+  if (type === "ordering") {
+    return "The examinee arranges the items into the order the statement requires, and the authored order is the answer key. There is no agent and no AI assessor.";
   }
   if (type === "open_ended") {
     return "The examinee writes a single prompt, the agent runs it and returns the output. The AI assessor scores the output, the prompt's quality and token efficiency.";

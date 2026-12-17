@@ -1,15 +1,30 @@
 import type { AssessmentType, AuthoredFieldBehaviour } from "./classification-taxonomy";
 import type { FieldKind } from "./scoring-rules";
 
-export type QuestionType = "open_ended" | "multiple_choice" | "conversation";
+export type QuestionType = "open_ended" | "multiple_choice" | "conversation" | "ordering";
 
 /**
- * The two Question types an agent runs and a template-bearing field can be
- * authored for; Multiple choice is a deterministic answer key with no agent.
- * This is the one meaning of "weighted type" the config surfaces share (#321/#323).
+ * The **answer-key family** (#400): a Question Type with no Agent Under Test, a
+ * deterministic answer key and examinee-only Materials. Multiple choice and
+ * Ordering (#401) are the members. Every semantic "answer-key vs weighted"
+ * decision in the product tests this one predicate (or its weighted negation),
+ * never a concrete Question Type. Type-specific presentation — the answer options
+ * editor, the ordering items editor, Multiple choice wording and multi-select
+ * markers — stays type-specific.
+ */
+export function isAnswerKeyQuestionType(type: QuestionType): boolean {
+  return type === "multiple_choice" || type === "ordering";
+}
+
+/**
+ * The weighted side of the answer-key family: a Question Type that runs the
+ * Agent Under Test and scores a judged instrument. This is the one meaning of
+ * "weighted type" the config surfaces share (#321/#323), derived from the one
+ * answer-key definition (#400) so a new answer-key type is never silently treated
+ * as weighted.
  */
 export function isWeightedQuestionType(type: QuestionType): boolean {
-  return type !== "multiple_choice";
+  return !isAnswerKeyQuestionType(type);
 }
 
 /** The MCQ Rationale cap; the parser and both editors share the number (#326). */
@@ -364,11 +379,12 @@ export const EMPTY_WEIGHTS: DimensionWeights = {
  */
 export type Dimension = "output" | "prompt" | "token_efficiency";
 
-/** Display names for the three Question Types (shared by admin surfaces). */
+/** Display names for the four Question Types (shared by admin surfaces). */
 export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   open_ended: "Single prompt",
   multiple_choice: "Multiple choice",
   conversation: "Conversation",
+  ordering: "Ordering",
 };
 
 export const DIMENSIONS: Dimension[] = ["output", "prompt", "token_efficiency"];
@@ -414,8 +430,9 @@ export interface DimensionWeights {
 }
 
 /**
- * Seed defaults (ADR-0041): Open-Ended 50/35/15, Multiple Choice 100 Output and
- * Conversation 45/45/10. Applicable weights always sum to 100.
+ * Seed defaults (ADR-0041): Open-Ended 50/35/15, the answer-key types (Multiple
+ * Choice and Ordering) 100 Output, and Conversation 45/45/10. Applicable weights
+ * always sum to 100.
  */
 export const DEFAULT_WEIGHTS: Record<QuestionType, DimensionWeights> = {
   open_ended: {
@@ -424,6 +441,11 @@ export const DEFAULT_WEIGHTS: Record<QuestionType, DimensionWeights> = {
     token_efficiency: 15,
   },
   multiple_choice: {
+    output: 100,
+    prompt: 0,
+    token_efficiency: 0,
+  },
+  ordering: {
     output: 100,
     prompt: 0,
     token_efficiency: 0,
@@ -504,7 +526,7 @@ export interface QuestionRecord {
   updatedAt: string;
   fields: RubricField[];
   options: McOption[];
-  /** Multiple choice only: the optional examinee-facing rationale after answering (#326). */
+  /** Answer-key only: the optional examinee-facing rationale after answering (#326). */
   rationale?: string;
   /** The effective database-backed configuration document (null for answer-key types). */
   configuration: QuestionConfigurationDocument | null;
@@ -972,7 +994,7 @@ export interface QuestionInstrumentShell {
   attemptAggregation: AttemptAggregation;
   fields: RubricField[];
   options: McOption[];
-  /** Multiple choice only: the optional examinee-facing rationale (#326). */
+  /** Answer-key only: the optional examinee-facing rationale (#326). */
   rationale?: string;
   /**
    * The three Allow copying settings (#389). Absent on historical snapshots,
@@ -1165,6 +1187,30 @@ export interface McResultDetail {
   rationale?: string;
 }
 
+/** One Ordering item as a stored result freezes it (id and plain item text). */
+export interface OrderingResultItem {
+  id: number;
+  text: string;
+}
+
+/**
+ * Ordering's stored result detail (#402): the items, the submitted arrangement,
+ * the answer key and whether the arrangement matched it exactly. The ordered
+ * answer channel carries the sequence, never a set.
+ */
+export interface OrderingResultDetail {
+  /** Every item in the authored answer-key order. */
+  items: OrderingResultItem[];
+  /** The submitted arrangement as ordered item ids; empty for an empty submission. */
+  submittedOrder: number[];
+  /** The answer key as ordered item ids (the authored top-to-bottom order). */
+  correctOrder: number[];
+  /** True only when the submitted arrangement exactly matches the answer key. */
+  correct: boolean;
+  /** The optional rationale frozen with the result; absent when none was authored. */
+  rationale?: string;
+}
+
 export interface EvaluationResult {
   questionKey: string;
   questionTitle: string;
@@ -1182,6 +1228,11 @@ export interface EvaluationResult {
   fieldResults: FieldResult[];
   promptFieldResults: FieldResult[];
   mc: McResultDetail | null;
+  /**
+   * Ordering only: the submitted sequence against the answer key (#402). Optional
+   * so a stored result from before Ordering reads back unchanged.
+   */
+  ordering?: OrderingResultDetail | null;
   warnings: string[];
   preview: boolean;
   evaluatedAt: string;
@@ -1546,7 +1597,7 @@ export interface AssessmentVersionSnapshot {
   description: string;
   /** The Assessment type frozen at publish (#393). */
   type: AssessmentType;
-  /** Null when the Assessment has no weighted Question (Multiple choice only). */
+  /** Null when the Assessment has no weighted Question (answer-key-only). */
   weights: DimensionWeights | null;
   attemptPolicy: AttemptPolicy;
   /** The frozen Assessment-level time limit in seconds; old snapshots resolve 1800. */
@@ -1711,7 +1762,7 @@ export interface AssessmentAttemptState {
   currentQuestionId: number | null;
   currentQuestionKey: string | null;
   liveSessionId: number | null;
-  /** True when the pinned version is Multiple choice only (the quiz journey). */
+  /** True on every Attempt: the single-Submit quiz journey. */
   quiz: boolean;
   /** True only when in progress, before the deadline and every Question is finished. */
   submitEligible: boolean;
@@ -1775,11 +1826,12 @@ export interface AssessmentAttemptQuestionResult {
 /**
  * One peer Attempt's dimension scores for the Assessment comparison cohort.
  * Each key is null when the pinned version has no Question of that makeup
- * (Multiple choice-only versions have no weighted dimensions; weighted-only
- * versions have no Multiple choice row).
+ * (an answer-key-only version has no weighted dimensions; a weighted-only
+ * version has no Multiple choice or Ordering row).
  */
 export interface AssessmentCohortDimensionScores {
   multipleChoice: number | null;
+  ordering: number | null;
   output: number | null;
   prompt: number | null;
   token_efficiency: number | null;
@@ -1795,19 +1847,24 @@ export interface AssessmentCohortScore {
   dimensionScores?: AssessmentCohortDimensionScores;
 }
 
-/** The Attempt's Question composition; also decides its display makeup. */
-export type AssessmentAttemptMakeup = "mcq" | "weighted" | "mixed";
+/**
+ * The Attempt's Question composition; also decides its display makeup (#403).
+ * `answer-key` means no weighted Question (Multiple choice and/or Ordering),
+ * `weighted` means no answer-key Question, and `mixed` means both families.
+ */
+export type AssessmentAttemptMakeup = "answer-key" | "weighted" | "mixed";
 
 export interface AssessmentAttemptResultComposition {
   total: number;
   multipleChoice: number;
+  ordering: number;
   singlePrompt: number;
   conversation: number;
 }
 
 /** One display dimension of an Attempt result with its whole-percent share. */
 export interface AssessmentAttemptResultDimension {
-  key: "multiple_choice" | "output" | "prompt" | "token_efficiency";
+  key: "multiple_choice" | "ordering" | "output" | "prompt" | "token_efficiency";
   label: string;
   /** Equal-weight mean of the Questions in this dimension, one decimal (0–100). */
   score: number;

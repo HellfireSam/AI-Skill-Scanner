@@ -2,6 +2,7 @@ import { fieldTargetError, isFieldKind, SCORING_RULES } from "./scoring-rules";
 import {
   DIMENSION_LABELS,
   DIMENSIONS,
+  isAnswerKeyQuestionType,
   type Dimension,
   type DimensionScore,
   type DimensionWeights,
@@ -22,9 +23,11 @@ export function round(n: number, digits = 1): number {
   return Math.round(n * f) / f;
 }
 
-/** Which scoring dimensions apply to a question type (ADR-0041). */
+/** Which scoring dimensions apply to a question type (ADR-0041, answer-key family #400). */
 export function applicableDimensions(type: QuestionType): Dimension[] {
-  if (type === "multiple_choice") return ["output"];
+  // An answer-key Question scores its answer key in Deliverable only; there is no
+  // agent output to judge and no token usage to measure.
+  if (isAnswerKeyQuestionType(type)) return ["output"];
   // Open-Ended and Conversation both score the judged dimensions plus Token
   // Efficiency; a Conversation's `output` is the Deliverable and `prompt` the
   // Active-Path Turn behaviour (ADR-0036).

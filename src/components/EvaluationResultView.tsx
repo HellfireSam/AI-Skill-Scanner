@@ -1,4 +1,11 @@
-import type { DimensionScore, EvaluationResult, FieldResult, McResultDetail } from "@/lib/types";
+import type {
+  DimensionScore,
+  EvaluationResult,
+  FieldResult,
+  McResultDetail,
+  OrderingResultDetail,
+} from "@/lib/types";
+import { isWeightedQuestionType } from "@/lib/types";
 import { currentDimensions, displayWeightedTotal, formatDuration } from "@/lib/scoring";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { FieldEvidenceForDimension, ScoreSummary } from "@/components/scoring/ScoreExplanation";
@@ -165,6 +172,78 @@ export function AnswerKey({ mc }: { mc: McResultDetail }) {
   );
 }
 
+/**
+ * Ordering correctness against the answer key (#402): the submitted sequence
+ * against the authored top-to-bottom key, with exact-sequence scoring and no
+ * judge involved.
+ */
+export function OrderingAnswer({ ordering }: { ordering: OrderingResultDetail }) {
+  const byId = new Map(ordering.items.map((item) => [item.id, item.text]));
+  const textOf = (id: number): string => byId.get(id) ?? `Item ${id}`;
+  const submitted = ordering.submittedOrder;
+  const outcome = ordering.correct
+    ? "Exact order match"
+    : submitted.length === 0
+      ? "No arrangement submitted"
+      : "Order does not match";
+  return (
+    <section className="plate" aria-label="Ordering answer key">
+      <div className="plate-head">
+        <SectionHeading
+          title="Answer key"
+          subtitle="Every item must be in the correct position; scoring is an exact sequence match with no judge involved"
+        />
+        <Stamp tone={ordering.correct ? "ready" : "neutral"}>{outcome}</Stamp>
+      </div>
+      <div className="plate-body space-y-4">
+        <div>
+          <div className="label">Submitted order</div>
+          {submitted.length === 0 ? (
+            <p className="mt-1 text-[13px] text-graphite">No arrangement submitted — scored 0.</p>
+          ) : (
+            <ol className="mt-1 divide-y divide-rule border border-rule">
+              {submitted.map((id, index) => {
+                const inPosition = ordering.correctOrder[index] === id;
+                return (
+                  <li key={`${id}-${index}`} className="flex items-start gap-3 px-3 py-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-rule-strong text-[12px] font-bold text-graphite tabular-nums">
+                      {index + 1}
+                    </span>
+                    <span className="body-copy flex-1">{textOf(id)}</span>
+                    <span className="shrink-0 helper faint">
+                      {inPosition ? "Correct position" : "Not in this position"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
+        <div>
+          <div className="label">Answer key</div>
+          <ol className="mt-1 divide-y divide-rule border border-rule">
+            {ordering.correctOrder.map((id, index) => (
+              <li key={`${id}-${index}`} className="flex items-start gap-3 px-3 py-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-ready bg-ready-tint text-[12px] font-bold text-ready-text tabular-nums">
+                  {index + 1}
+                </span>
+                <span className="body-copy flex-1">{textOf(id)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        {ordering.rationale && ordering.rationale.trim() !== "" ? (
+          <div>
+            <div className="label">Rationale</div>
+            <p className="mt-1 text-[13px] leading-relaxed text-graphite">{ordering.rationale}</p>
+            <p className="hint mt-1">Shown after answering. Not scored.</p>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 /** The Agent Under Test's output, before any scoring. */
 export function AgentOutputPanel({ agentOutput }: { agentOutput: string }) {
   return (
@@ -210,29 +289,32 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
       <DimensionScores dimensions={result.dimensions} />
       <ScoreSummary result={result} />
       {result.mc ? <AnswerKey mc={result.mc} /> : null}
+      {result.ordering ? <OrderingAnswer ordering={result.ordering} /> : null}
 
-      <section className="panel mt-2" aria-label="Rubric evidence">
-        <div className="panel-head">
-          <SectionHeading
-            title="Rubric evidence"
-            subtitle="The judge's record behind each score: each field's measured value against its target"
-          />
-        </div>
-        <div className="space-y-6">
-          <FieldEvidenceForDimension
-            result={result}
-            dimension="output"
-            title="Output scoring rubric"
-            lead="Each field's measured value against its target, with the judge's recorded evidence"
-          />
-          <FieldEvidenceForDimension
-            result={result}
-            dimension="prompt"
-            title="Prompt scoring rubric"
-            lead="Each prompt field's measured value against its target, with the judge's recorded evidence"
-          />
-        </div>
-      </section>
+      {isWeightedQuestionType(result.type) ? (
+        <section className="panel mt-2" aria-label="Rubric evidence">
+          <div className="panel-head">
+            <SectionHeading
+              title="Rubric evidence"
+              subtitle="The judge's record behind each score: each field's measured value against its target"
+            />
+          </div>
+          <div className="space-y-6">
+            <FieldEvidenceForDimension
+              result={result}
+              dimension="output"
+              title="Output scoring rubric"
+              lead="Each field's measured value against its target, with the judge's recorded evidence"
+            />
+            <FieldEvidenceForDimension
+              result={result}
+              dimension="prompt"
+              title="Prompt scoring rubric"
+              lead="Each prompt field's measured value against its target, with the judge's recorded evidence"
+            />
+          </div>
+        </section>
+      ) : null}
 
       {result.agentOutput ? <AgentOutputPanel agentOutput={result.agentOutput} /> : null}
       <ResultWarnings warnings={result.warnings} />

@@ -39,7 +39,7 @@ import {
 import { DEFAULT_MATERIAL_DISCLOSURE, examineeMaterialTitleError, materialTitleError } from "./material-items";
 import { findQuestionAssetByHash, getQuestionByKey, listQuestionAssets } from "./repository";
 import { QuestionAssetError, uploadQuestionAsset, type UploadQuestionAssetOptions } from "./question-assets";
-import { HARNESS_LIMIT_DEFAULTS } from "./types";
+import { HARNESS_LIMIT_DEFAULTS, isAnswerKeyQuestionType } from "./types";
 import type { MaterialDisclosure, MaterialItem, QuestionAssetRecord, QuestionRecord } from "./types";
 
 /** The validation failures this path owns; pipeline failures stay `QuestionAssetError`. */
@@ -137,12 +137,11 @@ function assertTitleUnique(
   ) {
     return;
   }
-  // A weighted title is a template identifier (#215); a Multiple choice title is a
+  // A weighted title is a template identifier (#215); an answer-key title is a
   // plain viewer label (#265). Both are unique within a Question.
-  const rationale =
-    question.type === "multiple_choice"
-      ? "Material titles must be unique within a Question."
-      : "Material titles are template identifiers and must be unique.";
+  const rationale = isAnswerKeyQuestionType(question.type)
+    ? "Material titles must be unique within a Question."
+    : "Material titles are template identifiers and must be unique.";
   throw new TextMaterialError(
     "MATERIAL_TITLE_DUPLICATE",
     `The title "${title}" is already used by another Material in this Question; ${rationale}`,
@@ -208,13 +207,12 @@ export async function createAuthoredTextMaterial(
   const question = await getQuestionByKey(organizationId, questionKey);
   if (!question) throw new QuestionAssetError("QUESTION_NOT_FOUND", "Question not found.", 404);
   // Every Question Type can show Materials to the Examinee (#265). The title rule
-  // follows the Type: a weighted title is a template identifier, a Multiple choice
-  // title is a viewer label.
+  // follows the answer-key family: a weighted title is a template identifier, an
+  // answer-key title is a viewer label.
   const title = input.title.trim();
-  const titleError =
-    question.type === "multiple_choice"
-      ? examineeMaterialTitleError([{ title }], 0, "The text material")
-      : materialTitleError([{ title }], 0, "The text material");
+  const titleError = isAnswerKeyQuestionType(question.type)
+    ? examineeMaterialTitleError([{ title }], 0, "The text material")
+    : materialTitleError([{ title }], 0, "The text material");
   if (titleError !== null) throw new TextMaterialError("MATERIAL_TITLE_INVALID", titleError);
   // The server-side duplicate-title gate (#291). An idempotent re-author of the
   // same file under the same title is allowed, so the check exempts that pair.

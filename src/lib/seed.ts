@@ -144,7 +144,8 @@ import {
 } from "./seed-content";
 import type { ActiveOrganization } from "./tenancy";
 import { DEMO_ORGANIZATION_NAME, DEMO_ORGANIZATION_SLUG, LEGACY_DEMO_ORGANIZATION_SLUG } from "./tenancy";
-import { copyFieldCommentary } from "./types";
+import { orderingAnswerKeyIds } from "./ordering";
+import { copyFieldCommentary, isAnswerKeyQuestionType } from "./types";
 import type { AssessmentRecord, DeveloperMaterial, QuestionRecord, Readiness } from "./types";
 /**
  * The demo's original Conversation Question: its historical Attempts predate the
@@ -846,17 +847,18 @@ export interface SeededAssessment {
 }
 
 /**
- * The four seeded demo Assessments (T-R1-242), composed from the fixture-backed
- * Questions the profile creates so every published Assessment can carry real
- * Assessment-level Attempts (#347). Each one is authored through the same
- * repository seam an admin uses; only Assessments whose Questions are all Ready
- * are published and a draft stays a draft.
+ * The five seeded demo Assessments (T-R1-242, #405), composed from the
+ * fixture-backed Questions the profile creates so every published Assessment can
+ * carry real Assessment-level Attempts (#347). Each one is authored through the
+ * same repository seam an admin uses; only Assessments whose Questions are all
+ * Ready are published and a draft stays a draft.
  *
- * The pilot profile keeps the two pilot Business Assessments from the walkthrough
- * design: **Prompt foundations** carries two Questions (the Single prompt and the
- * pilot Conversation) and **Vendor spend audit** carries the Single prompt.
- * **Incident response essentials** carries the deterministic Multiple choice
- * Question for IT. The full catalogue splits the demo fixtures the same way: the
+ * The pilot profile keeps the pilot Business Assessments from the walkthrough
+ * design: **Prompt foundations** carries the pilot Conversation and **Vendor
+ * spend audit** carries the Single prompt. **Incident response essentials**
+ * carries the deterministic Multiple choice Question for IT and **Ordering
+ * essentials** carries the Ordering Question for IT, so both profiles cover all
+ * four Question Types. The full catalogue splits the demo fixtures the same way: the
  * two whole-Function Single prompt Questions compose Prompt foundations for every
  * Business employee, while the recorded Conversation/workbook cohort (plus the
  * forecast-handover prompt) composes Vendor spend audit. The legacy Northwind
@@ -897,6 +899,17 @@ function seedAssessmentPlans(profile: SeedProfile, questionKeys: ReadonlySet<str
         questionKeys: keys(["it-json-incident-extraction"]),
         maxAttempts: 1,
         aggregation: "average",
+        publish: true,
+        history: "all",
+      },
+      {
+        name: "Ordering essentials",
+        description: "Arrange the steps of a suspected account compromise response in the correct order.",
+        type: "Foundational AI Skills",
+        functionSlug: "it",
+        questionKeys: keys(["it-incident-response-order"]),
+        maxAttempts: 1,
+        aggregation: "highest",
         publish: true,
         history: "all",
       },
@@ -975,6 +988,17 @@ function seedAssessmentPlans(profile: SeedProfile, questionKeys: ReadonlySet<str
       ]),
       maxAttempts: 1,
       aggregation: "average",
+      publish: true,
+      history: "all",
+    },
+    {
+      name: "Ordering essentials",
+      description: "Arrange the steps of a suspected account compromise response in the correct order.",
+      type: "Foundational AI Skills",
+      functionSlug: "it",
+      questionKeys: keys(["it-incident-response-order"]),
+      maxAttempts: 1,
+      aggregation: "highest",
       publish: true,
       history: "all",
     },
@@ -1166,18 +1190,29 @@ async function seedAssessmentAttemptThroughEngine(args: {
       assessmentAttemptNumber: attemptNumber,
     };
 
-    if (question.type === "multiple_choice") {
+    if (isAnswerKeyQuestionType(question.type)) {
       const patterns = ANSWER_PATTERNS[question.key] ?? [];
       if (patterns.length === 0) {
-        throw new Error(`No Multiple Choice answer pattern exists for ${question.key}.`);
+        throw new Error(`No answer-key answer pattern exists for ${question.key}.`);
       }
       const pattern = patterns[functionIndex % patterns.length];
-      const correctIds = question.options.filter((option) => option.isCorrect).map((option) => option.id);
-      const wrongIds = question.options.filter((option) => !option.isCorrect).map((option) => option.id);
-      if (correctIds.length === 0 || wrongIds.length === 0) {
-        throw new Error(`The seeded Multiple Choice Question ${question.key} needs a correct and a wrong option.`);
+      let selected: number[];
+      if (question.type === "ordering") {
+        const keyIds = orderingAnswerKeyIds(question.options);
+        if (keyIds.length < 2) {
+          throw new Error(`The seeded Ordering Question ${question.key} needs at least two items.`);
+        }
+        // The correct pattern submits the authored key order; the incorrect
+        // pattern reverses it, which is never the key for two or more items.
+        selected = pattern.correct ? keyIds : [...keyIds].reverse();
+      } else {
+        const correctIds = question.options.filter((option) => option.isCorrect).map((option) => option.id);
+        const wrongIds = question.options.filter((option) => !option.isCorrect).map((option) => option.id);
+        if (correctIds.length === 0 || wrongIds.length === 0) {
+          throw new Error(`The seeded Multiple Choice Question ${question.key} needs a correct and a wrong option.`);
+        }
+        selected = pattern.correct ? [correctIds[0]] : [wrongIds[functionIndex % wrongIds.length]];
       }
-      const selected = pattern.correct ? [correctIds[0]] : [wrongIds[functionIndex % wrongIds.length]];
       const timeSpentMs = Math.round(pattern.timeSpentMs * deterministicJitter(`${employeeId}:${question.key}`));
       const session = await startSession(organizationId, startInput, baseOptions);
       clock.advance(timeSpentMs);
@@ -1190,7 +1225,9 @@ async function seedAssessmentAttemptThroughEngine(args: {
       clock.advance(1_000);
       const finished = await finishSession(organizationId, session.id, baseOptions);
       if (finished.status !== "finished") {
-        throw new Error(`The seeded Multiple Choice Session for ${question.key} did not finish (${finished.status}).`);
+        throw new Error(
+          `The seeded ${question.type === "ordering" ? "Ordering" : "Multiple Choice"} Session for ${question.key} did not finish (${finished.status}).`,
+        );
       }
       continue;
     }
@@ -1344,6 +1381,7 @@ async function seedAssessmentAttemptHistory(args: {
     "Prompt foundations": { baseDays: 3, spacingHours: 19 },
     "Vendor spend audit": { baseDays: 2, spacingHours: 11 },
     "Incident response essentials": { baseDays: 3, spacingHours: 13 },
+    "Ordering essentials": { baseDays: 4, spacingHours: 15 },
   };
   let assessmentAttempts = 0;
   let sessions = 0;
@@ -1587,6 +1625,7 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
         type: seed.type,
         statement: seed.statement,
         desiredAnswer: seed.desiredAnswer,
+        rationale: seed.rationale,
         timeLimitSeconds: seed.timeLimitSeconds,
         nRuns: seed.nRuns ?? 1,
         dimensionWeights:

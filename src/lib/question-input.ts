@@ -5,7 +5,9 @@ import {
   DEFAULT_ALLOW_COPY,
   DEFAULT_CAPABILITIES,
   DEFAULT_WEIGHTS,
+  isAnswerKeyQuestionType,
   isAttemptAggregation,
+  isWeightedQuestionType,
   RATIONALE_MAX_LENGTH,
   normaliseCapabilities,
   type DimensionWeights,
@@ -22,6 +24,7 @@ import { skillWhitelistError } from "./skills/registry";
 import { withFixedConversationRubrics } from "./conversation-fixed-rubrics";
 import { isPromptingCustomisationEnabled } from "./feature-flags";
 import { normaliseProblemStatementReferences } from "./conversation-template";
+import { defaultOrderingItemPayloads } from "./ordering";
 import { isAuthoredFieldBehaviour, type AuthoredFieldBehaviour } from "./classification-taxonomy";
 
 export interface ParsedField {
@@ -66,8 +69,9 @@ export interface ParsedQuestion {
   unlimitedAttempts: boolean;
   attemptAggregation: AttemptAggregation;
   fields: ParsedField[];
+  /** Multiple choice options or the Ordered items in authored (answer-key) order. */
   options?: ParsedOption[];
-  /** Multiple choice only: the optional examinee-facing rationale (#326). */
+  /** Answer-key only: the optional examinee-facing rationale (#326). */
   rationale: string;
   /** The three per-Question Allow copying settings (#389). */
   allowCopy: AllowCopySettings;
@@ -96,9 +100,9 @@ function parseFields(
   type: QuestionType,
   existingFields: RubricField[] = [],
 ): { ok: true; value: ParsedField[] } | { ok: false; error: string } {
-  // Multiple Choice is scored by an answer key and has no rubric fields. Open-Ended
-  // and Conversation both author rubric fields.
-  if (type === "multiple_choice") return { ok: true, value: [] };
+  // An answer-key Question is scored deterministically and has no rubric fields;
+  // the weighted types author them.
+  if (isAnswerKeyQuestionType(type)) return { ok: true, value: [] };
   if (raw === undefined || raw === null) return { ok: true, value: [] };
   if (!Array.isArray(raw)) return { ok: false, error: "fields must be an array." };
   const usedKeys = new Set<string>();
@@ -183,6 +187,24 @@ function parseOptions(raw: unknown): { ok: true; value: ParsedOption[] } | { ok:
   return { ok: true, value: options };
 }
 
+/**
+ * Ordering items are authored top-to-bottom and the order **is** the answer key
+ * (#401). Unlike Multiple choice options, an incomplete item list is saveable —
+ * the Ready gate names fewer-than-two, empty and duplicate items — so this parser
+ * trims text and assigns position labels without a correctness flag.
+ */
+function parseOrderingItems(raw: unknown): { ok: true; value: ParsedOption[] } | { ok: false; error: string } {
+  if (!Array.isArray(raw)) return { ok: false, error: "options must be an array of ordering items." };
+  const items: ParsedOption[] = [];
+  for (const [index, entry] of raw.entries()) {
+    if (!entry || typeof entry !== "object") return { ok: false, error: `options[${index}] must be an object.` };
+    const row = entry as Record<string, unknown>;
+    const text = typeof row.text === "string" ? row.text.trim() : "";
+    items.push({ label: String(index + 1), text, isCorrect: false });
+  }
+  return { ok: true, value: items };
+}
+
 function fieldRowsFromExisting(fields: RubricField[]): ParsedField[] {
   return fields.map((field) => ({
     key: field.key,
@@ -222,8 +244,13 @@ export function parseQuestionBody(
   existing?: { type: QuestionType; title: string; functionId: number | null; statement: string; desiredAnswer: string; timeLimitSeconds: number; nRuns: number; dimensionWeights: DimensionWeights; capabilities: QuestionCapabilities; maxAttempts: number; unlimitedAttempts?: boolean; attemptAggregation: AttemptAggregation; fields: RubricField[]; options: { label: string; text: string; isCorrect: boolean }[]; rationale?: string; allowCopy?: AllowCopySettings; archived: boolean },
 ): { ok: true; value: ParsedQuestion } | { ok: false; error: string } {
   const typeRaw = body.type ?? existing?.type;
-  if (typeRaw !== "open_ended" && typeRaw !== "multiple_choice" && typeRaw !== "conversation") {
-    return { ok: false, error: "type must be open_ended, multiple_choice or conversation." };
+  if (
+    typeRaw !== "open_ended" &&
+    typeRaw !== "multiple_choice" &&
+    typeRaw !== "conversation" &&
+    typeRaw !== "ordering"
+  ) {
+    return { ok: false, error: "type must be open_ended, multiple_choice, conversation or ordering." };
   }
   const type = typeRaw;
 
@@ -296,8 +323,9 @@ export function parseQuestionBody(
   }
 
   // New authoring writes {{problemStatement}}; a legacy {{questionContext}} in a
-  // saved criterion/guidance is normalised on save (#322).
-  if (type !== "multiple_choice") {
+  // saved criterion/guidance is normalised on save (#322). Answer-key Questions
+  // have no rubric fields or templates, so the normalisation is weighted-ready.
+  if (isWeightedQuestionType(type)) {
     parsedFields = parsedFields.map((field) => ({
       ...field,
       description: normaliseProblemStatementReferences(field.description),
@@ -307,11 +335,28 @@ export function parseQuestionBody(
 
   let options: ParsedOption[] | undefined;
   let rationale = "";
+  // Answer options are the Multiple choice presentation of an answer-key answer;
+  // the optional Rationale is shared by every answer-key Question Type (#326).
   if (type === "multiple_choice") {
     const rawOptions = body.options !== undefined ? body.options : existing?.options;
     const optionResult = parseOptions(rawOptions);
     if (!optionResult.ok) return { ok: false, error: optionResult.error };
     options = optionResult.value;
+  }
+  if (type === "ordering") {
+    // A newly created Ordering Question starts with a default set of empty items;
+    // an existing one keeps its list when the body omits it.
+    const rawItems =
+      body.options !== undefined
+        ? body.options
+        : existing?.options !== undefined
+          ? existing.options
+          : defaultOrderingItemPayloads();
+    const itemResult = parseOrderingItems(rawItems);
+    if (!itemResult.ok) return { ok: false, error: itemResult.error };
+    options = itemResult.value;
+  }
+  if (isAnswerKeyQuestionType(type)) {
     // The optional rationale is examinee-facing after answering and never scored
     // (#326); a whitespace-only value stores as none.
     const rawRationale = body.rationale ?? existing?.rationale ?? "";

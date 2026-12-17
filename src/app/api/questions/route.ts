@@ -14,7 +14,7 @@ import {
   referenceAttachmentCapabilityError,
   referenceConversationAttachments,
 } from "@/lib/reference-attachments";
-import { resolveAllowCopy } from "@/lib/types";
+import { isAnswerKeyQuestionType, resolveAllowCopy } from "@/lib/types";
 import type { AllowCopySettings, MaterialItem, QuestionConfigurationDocument } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
         }
       }
       importedConfiguration = prepared.configuration;
-      importedMaterials = parsed.value.type === "multiple_choice" ? prepared.materials : undefined;
+      importedMaterials = isAnswerKeyQuestionType(parsed.value.type) ? prepared.materials : undefined;
     }
     const question = await createQuestion(organizationId, {
       functionId: parsed.value.functionId,

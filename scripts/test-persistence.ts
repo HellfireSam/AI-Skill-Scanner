@@ -100,10 +100,12 @@ async function assertSeededAssessmentAttempts(args: {
       ? SEED_DEMO_BREAKDOWN.pilotPromptFoundationsAttempts +
         SEED_DEMO_BREAKDOWN.pilotVendorSpendAttempts +
         SEED_DEMO_BREAKDOWN.incidentResponseAttempts +
+        SEED_DEMO_BREAKDOWN.orderingAttempts +
         SEED_DEMO_BREAKDOWN.pilotMeetingNotesAttempts
       : SEED_DEMO_BREAKDOWN.fullPromptFoundationsAttempts +
         SEED_DEMO_BREAKDOWN.fullVendorSpendAttempts +
         SEED_DEMO_BREAKDOWN.incidentResponseAttempts +
+        SEED_DEMO_BREAKDOWN.orderingAttempts +
         SEED_DEMO_BREAKDOWN.fullMeetingNotesAttempts;
   equal(counts.assessmentAttempts, expectedAssessmentAttempts, `${profile}: the canonical Assessment Attempt count sums its Assessments`);
   const expectedLinkedSessions =
@@ -111,21 +113,29 @@ async function assertSeededAssessmentAttempts(args: {
       ? SEED_DEMO_BREAKDOWN.pilotPromptFoundationsAttempts +
         SEED_DEMO_BREAKDOWN.pilotVendorSpendAttempts +
         SEED_DEMO_BREAKDOWN.incidentResponseAttempts +
+        SEED_DEMO_BREAKDOWN.orderingAttempts +
         SEED_DEMO_BREAKDOWN.pilotMeetingNotesAttempts
       : SEED_DEMO_BREAKDOWN.fullPromptFoundationsAttempts * 3 +
         SEED_DEMO_BREAKDOWN.fullVendorSpendAttempts * 9 +
         SEED_DEMO_BREAKDOWN.incidentResponseAttempts * 4 +
+        SEED_DEMO_BREAKDOWN.orderingAttempts +
         SEED_DEMO_BREAKDOWN.fullMeetingNotesAttempts;
   const expectedLegacySessions = 0;
   equal(expectedLinkedSessions + expectedLegacySessions, counts.attempts, `${profile}: every Session record is an Attempt Session; no direct Sessions remain`);
 
   const db = getDb();
   const assessmentRows = await db.select().from(assessmentsTable).where(eq(assessmentsTable.organizationId, organizationId));
-  assert(assessmentRows.length === counts.assessments, `${profile}: the seed authors its five Assessments`);
+  assert(assessmentRows.length === counts.assessments, `${profile}: the seed authors its six Assessments`);
   equal(
     assessmentRows.filter((row) => row.status === "published").map((row) => row.name).sort(),
-    ["Incident response essentials", "Meeting notes to action list", "Prompt foundations", "Vendor spend audit"],
-    `${profile}: the four seeded Assessments publish and Q3 customer insight stays a draft`,
+    [
+      "Incident response essentials",
+      "Meeting notes to action list",
+      "Ordering essentials",
+      "Prompt foundations",
+      "Vendor spend audit",
+    ],
+    `${profile}: the five seeded Assessments publish and Q3 customer insight stays a draft`,
   );
 
   const attemptRows = await db.select().from(assessmentAttempts).where(eq(assessmentAttempts.organizationId, organizationId));
@@ -366,35 +376,44 @@ async function assertSeededAssessmentAttempts(args: {
       typeof keikoIncident.finalScore === "number",
     `${profile}: Keiko's Incident response essentials is completed with a derived Final Score`,
   );
+  const keikoOrdering = keikoList.find((row) => row.name === "Ordering essentials");
+  assert(
+    keikoOrdering !== undefined &&
+      keikoOrdering.state === "completed" &&
+      keikoOrdering.questionsTotal === 1 &&
+      keikoOrdering.attemptsUsed === 1 &&
+      keikoOrdering.finalScore === 100,
+    `${profile}: Keiko's Ordering essentials is completed at 100 from the correct seeded arrangement`,
+  );
   const keikoHome = await buildEmployeeHomeData({ organizationId, employeeId: keiko.id, now: nowIso });
   assert(
-    keikoHome.outstanding.length === 0 && keikoHome.completed.some((row) => row.name === "Incident response essentials"),
-    `${profile}: Keiko's home shows the completed Incident response essentials and no outstanding work`,
+    keikoHome.outstanding.length === 0 &&
+      keikoHome.completed.some((row) => row.name === "Incident response essentials") &&
+      keikoHome.completed.some((row) => row.name === "Ordering essentials"),
+    `${profile}: Keiko's home shows the completed Incident response and Ordering essentials with no outstanding work`,
   );
   const keikoDashboard = await buildEmployeeDashboard(organizationId, keiko.id);
   assert(
     keikoDashboard.fluency.score !== null &&
       keikoDashboard.fluency.label !== null &&
       keikoDashboard.fluency.percentiles.organization.peerCount > 0,
-    `${profile}: Keiko's dashboard derives a score, label and peer cohort including her MCQ-only (pilot) or mixed (full) Assessment`,
+    `${profile}: Keiko's dashboard derives a score, label and peer cohort including her answer-key and mixed Assessments`,
   );
   equal(
     keikoDashboard.learning.assessmentsCompleted,
-    1,
-    `${profile}: Keiko has one completed Assessment`,
+    2,
+    `${profile}: Keiko has two completed Assessments (Incident response and Ordering essentials)`,
   );
   equal(
     keikoDashboard.learning.assessmentsDelivered,
-    1,
-    `${profile}: Keiko is delivered one Assessment`,
+    2,
+    `${profile}: Keiko is delivered two Assessments`,
   );
-  if (profile === "pilot") {
-    equal(
-      keikoDashboard.breakdown.types.map((entry) => entry.type),
-      ["Foundational AI Skills"],
-      "pilot: the MCQ-only Incident response essentials contributes to the score breakdown",
-    );
-  }
+  equal(
+    keikoDashboard.breakdown.types.map((entry) => entry.type),
+    ["Foundational AI Skills"],
+    `${profile}: the Incident response and Ordering essentials contribute to the one score breakdown type`,
+  );
 
   const weightedRow = profile === "pilot" ? amaraVendor! : amaraPrompt!;
   const weightedInput = await buildAssessmentAttemptResultInput({
@@ -486,6 +505,48 @@ async function assertSeededAssessmentAttempts(args: {
     assert(brunoReport.learnerLabel !== null && brunoReport.labelAvailable, "full: the mixed weighted Attempt carries a learner label");
     equal(brunoReport.dimensions.length, 4, "full: the mixed Attempt carries its Multiple choice row plus the three weighted dimensions");
   }
+
+  // The seeded Ordering demo history covers both outcomes: Keiko submits the key
+  // order (100) and Bruno submits a wrong arrangement (0), and the wrong one is an
+  // honest answer-key-only 0 with no label or invented behaviour feedback.
+  const brunoOrderingList = await buildEmployeeAssessmentsList({ organizationId, employeeId: bruno.id, now: nowIso });
+  const brunoOrdering = brunoOrderingList.find((row) => row.name === "Ordering essentials");
+  assert(
+    brunoOrdering !== undefined &&
+      brunoOrdering.state === "completed" &&
+      brunoOrdering.questionsTotal === 1 &&
+      brunoOrdering.attemptsUsed === 1 &&
+      brunoOrdering.finalScore === 0,
+    `${profile}: Bruno's Ordering essentials is completed at 0 from the wrong seeded arrangement`,
+  );
+  const brunoOrderingInput = await buildAssessmentAttemptResultInput({
+    organizationId,
+    assessmentId: brunoOrdering!.assessmentId,
+    employeeId: bruno.id,
+    attemptNumber: 1,
+    now: nowIso,
+  });
+  if (!brunoOrderingInput) throw new Error(`${profile}: Bruno Mbeki's Ordering result input is missing.`);
+  const brunoOrderingReport = computeEmployeeAssessmentReport(brunoOrderingInput);
+  equal(brunoOrderingInput.result.makeup, "answer-key", `${profile}: the Ordering essentials Attempt is answer-key makeup`);
+  equal(brunoOrderingInput.result.composition.ordering, 1, `${profile}: the Ordering result counts its one Ordering Question`);
+  equal(brunoOrderingInput.result.score, 0, `${profile}: the wrong Ordering arrangement derives a 0`);
+  equal(brunoOrderingInput.result.zeroFlag, true, `${profile}: the 0-rule flags the wrong Ordering Question`);
+  equal(brunoOrderingReport.dimensions.length, 0, `${profile}: an Ordering-only Attempt has no dimension rows`);
+  equal(brunoOrderingReport.learnerLabel, null, `${profile}: an Ordering-only Attempt has no learner label`);
+  assert(
+    brunoOrderingReport.notes.labelUnavailable?.includes("answer-key-only Assessment") === true,
+    `${profile}: the Ordering-only report uses answer-key-only no-label wording`,
+  );
+  assert(
+    brunoOrderingReport.notes.feedbackEmpty?.includes("Answer-key Questions (Multiple choice and Ordering)") === true,
+    `${profile}: the Ordering-only report explains empty feedback as answer-key`,
+  );
+  equal(
+    brunoOrderingReport.courses.map((course) => course.slug),
+    ["choosing-the-right-prompt"],
+    `${profile}: a below-full Ordering-only Attempt offers the answer-key concept course`,
+  );
 }
 
 
@@ -529,51 +590,54 @@ async function main(): Promise<void> {
     new Set(pilotEmployees.map((employee) => employee.departmentId)).size === pilotDepartments.length,
     "the seeded Employees are spread across every Department",
   );
-  assert(pilot.questions === 4, "the pilot seed creates exactly four Questions (#396 adds Meeting notes)");
+  assert(pilot.questions === 5, "the pilot seed creates exactly five Questions (#396 adds Meeting notes, #405 adds Ordering)");
   const pilotSeeds = seedQuestionsForProfile("pilot");
   assert(
-    pilotSeeds.length === 4 && new Set(pilotSeeds.map((seed) => seed.type)).size === 3,
-    "the pilot profile definition carries four Questions covering all three Question Types",
+    pilotSeeds.length === 5 && new Set(pilotSeeds.map((seed) => seed.type)).size === 4,
+    "the pilot profile definition carries five Questions covering all four Question Types",
   );
   const pilotKeySet = new Set<string>(PILOT_SEED_QUESTION_KEYS);
   const pilotQuestions = await listQuestions(pilot.organization.id);
   assert(
-    pilotQuestions.length === 4 && pilotQuestions.every((question) => pilotKeySet.has(question.key)),
-    "the pilot bank is exactly the four pilot Question keys",
+    pilotQuestions.length === 5 && pilotQuestions.every((question) => pilotKeySet.has(question.key)),
+    "the pilot bank is exactly the five pilot Question keys",
   );
   const pilotTypes = new Map<string, string[]>();
   for (const question of pilotQuestions) {
     pilotTypes.set(question.type, [...(pilotTypes.get(question.type) ?? []), question.key]);
   }
   assert(
-    pilotTypes.size === 3 &&
+    pilotTypes.size === 4 &&
       pilotTypes.get("multiple_choice")?.length === 1 &&
+      pilotTypes.get("ordering")?.length === 1 &&
       pilotTypes.get("open_ended")?.length === 1 &&
       pilotTypes.get("conversation")?.length === 2,
-    "the pilot bank carries one Multiple choice, one Open-Ended and two Conversation Questions",
+    "the pilot bank carries one Multiple choice, one Ordering, one Open-Ended and two Conversation Questions",
   );
   assert(
     pilotQuestions.find((question) => question.type === "multiple_choice")?.key === "it-json-incident-extraction" &&
+      pilotQuestions.find((question) => question.type === "ordering")?.key === "it-incident-response-order" &&
       pilotQuestions.find((question) => question.type === "open_ended")?.key === "finance-vendor-invoice-audit" &&
       pilotQuestions.filter((question) => question.type === "conversation").map((question) => question.key).sort().join(",") ===
         "meeting-notes-to-action-list,operations-fix-prioritisation-evidence",
-    "the pilot bank is the retained Multiple Choice, Open-Ended and two Conversation Questions",
+    "the pilot bank is the retained Multiple Choice, Ordering, Open-Ended and two Conversation Questions",
   );
-  assert(pilot.readiness.length === 4, "the pilot seed reports readiness for all four pilot Questions");
+  assert(pilot.readiness.length === 5, "the pilot seed reports readiness for all five pilot Questions");
   assert(
     pilot.readiness.every((entry) => entry.state.status === "ready"),
-    "every pilot Question is Ready (answer key, Open-Ended certificate, Conversation certificates)",
+    "every pilot Question is Ready (answer keys, Open-Ended certificate, Conversation certificates)",
   );
   assert(
     pilot.validations === 3,
     "the pilot seed stores three Validation certificates (one Open-Ended and two Conversation Questions)",
   );
-  // All 71 pilot Session records are Assessment-level Attempts: Prompt foundations
+  // All 91 pilot Session records are Assessment-level Attempts: Prompt foundations
   // (5 conversation cohort), Vendor spend audit (41 Business outside the cohort),
-  // Incident response essentials (20 IT) and Meeting notes to action list (5 cohort).
+  // Incident response essentials (20 IT), Ordering essentials (20 IT) and Meeting
+  // notes to action list (5 cohort).
   assert(
-    pilot.attempts === 71,
-    "the pilot seed replays 71 offline Attempts (all Assessment-level Sessions)",
+    pilot.attempts === 91,
+    "the pilot seed replays 91 offline Attempts (all Assessment-level Sessions)",
   );
   equal(
     pilot.assessmentAttempts,
@@ -585,13 +649,25 @@ async function main(): Promise<void> {
     .from(attempts)
     .where(eq(attempts.organizationId, pilot.organization.id));
   assert(
-    pilotAttempts.length === 71 && pilotAttempts.every((row) => row.status === "scored"),
+    pilotAttempts.length === 91 && pilotAttempts.every((row) => row.status === "scored"),
     "every pilot demo Attempt is scored and none is awaiting assessment",
   );
   const pilotQuestionsByKey = new Map(pilotQuestions.map((question) => [question.key, question.id]));
   assert(
     pilotAttempts.filter((row) => row.questionId === pilotQuestionsByKey.get("it-json-incident-extraction")).length === 20,
     "the Multiple Choice pilot Question carries its 20 demo Attempts",
+  );
+  const pilotOrderingAttempts = pilotAttempts.filter(
+    (row) => row.questionId === pilotQuestionsByKey.get("it-incident-response-order"),
+  );
+  assert(
+    pilotOrderingAttempts.length === 20,
+    "the Ordering pilot Question carries its 20 demo Attempts",
+  );
+  assert(
+    pilotOrderingAttempts.filter((row) => row.weightedTotal === 100).length === SEED_DEMO_BREAKDOWN.orderingCorrect &&
+      pilotOrderingAttempts.filter((row) => row.weightedTotal === 0).length === SEED_DEMO_BREAKDOWN.orderingIncorrect,
+    "the Ordering pilot demo history carries both correct (100) and incorrect (0) arrangements",
   );
   assert(
     pilotAttempts.filter((row) => row.questionId === pilotQuestionsByKey.get("finance-vendor-invoice-audit")).length === 41,
@@ -665,11 +741,11 @@ async function main(): Promise<void> {
     "the pilot Conversation Attempt is an engine-produced finished Session with a valid hash chain",
   );
   const pilotDashboard = await buildDashboard(pilot.organization.id, null);
-  assert(pilotDashboard.kpis.attempts === 71, "the pilot dashboard analyses the 71 scored Attempts");
+  assert(pilotDashboard.kpis.attempts === 91, "the pilot dashboard analyses the 91 scored Attempts");
   assert(pilotDashboard.kpis.awaitingAssessment === 0, "the pilot dashboard has no awaiting-assessment Attempts");
   assert(
-    pilotDashboard.questionUsage.length === 4,
-    "the pilot dashboard's Question record covers exactly the four pilot Questions",
+    pilotDashboard.questionUsage.length === 5,
+    "the pilot dashboard's Question record covers exactly the five pilot Questions",
   );
   assert(
     pilotDashboard.finalScores.filter(
@@ -705,11 +781,12 @@ async function main(): Promise<void> {
       !("executionScore" in attemptFacts[0]),
     "the Attempt read model carries no retired dimension scores",
   );
-  // Clean reseed (#394/#396): every Session record is an Assessment-level Attempt.
-  // 46 Business x 3 Prompt foundations + 5 cohort x 9 Vendor spend + 20 IT x 4
-  // Incident response + 5 cohort x 1 Meeting notes = 268 scored Sessions.
-  const expectedAttempts = 268;
-  const expectedScoredAttempts = 268;
+  // Clean reseed (#394/#396/#405): every Session record is an Assessment-level
+  // Attempt. 46 Business x 3 Prompt foundations + 5 cohort x 9 Vendor spend +
+  // 20 IT x 4 Incident response + 20 IT x 1 Ordering essentials + 5 cohort x 1
+  // Meeting notes = 288 scored Sessions.
+  const expectedAttempts = 288;
+  const expectedScoredAttempts = 288;
   assert(
     summary.attempts === expectedAttempts,
     `the seed replays ${expectedAttempts} offline Attempts (all scored, no direct Sessions)`,
@@ -740,6 +817,10 @@ async function main(): Promise<void> {
   assert(
     summary.readiness.find((entry) => entry.key === "it-json-incident-extraction")?.state.status === "ready",
     "the Multiple Choice Question is Ready from its answer key",
+  );
+  assert(
+    summary.readiness.find((entry) => entry.key === "it-incident-response-order")?.state.status === "ready",
+    "the Ordering Question is Ready from its authored item order",
   );
   assert(
     summary.readiness.find((entry) => entry.key === "sales-northwind-risk-register")?.state.status === "ready",
@@ -989,7 +1070,7 @@ async function main(): Promise<void> {
   assert(business.kpis.attempts === 188, "the Business filter narrows the dashboard to 188 scored Sessions");
   assert(business.kpis.awaitingAssessment === 0, "the Business filter has no awaiting-assessment Attempts");
   const itDashboard = await buildDashboard(summary.organization.id, "it");
-  assert(itDashboard.kpis.attempts === 80, "the IT filter narrows the dashboard to 80 scored Sessions");
+  assert(itDashboard.kpis.attempts === 100, "the IT filter narrows the dashboard to 100 scored Sessions");
   assert(itDashboard.kpis.awaitingAssessment === 0, "the IT filter has no awaiting-assessment Attempts");
   const summaries = await listQuestionSummaries(summary.organization.id);
   const it = summaries.find((entry) => entry.key === "it-json-incident-extraction");

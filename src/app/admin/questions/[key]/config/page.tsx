@@ -13,6 +13,7 @@ import { DownloadIcon } from "@/components/icons";
 import { LifecycleAction } from "@/components/config/LifecycleAction";
 import { exportConfigUnavailableReason, questionConfigFileName } from "@/lib/question-config-file";
 import { ARCHIVED_STATE, statusMarkerClass } from "@/lib/vocabulary";
+import { isAnswerKeyQuestionType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   if (!workbench) notFound();
   const attempts = await countAttempts(organizationId, workbench.question.id);
   const { question, readiness, validation, latestRun } = workbench;
-  const structuralOk = question.type === "multiple_choice" ? false : readiness.hasMaterial;
+  const structuralOk = isAnswerKeyQuestionType(question.type) ? false : readiness.hasMaterial;
   const structuralReason = structuralOk ? "" : readiness.reason;
   const workbenchRevision = `${question.configurationVersion ?? "none"}-${validation?.id ?? "none"}-${readiness.status}`;
   // Export config (#208/#319): the page-head icon downloads the saved version. The

@@ -38,8 +38,11 @@ export async function POST(
   } catch {
     return invalidInputResponse("Send a JSON body.");
   }
+  // Pass the raw array through to the strategy: Multiple choice and Ordering each
+  // validate their own answer channel, including rejecting non-integer ids rather
+  // than silently dropping them into an empty submission (#402).
   const selectedOptionIds = Array.isArray(body.selectedOptionIds)
-    ? body.selectedOptionIds.filter((value): value is number => typeof value === "number")
+    ? (body.selectedOptionIds as number[])
     : undefined;
   const examineeInput = typeof body.examineeInput === "string" ? body.examineeInput : null;
   const timeSpentMs = typeof body.timeSpentMs === "number" ? body.timeSpentMs : undefined;

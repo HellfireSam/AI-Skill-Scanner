@@ -41,7 +41,12 @@ export const EMPTY_QUESTION_LOG_FILTERS: QuestionLogFilters = {
 export const QUESTION_LOG_PATH = "/admin/questions";
 
 /** The Type facet values, in the log's display order. */
-export const QUESTION_LOG_TYPE_FACETS: QuestionType[] = ["multiple_choice", "open_ended", "conversation"];
+export const QUESTION_LOG_TYPE_FACETS: QuestionType[] = [
+  "multiple_choice",
+  "open_ended",
+  "conversation",
+  "ordering",
+];
 
 /** The longest keyword a URL may carry; longer input is truncated, never refused. */
 export const MAX_QUESTION_LOG_KEYWORD_LENGTH = 200;

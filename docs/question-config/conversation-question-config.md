@@ -39,7 +39,7 @@ Consequences an author must internalise:
 | Term | Meaning in this file |
 | --- | --- |
 | **Question** | The assessment item this configuration belongs to. Identified by an immutable **Question Key** (lower-case kebab-case, generated from the title at creation, at most 60 characters). |
-| **Question Type** | The interaction model. This schema is for `conversation`. (The platform also has `open_ended` and `multiple_choice`, which use different configuration content.) |
+| **Question Type** | The interaction model. This schema is for `conversation`. (The platform also has `open_ended`, `multiple_choice` and `ordering`, which use different configuration content; Multiple choice and Ordering are the answer-key family and carry a `null` configuration document.) |
 | **Conversation** | A multi-turn Question: the examinee works with the **Agent Under Test** over several Turns, may branch by editing/retrying earlier Turns, and finishes by confirming the Agent's final reply as the submitted deliverable. |
 | **Turn / Active Path** | One examinee input and the Agent's reply. **Branching** lets the examinee edit or regenerate earlier Turns; only the **Active Path** (the surviving chain) is judged. |
 | **Deliverable** | On a Conversation, the confirmed final Agent reply plus any Agent-generated files on the Active Path. It is the `output` dimension; there is no separate written submission. |
@@ -148,7 +148,7 @@ Legend: **Req** = required by the schema and present in every real export. Optio
 | `unlimitedAttempts` | ✓ | boolean | The explicit Unlimited policy value; when true, `maxAttempts` is inert. |
 | `attemptAggregation` | ✓ | enum | How the Final Score resolves across Attempts: `first`, `latest`, `highest`, `average`. |
 | `fields` | ✓ | array | The rubric. See the field table below. May be empty structurally, but a Conversation with no fields scores nothing, and a scored Conversation needs the five locked prompt rubrics plus at least one case-specific Deliverable field. The current per-Question instrument is generated in [the instrument catalogue](../question-bank/instrument-catalogue.md). |
-| `options` | ✓ | array, length 0 | Always `[]` for a Conversation (answer options belong to Multiple Choice). |
+| `options` | ✓ | array, length 0 | Always `[]` for a Conversation (answer options belong to Multiple Choice; an Ordering Question stores its authored item order in the shell's ordered options rows). |
 
 The Attempt Policy fields (`maxAttempts`, `unlimitedAttempts`, `attemptAggregation`) are deliberately **not** in the configuration fingerprint: changing them never invalidates a Validation certificate.
 

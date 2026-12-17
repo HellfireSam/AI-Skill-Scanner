@@ -62,10 +62,11 @@ async function main(): Promise<void> {
   console.log(`Test database "${databaseName}"\n`);
 
   console.log("The default pilot profile (#168)");
-  // Four pilot Questions (#396): 20 IT Multiple Choice, 41 Business Open-Ended,
-  // the pilot Conversation's 5 and Meeting notes' 5 scored demo Attempts.
+  // Five pilot Questions (#396/#405): 20 IT Multiple Choice, 20 IT Ordering,
+  // 41 Business Open-Ended, the pilot Conversation's 5 and Meeting notes' 5
+  // scored demo Attempts.
   equal(pilot.profile, "pilot", "the summary reports the profile it seeded");
-  equal(pilot.attempts, SEED_COUNTS.pilot.attempts, `the pilot seed produces ${SEED_COUNTS.pilot.attempts} scored Attempts offline (20 + 41 + 5 + 5)`);
+  equal(pilot.attempts, SEED_COUNTS.pilot.attempts, `the pilot seed produces ${SEED_COUNTS.pilot.attempts} scored Attempts offline (20 + 20 + 41 + 5 + 5)`);
   const pilotDashboard = await buildDashboard(pilot.organization.id, null);
   equal(pilotDashboard.kpis.attempts, SEED_COUNTS.pilot.scoredAttempts, `the pilot dashboard analyses the ${SEED_COUNTS.pilot.scoredAttempts} scored Attempts`);
   equal(pilotDashboard.kpis.awaitingAssessment, 0, "the pilot dashboard has no awaiting-assessment Attempts");
@@ -75,27 +76,28 @@ async function main(): Promise<void> {
   );
   equal(
     pilotFunctionAttempts,
-    { business: 51, it: 20 },
-    "the pilot Attempts group into the IT Multiple Choice and Business Open-Ended and Conversation Functions",
+    { business: 51, it: 40 },
+    "the pilot Attempts group into the IT answer-key and Business Open-Ended and Conversation Functions",
   );
   equal(
     pilotDashboard.histogram.reduce((sum, bin) => sum + bin.total, 0),
-    71,
-    "the pilot score histogram contains only the 71 scored Attempts",
+    91,
+    "the pilot score histogram contains only the 91 scored Attempts",
   );
   equal(
     pilotDashboard.questionUsage.map((row) => `${row.questionKey}:${row.attempts}`).sort(),
     [
       "finance-vendor-invoice-audit:41",
+      "it-incident-response-order:20",
       "it-json-incident-extraction:20",
       "meeting-notes-to-action-list:5",
       "operations-fix-prioritisation-evidence:5",
     ],
-    "the pilot per-Question usage covers exactly the four pilot Questions",
+    "the pilot per-Question usage covers exactly the five pilot Questions",
   );
   equal(
     pilotDashboard.finalScores.filter((row) => row.finalScore !== null).length,
-    71,
+    91,
     "the pilot dashboard derives one scored Final Score per scored Attempt",
   );
   equal(
@@ -263,6 +265,17 @@ async function main(): Promise<void> {
   equal(mcUsage?.scoredAttempts, 20, "the Multiple Choice Question reports its 20 scored Attempts");
   equal(mcUsage?.awaitingAttempts, 0, "the Multiple Choice Question has nothing awaiting assessment");
   equal(mcUsage?.tokens, 0, "the Multiple Choice Question records no Agent Under Test tokens");
+  const orderingUsage = dashboard.questionUsage.find((row) => row.questionKey === "it-incident-response-order");
+  equal(orderingUsage?.type, "ordering", "the Ordering Question is typed in the Question record");
+  equal(orderingUsage?.scoredAttempts, SEED_DEMO_BREAKDOWN.orderingScored, "the Ordering Question reports its 20 scored Attempts");
+  equal(orderingUsage?.awaitingAttempts, 0, "the Ordering Question has nothing awaiting assessment");
+  equal(orderingUsage?.tokens, 0, "the Ordering Question records no Agent Under Test tokens");
+  equal(
+    orderingUsage?.avgFinalScore,
+    (SEED_DEMO_BREAKDOWN.orderingCorrect * 100 + SEED_DEMO_BREAKDOWN.orderingIncorrect * 0) /
+      SEED_DEMO_BREAKDOWN.orderingScored,
+    "the Ordering Question's 10 correct and 10 incorrect demo Attempts average 50",
+  );
   const operationsUsage = dashboard.questionUsage.find((row) => row.questionKey === "operations-supplier-escalation-summary");
   assert(operationsUsage !== undefined, "a Question with no Attempts still appears in the record");
   equal(operationsUsage?.attempts, 0, "the not-ready Question reports zero Attempts");
