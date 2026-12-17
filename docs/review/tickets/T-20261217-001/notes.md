@@ -98,8 +98,9 @@ unchanged; all edits are in the revised HTML and the new `proposal/assets/revisi
    adjustment, not requested).
 8. **Stat metas removed** — "(2 courses · 1 assessment)", "(of 4 delivered)" and the course
    counter's "(of 10 in the library)" are all gone.
-9. **"Outstanding work" → "Upcoming Assessments"** card title. Rows stay as shipped (one Not
-   started, three Completed with View report); only the title and metas change.
+9. **"Outstanding work" → "Upcoming Assessments"** card title. In round 1 the rows stayed as
+   shipped (one Not started, three Completed with View report) and only the title and metas
+   changed; round 2 (R2-5) removes the completed rows.
 10. **Due meta lines removed** — every `Dashboard_dueMeta__WkWKF` ("Assessment · Completed … ·
     Final Score … · from Attempt 1") is gone; rows carry the status chip, title and action only.
 11. **Key takeaways swapped with Score breakdown.** Key takeaways now takes the row-2 left slot;
@@ -117,26 +118,24 @@ unchanged; all edits are in the revised HTML and the new `proposal/assets/revisi
 
 **Notes and open points.**
 
-- **Recommended courses are category-based, not gap-based.** The seeded Vendor spend audit Attempt
-  recorded no improvements, so "What to improve" still reads "No improvements were recorded on
-  this Attempt." The Next Steps courses are the Foundational AI Skills ones because that category
-  is below the 80 target (50). If Next steps should follow recorded coaching gaps instead, that
-  needs a recommendation rule (a separate data/spec decision); the mock can be re-pointed once
-  agreed.
+- **Recommended courses are category-based, not gap-based.** In round 1 the seeded Vendor spend
+  audit Attempt recorded no improvements, so "What to improve" read "No improvements were recorded
+  on this Attempt."; round 2 (R2-4) populates two general advice items. Next Steps remains the
+  three Foundational AI Skills courses because that category is below the 80 target (50); with the
+  added Building AI Skills score (60) that category is also below target, so a real recommendation
+  rule may change the set (a separate data/spec decision). The mock can be re-pointed once agreed.
 - **Page-head status strip** still reads "1 Assessment outstanding" (lowercase) — it was not in
   comments 7/9, which target the stat label and the card title. The "All Assessments →" link in
   the card head is unchanged.
-- **Upcoming Assessments rows** still include the three completed Assessments with View report
-  (the shipped home read model combines outstanding and recently completed work). If the renamed
-  card should list only upcoming rows, that is a read-model/filter change to confirm separately;
-  the mock currently keeps the shipped rows and only removes their meta lines.
+- **Upcoming Assessments rows** — superseded by round 2 (R2-5): the completed rows are removed,
+  and the card lists only Not started / In progress Assessments.
 - **Fit rule.** At 1440×900 and 1920×1080 the revised dashboard is still one screen with no page
-  scroll and no clipped card (the 720px grid is split 296 / 203 / 196, and the cards' content fits
-  at 1440×900). The added label descriptions and course column no longer fit the shipped
-  compression at shorter canvases, so below 860px height the page switches to a scrolling
-  layout (cards content-height, nothing clipped) instead of the shipped `overflow: hidden`. This
-  applies to 1280×800, 1366×768 and the ticket-viewer iframe; flag if single-screen at those
-  sizes is still required (it would need smaller type/less copy).
+  scroll and no clipped card (round-2 rows at 1440×900: 253 / 211 / 232). The added label
+  descriptions and course column no longer fit the shipped compression at shorter canvases, so
+  below 860px height the page switches to a scrolling layout (cards content-height, nothing
+  clipped) instead of the shipped `overflow: hidden`. This applies to 1280×800, 1366×768 and the
+  ticket-viewer iframe; flag if single-screen at those sizes is still required (it would need
+  smaller type/less copy).
 - **Wide screens** keep the shipped full-bleed 1440 type/card sizes (no proportional scaling);
   the open T-20261214-005 sizing decision still applies to both dashboards.
 - **Baseline retained:** `proposal/employee-dashboard-baseline.html` (the 1:1 mimic; still
@@ -150,5 +149,63 @@ unchanged.
 **Checks.** No console/network errors; the three recommended-course links resolve to the T-008
 Course Library anchors; baseline and revised screens both open full-tab from the review server.
 Screenshots were kept in `/tmp`, not committed as evidence.
+
+
+## Revision round 2 — second batch of issuer comments (2026-12-17)
+
+Applied on top of round 1 to the same `proposal/employee-dashboard.html` and
+`proposal/assets/revision.css`. The issuer's second batch numbered 1–5; recorded here as R2-1…
+R2-5 to avoid confusion with the first batch.
+
+**R2-1 — Standing widened for a 1×4 label row.** `Dashboard_standing__6IZZ5` grows from ~430px to
+~602px: the dial and the learner label stack in a 200px left column, and the standing block takes
+the rest of the card. The four ladder labels, the band and the four learner-label descriptions are
+now four equal columns in one row (the description cells align under the four ladder segments);
+the current label is still washed. This also shortened the AI fluency card (row 1 is 253px at
+1440×900, down from 296px).
+
+**R2-2 — all three scores in Your Performance, card squished left.** The chart now shows
+Foundational AI Skills 50 (2 assessments), Using AI Skills 100 (1), Building AI Skills 60 (1),
+with the 80 target line and its below/above target labels; Your score is 70/100 (mean of the three
+category averages). The card is confined to the left column: its right edge is at 891.8px and the
+right column starts at 903.8px, so it stops at the dashboard's column split. The row-3 right slot
+is now empty — flagged below. Next Steps still lists the three Foundational AI Skills courses
+(unchanged from round 1).
+
+- **Mock data added for the third score.** The seed has no completed Building AI Skills
+  Assessment (the journey was 0 of 0), so a third score — Building AI Skills 60 — was added for
+  the three-score state. Derived figures were adjusted so the screen stays consistent: AI fluency
+  65 (mean of 0, 100, 100, 60; still Practicing), Assessments completed 4, journey Building 1 of
+  1, Your score 70. The AI-fluency percentile is kept at 47th for the mock, and no `src` data or
+  rule was changed. A real implementation would use actual category averages; flag if the mock
+  should instead show the real two-score state.
+
+**R2-3 — source meta removed.** "From Vendor spend audit · Attempt 1" is gone from the Key
+takeaways card head.
+
+**R2-4 — What to improve populated.** Two general prompting-advice items from the shared catalogue
+(#412): "State the task clearly in your prompts." and "Specify the output format in your prompts."
+The seeded Vendor spend audit Attempt scored 100 on its fields, so the live data has no
+improvement items; these are mock coaching items consistent with the below-target Foundational AI
+Skills category. Real implementation needs field-level gaps (or a coaching-rules change) to pick
+these; flag if the coaching source should change.
+
+**R2-5 — Upcoming Assessments shows only Upcoming rows.** The three Completed rows (Prompt
+foundations, Vendor spend audit, Walkthrough check) are removed; the card now holds only
+"Not started · Meeting notes to action list · Start", centred in the card body. An In progress
+Assessment would also be listed; the mock data has none. The Upcoming Assessments stat stays 1.
+
+**Fit after round 2.** At 1440×900 and 1920×1080 the page is still one screen with no clipped card;
+grid rows at 1440×900 are 253 / 211 / 232. The scroll layout still applies below 860px height:
+1280×800 content is ~829px, 1366×768 ~781px, and the ticket-viewer iframe scrolls. The shipped
+single-screen-at-1280/1366 contract is not met (a further adjustment would need smaller type or
+less copy); flag.
+
+**Open question.** After the performance card moved left, the bottom-right quadrant is empty. If
+it should hold another block, or if Your Performance should stay full width with only its content
+squished left, confirm.
+
+**Files.** Same as round 1: `proposal/employee-dashboard.html`, `proposal/assets/revision.css`
+(updated); baseline reference unchanged.
 
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.

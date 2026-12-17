@@ -1,6 +1,8 @@
-/* T-20261217-001 — issue comments 1–15 applied to the current shipped Employee
-   dashboard baseline. Loaded after current-src.css and the baseline reset, so it
-   only changes what the comments ask for; the shipped tokens and components stay. */
+/* T-20261217-001 — the issuer's revision comments applied to the current shipped
+   Employee dashboard baseline. Loaded after current-src.css and the baseline
+   reset, so it only changes what the comments ask for; the shipped tokens and
+   components stay. Two comment rounds are folded in (round 1 = items 1–15,
+   round 2 = items 16–20 in the ticket notes). */
 
 /* 1 — bring the top bar to the front, covering the hero visuals behind it */
 .Dashboard_app__lJYGg .site-header {
@@ -16,17 +18,40 @@
   gap: 0;
 }
 
-/* 5 — learner label descriptions in place of the percentile sentence and the
-   Department / Function / Organization columns under the ladder */
+/* 5 / 16 — learner label descriptions in place of the percentile sentence and
+   the rank columns, now as a 1×4 row under the ladder. The dial and learner
+   label stack in a narrow left column so the standing block can grow from
+   ~430px to the rest of the card (~605px). */
+.rev-fluency .Dashboard_fluencyBody__df_OC {
+  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: clamp(14px, 1.6vw, 22px);
+  row-gap: calc(var(--vs) * 6px);
+  align-items: center;
+}
+.rev-fluency .Dashboard_dial__uAGJi {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+}
+.rev-fluency .Dashboard_level__ii4ei {
+  grid-column: 1;
+  grid-row: 2;
+}
+.rev-fluency .Dashboard_standing__6IZZ5 {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  justify-content: center;
+}
 .rev-defs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: calc(var(--vs) * 3px) 10px;
-  margin: calc(var(--vs) * 4px) -6px 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: calc(var(--vs) * 5px) -8px 0;
 }
 .rev-def {
   min-width: 0;
-  padding: calc(var(--vs) * 2px) 6px;
+  padding: calc(var(--vs) * 2px) 8px;
   border-radius: 8px;
 }
 .rev-def dt {
@@ -59,16 +84,17 @@
   gap: calc(var(--vs) * 20px);
 }
 
-/* 11 — Key takeaways takes the score-breakdown slot (row 2, left) and the
-   performance card takes the full-width bottom row */
+/* 11 / 17 — grid: Key takeaways takes the row-2 left slot; Your Performance
+   sits in the row-3 left column only, so its right edge stops at the dashboard's
+   column split. The row-3 right slot is intentionally empty. */
 .rev-grid {
-  grid-template-rows: 1.30fr 0.89fr 0.86fr;
+  grid-template-rows: 1.09fr 0.91fr 1fr;
 }
 .rev-grid > .Dashboard_take__Puwbu {
   grid-column: auto;
 }
 .rev-grid > .rev-performance {
-  grid-column: 1 / -1;
+  grid-column: 1;
 }
 
 /* 12 — Key takeaways becomes three columns; Next Steps is the right column */
@@ -141,19 +167,25 @@
   text-underline-offset: 2px;
 }
 
-/* 10 — Upcoming Assessments rows carry status, title and action only; tighten
-   the rows so all four fit without a scrollbar */
+/* 10 / 20 — Upcoming Assessments: status + title + action only, and only the
+   In progress / Not started rows remain (the completed rows are removed in the
+   markup). A single upcoming row sits centred in the card body. */
+.rev-grid .Dashboard_due__HH7CY {
+  justify-content: center;
+}
 .rev-grid .Dashboard_dueRow__ZlPAN {
+  flex: 0 0 auto;
   padding: calc(var(--vs) * 2px) 0;
 }
 .rev-grid .Dashboard_start__JiT5o {
   height: calc(var(--vs) * 32px);
 }
 
-/* 13–15 — Your Performance: no peer average, chart title "Score", single-series
-   bars spread across the full-width card */
+/* 13–15 / 18 — Your Performance: no peer average, chart title "Score",
+   single-series bars for the three assessment types, card narrowed to the
+   left column (right edge at the column split). */
 .rev-performance .Dashboard_breakdownBody__IX_Rw {
-  grid-template-columns: minmax(0, 0.42fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 0.38fr) minmax(0, 2fr);
 }
 .rev-performance .Dashboard_peers__lYxAc {
   justify-content: center;
@@ -177,7 +209,7 @@
   gap: 0;
 }
 .rev-performance .Dashboard_barColumn__LwK3v {
-  width: clamp(36px, 4vw, 64px);
+  width: clamp(34px, 3.2vw, 54px);
 }
 .rev-performance .Dashboard_chartTop__SmkkP {
   line-height: 1.2;
@@ -189,9 +221,9 @@
   margin-top: calc(var(--vs) * 3px);
 }
 
-/* Below the 1440×900 single-screen canvas the revised dashboard has more content
-   than the shipped compression can absorb, so the page scrolls like the other
-   product surfaces instead of clipping a card. 1440×900 and taller stay one screen. */
+/* Below the 1440×900 single-screen canvas the revised dashboard scrolls like
+   the other product surfaces instead of clipping a card. 1440×900 and taller
+   stay one screen. */
 @media (max-height: 860px) {
   .Dashboard_app__lJYGg {
     height: auto;
