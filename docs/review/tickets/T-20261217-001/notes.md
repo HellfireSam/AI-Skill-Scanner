@@ -208,4 +208,26 @@ squished left, confirm.
 **Files.** Same as round 1: `proposal/employee-dashboard.html`, `proposal/assets/revision.css`
 (updated); baseline reference unchanged.
 
+
+## Revision round 3 — third batch of issuer comments (2026-12-17)
+
+**R3-1 — learner label under the dial reduced.** `.Dashboard_levelName__Nh_hm`
+("Practicing") steps down from the 30px display size to **24px**
+(`calc(var(--fs-display) * 0.8)`). The dial, the "Above 47% of peers" line and the standing
+block are unchanged.
+
+**R3-2 — "Your score" nudged right.** The left score block in Your Performance now has 14px left
+padding (`padding-left: calc(var(--ts) * 14px)`), moving the "Your score" label and 70/100 from
+x=42.3 to x=56.3 at 1440. The chart and its three bars are unchanged.
+
+**R3-3 — card titles slightly smaller.** The five card titles (Your AI fluency, Learning progress,
+Key takeaways, Upcoming Assessments, Your Performance) step from 19px to ~**17.5px**
+(`calc(var(--fs-heading) * 0.92)`). The three Key takeaways column headings (What you do well,
+What to improve, Next Steps) step down with them so the hierarchy inside the card stays right;
+the smaller "Your standing" and "Your assessment journey" sub-headings (15px) are unchanged.
+
+**Fit after round 3.** Unchanged in structure: 1440×900 and 1920×1080 are one screen with no
+clipped card (rows at 1440×900 are 253 / 211 / 232); shorter canvases scroll (1280×800 ≈827px,
+1366×768 ≈779px, 1440×790 ≈805px). The bottom-right quadrant is still empty after R2-2.
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.

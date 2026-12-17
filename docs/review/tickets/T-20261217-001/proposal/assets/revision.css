@@ -38,6 +38,10 @@
   grid-column: 1;
   grid-row: 2;
 }
+/* 21 — the learner label under the dial steps down from the display size */
+.rev-fluency .Dashboard_levelName__Nh_hm {
+  font-size: calc(var(--fs-display) * 0.8);
+}
 .rev-fluency .Dashboard_standing__6IZZ5 {
   grid-column: 2;
   grid-row: 1 / span 2;
@@ -69,6 +73,13 @@
 }
 .rev-def--current {
   background: var(--rf-wash-2);
+}
+
+/* 23 — slightly smaller titles at the top of each card; the coaching column
+   headings step down with them so the hierarchy inside Key takeaways stays right */
+.rev-grid .Dashboard_cardTitle__zz3lE,
+.rev-grid .Dashboard_takeColHeading__rf1zJ {
+  font-size: calc(var(--fs-heading) * 0.92);
 }
 
 /* 6–8 — Learning progress: two assessment counts, no course counter and no
@@ -189,6 +200,7 @@
 }
 .rev-performance .Dashboard_peers__lYxAc {
   justify-content: center;
+  padding-left: calc(var(--ts) * 14px);
 }
 .rev-performance .Dashboard_peerRow__M_XIB {
   margin-top: 0;
