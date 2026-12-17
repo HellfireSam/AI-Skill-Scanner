@@ -186,13 +186,15 @@
 }
 .rev-grid .Dashboard_dueRow__ZlPAN {
   flex: 0 0 auto;
-  padding: calc(var(--vs) * 2px) 0;
+  padding: calc(var(--vs) * 8px) 0;
 }
 /* 24 — Start / Resume: slightly smaller, orange primary treatment (product
    .btn-primary: orange fill with ink text and icon; ink hover) */
 .rev-grid .Dashboard_start__JiT5o {
+  width: calc(var(--ts) * 96px);
+  justify-content: center;
   height: calc(var(--vs) * 28px);
-  padding: 0 calc(var(--ts) * 11px);
+  padding: 0 calc(var(--ts) * 10px);
   gap: calc(var(--ts) * 5px);
   border-radius: 8px;
   border-color: var(--rf-orange);

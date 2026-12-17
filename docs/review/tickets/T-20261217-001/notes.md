@@ -293,4 +293,24 @@ re-added. The chart title stays "Score", the 80 target line and its below/above 
 the card width/rows are unchanged. If you want the overall Peer average number back in the left
 block alongside "Your score", say so.
 
+
+## Revision round 8 — button width/spacing, card title, first course name (2026-12-17)
+
+**R8-1 — same-width Start / Resume and more room around the row divider.** Both actions are now a
+fixed **96px** wide at 1440 with centred content (Resume was 95px, Start 75px), still 28px tall,
+13.5px type and orange filled with ink text. Row vertical padding goes from 2px to **8px**, so the
+first button's bottom sits 12px above the divider line and the second button's top 9px below it
+(was roughly 6px / 6px). Card height and fit are unchanged.
+
+**R8-2 — "Your AI fluency" → "Your AI Fluency Score"** card title (issuer's capitalisation). The
+card id and aria wiring are unchanged.
+
+**R8-3 — first Next Steps course renamed to "Prompting Foundations".** The full catalogue title
+"Prompting Foundations: Role, Task and Context" is 341px plus the 45px "· 25 min" meta against a
+300px row, so it wrapped. Shown as **"Prompting Foundations"** the row is one line. The link still
+targets the same T-008 Course Library row (`#prompting-foundations`), whose own title stays the
+full catalogue name; if the catalogue itself should be renamed that is a T-008/`src` change to
+confirm. The second and third courses still wrap to two lines — only the first was renamed, as
+asked; say if you want those shortened too.
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.
