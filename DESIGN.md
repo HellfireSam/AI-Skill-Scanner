@@ -211,7 +211,7 @@ rather than an ad-hoc size.
 | Page title | 40px serif 400 (38px ≤1023px, 34px ≤639px) | `.page-title` |
 | Section title | 20px sans 700 | `.section-title` |
 | Sub-title | 16px 700 | `.sub-title` |
-| Question/entity title and table header | 15px 700 | `.row-title`, `table.data th` |
+| Question/entity title and table header | 15px 500 | `.row-title`, `table.data th` |
 | Table row | 14px | `table.data td` |
 | Body | 15px | `.body-copy` |
 | Section sub-line | 14px muted | `.section-sub` |
@@ -219,7 +219,9 @@ rather than an ad-hoc size.
 | Helper | 13px muted | `.hint` / `.helper` |
 | Micro metadata (non-interactive only) | 12px | `.micro` |
 
-Table headers are larger than their rows. The role scale floors at 12px; the only sub-12px exceptions in the
+Table headers are larger than their rows. Table column headers and row title links are sentence case at
+medium/500 weight; no table cell is a whole-line bold block, while inline emphasis (`strong`/`b`) keeps
+bold. The role scale floors at 12px; the only sub-12px exceptions in the
 shipped code are compact metadata styles that predate the scale (the chat token ring's centre percentage, the
 replay log's subline and the flagged-message status). Serif display is for
 display only (page titles and the chat session title); UI and body copy are Arimo. **No uppercase, no
@@ -256,6 +258,11 @@ and a hairline divider, and the favicon crops the PwC colour mark from the same 
   **variant A max-width cap**: above 1440 its content frames at 1450px and centres while type,
   cards and spacing keep their 1440 design sizes. The shared recurring header (52px employee, 56px
   admin) stays full-width/fixed and is never part of a content cap.
+- **Width stability**: the root reserves the vertical scrollbar gutter (`scrollbar-gutter: stable`) so
+  short and long lists share one content width; each surface keeps one consistent max width; active
+  filter, tab and index states change colour/underline only and never font weight; and an empty state
+  takes the same content width as the table it replaces, so switching tabs or filters never shifts the
+  page.
 - Focus is a 2px black outline with 2px offset. The composer focus is a double black hairline. Selection
   uses the warm orange tint.
 - **Motion is one grammar, not decoration**: `--ease: cubic-bezier(0.2, 0.7, 0.2, 1)` with 150ms for
@@ -267,10 +274,17 @@ and a hairline divider, and the favicon crops the PwC colour mark from the same 
 ## 3. Icons
 
 One authored SVG set on a 24px grid, 1.75 stroke, drawn paths only (`src/components/icons.tsx`): chevron,
-arrow, sliders, settings, copy, edit, refresh, paperclip, download, file, check, alert, info, close,
-clock, plus, external, terminal, agent mark, sign-out, menu. No emoji, no Unicode glyph icons, no icon
-dependency. Icons size by class (`icon` 20px, `icon-sm` 16px, `icon-lg` 24px); an icon that is the only
-content of a control carries an explicit `aria-label` and the decorative ones are `aria-hidden`.
+arrow, sliders, settings, copy, edit, refresh, paperclip, download, file, document, check, alert, info,
+close, clock, plus, external, terminal, agent mark, sign-out, menu, eye, bin and list. The pen icon is
+the existing Edit icon (`EditIcon`). No emoji, no Unicode glyph icons, no icon dependency. Icons size by
+class (`icon` 20px, `icon-sm` 16px, `icon-lg` 24px); an icon that is the only content of a control carries
+an explicit accessible name and the decorative ones are `aria-hidden`.
+
+The icon-only row-action mapping is fixed: **Eye** = Preview / Open examinee view, **Bin** = Delete,
+**Edit (pen)** = Edit / Config, **List** = Sessions, **Document** = Reports. Icon-only row actions render
+through `IconActionLink` / `IconActionButton` as a 32px square with both a `title` tooltip and an
+accessible name; Delete keeps its confirmation dialog. Primary actions, form and dialog buttons and the
+Assessment builder bar's Save draft / Publish stay text.
 
 ## 4. Chrome and navigation
 
@@ -356,17 +370,28 @@ their configuration names, **Prompt injection** and **Relevance check**.
   Secondary = transparent with a 2px black rule, hover inverts. Ghost/quiet and link buttons for tertiary
   actions. No radius, no shadow, no icons-without-labels unless the control is an icon action with an
   `aria-label`.
-- **Icon actions** (`icon-btn`): 32px square, hairline hover; message copy/edit/regenerate controls are
-  icon buttons visible on hover and focus on pointer devices and always visible on touch viewports.
-  The field info chip is the one smaller visual (18px) that keeps the 32px pointer target (#191).
+- **Icon actions** (`icon-btn`, `IconActionLink` / `IconActionButton`): 32px square, hairline hover, with
+  a `title` tooltip and an accessible name; the row-action mapping is Eye Preview / Open examinee view,
+  Bin Delete, pen Edit / Config, List Sessions and Document Reports, and Delete keeps its confirmation
+  dialog. Message copy/edit/regenerate controls are icon buttons visible on hover and focus on pointer
+  devices and always visible on touch viewports. The field info chip is the one smaller visual (18px)
+  that keeps the 32px pointer target (#191). Primary actions, form/dialog buttons and the builder bar's
+  Save draft / Publish stay text.
 - **Fields**: 1px hairline, 46px height, focus is a 2px black inset ring. Textareas grow. Labels are
   sentence-case bold 13px (`field-label`); hints are 13px muted. Errors sit beside the action that
   produced them.
 - **Panels**: a 2px black rule opens the block (`panel`/`panel-head`); inside, flat hairline tables and
   definition lists (`kv` rows). No box around a panel.
 - **Tables**: `table.data` — 2px black head rule, 1px row hairlines, no zebra strips, tabular numerals,
-  right-aligned numeric columns; narrow screens stack rows into labelled blocks instead of scrolling the
-  page sideways.
+  right-aligned numeric columns; table column headers are sentence case at medium/500 weight, row title
+  links are medium and no table cell is a whole-line bold block; narrow screens stack rows into
+  labelled blocks instead of scrolling the page sideways.
+- **List controls** (`ListControls`, pure helpers in `src/lib/list-controls.ts`): the one toolbar above
+  a list — keyword search, facet filters, `Sort by` and a result count. **URL-held mode** serves
+  server-driven lists with a GET/navigation that preserves the query; **controlled mode** serves
+  client-side lists through caller-owned state. The pure helpers parse and serialise the canonical
+  query, resolve sort order and match keywords and facets. List filters render as labelled selects with
+  an All option; active state is colour/underline only.
 - **Summary band**: one flat grey band of measured facts with units and n (`SummaryBand`/`SummaryCell`) —
   never a KPI-card grid and never four separate cards.
 - **Charts**: flat horizontal bars on a hairline grid, charcoal/orange/tangerine/faint-grey, labelled with

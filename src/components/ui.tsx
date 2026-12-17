@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ButtonHTMLAttributes, ComponentProps } from "react";
 import { DIMENSION_LABELS, QUESTION_TYPE_LABELS, type QuestionType } from "@/lib/types";
 
 /**
@@ -92,6 +93,60 @@ export function PageHeader({
 }
 
 /** One filter tab in a flat scope/readiness strip (black underline when active). */
+/**
+ * The shared icon-only row action: a 32px square control whose accessible name
+ * and tooltip both come from `label` (#414). The caller passes the icon as its
+ * only content; row-action icons are Eye (Preview), Bin (Delete), Edit (Config),
+ * List (Sessions) and Document (Reports). Primary actions and form/dialog
+ * buttons stay text.
+ */
+export function IconActionButton({
+  label,
+  icon,
+  className = "",
+  type = "button",
+  ...props
+}: {
+  label: string;
+  icon: React.ReactNode;
+  className?: string;
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label" | "title" | "children">) {
+  return (
+    <button
+      {...props}
+      type={type}
+      className={className === "" ? "icon-btn" : `icon-btn ${className}`}
+      title={label}
+      aria-label={label}
+    >
+      {icon}
+    </button>
+  );
+}
+
+/** The link form of the shared icon-only row action. */
+export function IconActionLink({
+  label,
+  icon,
+  className = "",
+  ...props
+}: {
+  label: string;
+  icon: React.ReactNode;
+  className?: string;
+} & Omit<ComponentProps<typeof Link>, "aria-label" | "title" | "children">) {
+  return (
+    <Link
+      {...props}
+      className={className === "" ? "icon-btn" : `icon-btn ${className}`}
+      title={label}
+      aria-label={label}
+    >
+      {icon}
+    </Link>
+  );
+}
+
 export function FilterLink({
   href,
   active,

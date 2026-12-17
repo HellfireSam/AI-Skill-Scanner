@@ -163,10 +163,13 @@
 }
 
 .emptyPanel {
+  /* Same content width as the table it replaces (#414): switching tabs never
+     changes the page's content width. */
+  width: 100%;
+  box-sizing: border-box;
   background: #fff;
   border: 1px solid var(--line);
   padding: 36px 40px;
-  max-width: 720px;
 }
 
 .emptyTitle {
@@ -190,7 +193,7 @@
   margin: 0;
   font-family: var(--sans);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.35;
   color: var(--ink);
 }
@@ -309,7 +312,7 @@
   border-bottom: 2px solid var(--ink);
   font-family: var(--sans);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink);
   white-space: nowrap;
 }

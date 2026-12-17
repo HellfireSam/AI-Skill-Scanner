@@ -20,6 +20,9 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    /* Reserve the vertical scrollbar gutter so a short list and a long list
+       keep the same content width (#414). */
+    scrollbar-gutter: stable;
   }
 
   body {
@@ -181,15 +184,22 @@
     letter-spacing: 0;
     color: var(--ink);
   }
-  /* The sans display roles share one face, weight and ink colour; the role is
-     the size. */
+  /* The sans display roles share one face and ink colour; the role is the
+     size. Section titles stay 700; row titles and table headers are sentence
+     case at medium/500 weight, never an all-bold line (#414). */
   .section-title,
-  .sub-title,
+  .sub-title {
+    font-family: var(--sans);
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink);
+  }
   .row-title,
   table.data th,
   .data-table thead th {
     font-family: var(--sans);
-    font-weight: 700;
+    font-weight: 500;
     letter-spacing: 0;
     text-transform: none;
     color: var(--ink);
@@ -739,6 +749,76 @@
     width: 17px;
     height: 17px;
   }
+  .icon-btn[aria-disabled="true"],
+  .icon-btn:disabled,
+  .icon-btn-disabled {
+    color: var(--faint);
+    cursor: not-allowed;
+  }
+  .icon-btn[aria-disabled="true"]:hover,
+  .icon-btn:disabled:hover,
+  .icon-btn-disabled:hover {
+    background: transparent;
+    border-color: transparent;
+    color: var(--faint);
+  }
+
+  /* List controls (#414): one toolbar above a list — keyword search, facet
+     filters, Sort by and the result count. URL-held and controlled lists share
+     these classes; state is colour/underline only. */
+  .list-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 20px;
+    width: 100%;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .list-controls-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .list-controls-search {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .list-controls-search .input {
+    width: 280px;
+    max-width: 100%;
+  }
+  .list-controls-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 16px;
+  }
+  .list-controls-fields .select {
+    min-width: 150px;
+    max-width: 240px;
+  }
+  .list-controls-count {
+    margin: 0 0 0 auto;
+    padding-bottom: 12px;
+    white-space: nowrap;
+  }
+  @media (max-width: 639px) {
+    .list-controls-search {
+      width: 100%;
+      flex-wrap: wrap;
+    }
+    .list-controls-search .input {
+      flex: 1 1 180px;
+      width: auto;
+    }
+    .list-controls-count {
+      margin-left: 0;
+      white-space: normal;
+    }
+  }
 
   /* state ---------------------------------------------------------- */
   .status {
@@ -859,7 +939,7 @@
   .filter-link-active {
     border-bottom-color: var(--ink);
     color: var(--ink);
-    font-weight: 700;
+    /* State is colour/underline only: the active filter keeps the same weight (#414). */
   }
 
   /* summary band --------------------------------------------------- */
@@ -1373,7 +1453,7 @@
       display: block;
       margin-bottom: 2px;
       font-size: var(--text-table-header);
-      font-weight: 700;
+      font-weight: 500;
       color: var(--muted);
     }
     table.data.table-stack td[data-label=""]::before {
@@ -1548,7 +1628,7 @@
     text-decoration-thickness: 2px;
   }
   .strong-link {
-    font-weight: 700;
+    font-weight: 500;
     color: var(--ink);
     text-decoration: none;
   }
@@ -1558,6 +1638,7 @@
     text-underline-offset: 3px;
   }
   .empty {
+    width: 100%;
     border: 1px solid var(--line);
     background: var(--grey-50);
     padding: 32px 16px;

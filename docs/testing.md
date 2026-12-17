@@ -23,9 +23,9 @@ The lane table below is generated from the suite registry by `npm run status:gen
 <!-- suite-lanes:start -->
 | Command | Lane | What it runs |
 |---|---|---|
-| `npm test` | fast | every fast-lane suite — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (35 suites; the parity oracle runs as a standalone script) |
+| `npm test` | fast | every fast-lane suite — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (37 suites; the parity oracle runs as a standalone script) |
 | `npm run test:integration` | integration | every integration-lane suite (35 suites; seeded suites clone template databases, while schema/storage/materials-files/template and build-dependent `boot` keep their own setup — `boot` needs `npm run build` first, which CI's quality job provides) |
-| `npm run test:all` | both | every non-e2e suite (70 suites) |
+| `npm run test:all` | both | every non-e2e suite (72 suites) |
 <!-- suite-lanes:end -->
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
