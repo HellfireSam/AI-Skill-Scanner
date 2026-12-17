@@ -324,4 +324,14 @@ and the two "What to improve" items now read "State the task clearly in your pro
 well only, say so; it is applied to both coaching columns for consistency.) This is mock coaching
 copy; no `src` data or rule changed.
 
+
+## Revision round 10 — Your Performance x-axis meta removed (2026-12-17)
+
+**R10-1 — per-category count/target lines removed.** The small lines under the Your Performance
+x-axis ("2 assessments · 30 below target", "1 assessment · 20 above target", "1 assessment · 20
+below target") are gone; only the three category names stay. The 80 target line stays (now
+unlabelled in the chart; the aria-label still names the target and both series' values). The freed
+height goes to the plot: it grows from ~110px to ~127px at 1440×900. Bars, legend, values and card
+height are unchanged; no data or layout change beyond the removed lines.
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.
