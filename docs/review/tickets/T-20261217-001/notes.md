@@ -313,4 +313,15 @@ full catalogue name; if the catalogue itself should be renamed that is a T-008/`
 confirm. The second and third courses still wrap to two lines — only the first was renamed, as
 asked; say if you want those shortened too.
 
+
+## Revision round 9 — What you do well copy (2026-12-17)
+
+**R9-1 — What you do well uses the issuer's two points.** The coaching bullets are now
+**"You validated the AI's output"** and **"You defined the audience in your prompt"**, replacing
+the seeded strengths. Terminal full stops are removed from the coaching points: the two strengths
+and the two "What to improve" items now read "State the task clearly in your prompts" and
+"Specify the output format in your prompts". (If the no-full-stop rule was meant for What you do
+well only, say so; it is applied to both coaching columns for consistency.) This is mock coaching
+copy; no `src` data or rule changed.
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.
