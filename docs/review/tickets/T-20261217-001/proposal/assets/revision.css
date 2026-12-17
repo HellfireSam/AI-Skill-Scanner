@@ -62,15 +62,21 @@
   padding: calc(var(--vs) * 2px) 8px;
   border-radius: 8px;
 }
+/* the label names are already above the ladder; keep the <dt> for assistive
+   tech only (visually hidden), so the description starts right under the bar */
 .rev-def dt {
-  font-family: var(--rf-serif);
-  font-size: var(--fs-small);
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--fc-ink);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 .rev-def dd {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: calc(var(--fs-small) * 0.96);
   line-height: 1.3;
   color: var(--fc-mut);

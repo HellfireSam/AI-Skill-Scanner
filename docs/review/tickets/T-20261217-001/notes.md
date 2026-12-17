@@ -364,4 +364,16 @@ the column headings, and the ladder hover titles were updated to the same shorte
 The rest of the copy and its punctuation are unchanged; layout and fit are unaffected (1440×900
 still one screen).
 
+
+## Revision round 13 — repeated label names removed from the description row (2026-12-17)
+
+**R13-1 — no bold label inside each description cell.** The `<dt>` names (Foundational, Emerging,
+Practicing, Fluent) that sat at the top of each description cell are now **visually hidden** — the
+labels already sit above the ladder bar, so the descriptions start directly under it, aligned under
+their four columns. The `<dt>` elements stay in the DOM as screen-reader-only labels (the ladder
+label row is `aria-hidden`), so assistive tech still hears label + description. The active
+Practicing cell keeps its wash. Description copy, type and the card's 5px bottom padding are
+unchanged; the standing block is now ~180px high (descriptions 117.5px) and the card keeps its
+252.7px height at 1440×900. Fit is unchanged (single screen at the verified sizes).
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.
