@@ -247,8 +247,8 @@ and a hairline divider, and the favicon crops the PwC colour mark from the same 
   hairlines divide. **One rule per section title**: a panel's own head is the section head, so no
   group-label-plus-rule band sits above another rule and no titleless rule opens a page footer (a
   dialog's own footer rule belongs to the dialog frame, not to a section). The one-line
-  head is reused by the Question, Scoring, Agent and Reference conversation tabs, the New Question form,
-  the Question-Session register and the Evaluation result view; a group head survives only where it genuinely
+  head is reused by the Question, Scoring, Agent and Reference conversation tabs, the in-Assessment
+  Add question flow, the Question-Session register and the Evaluation result view; a group head survives only where it genuinely
   groups sub-content, never as an orphaned label.
 - 8px base spacing. 40px page gutters at desktop (28px tablet, 20px phone); 56–64px between sections;
   generous whitespace inside tables and panels.
@@ -292,7 +292,7 @@ Assessment builder bar's Save draft / Publish stay text.
 
 - **Admin header** (56px white, `AppTopbar`): the PwC logo and the quiet serif AI Skill Scanner wordmark
   on the left — no role, no page title; primary navigation
-  **Dashboard · Question log · Assessments · Manage Accounts**; a **Settings** menu (operator console only: Usage & cost,
+  **Dashboard · Assessments · Manage Accounts**; a **Settings** menu (operator console only: Usage & cost,
   Configuration register, Platform record) and an **account avatar menu** (name, email, role,
   Organization, Sign out) on the right. Role appears **only** in the account menu. The 56px admin
   header is shared by every admin page so moving between admin surfaces never changes the chrome.
@@ -302,7 +302,8 @@ Assessment builder bar's Save draft / Publish stay text.
   Assessments, Assessment report, Course Library) renders this same `EmployeeTopbar`; it is fixed at
   52px and is not scaled by a dashboard sizing layer.
 - **Active navigation** is a 3px orange underline flush with the header edge. Admin primary navigation
-  is four places; operator views live behind Settings and never compete with daily navigation.
+  is three places (Dashboard, Assessments, Manage Accounts); operator views live behind Settings and
+  never compete with daily navigation.
 - **Menus** are plain disclosures, not ARIA menus: opening moves focus to the first control, Escape
   closes and returns focus to the trigger, clicking outside closes.
 - **Footer**: a slim grey band with one-line provenance statements, never a second navigation.
@@ -475,7 +476,8 @@ their configuration names, **Prompt injection** and **Relevance check**.
 
 ## 7. Admin surfaces
 
-`/admin/dashboard`, `/admin/questions`, `/admin/questions/new`, `/admin/questions/[key]/config`,
+`/admin/dashboard`, `/admin/questions` (redirects to Assessments), `/admin/questions/new` (redirects to
+Assessments), `/admin/questions/[key]/config`,
 `/admin/questions/[key]/sessions`, `/admin/questions/[key]/examinee`, `/admin/assessments`,
 `/admin/assessments/[id]`, `/admin/assessments/[id]/preview`, `/admin/people`, `/admin/cost`,
 `/admin/configuration`, `/admin/platform`.
@@ -536,7 +538,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   itself with one persistent word-only shell line **Preview Run — no Attempt recorded**. Entry is the
   Preview action on the Assessments list row and **Preview assessment** in the builder bar. The gate
   is **material-valid** (Ready gates employees only): each Question is checked with the same rule
-  and reason as the Question log, Session register and Examinee preview page; a blocked gate shows
+  and reason as the Assessments list, Session register and Examinee preview page; a blocked gate shows
   the reason and the blocker list. The journey offers **Next question** and on the last Question
   **Finish preview**, ending on the **Assessment report in preview mode**, computed in memory from
   the Preview Sessions with the same aggregation, learner label, strengths/gaps and **Next steps** — no
@@ -544,17 +546,6 @@ their configuration names, **Prompt injection** and **Relevance check**.
   builder** and **Preview again**. Preview Runs never create an Attempt, a report row, a monitoring
   count, a peer or a percentile; their Preview Sessions remain in the Session register's **Preview
   Runs** table.
-- **Question log**: a flush table of Questions under the composable **Function**, **Question type** and
-  **Keyword** filters, with no summary band and no footnote. The columns are **Question ·
-  Question type · Function · Status · Sessions · Avg score · Config · Report · Preview**; a
-  Question's count column is **Sessions** (the per-Question Session records) plus **Avg score**.
-  Question type is its own plain-label column, the Question key leaves the title cell, and the
-  three row actions are right-aligned main headers with no Actions group. Readiness is a marked word
-  with its reason, sessions/average are plain numbers, and Archived keeps its marker. The keyword
-  search is labelled **Search question title** (its matcher still covers the immutable Question key
-  as well as the title). The filter state lives in the query string: every facet link and the search
-  form rewrite it, a copied URL restores the view, and clear-filters returns to the unfiltered log.
-  The Function filter is **All functions / Business / IT**.
 - **Manage Accounts** (`/admin/people`, T-20261214-004): a **Directory-led** page with the page-head
   **Manage Accounts** title/subtitle and one **New account** primary action; the always-expanded
   Employee access form is retired from the page flow. **New account** opens the add-account workflow
@@ -811,10 +802,7 @@ per-Question report link in the journey and no Attempt overview page (Start / Re
 resolve straight into the current Question). Moving with an arrow records the answer as a pending
 Session (Multiple choice selection, the Ordering arrangement, the Single prompt run, or the finished Conversation) with no
 score and no judge; an answered Question reopens with its saved answer (Multiple choice, Ordering and Single
-prompt editable and re-answerable; an unanswered Ordering Question reopens in its stable scrambled order and an answered one in the submitted order; a finished Conversation read-only), Next is inert until the
-current Question has an answer, and **Submit assessment** is enabled once every Question has an
-answer. Judging starts only at **Submit assessment** or the deadline auto-submit; the report then
-opens in its scoring or completed state.
+prompt editable and re-answerable; an unanswered Ordering Question reopens in its stable scrambled order and an answered one in the submitted order; a finished Conversation read-only). **Next always advances when navigation is ready** (#420, ADR-0083): an empty Multiple choice, untouched Ordering, empty Single prompt or zero-Turn Conversation is a skip — no Session record is created and the Question stays unanswered, counting 0 at Submit with no new skipped state — while a valid Single prompt, touched Ordering or Conversation with Turns saves; a non-empty Single prompt below its 10-character minimum keeps its block. **Submit assessment** is always available in an in-progress Attempt; when unanswered Questions remain it opens one confirmation dialog (**Keep working** primary, **Submit assessment** secondary) and otherwise proceeds directly, saving the current answer first and settling live Sessions. Judging starts only at **Submit assessment** or the deadline auto-submit; the report then opens in its scoring or completed state.
 
 **Single-Turn runners** (Multiple Choice, Ordering, Single prompt) keep the page shell: a serif question title and
 ledge, the Statement and one response surface, a countdown, and (for Admin Preview Runs only) the result

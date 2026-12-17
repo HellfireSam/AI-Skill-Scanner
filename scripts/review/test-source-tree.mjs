@@ -34,9 +34,9 @@ async function main() {
   if (!dashboardFrame) failures.push("dashboard capture did not load");
   else if (!(await dashboardFrame.locator("text=Dashboard").count())) failures.push("dashboard capture is empty");
   else {
-    await dashboardFrame.locator('a[href="/admin/questions"]').first().click().catch(() => {});
+    await dashboardFrame.locator('a[href="/admin/assessments"]').first().click().catch(() => {});
     await page.waitForTimeout(400);
-    if (!(await page.locator("#stage-title").textContent()).includes("Question log")) failures.push("captured app link did not navigate the tree");
+    if (!(await page.locator("#stage-title").textContent()).includes("Assessments")) failures.push("captured app link did not navigate the tree");
   }
 
   await page.locator('[data-node="admin-config-single"]').click();
@@ -94,6 +94,13 @@ async function main() {
       if (!tooltipVisible) failures.push("session token tooltip did not appear on hover");
     }
   }
+
+  await page.locator('[data-node="employee-session-mcq"]').click().catch(() => {});
+  await page.waitForTimeout(500);
+  const mcqFrame = page.frames().find((frame) => frame.url().includes("/employee-session-mcq.html"));
+  if (!mcqFrame) failures.push("answer-key session capture did not load");
+  else if (!(await mcqFrame.locator("[data-answer-key-surface]").count())) failures.push("answer-key session capture is missing the simple surface");
+  else if (await mcqFrame.locator("#case-file-rail").count()) failures.push("answer-key session capture still renders the case-file rail");
 
   await page.locator("#panel-toggle").click();
   if (await page.locator("#tree").isVisible()) failures.push("hide panel did not hide the tree");

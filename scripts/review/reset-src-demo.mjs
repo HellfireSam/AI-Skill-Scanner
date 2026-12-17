@@ -7,7 +7,7 @@
  *   npm run review:reset-src-demo -- --yes
  */
 import { readFileSync } from "node:fs";
-import { Client } from "pg";
+import { resetReviewAttempts } from "./reset-demo-attempts.mjs";
 
 if (!process.argv.includes("--yes")) {
   console.error("Refusing to delete demo Sessions/Attempts without --yes");
@@ -24,20 +24,9 @@ const env = Object.fromEntries(
     }),
 );
 const emails = [env.REVIEW_EMPLOYEE_EMAIL, env.REVIEW_IT_EMPLOYEE_EMAIL].filter(Boolean);
-const client = new Client({ connectionString: env.DATABASE_URL });
-await client.connect();
-try {
-  for (const email of emails) {
-    const result = await client.query("select id from employees where email = $1", [email]);
-    if (!result.rows.length) {
-      console.warn(`no employee for ${email}`);
-      continue;
-    }
-    const id = result.rows[0].id;
-    const attempts = await client.query("delete from attempts where employee_id = $1", [id]);
-    const sessions = await client.query("delete from sessions where employee_id = $1", [id]);
-    console.log(`${email}: removed ${attempts.rowCount} Attempt(s), ${sessions.rowCount} Session(s)`);
-  }
-} finally {
-  await client.end();
+for (const email of emails) {
+  const removed = await resetReviewAttempts({ connectionString: env.DATABASE_URL, email });
+  console.log(
+    `${email}: removed ${removed.assessmentAttempts} Attempt(s), ${removed.sessions} Session(s)`,
+  );
 }

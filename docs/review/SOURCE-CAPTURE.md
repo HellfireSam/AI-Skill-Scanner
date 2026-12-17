@@ -2,7 +2,7 @@
 
 The source tree is a **static, interactive copy of the shipped application**, captured from the real
 rendered pages with seeded dummy data. No database, API, Next.js server or login is needed to review
-it. The application is only needed when refreshing the capture.
+it. The application and its seeded database are only needed when refreshing the capture.
 
 ## What gets captured
 
@@ -16,13 +16,14 @@ The captured pages live under `docs/review/src/pages/`. The generated manifest i
 
 ## Refresh the source tree
 
-1. Start the seeded application:
+1. Start the seeded application (`npm run seed` for the pilot dataset first):
 
    ```bash
+   npm run seed
    npm run dev
    ```
 
-2. Make sure `.env.local` contains the capture credentials:
+2. Make sure `.env.local` contains `DATABASE_URL` and the capture credentials:
 
    ```dotenv
    # admin
@@ -39,42 +40,40 @@ The captured pages live under `docs/review/src/pages/`. The generated manifest i
    `REVIEW_APP_URL` can point the capture at another app origin; it defaults to
    `http://127.0.0.1:3100`.
 
-3. Run:
+3. Run the capture:
 
    ```bash
-   npm run review:capture-src
+   npm run review:capture-src -- --reset-demo
    ```
 
    The command signs in once, captures every page in `scripts/review/src-pages.mjs`, writes the
-   pages and CSS, and regenerates the source manifest.
+   pages and CSS, and regenerates the source manifest. Employee session pages are delivered Attempt
+   Questions, so `--reset-demo` first removes each dedicated review employee's Sessions and
+   Assessment Attempts for the named pilot Assessment, then starts a fresh Attempt and captures its
+   Question. Without `--reset-demo` those captures refuse rather than delete demo history. Run the
+   admin/static pages with plain `npm run review:capture-src` (or select page ids as arguments). The
+   reset touches only the two dedicated review employees; `npm run review:reset-src-demo -- --yes`
+   still resets all their demo Attempts when you want a clean demo state.
 
-4. If the Employee session pages show "You have used every attempt", reset the two
-   dedicated review employees' demo Sessions/Attempts, then rerun the capture:
-
-   ```bash
-   npm run review:reset-src-demo -- --yes
-   npm run review:capture-src
-   ```
-
-   The reset is destructive to those two demo employees only.
-
-5. Check the result:
+4. Check the result:
 
    ```bash
    npm run review:serve
    npm run review:test-src
    ```
 
-6. Commit the updated pages, CSS, fonts, manifest and any changed test expectations.
+5. Commit the updated pages, CSS, fonts, manifest and any changed test expectations.
 
 ## Admin and Employee
 
 The tree has two top-level branches:
 
-- **Admin · …** — dashboard, question log, new question, the three Question config pages, the three
-  Examinee previews, question-session reports, session reports, Manage accounts, operator pages and
-  sign-in.
-- **Employee · …** — employee home and the three real examinee sessions.
+- **Admin · …** — dashboard, the three Question config pages, the three Examinee previews,
+  question-session reports, session reports, the Assessments list and Assessment builder, Manage
+  accounts, operator pages and sign-in. The retired global Question log and New question routes
+  redirect to Assessments and are not captured.
+- **Employee · …** — employee home, the Assessments list, the Assessment report and the four real
+  delivered Question sessions (Multiple choice, Ordering, Single prompt and Conversation).
 
 Authenticated employee pages are captured once with the employee credentials above. Reviewers do not
 need those credentials; they see the saved pages.

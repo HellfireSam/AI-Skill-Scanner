@@ -70,9 +70,10 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
   legacy Function-bound Questions and their Sessions stay readable in the admin Session report;
   old per-Question `attempts` rows stay as Session records; seeded history is rebuilt as
   Assessment-level Attempts.
-- **Admin labels:** Question log count column **Sessions** (plus Avg score); Session register
-  **Employee Sessions** and **Preview Runs**; Policy monitoring shows **Attempts**; the Session
-  report stays per-Question.
+- **Admin labels:** Assessments list columns **Assessment · Assessment type · Examinees · Questions ·
+  Submission · Status** (#415); Session register **Employee Sessions** and **Preview Runs** with the
+  shared toolbar and sorts (#416); Policy monitoring shows **Attempts**; the Session report stays
+  per-Question.
 - **Course Library:** row = course name + level + length + behaviour tag; rows are inert (or a
   library anchor) until a catalogue URL exists; report recommendations link to the Course Library
   row; no per-course detail page; nav and home link to the page.

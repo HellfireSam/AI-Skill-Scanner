@@ -16,12 +16,14 @@ import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PAGES } from "./src-pages.mjs";
+import { REVIEW_EMAIL_ENV, resetReviewAttempts } from "./reset-demo-attempts.mjs";
 
 const ROOT = resolve(process.cwd());
 const OUT = resolve(ROOT, "docs/review/src");
 const PAGES_DIR = resolve(OUT, "pages");
 const ASSETS = resolve(OUT, "assets");
 const APP = (process.env.REVIEW_APP_URL || "http://127.0.0.1:3100").replace(/\/$/, "");
+const RESET_DEMO = process.argv.includes("--reset-demo");
 
 function env(name, fallback = "") {
   const processValue = process.env[name];
@@ -148,6 +150,7 @@ function stripBody(html) {
     .trim();
 }
 
+
 async function captureBody(page) {
   const payload = await page.evaluate(() => {
     const clone = document.body.cloneNode(true);
@@ -164,17 +167,48 @@ async function capturePage(context, definition) {
   let warning = null;
   let resolvedPath = definition.path;
   try {
-    await page.goto(`${APP}${definition.path}`, { waitUntil: "domcontentloaded", timeout: 60000 });
-    await page.waitForSelector("body", { timeout: 30000 });
-    // Some captures are a concrete instance of a list page (an Assessment builder):
-    // resolve the first list link so the static page shows a real delivered item.
-    if (definition.resolve?.link) {
+    if (definition.startAssessment) {
+      // Employee session pages are delivered Attempt Questions; start a fresh
+      // Attempt for the review employee on the named pilot Assessment. Deleting
+      // the employee's Attempts for that Assessment is guarded by --reset-demo.
+      if (!RESET_DEMO) {
+        throw new Error(
+          `capture ${definition.id} starts a fresh Attempt; rerun with --reset-demo to reset the review employee's Attempts for "${definition.startAssessment}"`,
+        );
+      }
+      await resetReviewAttempts({
+        connectionString: env("DATABASE_URL"),
+        email: env(REVIEW_EMAIL_ENV[definition.auth] ?? ""),
+        assessmentName: definition.startAssessment,
+      });
+      await page.goto(`${APP}/employee/assessments`, { waitUntil: "domcontentloaded", timeout: 60000 });
+      await page.waitForSelector("body", { timeout: 30000 });
       await page.waitForTimeout(1200);
-      const href = await page.locator(definition.resolve.link).first().getAttribute("href").catch(() => null);
-      if (href) {
-        resolvedPath = href;
-        await page.goto(`${APP}${href}`, { waitUntil: "domcontentloaded", timeout: 60000 });
-        await page.waitForSelector("body", { timeout: 30000 });
+      const startLink = page.locator(`a[aria-label="Start ${definition.startAssessment}"]`).first();
+      if ((await startLink.count()) === 0) {
+        const resume = page.locator(`a[aria-label="Resume ${definition.startAssessment}"]`).first();
+        if ((await resume.count()) === 0) throw new Error(`No Start link for ${definition.startAssessment}`);
+        await resume.click();
+      } else {
+        await startLink.click();
+      }
+      await page.waitForURL(/\/employee\/questions\//, { timeout: 60000 });
+      await page.waitForSelector("body", { timeout: 30000 });
+      resolvedPath = page.url().replace(APP, "");
+    } else {
+      await page.goto(`${APP}${definition.path}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+      await page.waitForSelector("body", { timeout: 30000 });
+      // Some captures are a concrete instance of a list page (an Assessment builder,
+      // a Session report or an Assessment report): resolve the first list link so
+      // the static page shows a real delivered item.
+      if (definition.resolve?.link) {
+        await page.waitForTimeout(1200);
+        const href = await page.locator(definition.resolve.link).first().getAttribute("href").catch(() => null);
+        if (href) {
+          resolvedPath = href;
+          await page.goto(`${APP}${href}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+          await page.waitForSelector("body", { timeout: 30000 });
+        }
       }
     }
     if (definition.waitFor) {
@@ -215,9 +249,9 @@ async function capturePage(context, definition) {
     } else {
       variants.push(await captureBody(page));
     }
-    return { definition, variants, tabs, initialIndex, warning };
+    return { definition, variants, tabs, initialIndex, warning, resolvedPath };
   } catch (error) {
-    return { definition, variants: [], tabs: [], initialIndex: 0, warning: String(error.message || error) };
+    return { definition, variants: [], tabs: [], initialIndex: 0, warning: String(error.message || error), resolvedPath };
   } finally {
     await page.close();
   }
@@ -317,12 +351,15 @@ async function main() {
   try {
     const employeeStyles = await contextFor(browser, "employee", states);
     styleContexts.push({ context: employeeStyles, path: "/employee" });
-    // The per-Assessment result (T-20261214-002 / T-20261216-001) is its own
-    // route with a route-scoped CSS Module; without its stylesheet the captured
-    // page would render unstyled, so collect it from the same employee session
-    // (the review employee's seeded Prompt foundations report; the pilot-seed
-    // assessment id is 1137 after the 17 December reseed).
-    styleContexts.push({ context: employeeStyles, path: "/employee/assessments/1137/result" });
+    // The per-Assessment result is its own route with a route-scoped CSS Module;
+    // without its stylesheet the captured report page would render unstyled, so
+    // collect the current report href from the employee's Completed list.
+    const stylePage = await employeeStyles.newPage();
+    await stylePage.goto(`${APP}/employee/assessments?tab=completed`, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await stylePage.waitForTimeout(1200);
+    const resultHref = await stylePage.locator('a[aria-label^="View report for"]').first().getAttribute("href").catch(() => null);
+    await stylePage.close();
+    if (resultHref) styleContexts.push({ context: employeeStyles, path: resultHref });
   } catch (error) {
     console.warn(`employee styles skipped: ${String(error.message || error)}`);
   }
@@ -365,7 +402,7 @@ async function main() {
         label: definition.label,
         group: definition.group,
         src: `pages/${definition.id}.html`,
-        path: definition.path,
+        path: captured.resolvedPath || definition.path,
       };
     }
     manifest.updatedAt = new Date().toISOString();
@@ -385,7 +422,7 @@ async function main() {
         label: definition.label,
         group: definition.group,
         src: `pages/${definition.id}.html`,
-        path: definition.path,
+        path: captured.resolvedPath || definition.path,
       };
     }
     manifest = {

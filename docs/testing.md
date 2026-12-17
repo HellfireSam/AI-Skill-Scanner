@@ -650,8 +650,8 @@ A fast, framework-free suite covering the two pure authoring draft modules:
   adding/removing an attachment dirties the draft signature, builds the save payload
   with (or omits, for a text-only prompt) `referencePromptAttachments`, and imports a
   configuration carrying them (#408/#410). Imported-configuration
-  application and the New question defaults/type change/create payload round out
-  the two entry points, with `importedConfigurationValues` as the shared mapping.
+  application and the Add question placeholder defaults/type change/create payload
+  round out the two entry points, with `importedConfigurationValues` as the shared mapping.
 - **Assessment draft** (`src/lib/assessment-draft.ts`): record ↔ draft mapping,
   time-limit and due-date validation, PATCH payload (including an older payload
   carrying the retired report-granularity value being tolerated and ignored),
@@ -668,7 +668,7 @@ A fast, framework-free suite covering the two pure authoring draft modules:
 helpers it used to import from `AssessmentBuilder` now come from the pure
 Assessment draft module.
 
-## Application revision wave suites (#414–#428)
+## Application revision wave suites (#414–#429)
 
 These suites pin the revision wave's shared foundations and changed contracts:
 
@@ -678,6 +678,8 @@ npm run test:list-controls              # pure: List controls query/sort/filter 
 npm run test:admin-assessments-list     # pure: Admin Assessments list mapping, Submission N of M and Preview action (#415)
 npm run test:reference-material-picker  # pure: Reference picker eligibility, preview shaping and disclosure contract
 npm run test:answer-key-config          # pure: answer-key Questions author/export/import/snapshot no Materials
+npm run test:examinee-directory         # pure: Add examinee drawer search/function/department/sort and select-all helpers (#425)
+npm run test:mcq-bank                   # pure: the supplied 134-question MCQ bank mapping, grouping and full-only seed boundary (#429)
 ```
 
 - **`test:ui-foundations`** (#414): the eye/bin/list/document icon additions, the square icon-only action
@@ -719,6 +721,34 @@ npm run test:answer-key-config          # pure: answer-key Questions author/expo
   without rewriting stored results or Ready, and exercises no-owner/unresolved fallbacks;
   `test:scoring` pins the dimension-weighted Reference Score, `test:conversation-assessment` the
   Conversation certificate, and migration `0042` adds `validations.effective_weights_json`.
+- **List surfaces and chrome (#416/#417)**: `test:list-controls` covers the extended shared toolbar
+  (extra date/text fields, Clear, Directory controls); `test:question-log` covers the Session register's
+  kept filters, Preview numbering and new Finished/Score sorts; `test:employee-assessments-list` pins two
+  tabs (`?tab=scoring` → Completed), status/type/completion/plain Score columns, `N of N`/Unlimited
+  Attempts, separate View report / New attempt actions and the toolbar filter/sort mapping. E2E
+  `admin-accounts`, `assessments`, `employee-assessments-list`, `employee-walkthrough` and the session
+  journeys walk the toolbars, sorts, URL state and icon actions; #423's chrome/copy removals are pinned in
+  `test-chat-view-model`, `test-ordering`, `test-session-runner` and the session e2e specs (TypeMark
+  label-only, no Attempt figure in the band/Exit/handoff, no single-turn sub-line; the band, arrows and
+  Exit themselves remain).
+- **Builder, Examinees and answer-key surface (#422/#424/#425)**: `test:session-runner` renders the
+  simple single-column answer-key card and proves weighted surfaces keep their workspace;
+  `test:examinee-directory` pins the Add examinee drawer's keyword/Function/Department/sort and
+  select-all-over-filtered helpers; `e2e/assessments.spec.ts` covers the direct `Untitled assessment`
+  draft, in-place Add question placeholders, icon actions, no tab ledes, the scrollable Add examinee drawer
+  with Select all matching / Clear matching, focus return, selected table and Remove. Integration
+  `test:configuration` covers the placeholder creation/defaults path.
+- **Config files v2/Assessment config (#426/#427)**: `test:configuration` round-trips Question
+  `pfe-question-config/2` exports/imports with embedded file/image/reference-asset bytes, dedup and v1
+  compatibility, plus `pfe-assessment-config/1` exports/imports covering settings, order, fresh keys, no
+  Examinees, asset recreation/dedup, the 25 MiB Assessment cap and the 10 MiB nested-Question cap, with
+  part-naming refusals and auth/Origin rules. `test:answer-key-config` keeps answer-key files Materials-free;
+  `e2e/config-file-actions.spec.ts` covers Question export/import and Assessment export/import.
+- **Seed (#429)**: `test:mcq-bank` proves the 134-row workbook mapping (IDs/keys, titles, scenario+stem,
+  A–D options, choose-two multi-select pairs, rationales, time limits) and the 70/32/32 category grouping;
+  `test:persistence` proves the three full-only published bank Assessments delivered to all employees,
+  Ready Questions, no bank Attempt history and the unchanged six demo Assessments in both profiles;
+  `test:analytics`/`test:assessment-*` expectations follow the full-profile catalogue.
 
 ## Answer-key family and Ordering suites (#400–#404)
 

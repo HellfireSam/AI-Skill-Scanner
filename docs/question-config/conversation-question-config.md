@@ -27,7 +27,7 @@ Consequences an author must internalise:
 | The file... | Detail |
 | --- | --- |
 | **Clones into a new Question** | Import starts a new Question with its own key; the file's `questionKey` is provenance and the source of file Material Assets, not the new key. Importing into an existing Question from the editor is not offered; rollback restores that Question's own versions. |
-| **Carries no display metadata** | Title, Function and Expected output are *not* in a versioned snapshot. A clone derives a title from the source key and leaves Expected output for the author. They live on the Question row, not in this document. |
+| **Carries no display metadata** | Title and Expected output are *not* in a versioned snapshot. A clone derives a title from the source key and leaves Expected output for the author. They live on the Question row, not in this document. |
 | **Is a draft seed, not a trusted write** | Import checks the file's *shape* only. Create re-validates semantics (template placeholders, weights, model allowlist, capability/model compatibility, Material titles, field targets, and so on) and recomputes `hashes`. A file may pass Import and still be refused by Create, with a readable reason. |
 | **Is capped at 10 MiB** | Checked before parsing. |
 | **Is deterministic, not hand-owned** | Real exports are byte-identical for the same version. The `hashes`, `version`, `createdAt` and `actor` are server provenance. For a file authored from scratch they may be plausible placeholders; Import does not verify them and Save recomputes them. |
@@ -95,7 +95,7 @@ The schema definitions map one-to-one onto those blocks (`shell`, `field`, `dime
 
 ## 4. Authoring workflow, with no prior context
 
-1. **Get the target Question key and type.** The Question must already exist in the app as a Conversation Question. Create it first (**Admin → Questions → New question**, type Conversation). The key is derived from the title at creation (slugified, 60 characters) and is immutable; the file cannot create it or rename it. Display metadata (title, function, expected output) is set there, not in the file.
+1. **Get the target Question key and type.** The Question must already exist in the app as a Conversation Question. Create it first inside its owning Assessment (**Assessments → the Assessment → Questions → Add question**, type Conversation). The key is derived from the title at creation (slugified, 60 characters) and is immutable; the file cannot create it or rename it. Display metadata (title, expected output) is set there, not in the file.
 2. **Start from the template** ([template-conversation-question-config.json](template-conversation-question-config.json)) or from a real export of the same Question (**Export config** in the Config View). Editing an existing configuration is always Export → edit → Import → review → Save.
 3. **Write the statement** (`snapshot.shell.statement`). State the situation, the decision, the deadline, the deliverable and the constraints the examinee can see. **Never state the findings** the examinee is supposed to discover, and never enumerate the rubric or its traps.
 4. **Write the Materials in authored order.** Each item declares its title, its body (text) or asset id (file), and its two Disclosure channels. If an item is examinee-only, set `inAgentContext: false`; that is the mechanism that forces a real conversation.
@@ -343,7 +343,7 @@ These are enforced by the importer, save-time normalisation or Ready. The schema
 | 11 | File Material Items reference Assets owned by the same Question | Save and upload path | Asset not found / not owned refusal |
 | 12 | At least one Reference Conversation Turn when it is non-null; each input non-blank | Save | `Reference Conversation needs at least one Turn input.` |
 | 13 | Value ranges that are **clamped silently** rather than refused: `timeLimitSeconds` 30–3600, `nRuns` 1–5, `maxAttempts` ≥0 (the schema encodes the canonical stored range, so a strict schema check flags them first) | Save | No error; the clamped value is stored |
-| 14 | Display metadata (Title, Function, Expected output, archived state) is outside the file | By design | Editing a file can never change it |
+| 14 | Display metadata (Title, Expected output, archived state) is outside the file | By design | Editing a file can never change it |
 | 15 | The file is at most 1 MiB | Import | `This file is larger than the 1 MB configuration-file limit.` |
 | 16 | An item with both Disclosure channels `false` is invisible | Design guidance, not a refusal | Stored but pointless |
 
@@ -442,7 +442,7 @@ console.log("valid against the schema");
 
 Any draft-07 validator works (`ajv-cli validate --spec=draft7`, Python `jsonschema`, and so on). The schema cannot check the cross-field rules in §6 — it only proves the shape.
 
-**The repository contract (semantics).** The definitive check is the code the import button runs: `parseQuestionConfigFile` (in `src/lib/question-config-file.ts`) followed by `prepareImportedQuestionConfiguration` (in `src/lib/configuration-service.ts`) on Create. In practice the cheapest check is: open **New question**, use **Import config**, read any alert, fill the title, then **Create** and read any refusal. A refusal is always a readable sentence naming the field and the reason, and it changes nothing.
+**The repository contract (semantics).** The definitive check is the code the import button runs: `parseQuestionConfigFile` (in `src/lib/question-config-file.ts`) followed by `prepareImportedQuestionConfiguration` (in `src/lib/configuration-service.ts`) on Create. In practice the cheapest check is: open the owning **Assessment's builder → Questions → Import config**, choose the file, and read any alert. A valid file creates the owned Question and opens its Config View; a refusal is always a readable sentence naming the field and the reason, and it changes nothing.
 
 ---
 

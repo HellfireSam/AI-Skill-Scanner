@@ -4,7 +4,10 @@
 [ADR-0074](0074-ordering-question-type-and-the-answer-key-family.md) for the
 answer-key family's Materials and [ADR-0028](0028-material-items-assets-and-pinning.md)
 for Material scope: Materials belong to the weighted Question Types (Single prompt and
-Conversation) only. Spec: the ticket stack (#413, #421).
+Conversation) only. Specs:
+[Materials as files](../specs/materials-as-files.md) and
+[Question content controls](../specs/question-content-controls-and-editable-prompting-rubrics.md)
+(the ticket stack #413/#421).
 
 ## Context
 
