@@ -136,7 +136,7 @@
 .segButton[aria-pressed="true"] {
   background: var(--ink);
   color: var(--white);
-  font-weight: 700;
+  /* State is fill/colour only: the active segment keeps its weight (#414). */
 }
 
 .select {
@@ -729,7 +729,7 @@
   padding: 0 4px clamp(3px, 0.5vh, 4px);
   vertical-align: bottom;
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.25;
   color: var(--text);
   text-align: center;
@@ -1076,7 +1076,7 @@
   border-bottom: 1px solid var(--line-strong);
   text-align: left;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--faint);
   white-space: nowrap;
 }
@@ -1093,7 +1093,7 @@
 }
 
 .assignTable td:first-child {
-  font-weight: 700;
+  font-weight: 500;
   color: var(--ink);
 }
 

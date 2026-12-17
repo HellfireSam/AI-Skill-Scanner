@@ -5,7 +5,8 @@ import { requireAdminIdentity } from "@/lib/auth/server";
 import { getLatestValidation, getQuestionByKey, listTerminalSessions } from "@/lib/repository";
 import { checkReadiness, previewMaterialValid } from "@/lib/readiness";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
-import { PageHeader, Stamp, StatusStamp, TypeMark } from "@/components/ui";
+import { IconActionLink, PageHeader, Stamp, StatusStamp, TypeMark } from "@/components/ui";
+import { DocumentIcon } from "@/components/icons";
 import { ATTEMPT_STATUS_COPY } from "@/lib/vocabulary";
 import {
   filterRegisterRows,
@@ -228,9 +229,11 @@ export default async function SessionRegisterPage({
                           <span className="num text-faint">{formatUtcTimestamp(row.endedAt)}</span>
                         </td>
                         <td data-label="">
-                          <Link href={`/sessions/${row.sessionId}`} className="btn btn-secondary btn-sm">
-                            Report
-                          </Link>
+                          <IconActionLink
+                            href={`/sessions/${row.sessionId}`}
+                            label={`Open report for ${row.employeeName ?? "Unknown employee"}`}
+                            icon={<DocumentIcon aria-hidden="true" />}
+                          />
                         </td>
                       </tr>
                     );
@@ -291,9 +294,11 @@ export default async function SessionRegisterPage({
                           <span className="num text-faint">{formatUtcTimestamp(row.endedAt)}</span>
                         </td>
                         <td data-label="">
-                          <Link href={`/sessions/${row.sessionId}`} className="btn btn-secondary btn-sm">
-                            Report
-                          </Link>
+                          <IconActionLink
+                            href={`/sessions/${row.sessionId}`}
+                            label={`Open report for ${row.previewOrdinal !== null ? `Preview ${row.previewOrdinal}` : "Preview"}`}
+                            icon={<DocumentIcon aria-hidden="true" />}
+                          />
                         </td>
                       </tr>
                     );

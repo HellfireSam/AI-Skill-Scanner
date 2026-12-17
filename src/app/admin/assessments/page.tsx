@@ -3,8 +3,8 @@ import { listAssessments } from "@/lib/assessment-repository";
 import { assessmentPreviewHref } from "@/lib/assessment-preview";
 import { loadAssessmentPreviewGates } from "@/lib/assessment-preview-server";
 import { requireAdminIdentity } from "@/lib/auth/server";
-import { EmptyState, PageHeader, Stamp } from "@/components/ui";
-import { EditIcon } from "@/components/icons";
+import { EmptyState, IconActionLink, PageHeader, Stamp } from "@/components/ui";
+import { EditIcon, EyeIcon } from "@/components/icons";
 import { AssessmentDeleteButton } from "@/components/assessments/AssessmentDeleteButton";
 import type { AssessmentStatus } from "@/lib/types";
 import { ASSESSMENT_TYPES, isAssessmentType, type AssessmentType } from "@/lib/classification-taxonomy";
@@ -150,23 +150,23 @@ export default async function AssessmentsPage({
       ) : (
         <table className="mt-2 w-full text-left text-[13px]">
           <thead>
-            <tr className="border-b border-rule-strong text-[11px] uppercase tracking-wide text-muted">
-              <th scope="col" className="py-2.5 pr-4 font-semibold">
+            <tr className="border-b border-rule-strong text-[12px] font-medium text-muted">
+              <th scope="col" className="py-2.5 pr-4 font-medium">
                 Assessment
               </th>
-              <th scope="col" className="py-2.5 pr-4 text-right font-semibold">
+              <th scope="col" className="py-2.5 pr-4 text-right font-medium">
                 Examinees
               </th>
-              <th scope="col" className="py-2.5 pr-4 text-right font-semibold">
+              <th scope="col" className="py-2.5 pr-4 text-right font-medium">
                 Questions
               </th>
-              <th scope="col" className="py-2.5 pr-4 font-semibold">
+              <th scope="col" className="py-2.5 pr-4 font-medium">
                 Started
               </th>
-              <th scope="col" className="py-2.5 pr-4 font-semibold">
+              <th scope="col" className="py-2.5 pr-4 font-medium">
                 Status
               </th>
-              <th scope="col" className="py-2.5 text-right font-semibold">
+              <th scope="col" className="py-2.5 text-right font-medium">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -175,7 +175,7 @@ export default async function AssessmentsPage({
             {filtered.map((assessment) => (
               <tr key={assessment.id} className="border-b border-rule align-top">
                 <td className="py-3.5 pr-4">
-                  <Link className="font-semibold text-ink underline-offset-2 hover:underline" href={`/admin/assessments/${assessment.id}`}>
+                  <Link className="row-title text-ink underline-offset-2 hover:underline" href={`/admin/assessments/${assessment.id}`}>
                     {assessment.name}
                   </Link>
                   <div className="mt-0.5 text-[12px] text-muted" data-assessment-type={assessment.type}>
@@ -196,44 +196,41 @@ export default async function AssessmentsPage({
                 </td>
                 <td className="py-3.5 text-right align-top">
                   <div className="flex flex-col items-end gap-1">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1">
                       {(() => {
                         const gate = previewGates.get(assessment.id);
                         if (gate?.ok) {
                           return (
-                            <Link
-                              className="row-action"
+                            <IconActionLink
                               href={assessmentPreviewHref(assessment.id)}
-                              title={`Preview ${assessment.name}`}
-                            >
-                              Preview
-                            </Link>
+                              label={`Preview ${assessment.name}`}
+                              icon={<EyeIcon aria-hidden="true" />}
+                            />
                           );
                         }
                         const reason = gate?.reason ?? "Preview is not available for this Assessment.";
                         return (
                           <span
-                            className="row-action text-faint"
+                            className="icon-btn icon-btn-disabled"
+                            role="link"
                             title={reason}
+                            aria-label={`Preview ${assessment.name}`}
                             aria-disabled="true"
                           >
-                            Preview
+                            <EyeIcon aria-hidden="true" />
                           </span>
                         );
                       })()}
                       <AssessmentDeleteButton
                         assessmentId={assessment.id}
                         assessmentName={assessment.name}
-                        className="row-action text-signal"
+                        className="text-signal"
                       />
-                      <Link
-                        className="inline-flex h-8 w-8 items-center justify-center border border-transparent text-muted hover:border-rule hover:text-ink"
+                      <IconActionLink
                         href={`/admin/assessments/${assessment.id}`}
-                        aria-label={`Edit ${assessment.name}`}
-                        title={`Edit ${assessment.name}`}
-                      >
-                        <EditIcon aria-hidden="true" />
-                      </Link>
+                        label={`Edit ${assessment.name}`}
+                        icon={<EditIcon aria-hidden="true" />}
+                      />
                     </div>
                     {(() => {
                       const gate = previewGates.get(assessment.id);

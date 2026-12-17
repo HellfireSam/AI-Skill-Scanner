@@ -11,6 +11,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { IconActionButton } from "@/components/ui";
+import { BinIcon } from "@/components/icons";
 
 interface Props {
   assessmentId: number;
@@ -18,7 +20,6 @@ interface Props {
   /** Where to go after deletion; omitted refreshes the current page. */
   redirectTo?: string;
   className?: string;
-  label?: string;
 }
 
 interface DeleteResponse {
@@ -34,7 +35,6 @@ export function AssessmentDeleteButton({
   assessmentName,
   redirectTo,
   className,
-  label = "Delete",
 }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -82,14 +82,12 @@ export function AssessmentDeleteButton({
   }
 
   return (
-    <button
-      type="button"
+    <IconActionButton
       className={className}
+      label={busy ? `Deleting ${assessmentName}…` : `Delete ${assessmentName}`}
       onClick={handleClick}
       disabled={busy}
-      aria-label={`Delete ${assessmentName}`}
-    >
-      {busy ? "Deleting…" : label}
-    </button>
+      icon={<BinIcon aria-hidden="true" />}
+    />
   );
 }

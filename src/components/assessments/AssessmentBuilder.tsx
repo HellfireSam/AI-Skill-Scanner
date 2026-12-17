@@ -56,8 +56,8 @@ import {
   type DimensionWeights,
   type QuestionType,
 } from "@/lib/types";
-import { EmptyState, SectionHeading, Stamp, TypeMark } from "@/components/ui";
-import { CloseIcon, PlusIcon } from "@/components/icons";
+import { EmptyState, IconActionLink, SectionHeading, Stamp, TypeMark } from "@/components/ui";
+import { CloseIcon, EditIcon, EyeIcon, ListIcon, PlusIcon } from "@/components/icons";
 import { AssessmentDeleteButton } from "@/components/assessments/AssessmentDeleteButton";
 import { ReorderGrip } from "@/components/reorder/ReorderGrip";
 import { useReorder } from "@/components/reorder/useReorder";
@@ -435,7 +435,7 @@ export function AssessmentBuilder({
             assessmentId={assessment.id}
             assessmentName={draft.name.trim() || assessment.name}
             redirectTo="/admin/assessments"
-            className="btn btn-quiet text-[13px] text-signal"
+            className="text-signal"
           />
         </div>
       </div>
@@ -676,15 +676,21 @@ function QuestionsSection({
                   {question.ready ? null : <p className="mt-1 text-[12px] leading-snug text-muted">{question.readyReason}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <Link href={`/admin/questions/${question.key}/config`} className="row-action">
-                    Config
-                  </Link>
-                  <Link href={`/admin/questions/${question.key}/examinee`} className="row-action">
-                    Preview
-                  </Link>
-                  <Link href={`/admin/questions/${question.key}/sessions`} className="row-action">
-                    Sessions
-                  </Link>
+                  <IconActionLink
+                    href={`/admin/questions/${question.key}/config`}
+                    label={`Config ${question.title}`}
+                    icon={<EditIcon aria-hidden="true" />}
+                  />
+                  <IconActionLink
+                    href={`/admin/questions/${question.key}/examinee`}
+                    label={`Preview ${question.title}`}
+                    icon={<EyeIcon aria-hidden="true" />}
+                  />
+                  <IconActionLink
+                    href={`/admin/questions/${question.key}/sessions`}
+                    label={`Sessions for ${question.title}`}
+                    icon={<ListIcon aria-hidden="true" />}
+                  />
                   <button
                     type="button"
                     className="btn btn-quiet p-1 text-signal"
@@ -998,7 +1004,7 @@ function ExamineesSection({
                         </span>
                       </span>
                       {selected ? (
-                        <span className="text-[11.5px] uppercase tracking-wide text-faint">Selected</span>
+                        <span className="text-[12px] font-medium text-faint">Selected</span>
                       ) : (
                         <button
                           type="button"
@@ -1015,7 +1021,7 @@ function ExamineesSection({
             </ul>
           )}
 
-          <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-wide text-muted">Selected Examinees</h3>
+          <h3 className="mt-6 text-[13px] font-semibold text-muted">Selected Examinees</h3>
           {namedEmployees.length === 0 ? (
             <p className="mt-2 text-[12.5px] text-muted">No Examinees selected yet.</p>
           ) : (
@@ -1302,7 +1308,7 @@ function PublishSection({
 function SummaryItem({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="border-t border-rule pt-2.5">
-      <dt className="text-[11px] uppercase tracking-wide text-muted">{label}</dt>
+      <dt className="text-[12px] font-medium text-muted">{label}</dt>
       <dd className="mt-0.5 text-ink">{children}</dd>
     </div>
   );

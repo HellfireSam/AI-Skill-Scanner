@@ -239,10 +239,9 @@
      guidance label over the platform-owned wording and the authored guidance. */
   .rubric-locked-label {
     display: block;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0;
     color: var(--faint);
   }
   /* Insert picker (T-R1-273 #274): one disclosure per token-bearing field with
@@ -274,10 +273,9 @@
   }
   .insert-picker-group {
     padding: 7px 12px 3px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0;
     color: var(--faint);
   }
   .insert-picker-row {
@@ -753,10 +751,9 @@
     padding: 3px 8px;
     border: 1px solid var(--line-strong);
     background: var(--white);
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0;
     color: var(--ink);
   }
   main.wrap:has(.config-workbench) .page-head {
@@ -804,16 +801,14 @@
     padding: 16px 20px 10px;
   }
   .config-index-title {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0;
     color: var(--graphite);
   }
   .config-index-hint {
-    font-size: 10px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 11.5px;
+    letter-spacing: 0;
     color: var(--faint);
   }
   .config-index-nav {
@@ -830,11 +825,10 @@
   .config-index-group-label {
     display: block;
     margin: 0 10px 4px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     line-height: 1.4;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
+    letter-spacing: 0;
     color: var(--faint);
   }
   .config-index-link {
@@ -859,7 +853,6 @@
     background: var(--white);
     border-color: var(--line-strong);
     color: var(--ink);
-    font-weight: 700;
   }
   .config-index-link:focus-visible {
     outline: 2px solid var(--ink);
@@ -1023,15 +1016,8 @@
     gap: 12px;
   }
 
-  /* Sentence-case labels on the Question configuration workbench: the shipped
-     stylesheet uppercases these by class, the HTML is already sentence case
-     (ticket T-20261214-001 round 2). */
-  main.wrap:has(.config-workbench) .page-kicker .helper,
-  main.wrap:has(.config-workbench) .config-index-group-label,
-  main.wrap:has(.config-workbench) .rubric-locked-label {
-    text-transform: none;
-    letter-spacing: 0.01em;
-  }
+  /* Sentence-case labels on the Question configuration workbench: the HTML and
+     the stylesheet are sentence case, with no uppercase transform (#414). */
 }
 
 @layer components {

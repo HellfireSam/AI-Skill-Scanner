@@ -125,6 +125,8 @@ export const SUITES: SuiteEntry[] = [
   { id: "ci-changes", script: "test:ci-changes", file: "scripts/test-ci-changes.ts", lane: "fast", mode: "harness", description: "Heavy CI job path gating (#362)" },
   { id: "employee-home", script: "test:employee-home", file: "scripts/test-employee-home.ts", lane: "fast", mode: "harness", description: "Employee home mapping: nav, next-work, row copy and static figures (#345)" },
   { id: "employee-assessments-list", script: "test:employee-assessments-list", file: "scripts/test-employee-assessments-list.ts", lane: "fast", mode: "harness", description: "Employee Assessments list view mapping: rows, actions, Attempts expansion and due date (#342)" },
+  { id: "list-controls", script: "test:list-controls", file: "scripts/test-list-controls.ts", lane: "fast", mode: "harness", tsconfig: "scripts/tsconfig.test-render.json", description: "Shared List controls pure helpers and toolbar component in URL-held and controlled modes (#414)", gates: ["G1"] },
+  { id: "ui-foundations", script: "test:ui-foundations", file: "scripts/test-ui-foundations.ts", lane: "fast", mode: "harness", tsconfig: "scripts/tsconfig.test-render.json", description: "Shared UI foundations: icons, icon actions, table headers, width stability and DESIGN rules (#414)" },
 
   // Integration lane — Postgres, local services, the Python worker or a build.
   { id: "db", script: "test:db", file: "scripts/test-db.ts", lane: "integration", mode: "harness", description: "Persistence foundation: migrations, schema, health" },
