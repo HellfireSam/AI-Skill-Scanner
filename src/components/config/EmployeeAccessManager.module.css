@@ -1,6 +1,6 @@
 /* Manage Accounts (T-20261214-004): the directory-led page and its right-hand
    add-account drawer. The page chrome, table, fields, buttons, dialog header and
-   filter links come from the shared stylesheet; the shared Dialog primitive
+   shared List controls toolbar comes from the shared stylesheet; the shared Dialog primitive
    owns the backdrop, focus trap and scroll lock. This module owns only the
    drawer panel placement, the one-column form, the Directory search layout and
    the invite-link band. */
@@ -78,14 +78,6 @@
   margin: 0;
 }
 
-/* The Directory keeps the Question log's filter treatment: black-underlined
-   filter links, a Keyword search and a live result count. */
-.filterRow {
-  margin-top: 12px;
-}
-.status {
-  margin: 14px 0 0;
-}
 .newRow td {
   background: var(--orange-wash);
 }

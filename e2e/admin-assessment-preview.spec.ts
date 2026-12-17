@@ -487,11 +487,24 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     await page.goto("/admin/questions?q=" + encodeURIComponent(validNotReadyTitle));
     await expect(page).toHaveURL(/\/admin\/assessments$/);
 
-    // Session register: the same live Preview action.
+    // Session register: the same live Preview action, and Config, are icon links
+    // with tooltips and accessible names (#416).
     await page.goto(`/admin/questions/${validNotReadyKey}/sessions`);
     await expect(page.getByRole("link", { name: "Preview", exact: true })).toHaveAttribute(
       "href",
       `/admin/questions/${validNotReadyKey}/examinee`,
+    );
+    await expect(page.getByRole("link", { name: "Preview", exact: true })).toHaveAttribute(
+      "title",
+      "Preview",
+    );
+    await expect(page.getByRole("link", { name: "Config", exact: true })).toHaveAttribute(
+      "href",
+      `/admin/questions/${validNotReadyKey}/config`,
+    );
+    await expect(page.getByRole("link", { name: "Config", exact: true })).toHaveAttribute(
+      "title",
+      "Config",
     );
 
     // Examinee preview page: a material-valid not-ready Single prompt previews
@@ -546,7 +559,7 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
 
     // Session register: Preview disabled with the same reason word for word.
     await page.goto(`/admin/questions/${invalidKey}/sessions`);
-    const registerPreview = page.getByText("Preview", { exact: true }).first();
+    const registerPreview = page.getByRole("link", { name: "Preview", exact: true });
     await expect(registerPreview).toHaveAttribute("aria-disabled", "true");
     await expect(registerPreview).toHaveAttribute("title", INVALID_REASON);
     await expect(page.getByText(INVALID_REASON)).toBeVisible();

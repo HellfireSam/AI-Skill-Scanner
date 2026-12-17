@@ -55,24 +55,49 @@ test("Manage Accounts: directory-led page, New account drawer, filters and invit
   expect(Number.isInteger(initialCount) && initialCount > 0).toBe(true);
   await expect(page.locator("table.data tbody tr").first()).toBeVisible();
 
-  // Directory filters: Function, Department and Keyword, with a live count and
-  // an honest empty state.
-  const filters = page.getByRole("navigation", { name: "Directory filters" });
-  await filters.getByRole("button", { name: "IT", exact: true }).click();
+  // Directory toolbar (#416): the shared List controls carry Keyword, Function,
+  // Department and Sort by; state is URL-held while filtering stays client-side.
+  const filters = page.getByRole("search", { name: "Directory controls" });
+  await expect(filters.getByLabel("Function")).toBeVisible();
+  await expect(filters.getByLabel("Department")).toBeVisible();
+  await expect(filters.getByLabel("Sort by")).toHaveValue("name");
+  await filters.getByLabel("Function").selectOption({ label: "IT" });
+  await expect(page).toHaveURL(/function=IT/);
   await expect(dirStatus).toHaveText(new RegExp(`^Showing \\d+ of ${initialCount} people$`));
   await expect(page.getByRole("row").filter({ hasText: "Amara Okafor" })).toHaveCount(0);
-  await filters.getByRole("button", { name: "IT Service Desk", exact: true }).click();
+  // Function narrows Department: Finance is Business-only and is not offered.
+  await expect(filters.getByLabel("Department").locator("option")).toHaveText([
+    "All departments",
+    "IT Service Desk",
+    "IT Infrastructure",
+  ]);
+  await filters.getByLabel("Department").selectOption({ label: "IT Service Desk" });
+  await expect(page).toHaveURL(/function=IT&department=IT/);
   await expect(dirStatus).toHaveText(new RegExp(`^Showing \\d+ of ${initialCount} people$`));
-  await filters.getByRole("button", { name: "All functions", exact: true }).click();
-  await filters.getByRole("button", { name: "All departments", exact: true }).click();
+  // Reload restores the toolbar state from the URL.
+  await page.reload();
+  const reloadedFilters = page.getByRole("search", { name: "Directory controls" });
+  await expect(reloadedFilters.getByLabel("Function")).toHaveValue("IT");
+  await expect(reloadedFilters.getByLabel("Department")).toHaveValue("IT Service Desk");
+  await reloadedFilters.getByLabel("Function").selectOption({ label: "All functions" });
+  await reloadedFilters.getByLabel("Department").selectOption({ label: "All departments" });
   await expect(dirStatus).toHaveText(`Showing all ${initialCount} people`);
-  await filters.getByLabel("Keyword").fill("Amara");
+  await reloadedFilters.getByLabel("Keyword").fill("Amara");
   await expect(page.getByRole("row").filter({ hasText: "Amara Okafor" }).first()).toBeVisible();
-  await filters.getByLabel("Keyword").fill("no-such-person-xyz");
+  await reloadedFilters.getByLabel("Keyword").fill("no-such-person-xyz");
   await expect(page.getByText("No people match those filters", { exact: true })).toBeVisible();
   await expect(page.getByText("Clear the Function, Department or Keyword filter to see the full Directory.")).toBeVisible();
-  await filters.getByLabel("Keyword").fill("");
+  await reloadedFilters.getByLabel("Keyword").fill("");
   await expect(dirStatus).toHaveText(`Showing all ${initialCount} people`);
+  // Sort by Function pushes a URL entry; reload restores it; Name A–Z resets it.
+  await reloadedFilters.getByLabel("Sort by").selectOption("function");
+  await expect(page).toHaveURL(/sort=function/);
+  await page.reload();
+  const sortedFilters = page.getByRole("search", { name: "Directory controls" });
+  await expect(sortedFilters.getByLabel("Sort by")).toHaveValue("function");
+  await sortedFilters.getByLabel("Sort by").selectOption("name");
+  await expect(page).not.toHaveURL(/sort=/);
+  await expect(page.getByRole("row").filter({ hasText: "Amara Okafor" }).first()).toBeVisible();
 
   // New account opens the right-hand Dialog panel: focus moves to Name, the
   // trigger points at the panel, Escape closes it and focus returns to the

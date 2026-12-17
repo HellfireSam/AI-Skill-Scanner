@@ -260,7 +260,7 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
       await admin.goto(`/admin/questions/${orderingKey}/sessions`);
       const previews = admin.locator('section[aria-label="Preview Runs"]');
       await expect(previews.locator("tbody tr")).toHaveCount(1);
-      await previews.getByRole("link", { name: "Report" }).click();
+      await previews.getByRole("link", { name: /^Open report for / }).click();
       await expect(admin).toHaveURL(/\/sessions\/\d+$/);
       await expect(admin.getByRole("heading", { name: "Answer key", exact: true })).toBeVisible();
       await expect(admin.getByText("Exact order match", { exact: true })).toBeVisible();
@@ -424,7 +424,7 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
       await admin.goto(`/admin/questions/${orderingKey}/sessions`);
       const employeeSessions = admin.locator('section[aria-label="Employee Sessions"]');
       await expect(employeeSessions.locator("tbody tr")).toHaveCount(1);
-      await employeeSessions.getByRole("link", { name: "Report" }).click();
+      await employeeSessions.getByRole("link", { name: /^Open report for / }).click();
       await expect(admin).toHaveURL(/\/sessions\/\d+$/);
       await expect(admin.getByRole("heading", { name: "Answer key", exact: true })).toBeVisible();
       await expect(admin.getByText("Exact order match", { exact: true })).toBeVisible();
@@ -442,7 +442,7 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
       await admin.goto(`/admin/questions/${secondKey}/sessions`);
       const secondSessions = admin.locator('section[aria-label="Employee Sessions"]');
       await expect(secondSessions.locator("tbody tr")).toHaveCount(1);
-      await secondSessions.getByRole("link", { name: "Report" }).click();
+      await secondSessions.getByRole("link", { name: /^Open report for / }).click();
       await expect(admin).toHaveURL(/\/sessions\/\d+$/);
       await expect(admin.getByRole("heading", { name: "Answer key", exact: true })).toBeVisible();
       await expect(admin.getByText("Order does not match", { exact: true })).toBeVisible();

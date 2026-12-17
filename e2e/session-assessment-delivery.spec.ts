@@ -428,12 +428,32 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await admin.goto(`/admin/questions/${MCQ_KEY}/sessions`);
       await expect(admin.getByRole("heading", { name: "Employee Sessions", exact: true })).toBeVisible();
       await expect(admin.getByRole("heading", { name: "Preview Runs", exact: true })).toBeVisible();
+      // The Session register uses the shared toolbar (#416): Employee, Score,
+      // Sessions, the two Finished date bounds and Sort by; state is URL-held.
+      const registerToolbar = admin.getByRole("search", { name: "Session register controls" });
+      await expect(registerToolbar.getByLabel("Employee")).toBeVisible();
+      await expect(registerToolbar.getByLabel("Score")).toBeVisible();
+      await expect(registerToolbar.getByLabel("Sessions")).toBeVisible();
+      await expect(registerToolbar.getByLabel("Finished from")).toBeVisible();
+      await expect(registerToolbar.getByLabel("Finished to")).toBeVisible();
+      await expect(registerToolbar.getByLabel("Sort by")).toHaveValue("finished_newest");
+      await registerToolbar.getByLabel("Sort by").selectOption("score");
+      await expect(admin).toHaveURL(/sort=score/);
+      await admin.reload();
+      const restoredToolbar = admin.getByRole("search", { name: "Session register controls" });
+      await expect(restoredToolbar.getByLabel("Sort by")).toHaveValue("score");
+      await restoredToolbar.getByLabel("Employee").fill(employeeName);
+      await restoredToolbar.getByRole("button", { name: "Search" }).click();
+      await expect(admin).toHaveURL(/employee=/);
+      await expect(admin.getByRole("link", { name: "Clear" })).toBeVisible();
+      await admin.getByRole("link", { name: "Clear" }).click();
+      await expect(admin).not.toHaveURL(/employee=/);
       const sessionRow = admin
         .locator('section[aria-label="Employee Sessions"] tbody tr')
         .filter({ hasText: employeeName })
         .first();
       await expect(sessionRow).toBeVisible();
-      await sessionRow.getByRole("link", { name: "Report" }).click();
+      await sessionRow.getByRole("link", { name: /^Open report for / }).click();
       await expect(admin).toHaveURL(/\/sessions\/\d+$/);
 
       // The admin Session report keeps the per-Question evidence, including the

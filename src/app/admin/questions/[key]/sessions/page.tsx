@@ -6,14 +6,18 @@ import { getLatestValidation, getQuestionByKey, listTerminalSessions } from "@/l
 import { checkReadiness, previewMaterialValid } from "@/lib/readiness";
 import { formatScore, formatUtcTimestamp } from "@/lib/format";
 import { IconActionLink, PageHeader, Stamp, StatusStamp, TypeMark } from "@/components/ui";
-import { DocumentIcon } from "@/components/icons";
+import { DocumentIcon, EditIcon, EyeIcon } from "@/components/icons";
+import { ListControls } from "@/components/ListControls";
 import { ATTEMPT_STATUS_COPY } from "@/lib/vocabulary";
 import {
   filterRegisterRows,
   hasRegisterFilters,
   parseRegisterFilters,
   previewRunOrdinals,
+  registerControlsState,
+  registerListSpec,
   registerOutcome,
+  sortRegisterRows,
   type RegisterOutcome,
 } from "@/lib/question-log";
 
@@ -68,16 +72,24 @@ export default async function SessionRegisterPage({
   // split the tables: numbering a subset would renumber it.
   const registerRows = previewRunOrdinals(rows);
   // Filter after numbering: a subset must never renumber the Preview runs (#225).
-  const attempts = filterRegisterRows(
-    registerRows.filter((row) => row.origin === "examinee"),
-    filters,
+  const attempts = sortRegisterRows(
+    filterRegisterRows(
+      registerRows.filter((row) => row.origin === "examinee"),
+      filters,
+    ),
+    filters.sort,
   );
-  const previewRuns = filterRegisterRows(
-    registerRows.filter((row) => row.origin === "preview"),
-    filters,
+  const previewRuns = sortRegisterRows(
+    filterRegisterRows(
+      registerRows.filter((row) => row.origin === "preview"),
+      filters,
+    ),
+    filters.sort,
   );
   const filtered = hasRegisterFilters(filters);
   const clearHref = `/admin/questions/${question.key}/sessions`;
+  const controlsSpec = registerListSpec(filters);
+  const controlsValue = registerControlsState(filters);
 
   return (
     <div>
@@ -104,20 +116,26 @@ export default async function SessionRegisterPage({
         }
         actions={
           <>
-            <Link href={`/admin/questions/${question.key}/config`} className="btn btn-secondary">
-              Config
-            </Link>
+            <IconActionLink
+              href={`/admin/questions/${question.key}/config`}
+              label="Config"
+              icon={<EditIcon aria-hidden="true" />}
+            />
             {previewGate.ok ? (
-              <Link href={`/admin/questions/${question.key}/examinee`} className="btn btn-primary">
-                Preview
-              </Link>
+              <IconActionLink
+                href={`/admin/questions/${question.key}/examinee`}
+                label="Preview"
+                icon={<EyeIcon aria-hidden="true" />}
+              />
             ) : (
               <span
-                className="btn btn-primary cursor-not-allowed opacity-50"
+                className="icon-btn icon-btn-disabled"
+                role="link"
                 aria-disabled="true"
                 title={previewGate.reason}
+                aria-label="Preview"
               >
-                Preview
+                <EyeIcon aria-hidden="true" />
               </span>
             )}
             {previewGate.ok ? null : (
@@ -129,58 +147,18 @@ export default async function SessionRegisterPage({
         }
       />
 
-      <form
-        method="get"
+      <ListControls
+        mode="url"
         action={clearHref}
-        className="mt-4 flex flex-wrap items-end gap-3"
-        role="search"
-        aria-label="Filter Sessions"
-      >
-        <label className="field w-full max-w-[260px]">
-          <span className="label">Employee</span>
-          <input
-            className="input"
-            type="search"
-            name="employee"
-            defaultValue={filters.employee}
-            placeholder="Name or email"
-          />
-        </label>
-        <label className="field">
-          <span className="label">Score</span>
-          <select className="select" name="score" defaultValue={filters.score}>
-            <option value="all">All scores</option>
-            <option value="scored">{ATTEMPT_STATUS_COPY.scored.label}</option>
-            <option value="no_score">{ATTEMPT_STATUS_COPY.unscored.label}</option>
-            <option value="scoring">{ATTEMPT_STATUS_COPY.scoring.label}</option>
-            <option value="failed">{ATTEMPT_STATUS_COPY.failed.label}</option>
-          </select>
-        </label>
-        <label className="field">
-          <span className="label">Sessions</span>
-          <select className="select" name="origin" defaultValue={filters.origin}>
-            <option value="all">All Sessions</option>
-            <option value="examinee">Employee Sessions</option>
-            <option value="preview">Preview Runs</option>
-          </select>
-        </label>
-        <label className="field">
-          <span className="label">Finished from</span>
-          <input className="input" type="date" name="from" defaultValue={filters.from ?? ""} />
-        </label>
-        <label className="field">
-          <span className="label">Finished to</span>
-          <input className="input" type="date" name="to" defaultValue={filters.to ?? ""} />
-        </label>
-        <button type="submit" className="btn btn-secondary btn-sm">
-          Filter
-        </button>
-        {filtered ? (
-          <Link href={clearHref} className="btn btn-ghost btn-sm">
-            Clear
-          </Link>
-        ) : null}
-      </form>
+        spec={controlsSpec}
+        value={controlsValue}
+        resultCount={attempts.length + previewRuns.length}
+        totalCount={registerRows.length}
+        resultNoun="Session"
+        resultNounPlural="Sessions"
+        clearHref={filtered ? clearHref : undefined}
+        className="mt-4"
+      />
 
       {/* The page's orange rule is the only line above the first table (#184). */}
       {filters.origin !== "preview" ? (
