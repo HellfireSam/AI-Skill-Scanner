@@ -94,6 +94,7 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
     await test.step("admin invites an IT employee and publishes a one-Question 1-Attempt Assessment for them", async () => {
       await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
       await admin.goto("/admin/people");
+      await admin.getByRole("button", { name: "New account", exact: true }).click();
       await admin.getByLabel("Name").fill(employeeName);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
@@ -159,7 +160,7 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
     });
 
     await test.step("the employee starts Attempt 1 and opens the Question without answering", async () => {
-      const card = employee.getByRole("region", { name: "Outstanding work" });
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
       const row = card.locator("[data-home-row]").filter({ hasText: assessmentName });
       await expect(row).toBeVisible();
       await row.getByRole("link", { name: `Start ${assessmentName}` }).click();

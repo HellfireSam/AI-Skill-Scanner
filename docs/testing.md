@@ -471,20 +471,22 @@ npm run test:assessment-attempts       # DB: Assessment-level Attempt domain and
 The fast suites need no database, browser or network; `test:assessment-attempts` is a real-Postgres
 suite (described under the persistence foundation above).
 
-- **`test:employee-home`** (`src/components/employee-home/presentation.ts`, #345; T-005/#365/#368; #412):
-  the settled employee navigation (Insights removed, Assessments and Course Library present), the
-  next-work action, each delivered row's state / Questions done of N / Attempts used / Final Score
-  with its Attempt context / muted display-only due date, the Start, Resume and View report hrefs
-  (no Retake, no per-Question report link), the page-head status strip and the empty state; the
-  approved static figures carry no client-facing provenance label; the four learner labels
-  (`STANDING_BANDS`/`FLUENCY.level = Practicing`, four ladder segments and definitions) and the three
-  Assessment types whose names and totals derive from the ten-course catalogue (`(of 10 in the
-  library)`); the **Your course journey** static data and section are gone while **Your assessment
-  journey** and the Courses-completed stat remain; **Key takeaways** render the shared general
-  prompting advice catalogue (up to two strengths and two improvements, de-duplicated by advice,
-  behaviour fallback for custom fields, safe fallback, and the honest empty state only when no scored
-  field outcomes exist); the Admin Organisation overview's four bands and 64-dot distribution; and a
-  whole-`src` scan that no old five-label name survives outside the seeded rubric label.
+- **`test:employee-home`** (`src/components/employee-home/presentation.ts`, #345; T-005/#365/#368;
+  #412; T-20261217-001): the settled employee navigation (Insights removed, Assessments and Course
+  Library present), the Start / Resume hrefs (no Retake, no per-Question report link), the page-head
+  status strip and the All Assessments targets; the revised home helpers — the learner-label
+  descriptions (prefix dropped, start with the verb), the terminal-full-stop removal on coaching
+  items and the shortened first Next Steps course title; the retired row metadata and the
+  Upcoming-only card; the four learner labels (`STANDING_BANDS`/`FLUENCY.level = Practicing`, four
+  ladder segments and definitions) and the three Assessment types whose names and totals derive from
+  the ten-course catalogue; the course counters and **Your course journey** are gone while **Your
+  assessment journey** remains; **Key takeaways** render the shared general prompting advice
+  catalogue (up to two strengths and two improvements, de-duplicated by advice, behaviour fallback
+  for custom fields, safe fallback, and the honest empty state only when no scored field outcomes
+  exist) and the Foundational Next Steps column; the dashboard model's Next Steps rule and its
+  empty state; the Admin Organisation overview's four bands and 64-dot
+  distribution; and a whole-`src` scan that no old five-label name survives outside the seeded rubric
+  label.
 - **`test:employee-assessments-list`** (`src/lib/employee-assessments-list.ts`, #342): state labels,
   Questions done and Attempts used wording (including Unlimited), Final Score always labelled with its
   Attempt context and never fabricated while scoring, the actions per state (Start, Resume, View report,
@@ -1583,11 +1585,12 @@ own Questions, Assessments and employees and the rest restore what they change. 
   and the Token Efficiency target/limit display;
 - `e2e/session-assessment-delivery.spec.ts` (#334, updated for the Assessment-level model) — a
   published Assessment delivered to an employee by name: publishing a new frozen version that
-  includes the new employee, the employee home's live **Outstanding work** starting the delivered
-  Attempt, the Attempt shell and Assessment context on the take surface, the one header **Submit
-  assessment** (the quiz journey) landing on the per-Attempt Assessment report, the Final Score on
-  the home/Assessments list with the 1-Attempt policy exhausted, and the admin Session register finding
-  the employee's Session with its Department and Job title;
+  includes the new employee, the employee home's live **Upcoming Assessments** starting the
+  delivered Attempt, the Attempt shell and Assessment context on the take surface, the one header
+  **Submit assessment** (the quiz journey) landing on the per-Attempt Assessment report, the Final
+  Score on the Assessments list and the home's all-clear Upcoming card/status strip with the
+  1-Attempt policy exhausted, and the admin Session register finding the employee's Session with its
+  Department and Job title;
 - `e2e/assessments.spec.ts` (T-R1-242, updated #341) — the Assessments list and builder: search
   and status tabs, one-section-at-a-time navigation, draft save, the assessment-wide Scoring split
   and its 100% validation, the required time limit, display-only due date and Question
@@ -1623,13 +1626,22 @@ own Questions, Assessments and employees and the rest restore what they change. 
   under **Foundational AI Skills** (3), **Using AI Skills** (5) and **Building AI Skills** (2) with
   Course/Length/Behaviour rows, group counts, stable anchors, no per-course detail page, employee
   navigation (Insights removed) and the absence of client-facing "demo" wording;
-- `e2e/employee-home.spec.ts` (#345; #365/#368; #412) — the Employee home's real identity, settled
-  navigation, four-band **Practicing** ladder, the three Assessment types' real assessment-journey
-  counts, the removed **Your course journey** section, the Courses-completed **2 of 10 in the
-  library** stat, the static course counters, live Outstanding work (state, progress, Attempts,
-  muted display-only due date, Start/Resume, Completed Final Score context and View report), the
-  matching next-work action, the honest empty Key takeaways state when no scored field outcomes
-  exist, and general prompting advice in Key takeaways with no field names or stored commentary;
+- `e2e/admin-accounts.spec.ts` (T-20261214-004) — the directory-led **Manage Accounts** page
+  (Directory first, no Name/Email inputs until **New account** opens the right-hand drawer), Function
+  / Department / Keyword filters with a live count and empty state, the drawer's focus handoff and
+  Escape/Cancel dismissal returning focus to **New account**, the create flow's invite-link result
+  (Copy link, Done, Create another account), the persistent Invite links band above the Directory
+  and the new row's **Invite pending** / Reissue link state, and the fresh form on reopening;
+- `e2e/employee-home.spec.ts` (#345; #365/#368; #412; T-20261217-001) — the revised Employee home:
+  real identity and shared navigation; the five cards (**Your AI Fluency Score**, **Learning
+  progress**, **Key takeaways**, **Upcoming Assessments**, **Your Performance**) with honest empty
+  states; the four-band ladder and the 1×4 learner-label descriptions; Upcoming-only rows with only
+  status, title and Start / Resume (no due/meta/completed rows, no View report, no Retake); the
+  real AI Fluency Score/label/peer line, Learning progress stats and journey, Your Performance chart
+  with the Score title and You/Peer legend, and Key takeaways' Next Steps courses with the shortened
+  first title; the completed Attempt's removal from Upcoming and the status strip; the 1440×900 fit,
+  full-bleed 1920×1080 layout and 1280×800 / 1366×768 / 1440×790 / 1390×720 fits; and the fresh
+  employee's empty states and Outstanding-tab links;
 - `e2e/employee-assessments-list.spec.ts` (#342; #366) — the Assessments list rows, Start/Resume/
   Retake/View report actions, Final Score with Attempt context, the Attempts expansion (including
   the `?expanded=<id>#assessment-<id>` View Attempts target, keyboard toggle and Escape),
@@ -1649,14 +1661,15 @@ own Questions, Assessments and employees and the rest restore what they change. 
   boundaries;
 - `e2e/employee-multi-question-journey.spec.ts` (#369; #372) — the MCQ quiz walkthrough: a fresh
   employee, two deterministic Multiple-choice Questions and a published 2-Question Assessment; entry
-  from the home Outstanding work row with no overview; the quiz **Previous/Next** arrows with no
+  from the home Upcoming Assessments row with no overview; the quiz **Previous/Next** arrows with no
   per-Question **Submit & evaluate**; choosing an answer and clicking **Next** records it with no
   score and opens Question 2; **Previous** reopens Question 1 with its saved answer shown and a
   changed answer is recorded; an early submit is refused (`ATTEMPT_INCOMPLETE`); the one
   **Submit assessment** is inert until every Question is answered, then opens exactly one
   consolidated report, MCQ-only scoring completes, a repeat Submit stays an idempotent 200 with the
-  same completed score, and the home, Assessments list, Final Score and report links reflect the
-  finished Attempt; no `/sessions/...` link;
+  same completed score, and the home's all-clear Upcoming card/status strip and the Assessments
+  list's Completed row, Final Score and report link reflect the finished Attempt; no `/sessions/...`
+  link;
 - `e2e/employee-mixed-quiz-journey.spec.ts` (#376–#378) — the quiz journey on a mixed
   Multiple-choice + Single prompt Assessment delivered to the review Employee: the **Previous/Next**
   arrows with no per-Question **Submit & evaluate**, the Next arrow recording the Multiple-choice
@@ -1708,11 +1721,13 @@ own Questions, Assessments and employees and the rest restore what they change. 
   landing on the per-Attempt **Assessment report** (the one-card answer-key layout for the MCQ-only
   Attempt — score wheel, peer fallback, Fluent label with definitions, the three Foundational AI
   Skills Next steps; the below-full Attempt 2 shows the Foundational label and the same courses —
-  Attempt/Final Score context, actions, no Retake), the updated four-band/category home (Key takeaways showing
-  general prompting advice from the scored field outcomes, no field names, and the removed **Your
-  course journey** section), the muted overdue due date and Final Score row, Retake as Attempt 2 and
-  `ATTEMPT_LIMIT_REACHED` once the policy is exhausted; no client-facing "demo" or "Assessment
-  result", and no employee link to the admin per-Question Session report.
+  Attempt/Final Score context, actions, no Retake), the revised four-band/category home (Your AI
+  Fluency Score with the shortened learner-label descriptions and Above X% of peers line, Learning
+  progress without course counters, Your Performance, and Key takeaways with general prompting
+  advice and Next Steps courses), the muted overdue due date and Final Score row on the Assessments
+  list, Retake as Attempt 2 and `ATTEMPT_LIMIT_REACHED` once the policy is exhausted; no
+  client-facing "demo" or "Assessment result", and no employee link to the admin per-Question Session
+  report.
 
 The Playwright config's default test timeout is 300 s with a 20 s expect timeout; the longer
 multi-role journeys set their own budget where needed (up to 600 s for the Assessment report and
@@ -1750,9 +1765,9 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
   Edit system prompt / Edit reference turns) switching tab and scrolling the section into view;
 - an **employee account created through the bounded invite flow** (admin creates the account,
   the invite link is redeemed out of band, then login), the **Employee home** dashboard
-  (T-20261211-001) showing the employee's real Department and Function, its live Outstanding work
-  and unlabelled approved static cards, and the not-Ready Conversation unavailable by direct link
-  while the gate is stale;
+  (T-20261211-001, revised T-20261217-001) showing the employee's real Department and Function, its
+  live Upcoming Assessments empty state and the five real cards with honest empty states, and the
+  not-Ready Conversation unavailable by direct link while the gate is stale;
 - the admin **Save & validate** replay of the Reference conversation through the queued
   `validation.run` job settling `passed` and restoring **Ready**;
 - a **seeded scored demo Session record** (#169) opening its scored **Session report** — **Scoring** as
@@ -1760,7 +1775,7 @@ to end. It is retargeted to the refreshed UI by #186 to assert:
   totals row and the per-field breakdowns; the blocked message is labelled and the Session
   details rows are Department / Question type / Score (no Question key, no image row);
 - the **employee starts the delivered Conversation as an Assessment Attempt** from the home's
-  Outstanding work: the Attempt shell names the Assessment, Question and Attempt position, the
+  Upcoming Assessments row: the Attempt shell names the Assessment, Question and Attempt position, the
   header reads **Conversation · <model>** with no harness version, **Session started** is
   title-only, the working state reads Thinking… with **Show N steps**, a refused prompt reads as
   an ordinary message plus the reply **I can't help with that request.**, replies stream and a

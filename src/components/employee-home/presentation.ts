@@ -1,17 +1,17 @@
 /**
  * Pure presentation mapping for the Employee home (ticket #345; settled
- * T-20261214-006, revised home treatment).
+ * T-20261214-006; revised by T-20261217-001).
  *
  * Everything here turns the real `EmployeeHomeData` read model into the copy and
- * targets the home renders: the page-head status strip, the next-work action,
- * each delivered row's state, simplified metadata (Assessment · Due date for
- * outstanding; Completed · Final Score · from Attempt N for completed), muted
- * due date and Start / Resume / View report link. It never recomputes a score or
- * state — those come straight from `buildEmployeeHomeData` — and it imports no
- * database, JSX or CSS so the mapping stays unit-testable.
+ * targets the home renders: the page-head status strip, the upcoming-row state
+ * and Start / Resume link, the All Assessments target, the learner-label
+ * descriptions (prefix dropped, verb first), the short coaching-item treatment
+ * and the home's Next Steps course title. It never recomputes a score or state —
+ * those come straight from `buildEmployeeHomeData` — and it imports no database,
+ * JSX or CSS so the mapping stays unit-testable.
  */
 
-import { formatScore } from "../../lib/format";
+import type { LearnerLabelBand } from "../../lib/learner-labels";
 import type {
   EmployeeAssessmentRow,
   EmployeeAssessmentState,
@@ -59,14 +59,36 @@ export function ladderSegmentColours(currentLevel: number, bandCount: number): s
   });
 }
 
-export interface HomeRowMeta {
-  /** The main metadata parts, joined with " · " by the component. */
-  parts: string[];
-  /**
-   * The display-only due date, shown muted in its own span. Only outstanding
-   * rows carry one; `overdue` drives the "Due 3 days ago" muted-overdue styling.
-   */
-  dueDate: { label: string; overdue: boolean } | null;
+/**
+ * The home's learner-label description (T-20261217-001): the issuer's four
+ * definitions already sit under the label names in the standing row, so the
+ * home strips the repeated "A foundational AI user…" prefix and starts with
+ * the verb. The Assessment report keeps the full definition sentences.
+ */
+export function learnerLabelDescription(band: Pick<LearnerLabelBand, "name" | "copy">): string {
+  const prefix = `${/^[aeiou]/i.test(band.name) ? "An" : "A"} ${band.name.toLowerCase()} AI user `;
+  if (!band.copy.startsWith(prefix)) return band.copy;
+  const rest = band.copy.slice(prefix.length);
+  return rest.length === 0 ? band.copy : rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/**
+ * The home's coaching items drop the terminal full stop (T-20261217-001) so
+ * the two lists read as short prompts; the Assessment report keeps the full
+ * sentence from the shared catalogue.
+ */
+export function withoutTerminalStop(text: string): string {
+  return text.replace(/\.\s*$/, "");
+}
+
+/**
+ * The home's one-line course title for the Next Steps column: the first
+ * Foundational AI Skills course is shortened from its catalogue name
+ * ("Prompting Foundations: Role, Task and Context") so it fits one line; the
+ * Course Library keeps the full name. Other course names are unchanged.
+ */
+export function homeNextStepTitle(course: { slug: string; name: string }): string {
+  return course.slug === "prompting-foundations" ? "Prompting Foundations" : course.name;
 }
 
 export interface HomeRowState {
@@ -124,57 +146,6 @@ export function completedDate(row: EmployeeAssessmentRow): string | null {
     .sort((left, right) => left.attemptNumber - right.attemptNumber);
   const latest = submitted[submitted.length - 1];
   return latest ? formatHomeDate(latest.submittedAt) : null;
-}
-
-/**
- * The Final Score's Attempt context from the read model: the source Attempt
- * ("from Attempt 2") when the aggregation names one, otherwise the number of
- * Attempts the score spans ("across 2 Attempts"). Never fabricated.
- */
-export function finalScoreAttemptContext(row: EmployeeAssessmentRow): string | null {
-  const source = row.finalScoreContext.sourceAttemptNumber;
-  if (source !== null) return `from Attempt ${source}`;
-  if (row.finalScoreContext.attemptsUsed > 0) {
-    return `across ${plural(row.finalScoreContext.attemptsUsed, "Attempt")}`;
-  }
-  return null;
-}
-
-/**
- * The row's metadata line, from the read model only:
- *
- * - outstanding rows: `Assessment` plus the muted display-only due date;
- * - scoring rows: `Assessment · Submitted <date> · Attempt N` (status tag says
- *   "Scoring in progress");
- * - completed rows: `Assessment · Completed <date> · Final Score 78.2 · from
- *   Attempt 2` — each part only when the read model provides it.
- */
-export function homeRowMeta(row: EmployeeAssessmentRow): HomeRowMeta {
-  const parts: string[] = ["Assessment"];
-  if (row.state === "not_started" || row.state === "in_progress") {
-    return {
-      parts,
-      dueDate:
-        row.dueDateLabel === null
-          ? null
-          : { label: row.dueDateLabel, overdue: row.dueDateStatus === "overdue" },
-    };
-  }
-
-  const completed = completedDate(row);
-  if (row.state === "scoring") {
-    if (completed !== null) parts.push(`Submitted ${completed}`);
-    if (row.currentAttemptNumber !== null) parts.push(`Attempt ${row.currentAttemptNumber}`);
-    return { parts, dueDate: null };
-  }
-
-  if (completed !== null) parts.push(`Completed ${completed}`);
-  if (row.finalScore !== null) {
-    parts.push(`Final Score ${formatScore(row.finalScore)}`);
-    const context = finalScoreAttemptContext(row);
-    if (context !== null) parts.push(context);
-  }
-  return { parts, dueDate: null };
 }
 
 /** The most recently submitted completed/scoring row, if any. */
@@ -245,31 +216,6 @@ export function allAssessmentsHref(kind: HomeStateKind): string {
 }
 
 /**
- * The next-work action for the page head: the read model's one action (a live
- * Session resume, an in-progress Attempt resume or the next not-started
- * Assessment). With nothing outstanding it offers the latest completed report,
- * or the Assessments list when nothing has been delivered; there is no Retake
- * from the home.
- */
-export function homeNextWorkAction(
-  nextWork: HomeNextWork,
-  completed: EmployeeAssessmentRow[] = [],
-): { label: "Start assessment" | "Resume assessment" | "View report" | "View Assessments"; href: string } {
-  if (nextWork !== null) {
-    return {
-      label: nextWork.kind === "start_attempt" ? "Start assessment" : "Resume assessment",
-      href: nextWork.href,
-    };
-  }
-  const reportRow = latestCompletedRow(completed);
-  if (reportRow !== null) {
-    const href = completedReportHref(reportRow);
-    if (href !== null) return { label: "View report", href };
-  }
-  return { label: "View Assessments", href: allAssessmentsHref("empty") };
-}
-
-/**
  * The per-row Start / Resume link. A live Session resumes straight at the
  * Attempt-aware Question route (the read model's `resume_session` href); an
  * in-progress Attempt without a live Session and a not-started Assessment open
@@ -290,9 +236,4 @@ export function outstandingRowAction(
     return { label: "Start", href: row.entryHref };
   }
   return null;
-}
-
-/** A completed row's View report target: the Final Score source, else the latest. */
-export function completedReportHref(row: EmployeeAssessmentRow): string | null {
-  return row.finalReportHref ?? row.reportHref;
 }

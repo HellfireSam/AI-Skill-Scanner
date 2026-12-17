@@ -14,7 +14,7 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  *   admin invites an IT employee → creates, saves and publishes an MCQ-only
  *     Assessment with a display-only past due date and a 2-Attempt policy
  *   → employee signs in to the employee home and enters the outstanding
- *     Assessment from the Outstanding work card
+ *     Assessment from the Upcoming Assessments card
  *   → there is no overview page: the entry route starts Attempt 1 and opens
  *     Question 1 of 1 directly
  *   → the session header owns the one Time remaining countdown; the Attempt band
@@ -96,6 +96,7 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
     await test.step("admin invites an IT employee", async () => {
       await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
       await admin.goto("/admin/people");
+      await admin.getByRole("button", { name: "New account", exact: true }).click();
       await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
@@ -172,11 +173,13 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
 
     await test.step("the employee enters from the home card — no overview, straight into Question 1 of Attempt 1", async () => {
       await employee.goto("/employee");
-      await expect(employee.getByRole("heading", { name: "Outstanding work" })).toBeVisible();
-      // The outstanding row carries the muted, display-only overdue date.
+      await expect(employee.getByRole("heading", { name: "Upcoming Assessments" })).toBeVisible();
+      // The revised home shows no due-date meta line; the row carries only
+      // status, title and the Start action.
       const homeRow = employee.locator(`[data-home-row]`).filter({ hasText: assessmentName }).first();
       await expect(homeRow).toBeVisible();
-      await expect(homeRow.getByText(/^Due \d+ days? ago$/)).toBeVisible();
+      await expect(homeRow.getByText(/^Due \d+ days? ago$/)).toHaveCount(0);
+      await expect(homeRow.locator("[data-due-date]")).toHaveCount(0);
       await homeRow.getByRole("link", { name: `Start ${assessmentName}` }).click();
       await expect(employee).toHaveURL(
         new RegExp(`/employee/questions/${MCQ_KEY}\\?assessmentId=${assessmentId}&attempt=1$`),
@@ -350,12 +353,16 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
       await expect(employee.getByRole("button", { name: /Retake|New attempt/i })).toHaveCount(0);
     });
 
-    await test.step("home shows the completed row and the Assessments list offers New attempt", async () => {
+    await test.step("home removes the finished Assessment from Upcoming and the Assessments list offers New attempt", async () => {
       await employee.getByRole("link", { name: "Back to home" }).click();
       await expect(employee).toHaveURL(/\/employee$/);
+      // T-20261217-001: completed rows are no longer on the home.
+      const upcoming = employee.getByRole("region", { name: "Upcoming Assessments" });
+      await expect(upcoming.locator(`[data-home-row="${assessmentId}"]`)).toHaveCount(0);
+      await expect(upcoming.getByText("No Assessments outstanding", { exact: true })).toBeVisible();
       await expect(
         employee.getByRole("link", { name: `View report for ${assessmentName}` }),
-      ).toBeVisible();
+      ).toHaveCount(0);
 
       await employee
         .getByRole("navigation", { name: "Primary" })

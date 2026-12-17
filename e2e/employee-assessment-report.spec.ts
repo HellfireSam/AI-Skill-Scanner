@@ -99,6 +99,7 @@ test("employee Assessment report: states, Final Score context, actions, course a
     await test.step("admin invites an IT employee and resolves a seeded Business-only Assessment", async () => {
       await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
       await admin.goto("/admin/people");
+      await admin.getByRole("button", { name: "New account", exact: true }).click();
       await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);

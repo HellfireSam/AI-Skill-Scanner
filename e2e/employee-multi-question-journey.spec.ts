@@ -16,7 +16,7 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  *   admin signs in → invites a fresh IT employee → creates two deterministic
  *     Multiple-choice Questions → creates, saves and publishes a two-Question
  *     Assessment delivered to that employee by name
- *   → the employee enters from the home Outstanding work row with no Attempt
+ *   → the employee enters from the home Upcoming Assessments row with no Attempt
  *     overview (Start resolves straight into Question 1 of 2 of Attempt 1)
  *   → the quiz band offers Previous/Next arrows; selecting an answer and
  *     clicking **Next** records the answer with no score, no per-Question submit
@@ -32,9 +32,10 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  *     Score 100, the one-card answer-key report (Fluent label, peer fallback and
  *     foundation Next steps), and no per-Question
  *     report link
- *   → Back to home and the Assessments list reflect the finished Attempt (Final
- *     Score, Completed row, View report to the same report); the policy is
- *     exhausted and no surface ever links a `/sessions/...` per-Question report.
+ *   → Back to home shows the all-clear Upcoming Assessments card and the
+ *     completed status; the Assessments list holds the Completed row with the
+ *     Final Score and View report to the same report; the policy is exhausted
+ *     and no surface ever links a `/sessions/...` per-Question report.
  *
  * The employee Attempt is the only scoring unit the employee can see: scoring
  * happens at Submit assessment, never when a Question finishes.
@@ -169,6 +170,7 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
 
       await admin.goto("/admin/people");
+      await admin.getByRole("button", { name: "New account", exact: true }).click();
       await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
@@ -251,9 +253,9 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       await expect(admin.getByText(/Published as version/)).toBeVisible();
     });
 
-    await test.step("the employee enters from the home Outstanding row — no Attempt overview, Question 1 of 2 of Attempt 1", async () => {
+    await test.step("the employee enters from the home Upcoming Assessments row — no Attempt overview, Question 1 of 2 of Attempt 1", async () => {
       await employee.goto("/employee");
-      const card = employee.getByRole("region", { name: "Outstanding work" });
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
       const row = card.locator("[data-home-row]").filter({ hasText: assessmentName });
       await expect(row).toHaveCount(1);
       await expect(row).toHaveAttribute("data-home-state", "not_started");
@@ -491,22 +493,18 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       expect(reportText).not.toContain("Assessment result");
     });
 
-    await test.step("Back to home reflects the finished Attempt — Completed row, Final Score and View report", async () => {
+    await test.step("Back to home shows the all-clear Upcoming card and the completed status; the report is on the list", async () => {
       await employee.getByRole("link", { name: "Back to home", exact: true }).click();
       await expect(employee).toHaveURL(/\/employee$/);
 
-      const card = employee.getByRole("region", { name: "Outstanding work" });
-      const row = card.locator(`[data-home-row="${assessmentId}"]`);
-      await expect(row).toHaveCount(1);
-      await expect(row).toHaveAttribute("data-home-state", "completed");
-      await expect(row).toContainText("Completed");
-      await expect(row).toContainText(
-        /Assessment · Completed \d{1,2} [A-Z][a-z]{2} \d{4} · Final Score 100 · from Attempt 1/,
-      );
-      await expect(row.getByRole("link", { name: /^(Start|Resume)\b/ })).toHaveCount(0);
-      await expect(row.getByRole("link", { name: `View report for ${assessmentName}` })).toHaveAttribute(
+      // T-20261217-001: completed rows are removed from the home.
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
+      await expect(card.locator(`[data-home-row="${assessmentId}"]`)).toHaveCount(0);
+      await expect(card.getByText("No Assessments outstanding", { exact: true })).toBeVisible();
+      await expect(card.getByRole("link", { name: `View report for ${assessmentName}` })).toHaveCount(0);
+      await expect(card.getByRole("link", { name: /All Assessments/ })).toHaveAttribute(
         "href",
-        `/employee/assessments/${assessmentId}/result?attempt=1`,
+        "/employee/assessments?tab=outstanding",
       );
       // The live status strip names the completed Assessment.
       const status = employee.locator("[data-home-status]");

@@ -473,8 +473,9 @@ a published Assessment the admin publishes a **new version**; the previous versi
 for Attempts already pinned to it. The walkthrough order is: create/enable the account → include in
 the Function or named Examinees → publish → invite/set password → log in. Inviting an existing
 Employee and recovering/reissuing an invite link are **provisioning work in their own right**: the
-Manage Accounts design ticket T-20261214-004 covers only hiding the add-account workflow, so these
-are their own implementation slice (slice 6) and issue.
+Manage Accounts design ticket T-20261214-004 covers the directory-led page, the **New account**
+right-hand add-account drawer and the Directory filters, not the provisioning backend, so these are
+their own implementation slice (slice 6) and issue.
 
 ## 8. Admin preview semantics (T-20261214-007)
 
@@ -550,7 +551,8 @@ T-20261214-006 (employee), T-20261214-007 (preview), T-20261214-008 (Course Libr
    four static cards stay (no demo label anywhere). Acceptance: completing an Attempt removes it
    from outstanding, shows the report entry, updates the real sections; no client-facing copy says
    demo.
-6. **Provisioning and delivery (its own slice; T-20261214-004 is the Manage Accounts UI only).**
+6. **Provisioning and delivery (its own slice; T-20261214-004 is the Manage Accounts UI only:
+   directory-led page, New account drawer and Directory filters).**
    Invite an existing Employee, reissue a link,
    publish a new version to add a newly-created Employee, real `startedCount` and Attempt
    monitoring. Acceptance: an admin can invite an existing Employee; a post-publish Employee is

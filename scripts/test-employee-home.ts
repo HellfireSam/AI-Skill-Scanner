@@ -3,26 +3,22 @@
  * home + T-005 sizing; #365 / T-20261214-005 four learner labels and the
  * three-category Assessment journey).
  *
- * Pure checks over the presentation mapping the Employee home renders: the
- * simplified outstanding/completed row metadata, the Start / Resume / View
- * report hrefs (no Retake, no per-Question report link), the page-head status
- * strip, the All Assessments tab targets and the next-work action. The approved
- * static figures carry no client-facing provenance label and the retired
- * "next steps" column is gone. The four learner labels replace every five-label
- * name in product copy, the Assessment journey's names and totals derive from
- * the ten-course catalogue, and the Admin Organisation overview uses the same
- * four bands. Key takeaways render the shared general prompting advice (#412).
- * No database, browser or network.
+ * Pure checks over the revised Employee home (T-20261217-001): the learner-label
+ * descriptions, the short coaching and Next Steps titles, the Start / Resume
+ * hrefs (no Retake, no per-Question report link), the page-head status strip,
+ * the All Assessments tab targets, the weakest-category Next Steps model and
+ * the removal of the static course counters and retired row metadata. The four
+ * learner labels replace every five-label name in product copy, the Assessment
+ * journey's names and totals derive from the ten-course catalogue, and the
+ * Admin Organisation overview uses the same four bands. Key takeaways render
+ * the shared general prompting advice (#412). No database, browser or network.
  *
  * Run with: npm run test:employee-home
  */
 
 import fs from "node:fs";
 import path from "node:path";
-import {
-  COURSE_CATALOGUE,
-  COURSE_LIBRARY_PATH,
-} from "../src/lib/classification-taxonomy";
+import { COURSE_LIBRARY_PATH } from "../src/lib/classification-taxonomy";
 import {
   LEARNER_LABEL_BANDS,
   LEARNER_LABEL_NAMES,
@@ -44,24 +40,18 @@ import type {
 import {
   EMPLOYEE_ASSESSMENTS_HREF,
   allAssessmentsHref,
-  completedDate,
-  completedReportHref,
-  finalScoreAttemptContext,
-  formatHomeDate,
-  homeNextWorkAction,
-  homeRowMeta,
+  homeNextStepTitle,
   homeStateKind,
   homeStatus,
   ladderMarkerLeftPercent,
   ladderSegmentColours,
+  learnerLabelDescription,
   outstandingRowAction,
   statePresentation,
+  withoutTerminalStop,
   type HomeNextWork,
 } from "../src/components/employee-home/presentation";
-import {
-  LEARNING,
-  STANDING_BANDS,
-} from "../src/components/employee-home/static-figures";
+import { STANDING_BANDS } from "../src/components/employee-home/static-figures";
 import {
   EMPLOYEE_SCORE_TARGET,
   computeEmployeeDashboard,
@@ -178,121 +168,90 @@ function testRowStates(): void {
   equal(statePresentation("completed"), { label: "Completed", tone: "done" }, "completed");
 }
 
-function testRowMetadata(): void {
-  console.log("outstanding rows show Assessment + the muted display-only due date only");
-  const inProgress = row({
-    state: "in_progress",
-    questionsTotal: 2,
-    questionsDone: 1,
-    currentQuestionKey: "q2",
-    resuming: true,
-    currentAttemptId: 11,
-    currentAttemptNumber: 1,
-    dueDate: "2026-12-21",
-    dueDateStatus: "upcoming",
-    dueDateLabel: "Due 21 Dec 2026",
-  });
-  const inProgressMeta = homeRowMeta(inProgress);
-  equal(inProgressMeta.parts, ["Assessment"], "no question/Attempt counts remain on the home row");
+function testRevisedPresentation(): void {
+  console.log("learner label descriptions start with the verb for the home row");
+  const descriptions = STANDING_BANDS.map((band) => learnerLabelDescription(band));
   equal(
-    inProgressMeta.dueDate,
-    { label: "Due 21 Dec 2026", overdue: false },
-    "the upcoming due date is carried display-only",
-  );
-
-  const overdue = row({
-    assessmentId: 177,
-    name: "Vendor spend audit",
-    state: "not_started",
-    questionsTotal: 1,
-    questionsDone: 0,
-    attemptsUsed: 0,
-    maxAttempts: 1,
-    currentQuestionKey: "q1",
-    dueDate: "2026-12-11",
-    dueDateStatus: "overdue",
-    dueDateLabel: "Due 3 days ago",
-  });
-  const overdueMeta = homeRowMeta(overdue);
-  equal(overdueMeta.parts, ["Assessment"], "a not-started row carries Assessment only");
-  equal(
-    overdueMeta.dueDate,
-    { label: "Due 3 days ago", overdue: true },
-    "the overdue due date reads 'Due 3 days ago' and is marked overdue",
-  );
-
-  console.log("completed rows show the Final Score with its Attempt context");
-  const completed = row({
-    state: "completed",
-    questionsDone: 2,
-    attemptsUsed: 2,
-    attempts: [
-      submittedAttempt(1, "2026-12-10T10:00:00.000Z"),
-      submittedAttempt(2, "2026-12-14T10:00:00.000Z"),
+    descriptions,
+    [
+      "Knows basic AI concepts, experiments with AI tools and understands AI outputs need checking.",
+      "Crafts clear, context-based prompts, knows AI's limits, and reviews AI outputs critically.",
+      "Plans and evaluates AI outputs carefully, designs safe and reusable AI prompts, and builds simple workflows incorporating human oversight.",
+      "Leads responsible AI projects with strong governance, data and access controls, and continually monitors AI performance.",
     ],
-    finalScore: 78.2,
-    finalScoreContext: {
-      aggregation: "highest",
-      attemptsUsed: 2,
-      scoredAttempts: 2,
-      sourceAttemptId: 12,
-      sourceAttemptNumber: 2,
-    },
-    finalReportHref: "/employee/assessments/176/result?attempt=2",
-    reportHref: "/employee/assessments/176/result?attempt=2",
-    canRetake: true,
-    canStart: false,
-    resuming: false,
-  });
-  const completedMeta = homeRowMeta(completed);
-  equal(
-    completedMeta.parts,
-    ["Assessment", "Completed 14 Dec 2026", "Final Score 78.2", "from Attempt 2"],
-    "the completed row carries date, Final Score and source Attempt — no counts",
+    "the four home descriptions drop the repeated label prefix yet keep the issuer definitions",
   );
-  equal(completedMeta.dueDate, null, "completed rows carry no due date");
-  equal(completedDate(completed), "14 Dec 2026", "the latest submission date is printed");
-  equal(finalScoreAttemptContext(completed), "from Attempt 2", "the source Attempt is named");
-
-  const scoring = row({
-    state: "scoring",
-    questionsDone: 1,
-    attemptsUsed: 1,
-    currentAttemptNumber: 1,
-    attempts: [submittedAttempt(1, "2026-12-14T10:00:00.000Z")],
-    finalScore: null,
-    finalScoreContext: {
-      aggregation: "highest",
-      attemptsUsed: 1,
-      scoredAttempts: 0,
-      sourceAttemptId: null,
-      sourceAttemptNumber: null,
-    },
-    reportHref: "/employee/assessments/176/result?attempt=1",
-  });
+  for (const [index, band] of STANDING_BANDS.entries()) {
+    assert(
+      !descriptions[index]!.startsWith(band.name) && !/^A[n]? .* AI user /.test(descriptions[index]!),
+      `${band.name} description starts with the verb and repeats neither the label nor 'A ... AI user'`,
+    );
+  }
   equal(
-    homeRowMeta(scoring).parts,
-    ["Assessment", "Submitted 14 Dec 2026", "Attempt 1"],
-    "a scoring row names submission date and Attempt number",
+    learnerLabelDescription({ name: bandName("Fluent").name, copy: "A bespoke definition." }),
+    "A bespoke definition.",
+    "a definition without the standard prefix is left unchanged",
   );
 
-  console.log("average aggregation names the Attempts the score spans");
+  console.log("the home coaching items drop their terminal full stop");
   equal(
-    finalScoreAttemptContext(
-      row({
-        finalScoreContext: {
-          aggregation: "average",
-          attemptsUsed: 2,
-          scoredAttempts: 2,
-          sourceAttemptId: null,
-          sourceAttemptNumber: null,
-        },
-      }),
-    ),
-    "across 2 Attempts",
-    "an average Final Score names how many Attempts it spans",
+    withoutTerminalStop("State the task clearly in your prompts."),
+    "State the task clearly in your prompts",
+    "a terminal period is removed",
   );
-  equal(formatHomeDate(null), null, "no date prints nothing");
+  equal(
+    withoutTerminalStop("You told the AI to avoid false positives"),
+    "You told the AI to avoid false positives",
+    "text without a terminal period is unchanged",
+  );
+  equal(
+    withoutTerminalStop("Keep the audience in mind..."),
+    "Keep the audience in mind..",
+    "only the final full stop is removed",
+  );
+
+  console.log("the home Next Steps course title shortens only the first course");
+  equal(
+    homeNextStepTitle({ slug: "prompting-foundations", name: "Prompting Foundations: Role, Task and Context" }),
+    "Prompting Foundations",
+    "the first foundation course reads Prompting Foundations on the home",
+  );
+  equal(
+    homeNextStepTitle({ slug: "structuring-ai-output", name: "Structuring AI Output: Formats and Sections" }),
+    "Structuring AI Output: Formats and Sections",
+    "the other catalogue names are unchanged",
+  );
+
+  console.log("the home cards drop the retired row metadata and source meta");
+  const outstandingCard = fs.readFileSync(
+    path.join(process.cwd(), "src/components/employee-home/OutstandingWorkCard.tsx"),
+    "utf8",
+  );
+  assert(!outstandingCard.includes("homeRowMeta"), "Upcoming Assessments renders no row metadata");
+  assert(!outstandingCard.includes("completed.map"), "completed rows are not rendered on the home");
+  assert(!outstandingCard.includes("completedReportHref"), "the home has no completed-row View report action");
+  assert(outstandingCard.includes("Upcoming Assessments"), "the card is titled Upcoming Assessments");
+  const takeawaysCard = fs.readFileSync(
+    path.join(process.cwd(), "src/components/employee-home/TakeawaysCard.tsx"),
+    "utf8",
+  );
+  assert(!takeawaysCard.includes("cardMeta"), "Key takeaways carries no source Assessment meta");
+  assert(!takeawaysCard.includes("From "), "Key takeaways prints no 'From <Assessment>' line");
+  assert(takeawaysCard.includes("Next Steps"), "Key takeaways includes the Next Steps column");
+  assert(takeawaysCard.includes("homeNextStepTitle"), "Next Steps uses the home course title treatment");
+  const breakdownCard = fs.readFileSync(
+    path.join(process.cwd(), "src/components/employee-home/ScoreBreakdownCard.tsx"),
+    "utf8",
+  );
+  assert(breakdownCard.includes("Your Performance"), "the performance card is titled Your Performance");
+  assert(breakdownCard.includes(">Score<"), "the chart is titled Score");
+  assert(!breakdownCard.includes(">Your performance vs peers<"), "the peer heading is removed");
+  assert(!breakdownCard.includes("styles.peersH"), "the peer heading is gone from the markup");
+  assert(!breakdownCard.includes("above target") && !breakdownCard.includes("below target"), "x-axis meta lines are removed");
+}
+
+function bandName(name: "Foundational" | "Emerging" | "Practicing" | "Fluent") {
+  return STANDING_BANDS.find((band) => band.name === name)!;
 }
 
 function testActions(): void {
@@ -361,7 +320,7 @@ function testActions(): void {
     "another Assessment's next work never hijacks this row's Resume target",
   );
 
-  console.log("completed rows show View report and never Retake");
+  console.log("completed rows have no home action; their reports live on the Assessments list");
   const completed = row({
     state: "completed",
     attemptsUsed: 2,
@@ -371,16 +330,7 @@ function testActions(): void {
     reportHref: "/employee/assessments/176/result?attempt=1",
   });
   equal(outstandingRowAction(completed, null), null, "a completed row has no Start or Resume");
-  equal(
-    completedReportHref(completed),
-    "/employee/assessments/176/result?attempt=2",
-    "View report uses the Final Score source Attempt's report",
-  );
-  equal(
-    completedReportHref(row({ state: "scoring", finalReportHref: null, reportHref: "/employee/assessments/176/result?attempt=1" })),
-    "/employee/assessments/176/result?attempt=1",
-    "View report falls back to the latest finished Attempt's report",
-  );
+  equal(outstandingRowAction(row({ state: "scoring" }), null), null, "a scoring row has no Start or Resume");
 }
 
 function testStatusAndNextWork(): void {
@@ -433,76 +383,23 @@ function testStatusAndNextWork(): void {
     "nothing delivered reads No Assessments outstanding",
   );
 
-  console.log("the head next-work action follows the revised rule");
-  equal(
-    homeNextWorkAction({
-      kind: "resume_session",
-      href: "/employee/questions/q2?assessmentId=176&attempt=1",
-      assessmentId: 176,
-      assessmentName: "Prompt foundations",
-      questionKey: "q2",
-      attemptNumber: 1,
-    }),
-    { label: "Resume assessment", href: "/employee/questions/q2?assessmentId=176&attempt=1" },
-    "a live Session resume is the Resume assessment action",
-  );
-  equal(
-    homeNextWorkAction({
-      kind: "resume_attempt",
-      href: "/employee/assessments/176",
-      assessmentId: 176,
-      assessmentName: "Prompt foundations",
-      questionKey: null,
-      attemptNumber: 1,
-    }),
-    { label: "Resume assessment", href: "/employee/assessments/176" },
-    "an in-progress Attempt resume is the Resume assessment action",
-  );
-  equal(
-    homeNextWorkAction({
-      kind: "start_attempt",
-      href: "/employee/assessments/177",
-      assessmentId: 177,
-      assessmentName: "Vendor spend audit",
-      questionKey: null,
-      attemptNumber: null,
-    }),
-    { label: "Start assessment", href: "/employee/assessments/177" },
-    "the next not-started Assessment is the Start assessment action",
-  );
-  equal(
-    homeNextWorkAction(null),
-    { label: "View Assessments", href: "/employee/assessments?tab=outstanding" },
-    "with nothing delivered the action opens the Outstanding Assessments tab",
-  );
-  equal(
-    homeNextWorkAction(
-      null,
-      [row({ state: "completed", finalReportHref: "/employee/assessments/176/result?attempt=2" })],
-    ),
-    { label: "View report", href: "/employee/assessments/176/result?attempt=2" },
-    "with everything finished the action opens the latest report — never a Retake",
-  );
 }
 
 function testStaticFigures(): void {
-  console.log("the course counters keep the approved static figures, unlabelled");
-  const rendered = JSON.stringify({ LEARNING });
-  assert(!/\bdemo\b/i.test(rendered), "no approved static figure says demo");
+  console.log("the home keeps no static course counters and the standing bands use shared definitions");
   equal(STANDING_BANDS.length, 4, "the standing ladder has four bands");
   equal(STANDING_BANDS, LEARNER_LABEL_BANDS, "the home ladder uses the shared band definitions");
-  equal(LEARNING.coursesCompleted, 2, "Courses completed keeps the approved static figure 2");
-  equal(LEARNING.coursesOutstanding, 2, "the Outstanding course counter keeps the approved static figure 2");
-  equal(LEARNING.courseTotal, COURSE_CATALOGUE.length, "the course total derives from the ten-course catalogue");
-  assert(!("journey" in LEARNING), "the removed course journey no longer carries a static figure");
   const learningCard = fs.readFileSync(
     path.join(process.cwd(), "src/components/employee-home/LearningProgressCard.tsx"),
     "utf8",
   );
-  assert(!learningCard.includes(">Your course journey<"), "Learning progress no longer renders Your course journey");
-  assert(!learningCard.includes("LEARNING.journey"), "Learning progress no longer reads the removed journey data");
+  assert(!learningCard.includes("LEARNING"), "Learning progress reads no approved static course figures");
+  assert(!learningCard.includes("Courses completed"), "the Courses completed stat is removed");
+  assert(!learningCard.includes("Outstanding\""), "the old Outstanding stat label is gone");
+  assert(learningCard.includes("Upcoming Assessments"), "Learning progress counts Upcoming Assessments");
+  assert(learningCard.includes("Assessments completed"), "Learning progress keeps Assessments completed");
   assert(learningCard.includes("Your assessment journey"), "Learning progress keeps Your assessment journey");
-  assert(learningCard.includes('label: "Courses completed"'), "Learning progress keeps the Courses completed stat");
+  assert(!learningCard.includes(">Your course journey<"), "Learning progress no longer renders Your course journey");
 
   console.log("the standing ladder marker and highlight follow the learner label");
   const ladderLevels = [
@@ -636,6 +533,25 @@ function testDashboardModel(): void {
     ],
     "only completed Assessment types appear, with real peer averages",
   );
+  equal(
+    model.nextSteps.map((course) => course.slug),
+    ["prompting-foundations", "structuring-ai-output", "defining-your-audience"],
+    "Next Steps lists the three Foundational AI Skills courses once a result exists",
+  );
+  equal(
+    model.nextSteps.map((course) => course.href).join(","),
+    [
+      "/employee/course-library#prompting-foundations",
+      "/employee/course-library#structuring-ai-output",
+      "/employee/course-library#defining-your-audience",
+    ].join(","),
+    "Next Steps links each course to its Course Library row",
+  );
+  equal(
+    model.nextSteps.every((course) => course.category === "Foundational AI Skills"),
+    true,
+    "Next Steps stays inside the Foundational AI Skills category",
+  );
   equal(model.takeaways.strengths.length, 2, "Key takeaways caps strengths at two");
   equal(model.takeaways.improvements.length, 2, "Key takeaways caps improvements at two");
   equal(
@@ -765,6 +681,7 @@ function testDashboardModel(): void {
   equal(empty.fluency.score, null, "no completed Assessment means no fluency score");
   equal(empty.fluency.label, null, "no completed Assessment means no learner label");
   equal(empty.fluency.movement, null, "no completed Assessment means no movement");
+  equal(empty.nextSteps.length, 0, "no completed Assessment means no Next Steps recommendation");
   equal(empty.fluency.percentiles.department.percentile, null, "no peer comparison without a completed Assessment");
   equal(empty.breakdown.types.length, 0, "no completed type appears in the breakdown");
   equal(empty.takeaways.strengths.length, 0, "no takeaways without feedback");
@@ -909,7 +826,7 @@ function testSharedChromeContract(): void {
 
 testRoutesAndNavigation();
 testRowStates();
-testRowMetadata();
+testRevisedPresentation();
 testActions();
 testStatusAndNextWork();
 testStaticFigures();

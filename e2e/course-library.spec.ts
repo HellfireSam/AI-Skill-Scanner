@@ -126,6 +126,7 @@ test("Course Library: the ten-course table, report-ready anchors, navigation and
     await test.step("an admin invites a fresh employee who signs in to the employee home", async () => {
       await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
       await admin.goto("/admin/people");
+      await admin.getByRole("button", { name: "New account", exact: true }).click();
       await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);

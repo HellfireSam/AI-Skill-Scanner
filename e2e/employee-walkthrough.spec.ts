@@ -28,10 +28,12 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  *
  * - the shared 56px employee header: Dashboard / Assessments / Course Library
  *   (no Insights);
- * - home rows simplified to `Assessment · Due …` and `Completed … · Final Score
- *   X · from Attempt N`, the real analytics cards (#397: Fluent at 100, peer
- *   percentiles, Assessment journey; Key takeaways general prompting advice
- *   from scored field outcomes) and no Retake;
+ * - the revised home (T-20261217-001): Upcoming Assessments rows with status,
+ *   title and Start / Resume only; Your AI Fluency Score with the shortened
+ *   learner-label descriptions and Above X% of peers line; Learning progress
+ *   without course counters; Your Performance; Key takeaways with general
+ *   prompting advice from scored field outcomes and Next Steps courses; no
+ *   completed rows and no Retake;
  * - no Attempt overview: Start / New attempt / Resume resolve straight into the
  *   current Question (or the report once completed);
  * - the Attempt band (Assessment | name | Question X of Y | Attempt N of M |
@@ -215,7 +217,7 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
         primary.getByRole("link", { name: "Course Library", exact: true }),
       ).toHaveAttribute("href", "/employee/course-library");
       await expect(primary.getByText("Insights", { exact: true })).toHaveCount(0);
-      const card = employee.getByRole("region", { name: "Outstanding work" });
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
       await expect(card).toBeVisible();
 
       // Seeded Prompt foundations and Meeting notes to action list (not started)
@@ -231,8 +233,9 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(promptRow).toHaveCount(1);
       await expect(promptRow).toHaveAttribute("data-home-state", "not_started");
       await expect(promptRow).toContainText("Not started");
-      await expect(promptRow).toContainText("Assessment");
-      // Simplified outstanding meta: no Question or Attempt counts.
+      // The revised upcoming row carries no Assessment meta, due date or counts.
+      await expect(promptRow).not.toContainText("Assessment");
+      await expect(promptRow).not.toContainText("Due");
       await expect(promptRow).not.toContainText("Questions");
       await expect(promptRow).not.toContainText("Attempts");
       await expect(promptRow.locator("[data-questions-done]")).toHaveCount(0);
@@ -243,45 +246,34 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       expect(Number.isInteger(seededPromptId) && seededPromptId > 0).toBe(true);
       await expect(promptRow.getByRole("link", { name: /^Start\b/ })).toBeVisible();
 
-      // Seeded Vendor spend audit is completed with its Final Score, the
-      // completion date and the source Attempt.
-      const vendorRow = card.locator("[data-home-row]").filter({ hasText: VENDOR_SPEND_AUDIT });
-      await expect(vendorRow).toHaveCount(1);
-      await expect(vendorRow).toHaveAttribute("data-home-state", "completed");
-      const vendorIdAttribute = await vendorRow.getAttribute("data-home-row");
-      expect(vendorIdAttribute).toBeTruthy();
-      seededVendorId = Number(vendorIdAttribute!);
-      expect(Number.isInteger(seededVendorId) && seededVendorId > 0).toBe(true);
-      await expect(vendorRow).toContainText(
-        /Assessment · Completed \d{1,2} [A-Z][a-z]{2} \d{4} · Final Score 100 · from Attempt 1/,
-      );
-      await expect(vendorRow.getByRole("link", { name: /^View report\b/ })).toHaveAttribute(
-        "href",
-        `/employee/assessments/${seededVendorId}/result?attempt=1`,
-      );
+      // T-20261217-001: completed rows are no longer on the home; the seeded
+      // Vendor spend audit's Completed row lives on the Assessments list.
+      await expect(card.getByText(VENDOR_SPEND_AUDIT)).toHaveCount(0);
 
-      // The dedicated Assessment is outstanding with the muted overdue date.
+      // The dedicated Assessment is outstanding; the revised home row carries
+      // only status, title and Start (no due-date line).
       const dedicatedRow = card.locator("[data-home-row]").filter({ hasText: assessmentName });
       await expect(dedicatedRow).toHaveCount(1);
       await expect(dedicatedRow).toHaveAttribute("data-home-state", "not_started");
       await expect(dedicatedRow).toContainText("Not started");
-      await expect(dedicatedRow).toContainText("Assessment");
+      await expect(dedicatedRow).not.toContainText("Assessment");
+      await expect(dedicatedRow).not.toContainText("Due");
       await expect(dedicatedRow).not.toContainText("Questions");
       await expect(dedicatedRow).not.toContainText("Attempts");
-      await expect(dedicatedRow.locator("[data-due-date]")).toHaveText("Due 3 days ago");
-      await expect(dedicatedRow.locator("[data-due-date]")).toHaveAttribute("data-overdue", "true");
+      await expect(dedicatedRow.locator("[data-due-date]")).toHaveCount(0);
       await expect(dedicatedRow.getByRole("link", { name: /^Start\b/ })).toBeVisible();
 
-      // The four analytics cards keep their headings and now show real derived
-      // data (#397): Amara's one completed Assessment (Vendor spend audit) is 100,
-      // Fluent, with real peer percentiles and a Using AI Skills breakdown. The
-      // open-ended fixture stores no commentary but its scored field outcomes now
-      // produce general Key takeaways (#412).
+      // The revised analytics cards show real derived data (T-20261217-001):
+      // Amara's one completed Assessment (Vendor spend audit) is 100, Fluent,
+      // with the reworded peer line and a Using AI Skills breakdown; the open
+      // fixture's scored field outcomes produce Key takeaways and the
+      // Foundational AI Skills courses fill Next Steps.
       for (const heading of [
-        "Your AI fluency",
+        "Your AI Fluency Score",
         "Learning progress",
-        "Score breakdown",
-        "Outstanding work",
+        "Key takeaways",
+        "Upcoming Assessments",
+        "Your Performance",
       ]) {
         await expect(employee.getByRole("heading", { name: heading, level: 2 })).toBeVisible();
       }
@@ -292,14 +284,19 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(takeaways).toBeVisible();
       await expect(takeaways.getByText("No feedback yet")).toHaveCount(0);
       await expect(
-        takeaways.getByText("You asked the AI to find the real issues.", { exact: true }),
+        takeaways.getByText("You asked the AI to find the real issues", { exact: true }),
       ).toBeVisible();
       await expect(
-        takeaways.getByText("You told the AI to avoid false positives.", { exact: true }),
+        takeaways.getByText("You told the AI to avoid false positives", { exact: true }),
       ).toBeVisible();
       await expect(takeaways.getByText("Discrepancies found", { exact: true })).toHaveCount(0);
       await expect(takeaways.getByText("No improvements were recorded on this Attempt.")).toBeVisible();
-      const fluency = employee.getByRole("region", { name: "Your AI fluency" });
+      await expect(takeaways.getByText("Next Steps", { exact: true })).toBeVisible();
+      await expect(takeaways.getByRole("link", { name: /Prompting Foundations/ })).toHaveAttribute(
+        "href",
+        "/employee/course-library#prompting-foundations",
+      );
+      const fluency = employee.getByRole("region", { name: "Your AI Fluency Score" });
       await expect(fluency.getByText("Fluent", { exact: true }).first()).toBeVisible();
       await expect(
         fluency.getByRole("img", { name: "AI fluency 100 out of 100, Fluent level." }),
@@ -309,15 +306,17 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
           name: "Role level ladder. You are at Fluent, level 4 of 4: Foundational, Emerging, Practicing, Fluent.",
         }),
       ).toBeVisible();
-      await expect(fluency.getByText("First completed Assessment")).toBeVisible();
-      await expect(fluency.getByText(/percentile/).first()).toBeVisible();
-      await expect(fluency.getByText(/peers?$/).first()).toBeVisible();
-      const breakdown = employee.getByRole("region", { name: "Score breakdown" });
+      await expect(fluency.getByText("First completed Assessment")).toHaveCount(0);
+      await expect(fluency.getByText(/percentile/)).toHaveCount(0);
+      await expect(
+        fluency.getByText(/^(Above \d+% of peers|No peer comparison yet)$/).first(),
+      ).toBeVisible();
+      const breakdown = employee.getByRole("region", { name: "Your Performance" });
       await expect(breakdown.getByText("Using AI Skills", { exact: true }).first()).toBeVisible();
-      await expect(breakdown.getByText(/above target/).first()).toBeVisible();
-      // Learning progress: real Assessment journey (Foundational 0/1, Using 1/2,
-      // Building 0/0); the Courses completed counter stays 2 of 10 and Your
-      // course journey is removed.
+      await expect(breakdown.getByText(/above target|below target/)).toHaveCount(0);
+      // Learning progress: real Assessment journey (Foundational 0/2, Using 1/2,
+      // Building 0/0); the course counter is removed and the two stats are
+      // Upcoming Assessments and Assessments completed.
       const learning = employee.getByRole("region", { name: "Learning progress" });
       await expect(learning.getByText("Your assessment journey", { exact: true })).toBeVisible();
       for (const [category, count] of [
@@ -331,12 +330,12 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
         ).toBeVisible();
       }
       await expect(learning.getByText("Your course journey", { exact: true })).toHaveCount(0);
-      const coursesCompleted = learning
-        .getByText("Courses completed", { exact: true })
-        .locator("..");
-      await expect(coursesCompleted.getByText("2", { exact: true })).toBeVisible();
+      await expect(learning.getByText("Courses completed", { exact: true })).toHaveCount(0);
       await expect(
-        coursesCompleted.getByText("(of 10 in the library)", { exact: true }),
+        learning.getByText("Upcoming Assessments", { exact: true }).locator("..").getByText("3", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        learning.getByText("Assessments completed", { exact: true }).locator("..").getByText("1", { exact: true }),
       ).toBeVisible();
       expect(await card.innerText()).not.toMatch(/\bRetake\b/);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
@@ -348,7 +347,7 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
     });
 
     await test.step("start the dedicated Assessment from the home row — no overview, straight into Question 1 of Attempt 1", async () => {
-      const card = employee.getByRole("region", { name: "Outstanding work" });
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
       const dedicatedRow = card.locator("[data-home-row]").filter({ hasText: assessmentName });
       await dedicatedRow.getByRole("link", { name: /^Start\b/ }).click();
       await expect(employee).toHaveURL(
@@ -476,21 +475,15 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
     });
 
-    await test.step("Back to home shows the updated completed row and the live status strip", async () => {
+    await test.step("Back to home removes the finished Assessment from Upcoming and shows the live status strip", async () => {
       await employee.getByRole("link", { name: "Back to home", exact: true }).click();
       await expect(employee).toHaveURL(/\/employee$/);
 
-      const card = employee.getByRole("region", { name: "Outstanding work" });
-      const dedicatedRow = card.locator(`[data-home-row="${assessmentId}"]`);
-      await expect(dedicatedRow).toHaveAttribute("data-home-state", "completed");
-      await expect(dedicatedRow).toContainText(
-        /Assessment · Completed \d{1,2} [A-Z][a-z]{2} \d{4} · Final Score 100 · from Attempt 1/,
-      );
-      await expect(dedicatedRow.getByRole("link", { name: /^(Start|Resume)\b/ })).toHaveCount(0);
-      await expect(dedicatedRow.getByRole("link", { name: /^View report\b/ })).toHaveAttribute(
-        "href",
-        `/employee/assessments/${assessmentId}/result?attempt=1`,
-      );
+      // T-20261217-001: the completed dedicated Assessment is no longer on the
+      // home; finished reports live on the Assessments list.
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
+      await expect(card.locator(`[data-home-row="${assessmentId}"]`)).toHaveCount(0);
+      await expect(card.getByText("No Assessments outstanding")).toHaveCount(0);
 
       // Seeded Prompt foundations and Meeting notes to action list are still
       // outstanding; the live status strip counts the two outstanding Assessments.
@@ -505,17 +498,18 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       expect(homeText).not.toMatch(/\bdemo\b/i);
       expect(homeText).not.toContain("Assessment result");
       expect(homeText).not.toMatch(/highest counts/i);
-
-      // The completed row's View report opens the same per-Attempt report.
-      await dedicatedRow.getByRole("link", { name: /^View report\b/ }).click();
-      await expect(employee).toHaveURL(
-        new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
-      );
-      await expect(employee.getByRole("heading", { name: "Assessment report", level: 1 })).toBeVisible();
     });
 
-    await test.step("Return to Assessments opens the list tabs, the flat table and the Completed row with New attempt", async () => {
-      await employee.getByRole("link", { name: "Return to Assessments", exact: true }).click();
+    await test.step("the Assessments list opens the list tabs, the flat table and the Completed row with New attempt", async () => {
+      // T-20261217-001: the home no longer carries completed rows or a report
+      // link; the Assessments list is reached from the shared navigation and
+      // opens on Outstanding, then the Completed tab.
+      await employee
+        .getByRole("navigation", { name: "Primary" })
+        .getByRole("link", { name: "Assessments", exact: true })
+        .click();
+      await expect(employee).toHaveURL(/\/employee\/assessments$/);
+      await assessmentsTab(employee, "Completed").click();
       await expect(employee).toHaveURL(/\/employee\/assessments\?tab=completed$/);
       await expect(employee.getByRole("heading", { name: "Assessments", level: 1 })).toBeVisible();
       await expect(
@@ -557,6 +551,12 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
 
       // The seeded Vendor spend audit is a Completed row with its Final Score and
       // no New attempt (its policy is 1 Attempt); Prompt foundations is not here.
+      const seededVendorRow = completedPanel
+        .locator("[data-assessment-row]")
+        .filter({ hasText: VENDOR_SPEND_AUDIT });
+      await expect(seededVendorRow).toHaveCount(1);
+      seededVendorId = Number(await seededVendorRow.getAttribute("data-assessment-id"));
+      expect(Number.isInteger(seededVendorId) && seededVendorId > 0).toBe(true);
       const vendorRow = listRowById(employee, seededVendorId);
       await expect(vendorRow).toHaveAttribute("data-state", "completed");
       await expect(vendorRow.locator("[data-attempts-used]")).toHaveText("1 of 1 used");

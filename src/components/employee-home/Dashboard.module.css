@@ -55,6 +55,15 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* The shared white header sits above the hero art (T-20261217-001 round 1): the
+   orange art starts under the bar instead of showing through it. */
+.app :global(.site-header) {
+  position: relative;
+  z-index: 5;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+}
+
 /* ------------------------------------------------------------ hero graphic */
 
 /* The faceted orange art sits behind the hero band only; its height tracks the
@@ -163,7 +172,31 @@
      is two short lists and would otherwise leave a dead strip at the bottom.
      The ratio keeps all three cards dense and still reads as a three-row
      dashboard. */
-  grid-template-rows: 1.06fr 1.06fr 0.88fr;
+  grid-template-rows: 1.09fr 0.91fr 1fr;
+}
+
+/* T-20261217-001 grid: Key takeaways takes the row-2 left slot, Upcoming
+   Assessments row-2 right, and Your Performance the bottom-left column only
+   (the bottom-right quadrant is intentionally empty). */
+.fluency {
+  grid-column: 1;
+  grid-row: 1;
+}
+.learning {
+  grid-column: 2;
+  grid-row: 1;
+}
+.take {
+  grid-column: 1;
+  grid-row: 2;
+}
+.upcoming {
+  grid-column: 2;
+  grid-row: 2;
+}
+.performance {
+  grid-column: 1;
+  grid-row: 3;
 }
 
 /* ------------------------------------------------------------------- cards */
@@ -191,7 +224,7 @@
 .cardTitle {
   margin: 0;
   font-family: var(--rf-serif);
-  font-size: var(--fs-heading);
+  font-size: calc(var(--fs-heading) * 0.92);
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.005em;
@@ -208,16 +241,24 @@
 
 /* ================================================== card 1 · AI fluency */
 
+.fluency {
+  padding-bottom: calc(var(--vs) * 5px);
+}
 .fluencyBody {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: auto minmax(0, 0.74fr) minmax(0, 1.5fr);
+  grid-template-columns: calc(var(--ts) * 172px) minmax(0, 1fr);
+  grid-template-rows: auto auto;
   align-items: center;
-  gap: clamp(12px, 1.4vw, 28px);
+  column-gap: calc(var(--ts) * 18px);
+  row-gap: calc(var(--vs) * 6px);
   margin-top: calc(var(--vs) * 2px);
 }
 .dial {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
   position: relative;
   width: calc(var(--ts) * 142px);
   height: calc(var(--ts) * 142px);
@@ -235,7 +276,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 0;
 }
 .score {
   display: flex;
@@ -253,18 +294,15 @@
   font-size: var(--fs-small);
   color: var(--fc-mut);
 }
-.scoreLabel {
-  margin-top: calc(var(--vs) * 3px);
-  font-size: var(--fs-small);
-  color: var(--fc-mut);
-}
 .level {
+  grid-column: 1;
+  grid-row: 2;
   min-width: 0;
 }
 .levelName {
   font-family: var(--rf-serif);
   color: var(--fc-ink);
-  font-size: var(--fs-display);
+  font-size: calc(var(--fs-display) * 0.8);
   font-weight: 700;
   line-height: 1.02;
   letter-spacing: -0.01em;
@@ -278,18 +316,13 @@
   line-height: 1.3;
 }
 .standing {
+  grid-column: 2;
+  grid-row: 1 / span 2;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-}
-.standingH {
-  margin: 0 0 calc(var(--vs) * 6px);
-  font-family: var(--rf-serif);
-  font-size: var(--fs-body);
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--fc-ink);
+  justify-content: flex-start;
+  align-self: start;
 }
 .ladder {
   position: relative;
@@ -298,7 +331,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   text-align: center;
-  font-size: var(--fs-small);
+  font-size: var(--fs-body);
   color: var(--fc-mut);
   line-height: 1.2;
 }
@@ -321,64 +354,43 @@
 .ladderMarker {
   position: absolute;
   /* The marker's left offset is set inline from the current band (FluencyCard). */
-  top: calc(100% + 2px);
+  top: calc(100% + 5px);
   width: 0;
   height: 0;
   border-left: 5px solid transparent;
   border-right: 5px solid transparent;
   border-bottom: 6px solid var(--fc-ink);
 }
-.ladderSay {
-  margin: calc(var(--vs) * 7px) 0 0;
-  font-size: var(--fs-body);
-  line-height: 1.4;
-  color: var(--fc-ink);
-}
-.ranks {
+.definitions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: calc(var(--vs) * 6px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: calc(var(--vs) * 16px) -8px 0;
 }
-.rank {
+.definition {
   min-width: 0;
-  padding: 0 clamp(6px, 0.6vw, 12px);
-  border-left: 1px solid var(--rf-line);
+  padding: calc(var(--vs) * 2px) 8px;
+  border-radius: 8px;
 }
-.rank:first-child {
-  border-left: 0;
-  padding-left: 0;
-}
-.rankLabel {
-  font-size: var(--fs-small);
-  line-height: 1.15;
-  color: var(--fc-mut);
-}
-.rankName {
-  margin-top: 1px;
-  font-size: var(--fs-body);
-  line-height: 1.2;
-  color: var(--fc-ink);
-  white-space: nowrap;
+.definition dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
-.rankScore {
-  display: flex;
-  align-items: baseline;
-  gap: calc(var(--ts) * 5px);
-  margin-top: calc(var(--vs) * 2px);
-}
-.rankValue {
-  font-family: var(--rf-serif);
-  font-size: var(--fs-display);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--fc-ink);
-  letter-spacing: -0.005em;
-}
-.rankP {
-  font-size: var(--fs-small);
+.definition dd {
+  margin: 0;
+  font-size: calc(var(--fs-small) * 1.12);
+  line-height: 1.25;
   color: var(--fc-mut);
+}
+.definitionCurrent {
+  background: var(--rf-wash-2);
 }
 
 /* ================================================ card 2 · Learning progress */
@@ -388,13 +400,13 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: calc(var(--vs) * 6px);
+  justify-content: center;
+  gap: calc(var(--vs) * 20px);
   margin-top: calc(var(--vs) * 2px);
 }
 .stats {
   display: grid;
-  grid-template-columns: 1.25fr 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   flex: none;
 }
 .stat {
@@ -432,18 +444,11 @@
 }
 .statLabel {
   margin-top: calc(var(--vs) * 3px);
-  min-height: 2.3em;
+  min-height: 0;
   font-size: var(--fs-body);
   font-weight: 700;
   line-height: 1.15;
   color: var(--fc-ink);
-}
-.statMeta {
-  margin-top: calc(var(--vs) * 2px);
-  font-size: var(--fs-small);
-  line-height: 1.1;
-  color: var(--fc-mut);
-  white-space: nowrap;
 }
 .learnJourney {
   flex: none;
@@ -497,13 +502,13 @@
   color: var(--fc-mut);
 }
 
-/* ================================================== card 3 · Score breakdown */
+/* ================================================== card 3 · Your Performance */
 
 .breakdownBody {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 0.6fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 0.38fr) minmax(0, 2fr);
   gap: clamp(12px, 1.4vw, 22px);
   margin-top: calc(var(--vs) * 2px);
 }
@@ -512,18 +517,12 @@
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-}
-.peersH {
-  font-family: var(--rf-serif);
-  font-size: var(--fs-body);
-  font-weight: 700;
-  color: var(--fc-ink);
-  line-height: 1.25;
+  padding-left: calc(var(--ts) * 14px);
 }
 .peerRow {
   display: flex;
   align-items: flex-start;
-  margin-top: calc(var(--vs) * 9px);
+  margin-top: 0;
 }
 .peer {
   min-width: 0;
@@ -566,6 +565,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  line-height: 1.2;
 }
 .chartTitle {
   font-size: var(--fs-small);
@@ -602,7 +602,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 3px 6px;
-  margin-top: calc(var(--vs) * 6px);
+  margin-top: calc(var(--vs) * 4px);
   min-height: 0;
 }
 .yAxis {
@@ -688,7 +688,7 @@
   grid-row: 2;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: calc(var(--vs) * 5px);
+  margin-top: calc(var(--vs) * 3px);
 }
 .xCell {
   text-align: center;
@@ -705,18 +705,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.xCell span {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--fs-small);
-  line-height: 1.2;
-  color: var(--fc-mut);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
-/* ================================================== card 4 · Outstanding work */
+/* ================================================== card 4 · Upcoming Assessments */
 
 .allLink {
   display: inline-flex;
@@ -737,20 +727,18 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   margin-top: calc(var(--vs) * 2px);
   overflow-y: auto;
 }
 .dueRow {
-  /* Grow to share the card's height, never shrink below the row's content:
-     when the card is short for the number of rows, `.due` scrolls instead of
-     clipping the row text or its action button on a wide-but-short window. */
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: calc(var(--ts) * 11px);
-  padding: calc(var(--vs) * 6px) 0;
+  padding: calc(var(--vs) * 8px) 0;
   border-top: 1px solid var(--rf-line);
 }
 .dueRow:first-child {
@@ -775,9 +763,9 @@
   font-weight: 700;
   line-height: 1.2;
   color: var(--fc-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 .dueStatus {
   display: inline-flex;
@@ -809,31 +797,18 @@
 .dueStatusDone::before {
   background: var(--rf-green);
 }
-.dueMeta {
-  margin-top: calc(var(--vs) * 2px);
-  font-size: var(--fs-small);
-  color: var(--fc-mut);
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  line-height: 1.35;
-}
-/* Display-only due date stays muted (same muted token); it never blocks Start,
-   Resume or Submit. */
-.dueDate,
-.dueDateOverdue {
-  color: var(--fc-mut);
-}
 .start {
   display: inline-flex;
   align-items: center;
-  gap: calc(var(--ts) * 6px);
-  height: calc(var(--vs) * 36px);
-  padding: 0 calc(var(--ts) * 14px);
-  border: 1px solid #d9dfe4;
-  border-radius: 9px;
-  background: #fff;
-  font-size: var(--fs-body);
+  justify-content: center;
+  gap: calc(var(--ts) * 5px);
+  width: calc(var(--ts) * 96px);
+  height: calc(var(--vs) * 28px);
+  padding: 0 calc(var(--ts) * 10px);
+  border: 1px solid var(--rf-orange);
+  border-radius: 8px;
+  background: var(--rf-orange);
+  font-size: calc(var(--fs-body) * 0.9);
   font-weight: 700;
   white-space: nowrap;
   flex: none;
@@ -843,20 +818,14 @@
   text-decoration: none;
 }
 .start:hover {
-  border-color: #b9c1c8;
+  border-color: var(--fc-ink);
+  background: var(--fc-ink);
+  color: #fff;
 }
 .start svg {
-  width: calc(var(--ts) * 13px);
-  height: calc(var(--ts) * 13px);
-  color: var(--fc-ink);
-}
-.startResult {
-  border-color: var(--rf-orange);
-  background: #fff;
-  color: var(--fc-ink);
-}
-.startResult:hover {
-  border-color: var(--fc-ink);
+  width: calc(var(--ts) * 11px);
+  height: calc(var(--ts) * 11px);
+  color: currentColor;
 }
 .dueEmpty {
   flex: 1 1 auto;
@@ -893,22 +862,19 @@
 
 /* ========================================================= card 5 · Key takeaways */
 
-.take {
-  grid-column: 1 / -1;
-}
 .takeBody {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 0.88fr 0.90fr 1.22fr;
 }
 .takeCol {
   min-width: 0;
-  padding: 0 clamp(20px, 2.2vw, 36px);
+  padding: 0 clamp(12px, 1.4vw, 20px);
   border-left: 1px solid var(--rf-line);
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
 }
 .takeCol:first-child {
   border-left: 0;
@@ -921,9 +887,9 @@
   display: flex;
   align-items: center;
   gap: calc(var(--ts) * 8px);
-  margin: 0 0 calc(var(--vs) * 8px);
+  margin: 0 0 calc(var(--vs) * 6px);
   font-family: var(--rf-serif);
-  font-size: var(--fs-heading);
+  font-size: calc(var(--fs-heading) * 0.92);
   font-weight: 700;
   line-height: 1.25;
   color: var(--fc-ink);
@@ -939,19 +905,22 @@
 .takeWarn svg {
   color: var(--rf-orange);
 }
+.takeNext svg {
+  color: var(--fc-accent);
+}
 .takeList {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(var(--vs) * 10px);
+  gap: calc(var(--vs) * 8px);
 }
 .takeItem {
   position: relative;
   padding-left: calc(var(--ts) * 16px);
   font-size: var(--fs-body);
-  line-height: 1.55;
+  line-height: 1.45;
   color: var(--fc-mut);
 }
 .takeItem::before {
@@ -968,19 +937,51 @@
   font-weight: 700;
   color: var(--fc-ink);
 }
-
-/* On the full-height dashboard the takeaways row has room for the coaching copy
-   to breathe; the shorter viewports keep the tighter rhythm that fits. */
-@media (min-height: 880px) {
-  .takeColHeading {
-    margin-bottom: calc(var(--vs) * 12px);
-  }
-  .takeList {
-    gap: calc(var(--vs) * 14px);
-  }
-  .takeItem {
-    line-height: 1.65;
-  }
+.nextStepsList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--vs) * 5px);
+}
+.nextStep {
+  min-width: 0;
+}
+.nextStepLink {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 7px;
+  text-decoration: none;
+}
+.nextStepNum {
+  font-size: var(--fs-small);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--fc-accent);
+  font-variant-numeric: tabular-nums;
+}
+.nextStepMain {
+  min-width: 0;
+  display: block;
+  line-height: 1.25;
+}
+.nextStepTitle {
+  font-size: calc(var(--fs-body) * 0.93);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--fc-ink);
+}
+.nextStepMeta {
+  font-size: calc(var(--fs-small) * 0.92);
+  line-height: 1.25;
+  color: var(--fc-mut);
+  white-space: nowrap;
+}
+.nextStepLink:hover .nextStepTitle {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* ------------------------------------------------------------ shared bits */
@@ -1023,6 +1024,36 @@
 /* Wide screens stay full-bleed at the 1440 design sizes (no 1450px frame and no
    proportional scaling); the shared admin header stays fixed/full-width. */
 
+/* Below the 1440×900 single-screen canvas the revised dashboard scrolls like
+   the other product surfaces instead of clipping a card. 1440×900 and taller
+   stay one screen. */
+@media (max-height: 860px) {
+  .app {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .grid {
+    flex: none;
+    grid-template-rows: auto auto auto;
+  }
+  .due {
+    flex: none;
+    overflow: visible;
+  }
+  .dueRow {
+    flex: none;
+  }
+}
+
+/* Narrower desktop widths: keep 1280×800 on one screen without tightening the
+   new spacing around the bar, arrow and descriptions. */
+@media (max-width: 1320px) {
+  .definition dd {
+    font-size: calc(var(--fs-small) * 1.1);
+  }
+}
+
 /* Narrow layout stacks in reading order and scrolls like the rest of the
    product. The desktop contract is the single screen above this breakpoint. */
 @media (max-width: 1100px) {
@@ -1035,6 +1066,14 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
     grid-auto-rows: auto;
+  }
+  .fluency,
+  .learning,
+  .take,
+  .upcoming,
+  .performance {
+    grid-column: auto;
+    grid-row: auto;
   }
   .fluencyBody {
     grid-template-columns: auto minmax(0, 1fr);
@@ -1053,9 +1092,6 @@
     border-left: 0;
     padding: 0;
   }
-  .take {
-    grid-column: auto;
-  }
   /* Stacked cards are content-height: rows take their natural height rather than
      sharing a fixed card height. */
   .dueRow {
@@ -1067,27 +1103,13 @@
   }
 }
 
-/* #397 honest empty states and movement line */
-.cardMeta {
-  margin-left: auto;
-  color: #5b6570;
-  font-family: var(--rf-sans);
-  font-size: calc(var(--fs-body) * 0.84);
-  line-height: 1.3;
-}
+/* #397 honest empty states */
 .hint {
   margin: calc(var(--vs) * 2px) 0 0;
   color: #5b6570;
   font-family: var(--rf-sans);
   font-size: calc(var(--fs-body) * 0.86);
   line-height: 1.35;
-}
-.movement {
-  margin-top: calc(var(--vs) * 2px);
-  color: #5b6570;
-  font-family: var(--rf-sans);
-  font-size: calc(var(--fs-body) * 0.86);
-  line-height: 1.3;
 }
 .emptyState {
   max-width: 46ch;

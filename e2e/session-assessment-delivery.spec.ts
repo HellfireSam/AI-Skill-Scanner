@@ -12,7 +12,7 @@ import { expectAnswerKeyReport } from "./support/answer-key-report";
  *
  * 1. invites an IT employee and republishes that Assessment so its frozen
  *    Examinee snapshot includes the new account (delivery is frozen at publish);
- * 2. checks the employee home's live **Outstanding work**: the delivered
+ * 2. checks the employee home's live **Upcoming Assessments**: the delivered
  *    Assessment's simplified row (status + name + `Assessment`, no Question or
  *    Attempt counts), its Start action, the shared nav and a page head without
  *    duplicated action buttons;
@@ -78,6 +78,7 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
 
       await admin.goto("/admin/people");
+      await admin.getByRole("button", { name: "New account", exact: true }).click();
       await admin.getByLabel("Name").fill(employeeName);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
@@ -148,14 +149,15 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       ).toHaveAttribute("href", "/employee/course-library");
       await expect(primary.getByText("Insights", { exact: true })).toHaveCount(0);
 
-      const card = employee.getByRole("region", { name: "Outstanding work" });
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
       await expect(card).toBeVisible();
       const row = card.locator("[data-home-row]").filter({ hasText: ASSESSMENT_NAME });
       await expect(row).toHaveCount(1);
       await expect(row).toHaveAttribute("data-home-state", "not_started");
       await expect(row).toContainText("Not started");
-      await expect(row).toContainText("Assessment");
-      // The refined outstanding row shows no Question or Attempt counts.
+      // The revised upcoming row carries no Assessment meta or counts.
+      await expect(row).not.toContainText("Assessment");
+      await expect(row).not.toContainText("Due");
       await expect(row).not.toContainText("Questions");
       await expect(row).not.toContainText("Attempts");
       await expect(row.locator("[data-questions-done]")).toHaveCount(0);
@@ -172,7 +174,7 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       await expect(row.getByRole("link", { name: /^Resume\b/ })).toHaveCount(0);
 
       // The page head has no duplicated actions: Course Library is in the shared
-      // navigation and Start lives on the Outstanding work row.
+      // navigation and Start lives on the Upcoming Assessments row.
       await expect(
         employee.getByRole("link", { name: "Continue learning", exact: true }),
       ).toHaveCount(0);
@@ -188,7 +190,7 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
 
     await test.step("starting the Attempt enters directly at Question 1 and the Session start posts assessmentId + attempt", async () => {
       await employee
-        .getByRole("region", { name: "Outstanding work" })
+        .getByRole("region", { name: "Upcoming Assessments" })
         .locator(`[data-home-row="${assessmentId}"]`)
         .getByRole("link", { name: /^Start\b/ })
         .click();
@@ -326,17 +328,17 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
 
       await employee.getByRole("link", { name: "Back to home", exact: true }).click();
       await expect(employee).toHaveURL(/\/employee$/);
-      const card = employee.getByRole("region", { name: "Outstanding work" });
-      const row = card.locator(`[data-home-row="${assessmentId}"]`);
-      await expect(row).toHaveAttribute("data-home-state", "completed");
-      await expect(row).toContainText(
-        /Assessment · Completed \d{1,2} [A-Z][a-z]{2} \d{4} · Final Score 100 · across 1 Attempt/,
-      );
-      await expect(row.getByRole("link", { name: /^(Start|Resume)\b/ })).toHaveCount(0);
-      await expect(row.getByRole("link", { name: /^View report\b/ })).toHaveAttribute(
+      // T-20261217-001: completed rows are no longer shown on the home; the
+      // Upcoming Assessments card shows its all-clear state and the report is on
+      // the Assessments list.
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
+      await expect(card.locator(`[data-home-row="${assessmentId}"]`)).toHaveCount(0);
+      await expect(card.getByText("No Assessments outstanding", { exact: true })).toBeVisible();
+      await expect(card.getByRole("link", { name: /All Assessments/ })).toHaveAttribute(
         "href",
-        `/employee/assessments/${assessmentId}/result?attempt=1`,
+        "/employee/assessments?tab=outstanding",
       );
+      await expect(card.getByRole("link", { name: /^View report\b/ })).toHaveCount(0);
       // The status strip now names the completed Assessment and its date.
       const status = employee.locator("[data-home-status]");
       await expect(status).toContainText(

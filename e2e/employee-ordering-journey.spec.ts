@@ -103,6 +103,7 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
     await test.step("admin invites a fresh IT employee", async () => {
       await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
       await admin.goto("/admin/people");
+      await admin.getByRole("button", { name: "New account", exact: true }).click();
       await admin.getByLabel("Name").fill(EMPLOYEE_NAME);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
@@ -272,7 +273,7 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
     await test.step("employee sees scrambled items, drags and keyboard-reorders, saves on Next and resumes the submitted order", async () => {
       await employee.goto("/employee");
       const row = employee
-        .getByRole("region", { name: "Outstanding work" })
+        .getByRole("region", { name: "Upcoming Assessments" })
         .locator("[data-home-row]")
         .filter({ hasText: assessmentName });
       await expect(row).toHaveCount(1);

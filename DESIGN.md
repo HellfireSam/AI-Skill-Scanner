@@ -176,11 +176,10 @@ surface edit invalidates only that surface's route stylesheet.
 Legacy names (`paper`, `plate`, `measure`, `signal`, `ready`, `graphite`, `rule`) remain as aliases so a
 surface being restyled cannot break mid-flight; new work uses the canonical names. The two confirmed
 dashboards are the recorded exception: their approved reference palettes are local `--heat*` /
-`--rf-*` / case tokens inside their scoped CSS Modules. The Employee home's Outstanding work and
-its four analytics cards are live, with only the course counters keeping approved static figures
-unlabelled (the course journey section is removed from the layout for now); the admin Organisation
-overview stays the approved static screen until the level/assignment model lands, when the scoped
-tokens graduate into `:root`.
+`--rf-*` / case tokens inside their scoped CSS Modules. The Employee home's **Upcoming
+Assessments** and its four analytics cards are live, with no static course counters after
+T-20261217-001; the admin Organisation overview stays the approved static screen until the
+level/assignment model lands, when the scoped tokens graduate into `:root`.
 
 **Colour, and what each is allowed to do**
 
@@ -507,10 +506,22 @@ their configuration names, **Prompt injection** and **Relevance check**.
   as well as the title). The filter state lives in the query string: every facet link and the search
   form rewrite it, a copied URL restores the view, and clear-filters returns to the unfiltered log.
   The Function filter is **All functions / Business / IT**.
-- **Manage Accounts**: one page with the **Employee access** invite form and the **Directory**, a plain table of
-  the Organization's employees with the columns **Name · Email · Function** and no header action. The tab
-  and page title are Manage Accounts (the route stays `/admin/people`); the retired `/admin/employees`
-  path permanently redirects to it.
+- **Manage Accounts** (`/admin/people`, T-20261214-004): a **Directory-led** page with the page-head
+  **Manage Accounts** title/subtitle and one **New account** primary action; the always-expanded
+  Employee access form is retired from the page flow. **New account** opens the add-account workflow
+  in a **right-hand drawer** (the ticket's recommended placement A): the shipped **Employee access**
+  heading and copy, Name / Email / Job title / Function → Department selects and **Create account &
+  invite**, plus Cancel and a close control. The drawer traps focus, focuses Name, closes on
+  Escape / Cancel / close / backdrop, locks page scroll and returns focus to New account; a failed
+  submit retains the typed fields and shows the shipped error. The invite-link result is a state of
+  the drawer (sub-heading, copy, link, **Copy link**, **Done**, **Create another account**); **Done**
+  closes it and leaves the link in the **Invite links to pass on out of band** band above the
+  Directory, and the new account appears in the Directory with its **Invite pending** state and
+  Reissue link action. The Directory table keeps the Account column and the Invite / Reissue
+  semantics (Not invited · Invite pending · Active), and adds the Question log's flat filter
+  treatment: Function filter buttons, Department filter buttons, a Keyword search over name, email,
+  job title, Function and Department, a live `Showing … people` status and the honest empty state.
+  The retired `/admin/employees` path permanently redirects to `/admin/people`.
 - **Config workbench (Config View)**: one save bar above four task tabs, with the **Validation** rail
   fixed in the aside. Reading down, the save action bar (**Save** · **Save & validate** · **Archive /
   delete**) and its **Saved** / **Not saved** message come first, then the tab strip, then the active
@@ -845,44 +856,53 @@ The employee surfaces share the settled primary navigation **Dashboard · Assess
 client-facing report name is **Assessment report**, never "Assessment result", and no client-facing copy
 mentions "demo".
 
-- **Employee home** (`/employee`): the newest T-20261214-006 **AI-fluency dashboard** on the shared
-  fixed 52px employee header, above the faceted orange hero. The page head carries the greeting, the
-  employee's real Organization/Department/Function and the live status strip (`N Assessments
-  outstanding`, the latest completion, or the empty wording); it has **no action buttons** —
-  Course Library lives in the shared navigation, and the next action is Start / Resume / View report
-  on the Outstanding work row. The grid is **Your AI
-  fluency**, **Learning progress**, **Score breakdown**, **Outstanding work** (the cards derive from
-  stored Attempts; only the course counters keep the approved static figures, unlabelled), and a
-  full-width **Key takeaways** row with two columns (**What you do well** / **What to improve**). **Your AI fluency** shows the score dial, the
-  four-band learner label (**Foundational / Emerging / Practicing / Fluent**, with the issuer
-  definitions), percentile, four-band standing ladder and rank percentiles; the movement delta is not
-  shown on the home. **Learning progress** shows the three Assessment types with their real
-  assessment completed/delivered counts under **Your assessment journey**, plus the approved static
-  course counters: the **Courses completed** stat **2 Courses completed (of 10 in the library)**.
-  The **Your course journey** section is removed from this card because it does not fit the layout;
-  the three learning categories remain the Assessment types and the Course Library groups.
-  **Key takeaways** renders one-sentence general prompting advice from the shared catalogue
-  (up to two strengths and two improvements, de-duplicated), never a Rubric Field name or key,
-  Question detail, stored overview or met / not-met status (#412).
-  **Outstanding work** has no "Live" tag: its rows
-  show the state marker + Assessment name, the simplified metadata (`Assessment · Due …` for
-  outstanding; `Assessment · Completed 14 Dec 2026 · Final Score 78.2 · from Attempt 2` for completed;
-  scoring rows name the submission date and Attempt), the muted display-only due date, and Start /
-  Resume or View report. There are no Question/Attempt counts, no Retake and no per-Question report
-  links. The empty state says **No Assessments outstanding**, with an in-card **View Assessments →**
-  link (there is no head action). The home fits one screen at 1440×900,
-  1280×800 and 1366×768 and stays full-width at wider viewports with the 1440 design sizes (shared
-  header fixed). "All Assessments →" targets `/employee/assessments?tab=outstanding|completed`.
-  **Home type and colour system:** the whole dashboard uses four font sizes and three text colours,
-  declared once in `Dashboard.module.css` and reused by every card — display 30px (page title and
-  headline figures), heading 19px (card and coaching titles), body 15px (all copy, rows, content
-  labels and controls) and small 13px (captions, units and meta), scaled by `--ts` at short
-  viewports; text colours are **ink** `#14171a`, **muted** `#575e64` and **accent** `#c52b09`. Card
-  titles are all serif at the heading size;
-  sub-headings (Your standing, Your assessment journey, Your performance vs peers) are serif body
-  weight. The two top rows take slightly more height than the coaching row (1.06 / 1.06 / 0.88) so
-  the shorter Key takeaways copy does not leave dead space; the card carries a visible **Key
-  takeaways** title above its two column headings.
+- **Employee home** (`/employee`, T-20261211-001; revised T-20261217-001): the single-screen
+  AI-fluency dashboard on the shared fixed 56px employee header, above the faceted orange hero; the
+  white top bar sits above the art. The page head carries the greeting, the employee's real
+  Organization/Department/Function and the live status strip (`N Assessments outstanding`, the
+  latest completion, or the empty wording); it has **no action buttons** — Course Library lives in
+  the shared navigation and the actions live on the Upcoming Assessments rows. The five-card grid
+  places **Your AI Fluency Score** with **Learning progress** in row 1, **Key takeaways** (left)
+  with **Upcoming Assessments** (right) in row 2, and **Your Performance** bottom-left; the
+  bottom-right slot is intentionally empty. All figures derive from stored Attempts; there are no
+  static course counters.
+  - **Your AI Fluency Score** shows the score dial (no "Score" caption), the aggregate learner label,
+    the peer line **Above {n}% of peers** from the Department percentile (or **No peer comparison
+    yet**), and the four-band standing ladder with a marker 5px below the bar and the current band
+    washed. The four issuer definitions sit in a **1×4 row under the ladder**, each starting with the
+    verb (the repeated "A/An … AI user" prefix is dropped on the home; the Assessment report keeps
+    the full sentences). The movement line and the Department / Function / Organization percentile
+    columns are removed from the page.
+  - **Learning progress** shows two stats — **Upcoming Assessments** (the outstanding not-started /
+    in-progress rows) and **Assessments completed** — and the real **Your assessment journey** by
+    Assessment type. The static Courses completed counter, its meta line and the course journey are
+    removed.
+  - **Upcoming Assessments** shows only upcoming rows: state marker, Assessment name and an equal-width
+    96px orange **Start** / **Resume** button, with vertical padding around the row divider. There are
+    no due-date or Assessment meta lines, no completed or scoring rows, no Question/Attempt counts,
+    no View report, no Retake and no per-Question report link; completed reports and New attempt live
+    on the Assessments list. **All Assessments →** targets the Outstanding tab. The empty state says
+    **No Assessments outstanding**, with an in-card **View Assessments →** link.
+  - **Your Performance** shows **Your score** (the overall average of completed types) in a narrow
+    left block, and a **Score** chart against the peer average and the **80** target with the
+    You / Peer average legend and side-by-side bars; there is no "Your performance vs peers" heading,
+    no overall peer-average number and no per-category count/target meta. The chart columns follow
+    the completed types shown.
+  - **Key takeaways** has three columns: **What you do well** and **What to improve** (up to two
+    de-duplicated general-prompting-advice items each, terminal full stops dropped, no source meta)
+    and **Next Steps** with the three **Foundational AI Skills** courses once the employee has a
+    completed Assessment (length shown; the first reads **Prompting Foundations** on the home while
+    the catalogue and report names stay full, linking to the Course Library anchor). With no result
+    the list is empty and, with no coaching feedback, the card keeps its honest **No feedback yet**
+    empty state; a populated card shows an honest hint in an empty coaching column.
+  The home fits one screen at 1440×900, 1920×1080, 1280×800, 1366×768, 1440×790 and 1390×720 and
+  scrolls only below that canvas. **Home type and colour system:** the whole dashboard keeps four
+  font sizes and three text colours declared once in `Dashboard.module.css` — display 30px (page
+  title and headline figures), heading 19px scaled to ~17.5px for card and coaching titles, body
+  15px and small 13px, with short-viewport `--ts`/`--vs` scaling; text colours are **ink** `#14171a`,
+  **muted** `#575e64` and **accent** `#c52b09`. The grid row ratio is 1.09 / 0.91 / 1.
+  The design-ticket mock's extra Building AI Skills score, in-progress Assessment and sample
+  coaching copy are not hardcoded; the live home renders the stored data it has.
 - **Assessments list** (`/employee/assessments`): the shared 52px header, a white hero ("Assessments"
   + **Back to home** over the faceted art), three tabs **Outstanding / Scoring in Progress / Completed**
   (`?tab=outstanding|scoring|completed`, each with an honest empty state), and the flat table variant A

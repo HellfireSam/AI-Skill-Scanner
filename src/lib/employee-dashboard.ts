@@ -21,6 +21,9 @@
 
 import {
   ASSESSMENT_TYPES,
+  courseLibraryHref,
+  coursesInCategory,
+  defaultAssessmentType,
   type AssessmentType,
 } from "./classification-taxonomy";
 import {
@@ -133,6 +136,16 @@ export interface DashboardTakeaways {
   sourceAttemptNumber: number | null;
 }
 
+/** One course row in the home's Next Steps column (T-20261217-001). */
+export interface DashboardNextStepCourse {
+  slug: string;
+  name: string;
+  category: string;
+  lengthMinutes: number;
+  /** The Course Library row anchor. */
+  href: string;
+}
+
 export interface EmployeeDashboardModel {
   fluency: DashboardFluency;
   learning: {
@@ -147,6 +160,8 @@ export interface EmployeeDashboardModel {
     types: DashboardBreakdownType[];
   };
   takeaways: DashboardTakeaways;
+  /** The three Foundational AI Skills courses, once the employee has a result. */
+  nextSteps: DashboardNextStepCourse[];
 }
 
 /** The 80-point target shown in the Score breakdown. */
@@ -367,6 +382,20 @@ export function computeEmployeeDashboard(args: {
       types: breakdownTypes,
     },
     takeaways: takeawaysFromAttempts(feedbackAttempts),
+    // Category-based Next Steps (T-20261217-001): the three Foundational AI
+    // Skills courses — the catalogue's default/foundation category — once the
+    // employee has at least one completed Assessment. Before any result there is
+    // no Next Steps recommendation, so the list is empty.
+    nextSteps:
+      breakdownTypes.length === 0
+        ? []
+        : coursesInCategory(defaultAssessmentType()).slice(0, 3).map((course) => ({
+            slug: course.slug,
+            name: course.name,
+            category: course.category,
+            lengthMinutes: course.lengthMinutes,
+            href: courseLibraryHref(course.slug),
+          })),
   };
 }
 

@@ -1,28 +1,29 @@
 import type { EmployeeDashboardModel } from "../../lib/employee-dashboard";
-import { LEARNING } from "./static-figures";
 import { Icon, type IconName } from "./icons";
 import styles from "./Dashboard.module.css";
 
 /**
- * Card 2 — "Learning progress": the Assessment counters and **Your assessment
- * journey** by Assessment type are real (#397); the course counters keep the
- * approved static figures from `static-figures.ts` until a course completion
- * model exists. The three Assessment types come from the taxonomy in order and
- * show completed of delivered for this employee. The **Your course journey**
- * section was removed from this card because it does not fit the layout.
+ * Card 2 — "Learning progress" (T-20261217-001): the two Assessment counters and
+ * **Your assessment journey** by Assessment type. The upcoming count is the
+ * outstanding Assessments (not started or in progress); completed counts every
+ * finished Assessment. The course counters and their meta lines are removed
+ * from this card until a course completion model exists. The three Assessment
+ * types come from the taxonomy in order and show completed of delivered for
+ * this employee.
  */
-export function LearningProgressCard({ learning }: { learning: EmployeeDashboardModel["learning"] }) {
-  const outstandingAssessments = Math.max(0, learning.assessmentsDelivered - learning.assessmentsCompleted);
-  // The Outstanding counter keeps the approved static course count and adds the
-  // real outstanding Assessments (#397); the courses-completed counter stays
-  // static too.
+export function LearningProgressCard({
+  learning,
+  upcomingCount,
+}: {
+  learning: EmployeeDashboardModel["learning"];
+  upcomingCount: number;
+}) {
   const stats = [
     {
-      key: "outstanding",
-      icon: "trophy",
-      value: LEARNING.coursesOutstanding + outstandingAssessments,
-      label: "Outstanding",
-      meta: `(${LEARNING.coursesOutstanding} courses · ${outstandingAssessments} assessment${outstandingAssessments === 1 ? "" : "s"})`,
+      key: "upcoming",
+      icon: "calendar",
+      value: upcomingCount,
+      label: "Upcoming Assessments",
       tone: "orange",
     },
     {
@@ -30,16 +31,7 @@ export function LearningProgressCard({ learning }: { learning: EmployeeDashboard
       icon: "checkCircle",
       value: learning.assessmentsCompleted,
       label: "Assessments completed",
-      meta: `(of ${learning.assessmentsDelivered} delivered)`,
       tone: "green",
-    },
-    {
-      key: "courses",
-      icon: "cap",
-      value: LEARNING.coursesCompleted,
-      label: "Courses completed",
-      meta: `(of ${LEARNING.courseTotal} in the library)`,
-      tone: "orange",
     },
   ] as const;
   const assessmentJourney = learning.byType.map((entry) => ({
@@ -50,7 +42,7 @@ export function LearningProgressCard({ learning }: { learning: EmployeeDashboard
   }));
 
   return (
-    <section className={styles.card} aria-labelledby="employee-learning-title">
+    <section className={`${styles.card} ${styles.learning}`} aria-labelledby="employee-learning-title">
       <div className={styles.cardHead}>
         <h2 className={styles.cardTitle} id="employee-learning-title">
           Learning progress
@@ -69,7 +61,6 @@ export function LearningProgressCard({ learning }: { learning: EmployeeDashboard
                 <span className={`${styles.statNumber} ${styles.num}`}>{stat.value}</span>
               </div>
               <div className={styles.statLabel}>{stat.label}</div>
-              <div className={styles.statMeta}>{stat.meta}</div>
             </div>
           ))}
         </div>

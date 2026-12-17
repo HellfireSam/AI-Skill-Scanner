@@ -16,26 +16,34 @@ _Avoid_: company, customer, account
 An organizational unit within an Organization that Employees are grouped under. Assessments are no longer delivered to Functions: an Assessment's audience is its selected named **Examinees**. The demo Organization has exactly two, **Business** (order 1) and **IT** (order 2); the retired Sales, Finance and Operations Functions folded into Business (#175). A **Question Key** that names a retired Function stays immutable — `finance-vendor-invoice-audit` and `operations-…` keys keep their names; only the organizational grouping changed. A Function contains one or more **Departments**, and an Employee belongs to a Department under exactly one Function. Function remains on the Employee and in the dashboard's Department / Function / Company comparisons.
 _Avoid_: team, category
 
-**Dashboard analytics** (real except static course tracking):
+**Dashboard analytics** (real, with no static course tracking):
 The Admin Organisation overview (T-20261211-002) prints **Level** (Foundational → Fluent), **percentile**,
 **benchmark**, **company average** and **team** figures agreed with the issuer from its reference
 screen; those remain approved static figures. On that screen "team" means a Department and the figures
 are not stored domain attributes; client-facing surfaces do not label them as demo data. On the
-Employee home, the four analytics cards are real except course tracking: **Your AI fluency** derives an
-aggregate score (the unweighted mean of the employee's per-Assessment Final Scores across all completed
-Assessments, including answer-key-only Assessments), an aggregate four-band **Learner label** over
-that score, Department / Function / Organization percentiles over peers with at least one completed
-Assessment (shown with ≥1 peer and the cohort size), and movement against the previous completed
-Assessment. **Learning progress** derives Assessments completed/delivered and the three Assessment
-types; the course counters keep the approved static figures until a course completion model exists,
-and the course journey section has been removed from the layout for now. **Score breakdown**
-compares the employee's average Final Score with the peer average by Assessment type against the
-**80** target; **Key takeaways** render **general prompting advice** from the shared catalogue for the
-most recent completed Attempt with scored field feedback, de-duplicated and capped at two strengths
-and two improvements. The Employee home's Outstanding work, status strip and next-work
-action are real. The level model for the Admin dashboard, the course enrolment/completion model and the
-assignment programme still need a spec. Elsewhere use the canonical words: Department (not team), Final
-Score (not percentile).
+Employee home every card is real and there are no static course counters. **Your AI Fluency Score**
+derives an aggregate score (the unweighted mean of the employee's per-Assessment Final Scores across
+all completed Assessments, including answer-key-only Assessments), an aggregate four-band **Learner
+label** over that score and the Department percentile shown as **Above X% of peers** (or **No peer
+comparison yet**); the home reads the four issuer definitions under the standing ladder with the
+repeated label prefix dropped so each starts with the verb, and no longer displays the movement line or
+the Department / Function / Organization percentile columns (the model still derives them).
+**Learning progress** shows **Upcoming Assessments** (the outstanding not-started / in-progress rows)
+and **Assessments completed**, plus the three Assessment types by delivered/completed; the course
+counters and course journey are removed. **Upcoming Assessments** lists only upcoming rows (state
+marker, name, Start or Resume) — completed and scoring rows, due-date lines and completed meta are
+gone, and reports live on the Assessments list. **Your Performance** compares the employee's average
+Final Score with the peer average by Assessment type against the **80** target, showing **Your score**
+and the **Score** chart with You / Peer average bars and legend and no per-category meta lines.
+**Key takeaways** renders **general prompting advice** from the shared catalogue for the most recent
+completed Attempt with scored field feedback, de-duplicated and capped at two strengths and two
+improvements, with terminal full stops and source meta dropped, plus a **Next Steps** column of the
+three **Foundational AI Skills** courses once the employee has a completed Assessment (the first reads
+**Prompting Foundations** on the home); with no result the card shows its honest empty state. The
+Employee home's Upcoming Assessments, status strip and Start / Resume actions are real. The level
+model for the Admin dashboard, the course enrolment/completion model and the assignment programme
+still need a spec. Elsewhere use the canonical words: Department (not team), Final Score (not
+percentile).
 
 **Department**:
 A unit within a Function that an Employee belongs to. The demo Organization authors five: under Business **Finance**, **Operations** and **Sales** (18, 8 and 20 people); under IT **IT Service Desk** and **IT Infrastructure** (12 and 8 people). An Employee has exactly one Department, and that Department always belongs to the Employee's Function — the pair, with the authored **Job title**, is what Manage Accounts shows. Assessments are delivered to named Examinees, not to Functions or Departments.
@@ -491,7 +499,7 @@ The admin surfaces: the **Organisation overview** dashboard, **Assessments** lis
 _Avoid_: back office
 
 **Manage Accounts**:
-The Admin View surface for Employee accounts: creating an Invite (Name, Email, **Job title**, **Function** and **Department**), and reading login status next to the Organization's directory, which lists each Employee's Job title, Function and Department.
+The Admin View surface for Employee accounts: a Directory-led page whose **New account** page-head action opens the add-account drawer (the **Employee access** workflow: Name, Email, **Job title**, **Function** and **Department**) and whose Directory lists each Employee's Job title, Function, Department and Account state (Not invited / Invite pending / Active, with the one allowed Invite or Reissue link action). The Directory has Function and Department filter buttons, a Keyword search, a live count and an honest empty state; a created account appears in it with its pending invite, and invite links pass on in the band above the Directory. The add-account drawer closes on Escape / Cancel / close / backdrop, traps focus and returns it to New account.
 _Avoid_: people (retired label), employees tab, user management, HR directory
 
 **Config View**:
@@ -535,5 +543,5 @@ One of the three groups of the ten-course catalogue that replaced the retired Fo
 _Avoid_: course level, course track, module
 
 **Employee View**:
-The employee experience: login; the **Employee home** dashboard (T-20261211-001) — the confirmed single-screen AI-fluency dashboard whose identity, navigation, status strip, **Outstanding work** rows, next-work action and four analytics cards are real, except that the course counters in Learning progress keep the approved static figures unlabelled (the course journey section is removed from the layout for now); **Your AI fluency** aggregates every completed Assessment including answer-key-only ones, **Learning progress** derives Assessments by Assessment type, **Score breakdown** compares by type against the 80 target, and **Key takeaways** render general prompting advice from the shared catalogue for the latest Attempt with scored field feedback; the employee's **Assessments list** with expandable **Attempts**; the **Attempt journey** through the **Examinee View** (one live Session at a time in snapshot order, the Attempt shell bar owning the one Assessment clock; a reload, reconnect or deployment resumes the live Session rather than duplicating it; the Session names the delivering Assessment and the Attempt context); the employee's own **Assessment report** for each finished Attempt; and the **Course Library** list. There is no per-Question report designed for examinees and no direct per-Question delivery route: the employee's report is the **Assessment report** (a one-Question Assessment's report is the closest analogue), and the admin **Session report** is not an employee surface — an employee visiting its route is redirected to the Assessment report for the Attempt. The employee's own Job title and Function are shown beside their Organization. A live Session whose Question has dropped out of **Ready** stays resumable through the Assessment journey; a Question the journey has not started shows the unavailable plate while the Attempt stays resumable and the deadline runs. An instrumented Conversation Session appears with its score behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument reads **No score**, never with a fabricated score. The **Assessment report** (T-20261214-002) carries the Assessment's real name and Question composition, the employee's real identity, that Attempt's result, the **Learner label**, **What you did well** / **What to work on** general prompting advice from the shared catalogue, **Next steps** (up to three recommended courses with category and length), the **Assessment comparison** and the **Final Score** with its Attempt context, all derived on read from stored Attempts and Sessions ([the Assessment attempt spec](docs/specs/employee-assessment-attempt-and-result.md), ADR-0065). Client-facing copy uses **Assessment report** (never "Assessment result") and contains no "demo" wording.
+The employee experience: login; the **Employee home** dashboard (T-20261211-001, revised T-20261217-001) — the confirmed single-screen AI-fluency dashboard whose identity, navigation, status strip, **Upcoming Assessments** rows (upcoming only, Start / Resume), **Your AI Fluency Score**, **Learning progress**, **Your Performance** and **Key takeaways** (with **Next Steps** courses) are real, with no static course counters; **Your AI Fluency Score** aggregates every completed Assessment including answer-key-only ones and shows the four definitions; **Learning progress** derives Assessments by Assessment type; **Your Performance** compares by type against the 80 target; **Key takeaways** render general prompting advice from the shared catalogue for the latest Attempt with scored field feedback and the three Foundational AI Skills Next Steps courses once a result exists; the employee's **Assessments list** with expandable **Attempts**; the **Attempt journey** through the **Examinee View** (one live Session at a time in snapshot order, the Attempt shell bar owning the one Assessment clock; a reload, reconnect or deployment resumes the live Session rather than duplicating it; the Session names the delivering Assessment and the Attempt context); the employee's own **Assessment report** for each finished Attempt; and the **Course Library** list. There is no per-Question report designed for examinees and no direct per-Question delivery route: the employee's report is the **Assessment report** (a one-Question Assessment's report is the closest analogue), and the admin **Session report** is not an employee surface — an employee visiting its route is redirected to the Assessment report for the Attempt. The employee's own Job title and Function are shown beside their Organization. A live Session whose Question has dropped out of **Ready** stays resumable through the Assessment journey; a Question the journey has not started shows the unavailable plate while the Attempt stays resumable and the deadline runs. An instrumented Conversation Session appears with its score behind the static “Not calibrated — evidence attached” label; a Conversation with no instrument reads **No score**, never with a fabricated score. The **Assessment report** (T-20261214-002) carries the Assessment's real name and Question composition, the employee's real identity, that Attempt's result, the **Learner label**, **What you did well** / **What to work on** general prompting advice from the shared catalogue, **Next steps** (up to three recommended courses with category and length), the **Assessment comparison** and the **Final Score** with its Attempt context, all derived on read from stored Attempts and Sessions ([the Assessment attempt spec](docs/specs/employee-assessment-attempt-and-result.md), ADR-0065). Client-facing copy uses **Assessment report** (never "Assessment result") and contains no "demo" wording.
 _Avoid_: candidate view

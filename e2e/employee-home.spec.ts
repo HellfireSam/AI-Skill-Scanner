@@ -3,8 +3,8 @@ import type { Page } from "@playwright/test";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
 
 /**
- * Browser coverage for the Employee home (#345; settled T-20261214-006 refined
- * UI, full-width at all viewports).
+ * Browser coverage for the revised Employee home (T-20261217-001 revision of
+ * #345; settled T-20261214-006 refined UI; full-width at all viewports).
  *
  * Against the seeded pilot stack:
  *
@@ -13,26 +13,26 @@ import { createOwnedMcqQuestion } from "./support/owned-questions";
  *    display-only due date and 2 Attempts — the fresh employee was created after
  *    every published snapshot, so the home has exactly this one delivered
  *    Assessment;
- * 2. the employee signs in to the home: real identity, the shared admin header
- *    chrome (Dashboard, Assessments, Course Library, no Insights, orange top-nav
- *    underline), the four analytics cards with honest empty states for a fresh
- *    employee (no static 78 or invented coaching), and the static course counters;
- * 3. the Outstanding work row carries the simplified newest treatment —
- *    `Not started` + `Assessment · Due 3 days ago`, the muted overdue due date,
- *    Start -> the Attempt entry route and the live status strip — with no
- *    Questions/Attempt counts, no Retake and no per-Question Session-report
- *    link; the page head itself carries no action buttons;
+ * 2. the employee signs in to the home: real identity, the shared header chrome
+ *    (Dashboard, Assessments, Course Library, no Insights, orange top-nav
+ *    underline), the revised five-card dashboard (Your AI Fluency Score,
+ *    Learning progress, Key takeaways with Next Steps, Upcoming Assessments,
+ *    Your Performance) with honest empty states and no static course counters;
+ * 3. the Upcoming Assessments row carries only the status, title and Start
+ *    action (no due-date or Assessment meta, no Question/Attempt counts, no
+ *    Retake and no per-Question report link); the page head carries no action;
  * 4. starting the Assessment flips the row to `In progress` with Resume; one
- *    completed Attempt then flips it to `Completed` with `Assessment · Completed
- *    … · Final Score … · from Attempt 1` and View report, with the status strip
- *    naming the completed Assessment and the All Assessments link pointing at
- *    the Completed tab;
+ *    completed Attempt removes it from Upcoming Assessments (completed rows are
+ *    not shown on the home), the status strip names the completed Assessment,
+ *    and the dashboard updates with the real AI Fluency Score, label
+ *    descriptions, Your Performance, Assessment progress and Key takeaways'
+ *    Next Steps courses;
  * 5. the home fits the single screen at 1440×900 (no page scroll, no clipped
- *    row/action) and stays full-bleed at 1920×1080 with the 1440 design type
- *    sizes (no 1450px frame and no proportional scaling); the shared 56px header
- *    stays fixed;
+ *    row/action), stays full-bleed at 1920×1080, and fits 1280×800, 1366×768,
+ *    1440×790 and 1390×720 without a page scroll; the shared 56px header stays
+ *    fixed;
  * 6. a fresh **Business** employee (created after every published snapshot) has
- *    nothing delivered and sees the empty state, whose All Assessments and
+ *    nothing delivered and sees the empty states, whose All Assessments and
  *    View Assessments actions open the Outstanding tab.
  *
  * It links to `/employee/assessments` and the per-Attempt report routes. The
@@ -68,6 +68,7 @@ async function createEmployee(
   input: { name: string; email: string; functionName: string; department: string },
 ): Promise<string> {
   await admin.goto("/admin/people");
+  await admin.getByRole("button", { name: "New account", exact: true }).click();
   await admin.getByLabel("Name").fill(input.name);
   await admin.getByLabel("Email").fill(input.email);
   await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
@@ -196,7 +197,7 @@ async function homeMetrics(page: Page) {
   });
 }
 
-test("employee home: refined Outstanding work, live states, nav, sizing and empty state (#345)", async ({
+test("employee home: revised dashboard, upcoming rows, live states, nav, sizing and empty state (T-20261217-001)", async ({
   browser,
 }) => {
   test.setTimeout(600_000);
@@ -242,12 +243,15 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       // Real identity only — the retired cycle line is gone.
       await expect(employee.getByText(/^PwC Hong Kong · IT Service Desk, IT$/)).toBeVisible();
 
-      // The four approved analytics cards and the two-column Key takeaways region.
+      // The revised five cards (T-20261217-001): AI Fluency Score, Learning
+      // progress, Key takeaways (three columns), Upcoming Assessments and Your
+      // Performance.
       for (const card of [
-        "Your AI fluency",
+        "Your AI Fluency Score",
         "Learning progress",
-        "Score breakdown",
-        "Outstanding work",
+        "Key takeaways",
+        "Upcoming Assessments",
+        "Your Performance",
       ]) {
         await expect(employee.getByRole("heading", { name: card, level: 2 })).toBeVisible();
       }
@@ -259,17 +263,17 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       // A fresh employee has only the dedicated not-started Assessment delivered:
       // the real dashboard (#397) shows honest empty states — no static 78, no
       // invented coaching, no peers yet.
-      const fluency = employee.getByRole("region", { name: "Your AI fluency" });
+      const fluency = employee.getByRole("region", { name: "Your AI Fluency Score" });
       await expect(fluency.getByText("No completed Assessments yet")).toBeVisible();
       await expect(fluency.getByRole("img", { name: /AI fluency 78/ })).toHaveCount(0);
-      const breakdown = employee.getByRole("region", { name: "Score breakdown" });
+      const breakdown = employee.getByRole("region", { name: "Your Performance" });
       await expect(breakdown.getByText("No scores yet")).toBeVisible();
       const takeaways = employee.getByRole("region", { name: "Key takeaways" });
       await expect(takeaways.getByText("No feedback yet")).toBeVisible();
 
       // Learning progress: the Assessment journey is real (one Foundational
-      // Assessment delivered, none completed); the Courses completed counter
-      // keeps the approved static figure (2 of 10). Your course journey is gone.
+      // Assessment delivered, none completed); the course counter and its meta
+      // line are gone, and Upcoming Assessments counts the outstanding rows.
       const progress = employee.getByRole("region", { name: "Learning progress" });
       await expect(progress.getByText("Your assessment journey", { exact: true })).toBeVisible();
       for (const [category, count] of [
@@ -282,12 +286,15 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
         ).toBeVisible();
       }
       await expect(progress.getByText("Your course journey", { exact: true })).toHaveCount(0);
-      // Courses completed: 2, labelled "Courses completed", meta "(of 10 in the library)".
-      const coursesCompleted = progress
-        .getByText("Courses completed", { exact: true })
-        .locator("..");
-      await expect(coursesCompleted.getByText("2", { exact: true })).toBeVisible();
-      await expect(coursesCompleted.getByText("(of 10 in the library)", { exact: true })).toBeVisible();
+      await expect(progress.getByText("Courses completed", { exact: true })).toHaveCount(0);
+      await expect(progress.getByText("Outstanding", { exact: true })).toHaveCount(0);
+      await expect(
+        progress.getByText("Upcoming Assessments", { exact: true }).locator("..").getByText("1", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        progress.getByText("Assessments completed", { exact: true }).locator("..").getByText("0", { exact: true }),
+      ).toBeVisible();
+      await expect(progress.getByText(/\bof 10 in the library\b|\b2 courses\b/)).toHaveCount(0);
 
       // Shared employee header: Dashboard current, Assessments -> list,
       // Course Library -> library, no Insights.
@@ -307,7 +314,7 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await expect(employee.getByText("Insights", { exact: true })).toHaveCount(0);
 
       // The page head has no action buttons: Course Library lives in the shared
-      // navigation and the next actions live on the Outstanding work row.
+      // navigation and the next actions live on the Upcoming Assessments rows.
       for (const link of await employee
         .getByRole("link", { name: "Course Library", exact: true })
         .all()) {
@@ -342,8 +349,8 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       expect(homeText).not.toMatch(/\b(Foundation|Core|Advanced)\b/);
     });
 
-    await test.step("the outstanding row carries the simplified Assessment + due date, Start, and no counts or Retake", async () => {
-      const card = employee.getByRole("region", { name: "Outstanding work" });
+    await test.step("the Upcoming Assessments row carries the status, title and Start only — no meta, counts or Retake", async () => {
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
       await expect(card).toBeVisible();
       await expect(card.getByText("Live", { exact: true })).toHaveCount(0);
       await expect(card.getByRole("link", { name: /All Assessments/ })).toHaveAttribute(
@@ -355,14 +362,15 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await expect(row).toHaveCount(1);
       await expect(row).toHaveAttribute("data-home-state", "not_started");
       await expect(row).toContainText("Not started");
-      await expect(row).toContainText("Assessment");
-      // Simplified row meta: no Question/Attempt counts.
+      // The revised row carries the status, title and action only: no
+      // Assessment meta, due-date line or Question/Attempt counts.
+      await expect(row).not.toContainText("Assessment");
+      await expect(row).not.toContainText("Due");
       await expect(row).not.toContainText("Questions");
       await expect(row).not.toContainText("Attempts");
       await expect(row.locator("[data-questions-done]")).toHaveCount(0);
       await expect(row.locator("[data-attempts-used]")).toHaveCount(0);
-      await expect(row.locator("[data-due-date]")).toHaveText("Due 3 days ago");
-      await expect(row.locator("[data-due-date]")).toHaveAttribute("data-overdue", "true");
+      await expect(row.locator("[data-due-date]")).toHaveCount(0);
 
       // Head status strip carries the live count only.
       const status = employee.locator("[data-home-status]");
@@ -416,6 +424,26 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       expect(wide.rowsClipped).toBe(false);
       expect(wide.actionsClipped).toBe(false);
 
+      // The revised dashboard also fits the smaller desktop canvases without a
+      // page scroll: 1280×800, 1366×768, the 1440×790 and 1390×720 viewer sizes.
+      for (const [width, height] of [
+        [1280, 800],
+        [1366, 768],
+        [1440, 790],
+        [1390, 720],
+      ] as const) {
+        await employee.setViewportSize({ width, height });
+        await expect
+          .poll(async () => (await homeMetrics(employee)).mainWidth)
+          .toBeCloseTo(width, 0);
+        const fitted = await homeMetrics(employee);
+        expect(fitted.pageScrolls, `${width}×${height} page scroll`).toBe(false);
+        expect(fitted.rootClips, `${width}×${height} root clip`).toBe(false);
+        expect(fitted.dueScrolls, `${width}×${height} upcoming scroll`).toBe(false);
+        expect(fitted.rowsClipped, `${width}×${height} row clip`).toBe(false);
+        expect(fitted.actionsClipped, `${width}×${height} action clip`).toBe(false);
+      }
+
       await employee.setViewportSize({ width: 1440, height: 950 });
       await expect
         .poll(async () => (await homeMetrics(employee)).mainWidth)
@@ -423,7 +451,7 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
     });
 
     await test.step("starting the Assessment from the home row flips it to In progress with Resume", async () => {
-      const card = employee.getByRole("region", { name: "Outstanding work" });
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
       const row = card.locator(`[data-home-row="${assessmentId}"]`);
       await row.getByRole("link", { name: `Start ${assessmentName}` }).click();
       // No Attempt overview: Start resolves straight into Question 1 of Attempt 1.
@@ -438,10 +466,11 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       const homeRow = card.locator(`[data-home-row="${assessmentId}"]`);
       await expect(homeRow).toHaveAttribute("data-home-state", "in_progress");
       await expect(homeRow).toContainText("In progress");
-      await expect(homeRow).toContainText("Assessment");
+      await expect(homeRow).not.toContainText("Assessment");
+      await expect(homeRow).not.toContainText("Due");
       await expect(homeRow).not.toContainText("Questions");
       await expect(homeRow).not.toContainText("Attempts");
-      await expect(homeRow.locator("[data-due-date]")).toHaveText("Due 3 days ago");
+      await expect(homeRow.locator("[data-due-date]")).toHaveCount(0);
       const resume = homeRow.getByRole("link", { name: `Resume ${assessmentName}` });
       await expect(resume).toBeVisible();
       await expect(resume).toHaveAttribute(
@@ -459,8 +488,8 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await expect(status).not.toContainText("in progress");
     });
 
-    await test.step("finishing and submitting Attempt 1 shows Completed with Final Score, source Attempt and View report", async () => {
-      const card = employee.getByRole("region", { name: "Outstanding work" });
+    await test.step("finishing and submitting Attempt 1 removes it from Upcoming Assessments and updates the dashboard", async () => {
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
       await card
         .locator(`[data-home-row="${assessmentId}"]`)
         .getByRole("link", { name: `Resume ${assessmentName}` })
@@ -484,21 +513,20 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       await employee.getByRole("link", { name: "Back to home", exact: true }).click();
       await expect(employee).toHaveURL(/\/employee$/);
 
-      const row = employee
-        .getByRole("region", { name: "Outstanding work" })
-        .locator(`[data-home-row="${assessmentId}"]`);
-      await expect(row).toHaveCount(1);
-      await expect(row).toHaveAttribute("data-home-state", "completed");
-      await expect(row).toContainText("Completed");
-      await expect(row).toContainText(
-        /Assessment · Completed \d{1,2} [A-Z][a-z]{2} \d{4} · Final Score 100 · from Attempt 1/,
+      // T-20261217-001: completed rows are no longer on the home. With nothing
+      // left to work on the Upcoming Assessments card shows its all-clear state,
+      // and the completed report lives on the Assessments list.
+      await expect(card.locator(`[data-home-row="${assessmentId}"]`)).toHaveCount(0);
+      await expect(card.getByText("No Assessments outstanding", { exact: true })).toBeVisible();
+      await expect(card.getByRole("link", { name: /All Assessments/ })).toHaveAttribute(
+        "href",
+        OUTSTANDING_TAB,
       );
-      await expect(row).not.toContainText("Questions");
-      await expect(row).not.toContainText("Attempts");
-      await expect(row.getByRole("link", { name: /^(Start|Resume)\b/ })).toHaveCount(0);
       await expect(
-        row.getByRole("link", { name: `View report for ${assessmentName}` }),
-      ).toHaveAttribute("href", `/employee/assessments/${assessmentId}/result?attempt=1`);
+        card.getByRole("link", { name: `View report for ${assessmentName}` }),
+      ).toHaveCount(0);
+      expect(await card.innerText()).not.toMatch(/\bRetake\b/);
+      expect(await card.innerText()).not.toMatch(/\bNew attempt\b/);
 
       // Status strip names the completed Assessment and emphasises the date.
       const status = employee.locator("[data-home-status]");
@@ -510,45 +538,79 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
         /^completed \d{1,2} [A-Z][a-z]{2} \d{4}$/,
       );
 
-      // #397: the real dashboard updates on the new completed Attempt. It is an
-      // MCQ-only Assessment: aggregate 100 (Fluent), no movement (first completion),
-      // real peer percentiles with peer counts, a Foundational breakdown against
-      // the 80 target, real Assessment progress, and an honest empty Key takeaways
-      // because a Multiple choice Attempt records no scored field outcomes.
-      const fluency = employee.getByRole("region", { name: "Your AI fluency" });
+      // The real dashboard updates on the new completed Attempt: AI Fluency
+      // Score 100 (Fluent), the peer line reworded, no movement/percentile
+      // columns, the four learner-label descriptions, Foundational progress and
+      // the weakest-category Next Steps courses.
+      const fluency = employee.getByRole("region", { name: "Your AI Fluency Score" });
       await expect(fluency.getByText("Fluent", { exact: true }).first()).toBeVisible();
       await expect(
         fluency.getByRole("img", { name: "AI fluency 100 out of 100, Fluent level." }),
       ).toBeVisible();
-      await expect(fluency.getByText("First completed Assessment")).toBeVisible();
-      await expect(fluency.getByText(/percentile/).first()).toBeVisible();
-      await expect(fluency.getByText(/peers?$/).first()).toBeVisible();
-      const breakdown = employee.getByRole("region", { name: "Score breakdown" });
+      await expect(
+        fluency.getByText(/^(Above \d+% of peers|No peer comparison yet)$/).first(),
+      ).toBeVisible();
+      await expect(fluency.getByText("First completed Assessment")).toHaveCount(0);
+      await expect(fluency.getByText(/percentile/)).toHaveCount(0);
+      for (const description of [
+        "Knows basic AI concepts, experiments with AI tools and understands AI outputs need checking.",
+        "Crafts clear, context-based prompts, knows AI's limits, and reviews AI outputs critically.",
+        "Plans and evaluates AI outputs carefully, designs safe and reusable AI prompts, and builds simple workflows incorporating human oversight.",
+        "Leads responsible AI projects with strong governance, data and access controls, and continually monitors AI performance.",
+      ]) {
+        await expect(fluency.getByText(description, { exact: true })).toBeVisible();
+      }
+
+      const breakdown = employee.getByRole("region", { name: "Your Performance" });
       await expect(breakdown.getByText("Foundational AI Skills", { exact: true })).toBeVisible();
       await expect(breakdown.getByText("Your score", { exact: true })).toBeVisible();
-      await expect(breakdown.getByText(/above target/).first()).toBeVisible();
+      await expect(breakdown.getByText("Score", { exact: true })).toBeVisible();
+      await expect(breakdown.getByText("Peer average", { exact: true })).toBeVisible();
+      await expect(breakdown.getByText("Your performance vs peers")).toHaveCount(0);
+      await expect(breakdown.getByText(/above target|below target/)).toHaveCount(0);
+
       const progress = employee.getByRole("region", { name: "Learning progress" });
       await expect(
         progress.getByRole("img", { name: "Foundational AI Skills: 1 of 1 completed" }),
       ).toBeVisible();
-      const takeaways = employee.getByRole("region", { name: "Key takeaways" });
-      await expect(takeaways.getByText("No feedback yet")).toBeVisible();
+      await expect(progress.getByText("Courses completed", { exact: true })).toHaveCount(0);
+      await expect(
+        progress.getByText("Upcoming Assessments", { exact: true }).locator("..").getByText("0", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        progress.getByText("Assessments completed", { exact: true }).locator("..").getByText("1", { exact: true }),
+      ).toBeVisible();
 
-      // With nothing outstanding the report is reachable from the row's own
-      // View report action (no duplicated head action) and the All Assessments
-      // link targets the Completed tab; Retake/New attempt stays off.
+      const takeaways = employee.getByRole("region", { name: "Key takeaways" });
+      await expect(takeaways.getByText("No feedback yet")).toHaveCount(0);
+      await expect(takeaways.getByText("What you do well", { exact: true })).toBeVisible();
+      await expect(takeaways.getByText("What to improve", { exact: true })).toBeVisible();
+      await expect(takeaways.getByText("Next Steps", { exact: true })).toBeVisible();
+      await expect(
+        takeaways.getByText("Complete an Assessment with scored feedback to see your strengths."),
+      ).toBeVisible();
+      await expect(
+        takeaways.getByText("Complete an Assessment with scored feedback to see your improvements."),
+      ).toBeVisible();
+      await expect(takeaways.getByRole("link")).toHaveCount(3);
+      const firstCourse = takeaways.getByRole("link", { name: /Prompting Foundations/ });
+      await expect(firstCourse).toHaveAttribute(
+        "href",
+        "/employee/course-library#prompting-foundations",
+      );
+      await expect(takeaways.getByText("Prompting Foundations", { exact: true })).toBeVisible();
+      await expect(
+        takeaways.getByText("Prompting Foundations: Role, Task and Context", { exact: true }),
+      ).toHaveCount(0);
+
+      // No duplicated head action, no home View report and no Retake.
       await expect(
         employee.getByRole("link", { name: "View report", exact: true }),
       ).toHaveCount(0);
-      await expect(
-        employee.getByRole("link", { name: /All Assessments/ }),
-      ).toHaveAttribute("href", COMPLETED_TAB);
-      expect(await card.innerText()).not.toMatch(/\bRetake\b/);
-      expect(await card.innerText()).not.toMatch(/\bNew attempt\b/);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
     });
 
-    await test.step("an employee with nothing delivered sees the empty state and its Outstanding-tab actions", async () => {
+    await test.step("an employee with nothing delivered sees the empty states and the Outstanding-tab actions", async () => {
       // A fresh Business employee created after every published snapshot has no
       // delivered Assessment (the dedicated Assessment names one employee only).
       const inviteUrl = await createEmployee(admin, {
@@ -566,7 +628,7 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
       ).toBeVisible();
       await expect(emptyEmployee.getByText(/^PwC Hong Kong · Finance, Business$/)).toBeVisible();
 
-      const card = emptyEmployee.getByRole("region", { name: "Outstanding work" });
+      const card = emptyEmployee.getByRole("region", { name: "Upcoming Assessments" });
       await expect(card).toBeVisible();
       await expect(card.locator("[data-home-row]")).toHaveCount(0);
       await expect(card.getByText("No Assessments outstanding", { exact: true })).toBeVisible();
@@ -586,7 +648,7 @@ test("employee home: refined Outstanding work, live states, nav, sizing and empt
         "No Assessments outstanding",
       );
       // No duplicated head action: the empty state's View Assessments → link is
-      // inside the Outstanding work card.
+      // inside the Upcoming Assessments card.
       await expect(
         emptyEmployee.getByRole("link", { name: "View Assessments", exact: true }),
       ).toHaveCount(0);

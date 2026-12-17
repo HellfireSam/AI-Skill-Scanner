@@ -115,6 +115,7 @@ test("question content controls: copy protection and per-Material download enfor
     await test.step("admin invites an employee, creates an Assessment and its owned Question", async () => {
       await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
       await admin.goto("/admin/people");
+      await admin.getByRole("button", { name: "New account", exact: true }).click();
       await admin.getByLabel("Name").fill(employeeName);
       await admin.getByLabel("Email").fill(employeeEmail);
       await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
@@ -238,7 +239,7 @@ test("question content controls: copy protection and per-Material download enfor
 
     await test.step("the employee Examinee View applies the same copy and download controls", async () => {
       await employee
-        .getByRole("region", { name: "Outstanding work" })
+        .getByRole("region", { name: "Upcoming Assessments" })
         .locator("[data-home-row]")
         .filter({ hasText: assessmentName })
         .getByRole("link", { name: /^Start\b/ })

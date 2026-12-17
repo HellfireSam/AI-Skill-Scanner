@@ -32,7 +32,7 @@ import {
  *     conversation tab and the replay log's three edit links)
  *   → employee account created by invite (Business Function), signs in to the
  *     v2 Employee home (four-band standing ladder, three-category Assessment
- *     journey, Courses completed of 10, the live empty Outstanding work)
+ *     journey, the live empty Upcoming Assessments)
  *   → the not-Ready Conversation is unavailable by direct link
  *   → admin replays the Reference conversation validation and Ready returns
  *   → a seeded scored demo Attempt (#169) opens its scored Session report
@@ -492,6 +492,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
     await test.step("admin creates an employee account and hands over the one-time invite", async () => {
       await admin.goto("/admin/people");
+      await admin.getByRole("button", { name: "New account", exact: true }).click();
       // Departments live under Functions: choosing IT narrows the Department list
       // before the form goes back to the Business Function the journey invites into.
       await admin.getByLabel("Function").selectOption({ label: "IT" });
@@ -525,19 +526,20 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(employee).toHaveURL(/\/login\?invited=1/);
       await signIn(employee, employeeEmail, EMPLOYEE_PASSWORD);
       await expect(employee).toHaveURL(/\/employee$/);
-      // The employee home is the v2 AI-fluency dashboard (#365/#368): the real
-      // Department and Function in its sub-line, the four-band standing ladder,
-      // the three-category Assessment journey and the approved static figures.
+      // The employee home is the revised AI-fluency dashboard (T-20261217-001):
+      // the real Department and Function in its sub-line, the four-band standing
+      // ladder, the three-category Assessment journey and five cards, with no
+      // static course counters.
       await expect(employee.getByRole("heading", { name: /^Welcome back, / })).toBeVisible();
       await expect(
         employee.getByText(new RegExp(`PwC Hong Kong · ${EMPLOYEE_DEPARTMENT}, ${EMPLOYEE_FUNCTION}`)),
       ).toBeVisible();
       for (const card of [
-        "Your AI fluency",
+        "Your AI Fluency Score",
         "Learning progress",
-        "Score breakdown",
-        "Outstanding work",
         "Key takeaways",
+        "Upcoming Assessments",
+        "Your Performance",
       ]) {
         await expect(employee.getByRole("heading", { name: card, level: 2 })).toBeVisible();
       }
@@ -546,15 +548,14 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       ).toHaveCount(0);
       // A fresh employee has nothing delivered, so the real dashboard shows honest
       // empty states — no static 78, no invented coaching copy (#397).
-      const fluency = employee.getByRole("region", { name: "Your AI fluency" });
+      const fluency = employee.getByRole("region", { name: "Your AI Fluency Score" });
       await expect(fluency.getByText("No completed Assessments yet")).toBeVisible();
-      const breakdown = employee.getByRole("region", { name: "Score breakdown" });
+      const breakdown = employee.getByRole("region", { name: "Your Performance" });
       await expect(breakdown.getByText("No scores yet")).toBeVisible();
       const takeaways = employee.getByRole("region", { name: "Key takeaways" });
       await expect(takeaways.getByText("No feedback yet")).toBeVisible();
-      // Learning progress keeps the approved static Courses completed counter
-      // (2 of 10 courses) while the Assessment journey is real (0 of 0 delivered
-      // for this fresh employee); Your course journey is removed.
+      // Learning progress: the Assessment journey is real (0 of 0 delivered for
+      // this fresh employee); the course counter and its meta line are removed.
       const learning = employee.getByRole("region", { name: "Learning progress" });
       await expect(learning.getByText("Your assessment journey", { exact: true })).toBeVisible();
       for (const [category, count] of [
@@ -567,11 +568,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
         ).toBeVisible();
       }
       await expect(learning.getByText("Your course journey", { exact: true })).toHaveCount(0);
-      // Courses completed: 2 of 10 in the library.
-      const coursesCompleted = learning.getByText("Courses completed", { exact: true }).locator("..");
-      await expect(coursesCompleted.getByText("2", { exact: true })).toBeVisible();
+      await expect(learning.getByText("Courses completed", { exact: true })).toHaveCount(0);
+      await expect(learning.getByText("Outstanding", { exact: true })).toHaveCount(0);
       await expect(
-        coursesCompleted.getByText("(of 10 in the library)", { exact: true }),
+        learning.getByText("Upcoming Assessments", { exact: true }).locator("..").getByText("0", { exact: true }),
       ).toBeVisible();
       const homeText = await employee.locator("body").innerText();
       expect(homeText).not.toMatch(/\b(Novice|Explorer|Practitioner|Advanced|Expert)\b/);
@@ -593,10 +593,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
     await test.step("the not-Ready Conversation is unavailable to the employee", async () => {
       // A fresh Business employee has nothing delivered yet: the home's live
-      // Outstanding work is the honest empty state with no next-work action (and
-      // no retired "Continue learning" link). A direct link cannot start the
+      // Upcoming Assessments card is the honest empty state with no next-work
+      // action (and no retired "Continue learning" link). A direct link cannot start the
       // stale Conversation either — the gate is server-side.
-      const card = employee.getByRole("region", { name: "Outstanding work" });
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
       await expect(card).toBeVisible();
       await expect(card.locator("[data-home-row]")).toHaveCount(0);
       await expect(card.getByText("No Assessments outstanding", { exact: true })).toBeVisible();
@@ -832,7 +832,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // straight into Question 1 — there is no Attempt overview / Start
       // assessment step.
       await employee.goto("/employee");
-      const card = employee.getByRole("region", { name: "Outstanding work" });
+      const card = employee.getByRole("region", { name: "Upcoming Assessments" });
       const row = card.locator("[data-home-row]").filter({ hasText: conversationAssessmentName });
       await expect(row).toHaveCount(1);
       await row.getByRole("link", { name: `Start ${conversationAssessmentName}` }).click();

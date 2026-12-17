@@ -11,10 +11,9 @@
  * recomputes a score, state or route: the read model owns them.
  *
  * The analytics cards derive their real figures through
- * `src/lib/employee-dashboard.ts`; only the course counters keep the approved
- * static figures in `src/components/employee-home/static-figures.ts`. Key
- * takeaways render the shared code-owned general prompting advice (#412).
- * Nothing here writes.
+ * `src/lib/employee-dashboard.ts`; no static dashboard figures remain after
+ * T-20261217-001. Key takeaways render the shared code-owned general prompting
+ * advice (#412). Nothing here writes.
  *
  * Server-only: it reads Postgres through the Assessment Attempt read models.
  */

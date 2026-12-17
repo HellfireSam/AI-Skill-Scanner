@@ -2,7 +2,10 @@
 
 **Status:** accepted (16 December 2026; ticket #397); amended 17 December 2026 by
 [ADR-0079](0079-answer-key-only-assessment-report.md): a completed answer-key-only
-Assessment report now shows its learner label. Spec:
+Assessment report now shows its learner label; amended again 17 December 2026 by
+[ADR-0080](0080-revised-employee-home.md): the revised Employee home removes the
+static course counters, renders only upcoming Assessments, drops the movement and
+percentile columns, and adds the Next Steps column. Spec:
 [Employee dashboard analytics](../specs/employee-dashboard-analytics.md).
 
 ## Context

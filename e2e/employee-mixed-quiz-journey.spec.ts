@@ -12,7 +12,7 @@ import { createOwnedMcqQuestion, createReadyWeightedCopy } from "./support/owned
  *     a Ready copy of the seeded Single prompt configuration (#394), delivered to
  *     the **IT review Employee**; the Single prompt's Agent response is replayed
  *     from the committed provider fixture
- *   → employee enters from the home Outstanding row, answers Question 1 with the
+ *   → employee enters from the home Upcoming Assessments row, answers Question 1 with the
  *     Next arrow recording it (no per-Question submit), reviews it with Previous
  *     (saved selection shown), returns to Question 2
  *   → Question 2 has no per-Question Submit; Submit assessment stays inert until
@@ -121,7 +121,7 @@ test("mixed MCQ + Single prompt Attempt: arrows, saved answers, no early judging
     await test.step("the employee enters the mixed Attempt and answers Question 1 with the Next arrow", async () => {
       await signIn(employee, EMPLOYEE_EMAIL, EMPLOYEE_PASSWORD, /\/employee$/);
       const row = employee
-        .getByRole("region", { name: "Outstanding work" })
+        .getByRole("region", { name: "Upcoming Assessments" })
         .locator("[data-home-row]")
         .filter({ hasText: assessmentName });
       await expect(row).toHaveCount(1);

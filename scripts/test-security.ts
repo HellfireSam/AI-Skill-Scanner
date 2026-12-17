@@ -78,7 +78,7 @@ import {
 import { defaultWeights } from "../src/lib/question-config";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { suite, assert, equal, database } from "../tests/harness/index";
-import { EMPLOYEE_ACCOUNT_ACTIONS } from "../src/components/config/EmployeeAccessManager";
+import { EMPLOYEE_ACCOUNT_ACTIONS } from "../src/components/config/employee-account-actions";
 import { runAuthTenancyScenario } from "../tests/scenarios/auth-tenancy";
 
 suite("security", async () => {

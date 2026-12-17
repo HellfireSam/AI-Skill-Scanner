@@ -63,6 +63,7 @@ async function createEmployee(
   input: { name: string; email: string; functionName: string; department: string },
 ): Promise<string> {
   await admin.goto("/admin/people");
+  await admin.getByRole("button", { name: "New account", exact: true }).click();
   await admin.getByLabel("Name").fill(input.name);
   await admin.getByLabel("Email").fill(input.email);
   await admin.getByLabel("Job title").fill(EMPLOYEE_JOB_TITLE);
