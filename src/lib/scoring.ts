@@ -261,8 +261,39 @@ export function allFieldsFullMarks(fields: FieldResult[]): boolean {
  * the rubric fields the judge returned, 0–100, or null when nothing was judged.
  * The execution gate is "replay completed and every field judged"; this number
  * exists so an operator can see the baseline move.
+ *
+ * When the resolved dimension weights are supplied (#428, ADR-0085), the
+ * Reference Score aggregates each judged dimension from its per-field weights and
+ * then combines Deliverable and Prompting by their dimension weights — the owning
+ * Assessment's split. Token Efficiency stays outside the Reference Score
+ * (ADR-0044): it is measured by the dimension roll-up, not the rubric-field
+ * baseline. Without resolved weights the historical per-field weighting is kept
+ * byte-identically for legacy reads and direct callers.
  */
-export function referenceScoreOf(fields: FieldResult[], promptFields: FieldResult[]): number | null {
+export function referenceScoreOf(
+  fields: FieldResult[],
+  promptFields: FieldResult[],
+  dimensionWeights?: DimensionWeights | null,
+): number | null {
+  if (dimensionWeights) {
+    const judgedDimensions = (
+      [
+        { dimension: "output", fields },
+        { dimension: "prompt", fields: promptFields },
+      ] as const
+    )
+      .map((entry) => ({
+        score: aggregateFields(entry.fields, entry.dimension).score,
+        weight: dimensionWeights[entry.dimension] ?? 0,
+      }))
+      .filter((entry) => entry.score !== null && entry.weight > 0);
+    const totalWeight = judgedDimensions.reduce((sum, entry) => sum + entry.weight, 0);
+    if (judgedDimensions.length > 0 && totalWeight > 0) {
+      return round(
+        judgedDimensions.reduce((sum, entry) => sum + (entry.score ?? 0) * entry.weight, 0) / totalWeight,
+      );
+    }
+  }
   const judged = [...fields, ...promptFields].filter((field) => field.score !== null);
   if (judged.length === 0) return null;
   const totalWeight = judged.reduce((sum, field) => sum + field.weight, 0);

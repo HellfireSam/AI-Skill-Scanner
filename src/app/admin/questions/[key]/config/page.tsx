@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countAttempts } from "@/lib/repository";
+import { getAssessmentWeights } from "@/lib/assessment-repository";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { approvedAgentModels } from "@/lib/operator-console";
 import { findCatalogModel, resolveProviderCatalog } from "@/lib/provider/catalog";
@@ -38,6 +39,12 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
   if (!workbench) notFound();
   const attempts = await countAttempts(organizationId, workbench.question.id);
   const { question, readiness, validation, latestRun } = workbench;
+  // #428: the owning Assessment's current weights for the stale marker on the
+  // Validation rail and Replay log; null when the Question has no owning Assessment.
+  const owningAssessment =
+    question.ownerAssessmentId === null || question.ownerAssessmentId === undefined
+      ? null
+      : await getAssessmentWeights(question.ownerAssessmentId, organizationId);
   const structuralOk = isAnswerKeyQuestionType(question.type) ? false : readiness.hasMaterial;
   const approvedModels = approvedAgentModels();
   const catalog = resolveProviderCatalog();
@@ -138,6 +145,7 @@ export default async function ConfigPage({ params }: { params: Promise<{ key: st
           reason={readiness.reason}
           initialValidation={validation}
           initialRun={latestRun}
+          owningAssessment={owningAssessment}
         />
       </ConfigEditor>
     </div>

@@ -39,7 +39,8 @@ import type { ReportScorePresentation, ReportScoreRow } from "./score-explanatio
 /** One settled Validation's per-Test-Case Reference Scores, in result order. */
 export function referenceScoresOf(validation: ValidationRecord | null): Array<number | null> {
   if (!validation) return [];
-  return validation.results.map((result) => referenceScoreOf(result.fields, result.promptFields));
+  const weights = validation.effectiveWeights?.weights ?? null;
+  return validation.results.map((result) => referenceScoreOfCaseResult(result, weights));
 }
 
 /** The aggregate Reference Score for a Validation, or null when no case was judged. */
@@ -48,9 +49,22 @@ export function referenceScoreOfValidation(validation: ValidationRecord | null):
   return aggregateReferenceScore(referenceScoresOf(validation));
 }
 
-/** The Reference Score recorded on one stored case result. */
-export function referenceScoreOfCaseResult(result: ValidationCaseResult): number | null {
-  return referenceScoreOf(result.fields, result.promptFields);
+/**
+ * The Reference Score recorded on one stored case result.
+ *
+ * A stored number is historical truth and is returned as-is (#428): old
+ * certificates are never re-scored against new weights. A case without a stored
+ * score recomputes using the Validation's effective weights when available, else
+ * the historical per-field weighting.
+ */
+export function referenceScoreOfCaseResult(
+  result: ValidationCaseResult,
+  dimensionWeights?: import("./types").DimensionWeights | null,
+): number | null {
+  if (typeof result.referenceScore === "number" && Number.isFinite(result.referenceScore)) {
+    return result.referenceScore;
+  }
+  return referenceScoreOf(result.fields, result.promptFields, dimensionWeights);
 }
 
 /** One replayed Turn's stored failure, as the Replay log prints it. */

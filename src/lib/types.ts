@@ -1291,6 +1291,29 @@ export interface ValidationReplayTurn {
   inputs?: ValidationReplayInputEvidence[];
 }
 
+/** Where a Validation's effective dimension weights came from (#428). */
+export type ValidationWeightsSource = "assessment" | "question";
+
+/**
+ * The dimension weights a Validation actually used for its Reference Score and
+ * dimension roll-up (#428). Stored on the Validation record so the certificate
+ * explains itself. A legacy record stored before these columns existed reads with
+ * the Question's recorded weights (`legacy: true`), never a fabricated Assessment
+ * set; when no recorded weights exist it reads as unknown.
+ */
+export interface ValidationEffectiveWeights {
+  weights: DimensionWeights;
+  source: ValidationWeightsSource;
+  /** The owning Assessment resolved at replay time, or null on the Question fallback. */
+  assessmentId: number | null;
+  /** Why this set resolved: the explicit fallback reason, or null for an Assessment. */
+  reason: string | null;
+  /** ISO timestamp the weights were resolved at replay time; null on a legacy read. */
+  resolvedAt: string | null;
+  /** True when read from a record stored before effective weights were recorded. */
+  legacy?: boolean;
+}
+
 /** One dimension's stored roll-up for a Validation replay (#129). */
 export interface ValidationDimensionRollup {
   dimension: Dimension;
@@ -1408,6 +1431,8 @@ export interface SettledValidationResult extends ValidationFingerprint {
   error?: string | null;
   /** Conversation only: the derived Reference Conversation expectations the replay checked. */
   expectations?: ConversationGoldenExpectations | null;
+  /** The effective dimension weights the Reference Score and roll-up used (#428). */
+  effectiveWeights?: ValidationEffectiveWeights | null;
 }
 
 /** Shown while the worker owns a validation run (#217: short in-flight reason). */
@@ -1431,6 +1456,11 @@ export interface ValidationRecord extends ValidationFingerprint {
   status: ValidationStatus;
   passed: boolean;
   results: ValidationCaseResult[];
+  /**
+   * The effective dimension weights and their source (#428). Absent or null on a
+   * legacy record with no recorded fallback weights — never a fabricated set.
+   */
+  effectiveWeights?: ValidationEffectiveWeights | null;
   /** The reason the run failed: a terminal worker error or the settled replay's own failure. */
   error: string | null;
   /** Conversation only: the declared Golden Script expectations this replay checked. */

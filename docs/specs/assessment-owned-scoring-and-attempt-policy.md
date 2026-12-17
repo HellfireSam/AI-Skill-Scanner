@@ -77,6 +77,18 @@ spec moves the **dimension** weights only.
   and no weights are stored. Multiple choice coverage alone does not create one.
 - `maxAttempts` is the shipped typed non-negative whole number or the explicit unlimited
   value; aggregation is one of the four shipped values. Both are required.
+- **Validation resolves the owning Assessment's current dimension weights at replay time**
+  for both Single prompt and Conversation Validation (ADR-0085). The Reference Score and
+  the dimension roll-up / weighted total use that split, with per-field weights unchanged
+  and Token Efficiency outside the Reference Score (ADR-0044). The effective weights and
+  their source (`assessment` or the explicit `question` fallback, with a reason) are stored
+  on the Validation record. A Question with no owning Assessment, or an unresolvable or
+  invalid Assessment split, falls back to its stored Question weights with a clear reason.
+  Legacy records without effective weights read with the recorded Question weights or a
+  clear unknown and are never re-scored or rewritten. When the Assessment's current weights
+  differ from the stored/used weights, the Validation rail and Replay log show a visible
+  **Needs revalidation** stale marker; Ready and the stored result are unchanged. Answer-key
+  Questions have no Validation.
 
 ## Publishing and the snapshot
 
@@ -104,8 +116,10 @@ spec moves the **dimension** weights only.
   explanation keeps reading the stored snapshot.
 - The configuration file (import/export), the configuration register, the validation
   certificate and the replay log must present the resolved Assessment values instead of a
-  Question-authored set. Their payload shape and protocol version are out of scope for this
-  draft; the implementing change carries that protocol decision.
+  Question-authored set. The validation certificate and replay log resolve and record the
+  effective dimension weights and their source as decided in
+  [ADR-0085](../adr/0085-validation-resolves-assessment-dimension-weights.md); the
+  configuration file's payload shape and protocol version remain its own record.
 - The `dimensionWeights` and `attemptPolicy` fields remain in the persisted shape until a
   later cleanup; the removing change is a separate migration once no Question is authored
   outside an Assessment.

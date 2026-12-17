@@ -1,7 +1,9 @@
 # ADR-0059: The Assessment container owns scoring and the Attempt policy
 
 **Status:** accepted (13 December 2026; UIUX ticket T-R1-242, implementation Amended by [ADR-0069](0069-peer-comparison-and-assessment-type-named-audience.md) (Assessment type and named Examinees, no Function targeting).
-#328–#333). Spec:
+#328–#333). Amended by [ADR-0085](0085-validation-resolves-assessment-dimension-weights.md)
+(Validation resolves the owning Assessment's current dimension weights and records
+them on the certificate). Spec:
 [docs/specs/assessment-owned-scoring-and-attempt-policy.md](../specs/assessment-owned-scoring-and-attempt-policy.md)
 (accepted; the Question-side authoring removal and save-path normalisation of decision 5 ship with
 T-R1-273 #325, and the attempt-time consumption of the published version with #334). Amends

@@ -68,6 +68,7 @@ import {
 } from "../src/lib/engine";
 import { conversationJudgeUsageModelId } from "../src/lib/cost";
 import { getLatestValidation, getQuestionByKey, listEmployees } from "../src/lib/repository";
+import { getAssessmentWeights } from "../src/lib/assessment-repository";
 import { saveQuestionConfiguration } from "../src/lib/configuration-service";
 import { getSessionReport } from "../src/lib/engine";
 import { buildDashboard } from "../src/lib/analytics";
@@ -1832,6 +1833,28 @@ async function testCertificate(organizationId: number, question: QuestionRecord)
   equal(assessment?.judge?.modelId, conversationJudgeIdentity().modelId, "the judge identity is recorded with the certificate");
   equal(assessment?.judge?.protocolVersion, CONVERSATION_JUDGE_PROTOCOL_VERSION, "the judge protocol version is recorded");
   equal(assessment?.referenceScore, 100, "the Reference Score is recorded");
+  // #428: the Conversation Validation resolves and records the owning Assessment's
+  // effective dimension weights and builds its roll-up from that split.
+  const owningAssessment =
+    question.ownerAssessmentId != null
+      ? await getAssessmentWeights(question.ownerAssessmentId, organizationId)
+      : null;
+  assert(
+    owningAssessment !== null &&
+      passing.effectiveWeights?.source === "assessment" &&
+      passing.effectiveWeights.assessmentId === owningAssessment.id &&
+      JSON.stringify(passing.effectiveWeights.weights) === JSON.stringify(owningAssessment.weights),
+    "the Conversation Validation resolves and records the owning Assessment's dimension weights (#428)",
+  );
+  equal(
+    assessment?.dimensionRollup?.map((dimension) => dimension.weight),
+    [
+      owningAssessment?.weights.output,
+      owningAssessment?.weights.prompt,
+      owningAssessment?.weights.token_efficiency,
+    ],
+    "the Conversation dimension roll-up uses the owning Assessment's weights (#428)",
+  );
   equal(
     assessment?.agentOutput,
     finalReplayReply(question.key),

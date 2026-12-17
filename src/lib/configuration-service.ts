@@ -741,6 +741,8 @@ export interface ConfigurationWorkbench {
     title: string;
     type: QuestionRecord["type"];
     functionId: number | null;
+    /** The one Assessment that owns this Question (#428 stale marker input). */
+    ownerAssessmentId: QuestionRecord["ownerAssessmentId"];
     functionName: string;
     statement: string;
     /** The Material Items the current configuration version resolves (ADR-0028). */
@@ -834,6 +836,7 @@ export async function buildConfigurationWorkbench(
       title: question.title,
       type: question.type,
       functionId: question.functionId,
+      ownerAssessmentId: question.ownerAssessmentId ?? null,
       functionName: question.functionName ?? "Unassigned",
       statement: question.statement,
       materials: question.materials,

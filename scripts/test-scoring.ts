@@ -28,12 +28,24 @@ import {
   fieldMeetsTarget,
   fieldResultsFor,
   fieldScore,
+  referenceScoreOf,
   tokenEfficiencyScore,
   tokenEfficiencyTarget,
   validateWeights,
   weightedTotalFrom,
   dimensionEntry,
 } from "../src/lib/scoring";
+import {
+  assessmentEffectiveWeights,
+  dimensionWeightsEqual,
+  legacyEffectiveWeights,
+  parseEffectiveWeightsJson,
+  questionFallbackEffectiveWeights,
+  VALIDATION_WEIGHTS_NO_OWNER_REASON,
+  validationWeightsLabel,
+  validationWeightsSourceLabel,
+  validationWeightsStale,
+} from "../src/lib/validation-weights";
 import { mcCorrectnessScore } from "../src/lib/engine/multiple-choice-scoring";
 import { AUTHORED_FIELD_BEHAVIOURS } from "../src/lib/classification-taxonomy";
 import { scoreOpenEndedAttempt } from "../src/lib/engine/open-ended-scoring";
@@ -98,6 +110,86 @@ assert(close(aggregate.score, (50 * 3 + 100 * 1) / 4), "aggregateFields uses fie
 
 const missing = fieldResultsFor([field({ key: "z" })], {}, []);
 assert(missing[0]?.value === null && missing[0]?.score === null, "missing judgement is reported, not invented");
+
+console.log("referenceScoreOf uses resolved dimension weights (#428)");
+const referenceOutputFields = fieldResultsFor(
+  [
+    field({ key: "out_a", weight: 3 }),
+    field({ key: "out_b", weight: 1, kind: "boolean", target: 1 }),
+  ],
+  {
+    out_a: { value: 5, evidence: "five" },
+    out_b: { value: true, evidence: "yes" },
+  },
+  [],
+);
+const referencePromptFields = fieldResultsFor(
+  [field({ key: "p", weight: 1, dimension: "prompt", kind: "boolean", target: 1 })],
+  { p: { value: false, evidence: "no" } },
+  [],
+);
+// Deliverable aggregates to (50*3 + 100*1)/4 = 62.5; Prompting is 0. The
+// assessment split then combines the two dimension scores.
+assert(
+  close(referenceScoreOf(referenceOutputFields, referencePromptFields, { output: 60, prompt: 40, token_efficiency: 0 }), 37.5),
+  "the Reference Score combines dimension scores by the resolved dimension weights",
+);
+assert(
+  close(referenceScoreOf(referenceOutputFields, referencePromptFields, { output: 40, prompt: 60, token_efficiency: 0 }), 25),
+  "a different resolved split moves the Reference Score",
+);
+assert(
+  close(referenceScoreOf(referenceOutputFields, referencePromptFields), 50),
+  "without resolved weights the historical per-field weighting is unchanged",
+);
+assert(
+  close(referenceScoreOf(referenceOutputFields, referencePromptFields, { output: 50, prompt: 50, token_efficiency: 0 }), 31.3),
+  "per-field weights still aggregate inside each dimension (62.5, not the 75 field average)",
+);
+assert(
+  close(referenceScoreOf(referenceOutputFields, referencePromptFields, { output: 50, prompt: 50, token_efficiency: 100 }), 31.3),
+  "Token Efficiency stays outside the Reference Score and does not change it",
+);
+
+console.log("validation effective-weight helpers (#428)");
+const parsedEffective = parseEffectiveWeightsJson(
+  JSON.stringify(
+    assessmentEffectiveWeights(7, { output: 60, prompt: 30, token_efficiency: 10 }, "2026-12-17T00:00:00.000Z"),
+  ),
+);
+assert(
+  parsedEffective !== null &&
+    parsedEffective.source === "assessment" &&
+    parsedEffective.assessmentId === 7 &&
+    dimensionWeightsEqual(parsedEffective.weights, { output: 60, prompt: 30, token_efficiency: 10 }),
+  "stored effective weights parse with their source and assessment id",
+);
+assert(parseEffectiveWeightsJson("not-json") === null, "a malformed effective-weights payload reads as unknown");
+assert(parseEffectiveWeightsJson(null) === null, "a missing effective-weights payload reads as unknown");
+assert(
+  legacyEffectiveWeights('{"output":50,"prompt":35,"token_efficiency":15}')?.legacy === true &&
+    legacyEffectiveWeights('{"output":50,"prompt":35,"token_efficiency":15}')?.source === "question",
+  "a legacy record reads with the Question's recorded weights, marked legacy",
+);
+assert(legacyEffectiveWeights(null) === null, "a legacy record with no recorded weights reads as unknown");
+const staleFallback = questionFallbackEffectiveWeights(
+  { output: 50, prompt: 35, token_efficiency: 15 },
+  VALIDATION_WEIGHTS_NO_OWNER_REASON,
+  "2026-12-17T00:00:00.000Z",
+);
+assert(validationWeightsStale(staleFallback, { output: 45, prompt: 45, token_efficiency: 10 }), "different current Assessment weights are stale");
+assert(!validationWeightsStale(staleFallback, { output: 50, prompt: 35, token_efficiency: 15 }), "matching Assessment weights are not stale");
+assert(!validationWeightsStale(staleFallback, null), "an unknown current Assessment split never claims stale");
+assert(
+  validationWeightsLabel({ output: 60, prompt: 30, token_efficiency: 10 }) ===
+    "Deliverable 60% · Prompting 30% · Token Efficiency 10%",
+  "the weight summary names the three dimensions in product labels",
+);
+assert(
+  validationWeightsSourceLabel(parsedEffective!) === "Owning Assessment" &&
+    validationWeightsSourceLabel(staleFallback) === "Question weights (fallback)",
+  "the source label distinguishes the Assessment from the explicit fallback",
+);
 
 console.log("tokenEfficiencyScore");
 assert(close(tokenEfficiencyScore({ input: 300, output: 200, total: 500 }, 1000).score, 100), "under budget scores 100");

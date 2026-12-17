@@ -113,6 +113,7 @@ export async function rebaselineCertificate(
     results: latest.results,
     error: latest.error,
     expectations: latest.expectations,
+    effectiveWeights: latest.effectiveWeights ?? null,
     createdAt: new Date().toISOString(),
     completedAt: new Date().toISOString(),
   });
