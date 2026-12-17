@@ -1024,7 +1024,7 @@ async function main(): Promise<void> {
         kind: "text",
         title: "Notes",
         text: "Renewal due 31 January.",
-        disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+        disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true },
       },
     ],
     assets: [],
@@ -1323,7 +1323,7 @@ async function main(): Promise<void> {
       kind: "text",
       title: "Hostile material",
       text: hostileText(),
-      disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+      disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true },
     },
   ];
   const versionBefore = materialState.configurationVersion;
@@ -1348,7 +1348,7 @@ async function main(): Promise<void> {
           kind: "text",
           title: "Clean material",
           text: "The renewal deadline is 31 January and the contract is unregistered.",
-          disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+          disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true },
         },
       ],
     });
@@ -1367,7 +1367,7 @@ async function main(): Promise<void> {
         kind: "text",
         title: "Clean material",
         text: "The renewal deadline is 31 January and the contract is unregistered.",
-        disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+        disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true },
       },
     ],
   });

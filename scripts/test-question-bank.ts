@@ -94,13 +94,13 @@ const multiDisclosure = [
     id: "material-1",
     title: "Working brief",
     file: "cases/brief.md",
-    disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+    disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true },
   },
   {
     id: "material-2",
     title: "Internal note",
     file: "cases/internal.md",
-    disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: false },
+    disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: false },
   },
 ];
 
@@ -171,18 +171,18 @@ seedDir("conv-bad-disclosure", {
       id: "material-1",
       title: "Hidden",
       file: "cases/brief.md",
-      disclosure: { shownToExaminee: false, downloadable: false, inAgentContext: false },
+      disclosure: { shownToExaminee: false, downloadable: false, forwardable: false, inAgentContext: false },
     },
   ],
 });
 seedDir("conv-missing-file", {
   materials: [
-    { id: "material-1", title: "Missing", file: "cases/nope.md", disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true } },
+    { id: "material-1", title: "Missing", file: "cases/nope.md", disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true } },
   ],
 });
 seedDir("conv-traversal", {
   materials: [
-    { id: "material-1", title: "Escape", file: "../escape.md", disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true } },
+    { id: "material-1", title: "Escape", file: "../escape.md", disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true } },
   ],
 });
 seedDir("conv-empty-list", { materials: [] });
@@ -202,13 +202,13 @@ writeJson(
         id: "material-1",
         title: "Source notes",
         file: "cases/source.md",
-        disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+        disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true },
       },
       {
         id: "material-2",
         title: "GL extract (workbook)",
         file: "cases/gl-extract.xlsx",
-        disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+        disclosure: { shownToExaminee: true, downloadable: true, forwardable: true, inAgentContext: true },
       },
     ],
   }),
@@ -235,7 +235,7 @@ writeJson(
         id: "material-1",
         title: "Payload",
         file: "cases/payload.bin",
-        disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+        disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true },
       },
     ],
   }),
@@ -245,8 +245,8 @@ writeJson(path.join(badBinaryDir, "golden-script.json"), goldenScript());
 
 seedDir("conv-bad-id", {
   materials: [
-    { id: "material-1", title: "A", file: "cases/brief.md", disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true } },
-    { id: "material-1", title: "B", file: "cases/internal.md", disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true } },
+    { id: "material-1", title: "A", file: "cases/brief.md", disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true } },
+    { id: "material-1", title: "B", file: "cases/internal.md", disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true } },
   ],
 });
 
@@ -282,12 +282,17 @@ async function main(): Promise<void> {
       mapped[1].disclosure.inAgentContext === false,
     "the pure mapping preserves ids, bodies, order and Disclosure",
   );
-  // #389: a manifest's per-item Allow download permission is preserved verbatim,
-  // defaulting off when omitted.
+  // #389/#399: a manifest's per-item Allow download and Forwardable permissions
+  // are declared explicitly and preserved verbatim.
   assert(
     mapped.every((item) => item.disclosure.downloadable === false) &&
       migrated.materials.every((item) => item.disclosure.downloadable === false),
     "the seed migration preserves each Material Item's Allow download permission (#389)",
+  );
+  assert(
+    mapped.every((item) => item.disclosure.forwardable === false) &&
+      migrated.materials.every((item) => item.disclosure.forwardable === false),
+    "the seed migration preserves each Material Item's Forwardable permission (#399)",
   );
 
   const badDisclosure = loadDeveloperMaterial("conv-bad-disclosure");

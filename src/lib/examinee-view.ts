@@ -9,6 +9,7 @@
 
 import { safeQuestionAssetDownloadUrl } from "./artifact-url";
 import { formatForMimeType, isImageMimeType } from "./extraction/formats";
+import { resolveMaterialForwardable } from "./material-items";
 import type { DeveloperMaterial, MaterialItem, MaterialView, QuestionAssetRecord, QuestionRecord } from "./types";
 
 /** One Material Item as the problem screen renders it. */
@@ -37,7 +38,13 @@ export function materialViews(
     .filter((item) => item.disclosure.shownToExaminee)
     .map((item) => {
       if (item.kind === "text") {
-        return { id: item.id, title: item.title, kind: "text" as const, text: item.text ?? "" };
+        return {
+          id: item.id,
+          title: item.title,
+          kind: "text" as const,
+          text: item.text ?? "",
+          forwardable: false,
+        };
       }
       const asset = item.assetId !== undefined ? byId.get(item.assetId) : undefined;
       const clean = asset?.scanStatus === "clean";
@@ -45,6 +52,10 @@ export function materialViews(
         id: item.id,
         title: item.title,
         kind: "file" as const,
+        // The independent permissions (#399): Download follows Allow download,
+        // Attach to prompt follows Forwardable. Both still require a clean Asset;
+        // the runner additionally enforces Files In / Images In.
+        forwardable: clean === true && resolveMaterialForwardable(item.disclosure),
         ...(asset
           ? {
               filename: asset.filename,
@@ -74,7 +85,8 @@ export function materialViews(
  * The Material Items shown on the examinee's problem screen: only the items
  * flagged `shownToExaminee`, in authored order. A downloadable file item gets a
  * short-lived signed link; a non-downloadable one still shows its filename and
- * size so the examinee knows what the Agent received.
+ * size so the examinee knows what the Agent received, and a forwardable one can
+ * be attached to the prompt without downloading.
  */
 export function examineeMaterials(
   question: Pick<QuestionRecord, "materials" | "materialAssets">,

@@ -210,6 +210,12 @@ function materialShapeError(value: unknown): string | null {
   for (const channel of ["shownToExaminee", "inAgentContext", "downloadable"] as const) {
     if (typeof disclosure[channel] !== "boolean") return INVALID_CONFIGURATION;
   }
+  // Forwardable (#399): a newer file carries the Boolean; a historical export
+  // that predates the permission omits it and resolves from Allow download on
+  // import and read, so absence is accepted rather than rewritten.
+  if (disclosure.forwardable !== undefined && typeof disclosure.forwardable !== "boolean") {
+    return INVALID_CONFIGURATION;
+  }
   return null;
 }
 

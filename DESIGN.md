@@ -413,9 +413,10 @@ their configuration names, **Prompt injection** and **Relevance check**.
   **Delegation** / **Description** / **Discernment** / **Diligence** tabs; case-specific Deliverable
   fields and self-designed composites are not offered there.
 - **No read-it-inline action** (Materials): the former `View text` / `Preview text` toggle is retired.
-  Materials are always downloadable (the original file is the download for a file item), so download is
-  not a stored choice and there is nothing to expand inline; an item carries only its two channel
-  switches, **Shown to examinee** and **Shared with agent**.
+  The original file is the download for a file item, so there is nothing to expand inline; an item
+  carries its two channel switches, **Shown to examinee** and **Shared with agent**, plus the two
+  independent permissions **Allow download** and (on a Conversation) **Attachable to prompt**, each
+  with an explanatory info tooltip (#389, #399).
 - **Replay log**: the wide dialog is sectioned rather than one appended column, using the shared section
   switcher and never writing the URL hash. A Conversation replay opens on **Overview** (validation
   status, issued date, **Assessor model** and assessor identity, plus its stored validation dimension
@@ -529,9 +530,11 @@ their configuration names, **Prompt injection** and **Relevance check**.
   design, Materials, Capabilities and Guardrails, and no Question type control (the type
   is fixed at creation) and no type-change warning. **Materials** are their own plate with head actions
   **Add file** and **Upload file**, the supporting-materials sub-line, the per-item type and provenance
-  (Authored in the app / Uploaded file), drag reorder alongside the keyboard move controls, and only the two channel
-  switches **Shown to examinee** and **Shared with the agent** — download is always allowed and no longer a
-  choice, and the per-item identifier chip and the `View text` / `Preview text` action are retired.
+  (Authored in the app / Uploaded file), drag reorder alongside the keyboard move controls, the two
+  channel switches **Shown to examinee** and **Shared with the agent**, and the per-item permissions
+  **Allow download** (default off) and, on a Conversation, **Attachable to prompt** (default off,
+  independent of download). Both permissions carry an info tooltip explaining what they mean; the
+  per-item identifier chip and the `View text` / `Preview text` action are retired.
   Each title is the Material's prompt identifier (#215), so the editor flags a blank, duplicate,
   brace-containing, reserved or legacy-alias-shaped title inline with the exact words Save and Ready
   refuse with; the hidden `{{material_N}}` alias is never shown or offered.
@@ -748,7 +751,8 @@ has no app chrome:
   tokens** sit on one line. There is no Turn counter on the examinee surface (ADR-0043).
 - **Case-file rail** (336px by default, grey, resizable on desktop by dragging its trailing edge or with
   the keyboard; double-click restores the default): the **Problem statement** and **Expected output**
-  (through the sanitising markdown renderer) and the Materials, with download and forward-into-a-Turn.
+  (through the sanitising markdown renderer) and the Materials, with **Download** (Allow download) and
+  **Attach to prompt** (Forwardable) offered independently in the viewer.
   Text Material Items render as sanitised Markdown too, and a Markdown or plain-text file Material shows
   its extracted content under a disclosure through the same renderer while its filename/MIME/size row
   and **Download original** action stay unchanged; image and richer file formats keep their current

@@ -1100,6 +1100,205 @@ async function testConfigurationFileClone(organizationId: number, admin: AuthIde
     clonedAssetIds.every((id) => created.materialAssets.some((asset) => asset.id === id)),
     "the cloned file Assets belong to the new Question",
   );
+
+  // #399: Forwardable is an independent instrument input that round-trips through
+  // save, workbench read, PATCH, export and import; a historical export without it
+  // resolves from Allow download.
+  const actor = { userId: null, name: "operator" };
+  const forwardableConfig = configurationOf(created);
+  const firstMaterial = forwardableConfig.materials[0];
+  if (!firstMaterial) throw new Error("the imported Conversation has no Material to edit.");
+  equal(
+    firstMaterial.disclosure.forwardable,
+    true,
+    "the imported Material carries its explicit Forwardable permission (#399)",
+  );
+  forwardableConfig.materials[0] = {
+    ...firstMaterial,
+    // Allow download stays on; Forwardable is turned off independently.
+    disclosure: { ...firstMaterial.disclosure, downloadable: true, forwardable: false },
+  };
+  const beforeForwardable = await reload(organizationId, created.key);
+  const savedForwardable = await saveQuestionConfiguration(
+    organizationId,
+    created.key,
+    actor,
+    { shell: shellOf(beforeForwardable), configuration: forwardableConfig },
+  );
+  assert(
+    (savedForwardable.configurationVersion ?? 0) > (beforeForwardable.configurationVersion ?? 0),
+    "changing Forwardable appends a configuration version (#399)",
+  );
+  assert(
+    savedForwardable.configHash !== beforeForwardable.configHash &&
+      savedForwardable.material?.materialHash !== beforeForwardable.material?.materialHash,
+    "changing Forwardable enters the configuration and material fingerprints (#399)",
+  );
+  equal(
+    savedForwardable.materials[0]?.disclosure.forwardable,
+    false,
+    "a saved Forwardable off is stored independently of Allow download on (#399)",
+  );
+  const forwardableWorkbench = await buildConfigurationWorkbench(organizationId, created.key);
+  equal(
+    forwardableWorkbench?.question.materials[0]?.disclosure.forwardable,
+    false,
+    "the workbench read returns the saved Forwardable permission (#399)",
+  );
+
+  const patchForwardableResponse = await patchQuestionRoute(
+    request("PATCH", `/api/questions/${created.key}`, cookie, {
+      title: "Imported margin bridge clone (patched)",
+    }),
+    { params: Promise.resolve({ key: created.key }) },
+  );
+  assert(
+    patchForwardableResponse.status === 200,
+    `the PATCH of a Question with Materials succeeds (${patchForwardableResponse.status})`,
+  );
+  const patchedForwardable = await reload(organizationId, created.key);
+  assert(
+    patchedForwardable.configurationVersion === savedForwardable.configurationVersion &&
+      patchedForwardable.materials[0]?.disclosure.forwardable === false &&
+      patchedForwardable.materials[0]?.disclosure.downloadable === true,
+    "a PATCH preserves the stored Forwardable and Allow download permissions (#399)",
+  );
+
+  const [forwardableLatest] = await configurationHistory(organizationId, created.id);
+  if (!forwardableLatest) throw new Error("the forwardable Question has no version to export");
+  const forwardableExportText = serialiseQuestionConfigFile(
+    buildQuestionConfigFile({
+      questionKey: patchedForwardable.key,
+      questionType: patchedForwardable.type,
+      version: forwardableLatest.version,
+      createdAt: forwardableLatest.createdAt,
+      actor: { userId: forwardableLatest.actorUserId, name: forwardableLatest.actorName },
+      hashes: {
+        configHash: forwardableLatest.configHash,
+        harnessHash: forwardableLatest.harnessHash,
+        materialHash: forwardableLatest.materialHash,
+      },
+      snapshot: forwardableLatest.snapshot,
+    }),
+  );
+  const forwardableParsed = parseQuestionConfigFile(forwardableExportText, {
+    questionKey: patchedForwardable.key,
+    questionType: "conversation",
+  });
+  assert(forwardableParsed.ok, `the exported Forwardable file parses (${forwardableParsed.ok ? "ok" : forwardableParsed.error})`);
+  if (!forwardableParsed.ok) return;
+  equal(
+    forwardableParsed.file.snapshot.configuration?.materials[0]?.disclosure.forwardable,
+    false,
+    "the export carries the explicit Forwardable permission (#399)",
+  );
+  const importForwardableAssessment = await createAssessment(organizationId, {
+    name: "Forwardable import assessment",
+  });
+  const importForwardableSnapshot = forwardableParsed.file.snapshot;
+  const importForwardableResponse = await createQuestionRoute(
+    request("POST", "/api/questions", cookie, {
+      title: "Imported forwardable configuration",
+      assessmentId: importForwardableAssessment.id,
+      functionId: null,
+      type: importForwardableSnapshot.shell.type,
+      statement: importForwardableSnapshot.shell.statement,
+      desiredAnswer: "",
+      dimensionWeights: importForwardableSnapshot.shell.dimensionWeights,
+      capabilities: importForwardableSnapshot.shell.capabilities,
+      nRuns: importForwardableSnapshot.shell.nRuns,
+      maxAttempts: importForwardableSnapshot.shell.maxAttempts,
+      unlimitedAttempts: importForwardableSnapshot.shell.unlimitedAttempts === true,
+      attemptAggregation: importForwardableSnapshot.shell.attemptAggregation,
+      fields: importForwardableSnapshot.shell.fields,
+      options: importForwardableSnapshot.shell.options,
+      importedFile: forwardableParsed.file,
+    }),
+  );
+  const importForwardableBody = (await importForwardableResponse.json()) as {
+    ok?: boolean;
+    key?: string;
+    error?: string;
+  };
+  assert(
+    importForwardableResponse.status === 200 &&
+      importForwardableBody.ok === true &&
+      typeof importForwardableBody.key === "string",
+    `the Forwardable export imports (${importForwardableBody.error ?? importForwardableResponse.status})`,
+  );
+  if (!importForwardableBody.key) return;
+  const importedForwardable = await reload(organizationId, importForwardableBody.key);
+  equal(
+    importedForwardable.materials[0]?.disclosure.forwardable,
+    false,
+    "export/import round-trips Forwardable (#399)",
+  );
+
+  // A historical export without Forwardable resolves it from Allow download and
+  // is not rejected or rewritten before the import resolves it.
+  const historicalFile = structuredClone(forwardableParsed.file);
+  const historicalSnapshotConfig = historicalFile.snapshot.configuration;
+  if (!historicalSnapshotConfig) throw new Error("the export has no configuration document");
+  historicalSnapshotConfig.materials = historicalSnapshotConfig.materials.map((item) => {
+    const legacyDisclosure = { ...item.disclosure };
+    delete legacyDisclosure.forwardable;
+    return { ...item, disclosure: legacyDisclosure };
+  });
+  const historicalParsed = parseQuestionConfigFile(serialiseQuestionConfigFile(historicalFile), {
+    questionKey: patchedForwardable.key,
+    questionType: "conversation",
+  });
+  assert(historicalParsed.ok, "a historical export without Forwardable still parses (#399)");
+  if (!historicalParsed.ok) return;
+  assert(
+    !("forwardable" in (historicalParsed.file.snapshot.configuration?.materials[0]?.disclosure ?? {})),
+    "parsing a historical export does not rewrite its Disclosure (#399)",
+  );
+  const historicalImportAssessment = await createAssessment(organizationId, {
+    name: "Historical Forwardable import assessment",
+  });
+  const historicalImportResponse = await createQuestionRoute(
+    request("POST", "/api/questions", cookie, {
+      title: "Imported historical configuration",
+      assessmentId: historicalImportAssessment.id,
+      functionId: null,
+      type: historicalParsed.file.snapshot.shell.type,
+      statement: historicalParsed.file.snapshot.shell.statement,
+      desiredAnswer: "",
+      dimensionWeights: historicalParsed.file.snapshot.shell.dimensionWeights,
+      capabilities: historicalParsed.file.snapshot.shell.capabilities,
+      nRuns: historicalParsed.file.snapshot.shell.nRuns,
+      maxAttempts: historicalParsed.file.snapshot.shell.maxAttempts,
+      unlimitedAttempts: historicalParsed.file.snapshot.shell.unlimitedAttempts === true,
+      attemptAggregation: historicalParsed.file.snapshot.shell.attemptAggregation,
+      fields: historicalParsed.file.snapshot.shell.fields,
+      options: historicalParsed.file.snapshot.shell.options,
+      importedFile: historicalParsed.file,
+    }),
+  );
+  const historicalImportBody = (await historicalImportResponse.json()) as {
+    ok?: boolean;
+    key?: string;
+    error?: string;
+  };
+  assert(
+    historicalImportResponse.status === 200 &&
+      historicalImportBody.ok === true &&
+      typeof historicalImportBody.key === "string",
+    `the historical export imports with Forwardable resolved from Allow download (${historicalImportBody.error ?? historicalImportResponse.status})`,
+  );
+  if (!historicalImportBody.key) return;
+  const importedHistorical = await reload(organizationId, historicalImportBody.key);
+  assert(
+    importedHistorical.materials[0]?.disclosure.downloadable === true &&
+      importedHistorical.materials[0]?.disclosure.forwardable === true,
+    "an imported historical Material resolves Forwardable from Allow download on (#399)",
+  );
+  assert(
+    importedHistorical.materials.at(-1)?.disclosure.downloadable === false &&
+      importedHistorical.materials.at(-1)?.disclosure.forwardable === false,
+    "an imported historical Material resolves Forwardable from Allow download off (#399)",
+  );
 }
 
 async function testSaveSemantics(organizationId: number, admin: AuthIdentity): Promise<void> {
@@ -1174,7 +1373,7 @@ async function testSaveSemantics(organizationId: number, admin: AuthIdentity): P
   const storedMaterial = authoringConfiguration.materials[0];
   if (!storedMaterial) throw new Error("The seeded Conversation has no Material Item to normalise.");
   authoringConfiguration.materials = [
-    { ...storedMaterial, disclosure: { ...storedMaterial.disclosure, downloadable: false } },
+    { ...storedMaterial, disclosure: { ...storedMaterial.disclosure, downloadable: false, forwardable: false } },
   ];
   const normalised = await saveQuestionConfiguration(organizationId, conversationShape.key, actor, {
     shell: {
@@ -1219,7 +1418,7 @@ async function testSaveSemantics(organizationId: number, admin: AuthIdentity): P
       title: "Notes",
       kind: "text",
       text: "Supplier notes.",
-      disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: true },
+      disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: true, forwardable: true },
     },
   ];
   openPrompt.harness.systemPrompt = "You are a helpful assistant for {{problemStatement}}. Use {{Notes}}.";

@@ -18,12 +18,13 @@
   "materials": [
     {
       "id": "material-1",
-      "title": "Customer contracts \u2014 key terms",
+      "title": "Customer contracts — key terms",
       "file": "cases/01-customer-contracts-key-terms.md",
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": false
       }
     },
     {
@@ -33,7 +34,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": false
       }
     },
     {
@@ -43,7 +45,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": false
       }
     },
     {
@@ -53,17 +56,19 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": false
       }
     },
     {
       "id": "material-5",
-      "title": "Internal note \u2014 account management (examinee-only)",
+      "title": "Internal note — account management (examinee-only)",
       "file": "cases/05-internal-note-account-management-examinee-only.md",
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": false
+        "inAgentContext": false,
+        "forwardable": false
       }
     }
   ]

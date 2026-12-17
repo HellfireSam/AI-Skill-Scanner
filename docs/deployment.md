@@ -247,15 +247,17 @@ Under Test, judge, screening, extraction); Preview Sessions are excluded. **Ther
 gateway**: reporting never blocks an assessment. A price change affects new usage only; historical cost is never
 rewritten. Run the manual fixture-mode load/cost probe before planning more replicas (see below).
 
-**Materials, Files In/Out (ADR-0028/ADR-0031/ADR-0032).** Material Items are authored in the workbench: text
+**Materials, Files In/Out (ADR-0028/ADR-0031/ADR-0032/ADR-0067/ADR-0073).** Material Items are authored in the workbench: text
 blocks plus uploaded documents stored as immutable, content-addressed Question Assets. Uploads reuse
 the upload validation, malware scanning (fail closed) and signed-download contract, and extraction
 runs at upload. `FILE_CAPABILITIES_ENABLED` gates creating file Materials and accepting uploads; it
 defaults on outside production and off in production until operations sign off, while the
-per-Question Capabilities remain the real enablement. With Files In/Images In enabled, an examinee can
-attach documents (extracted to text) or images (native parts on a vision-capable catalog Model) to a
-Turn, or forward a downloadable Material by reference; the Turn caps files with `maxFilesPerTurn` and
-the evidence records exactly what the Agent received. With Files Out enabled, the Agent can call the
+per-Question Capabilities remain the real enablement. Each Material carries independent **Allow
+download** (default off) and **Forwardable** (default off) permissions; a historical snapshot or
+export without Forwardable resolves it from Allow download. With Files In/Images In enabled, an
+examinee can attach documents (extracted to text) or images (native parts on a vision-capable catalog
+Model) to a Turn, or attach a forwardable Material by reference even when Allow download is off; the
+Turn caps files with `maxFilesPerTurn` and the evidence records exactly what the Agent received. With Files Out enabled, the Agent can call the
 built-in `create_document` Tool; deterministic in-process builders produce DOCX/XLSX/CSV/Markdown
 deliverables as generated Artifacts with Tool-call provenance. PDF output is out of scope and no
 document or Skill path spawns a process.

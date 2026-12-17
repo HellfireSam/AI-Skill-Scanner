@@ -10,16 +10,26 @@ export const dynamic = "force-dynamic";
 
 const logger = createLogger({ component: "web", route: "admin-text-materials" });
 
-/** Parses the two authored channels; download is always allowed and is not an input. */
+/** Parses the authored Disclosure flags; an omitted flag falls back to the new-item default. */
 function parsedDisclosure(
   body: Record<string, unknown>,
-): { shownToExaminee?: boolean; inAgentContext?: boolean } | null {
+): {
+  shownToExaminee?: boolean;
+  inAgentContext?: boolean;
+  downloadable?: boolean;
+  forwardable?: boolean;
+} | null {
   const raw = body.disclosure;
   if (raw === undefined) return {};
   if (typeof raw !== "object" || raw === null) return null;
   const record = raw as Record<string, unknown>;
-  const disclosure: { shownToExaminee?: boolean; inAgentContext?: boolean } = {};
-  for (const channel of ["shownToExaminee", "inAgentContext"] as const) {
+  const disclosure: {
+    shownToExaminee?: boolean;
+    inAgentContext?: boolean;
+    downloadable?: boolean;
+    forwardable?: boolean;
+  } = {};
+  for (const channel of ["shownToExaminee", "inAgentContext", "downloadable", "forwardable"] as const) {
     const value = record[channel];
     if (value === undefined) continue;
     if (typeof value !== "boolean") return null;
@@ -32,11 +42,11 @@ function parsedDisclosure(
  * Authors one text Material as an immutable Question Asset (issue #285).
  *
  * The body is JSON `{ title, filename, content, disclosure: { shownToExaminee,
- * inAgentContext } }`. The file name's `.txt`/`.md`/`.csv` extension decides the
- * MIME type; the content is validated, screened, extracted, content-addressed and
- * stored through the same Question Asset pipeline as a binary upload (fail closed).
- * The response carries the immutable Asset, the file Material Item the editor
- * appends and a short-lived signed download URL.
+ * inAgentContext, downloadable, forwardable } }`. The file name's `.txt`/`.md`/`.csv`
+ * extension decides the MIME type; the content is validated, screened, extracted,
+ * content-addressed and stored through the same Question Asset pipeline as a binary
+ * upload (fail closed). The response carries the immutable Asset, the file Material
+ * Item the editor appends and a short-lived signed download URL.
  */
 export async function POST(request: Request, context: { params: Promise<{ key: string }> }) {
   const guarded = await requireAdmin(request);
@@ -59,7 +69,7 @@ export async function POST(request: Request, context: { params: Promise<{ key: s
   const body = payload as Record<string, unknown>;
   const disclosure = parsedDisclosure(body);
   if (disclosure === null) {
-    return invalidInput("Shown to examinee and Shared with agent must be true or false.");
+    return invalidInput("The Material Disclosure flags must be true or false.");
   }
 
   try {

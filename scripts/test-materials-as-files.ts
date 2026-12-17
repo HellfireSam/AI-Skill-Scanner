@@ -93,7 +93,12 @@ interface TextMaterialPayload {
   title: string;
   filename: string;
   content: string;
-  disclosure?: { shownToExaminee?: boolean; inAgentContext?: boolean };
+  disclosure?: {
+    shownToExaminee?: boolean;
+    inAgentContext?: boolean;
+    downloadable?: boolean;
+    forwardable?: boolean;
+  };
 }
 
 function textMaterialRequest(
@@ -515,9 +520,9 @@ async function testAuthoredAsset(
       kind: "file",
       title: "Utilisation Brief",
       assetId: markdown.asset.id,
-      disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+      disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true },
     },
-    "the route returns a file Material Item with Allow download off by default (no new kind)",
+    "the route returns a file Material Item with Allow download and Forwardable off by default (no new kind)",
   );
   assert(markdown.downloadUrl.includes("/api/question-assets/"), "the response carries a signed Asset link");
 
@@ -542,22 +547,33 @@ async function testAuthoredAsset(
     title: "Utilisation Data",
     filename: "utilisation.csv",
     content: csvContent,
+    // #399: download-only — Allow download on, Forwardable off.
+    disclosure: { downloadable: true },
   });
   equal(csv.asset.mimeType, "text/csv", "an authored CSV stores text/csv");
   equal(csv.asset.extraction?.format, "csv", "an authored CSV extracts as CSV");
   equal(csv.material.disclosure.shownToExaminee, true, "the default channels are both on");
   equal(csv.material.disclosure.inAgentContext, true, "the default item joins the Agent context");
+  assert(
+    csv.material.disclosure.downloadable === true && csv.material.disclosure.forwardable === false,
+    "the authoring route stores Allow download on with Forwardable off, independently (#399)",
+  );
 
   const textContent = "Account notes\n\nThe Calder renewal is verbal, not written.\n";
   const text = await authorOrThrow(adminCookie, KEY, {
     title: "Account Notes",
     filename: "account-notes.txt",
     content: textContent,
-    disclosure: { shownToExaminee: true, inAgentContext: false },
+    // #399: attach-only — Forwardable on, Allow download left off.
+    disclosure: { shownToExaminee: true, inAgentContext: false, forwardable: true },
   });
   equal(text.asset.mimeType, "text/plain", "an authored TXT stores text/plain");
   equal(text.asset.extraction?.format, "text", "an authored TXT extracts as text");
   equal(text.material.disclosure.inAgentContext, false, "Shared with agent off is kept on the item");
+  assert(
+    text.material.disclosure.downloadable === false && text.material.disclosure.forwardable === true,
+    "the authoring route stores Forwardable on with Allow download off, independently (#399)",
+  );
 
   return { markdown, csv, text };
 }

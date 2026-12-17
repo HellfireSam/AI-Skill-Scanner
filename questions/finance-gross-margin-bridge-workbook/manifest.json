@@ -23,7 +23,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
@@ -33,7 +34,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
@@ -43,27 +45,30 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
       "id": "material-4",
-      "title": "Variance workbook \u2014 required structure",
+      "title": "Variance workbook — required structure",
       "file": "cases/05_variance_worksheet_template.md",
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
       "id": "material-5",
-      "title": "CFO note \u2014 confidential (examinee only)",
+      "title": "CFO note — confidential (examinee only)",
       "file": "cases/04_cfo_note.md",
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": false
+        "inAgentContext": false,
+        "forwardable": false
       }
     }
   ]

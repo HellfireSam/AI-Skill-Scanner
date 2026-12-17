@@ -286,6 +286,7 @@ function fixtureQuestion(): QuestionRecord {
             shownToExaminee: true,
             inAgentContext: true,
             downloadable: false,
+            forwardable: false,
           },
         },
       ],

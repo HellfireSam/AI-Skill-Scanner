@@ -55,7 +55,7 @@ function materialItem(): MaterialItem {
     kind: "text",
     title: MATERIAL_TITLE,
     text: MATERIAL_TEXT,
-    disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+    disclosure: { shownToExaminee: true, downloadable: true, forwardable: true, inAgentContext: true },
   };
 }
 

@@ -18,8 +18,11 @@ the repository loads them, clone remaps them, and `question.materialAssets` carr
 ever adding them to Material Items or examinee lists.
 
 Eligibility: Files In required for file Material/upload attachments; Images In required for image
-Materials; a forwarded Material must be a clean, examinee-visible file Material (the same forwarding
-eligibility as an examinee Turn); download permission is **not** required for reference attachment. The golden-script seed parser accepts forwarded materials.
+Materials; a forwarded Material must be a clean, examinee-visible, **Forwardable** file Material
+(the same forwarding eligibility as an examinee Turn, #399); **Allow download** is irrelevant to a
+reference attachment. Historical saved reference attachments remain readable; re-saving or
+replaying through the gate requires Forwardable. The golden-script seed parser accepts forwarded
+materials with explicit disclosure flags.
 
 ## Replay and evidence
 

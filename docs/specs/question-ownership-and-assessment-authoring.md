@@ -48,10 +48,15 @@ and the lease Single prompt). No direct Sessions; all seeded Sessions are Assess
 
 ## Meeting notes (#396)
 
-`meeting-notes-to-action-list`: Using AI Skills, Business named cohort in both profiles; Meeting
-notes Material created as a file Asset from the old config text with download off; forwarded on
-Reference Turn 1; Files In on; five default Prompting rubrics with their question-specific guidance;
-six Deliverable fields with Behaviour tags (English only → Audience and purpose; separate items →
-Prompt structure; correct owner → Evidence discipline; concise wording → Audience and purpose;
-ordered by due date → Prompt structure; structure and dates → Prompt structure). Golden replay,
-reference-replay verdicts and scored-attempt verdicts are recorded-shape. Root v1 config deleted.
+`meeting-notes-to-action-list`: Using AI Skills, Business named cohort in both profiles. The seed
+carries the authored v31 configuration (`meeting-notes-to-action-list-config-v31.json`): the Mandy Ho
+email statement, the 600-second stored Question limit, the v31 harness/system prompt, three Reference
+Turns, and the v31 five Prompting rows and six Deliverable rows (labels, criteria, targets and
+guidance) with retired source references removed and the proposed Behaviour tags retained
+(English only → Audience and purpose; two separate Tasks for Kelvin → Prompt structure; correct
+owner → Evidence discipline; concise wording → Audience and purpose; ordered by due date → Prompt
+structure; structure and correct dates → Prompt structure). The Meeting notes Material is created as
+a file Asset from the v31 material text (`m1-meeting-notes.md`), titled **Meeting notes**, shown to
+examinee and in the Agent context, **Forwardable on with Allow download off** (#399); it is
+forwarded on Reference Turn 1 with Files In on. Golden replay, reference-replay verdicts and
+scored-attempt verdicts are recorded-shape and aligned to v31. Root v1 config deleted.

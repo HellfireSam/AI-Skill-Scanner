@@ -775,6 +775,61 @@ async function main(): Promise<void> {
     summary.readiness.find((entry) => entry.key === "meeting-notes-to-action-list")?.state.status === "ready",
     "the Meeting notes Question is Ready from its offline Reference Conversation replay (#396)",
   );
+  const meetingNotes = await getQuestionByKey(summary.organization.id, "meeting-notes-to-action-list");
+  const meetingNotesGuardrails = meetingNotes?.configuration?.guardrails;
+  assert(
+    meetingNotesGuardrails?.promptInjection.enabled === true &&
+      meetingNotesGuardrails.promptInjection.threshold === 0.7 &&
+      meetingNotesGuardrails.taskRelevance.enabled === true &&
+      meetingNotesGuardrails.taskRelevance.threshold === 0.7 &&
+      meetingNotesGuardrails.taskRelevance.taskScope ===
+        "Turning the Project Harbour weekly check-in meeting notes into an action list for the team email, including reusable instructions for future meetings.",
+    "the Meeting notes seed preserves the old config's content guardrails and task scope (#396)",
+  );
+  assert(
+    meetingNotes?.statement.startsWith("**From: Mandy Ho**") === true &&
+      meetingNotes.statement.includes("**Subject: Action items from our 16 Dec check-in**") &&
+      meetingNotes.timeLimitSeconds === 600,
+    "the Meeting notes Question carries the v31 statement and time limit (#396)",
+  );
+  const meetingNotesMaterial = meetingNotes?.materials.find((item) => item.id === "meeting-notes");
+  assert(
+    meetingNotesMaterial?.title === "Meeting notes" &&
+      meetingNotesMaterial.kind === "file" &&
+      meetingNotesMaterial.disclosure.shownToExaminee === true &&
+      meetingNotesMaterial.disclosure.downloadable === false &&
+      meetingNotesMaterial.disclosure.forwardable === true &&
+      meetingNotesMaterial.disclosure.inAgentContext === true &&
+      meetingNotes?.materialAssets.some(
+        (asset) => asset.id === meetingNotesMaterial.assetId && asset.filename === "m1-meeting-notes.md",
+      ) === true,
+    "the Meeting notes Material is the v31 file, Forwardable on with Allow download off, shown and shared with the agent (#399)",
+  );
+  const meetingNotesTurnOne = meetingNotes?.configuration?.referenceConversation?.turns[0];
+  assert(
+    meetingNotesTurnOne?.input.startsWith("Turn the attached meeting notes into an action list") === true &&
+      meetingNotesTurnOne.attachments?.some(
+        (attachment) => attachment.source === "material" && attachment.materialItemId === "meeting-notes",
+      ) === true &&
+      meetingNotes?.capabilities.filesIn === true,
+    "the v31 Meeting notes Reference Turn 1 carries the Material as an attachment with Files In on",
+  );
+  const meetingNotesDeliverables = (meetingNotes?.fields ?? []).filter((field) => field.dimension === "output");
+  assert(
+    meetingNotesDeliverables.length === 6 &&
+      meetingNotesDeliverables.every((field) => field.behaviour !== null) &&
+      meetingNotesDeliverables.find((field) => field.key === "del_english_only")?.label ===
+        "Contains only English characters" &&
+      meetingNotesDeliverables.find((field) => field.key === "del_structure_and_dates")?.target === 6,
+    "the Meeting notes rubric carries the v31 six Deliverable rows with their Behaviour tags",
+  );
+  assert(
+    (meetingNotes?.fields ?? []).every((field) => !("sourceRef" in field)) &&
+      (meetingNotes?.fields.find((field) => field.key === "conv_prompt_clarity")?.guidance ?? "").includes(
+        "GUIDANCE: PROMPT CLARITY",
+      ),
+    "the v31 Meeting notes rubric drops the retired source reference and keeps the authored guidance",
+  );
 
   console.log("demo evidence is produced through the Session Engine");
   const db = getDb();

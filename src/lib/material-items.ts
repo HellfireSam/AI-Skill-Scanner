@@ -40,14 +40,42 @@ export function isConvertedInlineTextAsset(
 
 /**
  * The default Disclosure for a new Material Item: visible and in the Agent
- * context, and **Allow download off** (#389, superseding ADR-0049's
- * always-downloadable rule).
+ * context, and **Allow download** and **Forwardable** both off (#389, #399,
+ * superseding ADR-0049's always-downloadable rule).
  */
 export const DEFAULT_MATERIAL_DISCLOSURE: MaterialDisclosure = {
   shownToExaminee: true,
   downloadable: false,
+  forwardable: false,
   inAgentContext: true,
 };
+
+/**
+ * The effective **Forwardable** permission for a Material Disclosure (#399).
+ *
+ * New and saved items store the flag explicitly. A historical configuration,
+ * export/import or pinned Session that predates the permission carries no
+ * `forwardable` value and resolves it from **Allow download** — the old rule —
+ * without rewriting the stored record.
+ */
+export function resolveMaterialForwardable(
+  disclosure: { forwardable?: unknown; downloadable?: unknown } | null | undefined,
+): boolean {
+  const forwardable = disclosure?.forwardable;
+  if (typeof forwardable === "boolean") return forwardable;
+  // An explicitly malformed stored value fails closed rather than widening access
+  // through the historical fallback; absence is the only pre-#399 shape.
+  if (forwardable !== undefined && forwardable !== null) return false;
+  return disclosure?.downloadable === true;
+}
+
+/** Material Items with every item's `forwardable` resolved for a read model. */
+export function resolveMaterialItems(materials: readonly MaterialItem[]): MaterialItem[] {
+  return materials.map((item) => ({
+    ...item,
+    disclosure: { ...item.disclosure, forwardable: resolveMaterialForwardable(item.disclosure) },
+  }));
+}
 
 /**
  * Migration of the seed manifest's authored Conversation Material Items
@@ -55,8 +83,8 @@ export const DEFAULT_MATERIAL_DISCLOSURE: MaterialDisclosure = {
  * its Disclosure. Used by the seed migration only; the runtime reads the database.
  *
  * A manifest's authored Disclosure is preserved verbatim, including its
- * per-item **Allow download** choice (#389): the seed declares what the item
- * allows, and a manifest that omits the flag resolves the default (off).
+ * per-item **Allow download** and **Forwardable** choices (#389, #399): the seed
+ * declares what the item allows, and the manifest parser requires both flags.
  */
 export function materialItemsFromDeveloperItems(
   items: DeveloperMaterialItem[],

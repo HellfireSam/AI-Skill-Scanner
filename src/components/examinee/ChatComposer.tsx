@@ -195,11 +195,11 @@ export function ChatComposer({
               return (
                 <span key={`forwarded-${materialItemId}`} className="file-chip file-chip-forwarded">
                   <FileIcon aria-hidden="true" />
-                  <span className="file-chip-name">Forwarded · {material?.title ?? materialItemId}</span>
+                  <span className="file-chip-name">Attached to prompt · {material?.title ?? materialItemId}</span>
                   <button
                     type="button"
                     className="file-chip-remove"
-                    aria-label={`Stop forwarding ${material?.title ?? materialItemId}`}
+                    aria-label={`Remove ${material?.title ?? materialItemId} from the prompt`}
                     onClick={() => onToggleForward(materialItemId)}
                   >
                     <CloseIcon aria-hidden="true" />

@@ -52,9 +52,8 @@ with no direct Sessions left behind.
    with their v31 guidance, six Deliverable fields with their v31 labels, criteria and targets and
    the proposed Behaviour tags, and the three-Turn Reference Conversation. Its Meeting notes Material
    is created as a file asset from the v31 `m1-meeting-notes.md` text, Forwardable on with Allow
-   download **on temporarily** until #399 is finalised, and forwarded on Reference Turn 1 with Files
-   In on. Its golden replay and scored fixtures are recorded-shape from the v31 config; the
-   root v1 config is deleted.
+   download off (#399), and forwarded on Reference Turn 1 with Files In on. Its golden replay and
+   scored fixtures are recorded-shape from the v31 config; the root v1 config is deleted.
 
 ## Consequences
 

@@ -726,7 +726,8 @@ export function ConversationSurface({
         desiredAnswer={question.desiredAnswer}
         allowCopy={question.allowCopy}
         materialItems={materialItems}
-        forwardable={filesIn}
+        filesIn={filesIn}
+        imagesIn={imagesIn}
         forwardedIds={forwardedIds}
         onToggleForward={toggleForwarded}
       >

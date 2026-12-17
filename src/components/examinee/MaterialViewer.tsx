@@ -59,8 +59,10 @@ interface MaterialViewerProps {
   onReorder: (materialItemId: string, toIndex: number) => void;
   /** The Question's Materials Allow copying setting (#389). */
   copyAllowed: boolean;
-  /** Files In: offer the open downloadable material for forwarding into a Turn. */
-  forwardable: boolean;
+  /** Files In: offer Attach to prompt for the open file Material when its Forwardable permission is on. */
+  filesIn: boolean;
+  /** Images In: an image Material needs this capability as well as Files In and Forwardable. */
+  imagesIn?: boolean;
   forwardedIds: string[];
   onToggleForward: (materialItemId: string) => void;
   /** Narrow screens: the viewer is a full-screen sheet opened from the header. */
@@ -112,7 +114,8 @@ export function MaterialViewer({
   onClose,
   onReorder,
   copyAllowed,
-  forwardable,
+  filesIn,
+  imagesIn = false,
   forwardedIds,
   onToggleForward,
   open = false,
@@ -378,6 +381,13 @@ export function MaterialViewer({
   const viewerKind = activeMaterial ? materialViewerKind(activeMaterial) : null;
   const downloadUrl = activeMaterial?.downloadUrl;
   const forwarded = activeMaterial ? forwardedIds.includes(activeMaterial.id) : false;
+  // Attach to prompt is independent of Allow download (#399): it follows the
+  // item's resolved Forwardable permission plus the Files In / Images In capability.
+  const canAttach =
+    activeMaterial !== null &&
+    filesIn &&
+    activeMaterial.forwardable === true &&
+    (viewerKind === "image" ? imagesIn : true);
 
   return (
     <section
@@ -432,7 +442,7 @@ export function MaterialViewer({
               {` · ${materialRenderHint(viewerKind ?? "unsupported")}`}
             </span>
             <span className="viewer-actions">
-              {forwardable && downloadUrl ? (
+              {canAttach ? (
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"

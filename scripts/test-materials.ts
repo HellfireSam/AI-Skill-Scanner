@@ -249,7 +249,7 @@ function testMaterialContract(): void {
   const items = normaliseMaterialItems(
     [
       { id: "b", kind: "text", title: "Second", text: "Second body" },
-      { id: "a", kind: "file", title: "File", assetId: 7, disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: false } },
+      { id: "a", kind: "file", title: "File", assetId: 7, disclosure: { shownToExaminee: true, downloadable: true, forwardable: true, inAgentContext: false } },
     ],
     "conversation",
   );
@@ -260,7 +260,7 @@ function testMaterialContract(): void {
   // #389: Allow download is authored per item and defaults off; a saved false is
   // preserved and an omitted flag resolves off.
   const downloadOff = normaliseMaterialItems(
-    [{ id: "legacy", kind: "text", title: "Notes", text: "Body", disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true } }],
+    [{ id: "legacy", kind: "text", title: "Notes", text: "Body", disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true } }],
     "conversation",
   );
   equal(downloadOff[0]?.disclosure.downloadable, false, "a saved Material Item keeps Allow download off (#389)");
@@ -268,6 +268,77 @@ function testMaterialContract(): void {
     normaliseMaterialItems([{ id: "omitted", kind: "text", title: "No flag", text: "Body", disclosure: { shownToExaminee: true, inAgentContext: true } }], "conversation")[0]?.disclosure.downloadable,
     false,
     "an omitted Allow download flag resolves off (#389)",
+  );
+  // #399: Forwardable is an independent permission, default off; a historical
+  // snapshot without it resolves from Allow download (the old rule).
+  equal(
+    DEFAULT_MATERIAL_DISCLOSURE.downloadable === false && DEFAULT_MATERIAL_DISCLOSURE.forwardable === false,
+    true,
+    "new Material Items default Allow download and Forwardable both off (#399)",
+  );
+  const normaliseOneDisclosure = (disclosure: Record<string, unknown> | undefined) =>
+    normaliseMaterialItems(
+      [{ id: "x", kind: "file", title: "File", assetId: 7, disclosure }],
+      "conversation",
+    )[0]?.disclosure;
+  equal(
+    normaliseOneDisclosure({ shownToExaminee: true, downloadable: true, inAgentContext: true })?.forwardable,
+    true,
+    "a historical Material without Forwardable resolves it from Allow download on (#399)",
+  );
+  equal(
+    normaliseOneDisclosure({ shownToExaminee: true, downloadable: false, inAgentContext: true })?.forwardable,
+    false,
+    "a historical Material without Forwardable resolves it from Allow download off (#399)",
+  );
+  equal(
+    normaliseOneDisclosure({ shownToExaminee: true, downloadable: true, forwardable: false, inAgentContext: true })?.forwardable,
+    false,
+    "Forwardable off is honoured even when Allow download is on (#399)",
+  );
+  equal(
+    normaliseOneDisclosure({ shownToExaminee: true, downloadable: false, forwardable: true, inAgentContext: true })?.forwardable,
+    true,
+    "Forwardable on is honoured even when Allow download is off (#399)",
+  );
+  const legacyForwardable = upgradeLegacyMaterials(
+    {
+      harness: {
+        version: 1,
+        systemPrompt: "Use {{materials}}",
+        templateVariables: ["materials"],
+        model: { id: "deepseek-flash", temperature: 0 },
+        skills: [],
+        limits: {
+          maxSessionTokens: 1000,
+          maxFileBytes: 1000,
+          maxSteps: 2,
+          maxOutputChars: 1000,
+          maxTurnInputChars: 1000,
+          maxSubmissionChars: 1000,
+          maxFilesPerSubmission: 1,
+          maxFilesPerTurn: 1,
+        },
+      },
+      agent: { name: "Agent", description: "" },
+      materials: [
+        {
+          id: "historical",
+          kind: "text",
+          title: "Historical",
+          text: "Body",
+          disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+        },
+      ],
+      testCases: [],
+      referenceConversation: null,
+    } as unknown as PersistedQuestionConfiguration,
+    "conversation",
+  );
+  equal(
+    legacyForwardable.materials[0]?.disclosure.forwardable,
+    true,
+    "reading a historical snapshot resolves Forwardable from Allow download without rewriting the record (#399)",
   );
   equal(normaliseMaterialItems(undefined, "open_ended"), [], "an Open-Ended document without Materials resolves to an empty list");
   equal(normaliseMaterialItems(undefined, "conversation"), [], "a missing Materials value resolves to an empty list");
@@ -295,7 +366,7 @@ function testMaterialContract(): void {
   // #265: an answer-key Question authors examinee-only Materials. The agent
   // channel is normalised off rather than carried as unreachable content.
   const answerKeyItems = normaliseMaterialItems(
-    [{ id: "x", kind: "text", title: "Risks {v2}", text: "1", disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true } }],
+    [{ id: "x", kind: "text", title: "Risks {v2}", text: "1", disclosure: { shownToExaminee: true, downloadable: true, forwardable: true, inAgentContext: true } }],
     "multiple_choice",
   );
   equal(answerKeyItems.length, 1, "a Multiple choice Question can carry Materials (#265)");
@@ -619,8 +690,9 @@ async function testSeedMigration(organizationId: number): Promise<void> {
   assert(
     item?.disclosure.shownToExaminee === true &&
       item?.disclosure.inAgentContext === true &&
-      item?.disclosure.downloadable === false,
-    "the migrated item is visible, in the Agent context and Allow download is off by default (#389)",
+      item?.disclosure.downloadable === false &&
+      item?.disclosure.forwardable === false,
+    "the migrated item is visible, in the Agent context, and Download and Forwardable are both off by default (#389/#399)",
   );
   const validation = await getLatestValidation(organizationId, question.id);
   equal(
@@ -905,7 +977,7 @@ async function testSaveWorkflowAndReadiness(
       title: "Brief",
       assetId,
       // Allow download is per item and defaults off (#389).
-      disclosure: { shownToExaminee: true, downloadable: false, inAgentContext: true },
+      disclosure: { shownToExaminee: true, downloadable: false, forwardable: false, inAgentContext: true },
     },
   ];
   const first = await putConfiguration(adminCookie, key, shell, { ...baseConfiguration, materials: textAndFile });
@@ -958,6 +1030,51 @@ async function testSaveWorkflowAndReadiness(
   assert(
     afterDisclosure.material?.materialHash !== afterReorder.material?.materialHash,
     "a Disclosure change drops Ready by changing the material hash",
+  );
+
+  // #399: Forwardable is an instrument input on its own — changing it appends a
+  // version, enters the fingerprint and drops Ready, independent of Allow download.
+  const beforeForwardable = await reload(organizationId, key);
+  const forwardableSaved = await putConfiguration(adminCookie, key, shell, {
+    ...baseConfiguration,
+    materials: [
+      {
+        ...afterDisclosure.materials[0]!,
+        disclosure: { ...afterDisclosure.materials[0]!.disclosure, forwardable: true },
+      },
+      afterDisclosure.materials[1]!,
+    ],
+  });
+  assert(forwardableSaved.status === 200, "the workbench saves a Forwardable change");
+  const afterForwardable = await reload(organizationId, key);
+  equal(
+    afterForwardable.materials[0]?.disclosure.forwardable,
+    true,
+    "the saved Material Item keeps Forwardable on (#399)",
+  );
+  equal(
+    afterForwardable.materials[0]?.disclosure.downloadable,
+    false,
+    "Forwardable on is stored independently of Allow download off (#399)",
+  );
+  assert(
+    (afterForwardable.configurationVersion ?? 0) > (beforeForwardable.configurationVersion ?? 0),
+    "changing Forwardable appends a configuration version (#399)",
+  );
+  assert(
+    afterForwardable.material?.materialHash !== beforeForwardable.material?.materialHash,
+    "changing Forwardable enters the material fingerprint (#399)",
+  );
+  assert(
+    checkReadiness(afterForwardable, await getLatestValidation(organizationId, afterForwardable.id)).status ===
+      "not_ready",
+    "changing Forwardable drops Ready (#399)",
+  );
+  const workbenchAfterForwardable = await buildConfigurationWorkbench(organizationId, key);
+  equal(
+    workbenchAfterForwardable?.question.materials[0]?.disclosure.forwardable,
+    true,
+    "the workbench read returns the Forwardable permission (#399)",
   );
 
   const missing = await putConfiguration(adminCookie, key, shell, {
@@ -1351,7 +1468,7 @@ async function testAnswerKeyMaterials(organizationId: number, adminCookie: strin
       assetId: uploadedAsset.id,
       // A caller that tries to share an answer-key item with an agent is
       // normalised down to the one channel the Question Type has.
-      disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+      disclosure: { shownToExaminee: true, downloadable: true, forwardable: true, inAgentContext: true },
     },
   ];
   const savedMaterials = await putAnswerKeyMaterials(adminCookie, key, workbenchShell(before), materials);
@@ -1360,6 +1477,11 @@ async function testAnswerKeyMaterials(organizationId: number, adminCookie: strin
   equal(afterSave.materials.length, 1, "the saved Materials read back on the Question");
   equal(afterSave.materials[0]?.title, "Reading notes", "the saved Material keeps its title");
   equal(afterSave.materials[0]?.disclosure.inAgentContext, false, "the answer-key Material stores no agent channel");
+  assert(
+    afterSave.materials[0]?.disclosure.downloadable === true &&
+      afterSave.materials[0]?.disclosure.forwardable === true,
+    "an answer-key Material stores its independent Download and Forwardable permissions (#399)",
+  );
   equal(
     afterSave.configurationVersion,
     (created.configurationVersion ?? 1) + 1,
@@ -1451,7 +1573,7 @@ async function testImageMaterialsAndVisionGate(
     kind: "file",
     title: "Renewal chart",
     assetId: imageAssetId,
-    disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+    disclosure: { shownToExaminee: true, downloadable: true, forwardable: true, inAgentContext: true },
   };
   const saved = await saveQuestionConfiguration(organizationId, key, actor, {
     shell,

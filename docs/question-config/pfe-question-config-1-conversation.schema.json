@@ -639,7 +639,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["shownToExaminee", "downloadable", "inAgentContext"],
-          "description": "The item's two independent delivery channels. An item may use either or both; an item with neither is invisible and should not be authored.",
+          "description": "The item's two independent delivery channels and two independent permissions. An item may use either or both channels; an item with neither is invisible and should not be authored. `forwardable` is optional only so a historical export that predates the permission still imports; it resolves from `downloadable` (the old rule) on read and import.",
           "properties": {
             "shownToExaminee": {
               "type": "boolean",
@@ -647,7 +647,11 @@
             },
             "downloadable": {
               "type": "boolean",
-              "description": "Expose the original file through a signed download link. Download is always allowed and no longer an authored choice (#181): Save normalises this to true and the field is stored only so a historical pinned Session keeps the channels it snapshotted."
+              "description": "Allow download: expose the original file through a signed download link in the Examinee View and Admin Preview (default off, #389). Admin authoring and the admin Session report can still download for review."
+            },
+            "forwardable": {
+              "type": "boolean",
+              "description": "Attachable to prompt: allow the Examinee View, Admin Preview and an admin Reference Turn to attach this file Material to the prompt by reference (default off, #399). Independent of `downloadable`; absent on a historical export/resolve from Allow download."
             },
             "inAgentContext": {
               "type": "boolean",

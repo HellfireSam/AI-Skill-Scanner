@@ -134,6 +134,9 @@ export function QuestionSection({ draft, section }: Props) {
         // A Multiple choice Question has no agent, so it authors only the
         // Examinee channel (#265); every weighted Type authors both.
         examineeOnly={type === "multiple_choice"}
+        // Only a Conversation can attach a Material to the prompt (#399); the
+        // independent Forwardable permission is authored there.
+        forwardableSupported={type === "conversation"}
         onChange={(items) => draft.updateDraft((current) => ({ ...current, materialItems: items }))}
         onAssetUploaded={(asset, downloadUrl) =>
           draft.updateDraft((current) => addQuestionDraftMaterialAsset(current, asset, downloadUrl))

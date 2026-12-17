@@ -358,9 +358,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       // the section-head stamps that repeated their own controls are gone.
       await expect(admin.getByRole("textbox", { name: "Expected output (optional)" })).toBeVisible();
       await expect(admin.getByText("Desired answer — worked example")).toHaveCount(0);
-      // #138/#181: the Materials plate carries the simple heading and its item
-      // count, the supporting-materials line, the two head actions and only the
-      // two disclosure channels — download is always allowed and no longer a choice.
+      // #138/#181/#399: the Materials plate carries the simple heading and its item
+      // count, the supporting-materials line, the two head actions, the two
+      // disclosure channels and the independent Allow download / Attachable to
+      // prompt permissions with their info tooltips.
       const questionMaterials = admin.locator("#materials");
       await expect(questionMaterials.getByText("Materials", { exact: true })).toBeVisible();
       await expect(
@@ -374,6 +375,9 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(questionMaterials.getByText("Upload file", { exact: true })).toBeVisible();
       await expect(questionMaterials.getByText("Shown to examinee", { exact: true }).first()).toBeVisible();
       await expect(questionMaterials.getByText("Shared with the agent", { exact: true }).first()).toBeVisible();
+      await expect(questionMaterials.getByRole("checkbox", { name: "Allow download" }).first()).toBeVisible();
+      await expect(questionMaterials.getByRole("checkbox", { name: "Attachable to prompt" }).first()).toBeVisible();
+      await expect(questionMaterials.getByRole("button", { name: "About Attachable to prompt" }).first()).toBeVisible();
       await expect(questionMaterials.getByText(/Downloadable/)).toHaveCount(0);
       // #183: the fourth tab is renamed Reference conversation; the Validation rail
       // keeps its name. The Goal token usage left the Agent Limits for Token

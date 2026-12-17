@@ -203,7 +203,7 @@ function main(): void {
     kind: "file",
     title: "Material",
     assetId,
-    disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: true },
+    disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: true, forwardable: true },
   });
   const views = materialViews(
     [

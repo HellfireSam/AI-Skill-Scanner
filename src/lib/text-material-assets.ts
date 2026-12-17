@@ -69,8 +69,13 @@ export interface AuthoredTextMaterialInput {
   title: string;
   filename: string;
   content: string;
-  /** The authored channels: shown to examinee, shared with agent and Allow download. */
-  disclosure?: { shownToExaminee?: boolean; inAgentContext?: boolean; downloadable?: boolean };
+  /** The authored flags: shown to examinee, shared with agent, Allow download and Forwardable. */
+  disclosure?: {
+    shownToExaminee?: boolean;
+    inAgentContext?: boolean;
+    downloadable?: boolean;
+    forwardable?: boolean;
+  };
 }
 
 /** The file Material Item shape the editor appends; no new Material kind. */
@@ -96,8 +101,10 @@ export interface ReplaceAuthoredTextMaterialInput {
 function normaliseDisclosure(input: AuthoredTextMaterialInput["disclosure"]): MaterialDisclosure {
   return {
     shownToExaminee: input?.shownToExaminee ?? DEFAULT_MATERIAL_DISCLOSURE.shownToExaminee,
-    // Allow download is authored per item and defaults off (#389).
+    // Allow download and Forwardable are independent authored permissions; a new
+    // Material defaults both off (#389, #399).
     downloadable: input?.downloadable === true,
+    forwardable: input?.forwardable === true,
     inAgentContext: input?.inAgentContext ?? DEFAULT_MATERIAL_DISCLOSURE.inAgentContext,
   };
 }

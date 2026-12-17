@@ -39,6 +39,7 @@ import {
   updateEditableTurn,
 } from "@/lib/question-draft";
 import { isImageMimeType } from "@/lib/extraction/formats";
+import { resolveMaterialForwardable } from "@/lib/material-items";
 import { referenceAttachmentId } from "@/lib/reference-attachments";
 import type { MaterialItem, QuestionAssetRecord, ReferenceTurnAttachment } from "@/lib/types";
 
@@ -97,7 +98,15 @@ function ReferenceConversationSection({ draft }: { draft: ConfigurationDraft }) 
   const capabilities = draft.capabilities;
   const fileControlsVisible = draft.question.fileCapabilitiesEnabled && capabilities.filesIn;
   const materialAttachOptions: { item: MaterialItem; asset: QuestionAssetRecord }[] = draft.materialItems.flatMap((item) => {
-    if (item.kind !== "file" || item.assetId === undefined || !item.disclosure.shownToExaminee) return [];
+    // Attach to prompt follows Forwardable (#399), not Allow download.
+    if (
+      item.kind !== "file" ||
+      item.assetId === undefined ||
+      !item.disclosure.shownToExaminee ||
+      !resolveMaterialForwardable(item.disclosure)
+    ) {
+      return [];
+    }
     const asset = assetsById.get(item.assetId);
     if (!asset || asset.scanStatus !== "clean") return [];
     if (isImageMimeType(asset.mimeType) ? !capabilities.imagesIn : !capabilities.filesIn) return [];

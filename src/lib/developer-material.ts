@@ -82,7 +82,9 @@ function parseManifestMaterials(raw: unknown, dir: string): DeveloperMaterialIte
       throw new Error(`materials[${index}].disclosure must be an object.`);
     }
     const flags = disclosure as Record<string, unknown>;
-    for (const flag of ["shownToExaminee", "downloadable", "inAgentContext"] as const) {
+    // Seed Material declarations are explicit (#399): every Disclosure flag,
+    // including the independent Forwardable permission, must be declared.
+    for (const flag of ["shownToExaminee", "downloadable", "forwardable", "inAgentContext"] as const) {
       if (typeof flags[flag] !== "boolean") {
         throw new Error(`materials[${index}].disclosure.${flag} must be a boolean.`);
       }
@@ -90,6 +92,7 @@ function parseManifestMaterials(raw: unknown, dir: string): DeveloperMaterialIte
     const parsedDisclosure: MaterialDisclosure = {
       shownToExaminee: flags.shownToExaminee as boolean,
       downloadable: flags.downloadable as boolean,
+      forwardable: flags.forwardable as boolean,
       inAgentContext: flags.inAgentContext as boolean,
     };
     if (!parsedDisclosure.shownToExaminee && !parsedDisclosure.downloadable && !parsedDisclosure.inAgentContext) {

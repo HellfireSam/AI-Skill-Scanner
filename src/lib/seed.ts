@@ -1561,18 +1561,22 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
         : undefined;
     // A seed may author the per-Question Guardrail Policy (ADR-0042). It overrides
     // the migrated default (both off), is stored in `screening_policy`, and stays
-    // outside the configuration/material hashes.
-    const configuration =
-      migratedConfiguration && seed.guardrails
+    // outside the configuration/material hashes. File-material Questions take the
+    // two-step save below, so the same override applies there too.
+    const withSeedGuardrails = <T extends { guardrails: NonNullable<typeof migratedConfiguration>["guardrails"] }>(
+      candidate: T,
+    ): T =>
+      seed.guardrails
         ? {
-            ...migratedConfiguration,
+            ...candidate,
             guardrails: {
               modelId: seed.guardrails.modelId,
               promptInjection: { ...seed.guardrails.promptInjection },
               taskRelevance: { ...seed.guardrails.taskRelevance },
             },
           }
-        : migratedConfiguration;
+        : candidate;
+    const configuration = migratedConfiguration ? withSeedGuardrails(migratedConfiguration) : migratedConfiguration;
     const record = await createQuestion(
       organization.id,
       {
@@ -1616,10 +1620,12 @@ export async function seedDemoData(options: SeedOptions): Promise<SeedSummary> {
         materialAssetIds.set(item.id, asset.id);
       }
       effectiveRecord = await updateQuestion(organization.id, seed.key, {
-        configuration: configurationFromDeveloperMaterial(
-          { type: seed.type, materials: "" },
-          material,
-          { materialAssetIds },
+        configuration: withSeedGuardrails(
+          configurationFromDeveloperMaterial(
+            { type: seed.type, materials: "" },
+            material,
+            { materialAssetIds },
+          ),
         ),
       });
       // The Asset rows now exist, but the bytes live wherever this process's

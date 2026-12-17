@@ -89,14 +89,14 @@ suite("authoring-draft", async () => {
     kind: "text",
     title: "Renewal notes",
     text: "Northwind's renewal context for the brief.",
-    disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: false },
+    disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: false, forwardable: false },
   };
   const extraMaterial: MaterialItem = {
     id: "pricing-notes",
     kind: "text",
     title: "Pricing notes",
     text: "The pricing context for the renewal.",
-    disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: true },
+    disclosure: { shownToExaminee: true, inAgentContext: true, downloadable: true, forwardable: true },
   };
   const baseConfig = defaultQuestionConfiguration({
     type: "conversation",
@@ -171,6 +171,11 @@ suite("authoring-draft", async () => {
     questionDraft.materialItems[0]?.disclosure.downloadable,
     false,
     "load preserves the stored Allow download permission (off) (#389)",
+  );
+  equal(
+    questionDraft.materialItems[0]?.disclosure.forwardable,
+    false,
+    "load preserves the stored Forwardable permission (off) (#399)",
   );
   const initialQuestionSignature = questionDraftSignature(questionDraft);
 
@@ -293,7 +298,13 @@ suite("authoring-draft", async () => {
       equal(configuration.materials.length, 2, "the save payload carries every edited Material Item");
       equal(configuration.materials[0]?.title, "Renewal notes", "the loaded Material is saved");
       equal(configuration.materials[0]?.disclosure.downloadable, false, "the saved Material keeps Allow download off (#389)");
+      equal(configuration.materials[0]?.disclosure.forwardable, false, "the saved Material keeps Forwardable off (#399)");
       equal(configuration.materials[1]?.title, "Pricing notes", "the added Material is saved");
+      assert(
+        configuration.materials[1]?.disclosure.downloadable === true &&
+          configuration.materials[1]?.disclosure.forwardable === true,
+        "the save payload round-trips the second Material's independent permissions (#399)",
+      );
     }
     equal(materials, undefined, "a weighted Question keeps Materials inside the document");
   }

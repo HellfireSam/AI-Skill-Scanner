@@ -115,6 +115,7 @@
           "disclosure": {
             "shownToExaminee": true,
             "downloadable": true,
+            "forwardable": true,
             "inAgentContext": true
           }
         }

@@ -16,6 +16,7 @@
 
 import { createLocalExtractionPort, isImageMimeType } from "../extraction";
 import { isFileCapabilitiesEnabled } from "../feature-flags";
+import { resolveMaterialForwardable } from "../material-items";
 import type { ExtractionPort, ExtractionResult } from "../extraction/types";
 import type { ProviderContentPart } from "../provider/types";
 import type { ObjectStorage } from "../storage/types";
@@ -151,10 +152,19 @@ export async function planTurnInputs(args: {
     if (item.kind !== "file" || item.assetId === undefined) {
       throw new SessionEngineError("INVALID_INPUT", `"${item.title}" is not a file Material Item.`);
     }
-    if (!item.disclosure.downloadable) {
+    // The independent Forwardable permission (#399) governs Attach to prompt;
+    // Allow download is irrelevant to forwarding, so a non-downloadable file can
+    // still be attached and a downloadable one still cannot when not forwardable.
+    if (!item.disclosure.shownToExaminee) {
       throw new SessionEngineError(
         "CAPABILITY_DISABLED",
-        `"${item.title}" is not downloadable, so it cannot be forwarded into the conversation.`,
+        `"${item.title}" is not shown to examinees, so it cannot be attached to the prompt.`,
+      );
+    }
+    if (!resolveMaterialForwardable(item.disclosure)) {
+      throw new SessionEngineError(
+        "CAPABILITY_DISABLED",
+        `"${item.title}" is not attachable to the prompt, so it cannot be forwarded into the conversation.`,
       );
     }
     const asset = args.question.materialAssets.find((candidate) => candidate.id === item.assetId);

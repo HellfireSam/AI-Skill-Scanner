@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { MaterialItem, QuestionAssetRecord } from "@/lib/types";
 import {
   DEFAULT_MATERIAL_DISCLOSURE,
   examineeMaterialTitleError,
   materialTitleError,
+  resolveMaterialForwardable,
 } from "@/lib/material-items";
 import {
   AUTHORED_TEXT_MATERIAL_FILE_TYPE_OPTIONS,
@@ -21,6 +22,7 @@ import { ReorderGrip } from "@/components/reorder/ReorderGrip";
 import { useReorder } from "@/components/reorder/useReorder";
 import { Stamp } from "@/components/ui";
 import { CONFIG_COPY } from "@/components/config/config-copy";
+import { FieldInfo } from "@/components/config/FieldInfo";
 
 interface Props {
   questionKey: string;
@@ -36,6 +38,12 @@ interface Props {
    * stores `inAgentContext: false`.
    */
   examineeOnly?: boolean;
+  /**
+   * True for a Conversation Question (#399): only a Conversation can attach a
+   * Material to the prompt, so only it exposes the per-item **Attachable to
+   * prompt** toggle.
+   */
+  forwardableSupported?: boolean;
   onChange: (items: MaterialItem[]) => void;
   onAssetUploaded: (asset: QuestionAssetRecord, downloadUrl?: string) => void;
   onError: (message: string) => void;
@@ -52,6 +60,7 @@ interface TextMaterialDraft {
   shownToExaminee: boolean;
   inAgentContext: boolean;
   downloadable: boolean;
+  forwardable: boolean;
 }
 
 /** The replace form's draft (#291): new content for an existing text-authored Material. */
@@ -117,21 +126,32 @@ function ChannelToggle({
   checked,
   onChange,
   label,
+  hintId,
+  hint,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
   label: string;
+  /** The hover/focus info tooltip explaining a permission; absent on the channel toggles. */
+  hintId?: string;
+  hint?: string;
 }) {
   return (
-    <label className="flex items-start gap-2 border border-rule bg-panel px-2.5 py-2 text-[12px] text-graphite">
-      <input
-        type="checkbox"
-        className="checkbox mt-[1px]"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span className="font-medium">{label}</span>
-    </label>
+    <div className="flex items-start justify-between gap-2 border border-rule bg-panel px-2.5 py-2 text-[12px] text-graphite">
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="checkbox mt-[1px]"
+          checked={checked}
+          aria-describedby={hintId}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span className="font-medium">{label}</span>
+      </label>
+      {hint !== undefined && hintId !== undefined ? (
+        <FieldInfo hintId={hintId} label={label} hint={hint} />
+      ) : null}
+    </div>
   );
 }
 
@@ -158,10 +178,13 @@ export function MaterialsEditor({
   assetUrls,
   fileCapabilitiesEnabled,
   examineeOnly = false,
+  forwardableSupported = false,
   onChange,
   onAssetUploaded,
   onError,
 }: Props) {
+  const downloadHintId = `${useId()}-material-download-hint`;
+  const forwardHintId = `${useId()}-material-forward-hint`;
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [draft, setDraft] = useState<TextMaterialDraft | null>(null);
@@ -178,7 +201,7 @@ export function MaterialsEditor({
 
   const updateDisclosure = (
     index: number,
-    channel: "shownToExaminee" | "inAgentContext" | "downloadable",
+    channel: "shownToExaminee" | "inAgentContext" | "downloadable" | "forwardable",
     value: boolean,
   ) => {
     update(index, { disclosure: { ...items[index].disclosure, [channel]: value } });
@@ -212,6 +235,7 @@ export function MaterialsEditor({
       shownToExaminee: true,
       inAgentContext: !examineeOnly,
       downloadable: false,
+      forwardable: false,
     });
     setTextError(null);
   };
@@ -286,6 +310,7 @@ export function MaterialsEditor({
             shownToExaminee: draft.shownToExaminee,
             inAgentContext: examineeOnly ? false : draft.inAgentContext,
             downloadable: draft.downloadable,
+            forwardable: draft.forwardable,
           },
         }),
       });
@@ -603,8 +628,19 @@ export function MaterialsEditor({
                 <ChannelToggle
                   label={CONFIG_COPY.materials.downloadLabel}
                   checked={draft.downloadable}
+                  hintId={`${downloadHintId}-draft`}
+                  hint={CONFIG_COPY.materials.downloadHint}
                   onChange={(value) => updateDraft({ downloadable: value })}
                 />
+                {forwardableSupported ? (
+                  <ChannelToggle
+                    label={CONFIG_COPY.materials.forwardLabel}
+                    checked={draft.forwardable}
+                    hintId={`${forwardHintId}-draft`}
+                    hint={CONFIG_COPY.materials.forwardHint}
+                    onChange={(value) => updateDraft({ forwardable: value })}
+                  />
+                ) : null}
               </div>
               {textError === null ? null : (
                 <p role="alert" className="note note-danger micro">
@@ -831,10 +867,20 @@ export function MaterialsEditor({
                     <ChannelToggle
                       label={CONFIG_COPY.materials.downloadLabel}
                       checked={item.disclosure.downloadable}
+                      hintId={`${downloadHintId}-item-${index}`}
+                      hint={CONFIG_COPY.materials.downloadHint}
                       onChange={(value) => updateDisclosure(index, "downloadable", value)}
                     />
+                    {forwardableSupported ? (
+                      <ChannelToggle
+                        label={CONFIG_COPY.materials.forwardLabel}
+                        checked={resolveMaterialForwardable(item.disclosure)}
+                        hintId={`${forwardHintId}-item-${index}`}
+                        hint={CONFIG_COPY.materials.forwardHint}
+                        onChange={(value) => updateDisclosure(index, "forwardable", value)}
+                      />
+                    ) : null}
                   </div>
-                  <p className="hint">{CONFIG_COPY.materials.downloadHint}</p>
                 </div>
               </div>
             </div>

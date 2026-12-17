@@ -2,7 +2,9 @@
 
 **Status:** accepted (16 December 2026; ticket #391). Amends
 [ADR-0031](0031-file-capability-enforcement-and-turn-inputs.md) and
-[ADR-0057](0057-per-field-assessor-context-protocol-v5.md). Spec:
+[ADR-0057](0057-per-field-assessor-context-protocol-v5.md); amended by
+[ADR-0073](0073-forwardable-material-permission.md) (17 December 2026): Reference attachment
+eligibility uses the Material's Forwardable permission and Allow download is irrelevant. Spec:
 [Reference conversation attachments](../specs/reference-conversation-attachments.md).
 
 ## Context
@@ -26,10 +28,12 @@ file-bearing Turn or certify a Question whose core task depends on forwarding it
    and records `ValidationReplayInputEvidence[]` on the turn case and replay log. The replay fails
    loudly when a referenced Material or Asset is missing, unclean, or when the Question's Files In /
    Images In capability does not support the attachment.
-3. **Download permission is not required for a reference attachment.** Forwarding follows the
-   Examinee's ability to attach a file Material (`inAgentContext`/`shownToExaminee` as for live
-   inclusion); a Material with download off (Meeting notes, #396) can still be attached to a
-   Reference Turn. This amends the download-dependent wording of ADR-0031 for reference turns.
+3. **Reference attachments follow the Forwardable permission; download is irrelevant.** Forwarding
+   requires a clean, shown-to-examinee, forwardable file Material plus the matching file capability
+   (`inAgentContext` is not required). This amends the download-dependent wording of ADR-0031 for
+   reference turns; [ADR-0073](0073-forwardable-material-permission.md) makes the permission
+   explicit. Meeting notes (#396) is seeded with Forwardable on and Allow download off (#399).
+   Historical saved attachments remain readable; re-saving requires Forwardable.
 4. **Certificate gap accounting is accurate.** The ADR-0031 certificate-gap note is omitted only
    when Files In is on **and** the Reference Conversation actually carries a file-bearing Turn; a
    Question with Files In and a text-only reference still shows the gap.

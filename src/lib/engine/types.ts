@@ -265,7 +265,7 @@ export interface ArtifactSnapshot {
 
 /**
  * One file input the Agent received for a Turn (ADR-0031): either an uploaded
- * Turn-input Artifact or a downloadable Material Item forwarded by reference.
+ * Turn-input Artifact or a forwardable Material Item attached by reference.
  * Frozen in the Turn evidence; the Event log carries the same snapshot.
  */
 export interface TurnInputEvidence {
@@ -613,8 +613,8 @@ export interface SubmitTurnInput {
    */
   attachmentIds?: number[];
   /**
-   * Files In: downloadable Material Item ids to forward into the Agent's context
-   * by reference, without re-uploading (ADR-0031).
+   * Files In: forwardable Material Item ids to attach to the Agent's context by
+   * reference, without re-uploading (ADR-0031, ADR-0073).
    */
   forwardedMaterialIds?: string[];
   /** Idempotency key: a retry with the same id must not create a second Turn. */

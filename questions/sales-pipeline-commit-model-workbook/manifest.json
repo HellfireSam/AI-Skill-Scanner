@@ -23,7 +23,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
@@ -33,7 +34,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
@@ -43,27 +45,30 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
       "id": "material-4",
-      "title": "Commit model \u2014 required structure",
+      "title": "Commit model — required structure",
       "file": "cases/05_forecast_model_template.md",
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
       "id": "material-5",
-      "title": "Deal-desk note \u2014 confidential (examinee only)",
+      "title": "Deal-desk note — confidential (examinee only)",
       "file": "cases/04_deal_desk_note.md",
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": false
+        "inAgentContext": false,
+        "forwardable": false
       }
     }
   ]

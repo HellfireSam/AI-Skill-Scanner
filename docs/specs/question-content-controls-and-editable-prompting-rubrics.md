@@ -18,7 +18,8 @@ notice explains the restriction. Admin authoring and Session reports remain copy
 `MaterialDisclosure.downloadable` defaults **off**. The authoring editor has a per-item **Allow
 download** toggle; the material contract, text-material route, save normaliser and draft no longer
 force it on. Examinee download/action buttons follow the flag; text content still renders for
-reading.
+reading. **Forwardable** is a separate per-Material permission beside it (#399); see
+[Forwardable Material permission](forwardable-materials.md).
 
 ## Expected output
 

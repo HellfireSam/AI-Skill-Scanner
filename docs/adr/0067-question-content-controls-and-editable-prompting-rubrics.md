@@ -3,7 +3,9 @@
 **Status:** accepted (16 December 2026; tickets #389 and #390). Supersedes
 [ADR-0049](0049-always-downloadable-materials.md); amends
 [ADR-0057](0057-per-field-assessor-context-protocol-v5.md) (the five Prompting rubrics become
-editable, with the code-owned defaults as the lock-off baseline). Spec:
+editable, with the code-owned defaults as the lock-off baseline); amended by
+[ADR-0073](0073-forwardable-material-permission.md) (17 December 2026): Forwardable is an
+independent per-Material permission beside Allow download. Spec:
 [Question content controls and editable Prompting rubrics](../specs/question-content-controls-and-editable-prompting-rubrics.md).
 
 ## Context

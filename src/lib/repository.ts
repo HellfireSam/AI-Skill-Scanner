@@ -37,6 +37,7 @@ import { sha256 } from "./hash";
 import { slugify } from "./question-config";
 import { loadCustomJudge } from "./developer-material";
 import { conversationInstrumentDefaults } from "./conversation-instrument";
+import { resolveMaterialItems } from "./material-items";
 import { configurationReferenceAssetIds } from "./reference-attachments";
 import { normaliseProblemStatementReferences } from "./conversation-template";
 import { assertModelSupportsCapabilities } from "./provider/catalog";
@@ -731,6 +732,9 @@ async function questionRowToRecord(
       ? null
       : {
           ...versionConfiguration,
+          // A historical snapshot may predate Forwardable (#399): resolve it from
+          // Allow download in the in-memory read model without rewriting the record.
+          materials: resolveMaterialItems(versionConfiguration.materials),
           guardrails: parseGuardrailPolicy(row.screeningPolicy, type),
           egress: parseEgressPolicy(row.egressPolicy, type),
         };
@@ -739,7 +743,7 @@ async function questionRowToRecord(
   // A weighted Question's Materials live in its configuration document; an
   // answer-key Question has no document, so it freezes them at the snapshot top
   // level (#265). Either way the resolved list is what the screen and Session see.
-  const materials: MaterialItem[] = configuration?.materials ?? snapshot?.materials ?? [];
+  const materials: MaterialItem[] = configuration?.materials ?? resolveMaterialItems(snapshot?.materials ?? []);
   const materialAssetIds = configuration
     ? configurationAssetIds(configuration)
     : materialAssetIdsFrom(materials);

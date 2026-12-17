@@ -70,9 +70,14 @@ export const CONFIG_COPY = {
     addTextMaterial: "Add file",
     upload: "Upload file",
     channels: ["Shown to examinee", "Shared with the agent"] as const,
-    /** Per-Material download permission (#389), default off. */
+    /** Per-Material download permission (#389), default off; its tooltip explains the meaning. */
     downloadLabel: "Allow download",
-    downloadHint: "When off, examinees and admin Preview Runs see no download action; admin authoring and the admin Session report can still download",
+    downloadHint:
+      "When on, examinees and admin Preview Runs can download this file Material; admin authoring and the admin Session report can always download. Off by default",
+    /** Per-Material Forwardable permission (#399), default off, independent of Allow download. */
+    forwardLabel: "Attachable to prompt",
+    forwardHint:
+      "When on, examinees and admin Preview Runs can attach this file Material to the prompt for the agent to read, even when download is off. Off by default",
     /** The one line that replaces the channel toggles for an answer-key Question (#265). */
     examineeOnlyChannelNote: "Shown to examinee only",
     empty: "No materials yet. Add a file or upload one. Materials can be shared with the agent and shown to the examinee.",

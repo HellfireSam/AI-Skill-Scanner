@@ -15,7 +15,7 @@ interface TurnBody {
   regenerateTurnId?: unknown;
   /** Files In: uploaded Turn-input Artifact ids sent with this Turn (ADR-0031). */
   attachmentIds?: unknown;
-  /** Files In: downloadable Material Item ids forwarded by reference (ADR-0031). */
+  /** Files In: forwardable Material Item ids attached to the prompt by reference (ADR-0031, ADR-0073). */
   forwardedMaterialIds?: unknown;
   /** Idempotency key; the `Idempotency-Key` header is accepted too. */
   clientRequestId?: unknown;

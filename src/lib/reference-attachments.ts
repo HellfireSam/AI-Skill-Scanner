@@ -15,6 +15,7 @@
  */
 
 import { isImageMimeType } from "./extraction/formats";
+import { resolveMaterialForwardable } from "./material-items";
 import type {
   MaterialItem,
   QuestionAssetRecord,
@@ -157,9 +158,10 @@ export function canonicalReferenceAttachments(
  * The capability and eligibility gate shared by save, import and Validation:
  * a reference attachment is permitted only when the Question enables the matching
  * file capability, and a forwarded Material must be a clean, examinee-visible file
- * Material on this Question (the same forwarding eligibility as an examinee Turn,
- * except that download permission does not apply). Reference attachments are
- * admin-only and never shown to examinees (#389 vs #391).
+ * Material flagged **Forwardable** on this Question (#399) — the same forwarding
+ * eligibility as an examinee Turn. **Allow download** is irrelevant to a Reference
+ * attachment. Reference attachments are admin-only and never shown to examinees
+ * (#389 vs #391).
  */
 export function referenceAttachmentCapabilityError(args: {
   attachments: readonly ReferenceTurnAttachment[];
@@ -185,6 +187,9 @@ export function referenceAttachmentCapabilityError(args: {
       }
       if (!item.disclosure.shownToExaminee) {
         return `Reference attachment Material "${item.title}" is not shown to examinees, so it is not eligible to forward.`;
+      }
+      if (!resolveMaterialForwardable(item.disclosure)) {
+        return `Reference attachment Material "${item.title}" is not attachable to the prompt, so it is not eligible to forward.`;
       }
       asset = byId.get(item.assetId);
       if (!asset) {

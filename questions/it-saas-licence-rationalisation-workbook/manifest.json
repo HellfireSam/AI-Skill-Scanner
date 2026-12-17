@@ -23,7 +23,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
@@ -33,7 +34,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
@@ -43,7 +45,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
@@ -53,7 +56,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": true,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": true
       }
     },
     {
@@ -63,7 +67,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": false
+        "inAgentContext": false,
+        "forwardable": false
       }
     }
   ]

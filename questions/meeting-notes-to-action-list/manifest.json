@@ -22,9 +22,9 @@
       "file": "cases/m1-meeting-notes.md",
       "disclosure": {
         "shownToExaminee": true,
-        "downloadable": true,
-        "inAgentContext": true,
-        "forwardable": true
+        "downloadable": false,
+        "forwardable": true,
+        "inAgentContext": true
       },
       "asFile": true
     }

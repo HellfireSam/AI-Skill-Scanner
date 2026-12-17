@@ -157,7 +157,7 @@ async function main(): Promise<void> {
         kind: "text",
         title: "Case notes",
         text: legacyText,
-        disclosure: { shownToExaminee: true, downloadable: true, inAgentContext: true },
+        disclosure: { shownToExaminee: true, downloadable: true, forwardable: true, inAgentContext: true },
       },
     ]),
   );

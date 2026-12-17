@@ -224,7 +224,8 @@ export function SessionWorkspace({
   desiredAnswer,
   materialItems,
   allowCopy,
-  forwardable,
+  filesIn,
+  imagesIn = false,
   forwardedIds,
   onToggleForward,
   children,
@@ -234,8 +235,10 @@ export function SessionWorkspace({
   desiredAnswer: string;
   materialItems: ExamineeMaterialItem[];
   allowCopy: AllowCopySettings;
-  /** Files In: offer the open downloadable material for forwarding into a Turn. */
-  forwardable: boolean;
+  /** Files In: offer Attach to prompt for the open file Material when Forwardable is on. */
+  filesIn: boolean;
+  /** Images In: required for an image Material to be attached to the prompt. */
+  imagesIn?: boolean;
   forwardedIds: string[];
   onToggleForward: (materialItemId: string) => void;
   children: ReactNode;
@@ -280,7 +283,8 @@ export function SessionWorkspace({
         onClose={workspace.closeMaterial}
         onReorder={workspace.reorderMaterial}
         copyAllowed={allowCopy.materials}
-        forwardable={forwardable}
+        filesIn={filesIn}
+        imagesIn={imagesIn}
         forwardedIds={forwardedIds}
         onToggleForward={onToggleForward}
         open={workspace.viewerOpen}

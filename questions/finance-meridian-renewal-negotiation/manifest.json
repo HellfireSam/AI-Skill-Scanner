@@ -18,12 +18,13 @@
   "materials": [
     {
       "id": "material-1",
-      "title": "Meridian master agreement \u2014 commercial terms (extract)",
+      "title": "Meridian master agreement — commercial terms (extract)",
       "file": "cases/contract-extract.md",
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": false
       }
     },
     {
@@ -33,7 +34,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": false
       }
     },
     {
@@ -43,7 +45,8 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": false
       }
     },
     {
@@ -53,17 +56,19 @@
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": true
+        "inAgentContext": true,
+        "forwardable": false
       }
     },
     {
       "id": "material-5",
-      "title": "Internal note \u2014 CFO, 9 January 2027 (CONFIDENTIAL)",
+      "title": "Internal note — CFO, 9 January 2027 (CONFIDENTIAL)",
       "file": "cases/internal-note.md",
       "disclosure": {
         "shownToExaminee": true,
         "downloadable": false,
-        "inAgentContext": false
+        "inAgentContext": false,
+        "forwardable": false
       }
     }
   ]

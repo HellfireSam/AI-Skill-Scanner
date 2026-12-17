@@ -25,6 +25,8 @@ import {
   firstMaterialTitleError,
   materialIdentifierContext,
   materialItemsFromLegacyText,
+  resolveMaterialForwardable,
+  resolveMaterialItems,
 } from "./material-items";
 import {
   canonicalReferenceAttachments,
@@ -348,19 +350,40 @@ function booleanValue(value: unknown, label: string, fallback: boolean): boolean
 
 /**
  * Validates a Material Item's Disclosure. **Allow download** is an authored
- * per-item choice defaulting **off** (#389, superseding ADR-0049): when off, the
- * employee Examinee View and Admin Preview Sessions render no download action,
- * while admin authoring and the admin Session report still download for review.
- * A historical snapshot without the flag resolves off, matching the new default;
- * a stored `true`/`false` is honoured by the pinned Session's enforcement gate.
+ * per-item choice defaulting **off** (#389, superseding ADR-0049), and
+ * **Forwardable** is an independent authored choice defaulting **off** (#399).
+ * A historical snapshot without `forwardable` resolves it from `downloadable`
+ * (the old rule), so a pinned Session and a re-saved no-op keep the behaviour
+ * they started with.
  */
 function normaliseDisclosure(raw: unknown, label: string): MaterialDisclosure {
   if (raw === undefined || raw === null) return { ...DEFAULT_MATERIAL_DISCLOSURE };
   if (!isPlainObject(raw)) throw new Error(`${label} must be an object with its Disclosure flags.`);
+  const shownToExaminee = booleanValue(
+    raw.shownToExaminee,
+    `${label} shown-to-examinee`,
+    DEFAULT_MATERIAL_DISCLOSURE.shownToExaminee,
+  );
+  const downloadable = booleanValue(
+    raw.downloadable,
+    `${label} allow-download`,
+    DEFAULT_MATERIAL_DISCLOSURE.downloadable,
+  );
+  // Absent forwardable predates the permission (#399): resolve it from Allow
+  // download rather than rewriting the historical record.
+  const forwardable =
+    raw.forwardable === undefined || raw.forwardable === null
+      ? resolveMaterialForwardable({ downloadable })
+      : booleanValue(raw.forwardable, `${label} forwardable`, DEFAULT_MATERIAL_DISCLOSURE.forwardable === true);
   return {
-    shownToExaminee: booleanValue(raw.shownToExaminee, `${label} shown-to-examinee`, DEFAULT_MATERIAL_DISCLOSURE.shownToExaminee),
-    downloadable: booleanValue(raw.downloadable, `${label} allow-download`, DEFAULT_MATERIAL_DISCLOSURE.downloadable),
-    inAgentContext: booleanValue(raw.inAgentContext, `${label} in-agent-context`, DEFAULT_MATERIAL_DISCLOSURE.inAgentContext),
+    shownToExaminee,
+    downloadable,
+    forwardable,
+    inAgentContext: booleanValue(
+      raw.inAgentContext,
+      `${label} in-agent-context`,
+      DEFAULT_MATERIAL_DISCLOSURE.inAgentContext,
+    ),
   };
 }
 
@@ -565,7 +588,8 @@ export function normaliseMaterialItems(raw: unknown, type: QuestionType): Materi
     }
     const normalisedDisclosure = normaliseDisclosure(entry.disclosure, label);
     // A Multiple choice Question has no Agent Under Test: keep only the examinee
-    // channel. Download is already always allowed (ADR-0049).
+    // channel. The per-item download and Forwardable permissions are independent
+    // authored choices (#389, #399) and normalise unchanged here.
     const disclosure: MaterialDisclosure = examineeOnly
       ? { ...normalisedDisclosure, inAgentContext: false }
       : normalisedDisclosure;
@@ -626,7 +650,7 @@ export function upgradeLegacyMaterials(
   }
   const legacy = configuration.materials;
   const materials = Array.isArray(legacy)
-    ? legacy
+    ? resolveMaterialItems(legacy)
     : materialItemsFromLegacyText(typeof legacy === "string" ? legacy : "");
   // A Single prompt has no guardrail enforcement point yet (#270), so its stored
   // policies stay neutral; Materials are real on both weighted types (#321).
@@ -904,13 +928,26 @@ export function canonicalMaterialItems(
   materials: readonly MaterialItem[],
   assetHashes: Readonly<Record<number, string>> = {},
 ): Record<string, unknown>[] {
-  return materials.map((item) => ({
-    id: item.id,
-    kind: item.kind,
-    title: item.title,
-    ...(item.kind === "text"
-      ? { text: item.text ?? "" }
-      : { assetId: item.assetId ?? null, contentHash: assetHashes[item.assetId ?? -1] ?? "" }),
-    disclosure: { ...item.disclosure },
-  }));
+  return materials.map((item) => {
+    const forwardable = resolveMaterialForwardable(item.disclosure);
+    // Forwardable enters the fingerprint whenever it differs from Allow download
+    // — the old rule's effective permission. When it equals downloadable the
+    // canonical form omits it, so a historical snapshot without the field and
+    // an explicit no-op save hash identically and Ready is not dropped (#399).
+    const disclosure: Record<string, unknown> = {
+      shownToExaminee: item.disclosure.shownToExaminee,
+      downloadable: item.disclosure.downloadable,
+      ...(forwardable !== item.disclosure.downloadable ? { forwardable } : {}),
+      inAgentContext: item.disclosure.inAgentContext,
+    };
+    return {
+      id: item.id,
+      kind: item.kind,
+      title: item.title,
+      ...(item.kind === "text"
+        ? { text: item.text ?? "" }
+        : { assetId: item.assetId ?? null, contentHash: assetHashes[item.assetId ?? -1] ?? "" }),
+      disclosure,
+    };
+  });
 }

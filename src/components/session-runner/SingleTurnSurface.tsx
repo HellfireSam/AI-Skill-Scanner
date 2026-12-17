@@ -701,7 +701,8 @@ export function SingleTurnSurface({
         desiredAnswer={question.desiredAnswer}
         allowCopy={question.allowCopy}
         materialItems={materialItems}
-        forwardable={false}
+        filesIn={false}
+        imagesIn={false}
         forwardedIds={[]}
         onToggleForward={() => {}}
       >

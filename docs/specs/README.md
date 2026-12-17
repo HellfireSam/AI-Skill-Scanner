@@ -53,3 +53,4 @@ draft ──(reviewed and agreed)──▶ accepted ──(implemented)──▶
 | [Question ownership and Assessment authoring](question-ownership-and-assessment-authoring.md) | **accepted / implemented** (#394, #395, #396, 16 Dec 2026) | T-20261216-001 | [ADR-0070](../adr/0070-strict-question-ownership-assessment-authoring-and-question-log-retirement.md) |
 | [Employee dashboard analytics](employee-dashboard-analytics.md) | **accepted / implemented** (#397, 16 Dec 2026) | T-20261216-001 | [ADR-0071](../adr/0071-employee-dashboard-analytics.md) |
 | [Shared application chrome](shared-application-chrome.md) | **accepted / implemented** (#398, 16 Dec 2026) | T-20261216-001 | [ADR-0072](../adr/0072-shared-application-chrome-and-underline-convention.md) |
+| [Forwardable Material permission](forwardable-materials.md) | **accepted / implemented** (#399, 17 Dec 2026) | T-20261216-001 | [ADR-0073](../adr/0073-forwardable-material-permission.md) |

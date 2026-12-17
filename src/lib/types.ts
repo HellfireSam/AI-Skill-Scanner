@@ -753,7 +753,7 @@ export interface AgentIdentity {
   description: string;
 }
 
-/** The per-Material-Item channel choices (ADR-0028, amended by #389). */
+/** The per-Material-Item permission and channel choices (ADR-0028, amended by #389 and #399). */
 export interface MaterialDisclosure {
   /** Render as text on the examinee's problem screen. */
   shownToExaminee: boolean;
@@ -765,6 +765,16 @@ export interface MaterialDisclosure {
    * flag is stored in the configuration version and honoured by a pinned Session.
    */
   downloadable: boolean;
+  /**
+   * Allow **Attach to prompt** for this item: the employee Examinee View, Admin
+   * Preview Sessions and admin Reference Conversation Turns may forward the file
+   * by reference into a Turn, independent of **Allow download**. Authored per
+   * item and **off by default** (#399). Optional in the stored shape so a
+   * historical configuration, export or pinned Session that predates the
+   * permission resolves it from `downloadable` (the old rule) without being
+   * rewritten; see `resolveMaterialForwardable`.
+   */
+  forwardable?: boolean;
   /** Contribute to the rendered `{{materials}}` variable the Agent receives. */
   inAgentContext: boolean;
 }
@@ -832,6 +842,13 @@ export interface MaterialView {
   previewUrl?: string;
   /** A short-lived signed URL, present only when the item is flagged downloadable. */
   downloadUrl?: string;
+  /**
+   * Whether the file Material is eligible to be attached to the prompt by
+   * reference: the item is a clean file Material flagged Forwardable (#399). The
+   * runner still requires Files In (and Images In for an image) so this field
+   * never grants a capability on its own.
+   */
+  forwardable?: boolean;
   /**
    * A file item's extracted text, carried only when it is Markdown or plain text
    * so the Conversation rail can render it as sanitised Markdown (#211). The

@@ -217,10 +217,16 @@ function textCompletion(text: string): Record<string, unknown> {
 async function configureImageMaterial(
   organizationId: number,
   imageAssetId: number,
-  disclosure: { downloadable?: boolean; inAgentContext?: boolean } = {},
+  disclosure: {
+    downloadable?: boolean;
+    forwardable?: boolean;
+    shownToExaminee?: boolean;
+    inAgentContext?: boolean;
+  } = {},
 ): Promise<string> {
   const question = await reload(organizationId);
   const base = withCapabilities(question, true, true);
+  const downloadable = disclosure.downloadable ?? true;
   const imageItem: MaterialItem = {
     id: "chart-image",
     kind: "file",
@@ -229,7 +235,11 @@ async function configureImageMaterial(
     disclosure: {
       ...DEFAULT_MATERIAL_DISCLOSURE,
       inAgentContext: disclosure.inAgentContext ?? true,
-      downloadable: disclosure.downloadable ?? true,
+      shownToExaminee: disclosure.shownToExaminee ?? true,
+      downloadable,
+      // Default to the old download-implies-forward rule for existing tests; each
+      // #399 case states its independent permission explicitly.
+      forwardable: disclosure.forwardable ?? downloadable,
     },
   };
   base.configuration.materials = [imageItem];
@@ -369,14 +379,14 @@ async function configureForFiles(
     kind: "file",
     title: "Client brief",
     assetId,
-    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false, downloadable: true },
+    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false, downloadable: true, forwardable: true },
   };
   const textItem: MaterialItem = {
     id: "brief-text",
     kind: "text",
     title: "Notes",
     text: "Authored notes",
-    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false },
+    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false, forwardable: false },
   };
   base.configuration.materials = [textItem, fileItem];
   // #291: a new save converts a legacy inline text Material into a file Asset. This
@@ -546,6 +556,182 @@ async function testForwardedMaterial(
     code = (error as { code?: string }).code ?? null;
   }
   equal(code, "INVALID_INPUT", "a non-file Material Item cannot be forwarded as a file");
+}
+
+/** #399: Forwardable and Allow download are independent, including PDF/no-preview files. */
+async function testForwardableIndependence(
+  organizationId: number,
+  adminCookie: string,
+  fileAssetId: number,
+): Promise<void> {
+  console.log("Forwardable and Allow download are independent (#399)");
+  const saveFileMaterial = async (
+    id: string,
+    title: string,
+    assetId: number,
+    disclosure: {
+      shownToExaminee?: boolean;
+      downloadable?: boolean;
+      forwardable?: boolean;
+      inAgentContext?: boolean;
+    },
+  ): Promise<string> => {
+    const current = await reload(organizationId);
+    const base = withCapabilities(current, true, true);
+    const item: MaterialItem = {
+      id,
+      kind: "file",
+      title,
+      assetId,
+      disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, ...disclosure },
+    };
+    base.configuration.materials = [item];
+    await saveQuestionConfiguration(
+      organizationId,
+      QUESTION_KEY,
+      { userId: null, name: "operator" },
+      { shell: base.shell as never, configuration: base.configuration },
+    );
+    return item.id;
+  };
+  const forwardOutcome = async (
+    materialItemId: string,
+  ): Promise<{ code: string | null; message: string; captured: ConversationAgentRunnerArgs[] }> => {
+    const { runner, captured } = capturedRunner();
+    const session = await startSession(
+      organizationId,
+      { questionKey: QUESTION_KEY, origin: "preview" },
+      { conversationAgentRunner: runner },
+    );
+    let code: string | null = null;
+    let message = "";
+    try {
+      await submitTurn(
+        organizationId,
+        session.id,
+        { examineeInput: "Use the attached brief.", forwardedMaterialIds: [materialItemId] },
+        { conversationAgentRunner: runner },
+      );
+    } catch (error) {
+      code = (error as { code?: string }).code ?? null;
+      message = (error as Error).message;
+    }
+    const read = await getSession(organizationId, session.id);
+    if (code === null) {
+      equal(read.turns.length, 1, "a successful forward records one Turn");
+      equal(read.turns[0]?.inputs[0]?.source, "material", "the forward evidence names the Material source");
+    } else {
+      equal(read.turns.length, 0, "a refused forward records no Turn");
+    }
+    return { code, message, captured };
+  };
+
+  // Forwardable on, Allow download off: Attach to prompt works without a download.
+  const attachOnlyId = await saveFileMaterial("attach-only", "Attach-only brief", fileAssetId, {
+    shownToExaminee: true,
+    downloadable: false,
+    forwardable: true,
+    inAgentContext: false,
+  });
+  const attachOnlyQuestion = await reload(organizationId);
+  const attachOnlyView = examineeMaterials(attachOnlyQuestion, organizationId).find(
+    (item) => item.id === attachOnlyId,
+  );
+  assert(
+    attachOnlyView?.forwardable === true && attachOnlyView?.downloadUrl === undefined,
+    "a forwardable non-downloadable Material offers Attach to prompt without Download (#399)",
+  );
+  const attachOnlyOutcome = await forwardOutcome(attachOnlyId);
+  equal(attachOnlyOutcome.code, null, "a non-downloadable forwardable Material can be attached to the prompt (#399)");
+  assert(
+    contentText(attachOnlyOutcome.captured[0]?.messages.at(-1)?.content ?? "").includes(
+      "Forwarded material: sample.csv",
+    ),
+    "the non-downloadable forwarded Material reaches the Agent by reference (#399)",
+  );
+
+  // Allow download on, Forwardable off: Download works, Attach to prompt is refused.
+  const downloadOnlyId = await saveFileMaterial("download-only", "Download-only brief", fileAssetId, {
+    shownToExaminee: true,
+    downloadable: true,
+    forwardable: false,
+    inAgentContext: false,
+  });
+  const downloadOnlyQuestion = await reload(organizationId);
+  const downloadOnlyView = examineeMaterials(downloadOnlyQuestion, organizationId).find(
+    (item) => item.id === downloadOnlyId,
+  );
+  assert(
+    downloadOnlyView?.forwardable === false && downloadOnlyView?.downloadUrl !== undefined,
+    "a downloadable non-forwardable Material offers Download without Attach to prompt (#399)",
+  );
+  const downloadOnlyOutcome = await forwardOutcome(downloadOnlyId);
+  equal(
+    downloadOnlyOutcome.code,
+    "CAPABILITY_DISABLED",
+    "a downloadable Material that is not Forwardable cannot be attached to the prompt (#399)",
+  );
+  assert(
+    downloadOnlyOutcome.message.includes("not attachable to the prompt"),
+    "the refusal explains the missing Forwardable permission",
+  );
+
+  // A hidden Material is never forwardable even with Forwardable and download on.
+  const hiddenId = await saveFileMaterial("hidden-forwardable", "Hidden forwardable brief", fileAssetId, {
+    shownToExaminee: false,
+    downloadable: true,
+    forwardable: true,
+    inAgentContext: false,
+  });
+  const hiddenQuestion = await reload(organizationId);
+  assert(
+    !examineeMaterials(hiddenQuestion, organizationId).some((item) => item.id === hiddenId),
+    "a hidden Material never appears on the examinee surface (#399)",
+  );
+  const hiddenOutcome = await forwardOutcome(hiddenId);
+  equal(hiddenOutcome.code, "CAPABILITY_DISABLED", "a hidden Material cannot be attached to the prompt (#399)");
+  assert(
+    hiddenOutcome.message.includes("not shown to examinees"),
+    "the refusal explains that the Material is not shown to examinees",
+  );
+
+  // A PDF has no viewer preview and no download link, yet a forwardable one is
+  // accepted by the Turn-input contract (#399).
+  const pdfUpload = await materialAssetRoute(
+    multipartRequest(
+      adminCookie,
+      `${BASE}/api/admin/questions/${QUESTION_KEY}/materials/assets`,
+      "forward-brief.pdf",
+      "application/pdf",
+      fixtureBytes("sample.pdf"),
+    ),
+    { params: Promise.resolve({ key: QUESTION_KEY }) },
+  );
+  const pdfBody = await body<{ asset?: { id: number }; error?: string }>(pdfUpload);
+  if (!pdfBody.asset) throw new Error(`the PDF Material upload failed: ${pdfBody.error ?? pdfUpload.status}`);
+  const pdfId = await saveFileMaterial("pdf-forwardable", "PDF brief", pdfBody.asset.id, {
+    shownToExaminee: true,
+    downloadable: false,
+    forwardable: true,
+    inAgentContext: false,
+  });
+  const pdfQuestion = await reload(organizationId);
+  const pdfView = examineeMaterials(pdfQuestion, organizationId).find((item) => item.id === pdfId);
+  assert(
+    pdfView?.forwardable === true &&
+      pdfView?.downloadUrl === undefined &&
+      pdfView?.previewUrl === undefined,
+    "a PDF Material has no preview/download links but is still forwardable (#399)",
+  );
+  const pdfOutcome = await forwardOutcome(pdfId);
+  equal(pdfOutcome.code, null, "a forwardable non-downloadable PDF Material is accepted (#399)");
+  const pdfTurn = pdfOutcome.captured[0]?.messages.at(-1);
+  assert(
+    pdfTurn ? contentText(pdfTurn.content).includes("Forwarded material: forward-brief.pdf") : false,
+    "the forwarded PDF reaches the Agent as extracted text (#399)",
+  );
+  const pdfQuestionAfter = await reload(organizationId);
+  equal(pdfQuestionAfter.materials[0]?.assetId, pdfBody.asset.id, "the PDF Material references its immutable Asset");
 }
 
 async function testImageTurn(organizationId: number, adminCookie: string): Promise<void> {
@@ -988,20 +1174,78 @@ async function testForwardedImage(organizationId: number, imageAssetId: number):
   );
 
   console.log("Forwarded image refusals (#45)");
-  const forward = async (target: number): Promise<string | null> =>
+  const forward = async (target: number, materialItemId = itemId): Promise<string | null> =>
     submitTurn(
       organizationId,
       target,
-      { examineeInput: "", forwardedMaterialIds: [itemId] },
+      { examineeInput: "", forwardedMaterialIds: [materialItemId] },
       { conversationAgentRunner: runner },
     ).then(
       () => null,
       (error: { code?: string }) => error.code ?? null,
     );
 
-  // #389: Allow download is authored per Material Item and defaults off. The
-  // forwarding gate reads the item's own permission, so a non-downloadable image
-  // is refused with CAPABILITY_DISABLED.
+  // #399: Forwardable on with Allow download off — Attach to prompt works for an
+  // image without a download link (the preview is display, not a download).
+  const attachOnlyImage = await configureImageMaterial(organizationId, imageAssetId, {
+    inAgentContext: false,
+    downloadable: false,
+    forwardable: true,
+  });
+  const attachOnlyQuestion = await reload(organizationId);
+  const attachOnlyImageView = examineeMaterials(attachOnlyQuestion, organizationId).find(
+    (item) => item.id === attachOnlyImage,
+  );
+  assert(
+    attachOnlyImageView?.forwardable === true &&
+      attachOnlyImageView?.downloadUrl === undefined &&
+      attachOnlyImageView?.previewUrl !== undefined,
+    "a forwardable non-downloadable image offers Attach to prompt without Download (#399)",
+  );
+  const attachOnlyImageSession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  equal(
+    await forward(attachOnlyImageSession.id, attachOnlyImage),
+    null,
+    "a non-downloadable forwardable image can be attached to the prompt (#399)",
+  );
+  equal(
+    (await getSession(organizationId, attachOnlyImageSession.id)).turns[0]?.inputs[0]?.source,
+    "material",
+    "the non-downloadable forwarded image records its Material provenance",
+  );
+
+  // #399: Allow download on with Forwardable off — the image still downloads, but
+  // Attach to prompt is refused.
+  const downloadOnlyImage = await configureImageMaterial(organizationId, imageAssetId, {
+    inAgentContext: false,
+    downloadable: true,
+    forwardable: false,
+  });
+  const downloadOnlyQuestion = await reload(organizationId);
+  const downloadOnlyImageView = examineeMaterials(downloadOnlyQuestion, organizationId).find(
+    (item) => item.id === downloadOnlyImage,
+  );
+  assert(
+    downloadOnlyImageView?.forwardable === false && downloadOnlyImageView?.downloadUrl !== undefined,
+    "a downloadable non-forwardable image offers Download without Attach to prompt (#399)",
+  );
+  const downloadOnlySession = await startSession(
+    organizationId,
+    { questionKey: QUESTION_KEY, origin: "preview" },
+    { conversationAgentRunner: runner },
+  );
+  equal(
+    await forward(downloadOnlySession.id, downloadOnlyImage),
+    "CAPABILITY_DISABLED",
+    "a downloadable non-forwardable image cannot be attached to the prompt (#399)",
+  );
+
+  // #389: Allow download is authored per Material Item and defaults off. A
+  // non-downloadable, non-forwardable image is refused with CAPABILITY_DISABLED.
   const requestedNonDownload = await configureImageMaterial(organizationId, imageAssetId, {
     inAgentContext: false,
     downloadable: false,
@@ -1020,14 +1264,15 @@ async function testForwardedImage(organizationId: number, imageAssetId: number):
   equal(
     await forward(normalisedSession.id),
     "CAPABILITY_DISABLED",
-    "a non-downloadable Material cannot be forwarded into a Turn",
+    "a non-forwardable Material cannot be forwarded into a Turn",
   );
   equal((await getSession(organizationId, normalisedSession.id)).turns.length, 0, "the refused forward records no Turn");
 
-  // Images In off.
+  // Images In off. Forwardable is explicitly on so only the capability gates it.
   const noImagesIn = await configureImageMaterial(organizationId, imageAssetId, {
     inAgentContext: false,
-    downloadable: true,
+    downloadable: false,
+    forwardable: true,
   });
   const questionWithoutImages = await reload(organizationId);
   const noImagesBase = withCapabilities(questionWithoutImages, true, false);
@@ -1095,7 +1340,7 @@ async function testForwardedImage(organizationId: number, imageAssetId: number):
     kind: "file",
     title: "Infected image",
     assetId: infectedAsset.id,
-    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false, downloadable: true },
+    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false, downloadable: true, forwardable: true },
   };
   infectedBase.configuration.materials = [infectedItem];
   await saveQuestionConfiguration(
@@ -1176,7 +1421,15 @@ async function testReferenceConversationAttachments(
     kind: "file",
     title: "Reference source",
     assetId: materialAssetId,
-    disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE, shownToExaminee: true, inAgentContext: true },
+    disclosure: {
+      ...DEFAULT_MATERIAL_DISCLOSURE,
+      shownToExaminee: true,
+      inAgentContext: true,
+      // #399: Attach to prompt on a Reference Turn follows Forwardable, and Allow
+      // download is irrelevant for the admin-only attachment.
+      downloadable: false,
+      forwardable: true,
+    },
   };
   base.configuration.materials = [fileItem];
   base.configuration.referenceConversation = {
@@ -1360,6 +1613,70 @@ async function testReferenceConversationAttachments(
   );
   const secondCase = outcome.results.find((result) => result.testCaseId === "turn-2");
   equal(secondCase?.inputs, undefined, "a text-only reference Turn records no input Artifacts");
+
+  // #399: re-saving a Reference attachment requires Forwardable; Allow download is
+  // irrelevant. The saved attachment offers both forwardable and download states.
+  const beforeResave = await reload(organizationId);
+  const nonForwardableConfig = structuredClone(beforeResave.configuration);
+  if (!nonForwardableConfig) throw new Error("the configured Question has no configuration document");
+  nonForwardableConfig.materials = nonForwardableConfig.materials.map((item) =>
+    item.id === "reference-material"
+      ? { ...item, disclosure: { ...item.disclosure, downloadable: true, forwardable: false } }
+      : item,
+  );
+  const resaveRefused = await saveQuestionConfiguration(
+    organizationId,
+    QUESTION_KEY,
+    { userId: null, name: "operator" },
+    { shell: shellFrom(beforeResave, beforeResave.capabilities) as never, configuration: nonForwardableConfig },
+  ).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert(
+    resaveRefused instanceof ConfigurationSaveError &&
+      resaveRefused.message.includes("not attachable to the prompt"),
+    "re-saving a Reference attachment to a non-forwardable downloadable Material is refused (#399)",
+  );
+
+  // A historical saved Reference attachment (stored before Forwardable existed)
+  // stays readable; re-saving it through the current gate requires Forwardable.
+  const historicalConfig = structuredClone(nonForwardableConfig);
+  historicalConfig.materials = historicalConfig.materials.map((item) => {
+    const legacyDisclosure = { ...item.disclosure, downloadable: false };
+    delete legacyDisclosure.forwardable;
+    return { ...item, disclosure: legacyDisclosure };
+  });
+  await updateQuestion(
+    organizationId,
+    QUESTION_KEY,
+    { configuration: historicalConfig },
+    { actor: { userId: null, name: "operator" } },
+  );
+  const historicalRead = await reload(organizationId);
+  equal(
+    historicalRead.configuration?.referenceConversation?.turns[0]?.attachments?.length,
+    2,
+    "a historical saved Reference attachment remains readable (#399)",
+  );
+  assert(
+    historicalRead.materials[0]?.disclosure.forwardable === false,
+    "a historical Material without Forwardable resolves it from Allow download off (#399)",
+  );
+  const historicalResave = await saveQuestionConfiguration(
+    organizationId,
+    QUESTION_KEY,
+    { userId: null, name: "operator" },
+    { shell: shellFrom(historicalRead, historicalRead.capabilities) as never, configuration: historicalRead.configuration },
+  ).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  assert(
+    historicalResave instanceof ConfigurationSaveError &&
+      historicalResave.message.includes("not attachable to the prompt"),
+    "re-saving a historical Reference attachment requires Forwardable (#399)",
+  );
 }
 
 async function main(): Promise<void> {
@@ -1420,6 +1737,7 @@ async function main(): Promise<void> {
   await testProviderPayloadForImageContext(organizationId, imageAssetId);
   await testForwardedInContextDedupe(organizationId, imageAssetId);
   await testForwardedImage(organizationId, imageAssetId);
+  await testForwardableIndependence(organizationId, adminCookie, assetId);
   await testReferenceConversationAttachments(organizationId, adminCookie, assetId);
 
   await closeQueueClient().catch(() => undefined);

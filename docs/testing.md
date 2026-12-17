@@ -1045,8 +1045,9 @@ npm run test:materials
 
 Real Postgres, in-memory object storage and the deterministic scanner; no provider
 key, network, Python or token spend. Proves the Material Item contract (ordered
-items, three Disclosure channels, per-type normalisation, order/content/disclosure
-hash participation); the seeded Conversation's migration to one text item with a
+items, two Disclosure channels and the independent Allow download and Forwardable
+permissions, per-type normalisation, order/content/disclosure hash participation,
+historical Forwardable fallback and the version/Ready drop on a change); the seeded Conversation's migration to one text item with a
 byte-identical rendered `{{materials}}` and a still-Ready certificate; the admin
 upload route's authentication, CSRF, role, `FILE_CAPABILITIES_ENABLED` flag,
 validation, scan-before-record (including EICAR), extraction (including the
@@ -1093,9 +1094,10 @@ Capabilities and `FILE_CAPABILITIES_ENABLED` gate; accepted types/sizes, scan-
 before-record (EICAR), extraction (including the explicit needs-OCR refusal) and
 the per-Turn file cap; that a document input reaches the model as extracted text
 and an image input as a native base64 image part (only on a vision-capable Model,
-with `VISION_UNSUPPORTED` otherwise); that a downloadable Material can be forwarded
-by reference without a second Artifact and that non-file/non-downloadable Materials
-are refused; that the per-Turn file cap is checked before anything is recorded and also
+with `VISION_UNSUPPORTED` otherwise); that a forwardable Material can be attached to the prompt
+by reference without a second Artifact even when Allow download is off (including a PDF with no
+preview/download link), that a non-forwardable downloadable Material, a hidden Material and a
+non-file Material are refused, and that Download and Forwardable work independently; that the per-Turn file cap is checked before anything is recorded and also
 bounds uploads plus forwarded Materials; that the input Artifacts are linked to the Turn, frozen in
 `turns.inputs_json`, returned by the Session read model, printed by the Session report
 and restored by the G3 projection rebuild; that a Turn input downloads through
@@ -1114,10 +1116,13 @@ when a pinned Session's catalog entry stops declaring vision; one request carryi
 a forwarded-and-in-context image exactly once; the save/Ready/start vision refusal
 for an in-context image on a non-vision Model; the Session report's delivered-image
 read model (filename, MIME type, size, content hash and a signed download); and
-forwarding a downloadable image Material by reference —
+forwarding a forwardable image Material by reference —
 native part, Asset/Material ids in the evidence, no duplicated Artifact, G3 rebuild
-and the explicit refusals (non-downloadable, Images In off, Files In off,
-`FILE_CAPABILITIES_ENABLED` off, non-clean Asset, non-vision Model).
+and the explicit refusals (non-forwardable, hidden, Images In off, Files In off,
+`FILE_CAPABILITIES_ENABLED` off, non-clean Asset, non-vision Model). Reference
+attachments use the same Forwardable eligibility regardless of Allow download,
+remain admin-only, stay readable when historical, and require Forwardable on
+re-save/replay (#399).
 
 ## Skills (G8)
 
@@ -1483,6 +1488,11 @@ own Questions, Assessments and employees and the rest restore what they change. 
   enabled on one of two uploaded files): both controls are enforced in the shared Examinee View for
   an Admin Preview Run and the employee Attempt, while the admin Config View still downloads both
   files for authoring and the Configuration save round-trips the settings;
+- `e2e/forwardable-materials.spec.ts` (#399) — the **Attachable to prompt** label and its info
+  tooltip beside **Allow download** on a Conversation Question, independent Attach to prompt /
+  Download actions in the Examinee View and Admin Preview (a forwardable non-downloadable Material
+  attaches without downloading, a downloadable non-forwardable one downloads without attaching), and
+  the seeded Meeting notes Material attaching without a download action;
 - `e2e/session-workspace.spec.ts` (#288) — the three-column workspace: file rows and tabs,
   ×/middle-click close, pointer reorder (focusing a non-focused tab), the centred
   two-column collapse and reopen, persisted split widths with a double-click reset, the
