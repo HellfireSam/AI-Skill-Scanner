@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { createReadyWeightedCopy, rebaselineReadyCopy } from "./support/owned-questions";
+import { createDraftAssessment, createReadyWeightedCopy, rebaselineReadyCopy } from "./support/owned-questions";
 
 /**
  * Browser coverage for the Question content controls (#389): the three Allow
@@ -130,13 +130,7 @@ test("question content controls: copy protection and per-Material download enfor
       inviteUrl = (await admin.locator("code").filter({ hasText: "/invite/" }).first().textContent())?.trim() ?? "";
       expect(inviteUrl).toBeTruthy();
 
-      await admin.goto("/admin/assessments");
-      await admin.getByRole("link", { name: "New assessment" }).click();
-      await admin.getByLabel("Name").fill(assessmentName);
-      await admin.getByRole("button", { name: "Create assessment" }).click();
-      await expect(admin).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
-      assessmentId = Number(admin.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
-      expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
+      assessmentId = await createDraftAssessment(admin, assessmentName);
 
       questionKey = await createReadyWeightedCopy(admin, {
         assessmentId,

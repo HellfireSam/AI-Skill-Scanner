@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import {
+  addQuestionInBuilder,
   arrangeOrderingByKeyboard,
+  createDraftAssessment,
   createOwnedOrderingQuestion,
   dragOrderingFirstItemToEnd,
   expectOrderingScrambled,
@@ -125,21 +127,11 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
     });
 
     await test.step("admin authors an Ordering Question inside a new Assessment and reaches Ready", async () => {
-      await admin.goto("/admin/assessments/new");
-      await expect(admin.getByRole("heading", { name: "New assessment", exact: true })).toBeVisible();
-      await admin.getByLabel("Name").fill(assessmentName);
-      await admin.getByRole("button", { name: "Create assessment" }).click();
-      await expect(admin).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
-      assessmentId = Number(new URL(admin.url()).pathname.split("/").pop());
-      expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
+      assessmentId = await createDraftAssessment(admin, assessmentName);
 
       const sections = admin.getByRole("tablist", { name: "Assessment sections" });
       await sections.getByRole("tab", { name: "Questions", exact: true }).click();
-      await admin.getByLabel("New question type").selectOption("ordering");
-      await admin.getByRole("button", { name: "New question", exact: true }).click();
-      await admin.waitForURL(/\/admin\/questions\/[^/]+\/config/, { timeout: 120_000 });
-      orderingKey = admin.url().match(/\/admin\/questions\/([^/]+)\/config/)?.[1] ?? "";
-      expect(orderingKey).not.toBe("");
+      orderingKey = await addQuestionInBuilder(admin, "ordering");
 
       // The initial Ordering Question has default empty items and says exactly
       // what is missing; no Validation run is available or needed.

@@ -56,17 +56,20 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
   const assessmentName = `E2E assessment ${Date.now()}`;
   let newAssessmentId = 0;
 
-  await test.step("a new Assessment is created through the New assessment form", async () => {
+  await test.step("a new Assessment creates a direct draft and opens the builder on Details", async () => {
     await page.goto("/admin/assessments");
-    await page.getByRole("link", { name: "New assessment" }).click();
-    await expect(page.getByRole("heading", { name: "New assessment", exact: true })).toBeVisible();
-    await page.getByLabel("Name").fill(assessmentName);
-    await page.getByRole("button", { name: "Create assessment" }).click();
+    await page.getByRole("button", { name: "New assessment", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
     newAssessmentId = Number(page.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
     expect(Number.isInteger(newAssessmentId) && newAssessmentId > 0).toBe(true);
-    await expect(page.locator("#assessment-bar-title")).toHaveText(assessmentName);
     const index = page.getByRole("tablist", { name: "Assessment sections" });
+    await expect(page.locator("#assessment-bar-title")).toHaveText("Untitled assessment");
+    await expect(page.getByLabel("Assessment type")).toHaveValue("Foundational AI Skills");
+    await expect(index.getByRole("tab", { name: "Details", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.getByLabel("Name").fill(assessmentName);
+    await page.getByRole("button", { name: "Save draft" }).first().click();
+    await expect(page.getByText("Saved just now")).toBeVisible();
+    await expect(page.locator("#assessment-bar-title")).toHaveText(assessmentName);
     for (const label of ["Publish", "Details", "Questions", "Examinees", "Attempt policy"]) {
       await expect(index.getByRole("tab", { name: label, exact: true })).toBeVisible();
     }
@@ -188,7 +191,8 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
   await test.step("Publish freezes a version and the Assessment reads Published", async () => {
     const index = page.getByRole("tablist", { name: "Assessment sections" });
     await index.getByRole("tab", { name: "Publish", exact: true }).click();
-    await expect(page.getByText(/frozen into an immutable version/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Publish summary", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What publishing freezes", exact: true })).toBeVisible();
     // The Publish summary shows the frozen time limit and display-only due date.
     await expect(page.getByText("Time limit", { exact: true })).toBeVisible();
     await expect(page.getByText("45 minutes", { exact: true })).toBeVisible();
@@ -214,4 +218,108 @@ test("a seeded Multiple-choice-only Assessment has no Scoring surface", async ({
   await expect(index.getByRole("tab", { name: "Scoring", exact: true })).toHaveCount(0);
   await index.getByRole("tab", { name: "Publish", exact: true }).click();
   await expect(page.getByText("No weighted Questions — answer-key-only")).toBeVisible();
+});
+
+test("assessment builder: direct draft, Add question placeholders, order persistence, icon actions and no tab ledes", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  let assessmentId = 0;
+
+  await test.step("the old new-Assessment URL redirects to the Assessments list", async () => {
+    await page.goto("/admin/assessments/new");
+    await expect(page).toHaveURL(/\/admin\/assessments$/);
+    await expect(page.getByRole("heading", { name: "Assessments", exact: true })).toBeVisible();
+  });
+
+  await test.step("New assessment creates an Untitled draft of the default type and opens Details", async () => {
+    await page.goto("/admin/assessments");
+    await page.getByRole("button", { name: "New assessment", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/assessments\/\d+\?section=details/, { timeout: 120_000 });
+    assessmentId = Number(page.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
+    expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
+    await expect(page.locator("#assessment-bar-title")).toHaveText("Untitled assessment");
+    await expect(page.getByLabel("Name")).toHaveValue("Untitled assessment");
+    await expect(page.getByLabel("Assessment type")).toHaveValue("Foundational AI Skills");
+    const index = page.getByRole("tablist", { name: "Assessment sections" });
+    await expect(index.getByRole("tab", { name: "Details", exact: true })).toHaveAttribute("aria-selected", "true");
+  });
+
+  await test.step("Add question adds placeholder rows in place without losing unsaved edits", async () => {
+    const index = page.getByRole("tablist", { name: "Assessment sections" });
+    await page.getByLabel("Description").fill("Unsaved details edit");
+    await index.getByRole("tab", { name: "Questions", exact: true }).click();
+    const list = page.getByRole("list", { name: "Ordered Questions" });
+
+    await page.getByLabel("New question type").selectOption("multiple_choice");
+    await page.getByRole("button", { name: "Add question", exact: true }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(1, { timeout: 120_000 });
+    await expect(list.getByRole("listitem").nth(0)).toContainText("New Multiple choice question");
+    await expect(list.getByRole("listitem").nth(0)).toContainText("Not ready");
+    await expect(page).toHaveURL(new RegExp(`/admin/assessments/${assessmentId}(\\?|#|$)`));
+
+    await page.getByLabel("New question type").selectOption("open_ended");
+    await page.getByRole("button", { name: "Add question", exact: true }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(2, { timeout: 120_000 });
+    await expect(list.getByRole("listitem").nth(1)).toContainText("New Single prompt question");
+    await expect(list.getByRole("listitem").nth(1)).toContainText("Not ready");
+    // Still on the Questions tab in the builder, never navigated to a Config View.
+    await expect(index.getByRole("tab", { name: "Questions", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(new RegExp(`/admin/assessments/${assessmentId}(\\?|#|$)`));
+
+    const firstRow = list.getByRole("listitem").nth(0);
+    await expect(firstRow.getByRole("link", { name: "New Multiple choice question", exact: true })).toHaveAttribute(
+      "href",
+      /\/admin\/questions\/[^/]+\/config$/,
+    );
+    const configLink = firstRow.getByRole("link", { name: "Config New Multiple choice question", exact: true });
+    await expect(configLink).toHaveAttribute("title", "Config New Multiple choice question");
+    await expect(configLink).toHaveAttribute("href", /\/admin\/questions\/[^/]+\/config$/);
+    const previewLink = firstRow.getByRole("link", { name: "Preview New Multiple choice question", exact: true });
+    await expect(previewLink).toHaveAttribute("title", "Preview New Multiple choice question");
+    await expect(previewLink).toHaveAttribute("href", /\/admin\/questions\/[^/]+\/examinee$/);
+    const sessionsLink = firstRow.getByRole("link", { name: "Sessions for New Multiple choice question", exact: true });
+    await expect(sessionsLink).toHaveAttribute("title", "Sessions for New Multiple choice question");
+    await expect(sessionsLink).toHaveAttribute("href", /\/admin\/questions\/[^/]+\/sessions$/);
+    await expect(firstRow.getByRole("button", { name: "Remove New Multiple choice question", exact: true })).toBeVisible();
+
+    await index.getByRole("tab", { name: "Details", exact: true }).click();
+    await expect(page.getByLabel("Description")).toHaveValue("Unsaved details edit");
+    await index.getByRole("tab", { name: "Questions", exact: true }).click();
+
+    // Reorder locally (drag grip keyboard fallback), then Save draft persists it.
+    const secondRow = list.getByRole("listitem").nth(1);
+    const grip = secondRow.locator("[data-reorder-grip]");
+    await grip.focus();
+    await grip.press("Alt+ArrowUp");
+    await expect(list.getByRole("listitem").nth(0)).toContainText("New Single prompt question");
+    await page.getByRole("button", { name: "Save draft" }).first().click();
+    await expect(page.getByText("Saved just now")).toBeVisible();
+
+    await page.reload();
+    const indexAfterReload = page.getByRole("tablist", { name: "Assessment sections" });
+    await indexAfterReload.getByRole("tab", { name: "Questions", exact: true }).click();
+    const reloaded = page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem");
+    await expect(reloaded).toHaveCount(2);
+    await expect(reloaded.nth(0)).toContainText("New Single prompt question");
+    await expect(reloaded.nth(1)).toContainText("New Multiple choice question");
+  });
+
+  await test.step("every builder tab drops its descriptive lede and subtitles but keeps field hints", async () => {
+    const index = page.getByRole("tablist", { name: "Assessment sections" });
+    for (const label of ["Publish", "Details", "Questions", "Scoring", "Examinees", "Attempt policy"]) {
+      await index.getByRole("tab", { name: label, exact: true }).click();
+      const panel = page.locator("#assessment-panel");
+      await expect(panel).toBeVisible();
+      await expect(panel.locator(".section-sub")).toHaveCount(0);
+    }
+    await index.getByRole("tab", { name: "Details", exact: true }).click();
+    await expect(page.getByLabel("Description")).toBeVisible();
+    await expect(page.getByText(/It groups and filters Assessments/)).toBeVisible();
+    await index.getByRole("tab", { name: "Attempt policy", exact: true }).click();
+    await expect(page.getByText(/Required\. One clock for the whole Attempt/)).toBeVisible();
+    await index.getByRole("tab", { name: "Questions", exact: true }).click();
+    await expect(page.getByText(/Add question creates a placeholder Question/)).toBeVisible();
+  });
 });

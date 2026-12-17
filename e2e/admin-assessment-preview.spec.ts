@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { Client } from "pg";
-import { createOwnedMcqQuestion } from "./support/owned-questions";
+import { createDraftAssessment, createOwnedMcqQuestion } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
 
 /**
@@ -168,21 +168,13 @@ async function createMaterialValidNotReadyQuestion(
 }
 
 async function createAssessment(page: Page, name: string): Promise<number> {
-  await page.goto("/admin/assessments");
-  await page.getByRole("link", { name: "New assessment" }).click();
-  await expect(page.getByRole("heading", { name: "New assessment", exact: true })).toBeVisible();
-  await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Create assessment" }).click();
-  await expect(page).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
-  const id = Number(page.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
-  expect(Number.isInteger(id) && id > 0).toBe(true);
-  return id;
+  return createDraftAssessment(page, name);
 }
 
 async function expectQuestionInBuilder(page: Page, title: string): Promise<void> {
   // Strict Question ownership (#394): creating a Question inside its Assessment
   // appends it to the ordered membership, so the builder shows it without a
-  // separate attach step. The product New question / Import config flow inside
+  // separate attach step. The product Add question / Import config flow inside
   // the builder is covered by rubric-config.spec.ts.
   await page.reload();
   await page.getByRole("tablist", { name: "Assessment sections" }).getByRole("tab", { name: "Questions", exact: true }).click();

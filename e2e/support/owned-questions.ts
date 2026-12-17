@@ -1,6 +1,47 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+
+/**
+ * Creates a direct draft from the Assessments list (#424): New assessment creates
+ * `Untitled assessment` immediately and opens the builder on Details, where the
+ * name is saved before the journey continues.
+ */
+export async function createDraftAssessment(page: Page, name: string): Promise<number> {
+  await page.goto("/admin/assessments");
+  await page.getByRole("button", { name: "New assessment", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/assessments\/\d+\?section=details/, { timeout: 120_000 });
+  const assessmentId = Number(page.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
+  expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
+  await page.getByLabel("Name").fill(name);
+  await page.getByRole("button", { name: "Save draft" }).first().click();
+  await expect(page.getByText("Saved just now")).toBeVisible();
+  return assessmentId;
+}
+
+/**
+ * Adds a placeholder Question from the builder's Questions tab (#424): Add
+ * question keeps the builder in place, then the new row's Config icon opens its
+ * Config View and the key is returned.
+ */
+export async function addQuestionInBuilder(
+  page: Page,
+  type: "open_ended" | "multiple_choice" | "conversation" | "ordering",
+): Promise<string> {
+  const list = page.getByRole("list", { name: "Ordered Questions" });
+  const before = await list.getByRole("listitem").count();
+  await page.getByLabel("New question type").selectOption(type);
+  await page.getByRole("button", { name: "Add question", exact: true }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(before + 1, { timeout: 120_000 });
+  const added = list.getByRole("listitem").last();
+  await expect(added).toContainText("Not ready");
+  await added.getByRole("link", { name: /^Config / }).click();
+  await page.waitForURL(/\/admin\/questions\/[^/]+\/config/, { timeout: 120_000 });
+  const key = page.url().match(/\/admin\/questions\/([^/]+)\/config/)?.[1] ?? "";
+  expect(key).not.toBe("");
+  return key;
+}
+
 /**
  * Creates a deterministic Multiple choice Question inside its owning Assessment
  * through the admin create seam (#394). Strict ownership means an Assessment can

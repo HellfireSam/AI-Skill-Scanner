@@ -18,10 +18,16 @@ Creating a Question inside an Assessment (`ownerAssessmentId`) appends it to the
 
 ## Authoring flow
 
-- Assessment builder **Questions**: New question (choose type only) → POST
-  `/api/admin/assessments/[id]/questions` → creates the draft owned by the Assessment with
-  auto-title and opens Config View. **Import config** parses the file, clones Assets, validates
-  reference attachments and creates the Question owned by the Assessment.
+- Assessments list **New assessment** creates the draft immediately (`Untitled assessment`,
+  default type) and opens the builder on Details; the old `/admin/assessments/new` form redirects
+  to the list (#424).
+- Assessment builder **Questions**: **Add question** (choose type only) → POST
+  `/api/admin/assessments/[id]/questions` → creates a real draft owned by the Assessment titled
+  `New {Question type} question`, Not ready, appended to the ordered membership, and the Questions
+  tab appends it in place without navigating or dropping unsaved builder edits (#424). The row
+  title / pen opens Config View; Config, Preview and Sessions are icon actions with tooltips and
+  accessible names. **Import config** parses the file, clones Assets, validates reference
+  attachments, creates the Question owned by the Assessment and opens Config View.
 - Config View, Preview and per-Question Sessions are reachable from the owning Assessment; the
   Config View breadcrumb links to Assessments. The old Question picker, `/admin/questions` list and
   global `/admin/questions/new` page are retired (both redirect to `/admin/assessments`).

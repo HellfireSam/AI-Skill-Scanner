@@ -8,6 +8,7 @@ import { EditIcon, EyeIcon } from "@/components/icons";
 import { AssessmentDeleteButton } from "@/components/assessments/AssessmentDeleteButton";
 import type { AssessmentStatus } from "@/lib/types";
 import { ASSESSMENT_TYPES, isAssessmentType, type AssessmentType } from "@/lib/classification-taxonomy";
+import { createAssessmentAction } from "./actions";
 
 
 export const dynamic = "force-dynamic";
@@ -67,9 +68,11 @@ export default async function AssessmentsPage({
         title="Assessments"
         subtitle="Assessments delivered to named Examinees, each with one required type and one shared Attempt policy."
         actions={
-          <Link href="/admin/assessments/new" className="btn btn-primary">
-            New assessment
-          </Link>
+          <form action={createAssessmentAction}>
+            <button type="submit" className="btn btn-primary">
+              New assessment
+            </button>
+          </form>
         }
       />
 

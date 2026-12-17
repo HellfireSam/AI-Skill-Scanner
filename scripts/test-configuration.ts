@@ -883,6 +883,92 @@ async function testQuestionCreationOwnership(organizationId: number, admin: Auth
 }
 
 /**
+ * Builder placeholder Questions (#424): Add question creates a real draft owned
+ * by the Assessment with the human type title and Not-ready defaults, and its
+ * create response carries the builder row summary so the Questions tab can append
+ * it in place.
+ */
+async function testBuilderPlaceholderQuestions(
+  organizationId: number,
+  admin: AuthIdentity,
+): Promise<void> {
+  const cookie = (await createSessionCookie(admin)).header;
+  const owner = await createAssessment(organizationId, { name: "Placeholder questions assessment" });
+  const create = (type: "multiple_choice" | "open_ended") =>
+    createAssessmentQuestionRoute(
+      request("POST", `/api/admin/assessments/${owner.id}/questions`, cookie, { mode: "new", type }),
+      { params: Promise.resolve({ id: String(owner.id) }) },
+    );
+
+  const mcResponse = await create("multiple_choice");
+  const mcBody = await body<{
+    ok?: boolean;
+    key?: string;
+    error?: string;
+    question?: {
+      id: number;
+      key: string;
+      title: string;
+      type: string;
+      ready: boolean;
+      readyReason: string;
+      materialValid: boolean;
+      materialReason: string;
+    };
+  }>(mcResponse);
+  assert(
+    mcResponse.status === 200 && mcBody.ok === true && typeof mcBody.key === "string",
+    `Add question creates a Multiple choice placeholder (${mcBody.error ?? mcResponse.status})`,
+  );
+  if (typeof mcBody.key !== "string") return;
+  const mcQuestion = await reload(organizationId, mcBody.key);
+  equal(mcQuestion.title, "New Multiple choice question", "the placeholder title uses the human Question type label");
+  equal(mcQuestion.type, "multiple_choice", "the placeholder keeps the chosen Question type");
+  equal(mcQuestion.ownerAssessmentId, owner.id, "the placeholder is owned by the Assessment");
+  equal(mcQuestion.options.length, 4, "the Multiple choice placeholder starts with its A–D default options");
+  assert(
+    mcQuestion.options.every((option) => option.isCorrect === false),
+    "the Multiple choice placeholder marks no answer correct, so it stays Not ready",
+  );
+  equal(
+    checkReadiness(mcQuestion, null).status,
+    "not_ready",
+    "the Multiple choice placeholder is persisted Not ready",
+  );
+  equal(mcBody.question?.id, mcQuestion.id, "the create response returns the new Question id for local append");
+  equal(mcBody.question?.title, "New Multiple choice question", "the create response returns the builder row title");
+  equal(mcBody.question?.type, "multiple_choice", "the create response returns the builder row type");
+  equal(mcBody.question?.ready, false, "the create response reports the placeholder Not ready");
+
+  const openResponse = await create("open_ended");
+  const openBody = await body<{
+    ok?: boolean;
+    key?: string;
+    error?: string;
+    question?: { title: string; ready: boolean };
+  }>(openResponse);
+  assert(
+    openResponse.status === 200 && openBody.ok === true && typeof openBody.key === "string",
+    `Add question creates a Single prompt placeholder (${openBody.error ?? openResponse.status})`,
+  );
+  if (typeof openBody.key !== "string") return;
+  const openQuestion = await reload(organizationId, openBody.key);
+  equal(openQuestion.title, "New Single prompt question", "the Single prompt placeholder uses its human type label");
+  assert(
+    openQuestion.configuration !== null,
+    "the Single prompt placeholder carries the default configuration so its Config View opens",
+  );
+  equal(openBody.question?.ready, false, "the Single prompt placeholder reports Not ready");
+
+  const assessment = await getAssessment(organizationId, owner.id);
+  const memberIds = assessment?.questions.map((entry) => entry.questionId) ?? [];
+  equal(memberIds.length, 2, "both placeholders join the Assessment's ordered membership as they are added");
+  equal(memberIds[0], mcQuestion.id, "the first placeholder is appended first");
+  equal(memberIds[1], openQuestion.id, "the second placeholder is appended after it");
+  equal(assessment?.name, "Placeholder questions assessment", "the owning Assessment is unchanged by adding placeholders");
+}
+
+/**
  * Ordering authoring (#401): creation inside an Assessment, the default empty item
  * set, save/version/reload of the authored item order (the answer key), Rationale,
  * no Materials (#421), export and import round-trip, and Ready.
@@ -3171,6 +3257,10 @@ testCase(
 testCase(
   "Question creation requires its owning Assessment (#394)",
   withShared(({ organizationId, admin }) => testQuestionCreationOwnership(organizationId, admin)),
+);
+testCase(
+  "Assessment builder placeholder Questions (#424)",
+  withShared(({ organizationId, admin }) => testBuilderPlaceholderQuestions(organizationId, admin)),
 );
 testCase(
   "Ordering authoring: creation, item order as answer key, Rationale, no Materials and export/import (#401, #421)",

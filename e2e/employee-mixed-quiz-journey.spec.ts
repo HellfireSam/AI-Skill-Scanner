@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createOwnedMcqQuestion, createReadyWeightedCopy } from "./support/owned-questions";
+import { createDraftAssessment, createOwnedMcqQuestion, createReadyWeightedCopy } from "./support/owned-questions";
 
 /**
  * Browser coverage for the **all-assessment quiz journey** on a mixed Assessment
@@ -70,13 +70,7 @@ test("mixed MCQ + Single prompt Attempt: arrows, saved answers, no early judging
   try {
     await test.step("admin creates and publishes the mixed two-Question Assessment for the review Employee", async () => {
       await signIn(admin, ADMIN_EMAIL, ADMIN_PASSWORD, /\/admin\/dashboard$/);
-      await admin.goto("/admin/assessments/new");
-      await expect(admin.getByRole("heading", { name: "New assessment", exact: true })).toBeVisible();
-      await admin.getByLabel("Name").fill(assessmentName);
-      await admin.getByRole("button", { name: "Create assessment" }).click();
-      await expect(admin).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
-      assessmentId = Number(admin.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
-      expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
+      assessmentId = await createDraftAssessment(admin, assessmentName);
 
       const sections = admin.getByRole("tablist", { name: "Assessment sections" });
       await sections.getByRole("tab", { name: "Questions", exact: true }).click();

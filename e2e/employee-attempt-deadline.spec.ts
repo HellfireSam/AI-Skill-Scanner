@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createOwnedMcqQuestion } from "./support/owned-questions";
+import { createDraftAssessment, createOwnedMcqQuestion } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
 import { Client } from "pg";
 
@@ -106,14 +106,7 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
       const inviteUrl = (await inviteLink.textContent())?.trim();
       expect(inviteUrl).toBeTruthy();
 
-      await admin.goto("/admin/assessments");
-      await admin.getByRole("link", { name: "New assessment" }).click();
-      await expect(admin.getByRole("heading", { name: "New assessment", exact: true })).toBeVisible();
-      await admin.getByLabel("Name").fill(assessmentName);
-      await admin.getByRole("button", { name: "Create assessment" }).click();
-      await expect(admin).toHaveURL(/\/admin\/assessments\/\d+\?section=details/);
-      assessmentId = Number(new URL(admin.url()).pathname.split("/").pop());
-      expect(Number.isInteger(assessmentId) && assessmentId > 0).toBe(true);
+      assessmentId = await createDraftAssessment(admin, assessmentName);
 
       const sections = admin.getByRole("tablist", { name: "Assessment sections" });
       MCQ_KEY = await createOwnedMcqQuestion(admin, {

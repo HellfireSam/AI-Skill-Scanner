@@ -65,8 +65,10 @@ test("file actions: Export in the page head and Import inside the Assessment bui
 
   await test.step("Import config inside the Assessment builder refuses a malformed file inline", async () => {
     await openDraftBuilderQuestions(page);
-    // The Question type is chosen in the builder, not the retired global New question page.
+    // The Question type is chosen in the builder, not the retired global New question page;
+    // Add question adds placeholders in place (#424).
     await expect(page.getByLabel("New question type")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add question", exact: true })).toBeVisible();
     await expect(page.getByLabel("Time limit (minutes)")).toHaveCount(0);
     await page.getByLabel("Configuration file to import").setInputFiles({
       name: "bad-config.json",
