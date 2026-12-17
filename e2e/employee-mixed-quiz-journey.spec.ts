@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import {
+  addExamineeInBuilder,
   createDraftAssessment,
   createOwnedMcqQuestion,
   createReadyWeightedCopy,
+  selectedExamineesRows,
 } from "./support/owned-questions";
 import {
   expectSimpleAnswerKeySurface,
@@ -106,15 +108,8 @@ test("mixed MCQ + Single prompt Attempt: arrows, saved answers, no early judging
       await expect(admin.getByText("Saved just now")).toBeVisible();
 
       await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
-      await admin.getByLabel("Search the directory").fill(EMPLOYEE_EMAIL);
-      const searchResult = admin
-        .getByRole("list", { name: "Search results" })
-        .getByRole("listitem")
-        .filter({ hasText: EMPLOYEE_EMAIL })
-        .first();
-      await expect(searchResult).toBeVisible();
-      await searchResult.getByRole("button", { name: "Add", exact: true }).click();
-      await expect(admin.getByRole("list", { name: "Named Examinees" }).getByRole("listitem")).toHaveCount(1);
+      await addExamineeInBuilder(admin, EMPLOYEE_EMAIL);
+      await expect(selectedExamineesRows(admin)).toHaveCount(1);
       await admin.getByRole("button", { name: "Save draft" }).first().click();
       await expect(admin.getByText("Saved just now")).toBeVisible();
 

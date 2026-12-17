@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { createDraftAssessment, createOwnedMcqQuestion } from "./support/owned-questions";
+import { addExamineeInBuilder, createDraftAssessment, createOwnedMcqQuestion, selectedExamineesRows } from "./support/owned-questions";
 
 /**
  * Browser coverage for the employee **Assessments list** (#342, #417; two tabs,
@@ -120,9 +120,7 @@ async function republishSeededAssessment(admin: Page, name: string, examineeEmai
   await admin.getByRole("link", { name, exact: true }).click();
   const sections = admin.getByRole("tablist", { name: "Assessment sections" });
   await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
-  await admin.getByLabel("Search the directory").fill(examineeEmail);
-  const results = admin.getByRole("list", { name: "Search results" });
-  await results.getByRole("button", { name: "Add", exact: true }).click();
+  await addExamineeInBuilder(admin, examineeEmail);
   await admin.getByRole("button", { name: "Save draft" }).first().click();
   await expect(admin.getByText("Saved just now")).toBeVisible();
   await sections.getByRole("tab", { name: "Publish", exact: true }).click();
@@ -166,10 +164,8 @@ async function createDedicatedAssessment(
 
   // Examinees: deliver by name only, so the Assessment reaches this employee alone.
   await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
-  await admin.getByLabel("Search the directory").fill(input.examineeEmail);
-  const results = admin.getByRole("list", { name: "Search results" });
-  await results.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(admin.getByRole("list", { name: "Named Examinees" }).getByRole("listitem")).toHaveCount(1);
+  await addExamineeInBuilder(admin, input.examineeEmail);
+  await expect(selectedExamineesRows(admin)).toHaveCount(1);
   await admin.getByRole("button", { name: "Save draft" }).first().click();
   await expect(admin.getByText("Saved just now")).toBeVisible();
 

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { createDraftAssessment, createReadyWeightedCopy, rebaselineReadyCopy } from "./support/owned-questions";
+import { addExamineeInBuilder, createDraftAssessment, createReadyWeightedCopy, rebaselineReadyCopy, selectedExamineesRows } from "./support/owned-questions";
 
 /**
  * Browser coverage for the Question content controls (#389): the three Allow
@@ -213,15 +213,8 @@ test("question content controls: copy protection and per-Material download enfor
       await admin.goto(`/admin/assessments/${assessmentId}`);
       const sections = admin.getByRole("tablist", { name: "Assessment sections" });
       await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
-      await admin.getByLabel("Search the directory").fill(employeeEmail);
-      const result = admin
-        .getByRole("list", { name: "Search results" })
-        .getByRole("listitem")
-        .filter({ hasText: employeeEmail })
-        .first();
-      await expect(result).toBeVisible();
-      await result.getByRole("button", { name: "Add", exact: true }).click();
-      await expect(admin.getByRole("list", { name: "Named Examinees" }).getByRole("listitem")).toHaveCount(1);
+      await addExamineeInBuilder(admin, employeeEmail);
+      await expect(selectedExamineesRows(admin)).toHaveCount(1);
       await admin.getByRole("button", { name: "Save draft" }).first().click();
       await expect(admin.getByText("Saved just now")).toBeVisible();
       await sections.getByRole("tab", { name: "Publish", exact: true }).click();

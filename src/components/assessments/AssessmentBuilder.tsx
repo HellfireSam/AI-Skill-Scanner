@@ -11,7 +11,7 @@
  * and can only run when every Question is Ready and the weights are valid.
  */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -57,7 +57,22 @@ import {
 } from "@/lib/types";
 import { EmptyState, IconActionButton, IconActionLink, SectionHeading, Stamp, TypeMark } from "@/components/ui";
 import { CloseIcon, EditIcon, EyeIcon, ListIcon, PlusIcon } from "@/components/icons";
+import { Dialog } from "@/components/Dialog";
+import { ListControls } from "@/components/ListControls";
+import {
+  clearExamineeIds,
+  defaultExamineeDirectoryControls,
+  examineeDirectorySpec,
+  filterExamineeDirectoryRows,
+  normalizeExamineeDirectoryControls,
+  selectExamineeIds,
+  sortExamineeDirectoryRows,
+  toggleExamineeSelection,
+  type ExamineeDirectorySort,
+} from "@/lib/examinee-directory";
+import type { ListControlsState } from "@/lib/list-controls";
 import { AssessmentDeleteButton } from "@/components/assessments/AssessmentDeleteButton";
+import styles from "@/components/assessments/AssessmentExaminees.module.css";
 import { ReorderGrip } from "@/components/reorder/ReorderGrip";
 import { useReorder } from "@/components/reorder/useReorder";
 
@@ -889,6 +904,7 @@ function ScoringSection({
 function ExamineesSection({
   draft,
   setDraft,
+  functionOptions,
   employeeOptions,
   examineeCount,
 }: {
@@ -898,191 +914,254 @@ function ExamineesSection({
   employeeOptions: AssessmentEmployeeOption[];
   examineeCount: number;
 }) {
-  const [search, setSearch] = useState("");
-  const [functionFilter, setFunctionFilter] = useState<string>("");
-  const [departmentFilter, setDepartmentFilter] = useState<string>("");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [controls, setControls] = useState<ListControlsState<ExamineeDirectorySort>>(() =>
+    defaultExamineeDirectoryControls(),
+  );
+  const openButtonRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  const selectedIds = new Set(draft.examineeIds);
   const namedEmployees = draft.examineeIds
     .map((id) => employeeOptions.find((employee) => employee.id === id))
     .filter((employee): employee is AssessmentEmployeeOption => employee !== undefined);
-  const needle = search.trim().toLowerCase();
-  const departments = [
-    ...new Set(employeeOptions.map((employee) => employee.departmentName).filter((name): name is string => Boolean(name))),
-  ].sort((left, right) => left.localeCompare(right));
-  const filteredEmployees = employeeOptions
-    .filter((employee) => functionFilter === "" || String(employee.functionId) === functionFilter)
-    .filter((employee) => departmentFilter === "" || employee.departmentName === departmentFilter)
-    .filter(
-      (employee) =>
-        needle === "" ||
-        employee.name.toLowerCase().includes(needle) ||
-        employee.email.toLowerCase().includes(needle) ||
-        employee.functionName.toLowerCase().includes(needle) ||
-        (employee.departmentName ?? "").toLowerCase().includes(needle),
-    );
-  const candidates = filteredEmployees.slice(0, 8);
-  const selectAllMatching = () =>
+  const spec = examineeDirectorySpec(functionOptions, employeeOptions, controls.filters.function ?? "");
+  const filteredEmployees = sortExamineeDirectoryRows(
+    filterExamineeDirectoryRows(employeeOptions, controls),
+    controls.sort,
+  );
+  const matchingIds = filteredEmployees.map((employee) => employee.id);
+
+  function openDrawer(): void {
+    setDrawerOpen(true);
+  }
+
+  function closeDrawer(): void {
+    setDrawerOpen(false);
+  }
+
+  function changeControls(next: ListControlsState<ExamineeDirectorySort>): void {
+    setControls(normalizeExamineeDirectoryControls(next, functionOptions, employeeOptions));
+  }
+
+  function toggleEmployee(employeeId: number): void {
     setDraft((current) => ({
       ...current,
-      examineeIds: [...new Set([...current.examineeIds, ...filteredEmployees.map((employee) => employee.id)])],
+      examineeIds: toggleExamineeSelection(current.examineeIds, employeeId),
     }));
-  const clearMatching = () =>
-    setDraft((current) => {
-      const remove = new Set(filteredEmployees.map((employee) => employee.id));
-      return { ...current, examineeIds: current.examineeIds.filter((id) => !remove.has(id)) };
-    });
+  }
+
+  function removeEmployee(employeeId: number): void {
+    setDraft((current) => ({
+      ...current,
+      examineeIds: current.examineeIds.filter((id) => id !== employeeId),
+    }));
+  }
+
+  function selectAllMatching(): void {
+    setDraft((current) => ({
+      ...current,
+      examineeIds: selectExamineeIds(current.examineeIds, matchingIds),
+    }));
+  }
+
+  function clearMatching(): void {
+    setDraft((current) => ({
+      ...current,
+      examineeIds: clearExamineeIds(current.examineeIds, matchingIds),
+    }));
+  }
+
+  // The shared Dialog owns focus-on-open, the Tab trap, Escape/backdrop close
+  // and the page scroll lock. The caller returns focus to Add examinee on close;
+  // the frame retry keeps focus on the trigger after a backdrop pointer click.
+  useEffect(() => {
+    if (!wasOpen.current || drawerOpen) {
+      wasOpen.current = drawerOpen;
+      return undefined;
+    }
+    wasOpen.current = false;
+    openButtonRef.current?.focus();
+    const frame = requestAnimationFrame(() => openButtonRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [drawerOpen]);
 
   return (
-    <div className="space-y-6">
-      <section className="plate" id="examinees-named" aria-label="Named Examinees">
+    <>
+      <section className="plate scroll-mt-20" id="examinees-selected" aria-label="Selected Examinees">
         <div className="plate-head">
           <SectionHeading
-            title="Named Examinees"
-            aside={<span className="text-[12.5px] text-muted">{examineeCount} Examinees selected</span>}
+            title="Selected Examinees"
+            aside={
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-[12.5px] text-muted">{examineeCount} Examinees selected</span>
+                <button
+                  ref={openButtonRef}
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  aria-haspopup="dialog"
+                  aria-controls="examinee-drawer"
+                  aria-expanded={drawerOpen}
+                  onClick={openDrawer}
+                >
+                  <PlusIcon className="icon" aria-hidden="true" />
+                  Add examinee
+                </button>
+              </div>
+            }
           />
         </div>
         <div className="plate-body">
-          <div className="grid gap-3 border border-rule bg-band px-3.5 py-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <div>
-              <label className="label" htmlFor="examinee-function-filter">
-                Filter by Function (convenience)
-              </label>
-              <select
-                id="examinee-function-filter"
-                className="select"
-                value={functionFilter}
-                onChange={(event) => setFunctionFilter(event.target.value)}
-              >
-                <option value="">All Functions</option>
-                {Array.from(new Map(employeeOptions.map((employee) => [employee.functionId, employee.functionName])).entries()).map(
-                  ([id, name]) => (
-                    <option key={id} value={String(id)}>
-                      {name}
-                    </option>
-                  ),
-                )}
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="examinee-department-filter">
-                Filter by Department (convenience)
-              </label>
-              <select
-                id="examinee-department-filter"
-                className="select"
-                value={departmentFilter}
-                onChange={(event) => setDepartmentFilter(event.target.value)}
-              >
-                <option value="">All Departments</option>
-                {departments.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={selectAllMatching}
-                disabled={filteredEmployees.length === 0}
-              >
-                Add all matching
-              </button>
-              <button
-                type="button"
-                className="btn btn-quiet btn-sm"
-                onClick={clearMatching}
-                disabled={filteredEmployees.length === 0}
-              >
-                Remove all matching
-              </button>
-            </div>
-            <p className="hint sm:col-span-3">
-              Bulk selection only adds or removes explicit named Examinees. Function and Department are not stored on the
-              Assessment, and adding a newly-created employee later requires publishing a new version.
-            </p>
-          </div>
-
-          <label className="label mt-5" htmlFor="examinee-search">
-            Search the directory
-          </label>
-          <input
-            id="examinee-search"
-            className="input"
-            type="search"
-            placeholder="Search by name, email, Function or Department"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          {needle === "" && functionFilter === "" && departmentFilter === "" ? null : (
-            <ul className="mt-3 space-y-1.5" aria-label="Search results">
-              {candidates.length === 0 ? (
-                <li className="text-[12.5px] text-muted">No employees match.</li>
-              ) : (
-                candidates.map((employee) => {
-                  const selected = draft.examineeIds.includes(employee.id);
-                  return (
-                    <li key={employee.id} className="flex items-baseline justify-between gap-4 border border-rule px-3 py-2">
-                      <span className="min-w-0">
-                        <span className="text-[13px] text-ink">{employee.name}</span>
-                        <span className="ml-2 text-[12px] text-muted">
-                          {employee.jobTitle} · {employee.functionName}
-                          {employee.departmentName ? ` / ${employee.departmentName}` : ""} · {employee.email}
-                        </span>
-                      </span>
-                      {selected ? (
-                        <span className="text-[12px] font-medium text-faint">Selected</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-secondary text-[12px]"
-                          onClick={() => setDraft((current) => ({ ...current, examineeIds: [...current.examineeIds, employee.id] }))}
-                        >
-                          Add
-                        </button>
-                      )}
-                    </li>
-                  );
-                })
-              )}
-            </ul>
-          )}
-
-          <h3 className="mt-6 text-[13px] font-medium text-muted">Selected Examinees</h3>
           {namedEmployees.length === 0 ? (
             <p className="mt-2 text-[12.5px] text-muted">No Examinees selected yet.</p>
           ) : (
-            <ul className="mt-2 space-y-1.5" aria-label="Named Examinees">
-              {namedEmployees.map((employee) => (
-                <li key={employee.id} className="flex items-baseline justify-between gap-4 border border-rule px-3 py-2">
-                  <span className="min-w-0">
-                    <span className="text-[13px] text-ink">{employee.name}</span>
-                    <span className="ml-2 text-[12px] text-muted">
-                      {employee.jobTitle} · {employee.functionName}
-                      {employee.departmentName ? ` / ${employee.departmentName}` : ""} · {employee.email}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-quiet p-1 text-signal"
-                    aria-label={`Remove ${employee.name}`}
-                    onClick={() =>
-                      setDraft((current) => ({
-                        ...current,
-                        examineeIds: current.examineeIds.filter((id) => id !== employee.id),
-                      }))
-                    }
-                  >
-                    <CloseIcon aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className={`table-wrap ${styles.selectedTableWrap}`}>
+              <table className="data" aria-label="Selected Examinees">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Job title</th>
+                    <th>Function</th>
+                    <th>Department</th>
+                    <th>Remove</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {namedEmployees.map((employee) => (
+                    <tr key={employee.id}>
+                      <td>
+                        <span className={styles.rowName}>{employee.name}</span>
+                      </td>
+                      <td className="muted">{employee.email}</td>
+                      <td>{employee.jobTitle}</td>
+                      <td>{employee.functionName}</td>
+                      <td>{employee.departmentName ?? "—"}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-quiet btn-sm text-signal"
+                          aria-label={`Remove ${employee.name}`}
+                          onClick={() => removeEmployee(employee.id)}
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </section>
-    </div>
+
+      {drawerOpen ? (
+        <Dialog
+          id="examinee-drawer"
+          labelledBy="examinee-drawer-title"
+          onClose={closeDrawer}
+          panelClassName={styles.drawer}
+        >
+          <div className="replay-head">
+            <div className="min-w-0">
+              <h2 className="replay-title" id="examinee-drawer-title">
+                Add examinee
+              </h2>
+              <p className="section-sub">
+                Select employees from the directory. Changes apply to the builder draft; save the draft to keep them
+              </p>
+            </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={closeDrawer}>
+              <CloseIcon className="icon" aria-hidden="true" />
+              Close
+            </button>
+          </div>
+
+          <div className={styles.drawerBody}>
+            <ListControls
+              mode="controlled"
+              spec={spec}
+              value={controls}
+              onChange={changeControls}
+              resultCount={filteredEmployees.length}
+              totalCount={employeeOptions.length}
+              resultNoun="employee"
+              resultNounPlural="employees"
+            />
+            <div className={styles.bulkRow}>
+              <p role="status" aria-live="polite" className={styles.selectedCount}>
+                {examineeCount} Examinees selected
+              </p>
+              <div className={styles.bulkActions}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={selectAllMatching}
+                  disabled={filteredEmployees.length === 0}
+                >
+                  Select all matching
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  onClick={clearMatching}
+                  disabled={filteredEmployees.length === 0}
+                >
+                  Clear matching
+                </button>
+              </div>
+            </div>
+            <div className={styles.tableScroll}>
+              <table className="data" aria-label="Employee directory">
+                <thead>
+                  <tr>
+                    <th className={styles.checkCell}>
+                      <span className="sr-only">Select</span>
+                    </th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Job title</th>
+                    <th>Function</th>
+                    <th>Department</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredEmployees.map((employee) => (
+                    <tr key={employee.id}>
+                      <td className={styles.checkCell}>
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(employee.id)}
+                          aria-label={`Select ${employee.name}`}
+                          onChange={() => toggleEmployee(employee.id)}
+                        />
+                      </td>
+                      <td>
+                        <span className={styles.rowName}>{employee.name}</span>
+                      </td>
+                      <td className="muted">{employee.email}</td>
+                      <td>{employee.jobTitle}</td>
+                      <td>{employee.functionName}</td>
+                      <td>{employee.departmentName ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {filteredEmployees.length === 0 ? (
+                <p className={styles.emptyMatch}>No employees match those filters</p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className={styles.drawerFoot}>
+            <button type="button" className="btn btn-primary" onClick={closeDrawer}>
+              Done
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
+    </>
   );
 }
 

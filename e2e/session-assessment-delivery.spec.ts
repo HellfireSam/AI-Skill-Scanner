@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { addExamineeInBuilder } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
 import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 
@@ -100,11 +101,7 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
       // #393: delivery is by explicit named Examinee, so add the new IT account
       // before publishing the snapshot that will deliver to them.
       await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
-      await admin.getByLabel("Search the directory").fill(employeeEmail);
-      await admin
-        .getByRole("list", { name: "Search results" })
-        .getByRole("button", { name: "Add", exact: true })
-        .click();
+      await addExamineeInBuilder(admin, employeeEmail);
       await admin.getByRole("button", { name: "Save draft" }).first().click();
       await expect(admin.getByText("Saved just now")).toBeVisible();
       await sections.getByRole("tab", { name: "Publish", exact: true }).click();

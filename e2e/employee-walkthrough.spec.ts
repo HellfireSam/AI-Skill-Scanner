@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createDraftAssessment, createOwnedMcqQuestion } from "./support/owned-questions";
+import { addExamineeInBuilder, createDraftAssessment, createOwnedMcqQuestion, selectedExamineesRows } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
 import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 
@@ -138,14 +138,8 @@ async function createDedicatedAssessment(
 
   // Examinees: deliver by name only, so the Assessment reaches Amara alone.
   await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
-  await admin.getByLabel("Search the directory").fill(input.examineeEmail);
-  const results = admin.getByRole("list", { name: "Search results" });
-  const target = results.getByRole("listitem").filter({ hasText: input.examineeEmail }).first();
-  await expect(target).toBeVisible();
-  await target.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(
-    admin.getByRole("list", { name: "Named Examinees" }).getByRole("listitem"),
-  ).toHaveCount(1);
+  await addExamineeInBuilder(admin, input.examineeEmail);
+  await expect(selectedExamineesRows(admin)).toHaveCount(1);
   await admin.getByRole("button", { name: "Save draft" }).first().click();
   await expect(admin.getByText("Saved just now")).toBeVisible();
 
