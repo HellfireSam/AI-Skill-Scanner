@@ -320,8 +320,9 @@ async function main() {
     // The per-Assessment result (T-20261214-002 / T-20261216-001) is its own
     // route with a route-scoped CSS Module; without its stylesheet the captured
     // page would render unstyled, so collect it from the same employee session
-    // (the review employee's seeded Prompt foundations report).
-    styleContexts.push({ context: employeeStyles, path: "/employee/assessments/1047/result" });
+    // (the review employee's seeded Prompt foundations report; the pilot-seed
+    // assessment id is 1137 after the 17 December reseed).
+    styleContexts.push({ context: employeeStyles, path: "/employee/assessments/1137/result" });
   } catch (error) {
     console.warn(`employee styles skipped: ${String(error.message || error)}`);
   }

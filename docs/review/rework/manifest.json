@@ -1,8 +1,8 @@
 {
   "title": "Rework space",
   "description": "Confirmed changes only. Unconfirmed tickets are not reflected here.",
-  "updatedAt": "2026-12-17T13:50:58.156Z",
-  "sourceCommit": "7f3536c",
+  "updatedAt": "2026-12-17T16:11:57.993Z",
+  "sourceCommit": "9d18a77",
   "capturedFrom": "http://127.0.0.1:3100",
   "defaultNode": "admin-dashboard",
   "groups": [
@@ -221,8 +221,9 @@
     "admin-accounts": {
       "label": "Manage accounts",
       "group": "Admin · People",
-      "src": "../src/pages/admin-accounts.html",
-      "path": "/admin/people"
+      "src": "../tickets/T-20261214-004/proposal/manage-accounts.html",
+      "path": "/admin/people",
+      "reworkTicket": "T-20261214-004"
     },
     "admin-usage-cost": {
       "label": "Usage & cost",
@@ -251,9 +252,9 @@
     "employee-home": {
       "label": "Employee home",
       "group": "Employee · Home",
-      "src": "../tickets/T-20261211-001/proposal/employee-home-reference.html",
+      "src": "../tickets/T-20261217-001/proposal/employee-dashboard.html",
       "path": "/employee",
-      "reworkTicket": "T-20261211-001"
+      "reworkTicket": "T-20261217-001"
     },
     "employee-assessment-result": {
       "label": "Assessment report · Examinee",
@@ -316,6 +317,8 @@
     "T-20261211-002",
     "T-20261214-001",
     "T-20261214-002",
-    "T-20261216-001"
+    "T-20261214-004",
+    "T-20261216-001",
+    "T-20261217-001"
   ]
 }
