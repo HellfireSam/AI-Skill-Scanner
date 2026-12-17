@@ -1,0 +1,22 @@
+{
+  "id": "T-20261217-001",
+  "title": "Employee dashboard — revise the employee home",
+  "status": "consideration",
+  "target": "uiux",
+  "issuedBy": "HellfireSam",
+  "nodes": [
+    "employee-home"
+  ],
+  "brief": "Revise the Dashboard view for the employee role — the `employee-home` screen at `/employee`, labelled **Dashboard** in the employee nav.\n\nThis ticket starts from a **1:1 mimic of the current shipped Employee dashboard** so the issuer can write revision comments against the real screen; the revision proposal follows those comments. The first screen must keep the current layout, copy, figures, chrome and states unchanged, open full-tab at 1440 desktop, and work directly in a tab (no iframe-specific CSS/JS). The review bar is the only addition; `?chrome=0` hides it for a pixel-identical screen.\n\nThe current source tree capture predates the recent employee-home changes, so the baseline is taken from the current `src` build (main) rather than the older captured page. Existing open tickets that also touch `employee-home` — T-20261214-005 (dashboard sizing) and T-20261214-006 (employee walkthrough home) — are not changed by this ticket.",
+  "summary": "",
+  "createdAt": "2026-12-17T09:43:38.737Z",
+  "updatedAt": "2026-12-17T09:43:38.737Z",
+  "confirmedAt": null,
+  "implementedAt": null,
+  "proposal": {
+    "screens": {},
+    "nodes": {},
+    "groups": null
+  },
+  "notes": ""
+}
