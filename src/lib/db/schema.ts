@@ -334,6 +334,12 @@ export const validations = pgTable(
     configurationVersion: integer("configuration_version"),
     harnessHash: text("harness_hash"),
     /**
+     * The effective dimension weights the Reference Score and roll-up used (#428):
+     * JSON `{weights, source, assessmentId, reason, resolvedAt}`. Null on legacy
+     * records, which read with the Question's recorded weights or unknown.
+     */
+    effectiveWeightsJson: text("effective_weights_json"),
+    /**
      * One row per validation run: `queued` when the admin triggers it,
      * `running` while the worker executes it, then `passed` or `failed`.
      * Rows written before queued validation landed default to `passed`.

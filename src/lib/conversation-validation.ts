@@ -49,12 +49,14 @@ import { referenceScoreOf, tokenEfficiencyTarget } from "./scoring";
 import { resolveTokenGoals } from "./session-limits";
 import { conversationJudgeIdentity } from "./question-configuration";
 import { buildValidationDimensionRollup } from "./validation-report";
+import { resolveValidationEffectiveWeights } from "./validation-resolve";
 import type {
   ConversationJudgeIdentity,
   DeveloperMaterial,
   QuestionRecord,
   SettledValidationResult,
   ValidationCaseResult,
+  ValidationEffectiveWeights,
   ValidationReplayTurn,
 } from "./types";
 
@@ -88,6 +90,12 @@ export interface ConversationReplayOptions {
   conversationJudgeRunner?: (request: ConversationJudgeRequest) => Promise<ConversationJudgeWorkerRun>;
   /** Object storage for reference-only attachment bytes; defaults to the process adapter. */
   objectStorage?: ObjectStorage;
+  /** The Organization scoping the owning-Assessment weight lookup (#428). */
+  organizationId?: number | null;
+  /** The already-resolved effective weights; absent means resolve at replay time (#428). */
+  effectiveWeights?: ValidationEffectiveWeights | null;
+  /** The replay-time resolution timestamp; defaults to now. */
+  resolvedAt?: string;
 }
 
 /**
@@ -136,6 +144,17 @@ export async function evaluateConversationGoldenScript(
   };
   const results: ValidationCaseResult[] = [];
   const messages: ConversationMessage[] = [];
+  // #428: resolve the owning Assessment's current dimension weights at replay
+  // time unless the caller already resolved them for this certificate.
+  const resolvedAt = options.resolvedAt ?? new Date().toISOString();
+  const effectiveWeights =
+    options.effectiveWeights !== undefined
+      ? options.effectiveWeights
+      : await resolveValidationEffectiveWeights({
+          question,
+          organizationId: options.organizationId,
+          resolvedAt,
+        });
 
   // Files Out: the replay offers the same built-in document Tool a live Turn
   // offers, so the certificate proves the Agent can produce the file deliverable
@@ -296,10 +315,17 @@ export async function evaluateConversationGoldenScript(
   let assessmentError: string | null = blockedReason;
   let judgeIdentity: ConversationJudgeIdentity | null = null;
   if (blockedReason === null && question.fields.length > 0) {
-    const judged = await assessReferenceConversation(question, material, options, results, {
-      submission: composedSubmission,
-      artifacts: replayArtifacts,
-    });
+    const judged = await assessReferenceConversation(
+      question,
+      material,
+      options,
+      results,
+      {
+        submission: composedSubmission,
+        artifacts: replayArtifacts,
+      },
+      effectiveWeights,
+    );
     assessmentPassed = judged.passed;
     assessmentError = blockedReason ?? judged.error;
     judgeIdentity = judged.identity;
@@ -338,6 +364,7 @@ export async function evaluateConversationGoldenScript(
     harnessHash: material.harnessHash,
     error: blockedReason ?? (assessmentPassed ? null : assessmentError),
     expectations,
+    effectiveWeights,
   };
 }
 
@@ -358,6 +385,7 @@ async function assessReferenceConversation(
     submission: SubmissionSnapshot | null;
     artifacts: readonly ReplayArtifact[];
   },
+  effectiveWeights: ValidationEffectiveWeights | null,
 ): Promise<{
   passed: boolean;
   error: string | null;
@@ -486,17 +514,22 @@ async function assessReferenceConversation(
             (agreements.reduce((sum, field) => sum + (field.agreement ?? 0), 0) / agreements.length) * 100,
           ) / 100,
   };
-  const referenceScore = referenceScoreOf(fieldResults.output, fieldResults.prompt);
+  const referenceScore = referenceScoreOf(
+    fieldResults.output,
+    fieldResults.prompt,
+    effectiveWeights?.weights ?? null,
+  );
   // #129: store the interleaved replay and the dimension roll-up with the
   // certificate, so the replay-log dialog renders stored truth. The roll-up's
   // Token Efficiency measures the replay against the resolved Goal token usage
   // (ADR-0044), the same target a live Attempt is scored against; the Session
-  // token limit still bounds the replay above.
+  // token limit still bounds the replay above. #428: both the Reference Score and
+  // the roll-up use the owning Assessment's resolved dimension weights.
   const replayTokens = replayResults.reduce((sum, result) => sum + (result.tokens?.total ?? 0), 0);
   const tokenGoals = resolveTokenGoals(material.harness.limits);
   const rollup = buildValidationDimensionRollup({
     type: question.type,
-    weights: question.dimensionWeights,
+    weights: effectiveWeights?.weights ?? question.dimensionWeights,
     fields: fieldResults.output,
     promptFields: fieldResults.prompt,
     tokens: { input: 0, output: 0, total: replayTokens },

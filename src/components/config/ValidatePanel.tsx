@@ -6,12 +6,18 @@ import {
   VALIDATION_IN_PROGRESS_REASON,
   isAnswerKeyQuestionType,
   isValidationInFlight,
+  type DimensionWeights,
   type QuestionType,
   type ValidationRecord,
 } from "@/lib/types";
 
 import { referenceScoreOfValidation } from "@/lib/validation-report";
-import { SectionHeading, StatusStamp } from "@/components/ui";
+import {
+  validationWeightsLabel,
+  validationWeightsSourceLabel,
+  validationWeightsStale,
+} from "@/lib/validation-weights";
+import { SectionHeading, Stamp, StatusStamp } from "@/components/ui";
 import { statusMarkerClass, VALIDATION_STATUS_COPY } from "@/lib/vocabulary";
 import { formatScore } from "@/lib/format";
 import { useConfigSave } from "@/components/config/ConfigEditor";
@@ -28,6 +34,8 @@ interface Props {
   initialValidation: ValidationRecord | null;
   /** Latest run of any status, so a queued run survives a page refresh. */
   initialRun: ValidationRecord | null;
+  /** The owning Assessment's current weights/source for the stale marker (#428). */
+  owningAssessment: { id: number; name: string; weights: DimensionWeights } | null;
 }
 
 function elapsedLabel(createdAt: string, nowMs: number): string {
@@ -58,6 +66,7 @@ export function ValidatePanel({
   reason,
   initialValidation,
   initialRun,
+  owningAssessment,
 }: Props) {
   const router = useRouter();
   const [validation, setValidation] = useState<ValidationRecord | null>(initialValidation);
@@ -129,6 +138,8 @@ export function ValidatePanel({
   }, [questionKey, router, running, runId, runStatus]);
 
   const referenceScore = referenceScoreOfValidation(validation);
+  const effectiveWeights = validation?.effectiveWeights ?? null;
+  const weightsStale = validationWeightsStale(effectiveWeights, owningAssessment?.weights ?? null);
 
   return (
     <section className="plate-focus plate-focus-flush scroll-mt-20" id="validation">
@@ -213,6 +224,7 @@ export function ValidatePanel({
             <span className={statusMarkerClass(VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].tone)}>
               {VALIDATION_STATUS_COPY[validation.passed ? "passed" : "failed"].label}
             </span>
+            {weightsStale ? <Stamp tone="pending">Needs revalidation</Stamp> : null}
           </div>
           <div className="kv mx-4 mb-4 border-x-0 sm:mx-5">
             <div className="kv-row">
@@ -227,7 +239,44 @@ export function ValidatePanel({
               <span className="kv-key">Reference score</span>
               <span className="kv-val num font-medium">{formatScore(referenceScore)}</span>
             </div>
+            {effectiveWeights ? (
+              <>
+                <div className="kv-row">
+                  <span className="kv-key">Effective weights</span>
+                  <span className="kv-val text-[12px]">{validationWeightsLabel(effectiveWeights.weights)}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-key">Weights source</span>
+                  <span className="kv-val text-[12px]">
+                    {validationWeightsSourceLabel(effectiveWeights)}
+                    {effectiveWeights.reason ? (
+                      <span className="mt-0.5 block text-muted">{effectiveWeights.reason}</span>
+                    ) : null}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="kv-row">
+                  <span className="kv-key">Effective weights</span>
+                  <span className="kv-val text-[12px]">Unknown — no recorded weights</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-key">Weights source</span>
+                  <span className="kv-val text-[12px]">Unknown</span>
+                </div>
+              </>
+            )}
           </div>
+          {weightsStale ? (
+            <div className="note note-warn mx-4 mb-4 sm:mx-5">
+              <span className="note-title">
+                <Stamp tone="pending">Needs revalidation</Stamp>
+              </span>
+              The owning Assessment&apos;s weights changed since this Result was issued. The stored Reference Score
+              and dimension roll-up keep the weights they used; run validation again to refresh them.
+            </div>
+          ) : null}
           <div className="px-4 pb-4 sm:px-5">
             <button
               ref={replayTriggerRef}
@@ -253,6 +302,7 @@ export function ValidatePanel({
         <ReplayLogDialog
           validation={validation}
           questionType={questionType}
+          currentAssessmentWeights={owningAssessment?.weights ?? null}
           onClose={() => {
             setReplayOpen(false);
             requestAnimationFrame(() => replayTriggerRef.current?.focus());

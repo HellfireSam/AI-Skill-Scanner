@@ -204,6 +204,36 @@ async function latestVersionNumbers(
   return new Map(rows.map((row) => [row.assessmentId, Number(row.version)]));
 }
 
+/**
+ * The lightweight Assessment weight read used by Validation (#428): just the id,
+ * name and current draft weights, without loading Questions/memberships. The
+ * owning Assessment's current weights are what Validation resolves at replay
+ * time; an optional `organizationId` keeps the read tenant-scoped when the caller
+ * has one.
+ */
+export async function getAssessmentWeights(
+  assessmentId: number,
+  organizationId?: number | null,
+): Promise<{ id: number; name: string; weights: DimensionWeights } | null> {
+  const filters = [eq(assessments.id, assessmentId)];
+  if (organizationId !== undefined && organizationId !== null) {
+    filters.push(eq(assessments.organizationId, organizationId));
+  }
+  const [row] = await getDb()
+    .select({
+      id: assessments.id,
+      name: assessments.name,
+      outputWeight: assessments.outputWeight,
+      promptWeight: assessments.promptWeight,
+      tokenEfficiencyWeight: assessments.tokenEfficiencyWeight,
+    })
+    .from(assessments)
+    .where(and(...filters))
+    .limit(1);
+  if (!row) return null;
+  return { id: row.id, name: row.name, weights: assessmentWeightsFromColumns(row) };
+}
+
 /** One Assessment in full (draft settings, ordered Questions and memberships). */
 export async function getAssessment(organizationId: number, id: number): Promise<AssessmentRecord | null> {
   const [row] = await getDb()

@@ -33,7 +33,10 @@ import type { ObjectStorage } from "./storage/types";
 import { defaultConversationAgentRunner } from "./engine/defaults";
 import type { ConversationAgentRunner } from "./engine/ports";
 import { materialGate } from "./readiness";
-import { allFieldsJudged, fieldResultsFor, referenceScoreOf } from "./scoring";
+import { allFieldsJudged, fieldResultsFor, referenceScoreOf, tokenEfficiencyTarget } from "./scoring";
+import { resolveTokenGoals } from "./session-limits";
+import { buildValidationDimensionRollup } from "./validation-report";
+import { resolveValidationEffectiveWeights } from "./validation-resolve";
 import type { ConversationJudgeRequest, ConversationJudgeWorkerRun, JudgeWorkerRequest, JudgeWorkerRun } from "./judge";
 import type { Provider } from "./provider";
 import type {
@@ -58,6 +61,13 @@ export interface ValidationRunOptions {
   objectStorage?: ObjectStorage;
   /** The Admin (or seed) whose identity the certificate records. */
   actor?: { userId: number | null; name: string };
+  /** The Organization scoping the owning-Assessment weight lookup (#428). */
+  organizationId?: number | null;
+  /** Test seam for the owning-Assessment weight lookup (#428). */
+  lookupAssessment?: (
+    assessmentId: number,
+    organizationId?: number | null,
+  ) => Promise<{ id: number; weights: import("./types").DimensionWeights } | null>;
 }
 
 export type ValidationOutcome = SettledValidationResult;
@@ -81,6 +91,18 @@ export async function evaluateQuestionPipeline(
     throw new ValidationError(gate.reason);
   }
   const material = gate.material;
+  // #428: resolve the owning Assessment's current dimension weights at replay
+  // time. Both question types replay under the same resolved weights; a missing
+  // or unresolvable Assessment falls back to the Question's recorded weights with
+  // an explicit reason, and the result carries the weights and source so the
+  // certificate explains itself.
+  const resolvedAt = new Date().toISOString();
+  const effectiveWeights = await resolveValidationEffectiveWeights({
+    question,
+    organizationId: options.organizationId,
+    resolvedAt,
+    ...(options.lookupAssessment ? { lookupAssessment: options.lookupAssessment } : {}),
+  });
   if (question.type === "conversation") {
     // The Conversation ready check is a Reference Conversation replay, not a
     // Reference Answer judge run: same queue/job/fingerprint, different pipeline.
@@ -98,6 +120,9 @@ export async function evaluateQuestionPipeline(
       materialImages,
       conversationJudgeRunner: options.conversationJudgeRunner,
       objectStorage: options.objectStorage,
+      organizationId: options.organizationId,
+      effectiveWeights,
+      resolvedAt,
     });
     return {
       passed: outcome.passed,
@@ -110,12 +135,16 @@ export async function evaluateQuestionPipeline(
       harnessHash: outcome.harnessHash,
       error: outcome.error ?? null,
       expectations: outcome.expectations ?? null,
+      effectiveWeights: outcome.effectiveWeights ?? effectiveWeights,
     };
   }
   const outputFields = question.fields.filter((field) => field.dimension === "output");
   const promptFields = question.fields.filter((field) => field.dimension === "prompt");
   const results: ValidationCaseResult[] = [];
   const storage = options.objectStorage ?? getObjectStorage();
+  const tokenGoals = resolveTokenGoals(material.harness.limits);
+  const tokenTarget = tokenEfficiencyTarget(tokenGoals);
+  const rollupWeights = effectiveWeights?.weights ?? question.dimensionWeights;
   for (const testCase of material.manifest.testCases) {
     let plannedEvidence: ValidationCaseResult["inputs"] | undefined;
     try {
@@ -151,7 +180,19 @@ export async function evaluateQuestionPipeline(
       const promptFieldResults = fieldResultsFor(promptFields, response.promptValues, warnings);
       // Execution gate: the replay completed and every Rubric Field is judged.
       // The score is recorded, not required to be full marks (ADR-0025).
-      const referenceScore = referenceScoreOf(fields, promptFieldResults);
+      const referenceScore = referenceScoreOf(fields, promptFieldResults, effectiveWeights?.weights ?? null);
+      // #428: the Single prompt dimension roll-up uses the same resolved weights
+      // as the Reference Score; Token Efficiency is included here against the
+      // resolved Goal token usage (ADR-0044), not in the Reference Score itself.
+      const rollup = buildValidationDimensionRollup({
+        type: question.type,
+        weights: rollupWeights,
+        fields,
+        promptFields: promptFieldResults,
+        tokens: response.tokens ?? null,
+        tokenBudget: tokenGoals.goalSessionTokens,
+        tokenTarget,
+      });
       const missing = [...missingJudgementLabels(fields), ...missingJudgementLabels(promptFieldResults)];
       const passed = missing.length === 0 && allFieldsJudged(fields) && allFieldsJudged(promptFieldResults);
       results.push({
@@ -174,6 +215,8 @@ export async function evaluateQuestionPipeline(
                 .map((label) => `"${label}"`)
                 .join(", ")}.`,
         referenceScore,
+        dimensionRollup: rollup.dimensions,
+        weightedTotal: rollup.weightedTotal,
       });
     } catch (error) {
       results.push({
@@ -203,6 +246,7 @@ export async function evaluateQuestionPipeline(
     configurationVersion: question.configurationVersion,
     harnessHash: material.harnessHash,
     error: passed ? null : "The replay did not complete with a judgement for every Rubric Field.",
+    effectiveWeights,
   };
 }
 
@@ -215,7 +259,7 @@ export async function validateQuestionPipeline(
   question: QuestionRecord,
   options: ValidationRunOptions = {},
 ): Promise<ValidationRecord> {
-  const outcome = await evaluateQuestionPipeline(question, options);
+  const outcome = await evaluateQuestionPipeline(question, { ...options, organizationId });
   const now = new Date().toISOString();
   return insertValidation(organizationId, {
     questionId: question.id,
@@ -231,6 +275,7 @@ export async function validateQuestionPipeline(
     results: outcome.results,
     error: outcome.error ?? null,
     expectations: outcome.expectations ?? null,
+    effectiveWeights: outcome.effectiveWeights ?? null,
     createdAt: now,
     completedAt: now,
   });

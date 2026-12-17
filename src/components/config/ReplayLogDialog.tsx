@@ -37,10 +37,12 @@
 import { useRef, useState } from "react";
 import {
   CONVERSATION_ASSESSMENT_CASE_ID,
+  type DimensionWeights,
   type FieldDimension,
   type QuestionType,
   type ValidationCaseResult,
   type ValidationDimensionRollup,
+  type ValidationEffectiveWeights,
   type ValidationRecord,
   type ValidationReplayTurn,
 } from "@/lib/types";
@@ -49,6 +51,11 @@ import {
   conversationTurnNumberOf,
   validationScorePresentation,
 } from "@/lib/validation-report";
+import {
+  validationWeightsLabel,
+  validationWeightsSourceLabel,
+  validationWeightsStale,
+} from "@/lib/validation-weights";
 import { replayLogEditTargets } from "@/lib/question-config";
 import { useConfigNavigation } from "@/components/config/ConfigEditor";
 import { Dialog } from "@/components/Dialog";
@@ -116,6 +123,51 @@ function DimensionTable({ rollup, total }: { rollup: ValidationDimensionRollup[]
           </tr>
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * The effective dimension weights and their source (#428), read from the
+ * certificate itself. A legacy certificate without recorded weights reads with
+ * the Question's recorded weights or a clear unknown; a stale marker compares
+ * the stored/used weights with the owning Assessment's current weights.
+ */
+function ValidationWeightsNote({
+  effective,
+  stale,
+}: {
+  effective: ValidationEffectiveWeights | null;
+  stale: boolean;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="kv">
+        <div className="kv-row">
+          <span className="kv-key">Effective weights</span>
+          <span className="kv-val text-[12px]">
+            {effective ? validationWeightsLabel(effective.weights) : "Unknown — no recorded weights"}
+          </span>
+        </div>
+        <div className="kv-row">
+          <span className="kv-key">Weights source</span>
+          <span className="kv-val text-[12px]">
+            {effective ? validationWeightsSourceLabel(effective) : "Unknown"}
+            {effective?.reason ? (
+              <span className="mt-0.5 block text-muted">{effective.reason}</span>
+            ) : null}
+          </span>
+        </div>
+      </div>
+      {stale ? (
+        <div className="note note-warn">
+          <span className="note-title">
+            <Stamp tone="pending">Needs revalidation</Stamp>
+          </span>
+          The owning Assessment&apos;s weights changed since this Result was issued. The stored Reference Score and
+          dimension roll-up keep the weights they used; run validation again to refresh them.
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -218,10 +270,13 @@ function OpenEndedReplay({ results }: { results: ValidationCaseResult[] }) {
 export function ReplayLogDialog({
   validation,
   questionType,
+  currentAssessmentWeights = null,
   onClose,
 }: {
   validation: ValidationRecord;
   questionType: QuestionType;
+  /** The owning Assessment's current weights for the stale marker (#428). */
+  currentAssessmentWeights?: DimensionWeights | null;
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -230,6 +285,8 @@ export function ReplayLogDialog({
   );
 
   const isConversation = questionType === "conversation";
+  const effectiveWeights = validation.effectiveWeights ?? null;
+  const weightsStale = validationWeightsStale(effectiveWeights, currentAssessmentWeights);
   const withReplay = assessmentCase(validation);
   // A Conversation run that failed before the assessment case existed still stored
   // each replayed Turn as a `turn-N` case: rebuild the log from that stored truth
@@ -320,6 +377,7 @@ export function ReplayLogDialog({
               <span className="kv-val text-[12px]">{validation.modelId ?? "model not recorded"}</span>
             </div>
           </div>
+          <ValidationWeightsNote effective={effectiveWeights} stale={weightsStale} />
           {rollup.length > 0 ? (
             <section aria-label="Dimension scores">
               <h3 className="replay-section-title">Dimension scores</h3>
@@ -429,6 +487,7 @@ export function ReplayLogDialog({
       content: (
         <div className="space-y-6">
           {failedNote}
+          <ValidationWeightsNote effective={effectiveWeights} stale={weightsStale} />
           {openEndedCases.length > 0 ? <OpenEndedReplay results={openEndedCases} /> : <NoReplayLogNote />}
         </div>
       ),
@@ -472,6 +531,7 @@ export function ReplayLogDialog({
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {weightsStale ? <Stamp tone="pending">Needs revalidation</Stamp> : null}
           <Stamp tone={statusCopy.tone}>{statusCopy.label}</Stamp>
           <button ref={closeRef} type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
             Close

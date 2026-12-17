@@ -368,6 +368,7 @@ async function main(): Promise<void> {
       passed: outcome.passed,
       results: outcome.results,
       error: outcome.error ?? null,
+      effectiveWeights: outcome.effectiveWeights ?? null,
     });
   };
   // The seeded Question is instrumented (ADR-0036): finishing scores the

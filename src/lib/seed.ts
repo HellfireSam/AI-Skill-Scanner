@@ -443,6 +443,7 @@ async function seedValidations(args: {
       const outcome = await evaluateConversationGoldenScript(question, material, {
         conversationRunner: createRecordedConversationRunner(material, replay),
         conversationJudgeRunner: recordedConversationJudgeRun(seed.key),
+        organizationId,
       });
       await insertValidation(organizationId, {
         questionId: question.id,
@@ -458,6 +459,7 @@ async function seedValidations(args: {
         results: outcome.results,
         error: outcome.error ?? null,
         expectations: outcome.expectations ?? null,
+        effectiveWeights: outcome.effectiveWeights ?? null,
       });
       count += 1;
       continue;

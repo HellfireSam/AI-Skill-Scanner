@@ -48,6 +48,7 @@ import {
   ensureValidationQueue,
 } from "../src/lib/queue/validation";
 import { checkReadiness } from "../src/lib/readiness";
+import { getAssessment, getAssessmentWeights, updateAssessmentDraft } from "../src/lib/assessment-repository";
 import { getPreviousValidationAtFingerprint } from "../src/lib/repository";
 import {
   buildValidationDimensionRollup,
@@ -56,7 +57,7 @@ import {
   referenceDrift,
   referenceScoreOfValidation,
 } from "../src/lib/validation-report";
-import { tokenEfficiencyTarget } from "../src/lib/scoring";
+import { tokenEfficiencyTarget, weightedTotalFrom } from "../src/lib/scoring";
 import {
   countAttempts,
   createQuestion,
@@ -66,15 +67,24 @@ import {
   getQuestionByKey,
   getValidationById,
   insertQueuedValidation,
+  insertValidation,
   settleValidation,
   updateQuestion,
 } from "../src/lib/repository";
+import { resolveValidationEffectiveWeights } from "../src/lib/validation-resolve";
+import {
+  legacyEffectiveWeights,
+  validationWeightsStale,
+  VALIDATION_WEIGHTS_INVALID_REASON,
+  VALIDATION_WEIGHTS_NO_OWNER_REASON,
+  VALIDATION_WEIGHTS_UNRESOLVED_REASON,
+} from "../src/lib/validation-weights";
 import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/lib/seed";
 import { FIXED_CONVERSATION_KEYS } from "../src/lib/conversation-fixed-rubrics";
 import { loadConversationAssessmentFixtures, loadConversationReplays } from "../src/lib/fixtures";
 import type { ConversationAgentRunner } from "../src/lib/engine";
 import { defaultWeights } from "../src/lib/question-config";
-import { clearValidationsForQuestion, evaluateQuestionPipeline } from "../src/lib/validation";
+import { clearValidationsForQuestion, evaluateQuestionPipeline, validateQuestionPipeline } from "../src/lib/validation";
 import type { ValidationFingerprint, ValidationRecord } from "../src/lib/types";
 import { suite, assert, equal, database, sleep } from "../tests/harness/index";
 
@@ -159,6 +169,36 @@ function perfectJudge(request: JudgeWorkerRequest): Promise<JudgeWorkerRun> {
         promptValues,
         judgeTokens: { input: 3, output: 3, total: 6 },
         judgeDurationMs: 1,
+      })),
+      warnings: [],
+    },
+    warnings: [],
+    wallMs: 1,
+    stderr: "",
+  });
+}
+
+/**
+ * A judge seam that gives Deliverable full marks and Prompting zero (#428): the
+ * two dimension scores differ, so the resolved dimension weights move the
+ * Reference Score away from both the per-field baseline and a flat mean.
+ */
+function outputFullPromptZeroJudge(request: JudgeWorkerRequest): Promise<JudgeWorkerRun> {
+  const outputValues = Object.fromEntries(
+    request.outputFields.map((field) => [field.key, { value: fullMarksValue(field), evidence: "recorded evidence" }]),
+  );
+  const promptValues = Object.fromEntries(
+    request.promptFields.map((field) => [field.key, { value: shortOfFullMarksValue(field), evidence: "no" }]),
+  );
+  return Promise.resolve({
+    response: {
+      protocolVersion: 2,
+      ok: true,
+      judged: request.agentOutputs.map((output) => ({
+        run: output.run,
+        outputValues,
+        promptValues,
+        judgeTokens: { input: 1, output: 1, total: 2 },
       })),
       warnings: [],
     },
@@ -633,6 +673,23 @@ async function main(): Promise<void> {
       return run && (run.status === "passed" || run.status === "failed") ? run : null;
     }, 60_000);
     assert(settled !== null && settled.status === "passed", "the worker runs the queued Validation and it passes");
+    // #428: the queued settle path propagates the owning Assessment's resolved
+    // effective weights (which differ from the Question's stored columns).
+    const financeAssessment = await getAssessmentWeights(financeQuestion.ownerAssessmentId!, organizationId);
+    assert(
+      settled?.effectiveWeights?.source === "assessment" &&
+        settled.effectiveWeights.assessmentId === financeQuestion.ownerAssessmentId,
+      "the queued settle path records the owning Assessment as the weights source",
+    );
+    assert(
+      JSON.stringify(settled?.effectiveWeights?.weights) === JSON.stringify(financeAssessment?.weights),
+      "the queued settle path records the owning Assessment's current dimension weights",
+    );
+    assert(
+      JSON.stringify(settled?.effectiveWeights?.weights) !== JSON.stringify(financeQuestion.dimensionWeights),
+      "the queued result uses the Assessment weights rather than the Question's stored weights",
+    );
+    equal(settled?.results[0]?.dimensionRollup?.map((dimension) => dimension.weight), [45, 45, 10], "the Single prompt dimension roll-up uses the Assessment split");
     equal(settled?.results.length, material.manifest.testCases.length, "every Test Case is recorded");
     assert(
       settled?.results.every(
@@ -728,6 +785,12 @@ async function main(): Promise<void> {
       return run && (run.status === "passed" || run.status === "failed") ? run : null;
     }, 60_000);
     assert(conversationSettled?.status === "passed", "the worker replays the Golden Script and the run passes");
+    const conversationAssessment = await getAssessmentWeights(conversationQuestion.ownerAssessmentId!, organizationId);
+    assert(
+      conversationSettled?.effectiveWeights?.source === "assessment" &&
+        JSON.stringify(conversationSettled.effectiveWeights.weights) === JSON.stringify(conversationAssessment?.weights),
+      "the queued Conversation settle path records the owning Assessment's effective weights",
+    );
     const replayTurns = conversationSettled?.results.filter((result) => result.testCaseId.startsWith("turn-")) ?? [];
     equal(
       replayTurns.length,
@@ -927,6 +990,247 @@ async function main(): Promise<void> {
         failedOutcomeReadiness.reason.includes(missingOutcome.error ?? "no reason"),
       `the Not Ready reason is the stored replay failure (got: ${failedOutcomeReadiness.reason})`,
     );
+
+    console.log("Validation computes its Reference Score and roll-up from the owning Assessment's weights (#428)");
+    const salesOwnerId = salesQuestion.ownerAssessmentId!;
+    const originalSalesAssessment = await getAssessment(organizationId, salesOwnerId);
+    const originalSalesWeights = originalSalesAssessment!.weights;
+    const changedSalesWeights = { output: 80, prompt: 10, token_efficiency: 10 };
+    try {
+      await updateAssessmentDraft(organizationId, salesOwnerId, { weights: changedSalesWeights });
+      const refreshedSales = await getQuestionByKey(organizationId, salesQuestion.key);
+      if (!refreshedSales) throw new Error("The seeded sales Question disappeared.");
+      const weightedSingle = await validateQuestionPipeline(organizationId, refreshedSales, {
+        provider: scriptedProvider(),
+        judgeRunner: outputFullPromptZeroJudge,
+      });
+      const singleResult = weightedSingle.results[0];
+      assert(
+        weightedSingle.effectiveWeights?.source === "assessment" &&
+          weightedSingle.effectiveWeights.assessmentId === salesOwnerId &&
+          JSON.stringify(weightedSingle.effectiveWeights.weights) === JSON.stringify(changedSalesWeights),
+        "Single prompt Validation records the owning Assessment's current weights and source",
+      );
+      equal(
+        singleResult?.referenceScore,
+        88.9,
+        "the Reference Score combines the Deliverable (100) and Prompting (0) dimensions by the Assessment's 80/10 split (not the per-field 66.7 baseline)",
+      );
+      equal(
+        singleResult?.dimensionRollup?.map((dimension) => dimension.weight),
+        [80, 10, 10],
+        "the Single prompt dimension roll-up uses the Assessment's weights",
+      );
+      const expectedSingleTotal = weightedTotalFrom(
+        (singleResult?.dimensionRollup ?? []).map((dimension) => ({
+          dimension: dimension.dimension,
+          label: dimension.label,
+          score: dimension.score,
+          weight: dimension.weight,
+          applicable: dimension.score !== null && dimension.weight > 0,
+          basis: dimension.measurement,
+        })),
+      );
+      equal(
+        singleResult?.weightedTotal,
+        expectedSingleTotal,
+        "the Single prompt weighted total uses the resolved weights and includes Token Efficiency",
+      );
+      assert(
+        singleResult?.weightedTotal !== singleResult?.referenceScore,
+        "Token Efficiency is in the dimension roll-up total but outside the Reference Score",
+      );
+
+      const storedSingle = await getLatestValidation(organizationId, refreshedSales.id);
+      assert(
+        storedSingle?.effectiveWeights?.source === "assessment" &&
+          storedSingle.effectiveWeights.assessmentId === salesOwnerId &&
+          JSON.stringify(storedSingle.effectiveWeights.weights) === JSON.stringify(changedSalesWeights) &&
+          typeof storedSingle.effectiveWeights.resolvedAt === "string",
+        "the stored Validation persists the effective weights, source and resolution time",
+      );
+      assert(
+        !validationWeightsStale(storedSingle?.effectiveWeights, changedSalesWeights),
+        "matching Assessment weights show no stale marker",
+      );
+      const readinessBeforeDrift = checkReadiness(refreshedSales, storedSingle);
+      equal(readinessBeforeDrift.status, "ready", "the weighted Validation makes the Question Ready");
+      const storedResultsBeforeDrift = JSON.stringify(storedSingle?.results);
+      const driftedSalesWeights = { output: 40, prompt: 50, token_efficiency: 10 };
+      await updateAssessmentDraft(organizationId, salesOwnerId, { weights: driftedSalesWeights });
+      const storedAfterDrift = await getLatestValidation(organizationId, refreshedSales.id);
+      assert(
+        storedAfterDrift?.id === storedSingle?.id &&
+          JSON.stringify(storedAfterDrift?.results) === storedResultsBeforeDrift,
+        "changing the Assessment's weights never rewrites the stored Validation result",
+      );
+      assert(
+        JSON.stringify(storedAfterDrift?.effectiveWeights?.weights) === JSON.stringify(changedSalesWeights),
+        "the stored effective weights still name what the Result used",
+      );
+      assert(
+        validationWeightsStale(storedAfterDrift?.effectiveWeights, driftedSalesWeights),
+        "the stale marker appears when the Assessment's current weights differ from the stored/used weights",
+      );
+      equal(
+        checkReadiness(refreshedSales, storedAfterDrift).status,
+        readinessBeforeDrift.status,
+        "Assessment weight drift does not change the Question's Ready status",
+      );
+      equal(
+        referenceScoreOfValidation(storedAfterDrift),
+        referenceScoreOfValidation(storedSingle),
+        "Assessment weight drift does not change the historical Reference Score",
+      );
+
+      console.log("A Question with no owning Assessment falls back explicitly (#428)");
+      const noOwnerOutcome = await evaluateQuestionPipeline(
+        { ...refreshedSales, ownerAssessmentId: null },
+        { provider: scriptedProvider(), judgeRunner: perfectJudge },
+      );
+      assert(
+        noOwnerOutcome.effectiveWeights?.source === "question" &&
+          noOwnerOutcome.effectiveWeights.assessmentId === null &&
+          noOwnerOutcome.effectiveWeights.reason === VALIDATION_WEIGHTS_NO_OWNER_REASON &&
+          JSON.stringify(noOwnerOutcome.effectiveWeights.weights) ===
+            JSON.stringify(refreshedSales.dimensionWeights),
+        "a Question with no owning Assessment uses its stored weights with the explicit no-owner reason",
+      );
+      const unresolvedWeights = await resolveValidationEffectiveWeights({
+        question: refreshedSales,
+        organizationId,
+        resolvedAt: "2026-12-17T00:00:00.000Z",
+        lookupAssessment: async () => null,
+      });
+      assert(
+        unresolvedWeights?.source === "question" &&
+          unresolvedWeights.reason === VALIDATION_WEIGHTS_UNRESOLVED_REASON &&
+          JSON.stringify(unresolvedWeights.weights) === JSON.stringify(refreshedSales.dimensionWeights),
+        "an unresolvable owning Assessment falls back with the explicit unresolved reason",
+      );
+      const invalidWeights = await resolveValidationEffectiveWeights({
+        question: refreshedSales,
+        organizationId,
+        resolvedAt: "2026-12-17T00:00:00.000Z",
+        lookupAssessment: async () => ({ id: salesOwnerId, weights: { output: 10, prompt: 10, token_efficiency: 10 } }),
+      });
+      assert(
+        invalidWeights?.source === "question" && invalidWeights.reason === VALIDATION_WEIGHTS_INVALID_REASON,
+        "an invalid Assessment split falls back with the explicit incomplete-weights reason",
+      );
+
+      console.log("Legacy Validation records read with the Question's recorded weights and keep their stored score (#428)");
+      const legacyOutcomeResults = (singleResult ? [singleResult] : []).map((result) => ({
+        ...result,
+        referenceScore: 55,
+        dimensionRollup: undefined,
+        weightedTotal: undefined,
+      }));
+      const legacyRecord = await insertValidation(organizationId, {
+        questionId: refreshedSales.id,
+        configHash: refreshedSales.configHash,
+        materialHash: refreshedSales.material?.materialHash ?? "",
+        harnessVersion: refreshedSales.material?.harness.version ?? null,
+        modelId: refreshedSales.material?.harness.model.id ?? null,
+        configurationVersion: refreshedSales.configurationVersion,
+        harnessHash: refreshedSales.material?.harnessHash ?? null,
+        passed: true,
+        results: legacyOutcomeResults,
+        error: null,
+        expectations: null,
+      });
+      const legacyRead = await getValidationById(organizationId, legacyRecord.id);
+      assert(
+        legacyRead?.effectiveWeights?.legacy === true &&
+          legacyRead.effectiveWeights.source === "question" &&
+          JSON.stringify(legacyRead.effectiveWeights.weights) === JSON.stringify(refreshedSales.dimensionWeights),
+        "a legacy record with no stored effective weights reads with the Question's recorded weights",
+      );
+      equal(
+        referenceScoreOfValidation(legacyRead),
+        55,
+        "a legacy record's stored Reference Score is historical truth and is not recomputed with new weights",
+      );
+      assert(legacyEffectiveWeights(null) === null, "a legacy record with no recorded weights reads as unknown");
+    } finally {
+      await updateAssessmentDraft(organizationId, salesOwnerId, { weights: originalSalesWeights });
+    }
+
+    console.log("Conversation Validation uses the owning Assessment's weights for the Reference Score and roll-up (#428)");
+    const conversationOwnerId = conversationQuestion.ownerAssessmentId!;
+    const originalConversationWeights = (await getAssessmentWeights(conversationOwnerId, organizationId))!.weights;
+    const changedConversationWeights = { output: 20, prompt: 70, token_efficiency: 10 };
+    try {
+      await updateAssessmentDraft(organizationId, conversationOwnerId, { weights: changedConversationWeights });
+      const refreshedConversation = await getQuestionByKey(organizationId, conversationQuestion.key);
+      if (!refreshedConversation) throw new Error("The seeded Conversation Question disappeared.");
+      const mixedFields = { ...(conversationAssessmentResponse.fields ?? {}) };
+      for (const field of conversationQuestion.fields) {
+        if (field.dimension !== "prompt") continue;
+        const verdict = mixedFields[field.key];
+        if (!verdict) continue;
+        mixedFields[field.key] = { ...verdict, elicited: true, value: false };
+      }
+      const weightedConversation = await validateQuestionPipeline(organizationId, refreshedConversation, {
+        conversationRunner: recordedConversationRunner,
+        conversationJudgeRunner: async () => ({
+          response: { ...conversationAssessmentResponse, fields: mixedFields },
+          warnings: [],
+          wallMs: 1,
+          stderr: "",
+        }),
+      });
+      assert(
+        weightedConversation.effectiveWeights?.source === "assessment" &&
+          weightedConversation.effectiveWeights.assessmentId === conversationOwnerId &&
+          JSON.stringify(weightedConversation.effectiveWeights.weights) === JSON.stringify(changedConversationWeights),
+        "Conversation Validation records the owning Assessment's current weights and source",
+      );
+      const conversationCase = weightedConversation.results.find(
+        (result) => result.testCaseId === "reference-assessment",
+      );
+      equal(
+        conversationCase?.referenceScore,
+        22.2,
+        "the Conversation Reference Score combines Deliverable (100) and Prompting (0) by the Assessment's 20/70 split (not the per-field 16.7 baseline)",
+      );
+      equal(
+        conversationCase?.dimensionRollup?.map((dimension) => dimension.weight),
+        [20, 70, 10],
+        "the Conversation dimension roll-up uses the Assessment's weights",
+      );
+      const expectedConversationTotal = weightedTotalFrom(
+        (conversationCase?.dimensionRollup ?? []).map((dimension) => ({
+          dimension: dimension.dimension,
+          label: dimension.label,
+          score: dimension.score,
+          weight: dimension.weight,
+          applicable: dimension.score !== null && dimension.weight > 0,
+          basis: dimension.measurement,
+        })),
+      );
+      equal(
+        conversationCase?.weightedTotal,
+        expectedConversationTotal,
+        "the Conversation weighted total uses the resolved weights and includes Token Efficiency",
+      );
+      const storedConversation = await getLatestValidation(organizationId, refreshedConversation.id);
+      assert(
+        storedConversation?.effectiveWeights?.source === "assessment" &&
+          JSON.stringify(storedConversation.effectiveWeights.weights) === JSON.stringify(changedConversationWeights),
+        "the Conversation certificate persists the effective weights",
+      );
+      assert(
+        !validationWeightsStale(storedConversation?.effectiveWeights, changedConversationWeights),
+        "matching Assessment weights show no stale marker on the Conversation certificate",
+      );
+      assert(
+        validationWeightsStale(storedConversation?.effectiveWeights, originalConversationWeights),
+        "the Conversation certificate shows stale when the Assessment's weights differ from what it used",
+      );
+    } finally {
+      await updateAssessmentDraft(organizationId, conversationOwnerId, { weights: originalConversationWeights });
+    }
   } finally {
     await closeQueueClient().catch(() => undefined);
     await boss.stop({ close: true, graceful: true, timeout: 15_000 }).catch(() => undefined);

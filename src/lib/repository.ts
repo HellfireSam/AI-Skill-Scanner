@@ -63,6 +63,7 @@ import {
   shellOf,
   upgradeLegacyMaterials,
 } from "./question-configuration";
+import { legacyEffectiveWeights, parseEffectiveWeightsJson } from "./validation-weights";
 import type {
   AttemptAggregation,
   AttemptScoreFact,
@@ -1886,7 +1887,12 @@ function validationScope(organizationId: number, validationId: number) {
   return and(eq(validations.organizationId, organizationId), eq(validations.id, validationId));
 }
 
-function validationRowToRecord(row: ValidationRow): ValidationRecord {
+function validationRowToRecord(row: ValidationRow, questionWeights?: string | null): ValidationRecord {
+  // #428: a new record stored its effective weights; a legacy row with none reads
+  // with the Question's recorded weights (marked legacy) or as unknown — never a
+  // fabricated Assessment set.
+  const effectiveWeights =
+    parseEffectiveWeightsJson(row.effectiveWeightsJson) ?? legacyEffectiveWeights(questionWeights ?? null);
   return {
     id: row.id,
     questionId: row.questionId,
@@ -1901,6 +1907,7 @@ function validationRowToRecord(row: ValidationRow): ValidationRecord {
     status: row.status as ValidationRecord["status"],
     passed: row.passed,
     results: JSON.parse(row.resultsJson) as ValidationCaseResult[],
+    effectiveWeights,
     error: row.error,
     expectations: row.expectationsJson
       ? (JSON.parse(row.expectationsJson) as ConversationGoldenExpectations)
@@ -1919,12 +1926,13 @@ async function findValidation(
   const filters = [eq(validations.organizationId, organizationId), eq(validations.questionId, questionId)];
   if (settledOnly) filters.push(inArray(validations.status, SETTLED_VALIDATION_STATUSES));
   const rows = await getDb()
-    .select()
+    .select({ validation: validations, questionWeights: questions.dimensionWeights })
     .from(validations)
+    .innerJoin(questions, eq(questions.id, validations.questionId))
     .where(and(...filters))
     .orderBy(desc(validations.id))
     .limit(1);
-  return rows[0] ? validationRowToRecord(rows[0]) : null;
+  return rows[0] ? validationRowToRecord(rows[0].validation, rows[0].questionWeights) : null;
 }
 
 /**
@@ -1947,8 +1955,9 @@ export async function getLatestValidations(
   const latest = new Map<number, ValidationRecord>();
   if (questionIds.length === 0) return latest;
   const rows = await getDb()
-    .select()
+    .select({ validation: validations, questionWeights: questions.dimensionWeights })
     .from(validations)
+    .innerJoin(questions, eq(questions.id, validations.questionId))
     .where(
       and(
         eq(validations.organizationId, organizationId),
@@ -1958,7 +1967,9 @@ export async function getLatestValidations(
     )
     .orderBy(desc(validations.id));
   for (const row of rows) {
-    if (!latest.has(row.questionId)) latest.set(row.questionId, validationRowToRecord(row));
+    if (!latest.has(row.validation.questionId)) {
+      latest.set(row.validation.questionId, validationRowToRecord(row.validation, row.questionWeights));
+    }
   }
   return latest;
 }
@@ -1979,8 +1990,9 @@ export async function getPreviousValidationAtFingerprint(
   current: ValidationRecord,
 ): Promise<ValidationRecord | null> {
   const rows = await getDb()
-    .select()
+    .select({ validation: validations, questionWeights: questions.dimensionWeights })
     .from(validations)
+    .innerJoin(questions, eq(questions.id, validations.questionId))
     .where(
       and(
         eq(validations.organizationId, organizationId),
@@ -1997,7 +2009,7 @@ export async function getPreviousValidationAtFingerprint(
     )
     .orderBy(desc(validations.id))
     .limit(1);
-  return rows[0] ? validationRowToRecord(rows[0]) : null;
+  return rows[0] ? validationRowToRecord(rows[0].validation, rows[0].questionWeights) : null;
 }
 
 export async function getValidationById(
@@ -2005,11 +2017,12 @@ export async function getValidationById(
   validationId: number,
 ): Promise<ValidationRecord | null> {
   const rows = await getDb()
-    .select()
+    .select({ validation: validations, questionWeights: questions.dimensionWeights })
     .from(validations)
+    .innerJoin(questions, eq(questions.id, validations.questionId))
     .where(and(eq(validations.organizationId, organizationId), eq(validations.id, validationId)))
     .limit(1);
-  return rows[0] ? validationRowToRecord(rows[0]) : null;
+  return rows[0] ? validationRowToRecord(rows[0].validation, rows[0].questionWeights) : null;
 }
 
 async function assertQuestionInOrganization(
@@ -2054,6 +2067,7 @@ export async function insertValidation(
       modelId: input.modelId ?? null,
       configurationVersion: input.configurationVersion ?? null,
       harnessHash: input.harnessHash ?? null,
+      effectiveWeightsJson: input.effectiveWeights ? JSON.stringify(input.effectiveWeights) : null,
       status: input.passed ? "passed" : "failed",
       passed: input.passed,
       resultsJson: JSON.stringify(input.results),
@@ -2142,6 +2156,7 @@ export async function settleValidation(
       modelId: input.modelId,
       configurationVersion: input.configurationVersion ?? null,
       harnessHash: input.harnessHash ?? null,
+      effectiveWeightsJson: input.effectiveWeights ? JSON.stringify(input.effectiveWeights) : null,
       // A passing outcome carries no error; a failing one preserves whatever the
       // evaluation reported, so Ready and the Validation panel can name it.
       error: input.error ?? null,

@@ -1,0 +1,1 @@
+ALTER TABLE "validations" ADD COLUMN "effective_weights_json" text;
