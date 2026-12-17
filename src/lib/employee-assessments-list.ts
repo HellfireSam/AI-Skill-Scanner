@@ -15,17 +15,27 @@
  *                  `canRetake`; New attempt lives on this list, never on the report)
  * - View report  → the per-Attempt report href (`finalReportHref`, else `reportHref`)
  *
- * The newest design (T-20261214-006) groups the delivered Assessments into three
- * tabs — Outstanding (not started or in progress), Scoring in Progress and
- * Completed. The due date stays display-only: `dueDateLabel` / `dueDateStatus`
+ * The list has two tabs — Outstanding (not started or in progress) and Completed
+ * (completed and scoring-in-progress rows; legacy `?tab=scoring` resolves to
+ * Completed). The due date stays display-only: `dueDateLabel` / `dueDateStatus`
  * are shown muted and never change the actions. Overdue reads "Due 3 days ago"
  * because that text comes straight from `describeAssessmentDueDate`.
+ *
+ * The shared List controls (#414) filter and sort the loaded views client-side;
+ * the pure spec and `applyEmployeeAssessmentListControls` live here so the URL
+ * query and the rendered list share one contract.
  *
  * No client-side score or state derivation lives here or in the component: the
  * page maps on the server and hands the serializable view to the client tabs.
  */
 
 import { ASSESSMENT_TYPES, type AssessmentType } from "./classification-taxonomy";
+import {
+  filterListRows,
+  sortListItems,
+  type ListControlsSpec,
+  type ListControlsState,
+} from "./list-controls";
 import type {
   AssessmentDueDateStatus,
   AttemptAggregation,
@@ -34,10 +44,9 @@ import type {
   EmployeeAssessmentState,
 } from "./types";
 
-/** The three Assessments-list tabs, in the order the design shows them. */
+/** The two Assessments-list tabs, in the order the design shows them (#417). */
 export const EMPLOYEE_ASSESSMENT_TABS = [
   { id: "outstanding", label: "Outstanding" },
-  { id: "scoring", label: "Scoring in Progress" },
   { id: "completed", label: "Completed" },
 ] as const;
 
@@ -101,12 +110,16 @@ function firstQueryValue(raw: string | string[] | undefined): string | undefined
   return raw;
 }
 
-/** Parses `?tab=outstanding|scoring|completed`, returning null for anything else. */
+/**
+ * Parses `?tab=outstanding|completed`, returning null for anything else. Legacy
+ * `?tab=scoring` resolves to Completed, where scoring-in-progress rows now live.
+ */
 export function parseAssessmentTab(
   raw: string | string[] | undefined,
 ): EmployeeAssessmentTab | null {
   const value = firstQueryValue(raw)?.trim().toLowerCase();
-  if (value === "outstanding" || value === "scoring" || value === "completed") return value;
+  if (value === "outstanding" || value === "completed") return value;
+  if (value === "scoring") return "completed";
   return null;
 }
 
@@ -157,8 +170,7 @@ export function resolveEmployeeAssessmentsTab(input: {
 
 /** The tab a row belongs to for its derived Assessment state. */
 export function tabForAssessmentState(state: EmployeeAssessmentState): EmployeeAssessmentTab {
-  if (state === "scoring") return "scoring";
-  if (state === "completed") return "completed";
+  if (state === "completed" || state === "scoring") return "completed";
   return "outstanding";
 }
 
@@ -202,7 +214,10 @@ export interface AssessmentActionView {
   kind: AssessmentActionKind;
   /** The visible action word (Start / Resume / New attempt / View report). */
   label: string;
-  href: string;
+  /** The target; null when the action is shown disabled (greyed out). */
+  href: string | null;
+  /** Whether the action can be taken right now. */
+  available: boolean;
   /** The row's one primary action; New attempt is the outlined secondary action. */
   primary: boolean;
   /** The screen-reader name names the Assessment so repeated rows stay distinct. */
@@ -210,14 +225,14 @@ export interface AssessmentActionView {
 }
 
 export interface EmployeeAssessmentFinalScoreView {
-  /** Always the literal product label "Final Score". */
+  /** Always the literal product label "Final Score"; the list column reads Score. */
   label: "Final Score";
   numeric: boolean;
   /** The formatted score. */
   value: string;
-  /** The design context, e.g. "from Attempt 2 · highest score". */
-  context: string;
-  /** The complete accessible wording, e.g. "Final Score 78.2 · from Attempt 2 · highest score". */
+  /** The numeric score for sorting; null when there is no numeric score. */
+  number: number | null;
+  /** The accessible wording without any Attempt context, e.g. "Final Score 78.2". */
   text: string;
 }
 
@@ -226,31 +241,32 @@ export interface EmployeeAssessmentListView {
   /** The row anchor id (`assessment-<id>`). */
   rowId: string;
   name: string;
-  description: string;
-  /** The frozen Assessment type used to group rows (#393). */
+  /** The frozen Assessment type shown in its own column (#417). */
   type: AssessmentType;
   state: EmployeeAssessmentState;
   stateLabel: string;
-  /** The row's status line, e.g. "Completed 14 Dec 2026". */
-  stateLine: string;
   tab: EmployeeAssessmentTab;
   attemptsUsed: number;
   maxAttempts: number;
   unlimitedAttempts: boolean;
-  /** "0 of 2 used" or "Unlimited". */
+  /** "0 of 2" or "Unlimited". */
   attemptsValue: string;
   /** "30 min". */
   timeLimitLabel: string;
+  /** The raw due date (ISO day) for sorting; null when none. */
+  dueDate: string | null;
   dueDateStatus: AssessmentDueDateStatus;
   /** The read model's due-date text, or "No due date". */
   dueDateLabel: string;
   dueDateIsOverdue: boolean;
+  /** The latest submitted Attempt's completion timestamp; null when none. */
+  completionDate: string | null;
+  /** The formatted completion date, or "—" when there is none. */
+  completionDateLabel: string;
   finalScore: EmployeeAssessmentFinalScoreView | null;
   actions: AssessmentActionView[];
   /** The Assessment title's link target (the row's primary destination). */
   titleHref: string;
-  /** Shown only when the read model allows no action for the row. */
-  actionNotice: string | null;
 }
 
 function latestSubmittedAttempt(row: EmployeeAssessmentRow): EmployeeAssessmentAttemptSummary | null {
@@ -261,133 +277,100 @@ function latestSubmittedAttempt(row: EmployeeAssessmentRow): EmployeeAssessmentA
   return null;
 }
 
-function stateLineFor(row: EmployeeAssessmentRow): string {
-  const base = EMPLOYEE_ASSESSMENT_STATE_LABELS[row.state];
-  if (row.state === "scoring") {
-    const date = formatAssessmentShortDate(latestSubmittedAttempt(row)?.submittedAt);
-    return date ? `${base} · Submitted ${date}` : base;
-  }
-  if (row.state === "completed") {
-    const date = formatAssessmentShortDate(latestSubmittedAttempt(row)?.submittedAt);
-    return date ? `${base} ${date}` : base;
-  }
-  return base;
-}
-
 function attemptsValueFor(row: EmployeeAssessmentRow): string {
   if (row.unlimitedAttempts) return "Unlimited";
-  return `${row.attemptsUsed} of ${row.maxAttempts} used`;
-}
-
-function finalScoreContextText(row: EmployeeAssessmentRow): string {
-  const context = row.finalScoreContext;
-  const aggregation = EMPLOYEE_ASSESSMENT_AGGREGATION_LABELS[context.aggregation];
-  if (context.sourceAttemptNumber !== null) {
-    return `from Attempt ${context.sourceAttemptNumber} · ${aggregation} score`;
-  }
-  if (context.aggregation === "average") {
-    const count = context.scoredAttempts;
-    return `average of ${count} scored Attempt${count === 1 ? "" : "s"}`;
-  }
-  const count = context.attemptsUsed;
-  return `${count} Attempt${count === 1 ? "" : "s"} used · ${aggregation} score`;
+  return `${row.attemptsUsed} of ${row.maxAttempts}`;
 }
 
 function buildFinalScoreView(row: EmployeeAssessmentRow): EmployeeAssessmentFinalScoreView | null {
   if (row.state !== "completed" || row.finalScore === null) return null;
   const value = formatAssessmentScore(row.finalScore);
-  const context = finalScoreContextText(row);
   return {
     label: "Final Score",
     numeric: true,
     value,
-    context,
-    text: `Final Score ${value} · ${context}`,
+    number: row.finalScore,
+    text: `Final Score ${value}`,
   };
 }
 
 function buildActions(row: EmployeeAssessmentRow): AssessmentActionView[] {
   const actions: AssessmentActionView[] = [];
-  if (row.resuming) {
-    actions.push({
-      kind: "resume",
-      label: "Resume",
-      href: row.entryHref,
-      primary: true,
-      ariaLabel: `Resume ${row.name}`,
-    });
-  } else if (row.state === "not_started" && row.canStart) {
-    actions.push({
-      kind: "start",
-      label: "Start",
-      href: `${row.entryHref}?action=start`,
-      primary: true,
-      ariaLabel: `Start ${row.name}`,
-    });
+  // Outstanding rows keep their Start / Resume action in the Action column.
+  if (row.state === "not_started" || row.state === "in_progress") {
+    if (row.resuming) {
+      actions.push({
+        kind: "resume",
+        label: "Resume",
+        href: row.entryHref,
+        available: true,
+        primary: true,
+        ariaLabel: `Resume ${row.name}`,
+      });
+    } else if (row.state === "not_started" && row.canStart) {
+      actions.push({
+        kind: "start",
+        label: "Start",
+        href: `${row.entryHref}?action=start`,
+        available: true,
+        primary: true,
+        ariaLabel: `Start ${row.name}`,
+      });
+    }
   }
 
   const reportHref = row.finalReportHref ?? row.reportHref;
-  if ((row.state === "completed" || row.state === "scoring") && reportHref !== null) {
-    actions.push({
-      kind: "view_report",
-      label: "View report",
-      href: reportHref,
-      primary: true,
-      ariaLabel: `View report for ${row.name}`,
-    });
-  }
-
-  // New attempt replaces Retake and stays completion-only: a scoring row offers
-  // View report, never a second Attempt while its result is pending.
-  if (row.state === "completed" && row.canRetake) {
-    actions.push({
-      kind: "new_attempt",
-      label: "New attempt",
-      href: `${row.entryHref}?action=retake`,
-      primary: false,
-      ariaLabel: `New attempt ${row.name}`,
-    });
-  }
+  const completedResult = row.state === "completed" || row.state === "scoring";
+  // View report and New attempt are always present on every row; a button
+  // greys out when the read model allows no action. New attempt is never
+  // enabled while the result is still scoring.
+  actions.push({
+    kind: "view_report",
+    label: "View report",
+    href: reportHref,
+    available: reportHref !== null,
+    primary: completedResult,
+    ariaLabel: `View report for ${row.name}`,
+  });
+  actions.push({
+    kind: "new_attempt",
+    label: "New attempt",
+    href: row.state === "completed" && row.canRetake ? `${row.entryHref}?action=retake` : null,
+    available: row.state === "completed" && row.canRetake,
+    primary: false,
+    ariaLabel: `New attempt ${row.name}`,
+  });
   return actions;
-}
-
-function actionNoticeFor(
-  row: EmployeeAssessmentRow,
-  actions: readonly AssessmentActionView[],
-): string | null {
-  if (actions.length > 0) return null;
-  if (row.state === "not_started") return "No Attempts are available for this Assessment.";
-  if (row.state === "scoring") return "The Assessment report is not available right now.";
-  return "No action is available right now.";
 }
 
 /** Maps one read-model row to its display view. Pure; no score or state recomputation. */
 export function buildEmployeeAssessmentListView(row: EmployeeAssessmentRow): EmployeeAssessmentListView {
   const actions = buildActions(row);
-  const primaryAction = actions.find((action) => action.primary) ?? actions[0] ?? null;
+  const primaryAction = actions.find((action) => action.primary && action.available) ?? null;
   const tab = tabForAssessmentState(row.state);
+  const completionDate = latestSubmittedAttempt(row)?.submittedAt ?? null;
   return {
     assessmentId: row.assessmentId,
     rowId: assessmentRowId(row.assessmentId),
     name: row.name,
-    description: row.description,
     type: row.type,
     state: row.state,
     stateLabel: EMPLOYEE_ASSESSMENT_STATE_LABELS[row.state],
-    stateLine: stateLineFor(row),
     tab,
     attemptsUsed: row.attemptsUsed,
     maxAttempts: row.maxAttempts,
     unlimitedAttempts: row.unlimitedAttempts,
     attemptsValue: attemptsValueFor(row),
     timeLimitLabel: formatAssessmentTimeLimit(row.timeLimitSeconds),
+    dueDate: row.dueDate,
     dueDateStatus: row.dueDateStatus,
     dueDateLabel: row.dueDateLabel ?? "No due date",
     dueDateIsOverdue: row.dueDateStatus === "overdue",
+    completionDate,
+    completionDateLabel: formatAssessmentDate(completionDate) ?? "—",
     finalScore: buildFinalScoreView(row),
     actions,
     titleHref: primaryAction?.href ?? row.entryHref,
-    actionNotice: actionNoticeFor(row, actions),
   };
 }
 
@@ -420,15 +403,85 @@ export function groupEmployeeAssessmentViewsByType(
     .filter((group) => group.rows.length > 0);
 }
 
-/** Splits mapped rows into the three design tabs, preserving order within each. */
+/** Splits mapped rows into the two design tabs, preserving order within each. */
 export function groupEmployeeAssessmentViewsByTab(
   views: readonly EmployeeAssessmentListView[],
 ): Record<EmployeeAssessmentTab, EmployeeAssessmentListView[]> {
   const groups: Record<EmployeeAssessmentTab, EmployeeAssessmentListView[]> = {
     outstanding: [],
-    scoring: [],
     completed: [],
   };
   for (const view of views) groups[view.tab].push(view);
   return groups;
+}
+
+// ---------------------------------------------------------------------------
+// Shared List controls (#414) — keyword, Assessment type, Status, Sort by
+// ---------------------------------------------------------------------------
+
+export const EMPLOYEE_ASSESSMENT_STATUS_OPTIONS = [
+  { value: "not_started", label: EMPLOYEE_ASSESSMENT_STATE_LABELS.not_started },
+  { value: "in_progress", label: EMPLOYEE_ASSESSMENT_STATE_LABELS.in_progress },
+  { value: "completed", label: EMPLOYEE_ASSESSMENT_STATE_LABELS.completed },
+  { value: "scoring", label: EMPLOYEE_ASSESSMENT_STATE_LABELS.scoring },
+] as const;
+
+export const EMPLOYEE_ASSESSMENT_LIST_SORT_OPTIONS = [
+  { value: "due", label: "Due date" },
+  { value: "completed", label: "Completion date most recent" },
+  { value: "score", label: "Score high-to-low" },
+  { value: "name", label: "Name A–Z" },
+] as const;
+
+export type EmployeeAssessmentListSort =
+  (typeof EMPLOYEE_ASSESSMENT_LIST_SORT_OPTIONS)[number]["value"];
+
+/** The one ListControls spec for the employee Assessments list (#417). */
+export const EMPLOYEE_ASSESSMENT_LIST_CONTROLS_SPEC: ListControlsSpec<EmployeeAssessmentListSort> = {
+  facets: [
+    {
+      name: "type",
+      label: "Assessment type",
+      allLabel: "All types",
+      options: ASSESSMENT_TYPES.map((type) => ({ value: type, label: type })),
+    },
+    {
+      name: "status",
+      label: "Status",
+      allLabel: "All statuses",
+      options: EMPLOYEE_ASSESSMENT_STATUS_OPTIONS.map((option) => ({
+        value: option.value,
+        label: option.label,
+      })),
+    },
+  ],
+  sortOptions: EMPLOYEE_ASSESSMENT_LIST_SORT_OPTIONS.map((option) => ({
+    value: option.value,
+    label: option.label,
+  })),
+  defaultSort: "due",
+  keywordPlaceholder: "Search assessments",
+  controlLabel: "Assessments list controls",
+};
+
+/** Filters and sorts the loaded views client-side with the shared toolbar state. */
+export function applyEmployeeAssessmentListControls(
+  views: readonly EmployeeAssessmentListView[],
+  state: ListControlsState<EmployeeAssessmentListSort>,
+): EmployeeAssessmentListView[] {
+  const filtered = filterListRows(views, state, {
+    keyword: (view) => [view.name, view.type, view.stateLabel],
+    facets: (view) => ({ type: view.type, status: view.state }),
+  });
+  switch (state.sort) {
+    case "completed":
+      return sortListItems(filtered, (view) => view.completionDate, "desc");
+    case "score":
+      return sortListItems(filtered, (view) => view.finalScore?.number ?? null, "desc");
+    case "name":
+      return sortListItems(filtered, (view) => view.name, "asc");
+    case "due":
+    default:
+      return sortListItems(filtered, (view) => view.dueDate, "asc");
+  }
 }

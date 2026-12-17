@@ -545,20 +545,24 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       );
       await expect(row).toHaveCount(1);
       await expect(row).toHaveAttribute("data-state", "completed");
-      await expect(row.locator("[data-state-line]")).toHaveText(
-        /^Completed \d{1,2} [A-Z][a-z]{2} \d{4}$/,
+      await expect(row.locator("[data-status-cell]")).toHaveText("Completed");
+      await expect(row.locator("[data-completion-date]")).toHaveText(
+        /^\d{1,2} [A-Z][a-z]+ \d{4}$/,
       );
-      await expect(row.locator("[data-attempts-used]")).toHaveText("1 of 1 used");
-      const finalScore = row.locator("[data-final-score]");
-      await expect(finalScore).toContainText("Final Score");
+      await expect(row.locator("[data-attempts-used]")).toHaveText("1 of 1");
+      const finalScore = row.locator("[data-score]");
+      await expect(finalScore).toHaveText(/^\d+(?:\.\d)?$/);
       await expect(finalScore).toContainText("100");
-      await expect(finalScore).toContainText("from Attempt 1 · highest score");
+      await expect(finalScore).not.toContainText("from Attempt");
       await expect(row.getByRole("link", { name: /^View report\b/ })).toHaveAttribute(
         "href",
         `/employee/assessments/${assessmentId}/result?attempt=1`,
       );
-      // The 1-Attempt policy is exhausted: no New attempt, no Retake, no buttons.
-      await expect(row.getByRole("link", { name: /^New attempt\b/ })).toHaveCount(0);
+      // The 1-Attempt policy is exhausted: New attempt stays present but disabled.
+      await expect(row.locator('[data-action="new_attempt"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
       await expect(row.getByRole("link", { name: /^Retake\b/ })).toHaveCount(0);
       await expect(row.getByRole("button")).toHaveCount(0);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);

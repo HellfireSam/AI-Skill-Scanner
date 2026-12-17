@@ -520,7 +520,7 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       const tablist = employee.getByRole("tablist", { name: "Assessment status" });
       await expect(tablist).toBeVisible();
       await expect(assessmentsTab(employee, "Outstanding")).toBeVisible();
-      await expect(assessmentsTab(employee, "Scoring in Progress")).toBeVisible();
+      await expect(assessmentsTab(employee, "Scoring in Progress")).toHaveCount(0);
       await expect(assessmentsTab(employee, "Completed")).toHaveAttribute("aria-selected", "true");
 
       const completedPanel = assessmentsPanel(employee, "Completed");
@@ -530,13 +530,17 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       const dedicatedRow = listRowById(employee, assessmentId);
       await expect(dedicatedRow).toBeVisible();
       await expect(dedicatedRow).toHaveAttribute("data-state", "completed");
-      await expect(dedicatedRow.locator("[data-attempts-used]")).toHaveText("1 of 2 used");
+      await expect(dedicatedRow.locator("[data-status-cell]")).toHaveText("Completed");
+      await expect(dedicatedRow.locator("[data-completion-date]")).toHaveText(
+        /^\d{1,2} [A-Z][a-z]+ \d{4}$/,
+      );
+      await expect(dedicatedRow.locator("[data-attempts-used]")).toHaveText("1 of 2");
       await expect(dedicatedRow.locator("[data-due-date]")).toHaveText("Due 3 days ago");
       await expect(dedicatedRow.locator("[data-due-date]")).toHaveAttribute("data-due-status", "overdue");
-      const finalScore = dedicatedRow.locator("[data-final-score]");
-      await expect(finalScore).toContainText("Final Score");
+      const finalScore = dedicatedRow.locator("[data-score]");
+      await expect(finalScore).toHaveText(/^\d+(?:\.\d)?$/);
       await expect(finalScore).toContainText("100");
-      await expect(finalScore).toContainText("from Attempt 1 · highest score");
+      await expect(finalScore).not.toContainText("from Attempt");
       await expect(dedicatedRow.getByRole("link", { name: /^View report\b/ })).toHaveAttribute(
         "href",
         `/employee/assessments/${assessmentId}/result?attempt=1`,
@@ -559,11 +563,12 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       expect(Number.isInteger(seededVendorId) && seededVendorId > 0).toBe(true);
       const vendorRow = listRowById(employee, seededVendorId);
       await expect(vendorRow).toHaveAttribute("data-state", "completed");
-      await expect(vendorRow.locator("[data-attempts-used]")).toHaveText("1 of 1 used");
-      await expect(vendorRow.locator("[data-final-score]")).toContainText(
-        "from Attempt 1 · highest score",
+      await expect(vendorRow.locator("[data-attempts-used]")).toHaveText("1 of 1");
+      await expect(vendorRow.locator("[data-score]")).toHaveText(/^\d+(?:\.\d)?$/);
+      await expect(vendorRow.locator('[data-action="new_attempt"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
       );
-      await expect(vendorRow.getByRole("link", { name: /^New attempt\b/ })).toHaveCount(0);
       await expect(vendorRow.getByRole("link", { name: /^Retake\b/ })).toHaveCount(0);
       await expect(
         completedPanel.locator(`[data-assessment-row][data-assessment-id="${seededPromptId}"]`),
@@ -582,19 +587,25 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       const promptRow = listRowById(employee, seededPromptId);
       await expect(promptRow).toBeVisible();
       await expect(promptRow).toHaveAttribute("data-state", "not_started");
-      await expect(promptRow.locator("[data-attempts-used]")).toHaveText("0 of 2 used");
+      await expect(promptRow.locator("[data-status-cell]")).toHaveText("Not started");
+      await expect(promptRow.locator("[data-completion-date]")).toHaveText("—");
+      await expect(promptRow.locator("[data-attempts-used]")).toHaveText("0 of 2");
       await expect(promptRow.locator("[data-due-date]")).toHaveText("No due date");
       await expect(promptRow.locator("[data-due-date]")).toHaveAttribute("data-due-status", "none");
       await expect(promptRow.getByRole("link", { name: /^Start\b/ })).toBeVisible();
-      await expect(promptRow.getByRole("link", { name: /^View report\b/ })).toHaveCount(0);
-      await expect(promptRow.getByRole("link", { name: /^New attempt\b/ })).toHaveCount(0);
+      // The result columns stay present but disabled on an Outstanding row.
+      await expect(promptRow.locator('[data-action="view_report"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await expect(promptRow.locator('[data-action="new_attempt"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
 
-      // Scoring in Progress is honest and empty.
-      await assessmentsTab(employee, "Scoring in Progress").click();
-      const scoringPanel = assessmentsPanel(employee, "Scoring in Progress");
-      await expect(
-        scoringPanel.getByRole("heading", { name: "No Assessments in this view" }),
-      ).toBeVisible();
+      // The legacy scoring tab deep link resolves to Completed.
+      await employee.goto("/employee/assessments?tab=scoring");
+      await expect(assessmentsTab(employee, "Completed")).toHaveAttribute("aria-selected", "true");
 
       const listText = await employee.locator("body").innerText();
       expect(listText).not.toMatch(/\bdemo\b/i);
@@ -710,11 +721,12 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
         `[data-assessment-row][data-assessment-id="${assessmentId}"]`,
       );
       await expect(exhaustedRow).toHaveAttribute("data-state", "completed");
-      await expect(exhaustedRow.locator("[data-attempts-used]")).toHaveText("2 of 2 used");
-      await expect(exhaustedRow.locator("[data-final-score]")).toContainText(
-        "from Attempt 1 · highest score",
+      await expect(exhaustedRow.locator("[data-attempts-used]")).toHaveText("2 of 2");
+      await expect(exhaustedRow.locator("[data-score]")).toHaveText(/^\d+(?:\.\d)?$/);
+      await expect(exhaustedRow.locator('[data-action="new_attempt"]')).toHaveAttribute(
+        "aria-disabled",
+        "true",
       );
-      await expect(exhaustedRow.getByRole("link", { name: /^New attempt\b/ })).toHaveCount(0);
       await expect(exhaustedRow.getByRole("link", { name: /^Retake\b/ })).toHaveCount(0);
       await expect(exhaustedRow.getByRole("link", { name: /^View report\b/ })).toHaveAttribute(
         "href",

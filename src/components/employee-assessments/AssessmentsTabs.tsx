@@ -1,17 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { ListControls } from "@/components/ListControls";
 import {
+  EMPLOYEE_ASSESSMENT_LIST_CONTROLS_SPEC,
   EMPLOYEE_ASSESSMENT_TABS,
+  applyEmployeeAssessmentListControls,
   groupEmployeeAssessmentViewsByTab,
   resolveEmployeeAssessmentsTab,
   type EmployeeAssessmentListView,
+  type EmployeeAssessmentListSort,
   type EmployeeAssessmentTab,
 } from "@/lib/employee-assessments-list";
+import {
+  listControlsHref,
+  parseListControls,
+  type ListControlsState,
+} from "@/lib/list-controls";
 import { AssessmentTable } from "./AssessmentTable";
 import styles from "./AssessmentsList.module.css";
 
 const TAB_LIST_ID = "assessments-tabs";
+const PATHNAME = "/employee/assessments";
 
 function tabId(tab: EmployeeAssessmentTab): string {
   return `assessments-tab-${tab}`;
@@ -21,22 +31,37 @@ function panelId(tab: EmployeeAssessmentTab): string {
   return `assessments-panel-${tab}`;
 }
 
+function sameFacets(
+  left: Readonly<Record<string, string>>,
+  right: Readonly<Record<string, string>>,
+): boolean {
+  return EMPLOYEE_ASSESSMENT_LIST_CONTROLS_SPEC.facets.every(
+    (facet) => (left[facet.name] ?? "") === (right[facet.name] ?? ""),
+  );
+}
+
 /**
- * The three Assessments-list tabs and their per-tab panels.
+ * The two Assessments-list tabs, the shared List controls toolbar and the
+ * per-tab tables (#417).
  *
  * Tabs are real `tablist`/`tab` buttons with arrow-key navigation and URL sync
- * (`?tab=outstanding|scoring|completed`), so home and report deep links open the
- * matching tab on load. Every tab renders its own rows (or its honest empty
- * state) and never borrows rows from another tab.
+ * (`?tab=outstanding|completed`; legacy `?tab=scoring` resolves to Completed).
+ * The toolbar's keyword, Assessment type, Status and Sort by state is URL-held
+ * (`q`, `type`, `status`, `sort`) but filters and sorts the loaded views
+ * client-side, so the count and empty state update live and browser Back or a
+ * copied URL restores the view.
  */
 export function AssessmentsTabs({
   views,
   initialTab,
+  initialControls,
 }: {
   views: EmployeeAssessmentListView[];
   initialTab: EmployeeAssessmentTab;
+  initialControls: ListControlsState<EmployeeAssessmentListSort>;
 }) {
   const [activeTab, setActiveTab] = useState<EmployeeAssessmentTab>(initialTab);
+  const [controls, setControls] = useState(initialControls);
   const tabRefs = useRef<Partial<Record<EmployeeAssessmentTab, HTMLButtonElement | null>>>({});
   const groups = groupEmployeeAssessmentViewsByTab(views);
 
@@ -50,23 +75,45 @@ export function AssessmentsTabs({
           views,
         }),
       );
+      setControls(parseListControls(params, EMPLOYEE_ASSESSMENT_LIST_CONTROLS_SPEC));
     }
+    syncFromLocation();
     window.addEventListener("popstate", syncFromLocation);
     return () => window.removeEventListener("popstate", syncFromLocation);
   }, [views]);
 
+  function writeUrl(
+    nextTab: EmployeeAssessmentTab,
+    nextControls: ListControlsState<EmployeeAssessmentListSort>,
+    mode: "push" | "replace",
+  ): void {
+    if (typeof window === "undefined") return;
+    const href = listControlsHref(PATHNAME, nextControls, EMPLOYEE_ASSESSMENT_LIST_CONTROLS_SPEC, [
+      { name: "tab", value: nextTab },
+    ]);
+    const hash = window.location.hash;
+    const state = window.history.state;
+    if (mode === "push") {
+      window.history.pushState(state, "", `${href}${hash}`);
+    } else {
+      window.history.replaceState(state, "", `${href}${hash}`);
+    }
+  }
+
+  function commitControls(next: ListControlsState<EmployeeAssessmentListSort>): void {
+    // Typing in the keyword holds the URL without flooding the history; facet,
+    // sort and tab changes each add an entry so Back steps through the views.
+    const keywordOnly =
+      next.keyword !== controls.keyword &&
+      next.sort === controls.sort &&
+      sameFacets(next.filters, controls.filters);
+    setControls(next);
+    writeUrl(activeTab, next, keywordOnly ? "replace" : "push");
+  }
+
   function selectTab(nextTab: EmployeeAssessmentTab, moveFocus = false): void {
     setActiveTab(nextTab);
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", nextTab);
-      url.searchParams.delete("expanded");
-      window.history.replaceState(
-        window.history.state,
-        "",
-        `${url.pathname}${url.search}${url.hash}`,
-      );
-    }
+    writeUrl(nextTab, controls, "push");
     if (moveFocus) tabRefs.current[nextTab]?.focus();
   }
 
@@ -91,6 +138,13 @@ export function AssessmentsTabs({
     const nextTab = EMPLOYEE_ASSESSMENT_TABS[nextIndex]?.id;
     if (nextTab) selectTab(nextTab, true);
   }
+
+  const filteredByTab: Record<EmployeeAssessmentTab, EmployeeAssessmentListView[]> = {
+    outstanding: applyEmployeeAssessmentListControls(groups.outstanding, controls),
+    completed: applyEmployeeAssessmentListControls(groups.completed, controls),
+  };
+  const activeTotal = groups[activeTab].length;
+  const activeFiltered = filteredByTab[activeTab].length;
 
   return (
     <>
@@ -125,8 +179,19 @@ export function AssessmentsTabs({
         })}
       </div>
 
+      <ListControls<EmployeeAssessmentListSort>
+        spec={EMPLOYEE_ASSESSMENT_LIST_CONTROLS_SPEC}
+        value={controls}
+        onChange={commitControls}
+        resultCount={activeFiltered}
+        totalCount={activeFiltered === activeTotal ? undefined : activeTotal}
+        resultNoun="assessment"
+        resultNounPlural="assessments"
+        className={styles.toolbar}
+      />
+
       {EMPLOYEE_ASSESSMENT_TABS.map((tab) => {
-        const rows = groups[tab.id];
+        const rows = filteredByTab[tab.id];
         const active = tab.id === activeTab;
         return (
           <div
@@ -139,7 +204,7 @@ export function AssessmentsTabs({
             hidden={!active}
             data-tab-panel={tab.id}
           >
-            <AssessmentTable tab={tab.id} rows={rows} />
+            <AssessmentTable tab={tab.id} rows={rows} tabTotal={groups[tab.id].length} />
           </div>
         );
       })}

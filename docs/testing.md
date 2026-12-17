@@ -497,12 +497,14 @@ suite (described under the persistence foundation above).
   empty state; the Admin Organisation overview's four bands and 64-dot
   distribution; and a whole-`src` scan that no old five-label name survives outside the seeded rubric
   label.
-- **`test:employee-assessments-list`** (`src/lib/employee-assessments-list.ts`, #342): state labels,
-  Questions done and Attempts used wording (including Unlimited), Final Score always labelled with its
-  Attempt context and never fabricated while scoring, the actions per state (Start, Resume, View report,
-  Retake only while `canRetake`), the Attempts expansion with per-Attempt report hrefs, the muted
-  display-only due date, `?expanded=<assessmentId>` parsing, and the absence of "demo" or "Assessment
-  result" from the view text.
+- **`test:employee-assessments-list`** (`src/lib/employee-assessments-list.ts`, #342, #417): two tabs
+  only (Outstanding / Completed, legacy `?tab=scoring` resolving to Completed), Status and Assessment
+  type labelling, Attempts `N of N` / Unlimited wording, completion date, the plain Score with no
+  Attempt context and never fabricated while scoring, separate Start/Resume and View report /
+  New attempt actions (disabled buttons stay present; New attempt only when `canRetake` and not
+  scoring), the shared List controls spec and client-side keyword/type/status filtering and sort
+  orders, `?expanded=<assessmentId>` parsing, and the absence of "demo" or "Assessment result" from
+  the view text.
 - **`test:employee-assessment-report`** (`src/lib/employee-assessment-report.ts`, #344; canonical
   result #357; #365/#367; #406): the canonical `assessment-attempt-result.ts` computation — composition,
   weights, per-question contribution, 0-rule/zero flags, dimensions and cohort parity — then the T-002
@@ -1704,9 +1706,11 @@ own Questions, Assessments and employees and the rest restore what they change. 
   link (Completed when only a finished result remains) and the status strip; the 1440×900 fit,
   full-bleed 1920×1080 layout and 1280×800 / 1366×768 / 1440×790 / 1390×720 fits; and the fresh
   employee's empty states and Outstanding-tab links;
-- `e2e/employee-assessments-list.spec.ts` (#342; #366) — the Assessments list rows, Start/Resume/
-  Retake/View report actions, Final Score with Attempt context, the Attempts expansion (including
-  the `?expanded=<id>#assessment-<id>` View Attempts target, keyboard toggle and Escape),
+- `e2e/employee-assessments-list.spec.ts` (#342; #366; #417) — the two-tab Assessments list rows
+  (Status, Assessment type, Attempts `N of N`, completion date and plain Score), separated Start /
+  Resume and View report / New attempt action columns with greyed-out disabled buttons, the shared
+  toolbar (keyword, Assessment type, Status, Sort by, live count, filtered empty state, URL-held
+  state and Back restore), legacy `?tab=scoring` and `?expanded=<id>#assessment-<id>` targets,
   publishing a new version without resetting used Attempts, the one **Submit assessment** with no
   score before it, and no per-Question scores, "demo" wording or "Assessment result" naming;
 - `e2e/employee-assessment-report.spec.ts` (#344; #367; #406) — the per-Attempt **Assessment
