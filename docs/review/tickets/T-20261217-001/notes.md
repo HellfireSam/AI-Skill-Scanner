@@ -230,4 +230,28 @@ the smaller "Your standing" and "Your assessment journey" sub-headings (15px) ar
 clipped card (rows at 1440×900 are 253 / 211 / 232); shorter canvases scroll (1280×800 ≈827px,
 1366×768 ≈779px, 1440×790 ≈805px). The bottom-right quadrant is still empty after R2-2.
 
+
+## Revision round 4 — demo In progress Assessment (2026-12-17)
+
+**R4-1 — one invented In progress Assessment for the demo.** Added **"Reusable Prompting:
+Status Table Update"** to the Upcoming Assessments card as an **In progress** row (orange status
+marker) with a **Resume** action, above the existing not-started "Meeting notes to action list"
+row. Mock demo data only; no `src` change. For the mock it is a Foundational AI Skills Assessment,
+so the page stays consistent:
+
+- Upcoming Assessments stat **1 → 2**; page-head strip **"2 Assessments outstanding"**.
+- Your assessment journey: Foundational AI Skills **2 of 3** (bar 66.7%); Using AI Skills 1 of 2;
+  Building AI Skills 1 of 1. Completed stays 4; delivered is now 6.
+- Your Performance and AI fluency remain on completed Assessments only (unchanged: 50 / 100 / 60;
+  AI fluency 65; Your score 70).
+- The shipped single-line ellipsis on the row title was relaxed so the full name wraps onto two
+  lines instead of truncating (the shipped card had a meta line under it; the revised row has
+  none).
+- Order is in-progress first (Resume) then not-started; the Resume link points to the review
+  Assessment attempt screen (`T-20261214-006/proposal/assessment-attempt.html`) like Start.
+  Flag if the type should be Using or Building, or the order swapped.
+
+**Fit after round 4.** 1440×900 and 1920×1080 still one screen, no clipped card; the two upcoming
+rows fit in the card. Shorter canvases scroll (1280×800 ≈827px, 1366×768 ≈779px).
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.

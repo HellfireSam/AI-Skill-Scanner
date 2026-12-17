@@ -191,6 +191,13 @@
 .rev-grid .Dashboard_start__JiT5o {
   height: calc(var(--vs) * 32px);
 }
+/* full upcoming titles wrap inside the card rather than truncating (the
+   shipped card relied on the meta line for the ellipsis treatment) */
+.rev-grid .Dashboard_dueTitle__MrHrX {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
 
 /* 13–15 / 18 — Your Performance: no peer average, chart title "Score",
    single-series bars for the three assessment types, card narrowed to the
