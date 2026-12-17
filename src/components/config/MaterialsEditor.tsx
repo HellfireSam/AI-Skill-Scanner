@@ -4,7 +4,6 @@ import { useId, useState } from "react";
 import type { MaterialItem, QuestionAssetRecord } from "@/lib/types";
 import {
   DEFAULT_MATERIAL_DISCLOSURE,
-  examineeMaterialTitleError,
   materialTitleError,
   resolveMaterialForwardable,
 } from "@/lib/material-items";
@@ -32,18 +31,6 @@ interface Props {
   assetUrls: Record<number, string>;
   /** False when the deployment disabled file Material Items (FILE_CAPABILITIES_ENABLED). */
   fileCapabilitiesEnabled: boolean;
-  /**
-   * True for a Question with no Agent Under Test (#265): the items keep only the
-   * **Shown to examinee** channel, so the agent toggle is absent and every item
-   * stores `inAgentContext: false`.
-   */
-  examineeOnly?: boolean;
-  /**
-   * True for both weighted Question Types (#399, #408): Single prompt and
-   * Conversation expose the per-item **Attachable to prompt** toggle. Answer-key
-   * Questions have no agent and author no Forwardable permission.
-   */
-  forwardableSupported?: boolean;
   onChange: (items: MaterialItem[]) => void;
   onAssetUploaded: (asset: QuestionAssetRecord, downloadUrl?: string) => void;
   onError: (message: string) => void;
@@ -178,8 +165,6 @@ export function MaterialsEditor({
   assets,
   assetUrls,
   fileCapabilitiesEnabled,
-  examineeOnly = false,
-  forwardableSupported = false,
   onChange,
   onAssetUploaded,
   onError,
@@ -234,7 +219,7 @@ export function MaterialsEditor({
       titleTouched: false,
       content: "",
       shownToExaminee: true,
-      inAgentContext: !examineeOnly,
+      inAgentContext: true,
       downloadable: false,
       forwardable: false,
     });
@@ -286,9 +271,7 @@ export function MaterialsEditor({
   const draftTitleError =
     draft === null
       ? null
-      : examineeOnly
-        ? examineeMaterialTitleError([...items, { title: draft.title }], items.length, "The text material")
-        : materialTitleError([...items, { title: draft.title }], items.length, "The text material");
+      : materialTitleError([...items, { title: draft.title }], items.length, "The text material");
   const contentError = draft !== null && draft.content.trim() === "" ? "Enter the content for the text material." : null;
 
   const saveTextMaterial = async () => {
@@ -309,7 +292,7 @@ export function MaterialsEditor({
           content: draft.content,
           disclosure: {
             shownToExaminee: draft.shownToExaminee,
-            inAgentContext: examineeOnly ? false : draft.inAgentContext,
+            inAgentContext: draft.inAgentContext,
             downloadable: draft.downloadable,
             forwardable: draft.forwardable,
           },
@@ -435,9 +418,7 @@ export function MaterialsEditor({
           kind: "file",
           title: uniqueDefaultTitle(items, body.asset.filename),
           assetId: body.asset.id,
-          disclosure: examineeOnly
-            ? { ...DEFAULT_MATERIAL_DISCLOSURE, inAgentContext: false }
-            : { ...DEFAULT_MATERIAL_DISCLOSURE },
+          disclosure: { ...DEFAULT_MATERIAL_DISCLOSURE },
         },
       ]);
     } catch (error) {
@@ -458,9 +439,7 @@ export function MaterialsEditor({
               {items.length} item{items.length === 1 ? "" : "s"}
             </Stamp>
           </div>
-          <p className="section-sub">
-            {examineeOnly ? CONFIG_COPY.materials.examineeOnlySubtitle : CONFIG_COPY.materials.subtitle}
-          </p>
+          <p className="section-sub">{CONFIG_COPY.materials.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -573,9 +552,7 @@ export function MaterialsEditor({
                     }
                   />
                   <p id="text-material-title-hint" className="hint mt-1">
-                    {examineeOnly
-                      ? CONFIG_COPY.materials.textForm.examineeOnlyTitleHint
-                      : CONFIG_COPY.materials.textForm.titleHint}
+                    {CONFIG_COPY.materials.textForm.titleHint}
                   </p>
                   {draftTitleError === null ? null : (
                     <p id="text-material-title-error" role="alert" className="mt-1 text-[12px] text-signal">
@@ -599,9 +576,7 @@ export function MaterialsEditor({
                   onChange={(event) => updateDraft({ content: event.target.value })}
                 />
                 <p id="text-material-content-hint" className="hint mt-1">
-                  {examineeOnly
-                    ? CONFIG_COPY.materials.textForm.examineeOnlyContentHint
-                    : CONFIG_COPY.materials.textForm.contentHint}
+                  {CONFIG_COPY.materials.textForm.contentHint}
                 </p>
                 {contentError === null ? null : (
                   <p id="text-material-content-error" role="alert" className="mt-1 text-[12px] text-signal">
@@ -609,22 +584,18 @@ export function MaterialsEditor({
                   </p>
                 )}
               </div>
-              {examineeOnly ? (
-                <p className="hint">{CONFIG_COPY.materials.examineeOnlyChannelNote}</p>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <ChannelToggle
-                    label={CONFIG_COPY.materials.channels[0]}
-                    checked={draft.shownToExaminee}
-                    onChange={(value) => updateDraft({ shownToExaminee: value })}
-                  />
-                  <ChannelToggle
-                    label={CONFIG_COPY.materials.channels[1]}
-                    checked={draft.inAgentContext}
-                    onChange={(value) => updateDraft({ inAgentContext: value })}
-                  />
-                </div>
-              )}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <ChannelToggle
+                  label={CONFIG_COPY.materials.channels[0]}
+                  checked={draft.shownToExaminee}
+                  onChange={(value) => updateDraft({ shownToExaminee: value })}
+                />
+                <ChannelToggle
+                  label={CONFIG_COPY.materials.channels[1]}
+                  checked={draft.inAgentContext}
+                  onChange={(value) => updateDraft({ inAgentContext: value })}
+                />
+              </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <ChannelToggle
                   label={CONFIG_COPY.materials.downloadLabel}
@@ -633,15 +604,13 @@ export function MaterialsEditor({
                   hint={CONFIG_COPY.materials.downloadHint}
                   onChange={(value) => updateDraft({ downloadable: value })}
                 />
-                {forwardableSupported ? (
-                  <ChannelToggle
-                    label={CONFIG_COPY.materials.forwardLabel}
-                    checked={draft.forwardable}
-                    hintId={`${forwardHintId}-draft`}
-                    hint={CONFIG_COPY.materials.forwardHint}
-                    onChange={(value) => updateDraft({ forwardable: value })}
-                  />
-                ) : null}
+                <ChannelToggle
+                  label={CONFIG_COPY.materials.forwardLabel}
+                  checked={draft.forwardable}
+                  hintId={`${forwardHintId}-draft`}
+                  hint={CONFIG_COPY.materials.forwardHint}
+                  onChange={(value) => updateDraft({ forwardable: value })}
+                />
               </div>
               {textError === null ? null : (
                 <p role="alert" className="note note-danger micro">
@@ -663,7 +632,7 @@ export function MaterialsEditor({
 
         {items.length === 0 ? (
           <p className="border border-dashed border-rule px-3 py-4 text-[12px] text-muted">
-            {examineeOnly ? CONFIG_COPY.materials.examineeOnlyEmpty : CONFIG_COPY.materials.empty}
+            {CONFIG_COPY.materials.empty}
           </p>
         ) : null}
         {items.length === 0 ? null : (
@@ -684,9 +653,7 @@ export function MaterialsEditor({
           const replacing = replaceDraft?.itemId === item.id;
           // The title is the system-prompt identifier (#215): flag an unusable one
           // inline, with the exact words Save and Ready refuse with.
-          const titleError = examineeOnly
-            ? examineeMaterialTitleError(items, index)
-            : materialTitleError(items, index);
+          const titleError = materialTitleError(items, index);
           const titleErrorId = `material-title-error-${index}`;
           return (
             <div
@@ -847,22 +814,18 @@ export function MaterialsEditor({
                     </div>
                   </div>
                 ) : null}
-                {examineeOnly ? (
-                  <p className="hint">{CONFIG_COPY.materials.examineeOnlyChannelNote}</p>
-                ) : (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <ChannelToggle
-                      label={CONFIG_COPY.materials.channels[0]}
-                      checked={item.disclosure.shownToExaminee}
-                      onChange={(value) => updateDisclosure(index, "shownToExaminee", value)}
-                    />
-                    <ChannelToggle
-                      label={CONFIG_COPY.materials.channels[1]}
-                      checked={item.disclosure.inAgentContext}
-                      onChange={(value) => updateDisclosure(index, "inAgentContext", value)}
-                    />
-                  </div>
-                )}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <ChannelToggle
+                    label={CONFIG_COPY.materials.channels[0]}
+                    checked={item.disclosure.shownToExaminee}
+                    onChange={(value) => updateDisclosure(index, "shownToExaminee", value)}
+                  />
+                  <ChannelToggle
+                    label={CONFIG_COPY.materials.channels[1]}
+                    checked={item.disclosure.inAgentContext}
+                    onChange={(value) => updateDisclosure(index, "inAgentContext", value)}
+                  />
+                </div>
                 <div className="space-y-1">
                   <div className="grid gap-2 sm:grid-cols-2">
                     <ChannelToggle
@@ -872,15 +835,13 @@ export function MaterialsEditor({
                       hint={CONFIG_COPY.materials.downloadHint}
                       onChange={(value) => updateDisclosure(index, "downloadable", value)}
                     />
-                    {forwardableSupported ? (
-                      <ChannelToggle
-                        label={CONFIG_COPY.materials.forwardLabel}
-                        checked={resolveMaterialForwardable(item.disclosure)}
-                        hintId={`${forwardHintId}-item-${index}`}
-                        hint={CONFIG_COPY.materials.forwardHint}
-                        onChange={(value) => updateDisclosure(index, "forwardable", value)}
-                      />
-                    ) : null}
+                    <ChannelToggle
+                      label={CONFIG_COPY.materials.forwardLabel}
+                      checked={resolveMaterialForwardable(item.disclosure)}
+                      hintId={`${forwardHintId}-item-${index}`}
+                      hint={CONFIG_COPY.materials.forwardHint}
+                      onChange={(value) => updateDisclosure(index, "forwardable", value)}
+                    />
                   </div>
                 </div>
               </div>

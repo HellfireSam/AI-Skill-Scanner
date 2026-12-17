@@ -2,8 +2,8 @@
  * The answer-key family (#400).
  *
  * Pins one definition for "an answer-key Question": a Question Type with no Agent
- * Under Test, deterministic scoring and examinee-only Materials. The suite proves
- * two things a future answer-key Question Type depends on:
+ * Under Test, deterministic scoring and no Materials (#421, ADR-0082). The suite
+ * proves two things a future answer-key Question Type depends on:
  *
  * 1. every semantic helper follows the family predicate — applicable dimensions,
  *    default configuration, config sections, Validation, Materials channels,
@@ -281,10 +281,17 @@ suite("answer-key", async () => {
       type,
     );
     equal(
-      materials[0]?.disclosure.inAgentContext,
-      !answerKey,
-      `${type}: only a weighted type can share Materials with the Agent`,
+      materials.length === 0,
+      answerKey,
+      `${type}: only a weighted type carries Materials`,
     );
+    if (!answerKey) {
+      equal(
+        materials[0]?.disclosure.inAgentContext,
+        true,
+        `${type}: a weighted type keeps the authored agent channel`,
+      );
+    }
 
     const context: ConfigurationContractContext = { type, approvedModels: ["test-model"] };
     const defaults = defaultQuestionConfiguration({ type, defaultModel: "test-model" });

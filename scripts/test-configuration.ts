@@ -812,6 +812,10 @@ async function testConfigurationFileExportRoute(organizationId: number, admin: A
     answerKeyFile.ok && answerKeyFile.file.snapshot.configuration === null,
     "an answer-key Question exports its versioned shell with a null configuration document",
   );
+  assert(
+    answerKeyFile.ok && !("materials" in answerKeyFile.file.snapshot),
+    "an answer-key Question exports no Materials (#421)",
+  );
 }
 
 /**
@@ -880,8 +884,8 @@ async function testQuestionCreationOwnership(organizationId: number, admin: Auth
 
 /**
  * Ordering authoring (#401): creation inside an Assessment, the default empty item
- * set, save/version/reload of the authored item order (the answer key), Rationale
- * and examinee-only Materials, export and import round-trip, and Ready.
+ * set, save/version/reload of the authored item order (the answer key), Rationale,
+ * no Materials (#421), export and import round-trip, and Ready.
  */
 async function testOrderingAuthoring(organizationId: number, admin: AuthIdentity): Promise<void> {
   const cookie = (await createSessionCookie(admin)).header;
@@ -974,9 +978,7 @@ async function testOrderingAuthoring(organizationId: number, admin: AuthIdentity
     "stored Ordering option ids never sort into the authored answer-key order (#402)",
   );
   equal(question.rationale, "Alert then declaration then rollback.", "the Rationale round-trips");
-  equal(question.materials.length, 1, "the examinee-only Material round-trips");
-  equal(question.materials[0]?.title, "Timeline", "the Material keeps its title");
-  equal(question.materials[0]?.disclosure.inAgentContext, false, "the Material stays examinee-only");
+  equal(question.materials.length, 0, "legacy Materials sent with an Ordering save are normalised away (#421)");
   equal(question.configurationVersion, 2, "the instrument save appends configuration version 2");
   equal(checkReadiness(question, null).status, "ready", "a complete Ordering key is Ready with no Validation");
   equal(checkReadiness(question, null).reason, "Ready — deterministic answer key.", "the Ready reason is the deterministic key");
@@ -1018,7 +1020,7 @@ async function testOrderingAuthoring(organizationId: number, admin: AuthIdentity
     "the workbench reloads the reordered answer key",
   );
   equal(workbenchBody.question.rationale, "Alert then declaration then rollback.", "the workbench reloads the Rationale");
-  equal(workbenchBody.question.materials[0]?.title, "Timeline", "the workbench reloads the Materials");
+  equal(workbenchBody.question.materials.length, 0, "the workbench read model carries no Materials for Ordering (#421)");
   equal(workbenchBody.readiness.status, "ready", "the workbench reads Ready");
 
   // Export and import: the Ordering file round-trips and is refused by another type.
@@ -1038,7 +1040,7 @@ async function testOrderingAuthoring(organizationId: number, admin: AuthIdentity
       "the exported snapshot carries the item order",
     );
     equal(parsedFile.file.snapshot.shell.rationale, "Alert then declaration then rollback.", "the exported snapshot carries the Rationale");
-    equal(parsedFile.file.snapshot.materials?.[0]?.title, "Timeline", "the exported snapshot carries the Materials");
+    assert(!("materials" in parsedFile.file.snapshot), "the exported Ordering snapshot carries no Materials (#421)");
   }
 
   const importer = await createAssessment(organizationId, { name: "Ordering import assessment" });
@@ -1065,8 +1067,7 @@ async function testOrderingAuthoring(organizationId: number, admin: AuthIdentity
       "the imported answer key keeps the authored order",
     );
     equal(importedQuestion.rationale, "Alert then declaration then rollback.", "the imported Rationale round-trips");
-    equal(importedQuestion.materials[0]?.title, "Timeline", "the imported examinee-only Materials round-trip");
-    equal(importedQuestion.materials[0]?.disclosure.inAgentContext, false, "the imported Material stays examinee-only");
+    equal(importedQuestion.materials.length, 0, "the imported Ordering Question carries no Materials (#421)");
     equal(checkReadiness(importedQuestion, null).status, "ready", "the imported Ordering Question is Ready");
   }
 }
@@ -3172,7 +3173,7 @@ testCase(
   withShared(({ organizationId, admin }) => testQuestionCreationOwnership(organizationId, admin)),
 );
 testCase(
-  "Ordering authoring: creation, item order as answer key, Rationale, Materials and export/import (#401)",
+  "Ordering authoring: creation, item order as answer key, Rationale, no Materials and export/import (#401, #421)",
   withShared(({ organizationId, admin }) => testOrderingAuthoring(organizationId, admin)),
 );
 testCase(

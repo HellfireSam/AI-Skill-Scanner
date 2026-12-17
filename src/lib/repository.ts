@@ -662,17 +662,50 @@ async function materialAssetRecords(
 
 /** The immutable configuration row shaped for the runtime. */
 function configurationRowToEffective(row: QuestionConfigurationRow): EffectiveQuestionConfiguration {
+  const snapshot = JSON.parse(row.snapshotJson) as QuestionConfigurationSnapshot;
+  // Legacy stored answer-key snapshots may carry a top-level `materials` field
+  // (#265). It is retained in the row but inert and never part of a read model
+  // (#421, ADR-0082).
+  if (isAnswerKeyQuestionType(snapshot.shell.type) && "materials" in snapshot) {
+    delete (snapshot as { materials?: unknown }).materials;
+  }
   return {
     version: row.version,
     actorName: row.actorName,
     actorUserId: row.actorUserId,
     createdAt: row.createdAt,
-    snapshot: JSON.parse(row.snapshotJson) as QuestionConfigurationSnapshot,
+    snapshot,
     configHash: row.configHash,
     harnessHash: row.harnessHash,
     materialHash: row.materialHash,
     modelId: row.modelId,
   };
+}
+
+/**
+ * True when the latest stored answer-key snapshot still carries legacy top-level
+ * Materials (#265). They are inert on read (#421, ADR-0082) and must be cleared on
+ * the next save, so any save of that Question appends a Materials-free version.
+ */
+async function latestSnapshotHasLegacyAnswerKeyMaterials(
+  organizationId: number,
+  questionId: number,
+): Promise<boolean> {
+  const row = await loadLatestConfigurationRow(getDb(), organizationId, questionId);
+  if (!row) return false;
+  try {
+    const snapshot = JSON.parse(row.snapshotJson) as {
+      shell?: { type?: string };
+      materials?: unknown;
+    };
+    return (
+      snapshot.shell?.type !== undefined &&
+      isAnswerKeyQuestionType(snapshot.shell.type as QuestionType) &&
+      "materials" in snapshot
+    );
+  } catch {
+    return false;
+  }
 }
 
 async function loadLatestConfigurationRow(
@@ -768,13 +801,13 @@ async function questionRowToRecord(
         };
   const fields = shell?.fields ?? (await loadFields(row.id));
   const options = shell?.options ?? (await loadOptions(row.id));
-  // A weighted Question's Materials live in its configuration document; an
-  // answer-key Question has no document, so it freezes them at the snapshot top
-  // level (#265). Either way the resolved list is what the screen and Session see.
-  const materials: MaterialItem[] = configuration?.materials ?? resolveMaterialItems(snapshot?.materials ?? []);
-  const materialAssetIds = configuration
-    ? configurationAssetIds(configuration)
-    : materialAssetIdsFrom(materials);
+  // Weighted Question Materials live in the configuration document. An
+  // answer-key Question carries no Materials (#421, ADR-0082): any legacy stored
+  // answer-key items are inert and never resolved into a read model.
+  const materials: MaterialItem[] = isAnswerKeyQuestionType(type)
+    ? []
+    : configuration?.materials ?? [];
+  const materialAssetIds = configuration ? configurationAssetIds(configuration) : [];
   const materialAssets = await loadQuestionAssetRecords(getDb(), row.organizationId, row.id, materialAssetIds);
   const assetHashes = Object.fromEntries(materialAssets.map((asset) => [asset.id, asset.contentHash]));
   const material =
@@ -1230,17 +1263,12 @@ export async function createQuestion(
   const configuration = isAnswerKeyQuestionType(input.type)
     ? null
     : (input.configuration ?? defaultConfigurationFor(input.type));
-  // An answer-key Question has no configuration document; its examinee-only
-  // Materials are frozen alongside the shell (#265).
-  const answerKeyMaterials: MaterialItem[] = isAnswerKeyQuestionType(input.type)
-    ? (input.materials ?? [])
-    : [];
+  // An answer-key Question has no configuration document and no Materials
+  // (#421, ADR-0082): any supplied legacy Materials are ignored on write.
   const capabilities = input.capabilities ?? DEFAULT_CAPABILITIES;
   assertRegisteredSkills(capabilities.skills);
   assertCapabilitiesMatchModel(capabilities, configuration);
-  const configuredMaterialIds = configuration
-    ? configurationAssetIds(configuration)
-    : materialAssetIdsFrom(answerKeyMaterials);
+  const configuredMaterialIds = configuration ? configurationAssetIds(configuration) : [];
   let importedSourceAssets: QuestionAssetRecord[] = [];
   if (configuredMaterialIds.length > 0) {
     const sourceQuestionId = options.cloneMaterialAssetsFromQuestionId;
@@ -1323,7 +1351,6 @@ export async function createQuestion(
       })
       .returning({ id: questions.id });
     let finalConfiguration = configuration;
-    let finalAnswerKeyMaterials = answerKeyMaterials;
     const assetHashes: Record<number, string> = {};
     if (importedSourceAssets.length > 0) {
       const remap = new Map<number, number>();
@@ -1382,12 +1409,11 @@ export async function createQuestion(
             : {}),
         };
       }
-      finalAnswerKeyMaterials = remapMaterials(finalAnswerKeyMaterials);
     }
     const hashes = finalConfiguration
       ? configurationHashes(key, shell, finalConfiguration, assetHashes)
       : {
-          configHash: computeConfigurationHash(shell, input.type, null, assetHashes, finalAnswerKeyMaterials),
+          configHash: computeConfigurationHash(shell, input.type, null, assetHashes),
           harnessHash: "",
           materialHash: "",
           modelId: "",
@@ -1415,7 +1441,7 @@ export async function createQuestion(
       questionId: row.id,
       version: 1,
       actor,
-      snapshot: configurationSnapshot(shell, finalConfiguration, finalAnswerKeyMaterials),
+      snapshot: configurationSnapshot(shell, finalConfiguration),
       ...hashes,
     });
   });
@@ -1446,18 +1472,15 @@ export async function updateQuestion(
     : type !== existing.type && !(options.forceVersion === true && patch.configuration !== undefined)
       ? defaultConfigurationFor(type)
       : suppliedConfiguration ?? defaultConfigurationFor(type);
-  // An answer-key Question keeps its Materials at the snapshot top level (#265);
-  // a save that omits them preserves the stored list.
-  const answerKeyMaterials: MaterialItem[] = isAnswerKeyQuestionType(type)
-    ? (patch.materials ?? existing.materials)
-    : [];
+  // An answer-key Question carries no Materials (#421, ADR-0082): a save
+  // normalises any legacy stored Materials away instead of preserving them.
   const capabilities = normaliseCapabilities(patch.capabilities ?? existing.capabilities);
   assertRegisteredSkills(capabilities.skills);
   const materialAssets = await materialAssetRecords(
     getDb(),
     organizationId,
     existing.id,
-    configuration ? configurationAssetIds(configuration) : materialAssetIdsFrom(answerKeyMaterials),
+    configuration ? configurationAssetIds(configuration) : [],
   );
   assertCapabilitiesMatchModel(
     capabilities,
@@ -1492,7 +1515,7 @@ export async function updateQuestion(
   const hashes = configuration
     ? configurationHashes(key, shell, configuration, assetHashes)
     : {
-        configHash: computeConfigurationHash(shell, type, null, assetHashes, answerKeyMaterials),
+        configHash: computeConfigurationHash(shell, type, null, assetHashes),
         harnessHash: "",
         materialHash: "",
         modelId: "",
@@ -1502,8 +1525,13 @@ export async function updateQuestion(
   // from versioning: like the Attempt Policy it is mutable per Question, so a
   // screening-only save updates the row without invalidating Ready. A Session
   // snapshots the policy at start, so an in-flight Session keeps its rules.
+  const legacyAnswerKeyMaterials =
+    isAnswerKeyQuestionType(type) && (await latestSnapshotHasLegacyAnswerKeyMaterials(organizationId, existing.id));
   const shouldVersion =
-    instrumentChanged || existing.configurationVersion === null || options.forceVersion === true;
+    instrumentChanged ||
+    legacyAnswerKeyMaterials ||
+    existing.configurationVersion === null ||
+    options.forceVersion === true;
   const version = shouldVersion ? (existing.configurationVersion ?? 0) + 1 : existing.configurationVersion;
   const actor = options.actor ?? SEED_CONFIGURATION_ACTOR;
   const now = new Date().toISOString();
@@ -1545,7 +1573,7 @@ export async function updateQuestion(
         questionId: existing.id,
         version: version ?? 1,
         actor,
-        snapshot: configurationSnapshot(shell, configuration, answerKeyMaterials),
+        snapshot: configurationSnapshot(shell, configuration),
         ...hashes,
       });
     }

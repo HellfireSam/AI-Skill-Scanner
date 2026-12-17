@@ -8,7 +8,8 @@
  * - saveable-but-not-Ready item lists and the specific Not-ready reasons (fewer
  *   than two items, an empty item, duplicate item text), plus a Ready key;
  * - the workbench sections (Question design + Ordering items only), the authored
- *   top-to-bottom order as the answer key, and Rationale/Materials round-trip;
+ *   top-to-bottom order as the answer key, and Rationale round-trip (no Materials,
+ *   #421);
  * - configuration-file export/import round-trip and type mismatch refusal;
  * - the existing three Question Types keep their authoring shape;
  * - the stable server-side scramble (never the key order, positions 1..N only),
@@ -312,7 +313,7 @@ suite("ordering", async () => {
     assert(configSectionsFor("conversation").some((section) => section.id === "reference-conversation"), "Conversation keeps its weighted surfaces");
   }
 
-  console.log("authoring draft: items, answer-key order, Rationale and Materials round-trip");
+  console.log("authoring draft: items, answer-key order and Rationale round-trip, with no Materials");
   {
     const material = {
       id: "material-1",
@@ -363,6 +364,7 @@ suite("ordering", async () => {
     );
     equal(draft.options[0]?.text, "Second step", "the stored shell rows back the item list");
     equal(draft.rationale, "Ordered by the timeline.", "the draft loads the Rationale");
+    equal(draft.materialItems.length, 0, "an Ordering draft carries no Materials even when legacy items are stored (#421)");
     equal(draft.orderingItems.length, 3, "all three items load");
 
     // Edit: the top-to-bottom order is the answer key.
@@ -412,8 +414,7 @@ suite("ordering", async () => {
       );
       equal(saved.payload.question.rationale, "Ordered by the timeline.", "the save payload carries the Rationale");
       equal(saved.payload.configuration, null, "Ordering has no agent document");
-      equal(saved.payload.materials?.length, 1, "Ordering carries its examinee-only Materials beside the shell");
-      equal(saved.payload.materials?.[0]?.disclosure.inAgentContext, false, "the saved Material is examinee-only");
+      assert(!("materials" in saved.payload), "an Ordering save payload carries no Materials (#421)");
 
       const parsed = parseQuestionBody(saved.payload.question, source);
       assert(parsed.ok, "the saved shell re-parses through the shared parser");
@@ -463,7 +464,6 @@ suite("ordering", async () => {
         allowCopy: { problemStatement: true, expectedOutput: true, materials: true },
       },
       configuration: null,
-      materials: [material],
     };
     const file = buildQuestionConfigFile({
       questionKey: "ordering-question",
@@ -480,6 +480,10 @@ suite("ordering", async () => {
     assert(parsedOrdering.ok, "an Ordering configuration file loads into an Ordering Question");
     if (parsedOrdering.ok) {
       equal(parsedOrdering.file.questionType, "ordering", "the file declares ordering");
+      assert(
+        !("materials" in parsedOrdering.file.snapshot),
+        "an exported Ordering file carries no Materials (#421)",
+      );
       const imported = importedConfigurationValues(parsedOrdering.file.snapshot, { taskScopeFallback: "" });
       equal(
         imported.orderingItems.map((item) => item.text).join("|"),
@@ -522,9 +526,27 @@ suite("ordering", async () => {
         "applying the imported snapshot restores the authored item order",
       );
       equal(applied.rationale, "Alert then declaration then rollback.", "applying the imported snapshot restores the Rationale");
-      equal(applied.materialItems.length, 1, "applying the imported snapshot restores examinee-only Materials");
-      equal(applied.materialItems[0]?.title, "Timeline", "the imported Material keeps its title");
-      equal(applied.materialItems[0]?.disclosure.inAgentContext, false, "an imported Ordering Material stays examinee-only");
+      equal(applied.materialItems.length, 0, "applying the imported Ordering snapshot carries no Materials (#421)");
+    }
+
+    // A legacy file that still carries answer-key Materials imports without
+    // retaining them (#421, ADR-0082).
+    const legacyText = JSON.stringify({
+      ...file,
+      snapshot: { ...file.snapshot, materials: [material] },
+    });
+    const parsedLegacy = parseQuestionConfigFile(legacyText, { questionType: "ordering" });
+    assert(parsedLegacy.ok, "a legacy Ordering file with Materials still parses");
+    if (parsedLegacy.ok) {
+      assert(
+        !("materials" in parsedLegacy.file.snapshot),
+        "a legacy Ordering file's Materials are stripped on import",
+      );
+      equal(
+        importedConfigurationValues(parsedLegacy.file.snapshot, { taskScopeFallback: "" }).materials.length,
+        0,
+        "a legacy Ordering import maps no Materials",
+      );
     }
 
     const wrongType = parseQuestionConfigFile(text, { questionType: "multiple_choice" });
@@ -551,7 +573,6 @@ suite("ordering", async () => {
         rationale: "Yes is correct.",
       },
       configuration: null,
-      materials: [],
     };
     const mcText = serialiseQuestionConfigFile(
       buildQuestionConfigFile({

@@ -7,7 +7,9 @@
 
 A Question stores `allowCopy: { problemStatement, expectedOutput, materials }`, each boolean,
 default all true. Historical Questions without the object resolve all true. The normaliser, parser, export file,
-import, repository write and configuration fingerprint carry it.
+import, repository write and configuration fingerprint carry it. An answer-key Question
+(Multiple choice or Ordering) authors only the Problem statement and Expected output
+controls and has no Materials (#421, [ADR-0082](../adr/0082-answer-key-family-no-materials.md)).
 
 Examinee behaviour: when a channel is off, selection/copy/cut and the context menu are blocked for
 that content; the Material viewer's copy button and keyboard copy are disabled and an explicit

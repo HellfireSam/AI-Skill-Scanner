@@ -296,7 +296,9 @@ export function questionDraftFromQuestion(
     statement: question.statement,
     desiredAnswer: question.desiredAnswer,
     nRuns: String(question.nRuns),
-    materialItems: configuration?.materials ?? question.materials,
+    materialItems: isAnswerKeyQuestionType(question.type)
+      ? []
+      : configuration?.materials ?? question.materials,
     materialAssets: question.materialAssets,
     materialAssetUrls: question.materialAssetUrls ?? {},
     capabilities: { ...normaliseCapabilities(question.capabilities) },
@@ -493,9 +495,9 @@ export function importedConfigurationValues(
         ? shell.options.map((option) => ({ clientId: `ordering-item-${option.id}`, text: option.text }))
         : [],
     rationale: shell.rationale ?? "",
-    // An answer-key snapshot carries its Materials at the top level (#265); a
-    // weighted one carries them in the document. Both shapes restore here.
-    materials: configuration === null ? [...(snapshot.materials ?? [])] : [...configuration.materials],
+    // An answer-key snapshot carries no Materials (#421, ADR-0082); a weighted
+    // one carries them in the document.
+    materials: configuration === null ? [] : [...configuration.materials],
     allowCopy: resolveAllowCopy(shell),
     agent:
       configuration === null
@@ -566,9 +568,8 @@ export function applyImportedConfiguration(
     ...(options.preserveOptionsOnEmpty === true && values.options.length === 0
       ? {}
       : { options: values.options }),
-    // Ordering items, the answer-key Rationale and Materials round-trip through
-    // every import (#401): an imported answer-key draft carries the file's
-    // authored key and examinee-only Materials.
+    // Ordering items and the answer-key Rationale round-trip through every import
+    // (#401); an answer-key file carries no Materials (#421, ADR-0082).
     orderingItems: values.orderingItems,
     rationale: values.rationale,
     materialItems: values.materials,
@@ -980,7 +981,6 @@ export interface QuestionDraftSaveContext {
 export interface QuestionDraftSavePayload {
   question: Record<string, unknown>;
   configuration: QuestionConfigurationDocument | null;
-  materials?: MaterialItem[];
 }
 
 export type QuestionDraftSaveResult =
@@ -1176,8 +1176,9 @@ function shellBasePayload(draft: QuestionDraft): Record<string, unknown> {
 
 /**
  * Validates the draft with the shared contracts and builds the one workbench save
- * body (shell + configuration; Materials beside an answer-key shell). Invalid
- * configuration returns the server's normaliser message beside the save bar.
+ * body (shell + configuration). An answer-key draft sends no Materials (#421,
+ * ADR-0082). Invalid configuration returns the server's normaliser message beside
+ * the save bar.
  */
 export function questionDraftSavePayload(
   draft: QuestionDraft,
@@ -1216,7 +1217,6 @@ export function questionDraftSavePayload(
     payload: {
       question,
       configuration: normalised.value,
-      ...(isAnswerKeyQuestionType(draft.type) ? { materials: draft.materialItems } : {}),
     },
   };
 }

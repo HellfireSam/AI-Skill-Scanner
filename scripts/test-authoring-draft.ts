@@ -246,7 +246,7 @@ suite("authoring-draft", async () => {
   const saveResult = questionDraftSavePayload(questionDraft, saveContext);
   assert(saveResult.ok, "the edited draft builds one save payload");
   if (saveResult.ok) {
-    const { question, configuration, materials } = saveResult.payload;
+    const { question, configuration } = saveResult.payload;
     equal(question.title, "Renewal brief (edited)", "the save payload carries the edited title");
     equal(question.type, "conversation", "the save payload keeps the Question type");
     equal(question.archived, false, "the save payload preserves the archived flag");
@@ -308,7 +308,7 @@ suite("authoring-draft", async () => {
         "the save payload round-trips the second Material's independent permissions (#399)",
       );
     }
-    equal(materials, undefined, "a weighted Question keeps Materials inside the document");
+    assert(!("materials" in saveResult.payload), "a weighted Question keeps Materials inside the document, not beside the shell");
   }
 
   const equalScopeDraft: QuestionDraft = { ...questionDraft, taskRelevanceScope: questionSource.taskScope };
@@ -667,8 +667,10 @@ suite("authoring-draft", async () => {
   assert(mcSaveResult.ok, "a Multiple Choice Selection draft builds its save payload");
   if (mcSaveResult.ok) {
     equal(mcSaveResult.payload.configuration, null, "a Multiple Choice Selection payload has no configuration document");
-    equal(mcSaveResult.payload.materials?.length, 1, "a Multiple Choice Selection payload carries Materials beside the shell");
-    equal(mcSaveResult.payload.materials?.[0]?.title, "Renewal notes", "the answer-key Material is saved");
+    assert(
+      !("materials" in mcSaveResult.payload),
+      "a Multiple Choice Selection payload carries no Materials even if the draft holds legacy items (#421)",
+    );
   }
 
   const importedNewDraft = applyImportedConfiguration(newDraft, importedSnapshot, {

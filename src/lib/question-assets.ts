@@ -22,7 +22,7 @@ import type { MalwareScanner } from "./scanner";
 import { getObjectStorage } from "./storage";
 import type { ObjectStorage } from "./storage/types";
 import { getQuestionByKey, insertQuestionAsset } from "./repository";
-import { HARNESS_LIMIT_DEFAULTS } from "./types";
+import { HARNESS_LIMIT_DEFAULTS, isAnswerKeyQuestionType } from "./types";
 import { CONVERTED_INLINE_TEXT_EXTRACTOR } from "./material-items";
 import type { QuestionAssetExtraction, QuestionAssetRecord } from "./types";
 import { ExtractionError } from "./extraction/types";
@@ -37,6 +37,7 @@ export type QuestionAssetErrorCode =
   | "MATERIAL_EXTRACTION_FAILED"
   | "MATERIAL_NEEDS_OCR"
   | "MATERIAL_STORAGE_FAILED"
+  | "MATERIALS_UNSUPPORTED"
   | "QUESTION_NOT_FOUND";
 
 /** A typed upload failure the route maps onto the `{ ok, code, error }` contract. */
@@ -116,7 +117,13 @@ export async function uploadQuestionAsset(
   }
   const question = await getQuestionByKey(organizationId, questionKey);
   if (!question) throw new QuestionAssetError("QUESTION_NOT_FOUND", "Question not found.", 404);
-  // Every Question Type can carry examinee-shown Materials (#265).
+  // Multiple choice and Ordering carry no Materials (#421, ADR-0082).
+  if (isAnswerKeyQuestionType(question.type)) {
+    throw new QuestionAssetError(
+      "MATERIALS_UNSUPPORTED",
+      "Multiple choice and Ordering Questions have no Materials.",
+    );
+  }
   const maxBytes = question.material?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes;
   const validation = validateArtifactUpload({
     filename: input.filename,

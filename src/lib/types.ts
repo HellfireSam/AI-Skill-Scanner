@@ -5,8 +5,8 @@ export type QuestionType = "open_ended" | "multiple_choice" | "conversation" | "
 
 /**
  * The **answer-key family** (#400): a Question Type with no Agent Under Test, a
- * deterministic answer key and examinee-only Materials. Multiple choice and
- * Ordering (#401) are the members. Every semantic "answer-key vs weighted"
+ * deterministic answer key and no Materials. Multiple choice and Ordering (#401)
+ * are the members. Materials belong to weighted Question Types only (#421). Every semantic "answer-key vs weighted"
  * decision in the product tests this one predicate (or its weighted negation),
  * never a concrete Question Type. Type-specific presentation — the answer options
  * editor, the ordering items editor, Multiple choice wording and multi-select
@@ -1016,13 +1016,6 @@ export interface QuestionConfigurationSnapshot {
   shell: QuestionInstrumentShell;
   /** Null for an answer-key Question: Multiple Choice has no agent document. */
   configuration: QuestionConfigurationDocument | null;
-  /**
-   * The Material Items an answer-key Question persists (#265): a Multiple Choice
-   * Question has no Harness Profile or agent document, but it can show Materials
-   * to the Examinee, so those items live at the snapshot top level. A weighted
-   * Question keeps its items inside `configuration.materials` and omits this.
-   */
-  materials?: MaterialItem[];
 }
 
 /** A resolved effective configuration: the version, its actor and its hashes. */

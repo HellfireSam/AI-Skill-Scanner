@@ -186,7 +186,8 @@ export const RESERVED_MATERIAL_TITLES: readonly string[] = [
  * The Materials editor shows this inline, and save/Ready refuse with the same
  * words, so the authoring surface and the server cannot disagree (#215). A title
  * must be non-empty, brace-free, unique across the Question's items, and must not
- * collide with a reserved variable or the legacy alias form.
+ * collide with a reserved variable or the legacy alias form. Materials belong to
+ * weighted Question Types only (#421).
  *
  * `label` names the subject in the message (default: `Material Item <n>`), so the
  * New text material form can report the same rules without renaming itself.
@@ -220,40 +221,6 @@ export function materialTitleError(
 export function firstMaterialTitleError(materials: readonly { title: string }[]): string | null {
   for (let index = 0; index < materials.length; index += 1) {
     const error = materialTitleError(materials, index);
-    if (error !== null) return error;
-  }
-  return null;
-}
-
-/**
- * One Examinee-only Material Item's title error, or null (#265).
- *
- * A Multiple Choice Question has no agent and no template, so its Material titles
- * are plain viewer labels rather than template identifiers: they must be non-empty
- * and unique so the examinee can tell the items apart, but the identifier rules
- * (brace-free, not a reserved variable) do not apply.
- */
-export function examineeMaterialTitleError(
-  materials: readonly { title: string }[],
-  index: number,
-  label?: string,
-): string | null {
-  const item = materials[index];
-  if (!item) return null;
-  const subject = label ?? `Material Item ${index + 1}`;
-  const title = item.title.trim();
-  if (title === "") return `${subject} needs a title so the examinee can tell the materials apart.`;
-  const clash = materials.findIndex((other, otherIndex) => otherIndex !== index && other.title.trim() === title);
-  if (clash !== -1) {
-    return `${subject} and Material Item ${clash + 1} share the title "${title}"; Material titles must be unique.`;
-  }
-  return null;
-}
-
-/** The first Examinee-only title error across the list, or null. */
-export function firstExamineeMaterialTitleError(materials: readonly { title: string }[]): string | null {
-  for (let index = 0; index < materials.length; index += 1) {
-    const error = examineeMaterialTitleError(materials, index);
     if (error !== null) return error;
   }
   return null;

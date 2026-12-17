@@ -559,18 +559,16 @@ export function deriveTaskScope(
 }
 
 /**
- * Validates the ordered Material Items (ADR-0028, amended by #265).
+ * Validates the ordered Material Items (ADR-0028, amended by #421).
  *
- * Every Question Type can carry Materials. A **weighted** Question (Conversation
- * or Single prompt) renders them on the problem screen and may also share them
- * with the Agent Under Test; a **Multiple choice** Question has no agent, so its
- * items keep only the **Shown to examinee** channel — an authored agent channel is
- * normalised off rather than carried as unreachable content.
+ * Only a **weighted** Question (Conversation or Single prompt) carries Materials;
+ * an **answer-key** Question (Multiple choice or Ordering) has no Materials, so
+ * any legacy value normalises away to an empty list (#421, ADR-0082).
  */
 export function normaliseMaterialItems(raw: unknown, type: QuestionType): MaterialItem[] {
+  if (isAnswerKeyQuestionType(type)) return [];
   if (raw === undefined || raw === null) return [];
   if (!Array.isArray(raw)) throw new Error("Materials must be an ordered array of Material Items.");
-  const examineeOnly = !isWeightedQuestionType(type);
   const ids = new Set<string>();
   return raw.map((entry, index) => {
     const label = `Material Item ${index + 1}`;
@@ -580,20 +578,13 @@ export function normaliseMaterialItems(raw: unknown, type: QuestionType): Materi
     ids.add(id);
     // A title is a template identifier (#215): a blank one is refused later by
     // the shared `firstMaterialTitleError` so the save, Ready and the Materials
-    // editor use the same words. A Multiple choice title is a plain viewer label,
-    // checked by `firstExamineeMaterialTitleError` instead.
+    // editor use the same words.
     if (typeof entry.title !== "string") throw new Error(`${label} title must be a string.`);
     const title = entry.title.trim();
     if (entry.kind !== "text" && entry.kind !== "file") {
       throw new Error(`${label} kind must be "text" or "file".`);
     }
-    const normalisedDisclosure = normaliseDisclosure(entry.disclosure, label);
-    // A Multiple choice Question has no Agent Under Test: keep only the examinee
-    // channel. The per-item download and Forwardable permissions are independent
-    // authored choices (#389, #399) and normalise unchanged here.
-    const disclosure: MaterialDisclosure = examineeOnly
-      ? { ...normalisedDisclosure, inAgentContext: false }
-      : normalisedDisclosure;
+    const disclosure: MaterialDisclosure = normaliseDisclosure(entry.disclosure, label);
     if (entry.kind === "text") {
       const text = typeof entry.text === "string" ? entry.text : "";
       if (text.trim() === "") throw new Error(`${label} (text) needs a text body.`);

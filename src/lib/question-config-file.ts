@@ -74,12 +74,12 @@ export function buildQuestionConfigFile(input: BuildQuestionConfigFileInput): Qu
       materialHash: input.hashes.materialHash,
     },
     // An answer-key Question's stored snapshot omits its configuration document;
-    // the file states that explicitly as null so the contract shape is complete,
-    // and carries the examinee-only Materials the version froze (#265).
+    // the file states that explicitly as null so the contract shape is complete.
+    // It never carries Materials (#421, ADR-0082); any legacy snapshot field is
+    // dropped from the exported file.
     snapshot: {
       shell: input.snapshot.shell,
       configuration: input.snapshot.configuration ?? null,
-      ...(input.snapshot.materials !== undefined ? { materials: input.snapshot.materials } : {}),
     },
   };
 }
@@ -237,22 +237,6 @@ function materialShapeError(value: unknown): string | null {
   // import and read, so absence is accepted rather than rewritten.
   if (disclosure.forwardable !== undefined && typeof disclosure.forwardable !== "boolean") {
     return INVALID_CONFIGURATION;
-  }
-  return null;
-}
-
-/**
- * An answer-key Question's frozen Materials sit at the snapshot top level (#265);
- * a weighted Question carries its items inside the configuration document. The
- * file carries whichever shape the saved version recorded, and a file that puts
- * them in the wrong place is refused.
- */
-function answerKeyMaterialsShapeError(materials: unknown, questionType: QuestionType): string | null {
-  if (materials === undefined) return null;
-  if (!isAnswerKeyQuestionType(questionType)) return INVALID_CONFIGURATION;
-  if (!Array.isArray(materials)) return INVALID_CONFIGURATION;
-  for (const material of materials) {
-    if (materialShapeError(material) !== null) return INVALID_CONFIGURATION;
   }
   return null;
 }
@@ -432,8 +416,13 @@ export function parseQuestionConfigFile(
   if (shellError !== null) return { ok: false, error: shellError };
   const configurationError = configurationShapeError(raw.snapshot.configuration, targetType);
   if (configurationError !== null) return { ok: false, error: configurationError };
-  const materialsError = answerKeyMaterialsShapeError(raw.snapshot.materials, targetType);
-  if (materialsError !== null) return { ok: false, error: materialsError };
+  // Answer-key files never carry Materials (#421, ADR-0082): a legacy file that
+  // still has a top-level `materials` field imports without retaining it. A
+  // weighted file's Materials live in its configuration document, so a top-level
+  // value there is not valid.
+  if (raw.snapshot.materials !== undefined && !isAnswerKeyQuestionType(targetType)) {
+    return { ok: false, error: INVALID_CONFIGURATION };
+  }
 
   return {
     ok: true,
@@ -449,7 +438,11 @@ export function parseQuestionConfigFile(
         harnessHash: raw.hashes.harnessHash as string,
         materialHash: raw.hashes.materialHash as string,
       },
-      snapshot: raw.snapshot as unknown as QuestionConfigurationSnapshot,
+      // Rebuild the snapshot without any legacy top-level Materials (#421).
+      snapshot: {
+        shell: raw.snapshot.shell as unknown as QuestionConfigurationSnapshot["shell"],
+        configuration: raw.snapshot.configuration as unknown as QuestionConfigurationSnapshot["configuration"],
+      },
     },
   };
 }
