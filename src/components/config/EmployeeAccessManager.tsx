@@ -3,12 +3,22 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "@/components/Dialog";
 import { CheckIcon, CloseIcon, PlusIcon } from "@/components/icons";
+import { ListControls } from "@/components/ListControls";
 import { PageHeader, Stamp } from "@/components/ui";
 import styles from "./EmployeeAccessManager.module.css";
 import {
   EMPLOYEE_ACCOUNT_ACTIONS,
   type EmployeeAccountState,
 } from "./employee-account-actions";
+import {
+  employeeDirectorySpec,
+  filterEmployeeDirectoryRows,
+  normalizeEmployeeDirectoryControls,
+  parseEmployeeDirectoryControls,
+  sortEmployeeDirectoryRows,
+  type EmployeeDirectorySort,
+} from "@/lib/employee-directory";
+import { listControlsHref, type ListControlsState } from "@/lib/list-controls";
 
 export interface EmployeeAccessRow {
   id: number;
@@ -131,19 +141,23 @@ function InviteLink({
  * Department narrowing, typed-field retention on error and all shipped API
  * calls are unchanged.
  *
- * The Directory also carries the Question log's flat filter treatment: Function
- * and Department filter links, a Keyword search and a live result count. The
- * filters are client-side over the loaded Directory, so a newly created account
- * is included before a reload.
+ * The Directory adopts the shared List controls toolbar (#416): a Keyword search
+ * over name, email, job title, Function and Department, Function and Department
+ * facets (Function narrows Department), `Sort by` and a live result count. The
+ * toolbar state is URL-held while filtering stays client-side over the loaded
+ * Directory, so a newly created account is included before a reload.
  */
 export function EmployeeAccessManager({
   employees,
   functions,
   departments,
+  initialControls,
 }: {
   employees: EmployeeAccessRow[];
   functions: FunctionOption[];
   departments: DepartmentOption[];
+  /** The toolbar state parsed from the Directory's URL by the server page. */
+  initialControls: ListControlsState<EmployeeDirectorySort>;
 }) {
   const [rows, setRows] = useState(employees);
   const [newIds, setNewIds] = useState<Set<number>>(() => new Set());
@@ -159,9 +173,7 @@ export function EmployeeAccessManager({
   const [drawerView, setDrawerView] = useState<"form" | "result">("form");
   const [resultInvite, setResultInvite] = useState<InviteResult | null>(null);
 
-  const [functionFilter, setFunctionFilter] = useState("");
-  const [departmentFilter, setDepartmentFilter] = useState("");
-  const [keyword, setKeyword] = useState("");
+  const [controls, setControls] = useState(initialControls);
 
   const openButtonRef = useRef<HTMLButtonElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -303,25 +315,46 @@ export function EmployeeAccessManager({
     );
   }
 
-  function chooseFunctionFilter(value: string): void {
-    setFunctionFilter(value);
-    setDepartmentFilter("");
+  const fullSpec = employeeDirectorySpec(functions, departments);
+  const spec = employeeDirectorySpec(functions, departments, controls.filters.function ?? "");
+  const filteredRows = sortEmployeeDirectoryRows(
+    filterEmployeeDirectoryRows(rows, controls),
+    controls.sort,
+  );
+
+  // The URL holds the Directory state (#416) while filtering stays client-side:
+  // facet and sort changes push a history entry (Back restores the prior view),
+  // typing a keyword replaces the current entry so Back is not flooded.
+  function changeControls(next: ListControlsState<EmployeeDirectorySort>): void {
+    const normalized = normalizeEmployeeDirectoryControls(next, functions, departments);
+    const keywordOnly =
+      normalized.keyword !== controls.keyword &&
+      normalized.sort === controls.sort &&
+      (normalized.filters.function ?? "") === (controls.filters.function ?? "") &&
+      (normalized.filters.department ?? "") === (controls.filters.department ?? "");
+    setControls(normalized);
+    if (typeof window === "undefined") return;
+    const href = listControlsHref("/admin/people", normalized, fullSpec);
+    if (keywordOnly) {
+      window.history.replaceState(window.history.state, "", href);
+    } else {
+      window.history.pushState(window.history.state, "", href);
+    }
   }
 
-  const normalizedKeyword = keyword.trim().toLowerCase();
-  const filteredRows = rows.filter((row) => {
-    if (functionFilter !== "" && row.functionName !== functionFilter) return false;
-    if (departmentFilter !== "" && row.departmentName !== departmentFilter) return false;
-    if (normalizedKeyword !== "") {
-      const haystack = `${row.name} ${row.email} ${row.jobTitle} ${row.functionName} ${row.departmentName}`.toLowerCase();
-      if (!haystack.includes(normalizedKeyword)) return false;
+  useEffect(() => {
+    function handlePopState(): void {
+      setControls(
+        parseEmployeeDirectoryControls(
+          new URLSearchParams(window.location.search),
+          functions,
+          departments,
+        ),
+      );
     }
-    return true;
-  });
-  const statusText =
-    filteredRows.length === rows.length
-      ? `Showing all ${rows.length} people`
-      : `Showing ${filteredRows.length} of ${rows.length} people`;
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [functions, departments]);
 
   return (
     <>
@@ -378,80 +411,16 @@ export function EmployeeAccessManager({
           </div>
         </div>
 
-        <nav aria-label="Directory filters">
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-            <span className="helper">Function</span>
-            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-              <button
-                type="button"
-                className={functionFilter === "" ? "filter-link filter-link-active" : "filter-link"}
-                aria-pressed={functionFilter === ""}
-                onClick={() => chooseFunctionFilter("")}
-              >
-                All functions
-              </button>
-              {functions.map((fn) => (
-                <button
-                  key={fn.id}
-                  type="button"
-                  className={functionFilter === fn.name ? "filter-link filter-link-active" : "filter-link"}
-                  aria-pressed={functionFilter === fn.name}
-                  onClick={() => chooseFunctionFilter(fn.name)}
-                >
-                  {fn.name}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className={`${styles.filterRow} flex flex-wrap items-baseline gap-x-6 gap-y-2`}>
-            <span className="helper">Department</span>
-            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-              <button
-                type="button"
-                className={departmentFilter === "" ? "filter-link filter-link-active" : "filter-link"}
-                aria-pressed={departmentFilter === ""}
-                onClick={() => setDepartmentFilter("")}
-              >
-                All departments
-              </button>
-              {departmentNames.map((departmentName) => (
-                <button
-                  key={departmentName}
-                  type="button"
-                  className={departmentFilter === departmentName ? "filter-link filter-link-active" : "filter-link"}
-                  aria-pressed={departmentFilter === departmentName}
-                  onClick={() => setDepartmentFilter(departmentName)}
-                >
-                  {departmentName}
-                </button>
-              ))}
-            </div>
-          </div>
-          <form role="search" className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => event.preventDefault()}>
-            <div>
-              <label className="label" htmlFor="directory-keyword">
-                Keyword
-              </label>
-              <input
-                id="directory-keyword"
-                className="input mt-1 w-[260px]"
-                type="search"
-                placeholder="Search name, email or job title"
-                maxLength={200}
-                name="q"
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-              />
-            </div>
-            <button type="submit" className="btn btn-secondary">
-              Search
-            </button>
-          </form>
-        </nav>
-
-        <p className={`helper ${styles.status}`} role="status" aria-live="polite">
-          {statusText}
-        </p>
+        <ListControls
+          mode="controlled"
+          spec={spec}
+          value={controls}
+          onChange={changeControls}
+          resultCount={filteredRows.length}
+          totalCount={rows.length}
+          resultNoun="person"
+          resultNounPlural="people"
+        />
 
         {directoryError ? (
           <p role="alert" className="note note-danger mt-4 max-w-[72ch]">

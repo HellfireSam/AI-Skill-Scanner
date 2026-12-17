@@ -20,6 +20,7 @@
  */
 
 import { QUESTION_TYPE_LABELS, type QuestionType } from "./types";
+import { sortListItems, type ListControlsSpec, type ListControlsState, type ListSortOption } from "./list-controls";
 import type { AttemptStatus, JudgeStatus, SessionOrigin } from "./engine/types";
 import { ATTEMPT_STATUS_COPY } from "./vocabulary";
 
@@ -217,6 +218,8 @@ export interface RegisterFilters {
   /** Inclusive finished-day bounds as YYYY-MM-DD, or null for no bound. */
   from: string | null;
   to: string | null;
+  /** The register's sort order (#416); defaults to Finished newest. */
+  sort: RegisterSort;
 }
 
 const REGISTER_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -247,12 +250,18 @@ export function parseRegisterFilters(
     rawOrigin !== undefined && (REGISTER_ORIGIN_FILTERS as readonly string[]).includes(rawOrigin)
       ? (rawOrigin as RegisterOriginFilter)
       : "all";
+  const rawSort = firstValue(params.sort);
+  const sort: RegisterSort =
+    rawSort !== undefined && (REGISTER_SORT_OPTIONS as readonly { value: string }[]).some((option) => option.value === rawSort)
+      ? (rawSort as RegisterSort)
+      : "finished_newest";
   return {
     employee: (firstValue(params.employee) ?? "").trim(),
     score,
     origin,
     from: registerDate(firstValue(params.from)),
     to: registerDate(firstValue(params.to)),
+    sort,
   };
 }
 
@@ -346,4 +355,102 @@ export function previewRunOrdinals<T extends { origin: SessionOrigin }>(
     ...row,
     previewOrdinal: row.origin === "preview" ? ++previews : null,
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Session register toolbar and sorts (#416)
+// ---------------------------------------------------------------------------
+
+/** The Session register's `Sort by` values, in toolbar order. */
+export type RegisterSort = "finished_newest" | "finished_oldest" | "score";
+
+export const REGISTER_SORT_OPTIONS: readonly ListSortOption<RegisterSort>[] = [
+  { value: "finished_newest", label: "Finished newest" },
+  { value: "finished_oldest", label: "Finished oldest" },
+  { value: "score", label: "Score" },
+];
+
+export const REGISTER_DEFAULT_SORT: RegisterSort = "finished_newest";
+
+/**
+ * The Session register's shared List controls spec: Employee keyword, Score and
+ * Sessions facets, the two Finished date bounds as extra fields, and Sort by.
+ * The date values live on the spec so the URL-mode form renders the current
+ * bounds; `parseRegisterFilters` still owns their semantics.
+ */
+export function registerListSpec(filters: Pick<RegisterFilters, "from" | "to">): ListControlsSpec<RegisterSort> {
+  return {
+    facets: [
+      {
+        name: "score",
+        label: "Score",
+        allLabel: "All scores",
+        options: [
+          { value: "scored", label: ATTEMPT_STATUS_COPY.scored.label },
+          { value: "no_score", label: ATTEMPT_STATUS_COPY.unscored.label },
+          { value: "scoring", label: ATTEMPT_STATUS_COPY.scoring.label },
+          { value: "failed", label: ATTEMPT_STATUS_COPY.failed.label },
+        ],
+      },
+      {
+        name: "origin",
+        label: "Sessions",
+        allLabel: "All Sessions",
+        options: [
+          { value: "examinee", label: "Employee Sessions" },
+          { value: "preview", label: "Preview Runs" },
+        ],
+      },
+    ],
+    sortOptions: REGISTER_SORT_OPTIONS,
+    defaultSort: REGISTER_DEFAULT_SORT,
+    keywordParam: "employee",
+    keywordLabel: "Employee",
+    keywordPlaceholder: "Name or email",
+    sortLabel: "Sort by",
+    controlLabel: "Session register controls",
+    extraFields: [
+      { name: "from", label: "Finished from", type: "date", value: filters.from ?? "" },
+      { name: "to", label: "Finished to", type: "date", value: filters.to ?? "" },
+    ],
+  };
+}
+
+/** The register's toolbar state derived from the parsed URL filters. */
+export function registerControlsState(filters: RegisterFilters): ListControlsState<RegisterSort> {
+  return {
+    keyword: filters.employee,
+    filters: {
+      score: filters.score === "all" ? "" : filters.score,
+      origin: filters.origin === "all" ? "" : filters.origin,
+    },
+    sort: filters.sort,
+  };
+}
+
+/**
+ * Sorts register rows after filtering. Preview numbering is assigned before this
+ * step and carried on the row, so sorting never renumbers a Preview Run.
+ * `score` sorts highest first; rows without an earned score sort last.
+ */
+export function sortRegisterRows<T extends RegisterFilterRow>(
+  rows: readonly T[],
+  sort: RegisterSort,
+): T[] {
+  switch (sort) {
+    case "finished_oldest":
+      return sortListItems(rows, (row) => row.endedAt, "asc");
+    case "score":
+      return sortListItems(
+        rows,
+        (row) => {
+          const outcome = registerOutcome(row);
+          return outcome.kind === "score" ? outcome.score : null;
+        },
+        "desc",
+      );
+    case "finished_newest":
+    default:
+      return sortListItems(rows, (row) => row.endedAt, "desc");
+  }
 }

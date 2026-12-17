@@ -799,7 +799,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       const employeeAttempts = admin.locator('section[aria-label="Employee Sessions"] tbody tr');
       const seededScoredRow = employeeAttempts.filter({ hasText: "100" }).last();
       await expect(seededScoredRow).toBeVisible();
-      await seededScoredRow.getByRole("link", { name: "Report" }).click();
+      await seededScoredRow.getByRole("link", { name: /^Open report for / }).click();
       await expect(admin).toHaveURL(/\/sessions\/\d+$/);
       // #178/#180: the record opens on Scoring — there is no Overview — with the
       // score hero, the three-column weighted table with its totals row, and the
@@ -996,7 +996,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
       await expect(admin.getByText(/An instrumented Conversation Attempt is scored/)).toHaveCount(0);
       const attemptRow = admin.getByRole("row", { name: new RegExp(EMPLOYEE_NAME) }).first();
       await expect(attemptRow).toBeVisible();
-      await attemptRow.getByRole("link", { name: "Report" }).click();
+      await attemptRow.getByRole("link", { name: /^Open report for / }).click();
       await expect(admin).toHaveURL(/\/sessions\/\d+$/);
       employeeSessionId = admin.url().match(/\/sessions\/(\d+)/)?.[1] ?? null;
       expect(employeeSessionId).toBeTruthy();

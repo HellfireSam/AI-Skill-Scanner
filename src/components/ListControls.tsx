@@ -12,7 +12,8 @@
  *   and receives every change through `onChange`.
  */
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   listControlsHref,
   listControlsWith,
@@ -33,6 +34,10 @@ interface SharedProps<TSort extends string> {
   resultNounPlural?: string;
   /** An explicit result sentence; overrides the derived count copy. */
   resultText?: string;
+  /** A reset link shown beside the count when filters are active. */
+  clearHref?: string;
+  /** Visible label for the reset link; defaults to "Clear". */
+  clearLabel?: string;
   className?: string;
 }
 
@@ -67,9 +72,20 @@ function resultSentence(
 }
 
 export function ListControls<TSort extends string>(props: ListControlsProps<TSort>) {
-  const { spec, value, resultCount, totalCount, resultNoun, resultNounPlural, resultText, className } =
-    props;
+  const {
+    spec,
+    value,
+    resultCount,
+    totalCount,
+    resultNoun,
+    resultNounPlural,
+    resultText,
+    clearHref,
+    clearLabel,
+    className,
+  } = props;
   const id = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const [keywordInput, setKeywordInput] = useState(value.keyword);
   const urlAction = props.mode === "url" ? props.action : undefined;
   const hiddenInputs = props.mode === "url" ? props.hiddenInputs : undefined;
@@ -86,10 +102,28 @@ export function ListControls<TSort extends string>(props: ListControlsProps<TSor
   const noun = resultNoun ?? "result";
   const plural = resultNounPlural ?? `${noun}s`;
 
+  function extraFieldValues(): { name: string; value: string }[] {
+    const fields = spec.extraFields ?? [];
+    if (fields.length === 0) return [];
+    const form = formRef.current;
+    return fields.map((field) => {
+      const element = form?.elements.namedItem(field.name);
+      const current =
+        element !== null &&
+        element !== undefined &&
+        "value" in element &&
+        typeof element.value === "string"
+          ? element.value
+          : field.value ?? "";
+      return { name: field.name, value: current };
+    });
+  }
+
   function commit(next: ListControlsState<TSort>): void {
     if (urlAction !== undefined) {
       if (typeof window !== "undefined") {
-        window.location.assign(listControlsHref(urlAction, next, spec, hiddenInputs));
+        const extras = [...(hiddenInputs ?? []), ...extraFieldValues()];
+        window.location.assign(listControlsHref(urlAction, next, spec, extras));
       }
       return;
     }
@@ -122,6 +156,7 @@ export function ListControls<TSort extends string>(props: ListControlsProps<TSor
 
   return (
     <form
+      ref={formRef}
       className={classes}
       role="search"
       aria-label={spec.controlLabel ?? "List controls"}
@@ -183,6 +218,22 @@ export function ListControls<TSort extends string>(props: ListControlsProps<TSor
           );
         })}
 
+        {spec.extraFields?.map((field) => (
+          <div key={field.name} className="list-controls-field">
+            <label className="label" htmlFor={`${id}-extra-${field.name}`}>
+              {field.label}
+            </label>
+            <input
+              id={`${id}-extra-${field.name}`}
+              className="input"
+              type={field.type ?? "text"}
+              name={field.name}
+              defaultValue={field.value ?? ""}
+              placeholder={field.placeholder}
+            />
+          </div>
+        ))}
+
         <div className="list-controls-field">
           <label className="label" htmlFor={`${id}-sort`}>
             {spec.sortLabel ?? "Sort by"}
@@ -202,6 +253,12 @@ export function ListControls<TSort extends string>(props: ListControlsProps<TSor
           </select>
         </div>
       </div>
+
+      {clearHref !== undefined ? (
+        <Link href={clearHref} className="btn btn-ghost btn-sm">
+          {clearLabel ?? "Clear"}
+        </Link>
+      ) : null}
 
       <p className="list-controls-count helper" role="status" aria-live="polite">
         {resultText ?? resultSentence(resultCount, totalCount, noun, plural)}

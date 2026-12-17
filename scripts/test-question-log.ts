@@ -35,6 +35,7 @@ import {
   parseQuestionLogFilters,
   parseRegisterFilters,
   previewRunOrdinals,
+  sortRegisterRows,
   questionLogFiltersWith,
   questionLogHref,
   questionLogKeywordPattern,
@@ -267,16 +268,64 @@ function testRegisterDisplay(): void {
   );
   equal(
     parseRegisterFilters({ score: "nonsense", employee: "  ", from: "not-a-date", to: "2026-13-40" }),
-    { employee: "", score: "all", origin: "all", from: null, to: null },
+    { employee: "", score: "all", origin: "all", from: null, to: null, sort: "finished_newest" },
     "malformed filter values degrade to no constraint instead of throwing",
   );
   equal(
     parseRegisterFilters({ score: "failed", employee: "  Ben  ", from: "2026-12-01", to: "2026-12-31" }),
-    { employee: "Ben", score: "failed", origin: "all", from: "2026-12-01", to: "2026-12-31" },
+    { employee: "Ben", score: "failed", origin: "all", from: "2026-12-01", to: "2026-12-31", sort: "finished_newest" },
     "valid filter values are trimmed and kept",
   );
   equal(hasRegisterFilters(parseRegisterFilters({})), false, "an empty query string is the unfiltered register");
   equal(hasRegisterFilters(parseRegisterFilters({ score: "failed" })), true, "any active facet is a filtered register");
+  equal(
+    parseRegisterFilters({ sort: "score" }).sort,
+    "score",
+    "the register Sort by token parses",
+  );
+  equal(
+    parseRegisterFilters({ sort: "nonsense" }).sort,
+    "finished_newest",
+    "an unknown sort degrades to Finished newest",
+  );
+  equal(
+    hasRegisterFilters(parseRegisterFilters({ sort: "score" })),
+    false,
+    "a sort alone is not an active filter",
+  );
+
+  console.log("Session register sorts (#416)");
+  equal(
+    sortRegisterRows(filterRows, "finished_newest").map((row) => row.sessionId),
+    [4, 3, 2, 1],
+    "Finished newest orders by finish time descending",
+  );
+  equal(
+    sortRegisterRows(filterRows, "finished_oldest").map((row) => row.sessionId),
+    [1, 2, 3, 4],
+    "Finished oldest orders by finish time ascending",
+  );
+  equal(
+    sortRegisterRows(filterRows, "score").map((row) => row.sessionId),
+    [1, 2, 3, 4],
+    "Score sorts highest first and keeps rows without an earned score last",
+  );
+  const scoreRows = [
+    { ...filterRows[0], sessionId: 10, resultScore: 40, attemptStatus: "scored" as const },
+    { ...filterRows[1], sessionId: 11, resultScore: 90, attemptStatus: "scored" as const },
+    { ...filterRows[2], sessionId: 12, resultScore: null, attemptStatus: null, judgeStatus: "failed" as const },
+  ];
+  equal(
+    sortRegisterRows(scoreRows, "score").map((row) => row.sessionId),
+    [11, 10, 12],
+    "Score compares numeric scores, not their string spelling",
+  );
+  const numberedPreviews = previewRunOrdinals(filterRows.filter((row) => row.origin === "preview"));
+  equal(
+    sortRegisterRows(numberedPreviews, "score").map((row) => row.previewOrdinal),
+    numberedPreviews.map((row) => row.previewOrdinal),
+    "sorting carries the assigned Preview numbers without renumbering",
+  );
 
   console.log("Question log search copy");
   equal(

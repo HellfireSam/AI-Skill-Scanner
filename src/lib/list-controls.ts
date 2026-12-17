@@ -41,11 +41,32 @@ export interface ListSortOption<TSort extends string = string> {
   label: string;
 }
 
+/**
+ * One extra, list-specific field that rides inside the toolbar's GET form (#416).
+ * A date bound is the shipped use: the field submits with every toolbar
+ * navigation, while the list's own parser owns its semantics. In URL mode the
+ * value is read from the rendered input at commit time, so a changed bound is not
+ * lost when a facet or sort changes.
+ */
+export interface ListExtraField {
+  /** Query parameter name and input name. */
+  name: string;
+  /** Visible label above the control. */
+  label: string;
+  /** Input type; defaults to `text`. */
+  type?: "text" | "date";
+  /** Initial value when the page renders. */
+  value?: string;
+  placeholder?: string;
+}
+
 /** The declarative description of a list's controls; serialisable for client props. */
 export interface ListControlsSpec<TSort extends string = string> {
   facets: readonly ListFacetDefinition[];
   sortOptions: readonly ListSortOption<TSort>[];
   defaultSort: TSort;
+  /** Extra list-specific fields submitted with the toolbar (for example date bounds). */
+  extraFields?: readonly ListExtraField[];
   /** Query parameter for the keyword; defaults to `q`. */
   keywordParam?: string;
   /** Query parameter for the sort token; defaults to `sort`. */
