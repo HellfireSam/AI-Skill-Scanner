@@ -274,7 +274,11 @@ started work and are reported separately.
   `prompt`, `token_efficiency`; an `answer-key` Attempt has no display rows and no
   learner label, and `labelAvailable` is false with the answer-key-only fallback.
   An Ordering answer's stored Session record keeps the submitted item order;
-  historical records stay readable and no stored score is rewritten.
+  historical records stay readable and no stored score is rewritten. The report
+  model's `weightingLine` lists each displayed dimension's whole-percent question
+  share (Multiple choice and Ordering before the weighted dimensions), is rendered
+  in the Result breakdown card for weighted and mixed Attempts, and is null for an
+  answer-key-only Attempt.
 - **Final Score.** Always labelled **Final Score** with its Attempt context:
   `finalScore`, `finalScoreContext` (`aggregation`, `attemptsUsed`,
   `scoredAttempts`, `sourceAttemptId`, `sourceAttemptNumber`). Aggregation comes

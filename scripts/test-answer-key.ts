@@ -181,8 +181,9 @@ function scoredFact(questionId: number, total: number, dimensions: Partial<Recor
 /**
  * The one static-scan allowlist: files that may compare a Question Type against
  * a concrete answer-key type literal, and why. Every entry is type-specific
- * presentation, type enumeration, storage shape or the answer-key definition
- * itself — never a semantic answer-key/weighted decision.
+ * presentation, type enumeration, storage shape, type-specific answer-key
+ * validity shape or the answer-key definition itself — never a semantic
+ * answer-key/weighted decision.
  */
 const CONCRETE_TYPE_ALLOWLIST: ReadonlyArray<{ file: string; max: number; reason: string }> = [
   { file: "src/lib/types.ts", max: 1, reason: "the one answer-key family definition" },
@@ -196,8 +197,9 @@ const CONCRETE_TYPE_ALLOWLIST: ReadonlyArray<{ file: string; max: number; reason
   { file: "src/lib/assessment-attempt-result.ts", max: 5, reason: "per-Type composition counts, dimension-key values and per-Type dimension rows (the family decides makeup and weighted split)" },
   { file: "src/lib/employee-assessment-report.ts", max: 2, reason: "dimension-key mapping for peer averages, not a Question Type decision" },
   { file: "src/lib/engine/attempts.ts", max: 2, reason: "the stored answer-key snapshot and answer-channel shape (set vs ordered)" },
-  { file: "src/lib/seed.ts", max: 4, reason: "the seed's answer-pattern selection (Multiple choice selection vs Ordering ordered arrangement) and local fixture turn kind" },
-  { file: "src/lib/readiness.ts", max: 1, reason: "type-specific answer-key validity (Multiple choice options vs Ordering items)" },
+  { file: "src/lib/seed.ts", max: 2, reason: "the seed's answer-pattern selection (Multiple choice selection vs Ordering ordered arrangement)" },
+  { file: "src/lib/repository.ts", max: 3, reason: "storage shape: Ordering snapshot ids are ranked by item text and option rows are inserted in a key-independent order so ids never encode the answer key" },
+  { file: "src/lib/answer-key-readiness.ts", max: 1, reason: "type-specific answer-key validity shape (Multiple choice options vs Ordering items), called only inside the answer-key family branch" },
   { file: "src/app/api/admin/assessments/[id]/questions/route.ts", max: 2, reason: "Multiple choice and Ordering default shells" },
   { file: "src/components/session-runner/SingleTurnSurface.tsx", max: 4, reason: "Multiple choice and Ordering answer UI and subline presentation" },
   { file: "src/components/session-runner/types.ts", max: 1, reason: "the Ordering take-payload scramble" },
@@ -606,7 +608,11 @@ suite("answer-key", async () => {
     for (const file of files) {
       const relative = path.relative(process.cwd(), file).split(path.sep).join("/");
       const lines = fs.readFileSync(file, "utf8").split("\n");
-      const hits = lines.filter((line) => ANSWER_KEY_COMPARISON.test(line)).length;
+      // `turn.kind === "multiple_choice"` is the seed's local fixture answer shape,
+      // not a Question Type comparison; it shares the literal but is not counted.
+      const hits = lines.filter(
+        (line) => ANSWER_KEY_COMPARISON.test(line) && !/\bturn\.kind\s*===/.test(line),
+      ).length;
       if (hits === 0) continue;
       seen.set(relative, hits);
       const allowed = CONCRETE_TYPE_ALLOWLIST.find((entry) => entry.file === relative);

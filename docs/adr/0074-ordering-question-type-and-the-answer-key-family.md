@@ -33,10 +33,12 @@ scores 0.
    gates, runtime material resolution, applicable Scoring Dimensions, the
    deterministic/deferred scoring path, and the Attempt composition, makeup,
    dimension and report rules — tests the family, never a concrete type. Concrete
-   type comparisons remain only for type-specific presentation, type enumeration and
-   storage shape (the Answer options editor, Ordering items editor, Multiple choice
-   wording and multi-select markers). A dedicated `answer-key` suite pins the family
-   plus a static scan that fails on any un-allowlisted concrete-type comparison.
+   type comparisons remain only for type-specific presentation, type enumeration,
+   storage shape and type-specific answer-key validity shape (the Answer options
+   editor and Multiple choice key check, the Ordering items editor and item key
+   checks, Multiple choice wording and multi-select markers). A dedicated
+   `answer-key` suite pins the family plus a static scan that fails on any
+   un-allowlisted concrete-type comparison.
 2. **Ordering is the fourth Question Type, in the answer-key family (#401).**
    `ordering` is accepted by the database type check (the migration only extends
    `questions_type_check`), the shared Question parser, the configuration-file
@@ -55,7 +57,10 @@ scores 0.
 3. **Ordering's Session is scrambled and deterministically scored (#402).** The
    examinee and an Admin Preview Run see the items in a stable scrambled order that
    is never the answer-key order; the key is not present in the browser payload or
-   page source before submission. The examinee rearranges them by the shared grip
+   page source before submission. The scramble is seeded by the Question key and the
+   item set (not the authored key order), and stored item ids are ranked by item
+   text and rotated off the key order when necessary, so neither the presentation
+   order nor sorting the payload by id can reconstruct the key. The examinee rearranges them by the shared grip
    drag and keyboard fallback and submits an ordered list of item ids (the stored
    answer channel carries the order, not a set). The Ordering strategy rejects
    duplicate, missing, unknown and non-integer ids, accepts an empty submission as a
@@ -81,7 +86,8 @@ scores 0.
    steps, feedback notes, the Assessment builder and admin labels generalise
    "Multiple choice-only" to **answer-key-only** (Multiple choice-only, Ordering-only
    or mixed answer-key-only), name Multiple choice and Ordering as answer-key,
-   non-weighted Question Types, and show the Ordering composition count and score.
+   non-weighted Question Types, and show the Ordering composition count, the
+   weighting line and the score/breakdown row.
    A below-full answer-key Attempt offers the answer-key concept course when the
    answer-key dimension is active (or the Assessment is answer-key-only) and never
    when that dimension is inactive.

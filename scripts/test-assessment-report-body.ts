@@ -150,6 +150,32 @@ function orderingSeed(overrides: Partial<Seed> = {}): Seed {
   };
 }
 
+function conversationSeed(overrides: Partial<Seed> = {}): Seed {
+  return {
+    id: 4,
+    key: "conversation",
+    title: "Conversation question",
+    type: "conversation",
+    outcome: "scored",
+    weightedTotal: 75,
+    outputScore: 66,
+    promptScore: 80,
+    tokenScore: 93,
+    resultJson: JSON.stringify({
+      fieldResults: [
+        { key: "del_delivers_response", label: "Delivers the requested response", dimension: "output", score: 66 },
+      ],
+      promptFieldResults: [
+        { key: "conv_prompt_clarity", label: "Prompt Clarity", dimension: "prompt", score: 80 },
+      ],
+      dimensions: [
+        { dimension: "token_efficiency", label: "Token Efficiency", score: 93, weight: 10, applicable: true, basis: "" },
+      ],
+    }),
+    ...overrides,
+  };
+}
+
 function openSeed(overrides: Partial<Seed> = {}): Seed {
   return {
     id: 2,
@@ -583,6 +609,8 @@ suite("assessment-report-body", async () => {
       "What to work on",
       "Next steps",
       "Open Course Library",
+      "Weighting",
+      "Multiple choice 50% · Deliverable 23% · Prompting 23% · Token Efficiency 5%",
     ]) {
       assert(text.includes(copy), `the employee completed body renders ${copy}`);
     }
@@ -869,6 +897,8 @@ suite("assessment-report-body", async () => {
       "What to work on",
       "Next steps",
       "Open Course Library",
+      "Weighting",
+      "Multiple choice 50% · Deliverable 23% · Prompting 23% · Token Efficiency 5%",
       "This is the preview's own result. It is not an Attempt and does not change any employee's figure.",
     ]) {
       assert(completedText.includes(copy), `the preview frame renders ${copy}`);
@@ -1171,6 +1201,47 @@ suite("assessment-report-body", async () => {
       previewFrameHtml(PreviewReport, mixedOrderingPreview).includes("Ordering: 1"),
       "the mixed preview report meta shows the Ordering count",
     );
+    const mixedOrderingPreviewText = textFromHtml(previewFrameHtml(PreviewReport, mixedOrderingPreview));
+    assert(
+      mixedOrderingPreviewText.includes(
+        "Weighting Ordering 50% · Deliverable 23% · Prompting 23% · Token Efficiency 5%",
+      ),
+      "the mixed preview report's weighting line names Ordering with the question shares",
+    );
+
+    // A four-type mixed Attempt (Multiple choice + Ordering + Single prompt +
+    // Conversation) renders both answer-key rows beside the three weighted rows.
+    const fourType = computeEmployeeAssessmentReport(
+      buildReportInput({
+        seeds: [
+          mcqSeed(),
+          orderingSeed({ weightedTotal: 0, outputScore: 0 }),
+          openSeed(),
+          conversationSeed(),
+        ],
+      }),
+    );
+    equal(fourType.makeup, "mixed", "the four-type report is mixed makeup");
+    equal(fourType.composition.total, 4, "the four-type composition counts every Question");
+    const fourTypeHtml = renderToStaticMarkup(
+      createElement(ReportBody, { report: fourType, presentation: presentationFor(fourType) }),
+    );
+    const fourTypeText = textFromHtml(fourTypeHtml);
+    assert(fourTypeHtml.includes('data-makeup="mixed"'), "the four-type report carries the mixed makeup");
+    for (const row of ["Multiple choice", "Ordering", "Deliverable", "Prompting", "Token Efficiency"]) {
+      assert(fourTypeText.includes(row), `the four-type breakdown shows the ${row} row`);
+    }
+    equal(
+      (fourTypeText.match(/Weight 25%/g) ?? []).length,
+      2,
+      "the Multiple choice and Ordering rows each carry their 25% share",
+    );
+    assert(!fourTypeText.includes("Answer-key-only Assessment"), "the four-type report is not answer-key-only");
+    const fourTypeEmployeeHtml = renderToStaticMarkup(
+      createElement(AssessmentResult, { identity: EMPLOYEE_IDENTITY, report: fourType }),
+    );
+    assert(fourTypeEmployeeHtml.includes("Ordering: 1"), "the four-type employee meta counts Ordering");
+    assert(fourTypeEmployeeHtml.includes("Multiple choice: 1"), "the four-type employee meta counts Multiple choice");
   }
 
   console.log("Zero-weight dimensions: no breakdown row, gap or course in the rendered body");

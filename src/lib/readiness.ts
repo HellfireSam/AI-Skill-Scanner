@@ -9,7 +9,7 @@ import {
   materialIdentifierContext,
 } from "./material-items";
 import { hasImageInAgentContext } from "./material-images";
-import { orderingItemsReadinessError } from "./ordering";
+import { answerKeyReadinessError } from "./answer-key-readiness";
 import { skillWhitelistError } from "./skills/registry";
 import {
   capabilityCompatibilityError,
@@ -210,32 +210,11 @@ export function checkReadiness(question: QuestionRecord, validation: ValidationR
     };
   }
   if (isAnswerKeyQuestionType(question.type)) {
-    if (question.type === "ordering") {
-      // Ordering's answer key is its authored top-to-bottom items (#401): Ready
-      // needs at least two distinct non-empty items, with the shared specific
-      // reason otherwise.
-      const itemError = orderingItemsReadinessError(question.options);
-      if (itemError !== null) {
-        return { status: "not_ready", reason: itemError, material: null, validation };
-      }
-    } else {
-      const correctOptions = question.options.filter((option) => option.isCorrect);
-      if (correctOptions.length === 0) {
-        return {
-          status: "not_ready",
-          reason: "Answer key incomplete — mark at least one correct option.",
-          material: null,
-          validation,
-        };
-      }
-      if (question.options.length < 2) {
-        return {
-          status: "not_ready",
-          reason: "At least two answer options are required.",
-          material: null,
-          validation,
-        };
-      }
+    // The family branch decides answer-key vs weighted; the helper owns only the
+    // type-specific answer-key shape (Multiple choice options vs Ordering items).
+    const answerKeyError = answerKeyReadinessError(question);
+    if (answerKeyError !== null) {
+      return { status: "not_ready", reason: answerKeyError, material: null, validation };
     }
     // An answer-key Question's Materials never reach an agent, so they cannot make
     // the answer key ambiguous; their titles must still be usable labels because

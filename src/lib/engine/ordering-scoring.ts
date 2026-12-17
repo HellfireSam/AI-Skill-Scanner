@@ -8,7 +8,7 @@
  * (answer-key family, ADR-0074).
  */
 
-import { orderingAnswerKeyIds } from "../ordering";
+import { orderingAnswerKeyIds, sameOrderingOrder } from "../ordering";
 import { dimensionEntry, weightedTotalFrom } from "../scoring";
 import type { EvaluationResult, QuestionRecord } from "../types";
 
@@ -17,11 +17,7 @@ export type ScoredOrdering = Omit<EvaluationResult, "preview" | "evaluatedAt">;
 
 /** True only when the submitted sequence is exactly the answer-key sequence. */
 export function orderingCorrectness(question: QuestionRecord, submittedOrder: number[]): boolean {
-  const correctOrder = orderingAnswerKeyIds(question.options);
-  return (
-    submittedOrder.length === correctOrder.length &&
-    submittedOrder.every((id, index) => id === correctOrder[index])
-  );
+  return sameOrderingOrder(submittedOrder, orderingAnswerKeyIds(question.options));
 }
 
 /** The deterministic Ordering score: exact sequence match 100, anything else 0. */

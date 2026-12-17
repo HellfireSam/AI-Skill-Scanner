@@ -911,10 +911,11 @@ mentions "demo".
   The right column
   carries **Next steps** (up to three course rows with plain `1 2 3` numerals, category · length, and
   the **Open Course Library** footer; fallback **No recommended next steps for this Attempt.**), **Result
-  breakdown** (dimension rows with weights — a mixed Attempt shows the Multiple choice and/or Ordering
-  row beside the weighted rows, an answer-key-only Attempt instead reads **Answer-key-only Assessment**
-  — and, when the cohort qualifies, peer value + marker + "Peer average" legend; otherwise no peer
-  markers), and two-up **What you did well** / **What to work on** feedback, each card showing at most
+  breakdown** (a small **Weighting** line names each dimension's question share for a weighted or
+  mixed Attempt; dimension rows carry their weights — a mixed Attempt shows the Multiple choice and/or
+  Ordering row beside the weighted rows, an answer-key-only Attempt instead reads **Answer-key-only
+  Assessment** — and, when the cohort qualifies, peer value + marker + "Peer average" legend;
+  otherwise no peer markers), and two-up **What you did well** / **What to work on** feedback, each card showing at most
   its three highest-priority points. Empty-feedback and coverage notes say that answer-key Questions
   (Multiple choice and Ordering) are scored against their answer keys and record no Rubric Field
   outcomes; a below-full answer-key Attempt offers the answer-key concept course when that dimension is

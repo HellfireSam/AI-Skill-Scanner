@@ -33,19 +33,12 @@ export interface OrderingItemLike {
 }
 
 /** A new Ordering Question's default set of empty items, in authored order. */
-export function defaultOrderingItemPayloads(
-  count: number = DEFAULT_ORDERING_ITEM_COUNT,
-): OrderingItemPayload[] {
-  return Array.from({ length: count }, (_, index) => ({
+export function defaultOrderingItemPayloads(): OrderingItemPayload[] {
+  return Array.from({ length: DEFAULT_ORDERING_ITEM_COUNT }, (_, index) => ({
     label: String(index + 1),
     text: "",
     isCorrect: false,
   }));
-}
-
-/** The authored top-to-bottom item text of an Ordering Question. */
-export function orderingItemTexts(options: readonly OrderingItemLike[]): string[] {
-  return options.map((option) => option.text);
 }
 
 /** The authored item ids in top-to-bottom order — the answer key (#402). */
@@ -78,15 +71,6 @@ export function orderingItemsReadinessError(items: readonly OrderingItemLike[]):
   return null;
 }
 
-/**
- * True when the authored items form a usable answer key. Shared by Ready and by
- * the Session start / Preview gates so no surface can treat an incomplete key as
- * takeable.
- */
-export function orderingAnswerKeyComplete(items: readonly OrderingItemLike[]): boolean {
-  return orderingItemsReadinessError(items) === null;
-}
-
 /** One item as the examinee-facing payload presents it: positions, never key labels. */
 export interface OrderingPresentationItem {
   id: number;
@@ -102,6 +86,43 @@ function orderingSeed(text: string): number {
     hash = Math.imul(hash, 16777619);
   }
   return hash >>> 0;
+}
+
+/**
+ * The snapshot ids for an Ordering Question's items, assigned by a stable rank of
+ * each item's text so the ids do not depend on the authored order and an item
+ * normally keeps its id across a reorder (#402). When that text rank would itself
+ * reproduce the authored key order, the ids are rotated so sorting the snapshot
+ * (or a presentation payload) by id never reconstructs the answer key.
+ */
+export function orderingOptionIds(options: readonly { text: string }[]): number[] {
+  const ranked = options
+    .map((option, index) => ({
+      index,
+      text: option.text.trim(),
+      hash: orderingSeed(option.text.trim()),
+    }))
+    .sort((left, right) => {
+      if (left.hash !== right.hash) return left.hash - right.hash;
+      if (left.text !== right.text) return left.text < right.text ? -1 : 1;
+      return left.index - right.index;
+    });
+  const ids = new Array<number>(options.length);
+  ranked.forEach((entry, rank) => {
+    ids[entry.index] = rank + 1;
+  });
+  const sortedIndices = ids
+    .map((id, index) => ({ id, index }))
+    .sort((left, right) => left.id - right.id)
+    .map((entry) => entry.index);
+  if (
+    ids.length > 1 &&
+    sortedIndices.every((index, position) => index === position)
+  ) {
+    const count = ids.length;
+    return ids.map((_id, index) => ((index + count - 1) % count) + 1);
+  }
+  return ids;
 }
 
 /** A deterministic PRNG so the scramble is stable across reloads and mounts. */
@@ -122,11 +143,14 @@ export function sameOrderingOrder(left: readonly number[], right: readonly numbe
 
 /**
  * The examinee-facing presentation of an Ordering Question (#402): the same items
- * in a stable scrambled order seeded by the Question key and the authored item
- * ids. The order is **never** the answer-key order, the rows carry only id, text
- * and a scrambled position label (no `sortOrder`, no `isCorrect` and no authored
- * position), so the key is not in the browser payload or page source before
- * submission. Reloading an unanswered Question or Preview shows the same order.
+ * in a stable scrambled order seeded by the Question key and the **item set**,
+ * never by the answer-key order. The order is **never** the answer-key order, the
+ * rows carry only id, text and a scrambled position label (no `sortOrder`, no
+ * `isCorrect` and no authored position), so the key is not in the browser payload
+ * or page source before submission. Because the seed ignores the authored order,
+ * the presentation order itself cannot encode the key; stored option ids are also
+ * assigned independently of the authored order (see `insertOptions`). Reloading an
+ * unanswered Question or Preview shows the same order.
  */
 export function orderingPresentationItems(
   questionKey: string,
@@ -134,9 +158,22 @@ export function orderingPresentationItems(
 ): OrderingPresentationItem[] {
   const base = options.map((option) => ({ id: option.id, text: option.text }));
   const keyOrder = base.map((item) => item.id);
-  const shuffled = [...base];
+  // Shuffle a canonical item order (sorted by text, then storage id) so the
+  // result depends on the item set, never on the authored key order.
+  const shuffled = [...base].sort((left, right) => {
+    const leftText = left.text.trim();
+    const rightText = right.text.trim();
+    if (leftText !== rightText) return leftText < rightText ? -1 : 1;
+    return left.id - right.id;
+  });
   if (base.length > 1) {
-    const random = orderingRandom(orderingSeed(`${questionKey}:${keyOrder.join(",")}`));
+    // The seed depends on the sorted item texts, not on the key order, so two
+    // different keys over the same item set scramble identically.
+    const itemSetKey = base
+      .map((item) => item.text.trim())
+      .sort()
+      .join("\u0000");
+    const random = orderingRandom(orderingSeed(`${questionKey}:${itemSetKey}`));
     for (let index = shuffled.length - 1; index > 0; index -= 1) {
       const swap = Math.floor(random() * (index + 1));
       [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];

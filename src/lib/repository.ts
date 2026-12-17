@@ -8,6 +8,7 @@
  * session (`src/lib/auth/`) and never accepted from the caller.
  */
 
+import { randomInt } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { getDb, type AppDatabase } from "./db/client";
 import {
@@ -33,6 +34,7 @@ import {
   type ValidationRow,
 } from "./db/schema";
 import type { CostSnapshot, UsageActivity, UsageRecordFact } from "./cost";
+import { orderingOptionIds } from "./ordering";
 import { sha256 } from "./hash";
 import { slugify } from "./question-config";
 import { loadCustomJudge } from "./developer-material";
@@ -364,19 +366,44 @@ async function insertFields(executor: Executor, questionId: number, fields: Rubr
   );
 }
 
+/**
+ * An Ordering Question's option rows are inserted in a random order so their
+ * database ids cannot be sorted back into the authored answer-key order (#402).
+ * `sortOrder` still carries the authored top-to-bottom key order; the ids are
+ * storage identity only. A deterministic rotation is the fallback if the random
+ * shuffle ever lands on the authored order.
+ */
+function orderingOptionInsertionOrder<
+  T extends { label: string; text: string; isCorrect: boolean; sortOrder: number },
+>(options: readonly T[]): T[] {
+  if (options.length < 2) return [...options];
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const shuffled = [...options];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+      const swap = randomInt(index + 1);
+      [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
+    }
+    if (!shuffled.every((option, index) => option === options[index])) return shuffled;
+  }
+  return [...options.slice(1), options[0]];
+}
+
 async function insertOptions(
   executor: Executor,
   questionId: number,
   options: { label: string; text: string; isCorrect: boolean }[],
+  shuffleForOrdering = false,
 ): Promise<void> {
   if (options.length === 0) return;
+  const authored = options.map((option, index) => ({ ...option, sortOrder: index }));
+  const insertion = shuffleForOrdering ? orderingOptionInsertionOrder(authored) : authored;
   await executor.insert(mcOptions).values(
-    options.map((option, index) => ({
+    insertion.map((option) => ({
       questionId,
       label: option.label,
       text: option.text,
       isCorrect: option.isCorrect,
-      sortOrder: index,
+      sortOrder: option.sortOrder,
     })),
   );
 }
@@ -1140,6 +1167,10 @@ function shellFromValues(values: {
   // The optional rationale enters the snapshot only when authored, so a Question
   // without one hashes exactly as before (#326).
   const rationale = isAnswerKeyQuestionType(values.type) ? (values.rationale ?? "").trim() : "";
+  // An Ordering Question's item ids are ranked by item text, never by authored
+  // position, so the stored snapshot ids cannot encode the answer key (#402) and
+  // an item keeps its id when the key is reordered.
+  const orderingIds = values.type === "ordering" ? orderingOptionIds(values.options) : null;
   return {
     type: values.type,
     statement: values.statement,
@@ -1160,7 +1191,11 @@ function shellFromValues(values: {
     ...(rationale !== "" ? { rationale } : {}),
     allowCopy: resolveAllowCopy(values),
     options: values.options.map((option, index) => ({
-      id: "id" in option && typeof option.id === "number" ? option.id : index + 1,
+      id: orderingIds
+        ? orderingIds[index]
+        : "id" in option && typeof option.id === "number"
+          ? option.id
+          : index + 1,
       label: option.label,
       text: option.text,
       isCorrect: option.isCorrect,
@@ -1371,7 +1406,7 @@ export async function createQuestion(
       });
     }
     await insertFields(tx, row.id, fields);
-    await insertOptions(tx, row.id, input.options ?? []);
+    await insertOptions(tx, row.id, input.options ?? [], input.type === "ordering");
     await insertConfigurationVersion(tx, {
       organizationId,
       questionId: row.id,
@@ -1499,7 +1534,7 @@ export async function updateQuestion(
     }
     if (patch.options) {
       await tx.delete(mcOptions).where(eq(mcOptions.questionId, existing.id));
-      await insertOptions(tx, existing.id, patch.options);
+      await insertOptions(tx, existing.id, patch.options, type === "ordering");
     }
     if (shouldVersion) {
       await insertConfigurationVersion(tx, {

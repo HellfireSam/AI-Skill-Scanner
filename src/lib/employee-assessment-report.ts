@@ -43,7 +43,7 @@
  *   Behaviour tag. Token Efficiency keeps its dimension-level point. Each bullet
  *   is one sentence with no em-dash. The report body renders at most three points
  *   per coaching card (`FEEDBACK_POINT_LIMIT`), best strengths and worst gaps
- *   first; the model keeps every point for Next steps and coverage. An MCQ-only
+ *   first; the model keeps every point for Next steps and coverage. An answer-key-only
  *   or field-outcome-free Attempt yields no invented copy.
  * - **Coverage.** The model exposes the feedback coverage facts (scored,
  *   unscored, failed and unanswered Questions; fields with outcomes, without
@@ -53,7 +53,7 @@
  * - **Zero-weight dimensions.** Any dimension whose weight is 0 is removed from
  *   the report entirely: no Result breakdown row, no related feedback point
  *   (its field/token contributions are filtered out) and no related course. An
- *   MCQ-only Attempt still has no dimension rows and keeps its below-full MCQ
+ *   answer-key-only Attempt still has no dimension rows and keeps its below-full answer-key
  *   course.
  * - **Next steps.** Up to three approved catalogue courses
  *   (`course-catalogue.ts`, never duplicated here) chosen from the gap fields'
@@ -82,7 +82,7 @@ import {
   CLASSIFICATION_TAXONOMY,
   courseLibraryHref,
   coursesForBehaviour,
-  mcqCourse,
+  answerKeyCourse,
   resolveFieldBehaviour,
   type ClassificationTaxonomy,
   type CourseCatalogueEntry,
@@ -296,7 +296,7 @@ export interface AssessmentReportNotes {
   feedback: string | null;
   /** Honest note when some outcomes, fields or Questions are not covered by the feedback. */
   feedbackCoverage: string | null;
-  /** Honest empty-feedback copy (MCQ-only / no stored field outcomes). */
+  /** Honest empty-feedback copy (answer-key-only / no stored field outcomes). */
   feedbackEmpty: string | null;
   /** Honest copy when feedback was computed but no Rubric Field was met in full. */
   strengthsEmpty: string | null;
@@ -349,7 +349,7 @@ export interface AssessmentReportModel {
   dimensions: AssessmentReportDimension[];
   /** Submitted Attempts, oldest first, for the report's Attempts selector. */
   attempts: AssessmentReportAttemptLink[];
-  /** "Multiple choice 33% · Deliverable 30% · …", null for MCQ-only / pending states. */
+  /** "Multiple choice 33% · Deliverable 30% · …", null for answer-key-only / pending states. */
   weightingLine: string | null;
   strengths: AssessmentReportFeedbackPoint[];
   gaps: AssessmentReportFeedbackPoint[];
@@ -1140,8 +1140,8 @@ function recommendCourses(args: {
     args.questions.some(
       (question) => isAnswerKeyQuestionType(question.type) && (question.value ?? 0) < 100,
     );
-  const mcq = mcqCourse(args.taxonomy);
-  if (chosen.length < 3 && answerKeyBelowFull && answerKeyAllowed) add(mcq);
+  const answerKey = answerKeyCourse(args.taxonomy);
+  if (chosen.length < 3 && answerKeyBelowFull && answerKeyAllowed) add(answerKey);
   const tokenCourse = args.taxonomy.courses.find(
     (entry) =>
       entry.slug === args.taxonomy.behaviourCourseSlugs[args.taxonomy.tokenEfficiencyBehaviour]?.[0],
@@ -1152,7 +1152,7 @@ function recommendCourses(args: {
   const tokenAllowed = dimensionIsActive(args.activeDimensions, "token_efficiency");
   return chosen
     .filter((entry) => tokenAllowed || entry.slug !== tokenCourse?.slug)
-    .filter((entry) => answerKeyAllowed || entry.slug !== mcq?.slug)
+    .filter((entry) => answerKeyAllowed || entry.slug !== answerKey?.slug)
     .map((entry) => ({
       slug: entry.slug,
       name: entry.name,
@@ -1323,7 +1323,7 @@ export function computeEmployeeAssessmentReport(
   const dimensions = state === "completed" ? buildReportDimensions({ input, comparison }) : [];
   // A zero-weight dimension is removed entirely: its breakdown row is filtered
   // out of `dimensions` and its field/token contributions and courses are
-  // filtered out of the rollup. MCQ-only has no canonical dimension rows, so it
+  // filtered out of the rollup. An answer-key-only Attempt has no canonical dimension rows, so it
   // keeps its existing behaviour (no rows, below-full MCQ course still offered).
   const activeDimensions: ActiveDimensions =
     state === "completed" && input.result.dimensions.length > 0

@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
-import { createOwnedOrderingQuestion } from "./support/owned-questions";
+import type { Page } from "@playwright/test";
+import {
+  arrangeOrderingByKeyboard,
+  createOwnedOrderingQuestion,
+  dragOrderingFirstItemToEnd,
+  expectOrderingScrambled,
+  orderingTexts,
+} from "./support/owned-questions";
 
 /**
  * Browser coverage for the **Ordering** Question Type and browser journey (#401,
@@ -72,59 +78,6 @@ async function signIn(page: Page, email: string, password: string, landing: RegE
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(landing, { timeout: 120_000 });
-}
-
-/** The current Ordering arrangement's item texts, top to bottom. */
-async function orderingTexts(scope: Page | Locator): Promise<string[]> {
-  const items = scope.locator("[data-reorder-list] [data-reorder-item]");
-  const count = await items.count();
-  const texts: string[] = [];
-  for (let index = 0; index < count; index += 1) {
-    texts.push((await items.nth(index).locator("span.body-copy").innerText()).trim());
-  }
-  return texts;
-}
-
-/** The authored key order is never the presentation order before submission. */
-async function expectScrambled(scope: Page | Locator, keyOrder: string[]): Promise<string[]> {
-  const texts = await orderingTexts(scope);
-  expect(texts).toHaveLength(keyOrder.length);
-  expect([...texts].sort()).toEqual([...keyOrder].sort());
-  expect(texts).not.toEqual(keyOrder);
-  return texts;
-}
-
-/** Sort the visible arrangement to the target order using the Alt+Arrow fallback. */
-async function arrangeToOrder(scope: Page | Locator, target: string[]): Promise<void> {
-  const list = scope.locator("[data-reorder-list]");
-  for (let targetIndex = 0; targetIndex < target.length; targetIndex += 1) {
-    let attempts = 0;
-    for (;;) {
-      const texts = await orderingTexts(scope);
-      const at = texts.indexOf(target[targetIndex]);
-      if (at < 0) throw new Error(`Ordering item "${target[targetIndex]}" is not in the list.`);
-      if (at === targetIndex) break;
-      attempts += 1;
-      if (attempts > target.length * 4) throw new Error("Could not arrange the Ordering list with the keyboard.");
-      const grip = list.locator("[data-reorder-item]").nth(at).locator("[data-reorder-grip]");
-      await grip.focus();
-      await grip.press("Alt+ArrowUp");
-    }
-  }
-  await expect.poll(() => orderingTexts(scope)).toEqual(target);
-}
-
-/** Drag the first item to the bottom of the list through its grip. */
-async function dragFirstItemToEnd(page: Page): Promise<void> {
-  const list = page.locator("[data-reorder-list]");
-  const listBox = await list.boundingBox();
-  const grip = list.locator("[data-reorder-item]").first().locator("[data-reorder-grip]");
-  const gripBox = await grip.boundingBox();
-  if (!listBox || !gripBox) throw new Error("The Ordering list is not measurable.");
-  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(gripBox.x + gripBox.width / 2, listBox.y + listBox.height - 4, { steps: 14 });
-  await page.mouse.up();
 }
 
 test("Ordering: admin authoring, Ready/publish, preview answer key, employee scramble/reorder/save/resume/Submit and report", async ({
@@ -279,12 +232,12 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
     await test.step("admin Preview of the Ordering Question shows the scrambled items and the Answer-key plate", async () => {
       await admin.goto(`/admin/questions/${orderingKey}/examinee`);
       await expect(admin.getByRole("heading", { name: QUESTION_TITLE, exact: true })).toBeVisible();
-      await expectScrambled(admin, ITEM_TEXTS);
+      await expectOrderingScrambled(admin, ITEM_TEXTS);
       // The key is not shown or implied before submission: no Answer-key plate and
       // no key order in the response list.
       await expect(admin.getByRole("heading", { name: "Answer key", exact: true })).toHaveCount(0);
       await expect(admin.getByText("Rationale", { exact: true })).toHaveCount(0);
-      await arrangeToOrder(admin, ITEM_TEXTS);
+      await arrangeOrderingByKeyboard(admin, ITEM_TEXTS);
       await admin.getByRole("button", { name: "Submit & evaluate" }).click();
       await expect(admin.getByRole("heading", { name: "Answer key", exact: true })).toBeVisible({
         timeout: 60_000,
@@ -330,18 +283,18 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
       await expect(employee.locator("[data-attempt-shell]")).toContainText("Question 1 of 2");
 
       // The initial presentation is the stable scramble, never the answer-key order.
-      const initial = await expectScrambled(employee, ITEM_TEXTS);
+      const initial = await expectOrderingScrambled(employee, ITEM_TEXTS);
       await expect(employee.getByText("Answer key", { exact: true })).toHaveCount(0);
       await expect(employee.getByText("Rationale", { exact: true })).toHaveCount(0);
 
       // Drag the first item to the end through the grip only.
-      await dragFirstItemToEnd(employee);
+      await dragOrderingFirstItemToEnd(employee);
       await expect
         .poll(() => orderingTexts(employee))
         .toEqual([initial[1], initial[2], initial[3], initial[0]]);
 
       // Sort the arrangement to the authored answer key with the keyboard fallback.
-      await arrangeToOrder(employee, ITEM_TEXTS);
+      await arrangeOrderingByKeyboard(employee, ITEM_TEXTS);
       await expect(employee.locator("[data-reorder-list] [data-reorder-item]")).toHaveCount(4);
 
       // Next saves the arrangement and opens Question 2; no per-Question result or
@@ -354,7 +307,7 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
       await expect(employee.getByRole("heading", { name: secondTitle, exact: true })).toBeVisible();
       await expect(employee.getByText("Answer key", { exact: true })).toHaveCount(0);
       await expect(employee.getByText("Final Score", { exact: true })).toHaveCount(0);
-      await expectScrambled(employee, SECOND_ITEMS);
+      await expectOrderingScrambled(employee, SECOND_ITEMS);
 
       // Previous reopens Question 1 in the submitted order, not a fresh scramble.
       await employee.locator("[data-attempt-shell]").getByRole("button", { name: "Previous question" }).click();
@@ -371,7 +324,7 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
         new RegExp(`/employee/questions/${secondKey}\\?assessmentId=${assessmentId}&attempt=1$`),
         { timeout: 30_000 },
       );
-      await expectScrambled(employee, SECOND_ITEMS);
+      await expectOrderingScrambled(employee, SECOND_ITEMS);
       const submit = employee.getByRole("button", { name: "Submit assessment", exact: true });
       await expect(submit).toBeEnabled();
       await submit.click();

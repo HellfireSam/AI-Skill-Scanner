@@ -224,8 +224,8 @@ export const CLASSIFICATION_TAXONOMY = {
     // The demo-only fallback Deliverable row: deliberately Unclassified.
     del_delivers_response: null,
   } as Readonly<Record<string, string | null>>,
-  /** The catalogue behaviour tag that marks the Multiple choice concept course. */
-  mcqCourseBehaviour: "MCQ concept knowledge",
+  /** The catalogue behaviour tag that marks the answer-key concept course. */
+  answerKeyCourseBehaviour: "MCQ concept knowledge",
   /** The taxonomy behaviour the Token Efficiency dimension maps to. */
   tokenEfficiencyBehaviour: "Token efficiency",
 } as const;
@@ -245,7 +245,7 @@ export interface ClassificationTaxonomy {
   readonly courses: readonly CourseCatalogueEntry[];
   readonly behaviourCourseSlugs: Readonly<Record<string, readonly string[]>>;
   readonly fieldBehaviourByKey: Readonly<Record<string, string | null>>;
-  readonly mcqCourseBehaviour: string;
+  readonly answerKeyCourseBehaviour: string;
   readonly tokenEfficiencyBehaviour: string;
 }
 
@@ -390,9 +390,9 @@ export function courseLibraryHref(slug: string): string {
   return `${COURSE_LIBRARY_PATH}#${slug}`;
 }
 
-/** The course mapped to the Multiple choice concept behaviour. */
-export function mcqCourse(
-  taxonomy: Pick<ClassificationTaxonomy, "courses" | "mcqCourseBehaviour"> = TAXONOMY,
+/** The answer-key concept course mapped to the taxonomy behaviour. */
+export function answerKeyCourse(
+  taxonomy: Pick<ClassificationTaxonomy, "courses" | "answerKeyCourseBehaviour"> = TAXONOMY,
 ): CourseCatalogueEntry | undefined {
-  return taxonomy.courses.find((entry) => entry.behaviour === taxonomy.mcqCourseBehaviour);
+  return taxonomy.courses.find((entry) => entry.behaviour === taxonomy.answerKeyCourseBehaviour);
 }

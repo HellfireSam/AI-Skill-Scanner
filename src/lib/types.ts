@@ -1676,7 +1676,7 @@ export interface EmployeeAssessmentRow {
   dueDateLabel: string | null;
   timeLimitSeconds: number;
   attemptPolicy: AttemptPolicy;
-  /** The published version's frozen weights; null for an MCQ-only Assessment. */
+  /** The published version's frozen weights; null for an answer-key-only Assessment. */
   weights: DimensionWeights | null;
   /** The published version's frozen Assessment type (#393). */
   type: AssessmentType;

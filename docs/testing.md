@@ -625,11 +625,12 @@ npm run test:ordering                 # pure/render: Ordering authoring, readine
 and its derived weighted negation: every semantic helper — applicable dimensions,
 default configuration, config sections, Validation, Materials channels, readiness
 and the Attempt result/report — must agree with the family for every Question
-Type. A static scan allowlists only type-specific presentation, type enumeration
-and storage-shape branches (the family definition, the Answer options / Ordering
-items editors, Multiple choice wording and multi-select marks), so a later
-answer-key Question Type cannot be silently treated as weighted. The suite also
-pins the Assessment builder's answer-key-only weighting copy (#404).
+Type. A static scan allowlists only type-specific presentation, type enumeration,
+storage-shape and type-specific answer-key validity branches (the family
+definition, the Answer options / Ordering items editors and their Ready key checks
+in `answer-key-readiness.ts`, Multiple choice wording and multi-select marks), so a
+later answer-key Question Type cannot be silently treated as weighted. The suite
+also pins the Assessment builder's answer-key-only weighting copy (#404).
 
 `ordering` covers the Ordering authoring contract and Session presentation:
 type acceptance and creation defaults (a default empty item set), the specific
@@ -637,7 +638,9 @@ Not-ready reasons (fewer than two items, an empty item, duplicate text) and a
 Ready key with no Validation, the Ordering-only workbench sections, item order
 as the answer key through draft save/import/export, and the configuration file's
 type-mismatch refusal. It pins the stable server-side scramble (never the key
-order, positions 1..N, only id/text/label in the take payload), the exact-order
+order, seeded by the Question key and the item set rather than the key order,
+positions 1..N, only id/text/label in the take payload), the text-ranked snapshot
+ids that never sort back into the key, the exact-order
 scorer (exact 100, reversed/partial/empty 0, frozen items, submitted order,
 correct order, correctness and Rationale), the Ordering score-explanation
 wording (every item in the correct position, no judge), the rendered
@@ -648,7 +651,8 @@ Ordering Session lifecycle (ordered answer channel, exact/reversed/partial/empty
 results, duplicate/missing/unknown/non-integer rejections, Preview stays
 non-Attempt); `test:configuration` creates an Ordering Question inside an
 Assessment, saves/reorders/versions its items with Rationale and examinee-only
-Materials, and round-trips export/import; `test:assessment-attempts` covers the
+Materials, proves stored ids never sort into the answer key, and round-trips
+export/import; `test:assessment-attempts` covers the
 saved reorder (a pure reorder is a new ordered answer), deferred synchronous
 scoring exactly once at Submit, the deadline path counting an unanswered
 Ordering Question 0, and the canonical result composition/makeup/dimension
@@ -803,7 +807,7 @@ npm run test:persistence  # offline demo seed, Organization scoping, admin reads
 `test:db` and `test:persistence` reset the target database with `DROP SCHEMA public CASCADE`, so they refuse to run unless the database name ends in `_test` (`TEST_DATABASE_URL`; otherwise `DATABASE_URL` with `_dev` replaced by `_test`, or `_test` appended).
 
 - **`test:db`** proves the migrations apply and re-apply repeatably, double precision round-trips exactly, timestamptz values parse as instants, check constraints and cascades behave, boot configuration is read, and `GET /api/health` reports the database up.
-- **`test:assessments`** proves the Assessment entity, rules and repository: the seeded five demo Assessments, the draft round-trip (ordered Questions owned by that Assessment, explicit named-Examinee membership, weights, Attempt policy, time limit and due date), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the answer-key-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched. A historical snapshot that still carries the retired report-granularity value resolves inert (T-20261214-003).
+- **`test:assessments`** proves the Assessment entity, rules and repository: the seeded six demo Assessments, the draft round-trip (ordered Questions owned by that Assessment, explicit named-Examinee membership, weights, Attempt policy, time limit and due date), the publish freeze (one immutable version appended, a later edit returns the Assessment to Draft and never rewrites the frozen snapshot), the answer-key-only no-weights snapshot, the publish gate, Organization scoping, and deletion: an Assessment with no recorded history deletes safely, one with recorded Attempts/Sessions refuses until forced, and the forced delete removes its Attempts, Sessions, versions and memberships while leaving unrelated Sessions untouched. A historical snapshot that still carries the retired report-granularity value resolves inert (T-20261214-003).
 - **`test:assessment-delivery`** proves the #334 delivery contract under the Assessment-level model: a Session started inside a delivered Attempt links its Attempt and pinned published version, runs with that version's weights and the remaining Attempt seconds as its Session limit, and its Session record stores the effective weights/policy snapshot and Assessment/version link; a later draft edit never rewrites it; the Assessment policy gates new Attempts (delivery-scoped) while legacy direct Sessions keep their stored behaviour; strict Question ownership (#394) refuses sharing a Question across Assessments and refuses detaching an owned Question with recorded history; and old Sessions/records without an Assessment link stay readable. It also proves the canonical employee read models (`buildEmployeeAssessmentsList`, `buildAssessmentAttemptEntry`) list the delivered Assessments and resolve their attempted counts, Final Score, live Session and delivery refusals, and that a Question outside the pinned version is refused on the canonical take path.
 - **`test:assessment-attempts`** proves the #338 Assessment-level Attempt domain against real Postgres with a scripted clock: one in-progress Attempt with a deadline and pinned policy/version, idempotent Start/Resume, a second in-progress Attempt refused; the Attempt Policy counting finished Attempts across versions, an in-progress Attempt never consuming one, Retake starting the next numbered Attempt, a republish mid-Attempt keeping the pinned version without resetting used Attempts; Sessions linking `sessions.assessment_attempt_id`, carrying the remaining Attempt seconds, enforcing snapshot order and one Session per Question, and refused/expired past the deadline; explicit idempotent Submit refused while any Question is unfinished; deadline auto-submit with a zero-Turn Session abandoned and unanswered Questions counted 0; the equal-question@1 Attempt score and Final Score per aggregation (`first`/`latest`/`highest`/`average`); the list, Attempt-state, entry, result-input, home and monitoring read models (Preview Runs excluded from counts and peers); the Ready gate inside an Attempt; and Organization/employee scoping.
 - **`test:attempt-clock`** proves the #356 Attempt clock: the due predicate and one-clock arithmetic, reconciliation with an injected fake Session finaliser (live Sessions first, then the `time_limit` auto-submit; idempotent; not-yet-due Attempts untouched), every Attempt read surface getting already-expired state without expiring first, and the direct-Question access gate delegating its live Sessions to the same clock and Session Engine finaliser.

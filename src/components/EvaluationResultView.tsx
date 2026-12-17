@@ -5,7 +5,6 @@ import type {
   McResultDetail,
   OrderingResultDetail,
 } from "@/lib/types";
-import { isWeightedQuestionType } from "@/lib/types";
 import { currentDimensions, displayWeightedTotal, formatDuration } from "@/lib/scoring";
 import { SectionHeading, Stamp } from "@/components/ui";
 import { FieldEvidenceForDimension, ScoreSummary } from "@/components/scoring/ScoreExplanation";
@@ -291,7 +290,10 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
       {result.mc ? <AnswerKey mc={result.mc} /> : null}
       {result.ordering ? <OrderingAnswer ordering={result.ordering} /> : null}
 
-      {isWeightedQuestionType(result.type) ? (
+      {/* An Ordering result has no judge and shows the Answer-key plate instead
+          (#402); the Multiple choice and weighted result views keep their
+          existing Rubric evidence panel unchanged. */}
+      {result.ordering ? null : (
         <section className="panel mt-2" aria-label="Rubric evidence">
           <div className="panel-head">
             <SectionHeading
@@ -314,7 +316,7 @@ export function EvaluationResultView({ result, subtitle }: { result: EvaluationR
             />
           </div>
         </section>
-      ) : null}
+      )}
 
       {result.agentOutput ? <AgentOutputPanel agentOutput={result.agentOutput} /> : null}
       <ResultWarnings warnings={result.warnings} />

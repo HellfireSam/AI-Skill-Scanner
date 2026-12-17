@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /**
  * Creates a deterministic Multiple choice Question inside its owning Assessment
@@ -119,6 +119,73 @@ export async function createOwnedOrderingQuestion(
   expect(result.body.ok).toBe(true);
   expect(typeof result.body.key).toBe("string");
   return result.body.key!;
+}
+
+/** The current Ordering arrangement's item texts, top to bottom. */
+export async function orderingTexts(scope: Page | Locator): Promise<string[]> {
+  const items = scope.locator("[data-reorder-list] [data-reorder-item]");
+  const count = await items.count();
+  const texts: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    texts.push((await items.nth(index).locator("span.body-copy").innerText()).trim());
+  }
+  return texts;
+}
+
+/**
+ * Asserts the visible Ordering list is the stable scramble of the key items:
+ * the same set in a non-key order. Returns the observed order.
+ */
+export async function expectOrderingScrambled(
+  scope: Page | Locator,
+  keyOrder: readonly string[],
+): Promise<string[]> {
+  const texts = await orderingTexts(scope);
+  expect(texts).toHaveLength(keyOrder.length);
+  expect([...texts].sort()).toEqual([...keyOrder].sort());
+  expect(texts).not.toEqual([...keyOrder]);
+  return texts;
+}
+
+/** Sorts the visible Ordering arrangement to the target order via Alt+Arrow keys. */
+export async function arrangeOrderingByKeyboard(
+  scope: Page | Locator,
+  target: readonly string[],
+): Promise<void> {
+  const list = scope.locator("[data-reorder-list]");
+  for (let targetIndex = 0; targetIndex < target.length; targetIndex += 1) {
+    let attempts = 0;
+    for (;;) {
+      const texts = await orderingTexts(scope);
+      const at = texts.indexOf(target[targetIndex]);
+      if (at < 0) throw new Error(`Ordering item "${target[targetIndex]}" is not in the list.`);
+      if (at === targetIndex) break;
+      attempts += 1;
+      if (attempts > target.length * 4) {
+        throw new Error("Could not arrange the Ordering list with the keyboard.");
+      }
+      const grip = list.locator("[data-reorder-item]").nth(at).locator("[data-reorder-grip]");
+      await grip.focus();
+      await grip.press("Alt+ArrowUp");
+    }
+  }
+  await expect.poll(() => orderingTexts(scope)).toEqual([...target]);
+}
+
+/**
+ * Drags the first Ordering item to the bottom of the list through its grip
+ * (the only drag origin). The caller asserts the resulting arrangement.
+ */
+export async function dragOrderingFirstItemToEnd(page: Page): Promise<void> {
+  const list = page.locator("[data-reorder-list]");
+  const listBox = await list.boundingBox();
+  const grip = list.locator("[data-reorder-item]").first().locator("[data-reorder-grip]");
+  const gripBox = await grip.boundingBox();
+  if (!listBox || !gripBox) throw new Error("The Ordering list is not measurable.");
+  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(gripBox.x + gripBox.width / 2, listBox.y + listBox.height - 4, { steps: 14 });
+  await page.mouse.up();
 }
 
 /**

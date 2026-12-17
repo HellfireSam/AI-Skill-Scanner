@@ -148,7 +148,7 @@
 
 /* Multiple choice-only completed reports sit at the top of the sheet: no
    dimension rows, and the rail matches the three stacked cards beside it. */
-.mcqGrid {
+.answerKeyGrid {
   align-content: start;
 }
 
@@ -767,6 +767,19 @@
 
 .browWeight {
   text-align: right;
+}
+
+.weightingLine {
+  margin: calc(-1px * var(--rep-dh)) 0 calc(5px * var(--rep-dh));
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  color: var(--rp-muted);
+  text-wrap: pretty;
+}
+
+.weightingLabel {
+  font-weight: 700;
+  color: var(--rp-ink);
 }
 
 .breakdownNa {

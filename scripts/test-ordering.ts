@@ -1,5 +1,6 @@
 /**
- * Ordering Question Type — authoring and readiness (#401).
+ * Ordering Question Type — authoring, readiness, presentation and scoring
+ * (#401, #402, #404).
  *
  * Pure unit coverage, no database/browser:
  * - type acceptance and creation defaults (a new Ordering Question has a default
@@ -9,7 +10,10 @@
  * - the workbench sections (Question design + Ordering items only), the authored
  *   top-to-bottom order as the answer key, and Rationale/Materials round-trip;
  * - configuration-file export/import round-trip and type mismatch refusal;
- * - the existing three Question Types keep their authoring shape.
+ * - the existing three Question Types keep their authoring shape;
+ * - the stable server-side scramble (never the key order, positions 1..N only),
+ *   the exact-order scorer, the Ordering score-explanation wording and the
+ *   rendered Answer-key plate and Type mark (#402, #404).
  *
  * Run with: npm run test:ordering
  */
@@ -29,6 +33,7 @@ import {
   DEFAULT_ORDERING_ITEM_COUNT,
   orderingAnswerKeyIds,
   orderingItemsReadinessError,
+  orderingOptionIds,
   orderingPresentationItems,
   sameOrderingOrder,
 } from "../src/lib/ordering";
@@ -609,6 +614,58 @@ suite("ordering", async () => {
       orderingPresentationItems(record.key, record.options).map((item) => item.id).join(","),
       presentation.map((item) => item.id).join(","),
       "reloading an unanswered Question or Preview shows the same order",
+    );
+    // The scramble seed is the Question key plus the item set, not the key
+    // order: two different keys over the same four items produce the same
+    // presentation order (the rotation safeguard only fires if a base shuffle
+    // would itself equal the key).
+    const fourItems = orderingRecord([
+      { id: 11, text: "Alert raised" },
+      { id: 12, text: "Incident declared" },
+      { id: 13, text: "Rollback completed" },
+      { id: 14, text: "Review held" },
+    ]);
+    const reversedFourItems = orderingRecord([
+      { id: 14, text: "Review held" },
+      { id: 13, text: "Rollback completed" },
+      { id: 12, text: "Incident declared" },
+      { id: 11, text: "Alert raised" },
+    ]);
+    equal(
+      orderingPresentationItems(reversedFourItems.key, reversedFourItems.options)
+        .map((item) => item.id)
+        .join(","),
+      orderingPresentationItems(fourItems.key, fourItems.options)
+        .map((item) => item.id)
+        .join(","),
+      "the scramble depends on the item set, never on the answer-key order",
+    );
+    // Snapshot ids are ranked by item text: the same text carries the same id in
+    // either key order, and sorting the snapshot by id never yields the key.
+    const normalIds = orderingOptionIds(fourItems.options);
+    const reversedIds = orderingOptionIds(reversedFourItems.options);
+    const idByText = (record: QuestionRecord, ids: number[]) =>
+      record.options
+        .map((option, index) => `${option.text}:${ids[index]}`)
+        .sort()
+        .join("|");
+    equal(
+      idByText(reversedFourItems, reversedIds),
+      idByText(fourItems, normalIds),
+      "an Ordering item keeps its snapshot id across a reorder",
+    );
+    equal(
+      normalIds.slice().sort((left, right) => left - right).join(","),
+      "1,2,3,4",
+      "Ordering snapshot ids are a permutation of 1..N",
+    );
+    assert(
+      fourItems.options
+        .map((option, index) => ({ id: normalIds[index]!, text: option.text }))
+        .sort((left, right) => left.id - right.id)
+        .map((entry) => entry.text)
+        .join("|") !== fourItems.options.map((option) => option.text).join("|"),
+      "sorting the stored Ordering snapshot by id never reconstructs the answer key",
     );
     assert(
       presentation.every(

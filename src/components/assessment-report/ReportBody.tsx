@@ -172,7 +172,7 @@ function ResultGrid({
 
   return (
     <div
-      className={`${styles.repGrid} ${report.makeup === "answer-key" ? styles.mcqGrid : ""}`}
+      className={`${styles.repGrid} ${report.makeup === "answer-key" ? styles.answerKeyGrid : ""}`}
       data-fit="grid"
       data-makeup={report.makeup}
     >
@@ -325,6 +325,11 @@ function ResultGrid({
             </div>
           ) : null}
         </div>
+        {report.weightingLine ? (
+          <p className={styles.weightingLine} data-weighting-line>
+            <span className={styles.weightingLabel}>Weighting</span> {report.weightingLine}
+          </p>
+        ) : null}
         {report.dimensions.length > 0 ? (
           <div className={styles.brows}>
             {report.dimensions.map((dimension) => (

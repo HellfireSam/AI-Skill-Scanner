@@ -784,6 +784,46 @@ suite("employee-assessment-report", async () => {
       "a mixed Attempt's coverage note explains that its answer-key Question records no Rubric Field outcomes",
     );
 
+    // A four-type mixed Attempt (Multiple choice + Ordering + Single prompt +
+    // Conversation): composition counts all four, the answer-key rows precede the
+    // weighted rows, the weighting line names both answer-key Types and the
+    // learner label stays available.
+    const fourTypeSeeds = [
+      mcqSeed({ id: 1, key: "mcq", weightedTotal: 100, outputScore: 100 }),
+      orderingSeed({ id: 4, key: "ordering", weightedTotal: 0, outputScore: 0 }),
+      singlePromptSeed({ id: 2, key: "single" }),
+      conversationSeed({ id: 3, key: "conversation" }),
+    ];
+    const fourType = computeEmployeeAssessmentReport(
+      buildInput({ seeds: fourTypeSeeds, resultState: "completed" }),
+    );
+    equal(fourType.makeup, "mixed", "a four-type Attempt is mixed makeup");
+    equal(fourType.composition.total, 4, "the four-type composition counts every Question");
+    equal(fourType.composition.multipleChoice, 1, "the four-type composition counts Multiple choice");
+    equal(fourType.composition.ordering, 1, "the four-type composition counts Ordering");
+    equal(fourType.composition.singlePrompt, 1, "the four-type composition counts Single prompt");
+    equal(fourType.composition.conversation, 1, "the four-type composition counts Conversation");
+    equal(
+      fourType.dimensions.map((dimension) => dimension.key).join(","),
+      "multiple_choice,ordering,output,prompt,token_efficiency",
+      "a four-type report shows both answer-key rows and all three weighted rows",
+    );
+    equal(dimensionWeight(fourType, "multiple_choice"), 25, "the four-type Multiple choice row carries a 25% share");
+    equal(dimensionWeight(fourType, "ordering"), 25, "the four-type Ordering row carries a 25% share");
+    assert(
+      fourType.weightingLine?.includes("Multiple choice 25%") === true &&
+        fourType.weightingLine?.includes("Ordering 25%") === true &&
+        fourType.weightingLine?.includes("Deliverable 23%") === true &&
+        fourType.weightingLine?.includes("Prompting 23%") === true &&
+        fourType.weightingLine?.includes("Token Efficiency 5%") === true,
+      "the four-type weighting line names Multiple choice, Ordering and the weighted dimensions with the rounded weights",
+    );
+    assert(
+      fourType.learnerLabel !== null && fourType.labelAvailable,
+      "a four-type mixed Attempt keeps its learner label",
+    );
+    assert(fourType.strengths.length > 0 || fourType.gaps.length > 0, "the four-type report keeps field feedback");
+
     // Feedback coverage stays honest when a weighted Question lacks outcomes and
     // an answer-key Question is also present.
     const partialFields = JSON.stringify({

@@ -419,15 +419,7 @@ Option A is too vague about structure. Option C invites commentary after the JSO
     title: "IT incident response order",
     type: "ordering",
     timeLimitSeconds: 180,
-    statement: `A suspicious sign-in has been reported on a colleague's account. You are the on-call IT responder and the incident playbook has five steps:
-
-- Contain the account: disable sign-in and revoke all active sessions.
-- Confirm the scope: review sign-in and audit logs to find every affected account and system.
-- Eradicate the cause: remove the unauthorised access and close the exploited path.
-- Recover and verify: restore normal access and confirm monitoring shows no further activity.
-- Review and report: document the timeline and notify the incident owner.
-
-Arrange the five steps in the correct order, from first to last.`,
+    statement: `A suspicious sign-in has been reported on a colleague's account. You are the on-call IT responder. The incident playbook has five steps; arrange them in the correct order, from first to last.`,
     desiredAnswer: "",
     rationale:
       "Contain the account first so the attacker cannot keep acting. Only then can the scope you confirm be trusted, the cause you find be removed, recovery be verified, and the incident be reviewed and reported.",

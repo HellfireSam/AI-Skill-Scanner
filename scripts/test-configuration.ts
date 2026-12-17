@@ -966,6 +966,13 @@ async function testOrderingAuthoring(organizationId: number, admin: AuthIdentity
     "Alert raised|Incident declared|Rollback completed",
     "the authored top-to-bottom order round-trips as the answer key",
   );
+  assert(
+    [...question.options]
+      .sort((left, right) => left.id - right.id)
+      .map((option) => option.text)
+      .join("|") !== "Alert raised|Incident declared|Rollback completed",
+    "stored Ordering option ids never sort into the authored answer-key order (#402)",
+  );
   equal(question.rationale, "Alert then declaration then rollback.", "the Rationale round-trips");
   equal(question.materials.length, 1, "the examinee-only Material round-trips");
   equal(question.materials[0]?.title, "Timeline", "the Material keeps its title");
@@ -986,6 +993,13 @@ async function testOrderingAuthoring(organizationId: number, admin: AuthIdentity
     question.options.map((option) => option.text).join("|"),
     "Rollback completed|Alert raised|Incident declared",
     "the reordered items are the new answer key",
+  );
+  assert(
+    [...question.options]
+      .sort((left, right) => left.id - right.id)
+      .map((option) => option.text)
+      .join("|") !== "Rollback completed|Alert raised|Incident declared",
+    "a reorder reassigns Ordering option ids independently of the new answer key (#402)",
   );
   equal(question.configurationVersion, 3, "a reorder appends configuration version 3");
 
