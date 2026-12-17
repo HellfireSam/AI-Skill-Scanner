@@ -1,36 +1,28 @@
 import Link from "next/link";
 import { listAssessments } from "@/lib/assessment-repository";
-import { assessmentPreviewHref } from "@/lib/assessment-preview";
-import { loadAssessmentPreviewGates } from "@/lib/assessment-preview-server";
 import { requireAdminIdentity } from "@/lib/auth/server";
 import { EmptyState, IconActionLink, PageHeader, Stamp } from "@/components/ui";
 import { EditIcon, EyeIcon } from "@/components/icons";
 import { AssessmentDeleteButton } from "@/components/assessments/AssessmentDeleteButton";
-import type { AssessmentStatus } from "@/lib/types";
-import { ASSESSMENT_TYPES, isAssessmentType, type AssessmentType } from "@/lib/classification-taxonomy";
-
+import { ListControls } from "@/components/ListControls";
+import {
+  ADMIN_ASSESSMENTS_LIST_PATH,
+  ADMIN_ASSESSMENTS_LIST_SPEC,
+  adminAssessmentListRow,
+  applyAdminAssessmentsListControls,
+  parseAdminAssessmentsListState,
+} from "@/lib/admin-assessments-list";
+import { loadAssessmentPreviewGates } from "@/lib/assessment-preview-server";
 
 export const dynamic = "force-dynamic";
 
-const STATUS_TABS: { id: AssessmentStatus | null; label: string }[] = [
-  { id: null, label: "All" },
-  { id: "published", label: "Published" },
-  { id: "draft", label: "Draft" },
-];
-
-function listHref(status: AssessmentStatus | null, type: AssessmentType | null, query: string): string {
-  const params = new URLSearchParams();
-  if (status) params.set("status", status);
-  if (type) params.set("type", type);
-  if (query) params.set("q", query);
-  const search = params.toString();
-  return search ? `/admin/assessments?${search}` : "/admin/assessments";
-}
-
 /**
- * The Assessments list (T-R1-242): one separator under the filter row, a name
- * search and the status tabs, with the edit-icon action into the builder. The
- * counts come from the Organization-scoped Assessment repository.
+ * The Admin Assessments list (#415): the shared List controls toolbar (keyword
+ * over the name, Status, Assessment type and Sort by, URL-held) over one table
+ * of **Assessment · Assessment type · Examinees · Questions · Submission ·
+ * Status** and the eye Preview / bin Delete / pen Edit row actions. The counts
+ * come from the Organization-scoped Assessment repository; Submission is the
+ * distinct submitted-employee count against the named Examinees.
  */
 export default async function AssessmentsPage({
   searchParams,
@@ -38,27 +30,20 @@ export default async function AssessmentsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const query = typeof params.q === "string" ? params.q.trim() : "";
-  const rawStatus = typeof params.status === "string" ? params.status : "";
-  const status: AssessmentStatus | null = rawStatus === "draft" || rawStatus === "published" ? rawStatus : null;
-  const rawType = typeof params.type === "string" ? params.type : "";
-  const type: AssessmentType | null = isAssessmentType(rawType) ? rawType : null;
+  const state = parseAdminAssessmentsListState(params);
   const { organizationId } = await requireAdminIdentity();
 
   const assessments = await listAssessments(organizationId);
-  const needle = query.toLowerCase();
-  const filtered = assessments.filter(
-    (assessment) =>
-      (status === null || assessment.status === status) &&
-      (type === null || assessment.type === type) &&
-      (needle === "" || assessment.name.toLowerCase().includes(needle)),
-  );
+  const filtered = applyAdminAssessmentsListControls(assessments, state);
   // The preview gate is material-valid (not Ready, not Published): the same
   // `previewMaterialValid` rule the Question log, Session register and Examinee
   // preview page use. A blocked row shows the first blocker's reason.
   const previewGates = await loadAssessmentPreviewGates(
     organizationId,
     filtered.map((assessment) => assessment.id),
+  );
+  const rows = filtered.map((assessment) =>
+    adminAssessmentListRow(assessment, previewGates.get(assessment.id)),
   );
 
   return (
@@ -73,63 +58,18 @@ export default async function AssessmentsPage({
         }
       />
 
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3 pt-7">
-        <form method="get" action="/admin/assessments" role="search" className="flex items-baseline gap-2">
-          {status ? <input type="hidden" name="status" value={status} /> : null}
-          {type ? <input type="hidden" name="type" value={type} /> : null}
-          <label className="sr-only" htmlFor="assessment-search">
-            Search assessments
-          </label>
-          <input
-            id="assessment-search"
-            className="input w-[280px]"
-            type="search"
-            name="q"
-            defaultValue={query}
-            placeholder="Search assessments"
-          />
-          <button type="submit" className="btn btn-secondary">
-            Search
-          </button>
-        </form>
-        <nav aria-label="Assessment status" className="flex items-baseline gap-x-5 text-[13px]">
-          {STATUS_TABS.map((tab) => {
-            const href = listHref(tab.id, type, query);
-            const active = status === tab.id;
-            return (
-              <Link
-                key={tab.label}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={active ? "filter-link filter-link-active" : "filter-link"}
-              >
-                {tab.label}
-              </Link>
-            );
-          })}
-        </nav>
+      <div className="pt-7">
+        <ListControls
+          mode="url"
+          action={ADMIN_ASSESSMENTS_LIST_PATH}
+          spec={ADMIN_ASSESSMENTS_LIST_SPEC}
+          value={state}
+          resultCount={filtered.length}
+          totalCount={assessments.length}
+          resultNoun="assessment"
+          resultNounPlural="assessments"
+        />
       </div>
-      <nav aria-label="Assessment type" className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px]">
-        {[null, ...ASSESSMENT_TYPES].map((candidate) => {
-          const active = type === candidate;
-          return (
-            <Link
-              key={candidate ?? "all"}
-              href={listHref(status, candidate, query)}
-              aria-current={active ? "page" : undefined}
-              className={active ? "filter-link filter-link-active" : "filter-link"}
-            >
-              {candidate ?? "All types"}
-            </Link>
-          );
-        })}
-      </nav>
-      <hr className="mt-4 border-0 border-t border-rule" />
-
-      <p className="mt-5 text-[12.5px] text-muted" role="status">
-        {filtered.length} {filtered.length === 1 ? "assessment" : "assessments"}
-        {query ? ` matching “${query}”` : ""}
-      </p>
 
       {assessments.length === 0 ? (
         <div className="mt-2">
@@ -142,111 +82,100 @@ export default async function AssessmentsPage({
         <div className="mt-2">
           <EmptyState title="No assessments match" body="Clear the search or the filters to see the whole list." />
           <p className="mt-4">
-            <Link className="btn btn-secondary" href={listHref(status, type, "")}>
-              Clear search
+            <Link className="btn btn-secondary" href={ADMIN_ASSESSMENTS_LIST_PATH}>
+              Clear filters
             </Link>
           </p>
         </div>
       ) : (
-        <table className="mt-2 w-full text-left text-[13px]">
-          <thead>
-            <tr className="border-b border-rule-strong text-[12px] font-medium text-muted">
-              <th scope="col" className="py-2.5 pr-4 font-medium">
-                Assessment
-              </th>
-              <th scope="col" className="py-2.5 pr-4 text-right font-medium">
-                Examinees
-              </th>
-              <th scope="col" className="py-2.5 pr-4 text-right font-medium">
-                Questions
-              </th>
-              <th scope="col" className="py-2.5 pr-4 font-medium">
-                Started
-              </th>
-              <th scope="col" className="py-2.5 pr-4 font-medium">
-                Status
-              </th>
-              <th scope="col" className="py-2.5 text-right font-medium">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((assessment) => (
-              <tr key={assessment.id} className="border-b border-rule align-top">
-                <td className="py-3.5 pr-4">
-                  <Link className="row-title text-ink underline-offset-2 hover:underline" href={`/admin/assessments/${assessment.id}`}>
-                    {assessment.name}
-                  </Link>
-                  <div className="mt-0.5 text-[12px] text-muted" data-assessment-type={assessment.type}>
-                    {assessment.type}
-                  </div>
-                </td>
-                <td className="py-3.5 pr-4 text-right tabular-nums">{assessment.examineeCount}</td>
-                <td className="py-3.5 pr-4 text-right tabular-nums">{assessment.questionCount}</td>
-                <td className="py-3.5 pr-4 text-muted">
-                  {assessment.startedCount === 0 ? "—" : `${assessment.startedCount} of ${assessment.examineeCount}`}
-                </td>
-                <td className="py-3.5 pr-4">
-                  {assessment.status === "published" ? (
-                    <Stamp tone="ready">Published</Stamp>
-                  ) : (
-                    <Stamp tone="pending">Draft</Stamp>
-                  )}
-                </td>
-                <td className="py-3.5 text-right align-top">
-                  <div className="flex flex-col items-end gap-1">
-                    <div className="flex items-center gap-1">
-                      {(() => {
-                        const gate = previewGates.get(assessment.id);
-                        if (gate?.ok) {
-                          return (
-                            <IconActionLink
-                              href={assessmentPreviewHref(assessment.id)}
-                              label={`Preview ${assessment.name}`}
-                              icon={<EyeIcon aria-hidden="true" />}
-                            />
-                          );
-                        }
-                        const reason = gate?.reason ?? "Preview is not available for this Assessment.";
-                        return (
+        <div className="table-wrap">
+          <table className="data table-stack mt-5">
+            <thead>
+              <tr>
+                <th>Assessment</th>
+                <th>Assessment type</th>
+                <th className="right">Examinees</th>
+                <th className="right">Questions</th>
+                <th>Submission</th>
+                <th>Status</th>
+                <th className="right">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td data-label="Assessment">
+                    <Link
+                      className="row-title text-ink underline-offset-2 hover:underline"
+                      href={row.editHref}
+                    >
+                      {row.name}
+                    </Link>
+                  </td>
+                  <td data-label="Assessment type" data-assessment-type={row.type}>
+                    {row.type}
+                  </td>
+                  <td data-label="Examinees" className="right num">
+                    {row.examineeCount}
+                  </td>
+                  <td data-label="Questions" className="right num">
+                    {row.questionCount}
+                  </td>
+                  <td data-label="Submission" className="num">
+                    {row.submission}
+                  </td>
+                  <td data-label="Status">
+                    {row.status === "published" ? (
+                      <Stamp tone="ready">Published</Stamp>
+                    ) : (
+                      <Stamp tone="pending">Draft</Stamp>
+                    )}
+                  </td>
+                  <td data-label="" className="right">
+                    <div className="flex flex-col items-end gap-1">
+                      <div className="flex items-center gap-1">
+                        {row.preview.disabled ? (
                           <span
                             className="icon-btn icon-btn-disabled"
                             role="link"
-                            title={reason}
-                            aria-label={`Preview ${assessment.name}`}
+                            title={row.preview.reason}
+                            aria-label={`Preview ${row.name}`}
                             aria-disabled="true"
                           >
                             <EyeIcon aria-hidden="true" />
                           </span>
-                        );
-                      })()}
-                      <AssessmentDeleteButton
-                        assessmentId={assessment.id}
-                        assessmentName={assessment.name}
-                        className="text-signal"
-                      />
-                      <IconActionLink
-                        href={`/admin/assessments/${assessment.id}`}
-                        label={`Edit ${assessment.name}`}
-                        icon={<EditIcon aria-hidden="true" />}
-                      />
-                    </div>
-                    {(() => {
-                      const gate = previewGates.get(assessment.id);
-                      if (gate?.ok) return null;
-                      return (
+                        ) : (
+                          <IconActionLink
+                            href={row.previewHref}
+                            label={`Preview ${row.name}`}
+                            icon={<EyeIcon aria-hidden="true" />}
+                          />
+                        )}
+                        <AssessmentDeleteButton
+                          assessmentId={row.id}
+                          assessmentName={row.name}
+                          className="text-signal"
+                        />
+                        <IconActionLink
+                          href={row.editHref}
+                          label={`Edit ${row.name}`}
+                          icon={<EditIcon aria-hidden="true" />}
+                        />
+                      </div>
+                      {row.preview.disabled ? (
                         <span className="max-w-[240px] text-[11px] leading-snug text-faint">
-                          {gate?.reason ?? "Preview is not available for this Assessment."}
+                          {row.preview.reason}
                         </span>
-                      );
-                    })()}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

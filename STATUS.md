@@ -8,7 +8,7 @@ This is the one generated status ledger. The [README](README.md), the architectu
 
 | Gate | Purpose | Suites | CI |
 |---|---|---|---|
-| G1 | Unit baseline | `scoring`, `questions`, `answer-key`, `answer-key-config`, `ordering`, `scoring-editor`, `rubric-display`, `split-pane`, `reference-material-picker`, `list-controls` | quality (fast lane) |
+| G1 | Unit baseline | `scoring`, `questions`, `answer-key`, `answer-key-config`, `ordering`, `scoring-editor`, `rubric-display`, `split-pane`, `reference-material-picker`, `list-controls`, `admin-assessments-list` | quality (fast lane) |
 | G2 | Fixture parity | `parity`, `engine` | quality (fast lane) + integration shards |
 | G3 | Rebuildability | `engine`, `conversation` | integration shards |
 | G4 | HTTP-boundary isolation | `security` | integration shards |
@@ -42,7 +42,7 @@ Every non-e2e suite runs under the one harness. Both lane commands default to fo
 
 | Lane | Default command | Suites | Membership |
 |---|---|---:|---|
-| `fast` | `npm test` | 39 | `scoring`, `questions`, `answer-key`, `answer-key-config`, `ordering`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `reference-material-picker`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate`, `ci-changes`, `employee-home`, `employee-assessments-list`, `list-controls`, `ui-foundations`, `employee-assessment-report`, `assessment-preview`, `assessment-report-body`, `session-runner`, `authoring-draft` |
+| `fast` | `npm test` | 40 | `scoring`, `questions`, `answer-key`, `answer-key-config`, `ordering`, `scoring-editor`, `rubric-display`, `split-pane`, `parity`, `config`, `question-bank`, `harness`, `registry`, `session-limits`, `transcript`, `vocabulary`, `chat-view-model`, `material-workspace`, `reference-material-picker`, `markdown`, `submission`, `peer-comparison`, `refused-attempts`, `provider`, `extraction`, `legacy`, `acceptance-fixtures`, `assessor-context`, `ship-gate`, `ci-changes`, `employee-home`, `employee-assessments-list`, `list-controls`, `admin-assessments-list`, `ui-foundations`, `employee-assessment-report`, `assessment-preview`, `assessment-report-body`, `session-runner`, `authoring-draft` |
 | `integration` | `npm run test:integration` | 35 | `db`, `template-db`, `persistence`, `assessments`, `assessment-delivery`, `assessment-attempts`, `attempt-clock`, `operator-console`, `question-log`, `configuration`, `engine`, `conversation`, `storage`, `policy`, `session-report`, `peer-comparison-seam`, `analytics`, `workspace`, `security`, `validation`, `queue`, `materials`, `materials-files`, `files`, `skills`, `tools`, `screening`, `cost`, `boot`, `judge`, `egress`, `conversation-assessment`, `reseed-conversation-rubrics`, `turn-finish`, `harness-teardown`<br>serial: `template-db`, `queue`, `boot`, `judge` |
 
 The parity oracle (`npm run test:parity`) is the one dependency-free script entry; it blocks the network and empties `PATH` before importing the scorer.

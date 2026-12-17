@@ -3,9 +3,12 @@
  *
  * "Started" is the number of distinct employees who have begun the Assessment:
  * an Assessment-level Attempt or an examinee Session under it (a legacy
- * per-Question Session still counts as started work). Preview Runs never count —
- * they are neither Attempts nor examinee Sessions and have no employee — and are
- * reported separately.
+ * per-Question Session still counts as started work). "Submission" (#415) is the
+ * number of distinct employees with at least one submitted Assessment-level
+ * Attempt; `submittedAttempts` still counts Attempts (a second Attempt by the
+ * same employee is another Attempt, not another employee). Preview Runs never
+ * count — they are neither Attempts nor examinee Sessions and have no employee —
+ * and are reported separately.
  *
  * Kept dependency-free of the Assessment repository and Attempt lifecycle so both
  * can read the same numbers without an import cycle.
@@ -37,6 +40,7 @@ export async function loadAssessmentMonitoringCounts(
       startedCount: 0,
       inProgressAttempts: 0,
       submittedAttempts: 0,
+      submittedEmployeeCount: 0,
       previewRunCount: 0,
     });
   }
@@ -76,18 +80,29 @@ export async function loadAssessmentMonitoringCounts(
   ]);
 
   const starters = new Map<number, Set<number>>();
+  const submitters = new Map<number, Set<number>>();
   const addStarter = (assessmentId: number, employeeId: number | null): void => {
     if (employeeId === null) return;
     const set = starters.get(assessmentId) ?? new Set<number>();
     set.add(employeeId);
     starters.set(assessmentId, set);
   };
+  const addSubmitter = (assessmentId: number, employeeId: number | null): void => {
+    if (employeeId === null) return;
+    const set = submitters.get(assessmentId) ?? new Set<number>();
+    set.add(employeeId);
+    submitters.set(assessmentId, set);
+  };
   for (const row of attemptRows) {
     addStarter(row.assessmentId, row.employeeId);
     const counts = result.get(row.assessmentId);
     if (!counts) continue;
-    if (row.status === "in_progress") counts.inProgressAttempts += 1;
-    else counts.submittedAttempts += 1;
+    if (row.status === "in_progress") {
+      counts.inProgressAttempts += 1;
+    } else {
+      counts.submittedAttempts += 1;
+      addSubmitter(row.assessmentId, row.employeeId);
+    }
   }
   for (const row of examineeSessionRows) {
     if (row.assessmentId === null) continue;
@@ -101,6 +116,10 @@ export async function loadAssessmentMonitoringCounts(
   for (const [assessmentId, set] of starters) {
     const counts = result.get(assessmentId);
     if (counts) counts.startedCount = set.size;
+  }
+  for (const [assessmentId, set] of submitters) {
+    const counts = result.get(assessmentId);
+    if (counts) counts.submittedEmployeeCount = set.size;
   }
   return result;
 }

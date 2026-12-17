@@ -1610,6 +1610,13 @@ export interface AssessmentSummary {
   inProgressAttempts: number;
   /** Finished (submitted) Assessment-level Attempts, including auto-submitted ones. */
   submittedAttempts: number;
+  /**
+   * Distinct employees with at least one submitted Assessment-level Attempt
+   * (#415). This is the honest employee count behind the list's Submission
+   * column (`N of examineeCount`), unlike `submittedAttempts`, which counts
+   * Attempts and can exceed one per employee. Preview Runs never count.
+   */
+  submittedEmployeeCount: number;
   /** Preview Runs linked to this Assessment; never counted in `startedCount`. */
   previewRunCount: number;
   createdAt: string;
@@ -1994,6 +2001,13 @@ export interface AssessmentMonitoringCounts {
   assessmentId: number;
   startedCount: number;
   inProgressAttempts: number;
+  /** Finished (submitted) Assessment-level Attempts, including auto-submitted ones. */
   submittedAttempts: number;
+  /**
+   * Distinct employees with at least one submitted Assessment-level Attempt
+   * (#415). The Admin Assessments list's Submission column reads this N against
+   * the named Examinee count (M).
+   */
+  submittedEmployeeCount: number;
   previewRunCount: number;
 }

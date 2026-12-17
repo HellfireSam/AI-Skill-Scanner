@@ -1543,12 +1543,14 @@ suite("assessment-attempts", async () => {
     equal(counts?.startedCount, 1, "a Preview Run never counts in Started");
     equal(counts?.inProgressAttempts, 1, "one Attempt is in progress");
     equal(counts?.submittedAttempts, 0, "no Attempt is submitted yet");
+    equal(counts?.submittedEmployeeCount, 0, "no employee has a submitted Attempt yet");
     equal(counts?.previewRunCount, 1, "the Preview Run is reported separately");
     const adminRow = (await listAssessments(organizationId)).find(
       (row) => row.id === readAssessment.assessmentId,
     );
     equal(adminRow?.startedCount, 1, "the admin list uses the real Started count");
     equal(adminRow?.inProgressAttempts, 1, "the admin list reports in-progress Attempts");
+    equal(adminRow?.submittedEmployeeCount, 0, "the admin list carries the distinct submitted-employee count (#415)");
     equal(adminRow?.previewRunCount, 1, "the admin list reports Preview Runs separately");
 
     // Finish the read-model Assessment's live Attempt so its Question is free for the
@@ -1567,6 +1569,52 @@ suite("assessment-attempts", async () => {
       attemptNumber: 1,
       now: at(9),
     });
+    const submittedMonitoring = await loadAssessmentMonitoringCounts(organizationId, [
+      readAssessment.assessmentId,
+    ]);
+    const submittedCounts = submittedMonitoring.get(readAssessment.assessmentId);
+    equal(submittedCounts?.submittedAttempts, 1, "one Attempt is submitted");
+    equal(submittedCounts?.submittedEmployeeCount, 1, "one distinct employee has a submitted Attempt (#415)");
+    const submittedAdminRow = (await listAssessments(organizationId)).find(
+      (row) => row.id === readAssessment.assessmentId,
+    );
+    equal(submittedAdminRow?.submittedAttempts, 1, "the admin list reports the submitted Attempt count");
+    equal(submittedAdminRow?.submittedEmployeeCount, 1, "the admin list reports one submitting employee");
+
+    // A second submitted Attempt by the same employee is another Attempt, not another employee.
+    await startAttempt({
+      organizationId,
+      assessmentId: readAssessment.assessmentId,
+      employeeId: readEmployee,
+      now: at(10),
+    });
+    await startAndFinishMcq({
+      organizationId,
+      employeeId: readEmployee,
+      assessmentId: readAssessment.assessmentId,
+      question: q1,
+      correct: true,
+      now: at(11),
+      attemptNumber: 2,
+    });
+    await submitAssessmentAttemptWithSessions({
+      organizationId,
+      assessmentId: readAssessment.assessmentId,
+      employeeId: readEmployee,
+      attemptNumber: 2,
+      now: at(12),
+    });
+    const twiceMonitoring = await loadAssessmentMonitoringCounts(organizationId, [
+      readAssessment.assessmentId,
+    ]);
+    const twiceCounts = twiceMonitoring.get(readAssessment.assessmentId);
+    equal(twiceCounts?.submittedAttempts, 2, "two submitted Attempts are counted as Attempts");
+    equal(twiceCounts?.submittedEmployeeCount, 1, "the Submission employee count stays distinct (#415)");
+    const twiceAdminRow = (await listAssessments(organizationId)).find(
+      (row) => row.id === readAssessment.assessmentId,
+    );
+    equal(twiceAdminRow?.submittedAttempts, 2, "the admin list keeps the Attempt count separate");
+    equal(twiceAdminRow?.submittedEmployeeCount, 1, "the admin list keeps the distinct employee count");
 
     // A peer's completed Attempt at the same version enters the cohort; self is excluded.
     const peerEmployee = await newEmployee("Peer");

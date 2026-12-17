@@ -391,8 +391,9 @@ their configuration names, **Prompt injection** and **Relevance check**.
   server-driven lists with a GET/navigation that preserves the query; **controlled mode** serves
   client-side lists through caller-owned state. The pure helpers parse and serialise the canonical
   query, resolve sort order and match keywords and facets. List filters render as labelled selects with
-  an All option; active state is colour/underline only. The list surfaces adopt the toolbar as they are
-  reworked (#415–#417); until then their bespoke filters remain.
+  an All option; active state is colour/underline only. The admin Assessments list adopts the URL-held
+  toolbar (#415); the remaining list surfaces adopt it as they are reworked (#416–#417), until then
+  their bespoke filters remain.
 - **Summary band**: one flat grey band of measured facts with units and n (`SummaryBand`/`SummaryCell`) —
   never a KPI-card grid and never four separate cards.
 - **Charts**: flat horizontal bars on a hairline grid, charcoal/orange/tangerine/faint-grey, labelled with
@@ -493,13 +494,18 @@ their configuration names, **Prompt injection** and **Relevance check**.
   figure module, not from stored Sessions, and the client surfaces carry no provenance label. It
   fits one screen with no page scroll at 1440x900, 1440x1080 and 1280x800, and stacks with normal
   scrolling below 1081px.
-- **Assessments list**: `/admin/assessments` — a name search and the **All / Published / Draft**
-  status tabs over one table of **Assessment · Examinees · Questions · Started · Status** and the
-  row actions. **Started** is distinct employees with an Assessment Attempt or an examinee Session
-  under the Assessment (Preview Runs never count); the monitoring read model also carries the
-  in-progress and submitted Attempt counts. Each row's **Preview** action opens the material-valid
-  Assessment preview, or stays disabled with the first blocker's reason when the gate is closed. A
-  **New assessment** action opens the builder. The Assessment name links into the builder.
+- **Assessments list**: `/admin/assessments` — the shared **List controls** toolbar (keyword over
+  the name, **Status** All / Published / Draft, **Assessment type** All types plus the three types,
+  and `Sort by` Updated newest default / Name A–Z / Status) held in the URL, over one table of
+  **Assessment · Assessment type · Examinees · Questions · Submission · Status** and the eye Preview /
+  bin Delete / pen Edit row actions. **Submission** is the distinct submitted-employee count out of
+  the named Examinees (`N of M`): employees with at least one submitted Assessment-level Attempt
+  (Preview Runs never count). The monitoring read model also carries Started, in-progress and
+  submitted Attempt counts. There is no Reports column. Each row's **Preview** action is an eye icon
+  button that opens the material-valid Assessment preview, or stays disabled with the first blocker's
+  reason when the gate is closed; Delete is a bin icon button that confirms, and Edit is a pen icon
+  button into the builder. A **New assessment** action opens the builder. The Assessment name cell
+  carries only the name link into the builder.
 - **Assessment builder**: `/admin/assessments/[id]` — a left Index of label-only sections (**Publish ·
   Details · Questions · Scoring · Examinees · Attempt policy · Report granularity**) beside one open
   section page under a persistent builder bar (**Preview assessment · Save draft · Publish**).
