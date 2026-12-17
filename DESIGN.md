@@ -605,9 +605,12 @@ their configuration names, **Prompt injection** and **Relevance check**.
   against, with the one-line description **The one prompt Validation inserts and replays; the judge
   scores the agent response against this Question's rubric**; there is no case list, count, Test
   Case id, per-case input material or live-run radio (T-20261214-001, ADR-0064) — plus, since #410,
-  an attachments list offering a local **Attach file** upload and **Attach to prompt** for eligible
-  forwardable Materials (with labels and Remove), replaying with the prompt during Validation and
-  never shown to examinees (ADR-0077). On a Conversation the tab holds the ordered reference turns a
+  an attachments list offering a local **Attach file** upload and, since #419, one **Attach material**
+  picker per Reference prompt and per Reference conversation Turn — eligible forwardable Materials
+  only, with a two-pane list and preview (file metadata plus an extracted-text excerpt, an image
+  thumbnail when a signed Asset URL exists, or an honest empty state), multi-select checkboxes,
+  checked-disabled **Attached** rows, **Attach**/**Done** and the attached list with **Remove** —
+  replaying with the prompt during Validation and never shown to examinees (ADR-0077). On a Conversation the tab holds the ordered reference turns a
   Validation replay runs, with the one-line description **Validation replays this conversation**.
   An icon-only **+** in the section head (accessible name and
   title **Add turn**) appends a Turn; each Turn shows only its input under a **Turn X input** heading —

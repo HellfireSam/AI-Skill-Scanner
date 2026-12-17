@@ -41,10 +41,14 @@ import {
   updateEditableTurn,
 } from "@/lib/question-draft";
 import { isImageMimeType } from "@/lib/extraction/formats";
-import { resolveMaterialForwardable } from "@/lib/material-items";
 import { referenceAttachmentId } from "@/lib/reference-attachments";
+import {
+  attachedReferenceMaterialIds,
+  eligibleReferenceMaterials,
+} from "@/lib/reference-material-picker";
 import { isAnswerKeyQuestionType } from "@/lib/types";
-import type { MaterialItem, QuestionAssetRecord, ReferenceTurnAttachment } from "@/lib/types";
+import type { QuestionAssetRecord, ReferenceTurnAttachment } from "@/lib/types";
+import { ReferenceMaterialPicker } from "@/components/config/ReferenceMaterialPicker";
 
 interface Props {
   draft: ConfigurationDraft;
@@ -89,38 +93,41 @@ function ReferencePromptSection({ draft, visionModels }: { draft: ConfigurationD
   const attachments = draft.referencePromptAttachments;
   const atLimit = attachments.length >= maxFiles;
   const modelSupportsVision = visionModels.includes(draft.modelId);
-  const materialAttachOptions: { item: MaterialItem; asset: QuestionAssetRecord }[] = draft.materialItems.flatMap((item) => {
-    // Attach to prompt follows Forwardable (#399), not Allow download. Single
-    // prompt eligibility does not require Files In / Images In (#410), but the
-    // deployment file gate still applies and an image needs a vision-capable
-    // pinned Model, so ineligible Materials are not offered.
-    if (
-      !draft.question.fileCapabilitiesEnabled ||
-      item.kind !== "file" ||
-      item.assetId === undefined ||
-      !item.disclosure.shownToExaminee ||
-      !resolveMaterialForwardable(item.disclosure)
-    ) {
-      return [];
-    }
-    const asset = assetsById.get(item.assetId);
-    if (!asset || asset.scanStatus !== "clean") return [];
-    if (isImageMimeType(asset.mimeType) && !modelSupportsVision) return [];
-    return [{ item, asset }];
+  const materialAttachOptions = eligibleReferenceMaterials({
+    materialItems: draft.materialItems,
+    assets: draft.materialAssets,
+    fileCapabilitiesEnabled: draft.question.fileCapabilitiesEnabled,
+    target: "reference-prompt",
+    capabilities: draft.capabilities,
+    modelSupportsVision,
   });
+  const attachedMaterialIds = attachedReferenceMaterialIds(attachments);
   const attachmentLabel = (attachment: ReferenceTurnAttachment): string => {
     if (attachment.source === "upload") {
       return assetsById.get(attachment.assetId ?? -1)?.filename ?? `Asset ${attachment.assetId ?? "(missing)"}`;
     }
     return draft.materialItems.find((item) => item.id === attachment.materialItemId)?.title ?? attachment.materialItemId ?? "Material";
   };
-  const addAttachment = (attachment: ReferenceTurnAttachment) => {
-    if (atLimit) {
+  const attachMaterials = (materialItemIds: string[]) => {
+    if (materialItemIds.length === 0) return;
+    if (attachments.length >= maxFiles) {
       setUploadError(`A Reference prompt can carry at most ${maxFiles} file${maxFiles === 1 ? "" : "s"}.`);
       return;
     }
+    const accepted = materialItemIds.slice(0, maxFiles - attachments.length);
+    if (accepted.length === 0) return;
     setUploadError(null);
-    draft.updateDraft((current) => addEditablePromptAttachment(current, attachment));
+    draft.updateDraft((current) =>
+      accepted.reduce(
+        (next, materialItemId) =>
+          addEditablePromptAttachment(next, {
+            id: referenceAttachmentId("material", materialItemId),
+            source: "material",
+            materialItemId,
+          }),
+        current,
+      ),
+    );
   };
   const uploadReferenceFile = async (file: File) => {
     setUploadError(null);
@@ -229,29 +236,14 @@ function ReferencePromptSection({ draft, visionModels }: { draft: ConfigurationD
                   />
                 </label>
               ) : null}
-              {materialAttachOptions.map(({ item }) => {
-                const attached = attachments.some(
-                  (attachment) => attachment.source === "material" && attachment.materialItemId === item.id,
-                );
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    aria-label={`Attach ${item.title} to the Reference prompt`}
-                    disabled={attached || atLimit}
-                    onClick={() =>
-                      addAttachment({
-                        id: referenceAttachmentId("material", item.id),
-                        source: "material",
-                        materialItemId: item.id,
-                      })
-                    }
-                  >
-                    {attached ? "Attached" : "Attach to prompt"}
-                  </button>
-                );
-              })}
+              <ReferenceMaterialPicker
+                options={materialAttachOptions}
+                attachedIds={attachedMaterialIds}
+                assetUrls={draft.materialAssetUrls}
+                remainingFiles={Math.max(0, maxFiles - attachments.length)}
+                target="reference-prompt"
+                onAttach={attachMaterials}
+              />
             </div>
             <p className="hint">
               Up to {maxFiles} file{maxFiles === 1 ? "" : "s"} per Reference prompt. Attachments are replayed by
@@ -278,21 +270,13 @@ function ReferenceConversationSection({ draft }: { draft: ConfigurationDraft }) 
   const updateTurn = (index: number, patch: { input?: string; attachments?: ReferenceTurnAttachment[] }) =>
     draft.updateDraft((current) => updateEditableTurn(current, index, patch));
   const capabilities = draft.capabilities;
-  const fileControlsVisible = draft.question.fileCapabilitiesEnabled && capabilities.filesIn;
-  const materialAttachOptions: { item: MaterialItem; asset: QuestionAssetRecord }[] = draft.materialItems.flatMap((item) => {
-    // Attach to prompt follows Forwardable (#399), not Allow download.
-    if (
-      item.kind !== "file" ||
-      item.assetId === undefined ||
-      !item.disclosure.shownToExaminee ||
-      !resolveMaterialForwardable(item.disclosure)
-    ) {
-      return [];
-    }
-    const asset = assetsById.get(item.assetId);
-    if (!asset || asset.scanStatus !== "clean") return [];
-    if (isImageMimeType(asset.mimeType) ? !capabilities.imagesIn : !capabilities.filesIn) return [];
-    return [{ item, asset }];
+  const materialAttachOptions = eligibleReferenceMaterials({
+    materialItems: draft.materialItems,
+    assets: draft.materialAssets,
+    fileCapabilitiesEnabled: draft.question.fileCapabilitiesEnabled,
+    target: "reference-conversation",
+    capabilities,
+    modelSupportsVision: false,
   });
   const uploadReferenceFile = async (turnIndex: number, file: File) => {
     setUploadError(null);
@@ -336,13 +320,19 @@ function ReferenceConversationSection({ draft }: { draft: ConfigurationDraft }) 
       setUploadingTurn(null);
     }
   };
-  const attachMaterial = (turnIndex: number, item: MaterialItem) => {
+  const attachMaterials = (turnIndex: number, materialItemIds: string[]) => {
+    if (materialItemIds.length === 0) return;
+    setUploadError(null);
     draft.updateDraft((current) =>
-      addEditableTurnAttachment(current, turnIndex, {
-        id: referenceAttachmentId("material", item.id),
-        source: "material",
-        materialItemId: item.id,
-      }),
+      materialItemIds.reduce(
+        (next, materialItemId) =>
+          addEditableTurnAttachment(next, turnIndex, {
+            id: referenceAttachmentId("material", materialItemId),
+            source: "material",
+            materialItemId,
+          }),
+        current,
+      ),
     );
   };
   const attachmentLabel = (attachment: ReferenceTurnAttachment): string => {
@@ -443,24 +433,13 @@ function ReferenceConversationSection({ draft }: { draft: ConfigurationDraft }) 
                               />
                             </label>
                           ) : null}
-                          {materialAttachOptions.map(({ item }) => {
-                            const attached = turn.attachments.some(
-                              (attachment) =>
-                                attachment.source === "material" && attachment.materialItemId === item.id,
-                            );
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                aria-label={`Attach ${item.title} to prompt on Turn ${index + 1}`}
-                                disabled={attached}
-                                onClick={() => attachMaterial(index, item)}
-                              >
-                                {attached ? "Attached" : "Attach to prompt"}
-                              </button>
-                            );
-                          })}
+                          <ReferenceMaterialPicker
+                            options={materialAttachOptions}
+                            attachedIds={attachedReferenceMaterialIds(turn.attachments)}
+                            assetUrls={draft.materialAssetUrls}
+                            target="reference-conversation"
+                            onAttach={(materialItemIds) => attachMaterials(index, materialItemIds)}
+                          />
                         </div>
                       ) : (
                         <p className="hint">
