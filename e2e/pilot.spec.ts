@@ -15,6 +15,7 @@ import {
   EMPLOYEE_TURNS,
   recordedReplySnippet,
 } from "./acceptance-inputs";
+import { addExamineeInBuilder, selectedExamineesRows } from "./support/owned-questions";
 
 /**
  * G5 — the pilot acceptance run (#170), retargeted to the refined walkthrough UI
@@ -762,17 +763,10 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
 
       const sections = admin.getByRole("tablist", { name: "Assessment sections" });
       await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
-      await admin.getByLabel("Search the directory").fill(employeeEmail);
-      const searchResults = admin.getByRole("list", { name: "Search results" });
-      const employeeResult = searchResults
-        .getByRole("listitem")
-        .filter({ hasText: employeeEmail })
-        .first();
-      await expect(employeeResult).toBeVisible();
-      const namedExaminees = admin.getByRole("list", { name: "Named Examinees" });
-      const namedBefore = await namedExaminees.getByRole("listitem").count();
-      await employeeResult.getByRole("button", { name: "Add", exact: true }).click();
-      await expect(namedExaminees.getByRole("listitem")).toHaveCount(namedBefore + 1);
+      const namedExaminees = selectedExamineesRows(admin);
+      const namedBefore = await namedExaminees.count();
+      await addExamineeInBuilder(admin, employeeEmail);
+      await expect(namedExaminees).toHaveCount(namedBefore + 1);
       await admin.getByRole("button", { name: "Save draft" }).first().click();
       await expect(admin.getByText("Saved just now")).toBeVisible();
 

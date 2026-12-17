@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createOwnedMcqQuestion, createReadyWeightedCopy } from "./support/owned-questions";
+import { addExamineeInBuilder, createOwnedMcqQuestion, createReadyWeightedCopy, selectedExamineesRows } from "./support/owned-questions";
 
 /**
  * Browser coverage for the T-R1-242 Assessments feature.
@@ -263,13 +263,78 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
     await expect(page.getByText("Saved just now")).toBeVisible();
 
     await index.getByRole("tab", { name: "Examinees", exact: true }).click();
-    // #393: delivery is to explicit named Examinees; the Function/Department
-    // controls are convenience filters only, not a stored audience.
+    // #393/#425: delivery is to explicit named Examinees; the selected table
+    // shows them and Add examinee opens the directory drawer.
     await expect(page.getByText("0 Examinees selected")).toBeVisible();
-    await expect(page.getByLabel("Filter by Function (convenience)")).toBeVisible();
-    await page.getByLabel("Search the directory").fill("Maya");
-    await page.getByRole("button", { name: "Add", exact: true }).first().click();
-    await expect(page.getByRole("list", { name: "Named Examinees" }).getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByLabel("Filter by Function (convenience)")).toHaveCount(0);
+    await expect(page.getByLabel("Search the directory")).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Named Examinees" })).toHaveCount(0);
+
+    const addExaminee = page.getByRole("button", { name: "Add examinee", exact: true });
+    await addExaminee.click();
+    const drawer = page.getByRole("dialog", { name: "Add examinee", exact: true });
+    await expect(drawer).toBeVisible();
+    const directory = drawer.getByRole("table", { name: "Employee directory", exact: true });
+    // The full directory is scrollable, not capped at the old eight-row slice.
+    expect(await directory.locator("tbody tr").count()).toBeGreaterThan(8);
+
+    // Function narrows Department; Select all matching / Clear matching act on
+    // the filtered set and update the live selected count.
+    await drawer.getByLabel("Function", { exact: true }).selectOption({ label: "Business" });
+    const departmentOptions = await drawer
+      .getByLabel("Department", { exact: true })
+      .locator("option")
+      .allTextContents();
+    expect(departmentOptions).toEqual(["All departments", "Finance", "Operations", "Sales"]);
+    await drawer.getByLabel("Department", { exact: true }).selectOption("Finance");
+    const financeRows = directory.locator("tbody tr");
+    await expect(financeRows).not.toHaveCount(0);
+    const financeCount = await financeRows.count();
+    await drawer.getByRole("button", { name: "Select all matching", exact: true }).click();
+    await expect(drawer.getByText(`${financeCount} Examinees selected`, { exact: true })).toBeVisible();
+    await drawer.getByRole("button", { name: "Clear matching", exact: true }).click();
+    await expect(drawer.getByText("0 Examinees selected", { exact: true })).toBeVisible();
+
+    // Filter to one employee, check them, and close with Done; focus returns to
+    // Add examinee and the selected table lists the same columns plus Remove.
+    await drawer.getByLabel("Function", { exact: true }).selectOption("");
+    await drawer.getByLabel("Department", { exact: true }).selectOption("");
+    await drawer.getByLabel("Keyword", { exact: true }).fill("Maya");
+    const mayaRow = directory.getByRole("row").filter({ hasText: "Maya" }).first();
+    await expect(mayaRow).toBeVisible();
+    await mayaRow.getByRole("checkbox").check();
+    await expect(drawer.getByText("1 Examinees selected", { exact: true })).toBeVisible();
+    await drawer.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(addExaminee).toBeFocused();
+    await expect(selectedExamineesRows(page)).toHaveCount(1);
+    await expect(selectedExamineesRows(page).first()).toContainText("Maya");
+    for (const header of ["Name", "Email", "Job title", "Function", "Department", "Remove"]) {
+      await expect(page.getByRole("columnheader", { name: header, exact: true })).toBeVisible();
+    }
+
+    // Escape and the backdrop also close, returning focus to Add examinee.
+    await addExaminee.click();
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(addExaminee).toBeFocused();
+    await addExaminee.click();
+    await expect(drawer).toBeVisible();
+    await page.locator(".dialog-backdrop").click({ position: { x: 5, y: 5 } });
+    await expect(drawer).toHaveCount(0);
+    await expect(addExaminee).toBeFocused();
+
+    // Add a second Examinee, then remove them individually from the selected table.
+    await addExamineeInBuilder(page, "Amara");
+    await expect(selectedExamineesRows(page)).toHaveCount(2);
+    await selectedExamineesRows(page)
+      .filter({ hasText: "Amara" })
+      .getByRole("button", { name: /^Remove / })
+      .click();
+    await expect(selectedExamineesRows(page)).toHaveCount(1);
+    await expect(selectedExamineesRows(page).first()).toContainText("Maya");
+    await expect(page.getByText("1 Examinees selected", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Save draft" }).first().click();
     await expect(page.getByText("Saved just now")).toBeVisible();
 

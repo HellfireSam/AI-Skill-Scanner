@@ -1,0 +1,112 @@
+/* Assessment builder Examinees (#425): the right-hand Add examinee drawer and
+   its scrolling directory table. The shared Dialog primitive owns the backdrop,
+   focus trap and scroll lock; this module owns only the drawer panel placement,
+   the table scroll region and the drawer footer. */
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 110;
+  width: min(920px, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--white);
+  border-top: 2px solid var(--ink);
+  border-left: 1px solid var(--line-strong);
+  animation: slideIn 220ms var(--ease);
+}
+
+.drawerBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px 0;
+}
+
+.bulkRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.selectedCount {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.bulkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tableScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+
+.tableScroll table.data th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--white);
+}
+
+.checkCell {
+  width: 32px;
+  padding-right: 8px;
+}
+
+.checkCell input[type="checkbox"] {
+  accent-color: var(--ink);
+  width: 16px;
+  height: 16px;
+}
+
+.rowName {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.emptyMatch {
+  margin: 16px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.drawerFoot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 22px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.selectedTableWrap {
+  margin-top: 14px;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    animation: none;
+  }
+}

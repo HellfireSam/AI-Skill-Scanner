@@ -515,7 +515,17 @@ their configuration names, **Prompt injection** and **Relevance check**.
   **Final score** aggregation. Questions adds placeholder Questions in place with **Add question**
   (`New {Question type} question`, Not ready, appended to the order) without dropping unsaved
   builder edits; the row title / pen opens Config View and the row actions are pen Config, eye
-  Preview, list Sessions and the remove icon. Publishing freezes the Questions and order, weights,
+  Preview, list Sessions and the remove icon. The **Examinees** section shows the selected named
+  Examinees in one table (**Name · Email · Job title · Function · Department · Remove**) under the
+  `N Examinees selected` count and **Add examinee**; there is no inline search, filter or result
+  list. **Add examinee** opens a right-hand drawer on the shared **Dialog** primitive with the shared
+  **List controls** toolbar (Keyword, Function and Department facets, `Sort by` Name A–Z / Job title /
+  Function / Department), a scrolling directory table of every Employee with a checkbox per row,
+  **Select all matching** / **Clear matching** over the filtered set and a live selected count.
+  Selection applies live to the builder draft; **Done**, Escape and a backdrop click close the drawer
+  and return focus to **Add examinee**. Function and Department remain convenience filters only —
+  delivery is still to explicit named Examinees, and account / invite semantics are untouched.
+  Publishing freezes the Questions and order, weights,
   Attempt policy, time limit, due date, Examinee snapshot and report granularity into an immutable
   version. **Preview assessment** follows the same material-valid gate and previews the saved
   Assessment.

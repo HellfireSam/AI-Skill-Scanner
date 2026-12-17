@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createDraftAssessment, createOwnedMcqQuestion } from "./support/owned-questions";
+import { addExamineeInBuilder, createDraftAssessment, createOwnedMcqQuestion, selectedExamineesRows } from "./support/owned-questions";
 import { expectAnswerKeyReport } from "./support/answer-key-report";
 import { expectSimpleAnswerKeySurface } from "./support/answer-key-session";
 import { Client } from "pg";
@@ -127,17 +127,8 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
       await expect(admin.getByText("Saved just now")).toBeVisible();
 
       await sections.getByRole("tab", { name: "Examinees", exact: true }).click();
-      await admin.getByLabel("Search the directory").fill(employeeEmail);
-      const result = admin
-        .getByRole("list", { name: "Search results" })
-        .getByRole("listitem")
-        .filter({ hasText: employeeEmail })
-        .first();
-      await expect(result).toBeVisible();
-      await result.getByRole("button", { name: "Add", exact: true }).click();
-      await expect(
-        admin.getByRole("list", { name: "Named Examinees" }).getByRole("listitem"),
-      ).toHaveCount(1);
+      await addExamineeInBuilder(admin, employeeEmail);
+      await expect(selectedExamineesRows(admin)).toHaveCount(1);
       await admin.getByRole("button", { name: "Save draft" }).first().click();
       await expect(admin.getByText("Saved just now")).toBeVisible();
 

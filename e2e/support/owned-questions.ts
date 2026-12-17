@@ -19,6 +19,36 @@ export async function createDraftAssessment(page: Page, name: string): Promise<n
   return assessmentId;
 }
 
+/** The selected Examinees table on the builder's Examinees tab (#425). */
+export function selectedExamineesRows(page: Page): Locator {
+  return page
+    .getByRole("table", { name: "Selected Examinees", exact: true })
+    .locator("tbody tr");
+}
+
+/**
+ * Adds an Examinee through the Add examinee drawer (#425): open the drawer on
+ * the Examinees tab, filter the directory by the employee's email or name,
+ * check the matching row and close with Done. An already-selected match stays
+ * selected, so callers can use this idempotently.
+ */
+export async function addExamineeInBuilder(page: Page, query: string): Promise<void> {
+  await page.getByRole("button", { name: "Add examinee", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "Add examinee", exact: true });
+  await expect(drawer).toBeVisible();
+  await drawer.getByLabel("Keyword", { exact: true }).fill(query);
+  const row = drawer
+    .getByRole("table", { name: "Employee directory", exact: true })
+    .getByRole("row")
+    .filter({ hasText: query })
+    .first();
+  await expect(row).toBeVisible();
+  const checkbox = row.getByRole("checkbox");
+  if (!(await checkbox.isChecked())) await checkbox.check();
+  await drawer.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(drawer).toHaveCount(0);
+}
+
 /**
  * Adds a placeholder Question from the builder's Questions tab (#424): Add
  * question keeps the builder in place, then the new row's Config icon opens its
