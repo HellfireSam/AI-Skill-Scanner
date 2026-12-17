@@ -72,9 +72,6 @@ export const CONFIG_COPY = {
     title: "Materials",
     /** The supporting-materials line under the plate head. */
     subtitle: "Supporting materials that examinees and the agent can access while working on this question",
-    /** The answer-key variant (#265): no agent, so the examinee channel is the only one. */
-    examineeOnlySubtitle:
-      "Supporting materials the examinee can read while answering. This Question type has no agent, so materials are shown to the examinee only",
     addTextMaterial: "Add file",
     upload: "Upload file",
     channels: ["Shown to examinee", "Shared with the agent"] as const,
@@ -86,10 +83,7 @@ export const CONFIG_COPY = {
     forwardLabel: "Attachable to prompt",
     forwardHint:
       "When on, examinees and admin Preview Runs can attach this file Material to the prompt for the agent to read, even when download is off. Off by default",
-    /** The one line that replaces the channel toggles for an answer-key Question (#265). */
-    examineeOnlyChannelNote: "Shown to examinee only",
     empty: "No materials yet. Add a file or upload one. Materials can be shared with the agent and shown to the examinee.",
-    examineeOnlyEmpty: "No materials yet. Add a file or upload one; the examinee can read it while answering.",
     /** The New text material form (#285): every text material is a real file. */
     textForm: {
       heading: "New text material",
@@ -99,11 +93,9 @@ export const CONFIG_COPY = {
       fileType: "File type",
       title: "Title",
       titleHint: "Used as the {{<title>}} identifier. Defaults to the file name",
-      examineeOnlyTitleHint: "Shown with the material so the examinee can tell the materials apart. Defaults to the file name",
       content: "Content",
       contentHint:
         "Saved verbatim as the file's contents. The agent receives the extracted text through {{materials}}; the examinee can read the file",
-      examineeOnlyContentHint: "Saved verbatim as the file's contents; the examinee can read the file",
       save: "Save material",
       saving: "Saving…",
       cancel: "Cancel",

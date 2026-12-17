@@ -8,11 +8,12 @@
  * no type-change warning. Function membership, the dimension weights, the
  * Attempt policy and the time limit are Assessment-owned (#325, #341): this
  * surface authors none of them, and a stored legacy value stays readable for
- * historical records. Materials are
- * their own plate with head actions, authored on every Question Type (a Multiple
- * choice Question keeps only the examinee channel, #265). Capabilities carry
- * plain-language names and one-line descriptions, and Guardrails are always
- * enforced with the shared threshold hint and a required task-relevance statement.
+ * historical records. Materials are their own plate with head actions, authored
+ * only on the weighted Question Types (Single prompt and Conversation): an
+ * answer-key Question (Multiple choice or Ordering) carries no Materials (#421,
+ * ADR-0082). Capabilities carry plain-language names and one-line descriptions,
+ * and Guardrails are always enforced with the shared threshold hint and a
+ * required task-relevance statement.
  */
 
 import { useId } from "react";
@@ -23,7 +24,7 @@ import { CONFIG_COPY } from "@/components/config/config-copy";
 import type { ConfigSectionId } from "@/lib/question-config";
 import type { ConfigurationDraft } from "@/components/config/useConfigurationDraft";
 import { addQuestionDraftMaterialAsset } from "@/lib/question-draft";
-import { isAnswerKeyQuestionType, isWeightedQuestionType } from "@/lib/types";
+import { isWeightedQuestionType } from "@/lib/types";
 
 interface Props {
   draft: ConfigurationDraft;
@@ -103,8 +104,10 @@ export function QuestionSection({ draft, section }: Props) {
           <div className="sm:col-span-2 space-y-2">
             <h3 className="text-[13px] font-bold text-ink">{CONFIG_COPY.questionDesign.allowCopy.title}</h3>
             <p className="hint">{CONFIG_COPY.questionDesign.allowCopy.subtitle}</p>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {CONFIG_COPY.questionDesign.allowCopy.items.map((item) => (
+            <div className={`grid gap-2 ${isWeightedQuestionType(type) ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+              {CONFIG_COPY.questionDesign.allowCopy.items
+                .filter((item) => isWeightedQuestionType(type) || item.key !== "materials")
+                .map((item) => (
                 <label key={item.key} className="flex items-start gap-2 border border-rule bg-panel px-2.5 py-2 text-[12px] text-graphite">
                   <input
                     type="checkbox"
@@ -126,26 +129,20 @@ export function QuestionSection({ draft, section }: Props) {
         </div>
       </section>
 
-      <MaterialsEditor
-        questionKey={question.key}
-        items={draft.materialItems}
-        assets={draft.materialAssets}
-        assetUrls={draft.materialAssetUrls}
-        fileCapabilitiesEnabled={question.fileCapabilitiesEnabled}
-        // An answer-key Question has no agent, so it authors only the Examinee
-        // channel (#265, #400); every weighted Type authors both.
-        examineeOnly={isAnswerKeyQuestionType(type)}
-        // Both weighted Types author the independent Forwardable permission:
-        // Conversation uses it for Attach to prompt and Reference attachments,
-        // and Single prompt uses it for Attach to prompt and Reference prompt
-        // attachments (#408, #409, #410). Answer-key Questions have no agent.
-        forwardableSupported={isWeightedQuestionType(type)}
-        onChange={(items) => draft.updateDraft((current) => ({ ...current, materialItems: items }))}
-        onAssetUploaded={(asset, downloadUrl) =>
-          draft.updateDraft((current) => addQuestionDraftMaterialAsset(current, asset, downloadUrl))
-        }
-        onError={(text) => draft.setMessage({ kind: "error", text })}
-      />
+      {isWeightedQuestionType(type) ? (
+        <MaterialsEditor
+          questionKey={question.key}
+          items={draft.materialItems}
+          assets={draft.materialAssets}
+          assetUrls={draft.materialAssetUrls}
+          fileCapabilitiesEnabled={question.fileCapabilitiesEnabled}
+          onChange={(items) => draft.updateDraft((current) => ({ ...current, materialItems: items }))}
+          onAssetUploaded={(asset, downloadUrl) =>
+            draft.updateDraft((current) => addQuestionDraftMaterialAsset(current, asset, downloadUrl))
+          }
+          onError={(text) => draft.setMessage({ kind: "error", text })}
+        />
+      ) : null}
         </>
       ) : null}
 

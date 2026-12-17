@@ -3,7 +3,9 @@
 **Status:** accepted (17 December 2026; tickets #400–#405); amended 17 December 2026
 by [ADR-0079](0079-answer-key-only-assessment-report.md): a completed answer-key-only
 Attempt now shows its learner label and uses the one-card answer-key report, and the
-answer-key concept course is no longer offered for an answer-key-only Attempt. Extends
+answer-key concept course is no longer offered for an answer-key-only Attempt;
+further amended 17 December 2026 by [ADR-0082](0082-answer-key-family-no-materials.md):
+Multiple choice and Ordering carry no Materials. Extends
 [ADR-0041](0041-three-dimension-scoring.md) and
 [ADR-0059](0059-assessment-container-owned-scoring.md); amends
 [ADR-0065](0065-assessment-level-attempt-model.md) for the Attempt composition and
@@ -21,7 +23,8 @@ an agent, looking for a Harness Profile, requiring Validation, weighting its sco
 
 The next Question Type is **Ordering**: the examinee arranges predefined items into
 the order the statement requires, and that arrangement is the scored output. It has
-no Agent Under Test, no rubric, no Validation and examinee-only Materials, which is
+no Agent Under Test, no rubric, no Validation and (as amended by
+[ADR-0082](0082-answer-key-family-no-materials.md)) no Materials, which is
 exactly the same family as Multiple choice. The settled scoring rule is strict:
 the complete sequence must match the answer key for 100, and any other arrangement
 scores 0.
@@ -30,7 +33,8 @@ scores 0.
 
 1. **One answer-key family definition (#400).** `isAnswerKeyQuestionType` in
    `src/lib/types.ts` is the single predicate for a Question with no Agent Under
-   Test, deterministic scoring and examinee-only Materials; `isWeightedQuestionType`
+   Test, deterministic scoring and no Materials (amended by
+   [ADR-0082](0082-answer-key-family-no-materials.md)); `isWeightedQuestionType`
    is its negation. Every semantic decision — default configuration, rubric fields,
    guardrails/skills/egress/screening, Materials channels, the Ready and preview
    gates, runtime material resolution, applicable Scoring Dimensions, the
@@ -47,7 +51,7 @@ scores 0.
    `questions_type_check`), the shared Question parser, the configuration-file
    contract and the API. A newly created Ordering Question owns a default set of
    empty items and opens its Config View, which offers only **Question design**,
-   **Ordering items** and the optional **Rationale**; Materials are examinee-only and
+   **Ordering items** and the optional **Rationale**; there are no Materials, and
    no Guardrail, Agent, Limits, rubric, Capability, Reference, weighting or Attempt
    surface appears. Items are plain text with no correct/incorrect flag. The
    authored top-to-bottom order **is** the answer key; items can be added, removed
@@ -55,8 +59,9 @@ scores 0.
    least two distinct non-empty items, with a specific Not-ready reason otherwise
    (fewer than two items, an empty item, or duplicate item text). No Validation run
    is required or offered. Items are stored in the shared ordered option rows, so the
-   configuration version, export and import round-trip items, Rationale and
-   examinee-only Materials; a file is refused by a Question of another type.
+   configuration version, export and import round-trip items and Rationale (not
+   Materials, per [ADR-0082](0082-answer-key-family-no-materials.md)); a file is
+   refused by a Question of another type.
 3. **Ordering's Session is scrambled and deterministically scored (#402).** The
    examinee and an Admin Preview Run see the items in a stable scrambled order that
    is never the answer-key order; the key is not present in the browser payload or

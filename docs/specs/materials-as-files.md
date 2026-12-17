@@ -5,7 +5,10 @@
 viewer). Implemented by #285, #286, #291 and #293; durable decision:
 [ADR-0058](../adr/0058-materials-as-files.md). **Amended (#407, 17 December 2026):**
 identical Material content may be stored under a new file name as a separate immutable
-Asset — see [ADR-0076](../adr/0076-repeated-material-content.md). Implementation:
+Asset — see [ADR-0076](../adr/0076-repeated-material-content.md). **Amended (#421, 17
+December 2026):** the answer-key family (Multiple choice and Ordering) carries **no
+Materials**; that file lifecycle applies to the weighted Question Types only — see
+[ADR-0082](../adr/0082-answer-key-family-no-materials.md). Implementation:
 `src/lib/material-authoring.ts`, `src/lib/text-material-assets.ts`,
 `src/components/examinee/MaterialViewer.tsx`, `src/lib/material-workspace.ts`; covered by
 `npm run test:materials-files` and `npm run test:material-workspace`. The open questions at

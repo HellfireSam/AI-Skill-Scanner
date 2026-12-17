@@ -12,7 +12,7 @@ import { isFileCapabilitiesEnabled } from "./feature-flags";
 import { formatForMimeType, isImageMimeType } from "./extraction/formats";
 import { resolveMaterialForwardable } from "./material-items";
 import { findCatalogModel, resolveProviderCatalog } from "./provider/catalog";
-import type { DeveloperMaterial, MaterialItem, MaterialView, QuestionAssetRecord, QuestionRecord } from "./types";
+import { isAnswerKeyQuestionType, type DeveloperMaterial, type MaterialItem, type MaterialView, type QuestionAssetRecord, type QuestionRecord } from "./types";
 
 /** One Material Item as the problem screen renders it. */
 export type ExamineeMaterialItem = MaterialView;
@@ -120,11 +120,14 @@ export function materialViews(
  * be attached to the prompt without downloading.
  */
 export function examineeMaterials(
-  question: Pick<QuestionRecord, "materials" | "materialAssets"> & {
+  question: Pick<QuestionRecord, "type" | "materials" | "materialAssets"> & {
     material?: Pick<NonNullable<QuestionRecord["material"]>, "harness"> | null;
   },
   organizationId: number,
 ): ExamineeMaterialItem[] {
+  // An answer-key Question carries no Materials (#421, ADR-0082); any legacy
+  // stored items never reach the examinee payload.
+  if (isAnswerKeyQuestionType(question.type)) return [];
   return materialViews(question.materials, question.materialAssets, organizationId, {
     visionCapable: questionModelDeclaresVision(question),
   });

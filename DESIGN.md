@@ -542,8 +542,10 @@ their configuration names, **Prompt injection** and **Relevance check**.
   a conversation). Every section opens with exactly one **one-line section head**: a single 2px rule,
   the title, a short sub-line and then the controls — identical on every tab (the Validation rail is the
   one flush exception: it opens the aside with no rule above it). The **Question** tab carries Question
-  design, Materials, Capabilities and Guardrails, and no Question type control (the type
-  is fixed at creation) and no type-change warning. **Materials** are their own plate with head actions
+  design, the weighted Question Types' Materials, Capabilities and Guardrails, and no Question type
+  control (the type is fixed at creation) and no type-change warning. An **Answer-key Question**
+  offers no Materials plate and no Materials copy control (#421, ADR-0082). **Materials** are their own
+  plate on the weighted Question Types with head actions
   **Add file** and **Upload file**, the supporting-materials sub-line, the per-item type and provenance
   (Authored in the app / Uploaded file), drag reorder alongside the keyboard move controls, the two
   channel switches **Shown to examinee** and **Shared with the agent**, and the per-item permissions
@@ -565,7 +567,7 @@ their configuration names, **Prompt injection** and **Relevance check**.
   with a position number and no correct/incorrect flag, authored top-to-bottom as the answer key, under
   the subtitle **The top-to-bottom order is the answer key**, with the optional Rationale. Both item
   lists use the shared grip drag and keyboard reorder, show the specific Ready reason inline while the
-  key is incomplete, and keep Materials examinee-only. The Question no longer authors a
+  key is incomplete, and carry no Materials (#421, ADR-0082). The Question no longer authors a
   Function, dimension weights, an Attempt policy or a time limit (#325, #341): those are
   Assessment-owned (ADR-0059, ADR-0062, ADR-0065) and an inline note on the Scoring tab says so,
   while stored legacy values stay readable for historical Sessions. The **Scoring** tab opens directly on the
@@ -755,7 +757,7 @@ answer. Judging starts only at **Submit assessment** or the deadline auto-submit
 opens in its scoring or completed state.
 
 **Single-Turn runners** (Multiple Choice, Ordering, Single prompt) keep the page shell: a serif question title and
-ledge, the Statement/Materials, one response surface, a countdown, and (for Admin Preview Runs only)
+ledge, the Statement (plus Materials on a weighted Single prompt; an answer-key Question has none, #421), one response surface, a countdown, and (for Admin Preview Runs only)
 the result view. On desktop the
 Materials | Response split is resizable — a 24px drag handle with a 1px hairline, keyboard operable as a
 vertical separator (Arrow keys, Home/End) and restored from browser storage per surface; double-click

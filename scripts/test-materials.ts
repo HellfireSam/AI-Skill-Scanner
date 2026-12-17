@@ -33,6 +33,7 @@ import { closeQueueClient } from "../src/lib/queue/client";
 import { POST as materialUploadRoute } from "../src/app/api/admin/questions/[key]/materials/assets/route";
 import { GET as assetDownloadRoute } from "../src/app/api/question-assets/[id]/download/route";
 import { PUT as configurationRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
+import { GET as exportConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/export/route";
 import { POST as rollbackRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
 import { createArtifactDownloadUrl } from "../src/lib/artifact-url";
 import {
@@ -60,7 +61,6 @@ import { defaultConversationAgentRunner } from "../src/lib/engine/defaults";
 import {
   DEFAULT_MATERIAL_DISCLOSURE,
   agentMaterialBlock,
-  examineeMaterialTitleError,
   agentMaterialText,
   conversationTemplateValues,
   firstMaterialTitleError,
@@ -87,6 +87,7 @@ import {
   type PersistedQuestionConfiguration,
 } from "../src/lib/question-configuration";
 import { parseQuestionBody } from "../src/lib/question-input";
+import { parseQuestionConfigFile } from "../src/lib/question-config-file";
 import { checkReadiness } from "../src/lib/readiness";
 import type { Provider, ProviderRequest } from "../src/lib/provider";
 import {
@@ -103,7 +104,8 @@ import { DEFAULT_SEED_ADMIN_EMAIL, DEFAULT_SEED_ADMIN_PASSWORD } from "../src/li
 import { DEFAULT_WEIGHTS, type MaterialItem, type QuestionConfigurationDocument, type QuestionRecord } from "../src/lib/types";
 import { sha256Bytes } from "../src/lib/hash";
 import { resetProviderCatalogCache } from "../src/lib/provider/catalog";
-import { questionAssets } from "../src/lib/db/schema";
+import { questionAssets, questionConfigurations } from "../src/lib/db/schema";
+import { eq } from "drizzle-orm";
 import { createQuestionAssetDownloadUrl } from "../src/lib/artifact-url";
 import { suite, assert, equal, database, withEnv, withEnvAsync } from "../tests/harness/index";
 
@@ -229,22 +231,6 @@ async function putConfiguration(
   return { status: response.status, payload: await body(response) };
 }
 
-/** A configuration save whose answer-key Materials ride beside the null document. */
-async function putAnswerKeyMaterials(
-  cookie: string,
-  key: string,
-  shell: Record<string, unknown>,
-  materials: readonly MaterialItem[],
-): Promise<{ status: number; payload: { ok?: boolean; code?: string; error?: string; question?: { configurationVersion: number } } }> {
-  const request = new Request(`${BASE}/api/admin/questions/${key}/configuration`, {
-    method: "PUT",
-    headers: { cookie, origin: BASE, "content-type": "application/json" },
-    body: JSON.stringify({ question: shell, configuration: null, materials }),
-  });
-  const response = await configurationRoute(request, { params: Promise.resolve({ key }) });
-  return { status: response.status, payload: await body(response) };
-}
-
 function testMaterialContract(): void {
   console.log("Material Item contract");
   const items = normaliseMaterialItems(
@@ -364,24 +350,18 @@ function testMaterialContract(): void {
     1,
     "a Single prompt document can carry Materials (#321)",
   );
-  // #265: an answer-key Question authors examinee-only Materials. The agent
-  // channel is normalised off rather than carried as unreachable content.
-  const answerKeyItems = normaliseMaterialItems(
-    [{ id: "x", kind: "text", title: "Risks {v2}", text: "1", disclosure: { shownToExaminee: true, downloadable: true, forwardable: true, inAgentContext: true } }],
-    "multiple_choice",
-  );
-  equal(answerKeyItems.length, 1, "a Multiple choice Question can carry Materials (#265)");
-  equal(answerKeyItems[0]?.disclosure.shownToExaminee, true, "an answer-key Material can be shown to the examinee");
-  equal(answerKeyItems[0]?.disclosure.inAgentContext, false, "an answer-key Material never enters an Agent context");
-  equal(
-    examineeMaterialTitleError([{ title: "Risks {v2}" }], 0),
-    null,
-    "an answer-key title is a viewer label, not a template identifier",
-  );
-  assert(
-    examineeMaterialTitleError([{ title: "Same" }, { title: "Same" }], 0) !== null,
-    "answer-key Material titles are unique within the Question",
-  );
+  // #421 / ADR-0082: answer-key Question Types carry no Materials; any legacy
+  // items normalise away to an empty list.
+  for (const answerKeyType of ["multiple_choice", "ordering"] as const) {
+    equal(
+      normaliseMaterialItems(
+        [{ id: "x", kind: "text", title: "Legacy", text: "Body", disclosure: { shownToExaminee: true, downloadable: true, forwardable: true, inAgentContext: true } }],
+        answerKeyType,
+      ).length,
+      0,
+      `${answerKeyType} carries no Materials (#421)`,
+    );
+  }
 
   console.log("Rendered {{materials}}");
   const assets = [
@@ -1461,20 +1441,27 @@ async function testMaterialReferences(organizationId: number): Promise<void> {
 }
 
 /**
- * Answer-key Materials end to end (#265): a Multiple choice Question has no agent
- * document, so its examinee-only Material Items are normalised, hashed into the
- * configuration version, pinned on the Session and rendered on the examinee view.
+ * Answer-key Questions carry no Materials (#421, ADR-0082). Legacy stored
+ * answer-key Materials stay in their immutable version rows but are inert on
+ * every read, ignored by the engine and export, and cleared by the next save.
  */
 async function testAnswerKeyMaterials(organizationId: number, adminCookie: string): Promise<void> {
-  console.log("Answer-key Materials end to end (#265)");
+  console.log("Answer-key Questions carry no Materials; legacy stored Materials are inert (#421, ADR-0082)");
   const key = `mcq-materials-${Date.now().toString(36)}`;
+  const legacyMaterial: MaterialItem = {
+    id: "legacy-note",
+    kind: "text",
+    title: "Legacy reading",
+    text: "LEGACY_ANSWER_KEY_MATERIAL_MARKER",
+    disclosure: { shownToExaminee: true, downloadable: true, forwardable: true, inAgentContext: true },
+  };
   const created = await createQuestion(organizationId, {
     key,
     functionId: null,
     title: "Answer-key materials probe",
     type: "multiple_choice",
     statement: "Which option is right?",
-    desiredAnswer: "",
+    desiredAnswer: "Option A is the expected answer.",
     timeLimitSeconds: 120,
     nRuns: 1,
     dimensionWeights: { ...DEFAULT_WEIGHTS.multiple_choice },
@@ -1483,110 +1470,147 @@ async function testAnswerKeyMaterials(organizationId: number, adminCookie: strin
       { label: "A", text: "One", isCorrect: true },
       { label: "B", text: "Two", isCorrect: false },
     ],
+    materials: [legacyMaterial],
   });
-  equal(created.materials.length, 0, "a new Multiple choice Question carries no Materials");
+  equal(created.materials.length, 0, "a new Multiple choice Question ignores supplied Materials (#421)");
   equal(created.configuration, null, "a Multiple choice Question keeps no configuration document");
-  const baselineHash = created.configHash;
+  equal(created.desiredAnswer, "Option A is the expected answer.", "Expected output is still stored on an answer-key Question");
 
-  const uploaded = await uploadMaterial(
-    adminCookie,
-    key,
-    "mcq-notes.md",
-    "text/markdown",
-    new TextEncoder().encode("# Notes\n\nRead this while answering."),
-  );
-  equal(uploaded.status, 201, "a Multiple choice Question accepts a Material file upload (#265)");
-  const uploadedAsset = (await body<{ asset?: { id: number } }>(uploaded)).asset;
-  if (!uploadedAsset) throw new Error("the MCQ Material upload returned no Asset.");
+  // Legacy stored answer-key Materials live only in the configuration version's
+  // snapshot top level; write them directly so the migration-free retention path
+  // is exercised.
+  const [versionOne] = await getDb()
+    .select()
+    .from(questionConfigurations)
+    .where(eq(questionConfigurations.questionId, created.id))
+    .orderBy(questionConfigurations.version)
+    .limit(1);
+  if (!versionOne) throw new Error("the new Multiple choice Question has no configuration version.");
+  const versionOneSnapshot = JSON.parse(versionOne.snapshotJson) as Record<string, unknown>;
+  assert(!("materials" in versionOneSnapshot), "the created version stores no answer-key Materials");
+  await getDb()
+    .update(questionConfigurations)
+    .set({
+      snapshotJson: JSON.stringify({ ...versionOneSnapshot, materials: [legacyMaterial] }),
+    })
+    .where(eq(questionConfigurations.id, versionOne.id));
 
-  const before = await reload(organizationId, key);
-  const materials: MaterialItem[] = [
-    {
-      id: "mcq-notes",
-      kind: "file",
-      title: "Reading notes",
-      assetId: uploadedAsset.id,
-      // A caller that tries to share an answer-key item with an agent is
-      // normalised down to the one channel the Question Type has.
-      disclosure: { shownToExaminee: true, downloadable: true, forwardable: true, inAgentContext: true },
-    },
-  ];
-  const savedMaterials = await putAnswerKeyMaterials(adminCookie, key, workbenchShell(before), materials);
-  equal(savedMaterials.status, 200, "the workbench saves answer-key Materials beside the null document");
-  const afterSave = await reload(organizationId, key);
-  equal(afterSave.materials.length, 1, "the saved Materials read back on the Question");
-  equal(afterSave.materials[0]?.title, "Reading notes", "the saved Material keeps its title");
-  equal(afterSave.materials[0]?.disclosure.inAgentContext, false, "the answer-key Material stores no agent channel");
-  assert(
-    afterSave.materials[0]?.disclosure.downloadable === true &&
-      afterSave.materials[0]?.disclosure.forwardable === true,
-    "an answer-key Material stores its independent Download and Forwardable permissions (#399)",
-  );
+  const legacy = await reload(organizationId, key);
+  equal(legacy.materials.length, 0, "legacy stored answer-key Materials read as empty");
+  equal(legacy.materialAssets.length, 0, "legacy answer-key Material Assets are not resolved");
+  equal(legacy.configuration, null, "the Question still has no configuration document");
+  equal(legacy.desiredAnswer, "Option A is the expected answer.", "Expected output still reads back");
+  equal(examineeMaterials(legacy, organizationId).length, 0, "the examinee view receives no answer-key Materials");
   equal(
-    afterSave.configurationVersion,
-    (created.configurationVersion ?? 1) + 1,
-    "a Materials edit appends a configuration version",
-  );
-  assert(afterSave.configHash !== baselineHash, "the Materials edit changes the configuration hash");
-  equal(
-    checkReadiness(afterSave, await getLatestValidation(organizationId, afterSave.id)).status,
+    checkReadiness(legacy, await getLatestValidation(organizationId, legacy.id)).status,
     "ready",
-    "answer-key Materials do not make a deterministic Question unready",
+    "legacy answer-key Materials do not make a deterministic Question unready",
+  );
+  const legacyWorkbench = await buildConfigurationWorkbench(organizationId, key);
+  if (!legacyWorkbench) throw new Error("the workbench read model is missing.");
+  equal(legacyWorkbench.question.materials.length, 0, "the workbench read model hides legacy answer-key Materials");
+  equal(legacyWorkbench.question.materialAssets.length, 0, "the workbench read model resolves no Material Assets");
+  equal(legacyWorkbench.question.agentMaterials, "", "the workbench agent context carries no answer-key Materials");
+  assert(
+    !legacyWorkbench.question.taskScope.includes("LEGACY_ANSWER_KEY_MATERIAL_MARKER"),
+    "the derived Task Scope ignores legacy answer-key Materials",
+  );
+  equal(legacyWorkbench.question.statement, "Which option is right?", "the Problem statement still reads back");
+  equal(
+    legacyWorkbench.question.desiredAnswer,
+    "Option A is the expected answer.",
+    "the workbench read model returns the Expected output",
   );
 
-  // The Session pins the configuration version's Materials; a later edit cannot
-  // rewrite what the examinee already saw.
+  // The engine pins its Session Materials from the Question record: an answer-key
+  // Session carries none even when its pinned legacy snapshot does.
   const pinned = await startSession(organizationId, {
     questionKey: key,
     origin: "preview",
     actor: "admin",
   });
   const pinnedState = await getSession(organizationId, pinned.id);
-  equal(pinnedState.materials.length, 1, "the Session pins the examinee-visible Materials");
-  equal(pinnedState.materials[0]?.title, "Reading notes", "the pinned Session keeps the frozen title");
+  equal(pinnedState.materials.length, 0, "the Session payload carries no answer-key Materials");
 
-  const examinee = examineeMaterials(afterSave, organizationId);
-  equal(examinee.length, 1, "the examinee view receives the answer-key Materials");
-  assert(
-    typeof examinee[0]?.downloadUrl === "string" && examinee[0].downloadUrl.includes("/api/question-assets/"),
-    "a shown file Material carries its signed download link on the examinee view",
+  // Export never emits answer-key Materials, even from a legacy snapshot.
+  const exported = await exportConfigurationRoute(
+    new Request(`${BASE}/api/admin/questions/${key}/configuration/export`, {
+      method: "GET",
+      headers: { cookie: adminCookie },
+    }),
+    { params: Promise.resolve({ key }) },
   );
+  const exportedText = await exported.text();
+  equal(exported.status, 200, "an answer-key Question with legacy Materials still exports");
+  assert(
+    !exportedText.includes("LEGACY_ANSWER_KEY_MATERIAL_MARKER"),
+    "the exported file omits legacy answer-key Materials (#421)",
+  );
+  const exportedFile = parseQuestionConfigFile(exportedText, { questionKey: key, questionType: "multiple_choice" });
+  assert(exportedFile.ok, `the legacy-snapshot export parses (${exportedFile.ok ? "ok" : exportedFile.error})`);
+  if (exportedFile.ok) {
+    assert(!("materials" in exportedFile.file.snapshot), "the exported snapshot carries no answer-key Materials");
+  }
 
-  const secondUpload = await uploadMaterial(
+  // Material authoring routes now refuse answer-key Question Types.
+  const uploaded = await uploadMaterial(
     adminCookie,
     key,
-    "mcq-notes-v2.md",
+    "mcq-notes.md",
     "text/markdown",
-    new TextEncoder().encode("# Notes v2\n\nUpdated reading."),
+    new TextEncoder().encode("# Notes"),
   );
-  const secondAsset = (await body<{ asset?: { id: number } }>(secondUpload)).asset;
-  if (!secondAsset) throw new Error("the second MCQ Material upload returned no Asset.");
-  const versionBeforeSecondEdit = afterSave.configurationVersion ?? 1;
-  const secondSave = await putAnswerKeyMaterials(adminCookie, key, workbenchShell(afterSave), [
-    { ...materials[0], assetId: secondAsset.id, title: "Updated notes" },
-  ]);
-  equal(secondSave.status, 200, "a second Materials edit saves");
-  const afterSecondEdit = await reload(organizationId, key);
+  equal(uploaded.status, 422, "a Multiple choice Question refuses a Material file upload (#421)");
   equal(
-    afterSecondEdit.configurationVersion,
-    versionBeforeSecondEdit + 1,
-    "each Materials edit appends its own version",
-  );
-  equal(afterSecondEdit.materials[0]?.title, "Updated notes", "the Question resolves the newer Material");
-  equal(
-    (await getSession(organizationId, pinned.id)).materials[0]?.title,
-    "Reading notes",
-    "the earlier Session still renders the version it pinned",
+    (await body<{ code?: string }>(uploaded)).code,
+    "MATERIALS_UNSUPPORTED",
+    "the upload refusal names the unsupported answer-key Materials",
   );
 
-  // The Examinee-only title rule refuses a duplicate label at save.
-  const duplicate = await putAnswerKeyMaterials(adminCookie, key, workbenchShell(afterSecondEdit), [
-    { ...materials[0], id: "a", title: "Same label" },
-    { ...materials[0], id: "b", title: "Same label" },
-  ]);
+  // Saving normalises legacy Materials away: a display-only save appends a
+  // Materials-free version, while the old immutable row keeps its stored value.
+  const shell = workbenchShell(legacy);
+  const saveResponse = await configurationRoute(
+    new Request(`${BASE}/api/admin/questions/${key}/configuration`, {
+      method: "PUT",
+      headers: { cookie: adminCookie, origin: BASE, "content-type": "application/json" },
+      body: JSON.stringify({
+        question: { ...shell, title: "Answer-key materials probe (renamed)", statement: "Which option is the right one?" },
+        configuration: null,
+        // A legacy client may still send Materials beside the shell; they are ignored.
+        materials: [legacyMaterial],
+      }),
+    }),
+    { params: Promise.resolve({ key }) },
+  );
+  const saveBody = await body<{ ok?: boolean; error?: string }>(saveResponse);
+  assert(saveResponse.status === 200 && saveBody.ok === true, `the save succeeds (${saveBody.error ?? saveResponse.status})`);
+  const saved = await reload(organizationId, key);
+  equal(saved.configurationVersion, 2, "the next save appends a Materials-free configuration version");
+  equal(saved.materials.length, 0, "the saved Question carries no Materials");
+  equal(saved.statement, "Which option is the right one?", "Problem statement edits still save on an answer-key Question");
+  const savedWorkbench = await buildConfigurationWorkbench(organizationId, key);
+  if (!savedWorkbench) throw new Error("the saved workbench read model is missing.");
+  equal(
+    savedWorkbench.question.desiredAnswer,
+    "Option A is the expected answer.",
+    "Expected output survives the save and reads back",
+  );
+
+  const storedVersions = await getDb()
+    .select()
+    .from(questionConfigurations)
+    .where(eq(questionConfigurations.questionId, created.id))
+    .orderBy(questionConfigurations.version);
+  const firstSnapshot = JSON.parse(storedVersions[0]?.snapshotJson ?? "{}") as { materials?: unknown[] };
   assert(
-    duplicate.status === 422 && (duplicate.payload.error ?? "").includes("must be unique"),
-    "a duplicate answer-key Material title is refused at save",
+    Array.isArray(firstSnapshot.materials) && firstSnapshot.materials.length === 1,
+    "the old version row retains its stored Materials untouched (non-destructive)",
+  );
+  const latestSnapshot = JSON.parse(storedVersions.at(-1)?.snapshotJson ?? "{}") as Record<string, unknown>;
+  assert(
+    !("materials" in latestSnapshot),
+    "the new latest version stores no answer-key Materials",
   );
 }
 

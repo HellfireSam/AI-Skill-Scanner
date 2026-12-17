@@ -394,7 +394,11 @@ async function testRouteBoundary(
     filename: "examinee-note.md",
     content: "Body",
   });
-  assert(multipleChoice.status === 201, "a Multiple choice Question can author an examinee-only Material (#265)");
+  assert(
+    multipleChoice.status === 422 &&
+      (await body<TextMaterialResponse>(multipleChoice)).code === "MATERIALS_UNSUPPORTED",
+    "a Multiple choice Question refuses authored text Materials (#421)",
+  );
   const multipleChoiceFile = await uploadMaterial(
     adminCookie,
     MCQ_KEY,
@@ -403,8 +407,9 @@ async function testRouteBoundary(
     utf8("# Examinee note"),
   );
   assert(
-    multipleChoiceFile.status === 201,
-    "a Multiple choice Question can upload an examinee-only Material file (#265)",
+    multipleChoiceFile.status === 422 &&
+      (await body<TextMaterialResponse>(multipleChoiceFile)).code === "MATERIALS_UNSUPPORTED",
+    "a Multiple choice Question refuses Material file uploads (#421)",
   );
 
   const maxBytes = question.material?.harness.limits.maxFileBytes ?? HARNESS_LIMIT_DEFAULTS.maxFileBytes;
@@ -794,10 +799,14 @@ async function testRepeatedContentUploads(organizationId: number, adminCookie: s
     "a taken file name with different content is still refused on a Single prompt",
   );
 
-  // Multiple choice: the same upload rule applies to the answer-key family.
+  // Multiple choice and Ordering carry no Materials (#421, ADR-0082): the same
+  // repeated-content upload is refused for the answer-key family.
   const mcqBytes = utf8("# Examinee note");
   const mcqSame = await uploadMaterial(adminCookie, MCQ_KEY, "examinee-note-upload.md", "text/markdown", mcqBytes);
-  const mcqSameBody = await body<{ ok: boolean; asset: QuestionAssetRecord }>(mcqSame);
+  assert(
+    mcqSame.status === 422 && (await body<TextMaterialResponse>(mcqSame)).code === "MATERIALS_UNSUPPORTED",
+    "a Multiple choice Question refuses Material uploads even with repeated content (#421)",
+  );
   const mcqCopy = await uploadMaterial(
     adminCookie,
     MCQ_KEY,
@@ -805,15 +814,10 @@ async function testRepeatedContentUploads(organizationId: number, adminCookie: s
     "text/markdown",
     mcqBytes,
   );
-  const mcqCopyBody = await body<{ ok: boolean; asset: QuestionAssetRecord }>(mcqCopy);
   assert(
-    mcqCopy.status === 201 &&
-      mcqCopyBody.ok &&
-      mcqCopyBody.asset.id !== mcqSameBody.asset.id,
-    "a Multiple choice Question stores repeated content under a new file name as a distinct Asset",
+    mcqCopy.status === 422 && (await body<TextMaterialResponse>(mcqCopy)).code === "MATERIALS_UNSUPPORTED",
+    "a Multiple choice Question refuses a second Material upload under a new file name (#421)",
   );
-  equal(mcqCopyBody.asset.filename, "examinee-note-upload-copy.md", "the Multiple choice copy keeps its file name");
-  equal(mcqCopyBody.asset.contentHash, mcqSameBody.asset.contentHash, "the Multiple choice copy shares the content hash");
 }
 
 async function testScreening(organizationId: number, question: QuestionRecord, adminCookie: string): Promise<void> {

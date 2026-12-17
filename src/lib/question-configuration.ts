@@ -28,7 +28,6 @@ import {
   type DeveloperMaterial,
   type DimensionWeights,
   type HarnessProfile,
-  type MaterialItem,
   type McOption,
   type QuestionAssetRecord,
   type QuestionCapabilities,
@@ -151,26 +150,20 @@ function instrumentShell(type: QuestionType, shell: QuestionInstrumentShell) {
 /**
  * The configuration hash: every instrument input, and no display metadata.
  *
- * An answer-key Question has no configuration document, so its Materials are
- * passed separately (#265): they still enter the fingerprint, which is what makes
- * a Materials edit append a version and a pinned Session keep what it began with.
+ * An answer-key Question has no configuration document and no Materials (#421,
+ * ADR-0082): legacy stored answer-key Materials are ignored, so they never enter
+ * the fingerprint.
  */
 export function computeConfigurationHash(
   shell: QuestionInstrumentShell,
   type: QuestionType,
   configuration: QuestionConfigurationDocument | null,
   assetHashes: Readonly<Record<number, string>> = {},
-  answerKeyMaterials: readonly MaterialItem[] = [],
 ): string {
   return sha256(
     stableStringify({
       shell: instrumentShell(type, shell),
       configuration: configuration ? canonicalConfigurationDocument(configuration, assetHashes) : null,
-      // Only an answer-key Question uses this slot; a weighted Question's items are
-      // already inside its canonical configuration document.
-      ...(configuration === null && answerKeyMaterials.length > 0
-        ? { materials: canonicalMaterialItems(answerKeyMaterials, assetHashes) }
-        : {}),
     }),
   );
 }
@@ -351,12 +344,12 @@ export function buildDeveloperMaterial(args: BuildMaterialArgs): DeveloperMateri
  * The snapshot an immutable configuration version stores.
  *
  * A weighted Question's Materials live in `configuration`; an answer-key Question
- * has no document, so its Materials are frozen at the snapshot top level (#265).
+ * has no document and no Materials (#421, ADR-0082), so the snapshot carries no
+ * top-level `materials`.
  */
 export function configurationSnapshot(
   shell: QuestionInstrumentShell,
   configuration: QuestionConfigurationDocument | null,
-  answerKeyMaterials: readonly MaterialItem[] = [],
 ): QuestionConfigurationSnapshot {
   return {
     shell: {
@@ -367,9 +360,6 @@ export function configurationSnapshot(
       capabilities: { ...shell.capabilities, skills: [...shell.capabilities.skills] },
     },
     configuration: configuration === null ? null : structuredClone(configuration),
-    ...(configuration === null && answerKeyMaterials.length > 0
-      ? { materials: answerKeyMaterials.map((item) => structuredClone(item)) }
-      : {}),
   };
 }
 

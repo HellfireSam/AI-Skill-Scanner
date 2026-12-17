@@ -35,13 +35,11 @@ import { executionCertificateNotes, referenceDrift, referenceScoreOfValidation }
 import {
   agentMaterialText,
   conversationFieldsTemplateError,
-  firstExamineeMaterialTitleError,
   materialItemsFromDeveloperItems,
   materialItemsFromLegacyText,
 } from "./material-items";
 import {
   defaultConfigurationFor,
-  normaliseMaterialItems,
   normaliseQuestionConfiguration,
 } from "./question-configuration";
 import {
@@ -108,11 +106,6 @@ export interface SaveConfigurationInput {
   shell: ConfigurationShellInput;
   /** Raw document from the browser; normalised and validated here. */
   configuration: unknown;
-  /**
-   * Answer-key only (#265): the Material Items a Multiple choice Question shows to
-   * the Examinee. A weighted Question carries its items in `configuration`.
-   */
-  materials?: unknown;
 }
 
 export interface SaveConfigurationOptions {
@@ -356,32 +349,6 @@ function resolveConfigurationDocument(
 }
 
 /**
- * The answer-key half of a save (#265): a Multiple choice Question has no
- * configuration document, so its ordered Material Items are normalised here with
- * the shared Material contract and validated with the Examinee-only title rules.
- * Returns null for every weighted Question, whose items live in the document.
- */
-function resolveAnswerKeyMaterials(
-  question: QuestionRecord,
-  shell: ConfigurationShellInput,
-  raw: unknown,
-): MaterialItem[] | null {
-  if (!isAnswerKeyQuestionType(shell.type)) return null;
-  if (raw !== undefined && !Array.isArray(raw)) {
-    throw new ConfigurationSaveError("INVALID_CONFIGURATION", "Materials must be an ordered array of Material Items.");
-  }
-  let materials: MaterialItem[];
-  try {
-    materials = normaliseMaterialItems(raw === undefined ? question.materials : raw, shell.type);
-  } catch (error) {
-    throw new ConfigurationSaveError("INVALID_CONFIGURATION", (error as Error).message);
-  }
-  const titleError = firstExamineeMaterialTitleError(materials);
-  if (titleError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", titleError);
-  return materials;
-}
-
-/**
  * Normalises an imported configuration snapshot for a **new** Question (#319).
  * The visible shell fields are authored on the New question form and arrive
  * separately; this prepares the imported configuration document (weighted
@@ -399,16 +366,9 @@ export function prepareImportedQuestionConfiguration(
         "An answer-key Question configuration cannot carry an agent document.",
       );
     }
-    const materials = normaliseMaterialItems(snapshot.materials ?? [], type);
-    const titleError = firstExamineeMaterialTitleError(materials);
-    if (titleError !== null) throw new ConfigurationSaveError("INVALID_CONFIGURATION", titleError);
-    if (!isFileCapabilitiesEnabled() && materials.some((item) => item.kind === "file")) {
-      throw new ConfigurationSaveError(
-        "INVALID_CONFIGURATION",
-        "File Material Items are disabled for this deployment (FILE_CAPABILITIES_ENABLED), so this configuration cannot be imported.",
-      );
-    }
-    return { configuration: null, materials };
+    // An answer-key Question carries no Materials (#421, ADR-0082): a legacy
+    // file's answer-key Materials are ignored and never retained.
+    return { configuration: null, materials: [] };
   }
   const normalised = normaliseQuestionConfiguration(snapshot.configuration, { type });
   if (!normalised.ok) throw new ConfigurationSaveError("INVALID_CONFIGURATION", normalised.error);
@@ -451,7 +411,6 @@ export async function saveQuestionConfiguration(
     };
   }
   let configuration = resolveConfigurationDocument(existing, input.shell, input.configuration);
-  const answerKeyMaterials = resolveAnswerKeyMaterials(existing, input.shell, input.materials);
   // Reference attachments (#391 Conversation Turns, #410 Single prompt
   // Reference prompt): the same eligibility gate as examinee Turn inputs, with
   // Single prompt skipping Files In / Images In but enforcing its per-Turn file
@@ -529,7 +488,7 @@ export async function saveQuestionConfiguration(
   if (configuration !== null && isWeightedQuestionType(input.shell.type)) {
     assertConversationCriteriaResolve(input.shell.fields, configuration.materials);
   }
-  const savedMaterials = configuration?.materials ?? answerKeyMaterials ?? [];
+  const savedMaterials = configuration?.materials ?? [];
   if (!isFileCapabilitiesEnabled() && savedMaterials.some((item) => item.kind === "file")) {
     throw new ConfigurationSaveError(
       "INVALID_CONFIGURATION",
@@ -586,7 +545,6 @@ export async function saveQuestionConfiguration(
       {
         ...input.shell,
         configuration,
-        ...(answerKeyMaterials === null ? {} : { materials: answerKeyMaterials }),
       },
       { actor },
     );
@@ -624,18 +582,8 @@ export async function rollbackQuestionConfiguration(
     }
     configuration = pinHiddenEgressPolicy(normalised.value);
   }
-  // An answer-key snapshot freezes its Materials at the top level (#265): restore
-  // them with the shell, validated by the same title rules a save uses.
-  const answerKeyMaterials =
-    snapshot.configuration === null && isAnswerKeyQuestionType(snapshot.shell.type)
-      ? normaliseMaterialItems(snapshot.materials ?? [], snapshot.shell.type)
-      : null;
-  if (answerKeyMaterials !== null) {
-    const titleError = firstExamineeMaterialTitleError(answerKeyMaterials);
-    if (titleError !== null) {
-      throw new ConfigurationSaveError("INVALID_CONFIGURATION", `Configuration version ${version} is no longer valid: ${titleError}`);
-    }
-  }
+  // An answer-key snapshot carries no Materials (#421, ADR-0082); a legacy
+  // snapshot's top-level Materials are ignored and not restored on rollback.
   const { options: shellOptions, ...shellRest } = snapshot.shell;
   // The Prompting customisation kill switch (#390) also governs rollback: an old
   // custom Prompting snapshot is readable, and when the deployment currently has
@@ -701,7 +649,6 @@ export async function rollbackQuestionConfiguration(
         ...shellRest,
         options: shellOptions.map((option) => ({ label: option.label, text: option.text, isCorrect: option.isCorrect })),
         configuration,
-        ...(answerKeyMaterials === null ? {} : { materials: answerKeyMaterials }),
       },
       { actor, forceVersion: true },
     );

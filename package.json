@@ -123,7 +123,8 @@
     "test:harness-teardown": "tsx scripts/test-harness-teardown.ts",
     "test:ci-changes": "tsx scripts/test-ci-changes.ts",
     "test:answer-key": "tsx scripts/test-answer-key.ts",
-    "test:ordering": "tsx --tsconfig scripts/tsconfig.test-render.json scripts/test-ordering.ts"
+    "test:ordering": "tsx --tsconfig scripts/tsconfig.test-render.json scripts/test-ordering.ts",
+    "test:answer-key-config": "tsx scripts/test-answer-key-config.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

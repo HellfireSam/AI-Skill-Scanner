@@ -41,7 +41,7 @@ import {
   authoredTextMaterialFilenameFromTitle,
   authoredTextMaterialMimeType,
 } from "./material-authoring";
-import { DEFAULT_MATERIAL_DISCLOSURE, examineeMaterialTitleError, materialTitleError } from "./material-items";
+import { DEFAULT_MATERIAL_DISCLOSURE, materialTitleError } from "./material-items";
 import { getQuestionByKey, listQuestionAssets } from "./repository";
 import { QuestionAssetError, uploadQuestionAsset, type UploadQuestionAssetOptions } from "./question-assets";
 import { HARNESS_LIMIT_DEFAULTS, isAnswerKeyQuestionType } from "./types";
@@ -54,7 +54,8 @@ export type TextMaterialErrorCode =
   | "MATERIAL_FILENAME_INVALID"
   | "MATERIAL_CONTENT_INVALID"
   | "MATERIAL_FILENAME_COLLISION"
-  | "MATERIAL_ASSET_NOT_FOUND";
+  | "MATERIAL_ASSET_NOT_FOUND"
+  | "MATERIALS_UNSUPPORTED";
 
 /** A typed authoring failure the route maps onto the `{ ok, code, error }` contract. */
 export class TextMaterialError extends Error {
@@ -141,14 +142,11 @@ function assertTitleUnique(
   ) {
     return;
   }
-  // A weighted title is a template identifier (#215); an answer-key title is a
-  // plain viewer label (#265). Both are unique within a Question.
-  const rationale = isAnswerKeyQuestionType(question.type)
-    ? "Material titles must be unique within a Question."
-    : "Material titles are template identifiers and must be unique.";
+  // A Material title is a template identifier (#215) and must be unique within a
+  // Question (Materials belong to weighted Question Types only, #421).
   throw new TextMaterialError(
     "MATERIAL_TITLE_DUPLICATE",
-    `The title "${title}" is already used by another Material in this Question; ${rationale}`,
+    `The title "${title}" is already used by another Material in this Question; Material titles are template identifiers and must be unique.`,
     409,
   );
 }
@@ -212,13 +210,15 @@ export async function createAuthoredTextMaterial(
 
   const question = await getQuestionByKey(organizationId, questionKey);
   if (!question) throw new QuestionAssetError("QUESTION_NOT_FOUND", "Question not found.", 404);
-  // Every Question Type can show Materials to the Examinee (#265). The title rule
-  // follows the answer-key family: a weighted title is a template identifier, an
-  // answer-key title is a viewer label.
+  // Multiple choice and Ordering carry no Materials (#421, ADR-0082).
+  if (isAnswerKeyQuestionType(question.type)) {
+    throw new TextMaterialError(
+      "MATERIALS_UNSUPPORTED",
+      "Multiple choice and Ordering Questions have no Materials.",
+    );
+  }
   const title = input.title.trim();
-  const titleError = isAnswerKeyQuestionType(question.type)
-    ? examineeMaterialTitleError([{ title }], 0, "The text material")
-    : materialTitleError([{ title }], 0, "The text material");
+  const titleError = materialTitleError([{ title }], 0, "The text material");
   if (titleError !== null) throw new TextMaterialError("MATERIAL_TITLE_INVALID", titleError);
   // The server-side duplicate-title gate (#291). An idempotent re-author of the
   // same file under the same title is allowed, so the check exempts that pair.
@@ -299,6 +299,13 @@ export async function replaceAuthoredTextMaterial(
   }
   const question = await getQuestionByKey(organizationId, questionKey);
   if (!question) throw new QuestionAssetError("QUESTION_NOT_FOUND", "Question not found.", 404);
+  // Multiple choice and Ordering carry no Materials (#421, ADR-0082).
+  if (isAnswerKeyQuestionType(question.type)) {
+    throw new TextMaterialError(
+      "MATERIALS_UNSUPPORTED",
+      "Multiple choice and Ordering Questions have no Materials.",
+    );
+  }
   const assets = await listQuestionAssets(organizationId, question.id);
   const current = assets.find((asset) => asset.id === input.assetId);
   if (!current) {
