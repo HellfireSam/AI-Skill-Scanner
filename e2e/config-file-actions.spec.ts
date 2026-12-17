@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import fs from "node:fs/promises";
+import { createDraftAssessment } from "./support/owned-questions";
 
 /**
  * Browser coverage for the T-R1-273 file actions (#319), adapted for #394/#395:
@@ -94,5 +95,76 @@ test("file actions: Export in the page head and Import inside the Assessment bui
     await page.waitForURL(/\/admin\/questions\/[^/]+\/config/, { timeout: 120_000 });
     await expect(page.getByRole("link", { name: "Export configuration" })).toBeVisible();
     await expect(page.getByText("Finance vendor invoice audit", { exact: false }).first()).toBeVisible();
+  });
+});
+
+
+test("assessment config: Export config from the builder and Import config from the Assessments list (#427)", async ({ page }, testInfo) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const sourceName = "Assessment config e2e source";
+  const assessmentId = await createDraftAssessment(page, sourceName);
+
+  await test.step("add and save one Question, then edit the name without saving", async () => {
+    await page.getByRole("tab", { name: /^Questions/ }).click();
+    const list = page.getByRole("list", { name: "Ordered Questions" });
+    await page.getByLabel("New question type").selectOption("open_ended");
+    await page.getByRole("button", { name: "Add question", exact: true }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(1, { timeout: 120_000 });
+    await page.getByRole("button", { name: "Save draft" }).first().click();
+    await expect(page.getByText("Saved just now")).toBeVisible();
+    await page.getByRole("tab", { name: /^Details/ }).click();
+    await page.getByLabel("Name").fill("Unsaved assessment name");
+    await expect(page.getByText("Unsaved changes")).toBeVisible();
+  });
+
+  let downloadPath = "";
+  await test.step("Export config downloads the saved Assessment, not the unsaved edit", async () => {
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Export config" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe(`${sourceName}-assessment-config.json`);
+    downloadPath = (await download.path()) ?? "";
+    expect(downloadPath).not.toBe("");
+    const body = JSON.parse(await fs.readFile(downloadPath, "utf8")) as {
+      format: string;
+      assessment: { name: string; type: string; timeLimitSeconds: number };
+      questions: { title: string; snapshot: { shell: { statement: string } }; assets: unknown[] }[];
+    };
+    expect(body.format).toBe("pfe-assessment-config/1");
+    expect(body.assessment.name).toBe(sourceName);
+    expect(body.assessment.type).toBe("Foundational AI Skills");
+    expect(body.assessment.timeLimitSeconds).toBeGreaterThan(0);
+    expect(body.questions).toHaveLength(1);
+    expect(body.questions[0]?.title).toBe("New Single prompt question");
+    expect(Array.isArray(body.questions[0]?.assets)).toBe(true);
+  });
+
+  await test.step("Import config from the list creates a new draft Assessment and opens its builder", async () => {
+    await page.getByLabel("Name").fill(sourceName);
+    await expect(page.getByText("Unsaved changes")).toHaveCount(0);
+    const body = JSON.parse(await fs.readFile(downloadPath, "utf8")) as {
+      assessment: { name: string };
+      questions: unknown[];
+    };
+    const importedName = "Assessment config e2e imported";
+    body.assessment.name = importedName;
+    const importPath = testInfo.outputPath("assessment-config-import.json");
+    await fs.writeFile(importPath, JSON.stringify(body));
+    await page.goto("/admin/assessments");
+    await page.getByLabel("Configuration file to import").setInputFiles(importPath);
+    await expect(page).toHaveURL(/\/admin\/assessments\/\d+\?section=details/, { timeout: 120_000 });
+    const importedId = Number(page.url().match(/\/admin\/assessments\/(\d+)/)?.[1] ?? Number.NaN);
+    expect(Number.isInteger(importedId) && importedId > 0).toBe(true);
+    expect(importedId).not.toBe(assessmentId);
+    await expect(page.getByRole("heading", { name: importedName })).toBeVisible();
+    await expect(page.getByText("Draft · not visible to Examinees")).toBeVisible();
+    await page.getByRole("tab", { name: /^Questions/ }).click();
+    await expect(page.getByRole("list", { name: "Ordered Questions" }).getByRole("listitem")).toHaveCount(1);
+
+    // The source Assessment is never overwritten.
+    await page.goto("/admin/assessments");
+    await expect(page.getByRole("link", { name: sourceName, exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: importedName, exact: true })).toBeVisible();
   });
 });

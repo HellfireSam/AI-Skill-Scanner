@@ -35,6 +35,7 @@ import {
   assessmentTimeLimitError,
   type AssessmentDraft,
 } from "@/lib/assessment-draft";
+import { assessmentConfigFileName } from "@/lib/assessment-config-file";
 import {
   ASSESSMENT_TYPES,
   type AssessmentType,
@@ -439,6 +440,18 @@ export function AssessmentBuilder({
               Preview assessment
             </span>
           )}
+          <a
+            className="btn btn-secondary"
+            href={`/api/admin/assessments/${assessment.id}/configuration/export`}
+            download={assessmentConfigFileName(assessment.name)}
+            title={
+              dirty
+                ? "Export uses the saved Assessment; save draft to export your changes."
+                : "Export the saved Assessment and its Questions as a configuration file"
+            }
+          >
+            Export config
+          </a>
           <button type="button" className="btn btn-secondary" onClick={() => void save()} disabled={saving}>
             {saving ? "Saving…" : "Save draft"}
           </button>

@@ -5,7 +5,8 @@
 Extends [ADR-0028](0028-material-items-assets-and-pinning.md) (immutable Question
 Assets) and [ADR-0076](0076-repeated-material-content.md) (Asset identity is
 Question + content hash + file name). Question config files are implemented by
-#426; Assessment config files follow in #427 under the same embedded-asset shape.
+#426; Assessment config files are implemented by #427 under the same
+embedded-asset shape.
 
 ## Context
 
@@ -73,10 +74,23 @@ raises the config-file cap so real Materials can travel with the file.
    identical. Existing admin auth, Organization scoping, Origin/Sec-Fetch-Site
    checks, JSON parsing limits and refusal messaging are unchanged.
 8. **The Assessment config file shares the embedded-asset shape.** The
-   `pfe-assessment-config/1` file (#427, following) will embed the same asset
-   entries with a 25 MiB cap, creating a new draft Assessment with fresh Question
-   keys and cloned/reused content-addressed Assets; no named Examinees are
-   included.
+   `pfe-assessment-config/1` file (#427) carries the Assessment's name, type,
+   description, due date, scoring weights, Attempt policy, time limit and its
+   ordered Questions, each a complete Question configuration file (`v2` with the
+   same embedded `assets` shape, or a legacy `v1` entry resolved as above) plus
+   the Question's display `title` and `desiredAnswer`. The cap is 25 MiB, checked
+   before parsing, and refusals name the offending part (`assessment.*`,
+   `questions[n]`, nested `assets[n]`). Export composes server-side from the saved
+   Assessment and each Question's latest saved version, never the editor, and the
+   filename is `<sanitised name>-assessment-config.json`. Import creates a new
+   **draft** Assessment (published state is not imported) and new Question rows
+   with fresh keys, recreating and deduplicating content-addressed Assets without
+   the source deployment, with no overwrite of an existing Assessment and no
+   named Examinees in the file. The Assessment entry points —
+   `GET /api/admin/assessments/[id]/configuration/export` and
+   `POST /api/admin/assessments/import` — keep the same admin auth, Organization
+   scoping, Origin/Sec-Fetch-Site checks, JSON limits and `422 INVALID_INPUT`
+   messaging as the other admin configuration routes.
 
 ## Alternatives rejected
 
@@ -102,8 +116,12 @@ raises the config-file cap so real Materials can travel with the file.
 - A Question config file is self-contained: importing a v2 export where the source
   Question and its storage do not exist recreates immutable Assets on the new
   Question and remaps every material and reference upload.
-- The 10 MiB cap accommodates embedded Materials while the existing upload bounds
-  and Harness per-file limit still apply to individual Assets.
+- The 10 MiB Question cap and 25 MiB Assessment cap accommodate embedded
+  Materials while the existing upload bounds and Harness per-file limit still
+  apply to individual Assets.
+- An Assessment config file moves a whole Assessment between deployments: a new
+  draft Assessment and its ordered Questions come back with fresh keys and their
+  embedded Materials, without the source deployment or its named Examinees.
 - Existing v1 exports import unchanged while their Asset ids resolve, and fail
   with an actionable message otherwise.
 - Answer-key exports gain the v2 envelope with no Materials or embedded Assets.

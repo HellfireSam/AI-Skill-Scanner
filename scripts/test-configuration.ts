@@ -27,10 +27,12 @@
  */
 import { GET as workbenchGetRoute, PUT as workbenchPutRoute } from "../src/app/api/admin/questions/[key]/configuration/route";
 import { GET as exportConfigurationRoute } from "../src/app/api/admin/questions/[key]/configuration/export/route";
+import { GET as exportAssessmentConfigRoute } from "../src/app/api/admin/assessments/[id]/configuration/export/route";
+import { POST as importAssessmentConfigRoute } from "../src/app/api/admin/assessments/import/route";
 import { POST as createQuestionRoute } from "../src/app/api/questions/route";
 import { POST as createAssessmentQuestionRoute } from "../src/app/api/admin/assessments/[id]/questions/route";
 import { PATCH as patchQuestionRoute } from "../src/app/api/questions/[key]/route";
-import { createAssessment, getAssessment } from "../src/lib/assessment-repository";
+import { createAssessment, getAssessment, updateAssessmentDraft } from "../src/lib/assessment-repository";
 import { POST as rollbackRoute } from "../src/app/api/admin/questions/[key]/configuration/rollback/route";
 import {
   authenticateUser,
@@ -87,6 +89,15 @@ import {
 import { importedConfigurationValues } from "../src/lib/question-draft";
 import { attachmentResponse } from "../src/lib/download-response";
 import { buildQuestionConfigAssets } from "../src/lib/question-config-assets";
+import {
+  ASSESSMENT_CONFIG_FILE_FORMAT,
+  ASSESSMENT_CONFIG_FILE_MAX_BYTES,
+  assessmentConfigFileName,
+  buildAssessmentConfigFile,
+  parseAssessmentConfigFile,
+  serialiseAssessmentConfigFile,
+} from "../src/lib/assessment-config-file";
+import { getObjectStorage } from "../src/lib/storage";
 import {
   QUESTION_CONFIG_FILE_FORMAT,
   QUESTION_CONFIG_FILE_LEGACY_FORMAT,
@@ -2013,6 +2024,591 @@ async function testQuestionConfigV2EmbeddedAssets(
   }
 }
 
+
+async function testAssessmentConfigFileContractAndRoundTrip(
+  organizationId: number,
+  admin: AuthIdentity,
+): Promise<void> {
+  const cookie = (await createSessionCookie(admin)).header;
+  const actor = { userId: admin.userId, name: admin.name };
+  const defaultSettings = {
+    name: "Empty assessment config",
+    type: "Foundational AI Skills" as const,
+    description: "",
+    dueDate: null,
+    weights: { output: 45, prompt: 45, token_efficiency: 10 },
+    attemptPolicy: { maxAttempts: 1, unlimitedAttempts: false, attemptAggregation: "highest" as const },
+    timeLimitSeconds: 1800,
+  };
+
+  // Pure Assessment config file contract (#427).
+  equal(ASSESSMENT_CONFIG_FILE_MAX_BYTES, 25 * 1024 * 1024, "the Assessment configuration file cap is 25 MiB");
+  equal(
+    assessmentConfigFileName("Q3 customer insight"),
+    "Q3 customer insight-assessment-config.json",
+    "the download filename is <name>-assessment-config.json",
+  );
+  const sanitisedName = assessmentConfigFileName('A/B: "C"');
+  assert(
+    !sanitisedName.includes("/") &&
+      !sanitisedName.includes(":") &&
+      !sanitisedName.includes('"') &&
+      sanitisedName.endsWith("-assessment-config.json"),
+    "an unsafe Assessment name is sanitised for the download filename",
+  );
+  const emptyFile = buildAssessmentConfigFile({
+    exportedAt: "2026-12-17T09:00:00.000Z",
+    actor,
+    assessment: defaultSettings,
+    questions: [],
+  });
+  equal(emptyFile.format, ASSESSMENT_CONFIG_FILE_FORMAT, "the built file declares pfe-assessment-config/1");
+  const emptyText = serialiseAssessmentConfigFile(emptyFile);
+  const emptyParsed = parseAssessmentConfigFile(emptyText);
+  assert(emptyParsed.ok, `an Assessment file with no Questions parses cleanly (${emptyParsed.ok ? "ok" : emptyParsed.error})`);
+  if (emptyParsed.ok) {
+    equal(emptyParsed.file.assessment, defaultSettings, "the Assessment settings round-trip unchanged");
+    equal(emptyParsed.file.questions.length, 0, "the Questions array round-trips unchanged");
+  }
+  const notJson = parseAssessmentConfigFile("{ this is not json");
+  assert(!notJson.ok && notJson.error === "This file is not valid JSON.", "malformed JSON is refused clearly");
+  const wrongFormat = structuredClone(emptyFile) as unknown as Record<string, unknown>;
+  wrongFormat.format = "pfe-assessment-config/2";
+  const wrongFormatParsed = parseAssessmentConfigFile(JSON.stringify(wrongFormat));
+  assert(
+    !wrongFormatParsed.ok && /format version is not supported/.test(wrongFormatParsed.error),
+    "an unsupported Assessment file format is refused clearly",
+  );
+  const missingQuestions = structuredClone(emptyFile) as unknown as Record<string, unknown>;
+  delete missingQuestions.questions;
+  const missingQuestionsParsed = parseAssessmentConfigFile(JSON.stringify(missingQuestions));
+  assert(
+    !missingQuestionsParsed.ok && /must carry a questions array/.test(missingQuestionsParsed.error),
+    "an Assessment file without Questions is refused naming the part",
+  );
+  const missingName = structuredClone(emptyFile);
+  (missingName.assessment as unknown as Record<string, unknown>).name = " ";
+  const missingNameParsed = parseAssessmentConfigFile(JSON.stringify(missingName));
+  assert(
+    !missingNameParsed.ok && /assessment\.name/.test(missingNameParsed.error),
+    "a missing Assessment name is refused naming assessment.name",
+  );
+  const badWeight = structuredClone(emptyFile);
+  badWeight.assessment.weights.output = 101;
+  const badWeightParsed = parseAssessmentConfigFile(JSON.stringify(badWeight));
+  assert(
+    !badWeightParsed.ok && /assessment\.weights\.output/.test(badWeightParsed.error),
+    "an invalid weight is refused naming assessment.weights.output",
+  );
+  const badLimit = structuredClone(emptyFile);
+  badLimit.assessment.timeLimitSeconds = 60;
+  const badLimitParsed = parseAssessmentConfigFile(JSON.stringify(badLimit));
+  assert(
+    !badLimitParsed.ok && /assessment\.timeLimitSeconds/.test(badLimitParsed.error),
+    "an invalid time limit is refused naming assessment.timeLimitSeconds",
+  );
+  const badPolicy = structuredClone(emptyFile);
+  badPolicy.assessment.attemptPolicy.attemptAggregation =
+    "median" as unknown as typeof badPolicy.assessment.attemptPolicy.attemptAggregation;
+  const badPolicyParsed = parseAssessmentConfigFile(JSON.stringify(badPolicy));
+  assert(
+    !badPolicyParsed.ok && /assessment\.attemptPolicy\.attemptAggregation/.test(badPolicyParsed.error),
+    "an invalid Attempt policy is refused naming its field",
+  );
+  const badDueDate = structuredClone(emptyFile);
+  badDueDate.assessment.dueDate = "2026-02-30";
+  const badDueDateParsed = parseAssessmentConfigFile(JSON.stringify(badDueDate));
+  assert(
+    !badDueDateParsed.ok && /assessment\.dueDate/.test(badDueDateParsed.error),
+    "an invalid due date is refused naming assessment.dueDate",
+  );
+  const oversizeParsed = parseAssessmentConfigFile(emptyText, {
+    byteLength: ASSESSMENT_CONFIG_FILE_MAX_BYTES + 1,
+  });
+  assert(
+    !oversizeParsed.ok && /larger than the 25 MB assessment configuration-file limit/.test(oversizeParsed.error),
+    "an over-cap Assessment file is refused before parsing",
+  );
+
+  // Build an Assessment with saved settings, ordered Questions (one weighted with
+  // embedded file/image/reference assets, one answer-key) and a named Examinee.
+  const employees = await listEmployees(organizationId);
+  if (employees.length === 0) throw new Error("The seeded Organization needs at least one Employee.");
+  const source = await createAssessment(organizationId, {
+    name: "Assessment config source",
+    description: "Full round-trip settings.",
+    type: "Using AI Skills",
+    timeLimitSeconds: 5400,
+    dueDate: "2026-12-31",
+  });
+  const configured = await updateAssessmentDraft(organizationId, source.id, {
+    weights: { output: 50, prompt: 40, token_efficiency: 10 },
+    attemptPolicy: { maxAttempts: 3, unlimitedAttempts: false, attemptAggregation: "average" },
+    examineeIds: [employees[0]!.id],
+  });
+  assert(configured?.examineeIds.length === 1, "the source Assessment carries one named Examinee");
+
+  const exportQuestionText = async (key: string): Promise<string> => {
+    const response = await exportConfigurationRoute(
+      request("GET", `/api/admin/questions/${key}/configuration/export`, cookie),
+      { params: Promise.resolve({ key }) },
+    );
+    assert(response.status === 200, `the seeded Question "${key}" exports a configuration file`);
+    return response.text();
+  };
+  const addQuestionFromText = async (assessmentId: number, text: string): Promise<string> => {
+    const response = await createAssessmentQuestionRoute(
+      request("POST", `/api/admin/assessments/${assessmentId}/questions`, cookie, {
+        mode: "import",
+        text,
+      }),
+      { params: Promise.resolve({ id: String(assessmentId) }) },
+    );
+    const body = (await response.json()) as { ok?: boolean; key?: string; error?: string };
+    assert(
+      response.status === 200 && body.ok === true && typeof body.key === "string",
+      `the seeded Question config imports into the source Assessment (${body.error ?? response.status})`,
+    );
+    return body.key!;
+  };
+  const weightedKey = await addQuestionFromText(
+    source.id,
+    await exportQuestionText("finance-gross-margin-bridge-workbook"),
+  );
+  const answerKeyKey = await addQuestionFromText(
+    source.id,
+    await exportQuestionText("it-json-incident-extraction"),
+  );
+  const sourceWeighted = await reload(organizationId, weightedKey);
+  const sourceAnswerKey = await reload(organizationId, answerKeyKey);
+  assert(
+    sourceAnswerKey.configuration === null && sourceWeighted.configuration !== null,
+    "the source Assessment carries one answer-key and one weighted Question",
+  );
+  // Reverse the creation order so the ordered Questions assertion proves the
+  // file carries the saved order, not creation order.
+  const reordered = await updateAssessmentDraft(organizationId, source.id, {
+    questionIds: [sourceAnswerKey.id, sourceWeighted.id],
+  });
+  assert(
+    reordered?.questions.map((question) => question.key).join(",") === `${answerKeyKey},${weightedKey}`,
+    "the source Assessment saves its Question order",
+  );
+
+  // Export from the saved state through the route.
+  const exportResponse = await exportAssessmentConfigRoute(
+    request("GET", `/api/admin/assessments/${source.id}/configuration/export`, cookie),
+    { params: Promise.resolve({ id: String(source.id) }) },
+  );
+  const exportedText = await exportResponse.text();
+  equal(exportResponse.status, 200, "the Assessment export route returns the configuration file");
+  assert(
+    (exportResponse.headers.get("content-disposition") ?? "").includes(
+      `filename*=UTF-8''${encodeURIComponent("Assessment config source-assessment-config.json")}`,
+    ),
+    "the export response carries the sanitised Assessment filename",
+  );
+  const secondExportResponse = await exportAssessmentConfigRoute(
+    request("GET", `/api/admin/assessments/${source.id}/configuration/export`, cookie),
+    { params: Promise.resolve({ id: String(source.id) }) },
+  );
+  equal(
+    await secondExportResponse.text(),
+    exportedText,
+    "two exports of the same saved Assessment state are byte-identical",
+  );
+  const parsed = parseAssessmentConfigFile(exportedText);
+  assert(parsed.ok, `the exported Assessment file parses (${parsed.ok ? "ok" : parsed.error})`);
+  if (!parsed.ok) return;
+  equal(parsed.file.format, ASSESSMENT_CONFIG_FILE_FORMAT, "the exported file is pfe-assessment-config/1");
+  equal(parsed.file.assessment.name, "Assessment config source", "the file carries the Assessment name");
+  equal(parsed.file.assessment.type, "Using AI Skills", "the file carries the Assessment type");
+  equal(parsed.file.assessment.description, "Full round-trip settings.", "the file carries the description");
+  equal(parsed.file.assessment.dueDate, "2026-12-31", "the file carries the due date");
+  equal(
+    parsed.file.assessment.weights,
+    { output: 50, prompt: 40, token_efficiency: 10 },
+    "the file carries the scoring weights",
+  );
+  equal(
+    parsed.file.assessment.attemptPolicy,
+    { maxAttempts: 3, unlimitedAttempts: false, attemptAggregation: "average" },
+    "the file carries the Attempt policy",
+  );
+  equal(parsed.file.assessment.timeLimitSeconds, 5400, "the file carries the time limit");
+  equal(
+    parsed.file.questions.map((question) => question.questionKey).join(","),
+    `${answerKeyKey},${weightedKey}`,
+    "the file carries the Questions in saved delivery order",
+  );
+  for (const entry of parsed.file.questions) {
+    const question = await reload(organizationId, entry.questionKey);
+    const [latest] = await configurationHistory(organizationId, question.id);
+    if (!latest) throw new Error(`The exported Question "${entry.questionKey}" has no saved version.`);
+    equal(entry.questionType, question.type, "the Question entry carries its fixed type");
+    equal(entry.title, question.title, "the Question entry carries its display title");
+    equal(entry.desiredAnswer, question.desiredAnswer, "the Question entry carries its Expected output");
+    equal(entry.version, latest.version, "the Question entry carries its saved version number");
+    equal(entry.snapshot, latest.snapshot, "the Question entry carries its full configuration snapshot");
+    equal(entry.hashes.configHash, latest.configHash, "the Question entry carries its fingerprints");
+  }
+  const exportedAnswerKey = parsed.file.questions[0]!;
+  const exportedWeighted = parsed.file.questions[1]!;
+  equal(exportedAnswerKey.assets.length, 0, "an answer-key Question entry carries no embedded Assets");
+  assert(
+    exportedAnswerKey.snapshot.configuration === null &&
+      (exportedAnswerKey.snapshot as unknown as Record<string, unknown>)["materials"] === undefined,
+    "an answer-key Question entry carries no configuration document or Materials",
+  );
+  const weightedConfiguration = exportedWeighted.snapshot.configuration;
+  if (!weightedConfiguration) throw new Error("The exported weighted Question needs its configuration.");
+  const referencedAssetIds = [
+    ...new Set([
+      ...weightedConfiguration.materials
+        .filter((item) => item.kind === "file" && typeof item.assetId === "number")
+        .map((item) => item.assetId as number),
+      ...(weightedConfiguration.referenceConversation?.turns ?? []).flatMap((turn) =>
+        (turn.attachments ?? [])
+          .filter((attachment) => attachment.source === "upload" && typeof attachment.assetId === "number")
+          .map((attachment) => attachment.assetId as number),
+      ),
+      ...(weightedConfiguration.referencePromptAttachments ?? [])
+        .filter((attachment) => attachment.source === "upload" && typeof attachment.assetId === "number")
+        .map((attachment) => attachment.assetId as number),
+    ]),
+  ];
+  assert(
+    referencedAssetIds.length > 0 &&
+      exportedWeighted.assets.map((asset) => asset.assetId).sort((a, b) => a - b).join(",") ===
+        [...referencedAssetIds].sort((a, b) => a - b).join(","),
+    "the weighted Question entry embeds every referenced Asset exactly once",
+  );
+  for (const asset of exportedWeighted.assets) {
+    const record = sourceWeighted.materialAssets.find((candidate) => candidate.id === asset.assetId);
+    assert(record !== undefined, "the embedded Asset belongs to the source Question");
+    equal(asset.contentHash, record!.contentHash, "the embedded Asset carries its content hash");
+    equal(asset.filename, record!.filename, "the embedded Asset carries its filename");
+    equal(asset.mimeType, record!.mimeType, "the embedded Asset carries its MIME type");
+    equal(asset.sizeBytes, record!.sizeBytes, "the embedded Asset carries its byte size");
+    const bytes = Uint8Array.from(Buffer.from(asset.base64, "base64"));
+    equal(sha256Bytes(bytes), record!.contentHash, "the embedded base64 bytes match the content hash");
+  }
+
+  // Import through the list route: a new draft Assessment + fresh Question keys,
+  // Assets recreated without the source deployment, no Examinees, source intact.
+  const importFile = structuredClone(parsed.file);
+  importFile.assessment.name = "Assessment config imported copy";
+  for (const entry of importFile.questions) {
+    entry.questionKey = `source-absent-${entry.questionKey}`;
+  }
+  const importText = serialiseAssessmentConfigFile(importFile);
+  const importResponse = await importAssessmentConfigRoute(
+    request("POST", "/api/admin/assessments/import", cookie, {
+      text: importText,
+      byteLength: new TextEncoder().encode(importText).byteLength,
+    }),
+  );
+  const importBody = (await importResponse.json()) as {
+    ok?: boolean;
+    assessmentId?: number;
+    questionKeys?: string[];
+    error?: string;
+  };
+  assert(
+    importResponse.status === 200 &&
+      importBody.ok === true &&
+      typeof importBody.assessmentId === "number" &&
+      Array.isArray(importBody.questionKeys),
+    `the Assessment config imports from the list route (${importBody.error ?? importResponse.status})`,
+  );
+  if (typeof importBody.assessmentId !== "number") return;
+  assert(importBody.assessmentId !== source.id, "import creates a new Assessment, never the source");
+  const imported = await getAssessment(organizationId, importBody.assessmentId);
+  if (!imported) throw new Error("The imported Assessment disappeared.");
+  equal(imported.status, "draft", "the imported Assessment starts as a Draft");
+  equal(imported.name, "Assessment config imported copy", "the imported Assessment keeps the file name");
+  equal(imported.type, "Using AI Skills", "the imported Assessment keeps the file type");
+  equal(imported.description, "Full round-trip settings.", "the imported Assessment keeps the description");
+  equal(imported.dueDate, "2026-12-31", "the imported Assessment keeps the due date");
+  equal(imported.weights, { output: 50, prompt: 40, token_efficiency: 10 }, "the imported Assessment keeps its weights");
+  equal(
+    imported.attemptPolicy,
+    { maxAttempts: 3, unlimitedAttempts: false, attemptAggregation: "average" },
+    "the imported Assessment keeps its Attempt policy",
+  );
+  equal(imported.timeLimitSeconds, 5400, "the imported Assessment keeps its time limit");
+  equal(imported.examineeIds.length, 0, "named Examinees are not in the file and are not imported");
+  equal(
+    imported.questions.map((question) => question.type).join(","),
+    `${exportedAnswerKey.questionType},${exportedWeighted.questionType}`,
+    "the imported Assessment keeps the Question order and types",
+  );
+  const [importedAnswerKeyKey, importedWeightedKey] = imported.questions.map((question) => question.key);
+  assert(
+    importedAnswerKeyKey !== answerKeyKey &&
+      importedWeightedKey !== weightedKey &&
+      importedAnswerKeyKey !== importedWeightedKey &&
+      imported.questions.every((question) => question.key !== weightedKey && question.key !== answerKeyKey),
+    "the imported Questions get fresh keys",
+  );
+  const importedWeighted = await reload(organizationId, importedWeightedKey!);
+  equal(importedWeighted.title, sourceWeighted.title, "the imported Question keeps its title");
+  equal(
+    importedWeighted.desiredAnswer,
+    sourceWeighted.desiredAnswer,
+    "the imported Question keeps its Expected output",
+  );
+  const assetIdentity = (assets: { contentHash: string; filename: string }[]): string =>
+    assets
+      .map((asset) => `${asset.contentHash}\u0000${asset.filename}`)
+      .sort()
+      .join("|");
+  equal(
+    assetIdentity(importedWeighted.materialAssets),
+    assetIdentity(sourceWeighted.materialAssets),
+    "the imported Question recreates the same content-addressed Assets",
+  );
+  assert(
+    importedWeighted.materialAssets.every(
+      (asset) => !sourceWeighted.materialAssets.some((sourceAsset) => sourceAsset.id === asset.id),
+    ),
+    "the imported Question owns new Asset rows, never the source Asset ids",
+  );
+  const storage = getObjectStorage();
+  for (const asset of importedWeighted.materialAssets) {
+    const object = await storage.getObject(asset.storageKey);
+    assert(object !== null, "the imported Asset bytes are available without the source deployment");
+    assert(
+      object !== null && sha256Bytes(object.body) === asset.contentHash,
+      "the imported Asset's stored bytes match its content hash",
+    );
+  }
+  const importedConfiguration = importedWeighted.configuration;
+  if (!importedConfiguration) throw new Error("The imported weighted Question has no configuration.");
+  const importedReferencedIds = [
+    ...new Set([
+      ...importedConfiguration.materials
+        .filter((item) => item.kind === "file" && typeof item.assetId === "number")
+        .map((item) => item.assetId as number),
+      ...(importedConfiguration.referenceConversation?.turns ?? []).flatMap((turn) =>
+        (turn.attachments ?? [])
+          .filter((attachment) => attachment.source === "upload" && typeof attachment.assetId === "number")
+          .map((attachment) => attachment.assetId as number),
+      ),
+      ...(importedConfiguration.referencePromptAttachments ?? [])
+        .filter((attachment) => attachment.source === "upload" && typeof attachment.assetId === "number")
+        .map((attachment) => attachment.assetId as number),
+    ]),
+  ];
+  assert(
+    importedReferencedIds.length > 0 &&
+      importedReferencedIds.every((id) => importedWeighted.materialAssets.some((asset) => asset.id === id)),
+    "every imported Material and reference upload is remapped to the new Question's Assets",
+  );
+  const sourceStill = await getAssessment(organizationId, source.id);
+  assert(
+    sourceStill !== null &&
+      sourceStill.name === "Assessment config source" &&
+      sourceStill.examineeIds.length === 1 &&
+      sourceStill.questions.map((question) => question.key).join(",") === `${answerKeyKey},${weightedKey}`,
+    "import never overwrites or changes the existing Assessment",
+  );
+
+  // Asset deduplication inside an imported Question: duplicate content under the
+  // same hash and filename shares one new immutable Asset row (ADR-0076).
+  const dedupFile = structuredClone(parsed.file);
+  dedupFile.assessment.name = "Assessment config dedup copy";
+  const dedupWeighted = dedupFile.questions[1]!;
+  const dedupConfiguration = dedupWeighted.snapshot.configuration;
+  if (!dedupConfiguration) throw new Error("The dedup fixture needs a weighted Question configuration.");
+  const dedupMaterial = dedupConfiguration.materials.find((item) => item.kind === "file");
+  if (!dedupMaterial || dedupMaterial.assetId === undefined) throw new Error("The source needs a file Material.");
+  const dedupAsset = dedupWeighted.assets.find((asset) => asset.assetId === dedupMaterial.assetId);
+  if (!dedupAsset) throw new Error("The first file Material Asset was not embedded.");
+  const duplicateSourceId = Math.max(...dedupWeighted.assets.map((asset) => asset.assetId)) + 5000;
+  dedupWeighted.assets.push({ ...dedupAsset, assetId: duplicateSourceId });
+  dedupConfiguration.materials.push({
+    ...dedupMaterial,
+    id: "duplicate-material-item",
+    title: "Duplicate content Material",
+    assetId: duplicateSourceId,
+  });
+  const dedupResponse = await importAssessmentConfigRoute(
+    request("POST", "/api/admin/assessments/import", cookie, {
+      text: serialiseAssessmentConfigFile(dedupFile),
+    }),
+  );
+  const dedupBody = (await dedupResponse.json()) as {
+    ok?: boolean;
+    assessmentId?: number;
+    questionKeys?: string[];
+    error?: string;
+  };
+  assert(
+    dedupResponse.status === 200 &&
+      dedupBody.ok === true &&
+      typeof dedupBody.questionKeys?.[1] === "string",
+    `duplicate embedded content imports through the Assessment file (${dedupBody.error ?? dedupResponse.status})`,
+  );
+  if (typeof dedupBody.questionKeys?.[1] !== "string") return;
+  const dedupCreated = await reload(organizationId, dedupBody.questionKeys[1]);
+  const dedupMaterials = (dedupCreated.configuration?.materials ?? []).filter((item) => item.kind === "file");
+  equal(
+    dedupMaterials.find((item) => item.id === dedupMaterial.id)?.assetId,
+    dedupMaterials.find((item) => item.id === "duplicate-material-item")?.assetId,
+    "duplicate identical content and filename shares one new Asset",
+  );
+  equal(
+    dedupCreated.materialAssets.filter((asset) => asset.contentHash === dedupAsset.contentHash).length,
+    1,
+    "duplicate identical content and filename records one immutable Asset row",
+  );
+
+  // Legacy v1 Question entries remain importable inside an Assessment file when
+  // their Asset ids resolve on the source Question named by the entry.
+  const seededExportResponse = await exportConfigurationRoute(
+    request("GET", "/api/admin/questions/finance-gross-margin-bridge-workbook/configuration/export", cookie),
+    { params: Promise.resolve({ key: "finance-gross-margin-bridge-workbook" }) },
+  );
+  const seededParsed = parseQuestionConfigFile(await seededExportResponse.text(), {
+    questionKey: "finance-gross-margin-bridge-workbook",
+    questionType: "conversation",
+  });
+  assert(seededParsed.ok, "the seeded Conversation exports its v2 Question file");
+  if (!seededParsed.ok) return;
+  const legacyQuestion = {
+    ...seededParsed.file,
+    format: QUESTION_CONFIG_FILE_LEGACY_FORMAT,
+    title: "Legacy imported Conversation",
+    desiredAnswer: "",
+  } as Record<string, unknown>;
+  delete legacyQuestion.assets;
+  const legacyAssessmentFile = {
+    format: ASSESSMENT_CONFIG_FILE_FORMAT,
+    exportedAt: "2026-12-17T09:00:00.000Z",
+    actor,
+    assessment: defaultSettings,
+    questions: [legacyQuestion],
+  };
+  const legacyResponse = await importAssessmentConfigRoute(
+    request("POST", "/api/admin/assessments/import", cookie, {
+      text: JSON.stringify(legacyAssessmentFile),
+    }),
+  );
+  const legacyBody = (await legacyResponse.json()) as {
+    ok?: boolean;
+    assessmentId?: number;
+    questionKeys?: string[];
+    error?: string;
+  };
+  assert(
+    legacyResponse.status === 200 &&
+      legacyBody.ok === true &&
+      typeof legacyBody.questionKeys?.[0] === "string",
+    `a legacy v1 Question entry imports inside an Assessment file (${legacyBody.error ?? legacyResponse.status})`,
+  );
+  if (typeof legacyBody.questionKeys?.[0] !== "string") return;
+  const legacyCreated = await reload(organizationId, legacyBody.questionKeys[0]);
+  assert(
+    legacyCreated.key !== "finance-gross-margin-bridge-workbook" &&
+      legacyCreated.materialAssets.length === seededParsed.file.assets.length,
+    "the legacy Question entry gets a fresh key and clones the resolved Assets",
+  );
+  equal(
+    assetIdentity(legacyCreated.materialAssets),
+    assetIdentity(seededParsed.file.assets),
+    "the legacy entry clones the source Question's Assets",
+  );
+
+  // Malformed, unsupported and over-cap imports fail through the route naming
+  // the offending part, and access rules match the other admin config routes.
+  const malformedResponse = await importAssessmentConfigRoute(
+    request("POST", "/api/admin/assessments/import", cookie, { text: "{ not json" }),
+  );
+  const malformedBody = (await malformedResponse.json()) as { error?: string };
+  assert(
+    malformedResponse.status === 422 && malformedBody.error === "This file is not valid JSON.",
+    "a malformed Assessment import fails 422 with a clear message",
+  );
+  const unsupportedResponse = await importAssessmentConfigRoute(
+    request("POST", "/api/admin/assessments/import", cookie, {
+      text: JSON.stringify({ ...emptyFile, format: "pfe-assessment-config/9" }),
+    }),
+  );
+  const unsupportedBody = (await unsupportedResponse.json()) as { error?: string };
+  assert(
+    unsupportedResponse.status === 422 && /format version is not supported/.test(unsupportedBody.error ?? ""),
+    "an unsupported Assessment import fails 422 with a clear message",
+  );
+  const overCapResponse = await importAssessmentConfigRoute(
+    request("POST", "/api/admin/assessments/import", cookie, {
+      text: importText,
+      byteLength: ASSESSMENT_CONFIG_FILE_MAX_BYTES + 1,
+    }),
+  );
+  const overCapBody = (await overCapResponse.json()) as { error?: string };
+  assert(
+    overCapResponse.status === 422 && /25 MB assessment configuration-file limit/.test(overCapBody.error ?? ""),
+    "an over-cap Assessment import fails 422 before parsing",
+  );
+  const badQuestionFile = structuredClone(parsed.file) as unknown as {
+    questions: { snapshot: { shell: Record<string, unknown> } }[];
+  };
+  badQuestionFile.questions[1]!.snapshot.shell.statement = 42;
+  const badQuestionResponse = await importAssessmentConfigRoute(
+    request("POST", "/api/admin/assessments/import", cookie, {
+      text: JSON.stringify(badQuestionFile),
+    }),
+  );
+  const badQuestionBody = (await badQuestionResponse.json()) as { error?: string };
+  assert(
+    badQuestionResponse.status === 422 && /questions\[1\]/.test(badQuestionBody.error ?? ""),
+    "a malformed nested Question is refused naming questions[1]",
+  );
+  const badAssetFile = structuredClone(parsed.file) as unknown as {
+    questions: { assets: { base64: string }[] }[];
+  };
+  badAssetFile.questions[1]!.assets[0]!.base64 = "not base64!";
+  const badAssetResponse = await importAssessmentConfigRoute(
+    request("POST", "/api/admin/assessments/import", cookie, {
+      text: JSON.stringify(badAssetFile),
+    }),
+  );
+  const badAssetBody = (await badAssetResponse.json()) as { error?: string };
+  assert(
+    badAssetResponse.status === 422 &&
+      /questions\[1\]/.test(badAssetBody.error ?? "") &&
+      /assets\[0\]/.test(badAssetBody.error ?? "") &&
+      /base64/.test(badAssetBody.error ?? ""),
+    "a malformed nested Asset is refused naming questions[1] and assets[0]",
+  );
+  const anonymousExport = await exportAssessmentConfigRoute(
+    request("GET", `/api/admin/assessments/${source.id}/configuration/export`, null),
+    { params: Promise.resolve({ id: String(source.id) }) },
+  );
+  equal(anonymousExport.status, 401, "an unauthenticated Assessment export is refused");
+  const anonymousImport = await importAssessmentConfigRoute(
+    request("POST", "/api/admin/assessments/import", null, { text: importText }),
+  );
+  equal(anonymousImport.status, 401, "an unauthenticated Assessment import is refused");
+  const crossOrigin = new Request("http://127.0.0.1:3100/api/admin/assessments/import", {
+    method: "POST",
+    headers: {
+      origin: "https://evil.example",
+      cookie,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ text: importText }),
+  });
+  const crossOriginImport = await importAssessmentConfigRoute(crossOrigin);
+  equal(crossOriginImport.status, 403, "a cross-origin Assessment import is refused");
+  const missingExport = await exportAssessmentConfigRoute(
+    request("GET", "/api/admin/assessments/999999/configuration/export", cookie),
+    { params: Promise.resolve({ id: "999999" }) },
+  );
+  equal(missingExport.status, 404, "a missing Assessment export is 404");
+}
+
 async function testSaveSemantics(organizationId: number, admin: AuthIdentity): Promise<void> {
   const actor = { userId: admin.userId, name: admin.name };
   const question = await reload(organizationId, "sales-northwind-risk-register");
@@ -3723,6 +4319,10 @@ testCase(
 testCase(
   "Question config v2 embeds Assets, imports without the source, deduplicates and keeps v1 compatible (#426)",
   withShared(({ organizationId, admin }) => testQuestionConfigV2EmbeddedAssets(organizationId, admin)),
+);
+testCase(
+  "Assessment config file exports and imports saved settings, ordered Questions and embedded Assets (#427)",
+  withShared(({ organizationId, admin }) => testAssessmentConfigFileContractAndRoundTrip(organizationId, admin)),
 );
 testCase(
   "save appends an immutable version and drops Ready",
