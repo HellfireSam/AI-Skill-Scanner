@@ -45,7 +45,8 @@
 .rev-fluency .Dashboard_standing__6IZZ5 {
   grid-column: 2;
   grid-row: 1 / span 2;
-  justify-content: center;
+  justify-content: flex-start;
+  align-self: start;
 }
 /* 25 — the larger label descriptions use a little of the card's bottom padding */
 .rev-fluency {
@@ -77,7 +78,7 @@
 }
 .rev-def dd {
   margin: 0;
-  font-size: calc(var(--fs-small) * 1.08);
+  font-size: calc(var(--fs-small) * 1.23);
   line-height: 1.25;
   color: var(--fc-mut);
 }
@@ -290,5 +291,13 @@
   }
   .rev-grid .Dashboard_dueRow__ZlPAN {
     flex: none;
+  }
+}
+
+/* Narrower desktop widths: the same four columns have less room per description,
+   so step the description type down a little to keep 1280×800 on one screen. */
+@media (max-width: 1320px) {
+  .rev-def dd {
+    font-size: calc(var(--fs-small) * 1.16);
   }
 }

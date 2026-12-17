@@ -388,4 +388,21 @@ bar, the dial and the learner label are unchanged. Fit stays single-screen at 14
 1366×768, 1440×790 and 1920×1080 (at 1280/1366 the short-canvas auto-height layout gives the card
 the extra ~5px it needs and the page still fits the viewport).
 
+
+## Revision round 15 — "Your standing" removed, bar raised, descriptions larger (2026-12-17)
+
+**R15-1 — no "Your standing" heading; the ladder sits at the top.** The `<h3>Your standing</h3>` is
+removed and the standing block is top-aligned (`align-self: start`, `justify-content: flex-start`).
+At 1440 the four labels above the band now start at ~213.5px (was ~241px) and the horizontal band
+at ~232px (was ~256px), about 24–27px higher; the four labels and the loaded/active wash stay.
+
+**R15-2 — description type up again.** Descriptions step from ~14px to **~16px**
+(`calc(var(--fs-small) * 1.23)`, line-height 1.25); at 1440 the longest (Practicing) is 8 lines
+and the block ends at 414.8px against the card bottom of 423.2px. The card height stays 252.7px
+with no clipping. Under 1320px wide the descriptions use ~14.5px (`* 1.16`) so the narrower
+four-column text still fits; 1280×800 stays one screen. The dial, learner label and four labels
+above the band are unchanged.
+
+**Fit.** No page scroll at 1440×900, 1280×800, 1366×768, 1440×790, 1390×720 or 1920×1080.
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.
