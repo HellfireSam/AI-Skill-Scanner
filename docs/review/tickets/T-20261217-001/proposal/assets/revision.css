@@ -1,0 +1,212 @@
+/* T-20261217-001 — issue comments 1–15 applied to the current shipped Employee
+   dashboard baseline. Loaded after current-src.css and the baseline reset, so it
+   only changes what the comments ask for; the shipped tokens and components stay. */
+
+/* 1 — bring the top bar to the front, covering the hero visuals behind it */
+.Dashboard_app__lJYGg .site-header {
+  position: relative;
+  z-index: 5;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+}
+
+/* 2 — no "Score" caption under the dial number (the element is removed); keep
+   the number centred in the wheel */
+.rev-fluency .Dashboard_dialCenter__ZTHJT {
+  gap: 0;
+}
+
+/* 5 — learner label descriptions in place of the percentile sentence and the
+   Department / Function / Organization columns under the ladder */
+.rev-defs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--vs) * 3px) 10px;
+  margin: calc(var(--vs) * 4px) -6px 0;
+}
+.rev-def {
+  min-width: 0;
+  padding: calc(var(--vs) * 2px) 6px;
+  border-radius: 8px;
+}
+.rev-def dt {
+  font-family: var(--rf-serif);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--fc-ink);
+}
+.rev-def dd {
+  margin: 2px 0 0;
+  font-size: calc(var(--fs-small) * 0.9);
+  line-height: 1.28;
+  color: var(--fc-mut);
+}
+.rev-def--current {
+  background: var(--rf-wash-2);
+}
+
+/* 6–8 — Learning progress: two assessment counts, no course counter and no
+   meta lines */
+.rev-grid .Dashboard_stats__boFLM {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rev-grid .Dashboard_statLabel__tUEuH {
+  min-height: 0;
+}
+.rev-grid .Dashboard_learnBody__7cKGM {
+  justify-content: center;
+  gap: calc(var(--vs) * 20px);
+}
+
+/* 11 — Key takeaways takes the score-breakdown slot (row 2, left) and the
+   performance card takes the full-width bottom row */
+.rev-grid {
+  grid-template-rows: 1.30fr 0.89fr 0.86fr;
+}
+.rev-grid > .Dashboard_take__Puwbu {
+  grid-column: auto;
+}
+.rev-grid > .rev-performance {
+  grid-column: 1 / -1;
+}
+
+/* 12 — Key takeaways becomes three columns; Next Steps is the right column */
+.rev-grid .Dashboard_takeBody__WWJ_v {
+  grid-template-columns: 0.88fr 0.90fr 1.22fr;
+}
+.rev-grid .Dashboard_takeCol__MP_Xm {
+  padding: 0 clamp(12px, 1.4vw, 20px);
+}
+.rev-grid .Dashboard_takeCol__MP_Xm:first-child {
+  padding-left: 0;
+}
+.rev-grid .Dashboard_takeCol__MP_Xm:last-child {
+  padding-right: 0;
+}
+/* the 3-column takeaways card is denser than the shipped full-width row */
+.rev-grid .Dashboard_takeColHeading__rf1zJ {
+  margin-bottom: calc(var(--vs) * 6px);
+}
+.rev-grid .Dashboard_takeList__IH0Yc {
+  gap: calc(var(--vs) * 8px);
+}
+.rev-grid .Dashboard_takeItem__Y2uRn {
+  line-height: 1.45;
+}
+.rev-takeNext svg {
+  color: var(--fc-accent);
+}
+.rev-courses {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--vs) * 5px);
+}
+.rev-course a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 7px;
+  text-decoration: none;
+}
+.rev-course-num {
+  font-size: var(--fs-small);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--fc-accent);
+  font-variant-numeric: tabular-nums;
+}
+.rev-course-main {
+  min-width: 0;
+  display: block;
+  line-height: 1.25;
+}
+.rev-course-title {
+  font-size: calc(var(--fs-body) * 0.93);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--fc-ink);
+}
+.rev-course-meta {
+  font-size: calc(var(--fs-small) * 0.92);
+  line-height: 1.25;
+  color: var(--fc-mut);
+  white-space: nowrap;
+}
+.rev-course a:hover .rev-course-title {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 10 — Upcoming Assessments rows carry status, title and action only; tighten
+   the rows so all four fit without a scrollbar */
+.rev-grid .Dashboard_dueRow__ZlPAN {
+  padding: calc(var(--vs) * 2px) 0;
+}
+.rev-grid .Dashboard_start__JiT5o {
+  height: calc(var(--vs) * 32px);
+}
+
+/* 13–15 — Your Performance: no peer average, chart title "Score", single-series
+   bars spread across the full-width card */
+.rev-performance .Dashboard_breakdownBody__IX_Rw {
+  grid-template-columns: minmax(0, 0.42fr) minmax(0, 2fr);
+}
+.rev-performance .Dashboard_peers__lYxAc {
+  justify-content: center;
+}
+.rev-performance .Dashboard_peerRow__M_XIB {
+  margin-top: 0;
+}
+.rev-performance .Dashboard_groups__zsqxd {
+  display: flex;
+}
+.rev-performance .Dashboard_group__PP1vN {
+  flex: 1 1 0;
+}
+.rev-performance .Dashboard_xRow__F1yCn {
+  display: flex;
+}
+.rev-performance .Dashboard_xCell__hI5Vk {
+  flex: 1 1 0;
+}
+.rev-performance .Dashboard_bars__uWK4S {
+  gap: 0;
+}
+.rev-performance .Dashboard_barColumn__LwK3v {
+  width: clamp(36px, 4vw, 64px);
+}
+.rev-performance .Dashboard_chartTop__SmkkP {
+  line-height: 1.2;
+}
+.rev-performance .Dashboard_chartMain__DDl9_ {
+  margin-top: calc(var(--vs) * 4px);
+}
+.rev-performance .Dashboard_xRow__F1yCn {
+  margin-top: calc(var(--vs) * 3px);
+}
+
+/* Below the 1440×900 single-screen canvas the revised dashboard has more content
+   than the shipped compression can absorb, so the page scrolls like the other
+   product surfaces instead of clipping a card. 1440×900 and taller stay one screen. */
+@media (max-height: 860px) {
+  .Dashboard_app__lJYGg {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .Dashboard_grid__n8kD9.rev-grid {
+    flex: none;
+    grid-template-rows: auto auto auto;
+  }
+  .rev-grid .Dashboard_due__HH7CY {
+    flex: none;
+    overflow: visible;
+  }
+  .rev-grid .Dashboard_dueRow__ZlPAN {
+    flex: none;
+  }
+}

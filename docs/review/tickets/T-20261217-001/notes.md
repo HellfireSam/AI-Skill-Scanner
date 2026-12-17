@@ -69,3 +69,86 @@ baseline; this ticket only holds the new revision baseline.
   here. Refreshing the source tree remains a separate, post-merge step.
 - No ticket status change, no confirmation, no implementation; the revision direction is the
   issuer's to choose after comments.
+
+## Revision — issuer comments 1–15 applied (2026-12-17)
+
+The issuer wrote fifteen comments on the baseline; the revised screen is `proposal/employee-dashboard.html`
+(registered on `employee-home`). The baseline mimic is kept unregistered at
+`proposal/employee-dashboard-baseline.html` for comparison. `proposal/assets/current-src.css` is
+unchanged; all edits are in the revised HTML and the new `proposal/assets/revision.css`.
+
+**Comments applied.**
+
+1. **Top bar covers the hero.** The shared white header now sits above the hero (`position: relative;
+   z-index: 5`), so the orange art starts under the bar instead of showing through it.
+2. **No "Score" caption** under the dial number; the number stays centred in the wheel.
+3. **"47th percentile" → "Above 47% of peers"** under the large learner label. (The meaning is the
+   same percentile; the wording changes only.)
+4. **Movement line removed** ("-100 points since …").
+5. **Learner-label descriptions replace the block under the ladder.** The percentile sentence and
+   the Department / Function / Organization percentile columns are gone; in their place are the
+   four issuer-supplied descriptions (Foundational, Emerging, Practicing, Fluent) in a compact
+   2×2 grid, with the current label (Practicing) washed in the product's active-band tint. The
+   ladder, labels and current marker stay.
+6. **Courses completed stat removed.**
+7. **"Outstanding" stat → "Upcoming Assessments"**, with the count now **1** (the old 3 counted
+   two courses + one Assessment; with the course counter gone, the assessment-only count matches
+   the page head's "1 Assessment outstanding" and the single not-started row). The stat's trophy
+   icon was swapped to the shipped calendar icon to match the new label (a small semantic icon
+   adjustment, not requested).
+8. **Stat metas removed** — "(2 courses · 1 assessment)", "(of 4 delivered)" and the course
+   counter's "(of 10 in the library)" are all gone.
+9. **"Outstanding work" → "Upcoming Assessments"** card title. Rows stay as shipped (one Not
+   started, three Completed with View report); only the title and metas change.
+10. **Due meta lines removed** — every `Dashboard_dueMeta__WkWKF` ("Assessment · Completed … ·
+    Final Score … · from Attempt 1") is gone; rows carry the status chip, title and action only.
+11. **Key takeaways swapped with Score breakdown.** Key takeaways now takes the row-2 left slot;
+    Your Performance moves to the full-width bottom row.
+12. **Next Steps column added** on the right of Key takeaways: three recommended courses from the
+    Foundational AI Skills category (the below-80-target category in Your Performance), numbered,
+    with the length inline, linked to the Course Library row anchors in T-20261214-008. The two
+    existing coaching columns (What you do well, What to improve) are unchanged.
+13. **Peer average removed** from the card: the "Your performance vs peers" heading, the Peer
+    average number, the chart legend and the grey peer bar/value in each group are gone. The
+    chart shows only the employee's own score per type; the 80 target line and its below/above
+    target labels stay.
+14. **"Score breakdown" → "Your Performance"** (issuer's capitalisation).
+15. **Chart title "Mean of completed assessments" → "Score".**
+
+**Notes and open points.**
+
+- **Recommended courses are category-based, not gap-based.** The seeded Vendor spend audit Attempt
+  recorded no improvements, so "What to improve" still reads "No improvements were recorded on
+  this Attempt." The Next Steps courses are the Foundational AI Skills ones because that category
+  is below the 80 target (50). If Next steps should follow recorded coaching gaps instead, that
+  needs a recommendation rule (a separate data/spec decision); the mock can be re-pointed once
+  agreed.
+- **Page-head status strip** still reads "1 Assessment outstanding" (lowercase) — it was not in
+  comments 7/9, which target the stat label and the card title. The "All Assessments →" link in
+  the card head is unchanged.
+- **Upcoming Assessments rows** still include the three completed Assessments with View report
+  (the shipped home read model combines outstanding and recently completed work). If the renamed
+  card should list only upcoming rows, that is a read-model/filter change to confirm separately;
+  the mock currently keeps the shipped rows and only removes their meta lines.
+- **Fit rule.** At 1440×900 and 1920×1080 the revised dashboard is still one screen with no page
+  scroll and no clipped card (the 720px grid is split 296 / 203 / 196, and the cards' content fits
+  at 1440×900). The added label descriptions and course column no longer fit the shipped
+  compression at shorter canvases, so below 860px height the page switches to a scrolling
+  layout (cards content-height, nothing clipped) instead of the shipped `overflow: hidden`. This
+  applies to 1280×800, 1366×768 and the ticket-viewer iframe; flag if single-screen at those
+  sizes is still required (it would need smaller type/less copy).
+- **Wide screens** keep the shipped full-bleed 1440 type/card sizes (no proportional scaling);
+  the open T-20261214-005 sizing decision still applies to both dashboards.
+- **Baseline retained:** `proposal/employee-dashboard-baseline.html` (the 1:1 mimic; still
+  pixel-identical to the running app with chrome hidden). Links to it are not registered in
+  `ticket.json`.
+
+**Files.** `proposal/employee-dashboard.html` (revised), `proposal/assets/revision.css` (new),
+`proposal/employee-dashboard-baseline.html` (baseline reference, new); `proposal/assets/current-src.css`
+unchanged.
+
+**Checks.** No console/network errors; the three recommended-course links resolve to the T-008
+Course Library anchors; baseline and revised screens both open full-tab from the review server.
+Screenshots were kept in `/tmp`, not committed as evidence.
+
+**Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.
