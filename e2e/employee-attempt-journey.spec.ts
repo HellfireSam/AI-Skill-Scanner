@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
+import { expectAnswerKeyReport } from "./support/answer-key-report";
 
 /**
  * Browser coverage for the employee **Attempt journey** (#343, T-20261214-006;
@@ -334,14 +335,16 @@ test("employee Attempt journey: start, clock, exit, overlays, submit, report, ne
         new RegExp(`/employee/assessments/${assessmentId}/result\\?attempt=1$`),
       );
       await expect(employee.getByRole("heading", { name: "Assessment report" })).toBeVisible();
-      // v5 Dossier C: Next steps replaces Recommended courses; a full-marks
-      // MCQ-only Attempt shows the honest fallback and no per-Question result heading.
-      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
+      // The one-card answer-key report: the Fluent label with all four
+      // definitions, the peer fallback below the wheel and the three Foundational
+      // AI Skills Next steps; no Recommended courses or per-Question heading.
+      await expectAnswerKeyReport(employee, "Fluent");
+      await expect(employee.getByText("Assessment comparison", { exact: true })).toBeVisible();
       await expect(
-        employee.getByText("No recommended next steps for this Attempt.", { exact: true }),
+        employee.getByText(
+          "No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.",
+        ),
       ).toBeVisible();
-      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
-      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
       // The report never offers Retake/New attempt; they live on the list.
       await expect(employee.getByRole("link", { name: /Retake|New attempt/i })).toHaveCount(0);
       await expect(employee.getByRole("button", { name: /Retake|New attempt/i })).toHaveCount(0);

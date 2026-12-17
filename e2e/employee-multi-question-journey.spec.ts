@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
+import { expectAnswerKeyReport } from "./support/answer-key-report";
 
 /**
  * Browser coverage for the **MCQ quiz walkthrough** (#372/#373, building on the
@@ -28,7 +29,8 @@ import { createOwnedMcqQuestion } from "./support/owned-questions";
  *   → answering Question 2 enables the one **Submit assessment**; it persists
  *     the answer and opens exactly one consolidated Assessment report
  *     (Attempt 1 of 1): the answer-key Questions complete immediately with Final
- *     Score 100, no learner label, no recommended next steps, and no per-Question
+ *     Score 100, the one-card answer-key report (Fluent label, peer fallback and
+ *     foundation Next steps), and no per-Question
  *     report link
  *   → Back to home and the Assessments list reflect the finished Attempt (Final
  *     Score, Completed row, View report to the same report); the policy is
@@ -463,23 +465,16 @@ test("multi-Question Attempt: arrow navigation, saved answers, early-Submit refu
       );
       await expect(attemptOne).toContainText("Highest score");
 
-      // MCQ-only report: no learner label, no weighted breakdown, the Next steps
-      // fallback (both Questions were answered correctly), no Recommended courses
-      // and no per-Question result heading or Session-report link.
-      await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
-      await expect(employee.getByText("Answer-key-only Assessment", { exact: true })).toBeVisible();
-      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
-      await expect(
-        employee.getByText("No recommended next steps for this Attempt.", { exact: true }),
-      ).toBeVisible();
+      // Answer-key report: the Fluent label with all four definitions, the peer
+      // fallback below the wheel and the three Foundational AI Skills Next steps;
+      // no Recommended courses, no per-Question result heading or Session link.
+      await expectAnswerKeyReport(employee, "Fluent");
+      await expect(employee.getByText("Assessment comparison", { exact: true })).toBeVisible();
       await expect(
         employee.getByText(
-          "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
-          { exact: true },
+          "No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.",
         ),
       ).toBeVisible();
-      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
-      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
       await expect(employee.getByRole("link", { name: /View Attempts/i })).toHaveCount(0);
       await expect(employee.getByRole("link", { name: /Retake|New attempt/i })).toHaveCount(0);
       await expect(employee.getByRole("button", { name: /Retake|New attempt/i })).toHaveCount(0);

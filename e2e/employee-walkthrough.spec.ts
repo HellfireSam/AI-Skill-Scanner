@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
+import { expectAnswerKeyReport } from "./support/answer-key-report";
 
 /**
  * The employee walkthrough on a fresh **pilot** seed (#348; settled decisions,
@@ -434,22 +435,16 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
       await expect(
         employee.getByRole("img", { name: "This Attempt's overall score 100.0 out of 100" }),
       ).toBeVisible();
-      await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
-      await expect(employee.getByText("Answer-key-only Assessment", { exact: true })).toBeVisible();
-      // v5 Dossier C: Next steps replaces Recommended courses; a full-marks
-      // MCQ-only Attempt shows the honest fallback and no learner label.
-      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
-      await expect(
-        employee.getByText("No recommended next steps for this Attempt.", { exact: true }),
-      ).toBeVisible();
+      // The one-card answer-key report: the Fluent label with all four
+      // definitions, the peer fallback below the wheel and the three Foundational
+      // AI Skills Next steps.
+      await expectAnswerKeyReport(employee, "Fluent");
+      await expect(employee.getByText("Assessment comparison", { exact: true })).toBeVisible();
       await expect(
         employee.getByText(
-          "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
-          { exact: true },
+          "No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.",
         ),
       ).toBeVisible();
-      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
-      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
 
       // The Attempts selector lives inside the report and marks the viewed Attempt.
       const attempts = employee.getByRole("group", { name: "Attempts" });
@@ -661,21 +656,9 @@ test("employee walkthrough: home → outstanding Assessment → Question → Sub
         employee.getByRole("img", { name: "This Attempt's overall score 0.0 out of 100" }),
       ).toBeVisible();
 
-      // A below-full MCQ-only Attempt maps to the catalogue's MCQ course in Next
-      // steps, linked to its Course Library row with its category and length.
-      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
-      const nextStepLink = employee.getByRole("link", {
-        name: "Choosing the Right Prompt: Evidence over Folklore",
-      });
-      await expect(nextStepLink).toHaveAttribute(
-        "href",
-        "/employee/course-library#choosing-the-right-prompt",
-      );
-      const nextStep = nextStepLink.locator("xpath=ancestor::li");
-      await expect(nextStep).toContainText("Building AI Skills · 30 min");
-      expect(await nextStep.getAttribute("data-course-slug")).toBe("choosing-the-right-prompt");
-      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
-      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
+      // A below-full answer-key Attempt still uses the same format: the
+      // Foundational label and the three Foundational AI Skills Next steps.
+      await expectAnswerKeyReport(employee, "Foundational");
 
       // The Attempts selector lists Attempt 1 then Attempt 2; Attempt 2 is viewed
       // and Attempt 1 carries the Final Score source flag and report link.

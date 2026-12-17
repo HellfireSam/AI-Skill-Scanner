@@ -8,14 +8,15 @@
  *
  * - mixed 74.4 (MCQ 66.7 · SP 81.4 · Conversation 75.0);
  * - mixed with one Question counted 0 → 49.4;
- * - MCQ-only → 66.7 (no dimensions, no learner label);
+ * - MCQ-only → 66.7 (no dimensions, learner label Practicing, foundation Next steps);
  * - weighted-only → 78.2 (Deliverable 76.8 · Prompting 77.5 · Token 88.2);
  * - weighted-only with one counted 0 → 40.7.
  *
  * And covers the settled behaviours: pending judge → `scoring`, in-progress →
  * `incomplete`, comparison thresholds (average and percentile from ≥1 peer
- * Attempt, honest no-peers-yet fallback, self excluded, strict-lower percentile), learner label only with a
- * weighted Question, general prompting advice from Rubric Field outcomes, explicit
+ * Attempt, honest no-peers-yet fallback, self excluded, strict-lower percentile), learner label
+ * on every completed Attempt (including answer-key-only / Ordering), foundation Next steps for
+ * answer-key-only, general prompting advice from Rubric Field outcomes, explicit
  * behaviour/course mapping and courses ≤3 with Course Library anchors, feedback
  * coverage and legacy fallbacks, the 0-rule wording, the context line with Final
  * Score + source Attempt, and the report actions (no Retake).
@@ -661,8 +662,9 @@ suite("employee-assessment-report", async () => {
     equal(scoredZero.notes.zero, null, "a scored zero is not described as 'could not be scored'");
   }
 
-  console.log("MCQ-only: score, no dimensions, no label, no invented feedback");
+  console.log("MCQ-only: score, learner label, no dimensions and the foundation Next steps");
   {
+    const foundationSlugs = ["prompting-foundations", "structuring-ai-output", "defining-your-audience"];
     const mcq = computeEmployeeAssessmentReport(
       buildInput({
         seeds: [mcqSeed()],
@@ -674,24 +676,78 @@ suite("employee-assessment-report", async () => {
     equal(mcq.makeup, "answer-key", "MCQ-only make-up");
     equal(mcq.dimensions.length, 0, "MCQ-only has no dimension rows");
     equal(mcq.weightingLine, null, "MCQ-only has no weighting line");
-    equal(mcq.learnerLabel, null, "MCQ-only gets no learner label");
-    equal(mcq.labelAvailable, false, "the learner label is not available without a weighted Question");
-    assert(mcq.notes.labelUnavailable !== null, "the honest no-label explanation is present");
-    equal(
-      mcq.notes.breakdownUnavailable,
-      "The score is the answer-key share across all Questions. There are no weighted dimension rows for this Assessment, so no dimension breakdown is shown.",
-      "the MCQ-only breakdown note is present",
-    );
+    equal(mcq.learnerLabel?.name, "Practicing", "MCQ-only shows the learner label for 66.7");
+    equal(mcq.labelAvailable, true, "the learner label is available on a completed answer-key-only Attempt");
     equal(mcq.strengths.length, 0, "MCQ-only invents no strengths");
     equal(mcq.gaps.length, 0, "MCQ-only invents no gaps");
-    assert(mcq.notes.feedbackEmpty !== null && mcq.notes.feedbackEmpty.includes("Multiple choice"), "the empty-feedback copy is honest about answer-key Questions");
-    equal(mcq.courses.map((course) => course.slug), ["choosing-the-right-prompt"], "a below-full MCQ maps to the catalogue's MCQ course");
-    equal(mcq.courses[0]?.href, courseLibraryHref("choosing-the-right-prompt"), "MCQ course links to its library anchor");
+    equal(
+      mcq.courses.map((course) => course.slug),
+      foundationSlugs,
+      "answer-key-only Next steps list the three Foundational AI Skills courses",
+    );
+    equal(
+      mcq.courses.map((course) => course.category).join(","),
+      "Foundational AI Skills,Foundational AI Skills,Foundational AI Skills",
+      "the Next steps courses come from the AI foundation category",
+    );
+    equal(mcq.courses.map((course) => course.lengthMinutes).join(","), "25,20,20", "the Next steps courses use the catalogue lengths");
+    for (const course of mcq.courses) {
+      equal(course.href, courseLibraryHref(course.slug), `${course.slug} links to its library anchor`);
+    }
+    assert(mcq.courses.every((course) => course.slug !== "choosing-the-right-prompt"), "answer-key-only does not offer the answer-key concept course");
+    assert(
+      Object.values(mcq.notes).every((value) => value === null),
+      "the answer-key-only completed report carries no no-info notes",
+    );
+
+    const mcqWithPeers = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [mcqSeed()],
+        resultState: "completed",
+        weights: null,
+        cohort: [
+          { attemptId: 501, employeeId: 51, attemptNumber: 1, score: 50 },
+          { attemptId: 502, employeeId: 52, attemptNumber: 1, score: 70 },
+        ],
+      }),
+    );
+    equal(mcqWithPeers.comparison?.averageAvailable, true, "answer-key-only shows the peer average once peers exist");
+    equal(mcqWithPeers.comparison?.average, 60, "answer-key-only peer average comes from the cohort");
+    equal(mcqWithPeers.comparison?.percentileAvailable, true, "answer-key-only shows the percentile once peers exist");
+    equal(mcqWithPeers.comparison?.percentile, 50, "answer-key-only percentile is the strict-lower share");
+    equal(
+      mcqWithPeers.comparison?.percentileSentence,
+      "You scored higher than 50% of employees who completed this Assessment.",
+      "answer-key-only percentile sentence uses the shared wording",
+    );
+
+    const unanswered = computeEmployeeAssessmentReport(
+      buildInput({
+        seeds: [mcqSeed({ outcomeStatus: null })],
+        resultState: "completed",
+        weights: null,
+      }),
+    );
+    equal(unanswered.zeroQuestionCount, 1, "an unanswered answer-key Question still counts as 0 in the result");
+    equal(unanswered.notes.zero, null, "the answer-key-only format shows no counted-as-zero note");
   }
 
   console.log("Ordering and answer-key-only reports (#404)");
   {
-    // Ordering-only full marks: answer-key-only copy, no label, no feedback, no course.
+    const foundationSlugs = ["prompting-foundations", "structuring-ai-output", "defining-your-audience"];
+    const assertFoundationNextSteps = (report: AssessmentReportModel, label: string) => {
+      equal(
+        report.courses.map((course) => course.slug),
+        foundationSlugs,
+        `${label}: Next steps list the three Foundational AI Skills courses`,
+      );
+      assert(
+        report.courses.every((course) => course.category === "Foundational AI Skills"),
+        `${label}: all Next steps courses come from the AI foundation category`,
+      );
+    };
+
+    // Ordering-only full marks: the same one-card answer-key report format as MCQ.
     const orderingPerfect = computeEmployeeAssessmentReport(
       buildInput({ seeds: [orderingSeed()], resultState: "completed" }),
     );
@@ -700,36 +756,32 @@ suite("employee-assessment-report", async () => {
     equal(orderingPerfect.composition.multipleChoice, 0, "Ordering is not counted as Multiple choice");
     equal(orderingPerfect.dimensions.length, 0, "an Ordering-only report shows no dimension rows");
     equal(orderingPerfect.weightingLine, null, "an Ordering-only report has no weighting line");
-    equal(orderingPerfect.learnerLabel, null, "an Ordering-only Attempt gets no learner label");
-    equal(orderingPerfect.labelAvailable, false, "the learner label is not available without a weighted Question");
+    equal(orderingPerfect.learnerLabel?.name, "Fluent", "an Ordering-only Attempt shows the learner label for 100");
+    equal(orderingPerfect.labelAvailable, true, "the Ordering-only Attempt's label is available");
     assert(
-      orderingPerfect.notes.labelUnavailable?.includes("answer-key-only Assessment") === true,
-      "the no-label fallback names an answer-key-only Assessment",
+      Object.values(orderingPerfect.notes).every((value) => value === null),
+      "the Ordering-only completed report carries no no-info notes",
     );
-    assert(
-      orderingPerfect.notes.feedbackEmpty?.includes(
-        "Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys",
-      ) === true,
-      "the empty-feedback copy names both answer-key Question Types",
-    );
-    equal(orderingPerfect.courses.length, 0, "a full-marks Ordering Attempt offers no course");
+    assertFoundationNextSteps(orderingPerfect, "Ordering-only 100");
 
-    // Ordering-only below full marks: the answer-key concept course is the Next step.
+    // Ordering-only below full marks: still the foundation Next steps, no answer-key concept course.
     const orderingBelow = computeEmployeeAssessmentReport(
       buildInput({
         seeds: [orderingSeed({ weightedTotal: 0, outputScore: 0 })],
         resultState: "completed",
       }),
     );
-    equal(
-      orderingBelow.courses.map((course) => course.slug),
-      ["choosing-the-right-prompt"],
-      "a below-full Ordering Attempt offers the answer-key concept course",
+    equal(orderingBelow.learnerLabel?.name, "Foundational", "an Ordering-only 0 maps to Foundational");
+    equal(orderingBelow.labelAvailable, true, "an Ordering-only 0 still shows a learner label");
+    assertFoundationNextSteps(orderingBelow, "Ordering-only 0");
+    assert(
+      !orderingBelow.courses.some((course) => course.slug === "choosing-the-right-prompt"),
+      "an answer-key-only Ordering Attempt does not offer the answer-key concept course",
     );
     equal(orderingBelow.strengths.length, 0, "a below-full Ordering Attempt invents no strengths");
     equal(orderingBelow.gaps.length, 0, "a below-full Ordering Attempt invents no field gaps");
 
-    // Mixed answer-key-only (Multiple choice + Ordering): answer-key-only copy and one course.
+    // Mixed answer-key-only (Multiple choice + Ordering): the same answer-key report format.
     const answerKeyOnly = computeEmployeeAssessmentReport(
       buildInput({
         seeds: [mcqSeed(), orderingSeed({ weightedTotal: 0, outputScore: 0 })],
@@ -742,19 +794,13 @@ suite("employee-assessment-report", async () => {
     equal(answerKeyOnly.composition.multipleChoice, 1, "the mixed answer-key-only composition counts Multiple choice");
     equal(answerKeyOnly.composition.ordering, 1, "the mixed answer-key-only composition counts Ordering");
     equal(answerKeyOnly.dimensions.length, 0, "a mixed answer-key-only report shows no dimension rows");
+    equal(answerKeyOnly.learnerLabel?.name, "Foundational", "a mixed answer-key-only Attempt shows the learner label for its score");
+    equal(answerKeyOnly.labelAvailable, true, "a mixed answer-key-only Attempt's label is available");
     assert(
-      answerKeyOnly.notes.labelUnavailable?.includes("answer-key-only Assessment") === true,
-      "a mixed answer-key-only Attempt uses the answer-key-only no-label copy",
+      Object.values(answerKeyOnly.notes).every((value) => value === null),
+      "a mixed answer-key-only completed report carries no no-info notes",
     );
-    assert(
-      answerKeyOnly.notes.feedbackEmpty?.includes("Answer-key Questions (Multiple choice and Ordering)") === true,
-      "a mixed answer-key-only Attempt explains empty feedback as answer-key",
-    );
-    equal(
-      answerKeyOnly.courses.map((course) => course.slug),
-      ["choosing-the-right-prompt"],
-      "a below-full mixed answer-key-only Attempt offers the answer-key concept course once",
-    );
+    assertFoundationNextSteps(answerKeyOnly, "Multiple choice plus Ordering");
 
     // Mixed weighted + Ordering: the Ordering row, weighting line and Next step are present.
     const mixedOrdering = computeEmployeeAssessmentReport(
@@ -885,7 +931,7 @@ suite("employee-assessment-report", async () => {
     );
   }
 
-  console.log("Learner label bands and only-when-weighted");
+  console.log("Learner label bands on every completed Attempt");
   {
     // Four T-005 bands: Foundational [0, 40), Emerging [40, 65), Practicing [65, 85), Fluent [85, 100].
     equal(learnerLabelForScore(0).name, "Foundational", "0 is Foundational");

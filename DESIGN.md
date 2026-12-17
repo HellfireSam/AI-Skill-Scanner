@@ -915,42 +915,53 @@ mentions "demo".
   stays resumable. There is no per-Question Submit & evaluate, Submit conversation, handoff overlay,
   per-Question score or Previous-question link outside the arrows.
 - **Assessment report** (`/employee/assessments/[assessmentId]/result`, `?attempt=<n>`; the bare route
-  opens the latest Attempt): the **Dossier C** layout (T-20261214-002 / T-20261214-006) wired to real
-  data on the shared 52px header. Hero: **Assessment report**, identity line, composition strip, Final
-  Score context, and only **Back to home** + **Return to Assessments** (tab-aware; no View Attempts, no
+  opens the latest Attempt) wired to real data on the shared 52px header. Hero: **Assessment report**,
+  identity line, composition strip naming **Multiple choice** and **Ordering** separately, Final Score
+  context, and only **Back to home** + **Return to Assessments** (tab-aware; no View Attempts, no
   Retake/New attempt). The **Attempts** selector sits in the content area under the hero: Attempt N,
   score, date, selected state, the **Highest score** (or other aggregation) flag on the Final Score
-  source. A full-height left rail carries the overall score ring, the Assessment comparison (peer
-  average and percentile at their thresholds, or the honest fallback), and the learner label — the four
-  **Foundational / Emerging / Practicing / Fluent** bands with their issuer definitions stacked at
-  their natural height; only when the version has a weighted Question, otherwise **No learner label
-  for this Assessment** with the answer-key-only explanation (Multiple choice-only, Ordering-only or
-  mixed answer-key-only). The composition strip names **Multiple choice** and **Ordering** separately.
-  The right column
-  carries **Next steps** (up to three course rows with plain `1 2 3` numerals, category · length, and
-  the **Open Course Library** footer; fallback **No recommended next steps for this Attempt.**), **Result
-  breakdown** (a small **Weighting** line names each dimension's question share for a weighted or
-  mixed Attempt; dimension rows carry their weights — a mixed Attempt shows the Multiple choice and/or
-  Ordering row beside the weighted rows, an answer-key-only Attempt instead reads **Answer-key-only
-  Assessment** — and, when the cohort qualifies, peer value + marker + "Peer average" legend;
-  otherwise no peer markers), and two-up **What you did well** / **What to work on** general prompting
-  advice, each card showing at most its three highest-priority advice sentences from the shared
-  catalogue (never a field label or key, Question detail, stored overview, prompting-tip line or
-  met / not-met status). Empty-feedback and coverage notes use plain feedback language:
-  answer-key Questions (Multiple choice and Ordering) are scored against their answer keys and
-  record no field outcomes, and missing stored commentary is not a coverage caveat; a below-full
-  answer-key Attempt offers the answer-key concept course when that dimension is active or the
-  Assessment is answer-key-only (never when it is inactive). Any dimension with
-  weight 0 is removed entirely from the report — no breakdown row, no related gap and no related
-  course. States: **incomplete**, **scoring**, and completed (with the
-  zero-flag note); no per-Question detail. Context wording is `first score` / `latest score` /
-  `highest score` / `average score`; the source Attempt is named when the Final Score comes from a
-  different Attempt. At 1440×900 the report fits one screen with no page scroll; the left rail and score
-  ring scale with the viewport while short screens hide the Next steps footer. The Dossier C surface
-  declares its approved five-step type scale and three text colours (`#000`, `#4c5056`, `#c52b09`)
-  as report-scoped custom properties in `ReportBody.module.css`, with the design's legibility floors;
-  this is the documented report-surface exception to the global token sheet, matching the locked
-  T-20261214-006 / T-002 proposal.
+  source. A completed report has two layouts:
+  - **Weighted or mixed Attempt — Dossier C** (T-20261214-002 / T-20261214-006): a full-height left
+    rail carries the overall score ring, the Assessment comparison (peer average and percentile at
+    their thresholds, or the honest fallback), and the learner label — the four **Foundational /
+    Emerging / Practicing / Fluent** bands with their issuer definitions stacked at their natural
+    height. The right column carries **Next steps** (up to three course rows from the recorded gaps,
+    with plain `1 2 3` numerals, category · length, and the **Open Course Library** footer; fallback
+    **No recommended next steps for this Attempt.**), **Result breakdown** (a small **Weighting** line
+    names each dimension's question share; dimension rows carry their weights — a mixed Attempt shows
+    the Multiple choice and/or Ordering row beside the weighted rows — and, when the cohort qualifies,
+    peer value + marker + "Peer average" legend; otherwise no peer markers), and two-up **What you did
+    well** / **What to work on** general prompting advice, each card showing at most its three
+    highest-priority advice sentences from the shared catalogue (never a field label or key, Question
+    detail, stored overview, prompting-tip line or met / not-met status). A below-full answer-key
+    Question in a mixed Attempt offers the answer-key concept course only while that dimension is
+    active. Empty-feedback and coverage notes use plain feedback language: answer-key Questions
+    (Multiple choice and Ordering) are scored against their answer keys and record no field outcomes,
+    and missing stored commentary is not a coverage caveat. Any dimension with weight 0 is removed
+    entirely from the report — no breakdown row, no related gap and no related course.
+  - **Completed answer-key-only Attempt (Multiple choice and/or Ordering, no weighted Question) — the
+    one-card answer-key layout** (T-20261216-001, approved option G): one card in three columns. The
+    left column carries the score wheel under the **Overall score** overline and the **Assessment
+    comparison** below the wheel (the same peer average/percentile wording and thresholds, or the
+    honest no-peers fallback), never beside the wheel. The middle column carries **Your learner label**
+    with the active band name and all four band definitions (one highlighted card naming the range and
+    the issuer definition). The right column carries **Next steps** with the three **Foundational AI
+    Skills** courses (category · length, plain `1 2 3` numerals, **Open Course Library** footer) —
+    always those three regardless of score, and never the answer-key concept course. There are no
+    dimension rows, feedback cards, zero note, no-label/no-breakdown/no-feedback notes or fallback
+    cards; only the **Attempts** selector and Final Score context remain outside the card. Every
+    completed Attempt shows its learner label, including answer-key-only and Ordering Attempts.
+  States: **incomplete**, **scoring**, and completed (with the zero-flag note on Dossier C only); no
+  per-Question detail. Context wording is `first score` / `latest score` / `highest score` /
+  `average score`; the source Attempt is named when the Final Score comes from a different Attempt.
+  At 1440×900 the report fits one screen with no page scroll; the weighted/mixed rail and score ring
+  scale with the viewport and short screens (max-height 800px) hide the Next steps footer; the
+  answer-key-only layout's type follows the approved 14px answer-key
+  scale (42px score, 26px label name, 15px titles, 14px definitions, 11.5–12px meta/overline at the
+  1.02 employee scale). Both layouts declare the three report text colours (`#000`, `#4c5056`,
+  `#c52b09`) as report-scoped custom properties in `ReportBody.module.css`, with the design's
+  legibility floors; this is the documented report-surface exception to the global token sheet,
+  matching the locked T-20261214-006 / T-002 and T-20261216-001 proposal.
 - **Course Library** (`/employee/course-library`): the shared 52px header, white hero ("Course
   Library" + subtitle + **Back to home** over the art), "All courses" heading/description/count
   (**10 courses · 3 categories**), and the ten-course grouped table — category group rows **Foundational

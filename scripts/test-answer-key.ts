@@ -483,24 +483,36 @@ suite("answer-key", async () => {
     const report = computeEmployeeAssessmentReport(built.input);
     equal(
       report.labelAvailable,
-      !answerKey,
-      `${type}: only a weighted Attempt offers a learner label`,
+      true,
+      `${type}: every completed Attempt offers its learner label`,
     );
     equal(
-      report.learnerLabel === null,
-      answerKey,
-      `${type}: an answer-key-only Attempt has no learner label`,
+      report.learnerLabel?.name,
+      "Fluent",
+      `${type}: the completed report maps the 100 score to its learner label`,
     );
     equal(
       report.dimensions.length === 0,
       answerKey,
       `${type}: an answer-key-only report shows no dimension rows`,
     );
-    equal(
-      report.notes.feedbackEmpty !== null && report.notes.feedbackEmpty.includes("answer key"),
-      answerKey,
-      `${type}: only an answer-key-only report explains the empty feedback by its answer key`,
-    );
+    if (answerKey) {
+      equal(
+        report.courses.map((course) => course.slug).join(","),
+        "prompting-foundations,structuring-ai-output,defining-your-audience",
+        `${type}: the answer-key-only report lists the three Foundational AI Skills courses`,
+      );
+      equal(
+        report.notes.feedbackEmpty,
+        null,
+        `${type}: the answer-key-only report carries no empty-feedback no-info note`,
+      );
+    } else {
+      assert(
+        report.notes.feedbackEmpty !== null && report.notes.feedbackEmpty.includes("no scored field outcomes"),
+        `${type}: the weighted report keeps its honest empty-feedback note`,
+      );
+    }
   }
 
   console.log("the Assessment builder names Multiple choice and Ordering as answer-key, non-weighted (#404)");

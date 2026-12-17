@@ -963,7 +963,7 @@ test("pilot acceptance: admin preview and Ready replay, employee Conversation an
         ),
       ).toBeVisible();
       await expect(
-        employee.getByText(/Scoring in progress|Result breakdown|No learner label for this Assessment/),
+        employee.getByText(/Scoring in progress|Result breakdown|Your learner label/),
       ).toBeVisible();
       // No per-Question report surface, no retired report furniture, no Retake.
       await expect(employee.getByRole("tab", { name: "Overview" })).toHaveCount(0);

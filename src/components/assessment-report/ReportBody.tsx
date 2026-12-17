@@ -91,7 +91,12 @@ export function ReportBody({ report, presentation }: ReportBodyProps) {
   return (
     <>
       {showsResult ? <AttemptsStrip report={report} /> : null}
-      {showsResult ? <ResultGrid report={report} presentation={presentation} notes={notes} /> : null}
+      {showsResult && makeup === "answer-key" ? (
+        <AnswerKeyResult report={report} presentation={presentation} notes={notes} />
+      ) : null}
+      {showsResult && makeup !== "answer-key" ? (
+        <ResultGrid report={report} presentation={presentation} notes={notes} />
+      ) : null}
 
       {showsScoring ? (
         <PendingPanel
@@ -151,8 +156,138 @@ function AttemptsStrip({ report }: { report: AssessmentReportViewModel }) {
   );
 }
 
+/* ------------------------------------------------- shared report parts */
+
+/** The score gauge, shared by the Dossier rail and the answer-key report. */
+function ScoreGauge({ score, label }: { score: number; label: string }) {
+  const gaugeRadius = 66;
+  const gaugeCircumference = 2 * Math.PI * gaugeRadius;
+  const gaugeOffset = gaugeCircumference * (1 - clampPercent(score) / 100);
+  return (
+    <div className={styles.gauge}>
+      <div className={styles.gaugeWrap}>
+        <svg viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+          <circle cx="80" cy="80" r="66" fill="none" stroke="var(--grey-100)" strokeWidth="12" />
+          <circle
+            className={styles.gaugeArc}
+            cx="80"
+            cy="80"
+            r="66"
+            fill="none"
+            stroke="var(--orange)"
+            strokeWidth="12"
+            strokeLinecap="round"
+            transform="rotate(-90 80 80)"
+            strokeDasharray={gaugeCircumference}
+            strokeDashoffset={gaugeOffset}
+          />
+        </svg>
+        <div className={styles.gaugeCenter} role="img" aria-label={label}>
+          <span className={styles.gaugeNum}>{fmt(score)}</span>
+          <span className={styles.gaugeOut}>/ 100</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The learner label and its four definitions; shared by both report formats. */
+function LearnerLabel({
+  label,
+  caveat,
+}: {
+  label: AssessmentReportViewModel["learnerLabel"];
+  caveat?: string | null;
+}) {
+  if (!label) return null;
+  return (
+    <>
+      <div className={styles.labelHead}>
+        <span className={styles.eyebrow}>Your learner label</span>
+        <span className={styles.labelName}>{label.name}</span>
+      </div>
+      <div className={styles.labelCards}>
+        {LEARNER_LABEL_BANDS.map((entry) => {
+          const current = entry.name === label.name;
+          return (
+            <div
+              key={entry.name}
+              className={`${styles.labelCard} ${current ? styles.labelCardCurrent : ""}`}
+              aria-current={current ? "true" : undefined}
+            >
+              <span className={styles.lcardTop}>
+                <span className={styles.lcardName}>{entry.name}</span>
+                <span className={styles.lcardRange}>{entry.range}</span>
+              </span>
+              <span className={styles.lcardCopy}>{entry.copy}</span>
+            </div>
+          );
+        })}
+      </div>
+      {caveat ? <p className={styles.caveat}>{caveat}</p> : null}
+    </>
+  );
+}
+
+/** Next steps: up to three course rows, or the honest fallback. */
+function NextSteps({
+  report,
+  notes,
+  titleId,
+}: {
+  report: AssessmentReportViewModel;
+  notes: AssessmentReportNotes;
+  titleId: string;
+}) {
+  return (
+    <>
+      <div className={`${styles.cardHead} ${styles.nextHead}`}>
+        <h2 className={styles.cardTitle} id={titleId}>
+          Next steps
+        </h2>
+      </div>
+      {report.courses.length > 0 ? (
+        <>
+          <ol className={styles.nextList}>
+            {report.courses.map((course, index) => (
+              <li key={course.slug} className={styles.step} data-course-slug={course.slug}>
+                <span className={styles.stepNum} aria-hidden="true">
+                  {index + 1}
+                </span>
+                <div className={styles.stepMain}>
+                  <a className={styles.stepTitle} href={course.href}>
+                    {course.name}
+                  </a>
+                  <span className={styles.stepMeta}>
+                    {course.category} · {course.lengthMinutes} min
+                  </span>
+                </div>
+                <span className={styles.stepArrow} aria-hidden="true">
+                  <ArrowIcon />
+                </span>
+              </li>
+            ))}
+          </ol>
+          <a className={styles.nextFooter} href={report.courseLibraryHref}>
+            Open Course Library
+            <span className={styles.nextFooterArrow} aria-hidden="true">
+              <ArrowIcon />
+            </span>
+          </a>
+        </>
+      ) : (
+        <div className={styles.nextEmpty}>
+          <p className={styles.emptyTitle}>{notes.coursesEmpty}</p>
+          <p className={styles.note}>{notes.coursesEmptyNote}</p>
+        </div>
+      )}
+    </>
+  );
+}
+
 /* ------------------------------------------------------------ result grid */
 
+/** C · Dossier: the report for a completed weighted or mixed Attempt. */
 function ResultGrid({
   report,
   presentation,
@@ -163,19 +298,11 @@ function ResultGrid({
   notes: AssessmentReportNotes;
 }) {
   const score = report.attemptScore ?? 0;
-  const gaugeRadius = 66;
-  const gaugeCircumference = 2 * Math.PI * gaugeRadius;
-  const gaugeOffset = gaugeCircumference * (1 - clampPercent(score) / 100);
   const scoreLabel = `This ${presentation.subject}'s overall score ${fmt(score)} out of 100`;
-  const learnerLabel = report.learnerLabel;
   const showPeerLegend = report.dimensions.some((dimension) => dimension.peerAverage !== null);
 
   return (
-    <div
-      className={`${styles.repGrid} ${report.makeup === "answer-key" ? styles.answerKeyGrid : ""}`}
-      data-fit="grid"
-      data-makeup={report.makeup}
-    >
+    <div className={styles.repGrid} data-fit="grid" data-makeup={report.makeup}>
       {/* C · Dossier rail: score ring, peer comparison, learner label. */}
       <section
         className={`${styles.repCard} ${styles.railCard}`}
@@ -183,30 +310,7 @@ function ResultGrid({
         data-fit="card"
       >
         <div className={styles.scoreBody}>
-          <div className={styles.gauge}>
-            <div className={styles.gaugeWrap}>
-              <svg viewBox="0 0 160 160" aria-hidden="true" focusable="false">
-                <circle cx="80" cy="80" r="66" fill="none" stroke="var(--grey-100)" strokeWidth="12" />
-                <circle
-                  className={styles.gaugeArc}
-                  cx="80"
-                  cy="80"
-                  r="66"
-                  fill="none"
-                  stroke="var(--orange)"
-                  strokeWidth="12"
-                  strokeLinecap="round"
-                  transform="rotate(-90 80 80)"
-                  strokeDasharray={gaugeCircumference}
-                  strokeDashoffset={gaugeOffset}
-                />
-              </svg>
-              <div className={styles.gaugeCenter} role="img" aria-label={scoreLabel}>
-                <span className={styles.gaugeNum}>{fmt(score)}</span>
-                <span className={styles.gaugeOut}>/ 100</span>
-              </div>
-            </div>
-          </div>
+          <ScoreGauge score={score} label={scoreLabel} />
           <div className={styles.compareBlock}>
             <ComparisonSide comparison={report.comparison} />
           </div>
@@ -215,40 +319,7 @@ function ResultGrid({
         <hr className={styles.topRule} />
 
         <div className={styles.labelBlock}>
-          <div className={styles.labelHead}>
-            <span className={styles.eyebrow}>Your learner label</span>
-            {learnerLabel ? <span className={styles.labelName}>{learnerLabel.name}</span> : null}
-          </div>
-          {learnerLabel ? (
-            <>
-              <div className={styles.labelCards}>
-                {LEARNER_LABEL_BANDS.map((entry) => {
-                  const current = entry.name === learnerLabel.name;
-                  return (
-                    <div
-                      key={entry.name}
-                      className={`${styles.labelCard} ${current ? styles.labelCardCurrent : ""}`}
-                      aria-current={current ? "true" : undefined}
-                    >
-                      <span className={styles.lcardTop}>
-                        <span className={styles.lcardName}>{entry.name}</span>
-                        <span className={styles.lcardRange}>{entry.range}</span>
-                      </span>
-                      <span className={styles.lcardCopy}>{entry.copy}</span>
-                    </div>
-                  );
-                })}
-              </div>
-              {presentation.learnerLabelCaveat ? (
-                <p className={styles.caveat}>{presentation.learnerLabelCaveat}</p>
-              ) : null}
-            </>
-          ) : (
-            <div className={styles.labelNa}>
-              <span className={styles.naHelper}>No learner label for this Assessment</span>
-              <p className={styles.naCopy}>{notes.labelUnavailable}</p>
-            </div>
-          )}
+          <LearnerLabel label={report.learnerLabel} caveat={presentation.learnerLabelCaveat} />
         </div>
       </section>
 
@@ -258,46 +329,7 @@ function ResultGrid({
         aria-labelledby="result-next-title"
         data-fit="card"
       >
-        <div className={`${styles.cardHead} ${styles.nextHead}`}>
-          <h2 className={styles.cardTitle} id="result-next-title">
-            Next steps
-          </h2>
-        </div>
-        {report.courses.length > 0 ? (
-          <>
-            <ol className={styles.nextList}>
-              {report.courses.map((course, index) => (
-                <li key={course.slug} className={styles.step} data-course-slug={course.slug}>
-                  <span className={styles.stepNum} aria-hidden="true">
-                    {index + 1}
-                  </span>
-                  <div className={styles.stepMain}>
-                    <a className={styles.stepTitle} href={course.href}>
-                      {course.name}
-                    </a>
-                    <span className={styles.stepMeta}>
-                      {course.category} · {course.lengthMinutes} min
-                    </span>
-                  </div>
-                  <span className={styles.stepArrow} aria-hidden="true">
-                    <ArrowIcon />
-                  </span>
-                </li>
-              ))}
-            </ol>
-            <a className={styles.nextFooter} href={report.courseLibraryHref}>
-              Open Course Library
-              <span className={styles.nextFooterArrow} aria-hidden="true">
-                <ArrowIcon />
-              </span>
-            </a>
-          </>
-        ) : (
-          <div className={styles.nextEmpty}>
-            <p className={styles.emptyTitle}>{notes.coursesEmpty}</p>
-            <p className={styles.note}>{notes.coursesEmptyNote}</p>
-          </div>
-        )}
+        <NextSteps report={report} notes={notes} titleId="result-next-title" />
       </section>
 
       {/* Result breakdown */}
@@ -367,12 +399,7 @@ function ResultGrid({
               </div>
             ))}
           </div>
-        ) : (
-          <div className={styles.breakdownNa}>
-            <span className={styles.naHelper}>Answer-key-only Assessment</span>
-            <p className={styles.naCopy}>{notes.breakdownUnavailable}</p>
-          </div>
-        )}
+        ) : null}
         {notes.zero ? <p className={styles.note}>{notes.zero}</p> : null}
       </section>
 
@@ -396,6 +423,53 @@ function ResultGrid({
         emptyNote={notes.gapsEmpty ?? notes.feedbackEmpty}
         footerNotes={[notes.feedback, notes.feedbackCoverage]}
       />
+    </div>
+  );
+}
+
+/**
+ * Completed answer-key-only report (Multiple choice and/or Ordering, no weighted
+ * Question): the approved one-card layout — score wheel with the peer comparison
+ * below it, the learner label with all four definitions, and the three
+ * Foundational AI Skills Next steps. No dimension rows, feedback cards or
+ * no-info notes.
+ */
+function AnswerKeyResult({
+  report,
+  presentation,
+  notes,
+}: {
+  report: AssessmentReportViewModel;
+  presentation: ReportPresentation;
+  notes: AssessmentReportNotes;
+}) {
+  const score = report.attemptScore ?? 0;
+  const scoreLabel = `This ${presentation.subject}'s overall score ${fmt(score)} out of 100`;
+  return (
+    <div className={styles.answerKeyReport} data-fit="grid" data-makeup={report.makeup}>
+      <section
+        className={`${styles.repCard} ${styles.answerKeyCard}`}
+        aria-label="Score, learner label and Next steps"
+        data-fit="card"
+      >
+        <div className={styles.answerKeyColumns}>
+          <div className={styles.answerKeyScore}>
+            <div className={styles.answerKeyWheel}>
+              <span className={styles.overline}>Overall score</span>
+              <ScoreGauge score={score} label={scoreLabel} />
+            </div>
+            <div className={styles.compareBlock}>
+              <ComparisonSide comparison={report.comparison} />
+            </div>
+          </div>
+          <div className={styles.answerKeyLabel}>
+            <LearnerLabel label={report.learnerLabel} caveat={presentation.learnerLabelCaveat} />
+          </div>
+          <section className={styles.answerKeyNext} aria-labelledby="result-next-title">
+            <NextSteps report={report} notes={notes} titleId="result-next-title" />
+          </section>
+        </div>
+      </section>
     </div>
   );
 }

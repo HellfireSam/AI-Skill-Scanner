@@ -7,6 +7,7 @@ import {
   expectOrderingScrambled,
   orderingTexts,
 } from "./support/owned-questions";
+import { expectAnswerKeyReport } from "./support/answer-key-report";
 
 /**
  * Browser coverage for the **Ordering** Question Type and browser journey (#401,
@@ -33,8 +34,9 @@ import {
  *     in the submitted order, not a fresh scramble; Next returns to Question 2
  *   → leaving Question 2 in its stable scrambled (wrong) order and clicking the
  *     one Submit assessment opens the consolidated Assessment report: score 50
- *     (100 + 0), composition Ordering: 2, answer-key-only wording, no learner
- *     label and the answer-key concept course as Next steps
+ *     (100 + 0), composition Ordering: 2, the one-card answer-key report (the
+ *     Emerging label with all four definitions, the peer fallback below the
+ *     wheel and the three Foundational AI Skills Next steps)
  *   → the admin Session reports for both Ordering Sessions show the Answer-key
  *     plate: the exact-order match for Question 1 and the mismatch for Question 2
  *     (with the optional Rationale).
@@ -345,22 +347,17 @@ test("Ordering: admin authoring, Ready/publish, preview answer key, employee scr
       ).toBeVisible();
       await expect(employee.getByText("Ordering: 2", { exact: true })).toBeVisible();
       await expect(employee.getByText("Multiple choice: 0", { exact: true })).toBeVisible();
-      await expect(employee.getByText("No learner label for this Assessment", { exact: true })).toBeVisible();
-      await expect(employee.getByText("Answer-key-only Assessment", { exact: true })).toBeVisible();
+      // Ordering is treated like Multiple choice in the Assessment report format:
+      // the one-card answer-key report with the Emerging label (50), the peer
+      // fallback below the wheel and the three Foundational AI Skills Next steps.
+      await expectAnswerKeyReport(employee, "Emerging");
+      await expect(employee.getByText("Assessment comparison", { exact: true })).toBeVisible();
       await expect(
-        employee
-          .getByText("Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys")
-          .first(),
+        employee.getByText(
+          "No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.",
+        ),
       ).toBeVisible();
       await expect(employee.getByText("Multiple choice-only Assessment", { exact: true })).toHaveCount(0);
-      // Below full (50), the answer-key-only Attempt offers the answer-key concept
-      // course from the catalogue and links to its Course Library row.
-      const course = employee.getByRole("link", {
-        name: "Choosing the Right Prompt: Evidence over Folklore",
-      });
-      await expect(course).toBeVisible();
-      await expect(course).toHaveAttribute("href", "/employee/course-library#choosing-the-right-prompt");
-      await expect(employee.getByText("No recommended next steps for this Attempt.")).toHaveCount(0);
       // No per-Question report link leaks into the employee report.
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
 

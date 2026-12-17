@@ -47,6 +47,7 @@ import type {
   QuestionType,
 } from "../src/lib/types";
 import { isWeightedQuestionType } from "../src/lib/types";
+import { LEARNER_LABEL_BANDS } from "../src/lib/learner-labels";
 import { assert, equal, renderToStaticMarkup, suite } from "../tests/harness/index";
 
 /**
@@ -807,8 +808,10 @@ suite("assessment-report-body", async () => {
 
     // The report computation stays read-only: the model's notes still name an
     // Attempt, while the preview presentation supplies Preview Run wording
-    // without rewriting a model string.
-    const empty = previewReportFor([mcqSeed({ weightedTotal: 100 })]);
+    // without rewriting a model string. (The empty Next steps/feedback fixture is
+    // a weighted Attempt whose judge failed; answer-key-only reports now have the
+    // foundation courses and no no-info notes.)
+    const empty = previewReportFor([openSeed({ outcome: "failed" })]);
     equal(
       empty.notes.coursesEmpty,
       "No recommended next steps for this Attempt.",
@@ -821,7 +824,7 @@ suite("assessment-report-body", async () => {
     );
     assert(
       empty.notes.feedbackEmpty !== null &&
-        empty.notes.feedbackEmpty.includes("no feedback for this Attempt."),
+        empty.notes.feedbackEmpty.includes("no scored field outcomes, so there is no feedback."),
       "the read-only model keeps its Attempt feedback note",
     );
     const emptyText = textFromHtml(
@@ -843,7 +846,7 @@ suite("assessment-report-body", async () => {
       "the preview context supplies the Preview Run fallback note",
     );
     assert(
-      emptyText.includes("no feedback for this Preview Run."),
+      emptyText.includes("This Preview Run has no scored field outcomes, so there is no feedback."),
       "the preview context supplies the Preview Run empty-feedback note",
     );
     assert(
@@ -879,9 +882,9 @@ suite("assessment-report-body", async () => {
       "the preview body never prints Attempt note wording",
     );
 
-    // The employee default wording is unchanged.
+    // The employee default wording is unchanged (weighted failed fixture).
     const employeeDefault = computeEmployeeAssessmentReport(
-      buildReportInput({ seeds: [mcqSeed({ weightedTotal: 100 })], weights: null }),
+      buildReportInput({ seeds: [openSeed({ outcome: "failed" })] }),
     );
     equal(
       employeeDefault.notes.coursesEmpty,
@@ -1043,15 +1046,89 @@ suite("assessment-report-body", async () => {
     equal(cardCount(scoringHtml), 0, "the employee scoring state renders no result cards");
   }
 
-  console.log("Completed MCQ-only: Next steps fallback, below-full MCQ course and no dimension rows");
+  console.log("Answer-key-only reports (MCQ, Ordering and mixed) and mixed Ordering reports");
   {
     const presentationFor = (report: AssessmentReportModel) =>
       attemptReportPresentation({
         scoringActions: actionLink("Refresh report", report.reportHref),
         incompleteActions: actionLink("Continue assessment", report.actions.continueAssessmentHref),
       });
+    const foundationNextSteps = [
+      {
+        slug: "prompting-foundations",
+        title: "Prompting Foundations: Role, Task and Context",
+        meta: "Foundational AI Skills · 25 min",
+      },
+      {
+        slug: "structuring-ai-output",
+        title: "Structuring AI Output: Formats and Sections",
+        meta: "Foundational AI Skills · 20 min",
+      },
+      {
+        slug: "defining-your-audience",
+        title: "Defining Your Audience in AI Prompts",
+        meta: "Foundational AI Skills · 20 min",
+      },
+    ];
+    const assertAnswerKeyBody = (
+      html: string,
+      label: string,
+      expectedLabelName: string,
+      options: { previewFrame?: boolean } = {},
+    ) => {
+      const text = textFromHtml(html);
+      equal(cardCount(html), 1, `${label}: the answer-key report renders one card`);
+      assert(html.includes('data-fit="grid"'), `${label}: the answer-key report uses the shared fit grid`);
+      assert(html.includes('data-makeup="answer-key"'), `${label}: the answer-key report carries the answer-key makeup`);
+      assert(text.includes("Overall score"), `${label}: labels the score wheel`);
+      assert(text.includes("Your learner label"), `${label}: labels the learner label`);
+      assert(
+        new RegExp(`class="labelName">${expectedLabelName}<`).test(html),
+        `${label}: the active learner label is ${expectedLabelName}`,
+      );
+      for (const band of LEARNER_LABEL_BANDS) {
+        assert(text.includes(band.name), `${label}: names ${band.name}`);
+        assert(text.includes(band.range), `${label}: prints the ${band.name} range`);
+        assert(text.includes(band.copy), `${label}: prints the ${band.name} definition`);
+      }
+      assert(html.includes('aria-current="true"'), `${label}: highlights the current learner label band`);
+      assert(text.includes("Next steps"), `${label}: renders Next steps`);
+      for (const course of foundationNextSteps) {
+        assert(text.includes(course.title), `${label}: renders ${course.title}`);
+        assert(text.includes(course.meta), `${label}: prints ${course.meta}`);
+        assert(
+          html.includes(`href="/employee/course-library#${course.slug}"`),
+          `${label}: links ${course.slug} to its Course Library row`,
+        );
+        assert(html.includes(`data-course-slug="${course.slug}"`), `${label}: tags ${course.slug} as a Next step`);
+      }
+      assert(text.includes("Open Course Library"), `${label}: keeps the Course Library footer`);
+      for (const removed of [
+        "No learner label for this Assessment",
+        "Answer-key-only Assessment",
+        "The score is the answer-key share",
+        "Result breakdown",
+        "What you did well",
+        "What to work on",
+        "No recommended next steps for this Attempt.",
+        "Choosing the Right Prompt: Evidence over Folklore",
+        "This Attempt's result",
+        "Recommended courses",
+        "Attempt context",
+        "Token Efficiency",
+        "counted as 0",
+        "Feedback is based on",
+      ]) {
+        assert(!text.includes(removed), `${label}: renders no ${removed}`);
+      }
+      if (!options.previewFrame) {
+        assert(!text.includes("—"), `${label}: has no visible em-dash`);
+      }
+      return text;
+    };
 
-    // Perfect MCQ-only: no gap, so Next steps shows the honest fallback.
+    // Perfect MCQ-only with no peers: label Fluent, the honest peer fallback and
+    // the three foundation courses (never the answer-key concept course).
     const perfect = computeEmployeeAssessmentReport(
       buildReportInput({ seeds: [mcqSeed({ weightedTotal: 100 })], weights: null }),
     );
@@ -1060,66 +1137,54 @@ suite("assessment-report-body", async () => {
     const perfectHtml = renderToStaticMarkup(
       createElement(ReportBody, { report: perfect, presentation: presentationFor(perfect) }),
     );
-    const perfectText = textFromHtml(perfectHtml);
-    for (const copy of [
-      "Next steps",
-      "No recommended next steps for this Attempt.",
-      "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
-      "No learner label for this Assessment",
-      "Answer-key-only Assessment",
-      "The score is the answer-key share across all Questions.",
-      "What you did well",
-      "What to work on",
-      "Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys",
-    ]) {
-      assert(perfectText.includes(copy), `the completed MCQ body renders ${copy}`);
-    }
-    for (const removed of [
-      "This Attempt's result",
-      "Recommended courses",
-      "Open Course Library",
-      "Attempt context",
-      "Token Efficiency",
-    ]) {
-      assert(!perfectText.includes(removed), `the completed MCQ body has no ${removed}`);
-    }
-    assert(!perfectText.includes("—"), "the completed MCQ body has no visible em-dash");
+    const perfectText = assertAnswerKeyBody(perfectHtml, "MCQ-only 100", "Fluent");
+    assert(
+      perfectText.includes(
+        "No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.",
+      ),
+      "the MCQ-only body shows the honest no-peers-yet comparison below the wheel",
+    );
 
-    // Below-full MCQ-only: the catalogue's MCQ course is the one Next step.
+    // Below-full MCQ-only: still every foundation course; the label follows the score.
     const below = computeEmployeeAssessmentReport(
       buildReportInput({ seeds: [mcqSeed({ weightedTotal: 0, outputScore: 0 })], weights: null }),
     );
     const belowHtml = renderToStaticMarkup(
       createElement(ReportBody, { report: below, presentation: presentationFor(below) }),
     );
-    const belowText = textFromHtml(belowHtml);
+    assertAnswerKeyBody(belowHtml, "MCQ-only 0", "Foundational");
+
+    // MCQ-only with peers: the populated peer average and percentile render inside
+    // the score panel, using the shared comparison wording.
+    const nullDimensions = {
+      multipleChoice: null,
+      ordering: null,
+      output: null,
+      prompt: null,
+      token_efficiency: null,
+    };
+    const withPeers = computeEmployeeAssessmentReport(
+      buildReportInput({
+        seeds: [mcqSeed({ weightedTotal: 66.7 })],
+        weights: null,
+        cohort: [peer(801, 71, 50, nullDimensions), peer(802, 72, 70, nullDimensions)],
+      }),
+    );
+    const withPeersHtml = renderToStaticMarkup(
+      createElement(ReportBody, { report: withPeers, presentation: presentationFor(withPeers) }),
+    );
+    const withPeersText = assertAnswerKeyBody(withPeersHtml, "MCQ-only with peers", "Practicing");
     for (const copy of [
-      "Choosing the Right Prompt: Evidence over Folklore",
-      "Building AI Skills · 30 min",
-      "Open Course Library",
+      "Peer average",
+      "60.0",
+      "from 2 employees",
+      "You scored higher than 50% of employees who completed this Assessment.",
     ]) {
-      assert(belowText.includes(copy), `the below-full MCQ body renders ${copy}`);
+      assert(withPeersText.includes(copy), `the MCQ-only body with peers renders ${copy}`);
     }
-    assert(
-      belowHtml.includes('href="/employee/course-library#choosing-the-right-prompt"'),
-      "the below-full MCQ course links to its Course Library row anchor",
-    );
-    assert(
-      !belowText.includes("No recommended next steps for this Attempt."),
-      "the below-full MCQ body renders the course, not the fallback",
-    );
-    equal((belowHtml.match(/data-course-slug=/g) ?? []).length, 1, "the below-full MCQ body renders one Next step");
-  }
+    assert(!withPeersText.includes("No peer attempts yet."), "the populated comparison renders no fallback");
 
-  console.log("Answer-key-only and mixed Ordering reports render honestly across report and preview (#404)");
-  {
-    const presentationFor = (report: AssessmentReportModel) =>
-      attemptReportPresentation({
-        scoringActions: actionLink("Refresh report", report.reportHref),
-        incompleteActions: actionLink("Continue assessment", report.actions.continueAssessmentHref),
-      });
-
-    // Ordering-only below full marks: answer-key-only copy, answer-key concept course, no label.
+    // Ordering-only uses the same answer-key report format.
     const orderingOnly = computeEmployeeAssessmentReport(
       buildReportInput({ seeds: [orderingSeed({ weightedTotal: 0, outputScore: 0 })], weights: null }),
     );
@@ -1129,41 +1194,14 @@ suite("assessment-report-body", async () => {
     const orderingHtml = renderToStaticMarkup(
       createElement(ReportBody, { report: orderingOnly, presentation: presentationFor(orderingOnly) }),
     );
-    const orderingText = textFromHtml(orderingHtml);
-    for (const copy of [
-      "Answer-key-only Assessment",
-      "No learner label for this Assessment",
-      "Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys",
-      "Choosing the Right Prompt: Evidence over Folklore",
-    ]) {
-      assert(orderingText.includes(copy), `the Ordering-only report renders ${copy}`);
-    }
-    assert(!orderingText.includes("Multiple choice-only Assessment"), "the retired Multiple choice-only wording is gone");
-    assert(orderingHtml.includes('data-makeup="answer-key"'), "the Ordering-only report carries the answer-key makeup");
-    assert(!orderingText.includes("—"), "the Ordering-only report body has no visible em-dash");
-
+    assertAnswerKeyBody(orderingHtml, "Ordering-only", "Foundational");
     const orderingEmployeeHtml = renderToStaticMarkup(
       createElement(AssessmentResult, { identity: EMPLOYEE_IDENTITY, report: orderingOnly }),
     );
     assert(orderingEmployeeHtml.includes("Ordering: 1"), "the employee report meta shows the Ordering composition count");
     assert(orderingEmployeeHtml.includes("Multiple choice: 0"), "the employee report meta still shows the Multiple choice count");
 
-    const orderingPreview = previewReportFor([orderingSeed({ weightedTotal: 0, outputScore: 0 })]);
-    equal(orderingPreview.makeup, "answer-key", "the Ordering-only Preview report is answer-key makeup");
-    const orderingPreviewHtml = previewFrameHtml(PreviewReport, orderingPreview);
-    const orderingPreviewText = textFromHtml(orderingPreviewHtml);
-    assert(orderingPreviewText.includes("Ordering: 1"), "the preview report meta shows the Ordering composition count");
-    assert(
-      orderingPreviewText.includes("Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys"),
-      "the Preview report uses the answer-key-only empty-feedback copy",
-    );
-    assert(orderingPreviewText.includes("Answer-key-only Assessment"), "the Preview report uses the answer-key-only breakdown copy");
-    assert(
-      orderingPreviewText.includes("Choosing the Right Prompt: Evidence over Folklore"),
-      "the below-full Ordering Preview report offers the answer-key concept course",
-    );
-
-    // Mixed answer-key-only (Multiple choice + Ordering): still answer-key-only wording.
+    // Mixed answer-key-only (Multiple choice + Ordering) uses the same format.
     const mixedAnswerKeyOnly = computeEmployeeAssessmentReport(
       buildReportInput({
         seeds: [mcqSeed(), orderingSeed({ weightedTotal: 0, outputScore: 0 })],
@@ -1172,16 +1210,34 @@ suite("assessment-report-body", async () => {
     );
     equal(mixedAnswerKeyOnly.makeup, "answer-key", "Multiple choice plus Ordering is answer-key-only makeup");
     equal(mixedAnswerKeyOnly.composition.ordering, 1, "the mixed answer-key-only composition counts Ordering");
-    const mixedAnswerKeyText = textFromHtml(
-      renderToStaticMarkup(
-        createElement(ReportBody, { report: mixedAnswerKeyOnly, presentation: presentationFor(mixedAnswerKeyOnly) }),
-      ),
+    const mixedAnswerKeyHtml = renderToStaticMarkup(
+      createElement(ReportBody, { report: mixedAnswerKeyOnly, presentation: presentationFor(mixedAnswerKeyOnly) }),
     );
-    assert(mixedAnswerKeyText.includes("Answer-key-only Assessment"), "a mixed answer-key-only report uses answer-key-only copy");
+    assertAnswerKeyBody(mixedAnswerKeyHtml, "Multiple choice plus Ordering", "Emerging");
+
+    // Preview Run: the same answer-key report body, with Preview Run wording, the
+    // preview caveat and no Attempts selector.
+    const orderingPreview = previewReportFor([orderingSeed({ weightedTotal: 0, outputScore: 0 })]);
+    equal(orderingPreview.makeup, "answer-key", "the Ordering-only Preview report is answer-key makeup");
+    const orderingPreviewHtml = previewFrameHtml(PreviewReport, orderingPreview);
+    const orderingPreviewText = assertAnswerKeyBody(
+      orderingPreviewHtml,
+      "Ordering-only preview",
+      "Foundational",
+      { previewFrame: true },
+    );
+    assert(orderingPreviewText.includes("Ordering: 1"), "the preview report meta shows the Ordering composition count");
     assert(
-      mixedAnswerKeyText.includes("Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys"),
-      "a mixed answer-key-only report explains empty feedback as answer-key",
+      orderingPreviewText.includes(
+        "This is the preview's own result. It is not an Attempt and does not change any employee's figure.",
+      ),
+      "the preview answer-key body keeps the preview learner-label caveat",
     );
+    assert(
+      /aria-label="This Preview Run(?:&#x27;|')s overall score 0\.0 out of 100"/.test(orderingPreviewHtml),
+      "the preview answer-key score plate names the Preview Run subject",
+    );
+    assert(!orderingPreviewHtml.includes('aria-label="Attempts"'), "a Preview Run renders no Attempts selector");
 
     // Mixed weighted + Ordering: the Ordering row, weight and answer-key course render.
     const mixedOrdering = computeEmployeeAssessmentReport(

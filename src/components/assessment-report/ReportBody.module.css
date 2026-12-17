@@ -146,12 +146,6 @@
   color: var(--rp-ink);
 }
 
-/* Multiple choice-only completed reports sit at the top of the sheet: no
-   dimension rows, and the rail matches the three stacked cards beside it. */
-.answerKeyGrid {
-  align-content: start;
-}
-
 .repCard {
   min-width: 0;
   min-height: 0;
@@ -417,26 +411,6 @@
 
 .labelCardCurrent .lcardCopy {
   color: var(--rp-ink);
-}
-
-.labelNa {
-  margin-top: 0;
-}
-
-.naHelper {
-  display: block;
-  margin-bottom: 4px;
-  font-size: max(12px, calc(18px * var(--rep-dh)));
-  font-weight: 700;
-  color: var(--rp-ink);
-}
-
-.naCopy {
-  margin: 0;
-  max-width: 64ch;
-  font-size: max(12px, calc(18px * var(--rep-dh)));
-  line-height: 1.36;
-  color: var(--rp-muted);
 }
 
 /* The preview's own-result caveat sits under the learner label; the employee
@@ -782,10 +756,6 @@
   color: var(--rp-ink);
 }
 
-.breakdownNa {
-  margin-top: calc(2px * var(--rep-dh));
-}
-
 .note {
   margin: calc(3px * var(--rep-dh)) 0 0;
   font-size: var(--t-xs);
@@ -852,6 +822,129 @@
 
 .emptyNote {
   margin-top: calc(2px * var(--rep-dh));
+}
+
+/* ----------------------------------------------- answer-key-only report */
+
+/* The answer-key-only format (T-20261216-001, approved option G): one card with
+   the score wheel + peer comparison below it, the learner label with its four
+   definitions, and the three Foundational AI Skills Next steps. Type is the
+   approved 14px answer-key scale; every length still follows --rep-dh. */
+.answerKeyReport {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.answerKeyCard {
+  --rp-ink: #000000;
+  --rp-muted: #4c5056;
+  --rp-accent: #c52b09;
+  --rp-line: #e7e1da;
+  --rp-line-soft: #ece7e1;
+  --rp-wash: #fff5ed;
+  --rp-orange: #fd5108;
+  --rp-success: #059669;
+  --t-xl: max(32px, calc(42px * var(--rep-dh)));
+  --t-md: max(13px, calc(15px * var(--rep-dh)));
+  --t-sm: max(12px, calc(13px * var(--rep-dh)));
+  --t-xs: max(11px, calc(11.5px * var(--rep-dh)));
+  --t-aux: max(11.5px, calc(12px * var(--rep-dh)));
+  --ak-score-col: max(120px, calc(180px * var(--rep-dh)));
+  min-height: calc(455px * var(--rep-dh));
+  padding: calc(16px * var(--rep-dh)) calc(22px * var(--rep-dh));
+}
+
+.answerKeyColumns {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--ak-score-col) minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: stretch;
+  gap: calc(28px * var(--rep-dh));
+}
+
+.answerKeyScore {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(10px * var(--rep-dh));
+}
+
+.answerKeyWheel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(3px * var(--rep-dh));
+}
+
+.answerKeyScore .compareBlock {
+  width: 100%;
+}
+
+.answerKeyLabel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--rp-line-soft);
+  padding-left: calc(28px * var(--rep-dh));
+}
+
+.answerKeyLabel .labelCards {
+  flex: 1 1 auto;
+  align-content: space-between;
+}
+
+.answerKeyNext {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--rp-line-soft);
+  padding-left: calc(28px * var(--rep-dh));
+}
+
+.answerKeyNext .nextList {
+  flex: 1 1 auto;
+}
+
+.answerKeyNext .step {
+  flex: 1 1 0;
+}
+
+.answerKeyNext .stepArrow {
+  width: calc(18px * var(--rep-dh));
+  height: calc(18px * var(--rep-dh));
+}
+
+/* The approved answer-key type scale: 14px definitions, 15px titles and a 26px
+   learner label at 1.02. */
+.answerKeyCard .labelName {
+  font-size: max(22px, calc(26px * var(--rep-dh)));
+}
+
+.answerKeyCard .lcardName,
+.answerKeyCard .lcardCopy {
+  font-size: max(12px, calc(14px * var(--rep-dh)));
+}
+
+.answerKeyCard .lcardRange {
+  font-size: max(11px, calc(12px * var(--rep-dh)));
+}
+
+.answerKeyCard .gaugeOut {
+  font-size: max(11px, calc(12px * var(--rep-dh)));
+}
+
+.answerKeyCard .eyebrow {
+  font-size: var(--t-xs);
+}
+
+.answerKeyCard .peerNum {
+  font-size: max(24px, calc(28px * var(--rep-dh)));
 }
 
 /* ------------------------------------------------- finish-state panels */
@@ -1086,7 +1179,7 @@
   text-decoration: none;
 }
 
-/* The not-applicable panel's helper line (the report cards use .naHelper). */
+/* The not-applicable panel's helper line. */
 .helper {
   font-size: 13px;
   line-height: 1.5;
@@ -1161,5 +1254,34 @@
     justify-self: start;
     width: 112px;
     height: 112px;
+  }
+}
+
+/* Answer-key report stacks on narrow screens. */
+@media (max-width: 1100px) {
+  .answerKeyReport {
+    display: flex;
+    flex-direction: column;
+  }
+  .answerKeyCard {
+    min-height: 0;
+  }
+  .answerKeyColumns {
+    display: flex;
+    flex-direction: column;
+    gap: calc(16px * var(--rep-dh));
+  }
+  .answerKeyScore {
+    align-items: flex-start;
+  }
+  .answerKeyLabel,
+  .answerKeyNext {
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--rp-line-soft);
+    padding-top: calc(12px * var(--rep-dh));
+  }
+  .answerKeyNext .step {
+    flex: 0 0 auto;
   }
 }

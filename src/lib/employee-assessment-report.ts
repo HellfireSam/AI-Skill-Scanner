@@ -26,9 +26,9 @@
  *   answer-key option wrong) still flags `zeroFlag` but is not described as
  *   "could not be scored".
  * - **Learner label.** The four T-005 bands (Foundational, Emerging, Practicing,
- *   Fluent; `learner-labels.ts`) from this Attempt's score, shown only when the
- *   version has at least one weighted Question. No rolling profile; a label can
- *   move down.
+ *   Fluent; `learner-labels.ts`) from this Attempt's score, shown on every
+ *   completed Attempt, including answer-key-only and Ordering Attempts. No
+ *   rolling profile; a label can move down.
  * - **Strengths/gaps.** Derived per **Rubric Field** from the stored field
  *   outcomes (`EvaluationResult.fieldResults` / `promptFieldResults`): every
  *   elicited field short of full marks (the same full-marks rule the assessor
@@ -61,12 +61,15 @@
  * - **Zero-weight dimensions.** Any dimension whose weight is 0 is removed from
  *   the report entirely: no Result breakdown row, no related feedback point
  *   (its field/token contributions are filtered out) and no related course. An
- *   answer-key-only Attempt still has no dimension rows and keeps its below-full answer-key
- *   course.
+ *   answer-key-only Attempt still has no dimension rows and uses the foundation
+ *   Next steps (no answer-key concept course).
  * - **Next steps.** Up to three approved catalogue courses
  *   (`course-catalogue.ts`, never duplicated here) chosen from the gap fields'
  *   mapped behaviours (then an MCQ gap) and linked to their Course Library row
- *   anchors, with the category and length shown beside each title.
+ *   anchors, with the category and length shown beside each title. An
+ *   answer-key-only Attempt (Multiple choice and/or Ordering) instead lists the
+ *   three Foundational AI Skills courses; the mixed-Answer-key concept course
+ *   remains available only to mixed Attempts.
  * - **Assessment comparison.** Peer average and percentile from ≥1 other
  *   employee's completed submitted Attempts at the same Assessment and pinned
  *   version (self excluded, same 0-rule, Preview Runs never enter); the honest
@@ -90,6 +93,8 @@ import {
   CLASSIFICATION_TAXONOMY,
   courseLibraryHref,
   coursesForBehaviour,
+  coursesInCategory,
+  defaultAssessmentType,
   answerKeyCourse,
   resolveFieldBehaviour,
   type ClassificationTaxonomy,
@@ -111,7 +116,6 @@ import {
 } from "./learner-labels";
 import {
   isAnswerKeyQuestionType,
-  isWeightedQuestionType,
   type AssessmentAttemptMakeup,
   type AssessmentAttemptQuestionResult,
   type AssessmentAttemptResultComposition,
@@ -301,13 +305,11 @@ export interface AssessmentReportComparison {
 export interface AssessmentReportNotes {
   /** Aggregate counted-as-zero note (never per-Question). */
   zero: string | null;
-  breakdownUnavailable: string | null;
-  labelUnavailable: string | null;
   /** "Feedback is based on the N Questions that were scored." when some counted 0. */
   feedback: string | null;
   /** Honest note when some outcomes, fields or Questions are not covered by the feedback. */
   feedbackCoverage: string | null;
-  /** Honest empty-feedback copy (answer-key-only / no scored field outcomes). */
+  /** Honest empty-feedback copy for a weighted or mixed Attempt with no scored field outcomes; the answer-key-only report omits it. */
   feedbackEmpty: string | null;
   /** Honest copy when feedback was computed but no strength was recorded. */
   strengthsEmpty: string | null;
@@ -1055,14 +1057,12 @@ function subjectArticle(subject: AssessmentReportSubject): string {
 /**
  * The empty-feedback copy in plain feedback language (#406). Shared by the
  * Attempt model and the Preview Run presentation so the two only ever differ by
- * their subject word. Answer-key Questions of either Type (Multiple choice and
- * Ordering) record no field outcomes, so an answer-key-only Attempt is never
- * described as missing feedback.
+ * their subject word. It is shown only on a weighted or mixed Attempt with no
+ * scored field outcomes; a completed answer-key-only report uses the answer-key
+ * layout and carries no empty-feedback/no-info note.
  */
-export function feedbackEmptyNote(subject: AssessmentReportSubject, answerKeyOnly: boolean): string {
-  return answerKeyOnly
-    ? `Answer-key Questions (Multiple choice and Ordering) are scored against their answer keys and do not record feedback, so there is no feedback for this ${subject}.`
-    : `This ${subject} has no scored field outcomes, so there is no feedback.`;
+export function feedbackEmptyNote(subject: AssessmentReportSubject): string {
+  return `This ${subject} has no scored field outcomes, so there is no feedback.`;
 }
 
 /** The "no strengths" copy; `complete` picks the honest wording. */
@@ -1145,6 +1145,24 @@ export function feedbackCoverageNote(
 // Recommended courses
 // ---------------------------------------------------------------------------
 
+/**
+ * Answer-key-only Next steps: the three Foundational AI Skills courses in
+ * catalogue order. The category is the first Learning category (the "AI
+ * foundation"); the catalogue and its order remain data in the taxonomy.
+ */
+function answerKeyFoundationCourses(taxonomy: ClassificationTaxonomy): AssessmentReportCourse[] {
+  return coursesInCategory(defaultAssessmentType(taxonomy), taxonomy)
+    .slice(0, 3)
+    .map((entry) => ({
+      slug: entry.slug,
+      name: entry.name,
+      category: entry.category as CourseCategory,
+      lengthMinutes: entry.lengthMinutes,
+      behaviour: entry.behaviour,
+      href: courseLibraryHref(entry.slug),
+    }));
+}
+
 function recommendCourses(args: {
   /** The recorded field-level gaps before advice de-duplication, worst first. */
   gapGroups: readonly AdviceGroup[];
@@ -1182,13 +1200,12 @@ function recommendCourses(args: {
       if (chosen.length >= 3) break;
     }
   }
-  // An answer-key Question (Multiple choice or Ordering) below full marks maps to
-  // the catalogue's own answer-key concept course; the field-level feedback
-  // deliberately records no invented field point for it. The course is only
-  // offered when the answer-key dimension is active (or the Assessment is
-  // answer-key-only and has no dimension rows) — an answer-key-only Attempt has
-  // `activeDimensions === null`, while a mixed Attempt has the Multiple choice
-  // and/or Ordering row (#403/#404).
+  // An answer-key Question (Multiple choice or Ordering) below full marks in a
+  // mixed Attempt maps to the catalogue's own answer-key concept course; the
+  // field-level feedback deliberately records no invented field point for it.
+  // The course is only offered when the answer-key dimension is active — an
+  // answer-key-only Attempt takes `answerKeyFoundationCourses` instead and has
+  // no mixed-Answer-key row (#403/#404).
   const answerKeyQuestionCount = args.questions.filter((question) =>
     isAnswerKeyQuestionType(question.type),
   ).length;
@@ -1368,33 +1385,24 @@ export function computeEmployeeAssessmentReport(
   const zeroQuestionCount = state === "completed" ? result.zeroQuestionCount : 0;
   const unscoredZeroCount = state === "completed" ? result.unscoredZeroQuestionCount : 0;
 
-  // Learner label only when the pinned version has ≥1 weighted Question.
-  const hasWeightedQuestions = result.questions.some((question) =>
-    isWeightedQuestionType(question.type),
-  );
-  const learnerLabel = state === "completed" && hasWeightedQuestions && attemptScore !== null
-    ? learnerLabelFor(attemptScore)
-    : null;
-  const labelAvailable = hasWeightedQuestions;
-  const labelUnavailable = !hasWeightedQuestions && state === "completed"
-    ? "A learner label is shown only when the Assessment has at least one weighted Question. This answer-key-only Assessment shows a score and no label; the label is not a qualification."
-    : null;
+  // Every completed Attempt gets its learner label, including answer-key-only
+  // (Multiple choice and/or Ordering) Attempts; pending/incomplete reports show none.
+  const hasQuestions = result.questions.length > 0;
+  const learnerLabel = attemptScore !== null && hasQuestions ? learnerLabelFor(attemptScore) : null;
+  const labelAvailable = attemptScore !== null && hasQuestions;
 
   const comparison = state === "completed" ? buildComparison(attemptScore, input) : null;
   const dimensions = state === "completed" ? buildReportDimensions({ input, comparison }) : [];
   // A zero-weight dimension is removed entirely: its breakdown row is filtered
   // out of `dimensions` and its field/token contributions and courses are
-  // filtered out of the rollup. An answer-key-only Attempt has no canonical dimension rows, so it
-  // keeps its existing behaviour (no rows, below-full MCQ course still offered).
+  // filtered out of the rollup. An answer-key-only Attempt has no canonical dimension rows and
+  // takes the foundation Next steps instead of the gap-based courses.
   const activeDimensions: ActiveDimensions =
     state === "completed" && input.result.dimensions.length > 0
       ? new Set(dimensions.map((dimension) => dimension.key))
       : null;
   const weightingLine = dimensions.length > 0
     ? dimensions.map((dimension) => `${dimension.label} ${dimension.weight}%`).join(" · ")
-    : null;
-  const breakdownUnavailable = state === "completed" && dimensions.length === 0
-    ? "The score is the answer-key share across all Questions. There are no weighted dimension rows for this Assessment, so no dimension breakdown is shown."
     : null;
 
   const taxonomy: ClassificationTaxonomy = options.taxonomy ?? {
@@ -1430,11 +1438,7 @@ export function computeEmployeeAssessmentReport(
 
   let feedbackEmpty: string | null = null;
   if (state === "completed" && !hasFeedback) {
-    feedbackEmpty = feedbackEmptyNote(
-      "Attempt",
-      result.questions.length > 0 &&
-        result.questions.every((question) => isAnswerKeyQuestionType(question.type)),
-    );
+    feedbackEmpty = feedbackEmptyNote("Attempt");
   }
   // Coverage is explained even when no feedback could be computed, so an all
   // not-elicited or all outcome-less Attempt does not get a silent gap.
@@ -1444,9 +1448,13 @@ export function computeEmployeeAssessmentReport(
   const feedbackCoverage =
     state === "completed" ? feedbackCoverageNote(coverage, "Attempt", answerKeyQuestionCount) : null;
 
-  const courses = state === "completed"
-    ? recommendCourses({ gapGroups, questions, composition, taxonomy, activeDimensions })
-    : [];
+  const answerKeyOnly = makeup === "answer-key";
+  const courses =
+    state !== "completed"
+      ? []
+      : answerKeyOnly
+        ? answerKeyFoundationCourses(taxonomy)
+        : recommendCourses({ gapGroups, questions, composition, taxonomy, activeDimensions });
 
   const zeroNote =
     state === "completed" && unscoredZeroCount > 0
@@ -1470,6 +1478,32 @@ export function computeEmployeeAssessmentReport(
     state === "completed" && courses.length === 0 ? coursesEmptyTitle("Attempt") : null;
   const coursesEmptyExplanation =
     state === "completed" && courses.length === 0 ? coursesEmptyNote("Attempt", gaps.length > 0) : null;
+  // The answer-key-only report is a different format: it shows the score, the
+  // learner label and the foundation Next steps only. None of the Dossier C
+  // no-info / feedback / zero notes are part of it (the Next steps fallback is
+  // kept only for a catalogue that has no foundation courses).
+  const notes: AssessmentReportNotes =
+    state === "completed" && answerKeyOnly
+      ? {
+          zero: null,
+          feedback: null,
+          feedbackCoverage: null,
+          feedbackEmpty: null,
+          strengthsEmpty: null,
+          gapsEmpty: null,
+          coursesEmpty,
+          coursesEmptyNote: coursesEmptyExplanation,
+        }
+      : {
+          zero: zeroNote,
+          feedback: feedbackNote,
+          feedbackCoverage,
+          feedbackEmpty,
+          strengthsEmpty,
+          gapsEmpty,
+          coursesEmpty,
+          coursesEmptyNote: coursesEmptyExplanation,
+        };
 
   const sourceAttemptNumber = input.finalScoreContext.sourceAttemptNumber;
   const attempts: AssessmentReportAttemptLink[] = [...input.attemptScores]
@@ -1525,18 +1559,7 @@ export function computeEmployeeAssessmentReport(
     courses,
     comparison,
     coverage,
-    notes: {
-      zero: zeroNote,
-      breakdownUnavailable,
-      labelUnavailable,
-      feedback: feedbackNote,
-      feedbackCoverage,
-      feedbackEmpty,
-      strengthsEmpty,
-      gapsEmpty,
-      coursesEmpty,
-      coursesEmptyNote: coursesEmptyExplanation,
-    },
+    notes,
     actions: {
       backToHomeHref: "/employee",
       returnToAssessmentsHref: `/employee/assessments?tab=${returnTab}`,

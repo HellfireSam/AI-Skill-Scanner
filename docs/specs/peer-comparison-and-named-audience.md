@@ -28,4 +28,4 @@
 - Delivery, employee list, `EmployeeAssessmentRow.type`, grouping and filters read the type and
   named Examinee tests. A draft with no named Examinees has none; an Assessment not naming the
   employee is not delivered.
-- Answer-key-only reports (Multiple choice-only, Ordering-only or mixed) still show no Learner label (per-Attempt rule unchanged).
+- Answer-key-only reports (Multiple choice-only, Ordering-only or mixed) use the one-card answer-key format: the same Learner label from the Attempt score and the Assessment comparison below the score wheel (same cohort/fallback rule), with the three Foundational AI Skills courses as Next steps.

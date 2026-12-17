@@ -475,7 +475,8 @@ async function assertSeededAssessmentAttempts(args: {
 
   // A wrong Multiple choice answer is a genuinely scored 0: the Attempt's score is
   // 0 under the 0-rule, its Session keeps its own scored outcome, and the MCQ-only
-  // report carries no learner label or invented behaviour feedback.
+  // report shows the Foundational label, the foundation Next steps and no
+  // no-info notes or invented behaviour feedback.
   const brunoList = await buildEmployeeAssessmentsList({ organizationId, employeeId: bruno.id, now: nowIso });
   const brunoIncident = brunoList.find((row) => row.name === "Incident response essentials");
   if (!brunoIncident) throw new Error(`${profile}: Bruno Mbeki has no Incident response essentials row.`);
@@ -490,15 +491,22 @@ async function assertSeededAssessmentAttempts(args: {
   const brunoReport = computeEmployeeAssessmentReport(brunoInput);
   if (profile === "pilot") {
     // The pilot Incident response essentials is MCQ-only: a wrong answer is a
-    // genuinely scored 0 with no learner label or invented behaviour feedback.
+    // genuinely scored 0 that shows the Foundational label and the foundation
+    // Next steps, with no no-info notes or invented behaviour feedback.
     equal(brunoInput.result.score, 0, "pilot: a wrong Multiple choice Attempt derives a 0");
     equal(brunoInput.result.zeroFlag, true, "pilot: the 0-rule flags the counted-as-zero Question");
     equal(brunoInput.result.countedAsZeroQuestionIds.length, 1, "pilot: the wrong Question is counted as zero");
     equal(brunoReport.zeroQuestionCount, 1, "pilot: the report counts the zero Question without per-Question explanation");
-    equal(brunoReport.learnerLabel, null, "pilot: an MCQ-only Attempt has no learner label");
-    equal(brunoReport.labelAvailable, false, "pilot: the MCQ-only label is unavailable");
+    equal(brunoReport.learnerLabel?.name, "Foundational", "pilot: an MCQ-only 0 maps to the Foundational learner label");
+    equal(brunoReport.labelAvailable, true, "pilot: the MCQ-only label is available");
     equal(brunoReport.dimensions.length, 0, "pilot: an MCQ-only Attempt has no dimension rows");
     equal(brunoReport.gaps.length, 0, "pilot: the MCQ-only 0 invents no behaviour gap");
+    equal(brunoReport.notes.zero, null, "pilot: the answer-key report carries no counted-as-zero note");
+    equal(
+      brunoReport.courses.map((course) => course.slug).join(","),
+      "prompting-foundations,structuring-ai-output,defining-your-audience",
+      "pilot: the MCQ-only report lists the three Foundational AI Skills courses",
+    );
   } else {
     // The full Incident response essentials mixes two Multiple choice Questions
     // with two Conversations: the wrong MCQ still counts as 0 for its Question,
@@ -518,7 +526,8 @@ async function assertSeededAssessmentAttempts(args: {
 
   // The seeded Ordering demo history covers both outcomes: Keiko submits the key
   // order (100) and Bruno submits a wrong arrangement (0), and the wrong one is an
-  // honest answer-key-only 0 with no label or invented behaviour feedback.
+  // honest answer-key-only 0 that uses the same report format as MCQ: the
+  // Foundational label, the foundation Next steps and no no-info notes.
   const brunoOrderingList = await buildEmployeeAssessmentsList({ organizationId, employeeId: bruno.id, now: nowIso });
   const brunoOrdering = brunoOrderingList.find((row) => row.name === "Ordering essentials");
   assert(
@@ -543,19 +552,16 @@ async function assertSeededAssessmentAttempts(args: {
   equal(brunoOrderingInput.result.score, 0, `${profile}: the wrong Ordering arrangement derives a 0`);
   equal(brunoOrderingInput.result.zeroFlag, true, `${profile}: the 0-rule flags the wrong Ordering Question`);
   equal(brunoOrderingReport.dimensions.length, 0, `${profile}: an Ordering-only Attempt has no dimension rows`);
-  equal(brunoOrderingReport.learnerLabel, null, `${profile}: an Ordering-only Attempt has no learner label`);
+  equal(brunoOrderingReport.learnerLabel?.name, "Foundational", `${profile}: an Ordering-only 0 maps to the Foundational learner label`);
+  equal(brunoOrderingReport.labelAvailable, true, `${profile}: an Ordering-only Attempt's label is available`);
   assert(
-    brunoOrderingReport.notes.labelUnavailable?.includes("answer-key-only Assessment") === true,
-    `${profile}: the Ordering-only report uses answer-key-only no-label wording`,
-  );
-  assert(
-    brunoOrderingReport.notes.feedbackEmpty?.includes("Answer-key Questions (Multiple choice and Ordering)") === true,
-    `${profile}: the Ordering-only report explains empty feedback as answer-key`,
+    Object.values(brunoOrderingReport.notes).every((value) => value === null),
+    `${profile}: the Ordering-only completed report carries no no-info notes`,
   );
   equal(
-    brunoOrderingReport.courses.map((course) => course.slug),
-    ["choosing-the-right-prompt"],
-    `${profile}: a below-full Ordering-only Attempt offers the answer-key concept course`,
+    brunoOrderingReport.courses.map((course) => course.slug).join(","),
+    "prompting-foundations,structuring-ai-output,defining-your-audience",
+    `${profile}: the Ordering-only report lists the three Foundational AI Skills courses`,
   );
 }
 

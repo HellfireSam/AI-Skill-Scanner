@@ -5,7 +5,9 @@
 Submit, four learner labels, three learning categories and the Dossier C report; amended again
 16 December 2026 by the MCQ quiz navigation #372/#373 and extended the same day by the
 all-assessment quiz journey #376/#377/#378: Previous/Next arrows and one Submit assessment for
-every Attempt). Spec:
+every Attempt; amended 17 December 2026 by [ADR-0079](0079-answer-key-only-assessment-report.md):
+a completed answer-key-only Attempt uses the one-card answer-key report and shows its learner
+label). Spec:
 [Employee Assessment attempt, completion and report](../specs/employee-assessment-attempt-and-result.md)
 (accepted 14 December 2026; revised 16 December 2026); published contract:
 [Assessment-level Attempt — route, read-model and API contract](../specs/assessment-attempt-api-contract.md).
@@ -151,9 +153,11 @@ see**. This supersedes the original per-Question judging at Session finish for e
   scores at finish for the admin Session report, but the employee never sees an immediate
   per-Question result or Session-report link; Admin Preview Runs keep their preview scoring and
   report behaviour. Seeded Attempts still end up scored through the Submit-time scoring path.
-- **Employee surfaces.** The Assessment report ships the **Dossier C** layout (left rail with score
-  ring, comparison and four-band learner label with definitions; right column with **Next steps**,
-  **Result breakdown** and two-up feedback) and removes zero-weight dimensions entirely. The same
+- **Employee surfaces.** The Assessment report ships the **Dossier C** layout for a weighted or mixed
+  Attempt (left rail with score ring, comparison and four-band learner label with definitions; right
+  column with **Next steps**, **Result breakdown** and two-up feedback) and the one-card answer-key
+  layout for a completed answer-key-only Attempt (ADR-0079); it removes zero-weight dimensions
+  entirely. The same
   four learner labels appear on the employee home's standing ladder and the Admin Organisation
   overview's static level bands; the ten-course catalogue is grouped under the three learning
   categories (Foundational AI Skills 3, Using AI Skills 5, Building AI Skills 2) and is the one

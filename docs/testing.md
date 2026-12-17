@@ -498,8 +498,9 @@ suite (described under the persistence foundation above).
   including a proof that the report renders the canonical result rather than re-deriving it; the
   `scoring`, `incomplete` and completed states; the Assessment comparison thresholds (peer average and percentile at ≥1 peer Attempt,
   zero-peer fallback only, self excluded, strict-lower percentile); the four-band Learner
-  label (Foundational/Emerging/Practicing/Fluent, ranges and T-005 definitions) only with a weighted
-  Question; **general prompting advice from the code-owned catalogue** (#406, ADR-0075) — a short
+  label (Foundational/Emerging/Practicing/Fluent, ranges and T-005 definitions) on every completed
+  Attempt, including answer-key-only and Ordering, while pending and incomplete reports show none;
+  **general prompting advice from the code-owned catalogue** (#406, ADR-0075) — a short
   Instruction Structure field cannot be averaged away by other fields or Questions, a field met in
   full is never wrongly a gap, repeated occurrences and fields sharing one advice collapse to one
   item while the model keeps every contributing key/behaviour for **Next steps**, advice is ordered
@@ -511,9 +512,12 @@ suite (described under the persistence foundation above).
   behaviour/course mapping and the unclassified state (including the bank guard that every authored
   field key is mapped or explicitly Unclassified), the authored Deliverable Behaviour tag override
   and its advice fallback, **Next steps** (up to three Course Library links with category and
-  length, and the fallback title/note), feedback coverage facts and plain-language honest empty
-  states (not-elicited, missing outcome, no field outcomes, counted-as-zero Questions), and
-  zero-weight dimensions removed from rows, points and courses (Deliverable 50 / Prompting 50 /
+  length and the fallback title/note; an answer-key-only Attempt always lists the three Foundational
+  AI Skills courses and never the answer-key concept course, while a mixed Attempt keeps that concept
+  course), feedback coverage facts and plain-language honest empty states (not-elicited, missing
+  outcome, no field outcomes, counted-as-zero Questions) for weighted/mixed reports, the
+  answer-key-only report suppressing the zero, feedback, coverage and no-label/no-breakdown notes,
+  and zero-weight dimensions removed from rows, points and courses (Deliverable 50 / Prompting 50 /
   Token Efficiency 0); the employee client view stripping coverage diagnostics, field keys and
   behaviour tags and carrying only the rendered advice sentence; the 0-rule wording; the context
   line with Final Score and source Attempt; and the report actions (no Retake).
@@ -526,15 +530,19 @@ suite (described under the persistence foundation above).
   prompting-advice feedback and Next steps anchors; and the never-published Draft snapshot.
 - **`test:assessment-report-body`** (`scripts/test-assessment-report-body.ts`, #358; #367; #406): renders the
   shared Report body and both Assessment report page frames through `react-dom/server` (no database,
-  browser or network). It pins the **Dossier C** body — score/comparison/label rail, Next steps,
-  Result breakdown and two-up coaching cards rendering one-sentence general prompting advice (no
-  field labels, Question detail, stored overview, prompting-tip line or met / not-met status),
-  the Attempts selector, the four learner labels and Next-step links/fallback — in the employee
-  Attempt and Preview Run contexts; the scoring, incomplete and answer-key-only not-applicable
-  panels with Preview Run wording and actions from the presentation context; notes from the model or
-  the preview presentation context with the report computation read-only and no rewrite shim; each
-  coaching card capped at three advice items while the model keeps every point; and the preview
-  frame with no second card implementation, copied report-card CSS or note rewrite.
+  browser or network). It pins both completed bodies: the **Dossier C** body for a weighted or mixed
+  Attempt — score/comparison/label rail, Next steps, Result breakdown and two-up coaching cards
+  rendering one-sentence general prompting advice (no field labels, Question detail, stored overview,
+  prompting-tip line or met / not-met status), the Attempts selector, the four learner labels and
+  Next-step links/fallback — and the one-card answer-key body for a Multiple choice, Ordering or
+  mixed answer-key-only Attempt — score wheel with the peer comparison below it, learner label with
+  all four definitions, the three Foundational AI Skills Next steps and no breakdown, feedback,
+  zero note or no-info notes — in the employee Attempt and Preview Run contexts; the scoring,
+  incomplete and answer-key-only not-applicable panels with Preview Run wording and actions from the
+  presentation context; notes from the model or the preview presentation context with the report
+  computation read-only and no rewrite shim; each coaching card capped at three advice items while the
+  model keeps every point; and the preview frame with no second card implementation, copied
+  report-card CSS or note rewrite.
 - **`test:assessment-attempts`** (`scripts/test-assessment-attempts.ts`, #338; canonical result #357;
   deferred scoring #366): see the persistence section for the full scenario list (lifecycle, deadline,
   policy across versions, Submit/auto-submit, equal-question@1, Final Score, read models and Ready
@@ -656,7 +664,11 @@ storage-shape and type-specific answer-key validity branches (the family
 definition, the Answer options / Ordering items editors and their Ready key checks
 in `answer-key-readiness.ts`, Multiple choice wording and multi-select marks), so a
 later answer-key Question Type cannot be silently treated as weighted. The suite
-also pins the Assessment builder's answer-key-only weighting copy (#404).
+also pins the Assessment builder's answer-key-only weighting copy (#404), and the report's
+answer-key semantics: a completed answer-key-only Attempt (Multiple choice and/or Ordering) gets its
+learner label and the three Foundational AI Skills courses with no concept course, while a mixed
+Attempt keeps its honest empty-feedback note and the concept course for a below-full answer-key
+Question.
 
 `ordering` covers the Ordering authoring contract and Session presentation:
 type acceptance and creation defaults (a default empty item set), the specific
@@ -684,8 +696,8 @@ scoring exactly once at Submit, the deadline path counting an unanswered
 Ordering Question 0, and the canonical result composition/makeup/dimension
 rules including a mixed four-type Attempt; `test:employee-assessment-report`,
 `test:assessment-preview` and `test:assessment-report-body` cover the
-answer-key-only and mixed Ordering report, preview report, Next steps/course
-and builder copy.
+answer-key-only and mixed Ordering report, preview report, learner label, Next
+steps/foundation courses, peer comparison below the wheel and builder copy.
 
 ## Turn/finish seam suite (#354)
 
@@ -1623,12 +1635,15 @@ own Questions, Assessments and employees and the rest restore what they change. 
   the `?expanded=<id>#assessment-<id>` View Attempts target, keyboard toggle and Escape),
   publishing a new version without resetting used Attempts, the one **Submit assessment** with no
   score before it, and no per-Question scores, "demo" wording or "Assessment result" naming;
-- `e2e/employee-assessment-report.spec.ts` (#344; #367; #406) — the per-Attempt **Dossier C**
-  Assessment report states (incomplete with Continue assessment, completed with the
-  score/comparison/label rail, four learner labels and definitions, **Next steps** course links and
-  fallback, Result breakdown with peer value/marker/legend, the two coaching cards rendering only
-  general prompting advice with no field names/keys, Question detail, stored overview, prompting-tip
-  line or met / not-met status, no Retake), the 1440×900 single-screen fit, the Final Score context
+- `e2e/employee-assessment-report.spec.ts` (#344; #367; #406) — the per-Attempt **Assessment
+  report** states (incomplete with Continue assessment; the one-card answer-key report for the
+  MCQ-only Attempts — score wheel, peer fallback below it, Foundational/Fluent learner label with all
+  four definitions, the three Foundational AI Skills Next steps and no no-info notes; the weighted
+  **Dossier C** report for the seeded Vendor spend audit — score/comparison/label rail, four learner
+  labels and definitions, **Next steps** fallback, Result breakdown with peer value/marker/legend,
+  the two coaching cards rendering only general prompting advice with no field names/keys, Question
+  detail, stored overview, prompting-tip line or met / not met status; no Retake), the 1440×900
+  single-screen fit, the Final Score context
   when viewing an earlier Attempt, the bare route opening the latest Attempt, the employee's
   `/sessions/[id]` redirect to the Assessment report versus the admin Session report, and the 404
   boundaries;
@@ -1662,8 +1677,9 @@ own Questions, Assessments and employees and the rest restore what they change. 
   Alt + Arrow keyboard fallback, **Next** saving it with no per-Question score, **Previous**
   reopening the submitted order (not a fresh scramble), and the one **Submit assessment** opening
   the consolidated Assessment report at 50 (Question 1 exact order 100 plus Question 2's scrambled
-  wrong order 0), with `Ordering: 2` in the composition, answer-key-only wording, no learner label
-  and the answer-key concept course as Next steps; the admin Session reports for both Ordering
+  wrong order 0), with `Ordering: 2` in the composition, the one-card answer-key report (Emerging
+  label with all four definitions, peer fallback below the wheel, the three Foundational AI Skills
+  Next steps) and no answer-key concept course; the admin Session reports for both Ordering
   Sessions showing the **Answer-key** plate (exact order match with the Rationale; honest mismatch
   for the wrong arrangement). It creates its own Assessment and Questions, so the seeded Ordering
   history is untouched;
@@ -1674,11 +1690,14 @@ own Questions, Assessments and employees and the rest restore what they change. 
   Submit, the one **Submit assessment** opening the per-Attempt Assessment report, Retake as Attempt
   2 and `ATTEMPT_LIMIT_REACHED` once Attempts are exhausted;
 - `e2e/employee-attempt-deadline.spec.ts` (#343/#366) — the one clock across Questions, deadline
-  auto-submit landing on the report, and the below-full MCQ Next steps course link;
+  auto-submit landing on the one-card answer-key report (Foundational label, peer fallback and the
+  three Foundational AI Skills Next steps, with no zero note);
 - `e2e/admin-assessment-preview.spec.ts` (#346; #367) — the builder-bar and list-row Preview
   entries, the Draft and published preview walking the Questions to the Assessment report in
-  preview mode (the same Dossier C body with Preview Run wording and no Attempt result heading),
-  Single-turn Expected output, the persistent word-only `Preview Run — no Attempt recorded` line,
+  preview mode (the shared Report body — the one-card answer-key layout for the MCQ-only journey
+  with the Emerging label, foundation Next steps, preview caveat and no Attempts selector, Preview
+  Run wording and no Attempt result heading), Single-turn Expected output, the persistent word-only
+  `Preview Run — no Attempt recorded` line,
   no `assessment_attempts`/Attempt/monitoring/count write, Preview Runs in the Session register's
   Preview Runs section only, and the material-valid gate agreeing across the Session
   register, Examinee preview page, builder, Assessments list and preview page;
@@ -1686,8 +1705,10 @@ own Questions, Assessments and employees and the rest restore what they change. 
   pilot seed: the seeded outstanding Assessment entered from the home outstanding card and the
   Assessments tab, a deterministic Multiple-choice Attempt (the quiz journey) in the Attempt shell
   with Expected output throughout and no score/result before Submit, the one **Submit assessment**
-  landing on the per-Attempt Dossier C **Assessment report** (score, Attempt/Final Score context,
-  Next steps, actions, no Retake), the updated four-band/category home (Key takeaways showing
+  landing on the per-Attempt **Assessment report** (the one-card answer-key layout for the MCQ-only
+  Attempt — score wheel, peer fallback, Fluent label with definitions, the three Foundational AI
+  Skills Next steps; the below-full Attempt 2 shows the Foundational label and the same courses —
+  Attempt/Final Score context, actions, no Retake), the updated four-band/category home (Key takeaways showing
   general prompting advice from the scored field outcomes, no field names, and the removed **Your
   course journey** section), the muted overdue due date and Final Score row, Retake as Attempt 2 and
   `ATTEMPT_LIMIT_REACHED` once the policy is exhausted; no client-facing "demo" or "Assessment

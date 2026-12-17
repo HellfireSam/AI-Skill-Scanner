@@ -125,9 +125,8 @@ Attempt through the clock after a Session is finalised.
 Attempt's dimensions and every peer's comparison dimensions come from this one
 function, so the 0-rule and weighting cannot diverge. An `answer-key` Attempt
 (Multiple choice and/or Ordering, with no weighted Question) shows no display
-dimension rows and no learner label; a `mixed` Attempt shows the Multiple choice
-and/or Ordering rows alongside the weighted rows; a `weighted` Attempt shows the
-weighted rows only. `aggregateFinalScore` computes the Final Score and its
+dimension rows; a `mixed` Attempt shows the Multiple choice and/or Ordering rows
+alongside the weighted rows; a `weighted` Attempt shows the weighted rows only. `aggregateFinalScore` computes the Final Score and its
 `AttemptContext`; `selectAttemptSession` / `isAttemptSessionDone` are the shared
 per-Question Session-fact rules. The Attempt core, the employee Assessment report,
 the preview report builder and the Assessment comparison cohort all consume this
@@ -271,8 +270,10 @@ started work and are reported separately.
   and/or Ordering), `weighted` when there is no answer-key Question, and `mixed`
   when both families are present. The display rows and cohort dimension keys are
   `multiple_choice`, `ordering` and the three weighted dimensions `output`,
-  `prompt`, `token_efficiency`; an `answer-key` Attempt has no display rows and no
-  learner label, and `labelAvailable` is false with the answer-key-only fallback.
+  `prompt`, `token_efficiency`; an `answer-key` Attempt has no display rows, while
+  every completed Attempt — including an answer-key-only one — gets its learner
+  label from its overall score (`labelAvailable` is true); pending and incomplete
+  reports show no label.
   An Ordering answer's stored Session record keeps the submitted item order;
   historical records stay readable and no stored score is rewritten. The report
   model's `weightingLine` lists each displayed dimension's whole-percent question

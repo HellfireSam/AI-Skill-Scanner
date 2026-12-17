@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
+import { expectAnswerKeyReport } from "./support/answer-key-report";
 import { Client } from "pg";
 
 /**
@@ -192,32 +193,22 @@ test("employee Attempt deadline: lazy expiry auto-submits and the unanswered Que
       await expect(
         employee.getByText("Attempt 1 of 1 · highest score · Final Score 0"),
       ).toBeVisible();
-      // The unanswered Question counts 0: one general zero-flag note, with no
-      // per-Question explanation naming the Question.
+      // The unanswered Question counts 0; the answer-key report shows the
+      // Foundational label, the peer fallback below the wheel and the three
+      // Foundational AI Skills Next steps, with no zero note, no no-info notes and
+      // no per-Question result heading.
       await expect(
         employee.getByRole("img", { name: "This Attempt's overall score 0.0 out of 100" }),
       ).toBeVisible();
+      await expectAnswerKeyReport(employee, "Foundational");
+      await expect(employee.getByText("Assessment comparison", { exact: true })).toBeVisible();
       await expect(
-        employee.getByText(/Includes 1 Question that counted as 0 in this Attempt's result/),
+        employee.getByText(
+          "No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.",
+        ),
       ).toBeVisible();
       await expect(employee.getByText(MCQ_TITLE)).toHaveCount(0);
       await expect(employee.locator('a[href^="/sessions/"]')).toHaveCount(0);
-      // v5 Dossier C: a below-full MCQ-only Attempt maps to the catalogue's MCQ
-      // course in Next steps (category · length, linked to its Course Library row),
-      // with no Recommended courses and no per-Question result heading.
-      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
-      const nextStepLink = employee.getByRole("link", {
-        name: "Choosing the Right Prompt: Evidence over Folklore",
-      });
-      await expect(nextStepLink).toHaveAttribute(
-        "href",
-        "/employee/course-library#choosing-the-right-prompt",
-      );
-      await expect(nextStepLink.locator("xpath=ancestor::li")).toContainText(
-        "Building AI Skills · 30 min",
-      );
-      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
-      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
       const reportText = await employee.locator("body").innerText();
       expect(reportText).not.toContain("Assessment result");
       expect(reportText).not.toMatch(/\bdemo\b/i);

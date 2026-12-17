@@ -1,6 +1,9 @@
 # ADR-0074: Ordering Question Type and the answer-key family
 
-**Status:** accepted (17 December 2026; tickets #400–#405). Extends
+**Status:** accepted (17 December 2026; tickets #400–#405); amended 17 December 2026
+by [ADR-0079](0079-answer-key-only-assessment-report.md): a completed answer-key-only
+Attempt now shows its learner label and uses the one-card answer-key report, and the
+answer-key concept course is no longer offered for an answer-key-only Attempt. Extends
 [ADR-0041](0041-three-dimension-scoring.md) and
 [ADR-0059](0059-assessment-container-owned-scoring.md); amends
 [ADR-0065](0065-assessment-level-attempt-model.md) for the Attempt composition and
@@ -79,8 +82,9 @@ scores 0.
    the makeup to **answer-key**, **weighted** and **mixed**, includes Ordering in the
    cohort dimension scores, shows an Ordering breakdown row only in a mixed Attempt,
    and gives an answer-key-only Attempt (Multiple choice and/or Ordering) no weighted
-   dimension rows and no learner label. Stored ordered answers and historical records
-   stay readable and are never rewritten.
+   dimension rows; its learner label and report format are amended by
+   [ADR-0079](0079-answer-key-only-assessment-report.md). Stored ordered answers and
+   historical records stay readable and are never rewritten.
 5. **Reports and the builder speak of the answer-key family honestly (#404).** The
    employee Assessment report, the Assessment preview report, the Report body, Next
    steps, feedback notes, the Assessment builder and admin labels generalise
@@ -88,9 +92,10 @@ scores 0.
    or mixed answer-key-only), name Multiple choice and Ordering as answer-key,
    non-weighted Question Types, and show the Ordering composition count, the
    weighting line and the score/breakdown row.
-   A below-full answer-key Attempt offers the answer-key concept course when the
-   answer-key dimension is active (or the Assessment is answer-key-only) and never
-   when that dimension is inactive.
+   A below-full answer-key Question in a mixed Attempt offers the answer-key concept
+   course when the answer-key dimension is active and never when it is inactive; an
+   answer-key-only Attempt instead lists the three Foundational AI Skills courses
+   ([ADR-0079](0079-answer-key-only-assessment-report.md)).
 6. **The demo and the browser cover Ordering (#405).** One Ready Ordering Question is
    seeded in both the pilot and full profiles with correct and incorrect demo
    Attempts; the pilot keeps one Question per Question Type across all four types.
@@ -130,8 +135,10 @@ scores 0.
   authored top-to-bottom order, the examinee sees a stable scramble, and an empty or
   wrong arrangement scores 0 with no judge.
 - An Attempt's makeup is answer-key, weighted or mixed; an answer-key-only Attempt
-  shows no weighted dimension rows and no learner label, and the report calls it
-  answer-key-only rather than Multiple choice-only.
+  shows no weighted dimension rows and uses the one-card answer-key report with its
+  learner label ([ADR-0079](0079-answer-key-only-assessment-report.md)), and the
+  builder and pending surfaces call it answer-key-only rather than Multiple
+  choice-only.
 - The pilot and full seed profiles each contain one Ready Ordering Question with
   correct and incorrect demo Attempts; existing seeded Questions, Attempts, Session
   records and browser journeys are unchanged.

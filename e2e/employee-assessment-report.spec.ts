@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
+import { expectAnswerKeyReport } from "./support/answer-key-report";
 import { LEARNER_LABEL_BANDS } from "../src/lib/learner-labels";
 
 /**
@@ -19,17 +20,18 @@ import { LEARNER_LABEL_BANDS } from "../src/lib/learner-labels";
  *     Attempt and renders `incomplete` with Continue assessment, Back to home and
  *     Return to Assessments and no fabricated figures
  *   → Continue returns to the Attempt entry; resume, answer wrongly, Submit
- *     assessment → the per-Attempt report (Attempt 1 of 2): the Attempts selector,
- *     score 0, no learner label, no dimension rows, honest feedback, the honest
- *     no-cohort comparison fallback, Next steps (the catalogue's MCQ course link
- *     with category · length and the Course Library footer), only Back to home /
- *     Return to Assessments and no View Attempts or Retake
+ *     assessment → the per-Attempt report (Attempt 1 of 2): the one-card
+ *     answer-key report (score wheel, peer fallback below it, the Foundational
+ *     label with all four definitions, the three Foundational AI Skills Next
+ *     steps), the Attempts selector, only Back to home / Return to Assessments
+ *     and no View Attempts or Retake
  *   → Return to Assessments opens the Completed tab; the row's View report link
  *     reopens the report
- *   → start Attempt 2 via the API, answer correctly → report 100 with the Next
- *     steps fallback; the Attempts selector navigates to Attempt 1, which shows
- *     the Final Score with its source Attempt and leaves the Highest score flag
- *     on Attempt 2; the bare route opens the latest Attempt
+ *   → start Attempt 2 via the API, answer correctly → report 100 with the Fluent
+ *     label and the same foundation Next steps; the Attempts selector navigates
+ *     to Attempt 1, which shows the Final Score with its source Attempt and
+ *     leaves the Highest score flag on Attempt 2; the bare route opens the latest
+ *     Attempt
  *   → a seeded completed report with peers (the review employee's Vendor spend
  *     audit) shows the v5 Dossier C body — the four learner labels with all four
  *     issuer definitions (Fluent active), peer average/percentile/markers/legend,
@@ -230,7 +232,7 @@ test("employee Assessment report: states, Final Score context, actions, course a
       await expect(employee.getByRole("heading", { name: MCQ_TITLE })).toBeVisible();
     });
 
-    await test.step("Attempt 1 (wrong answer): completed report, no label/dimensions, honest feedback, MCQ course anchor", async () => {
+    await test.step("Attempt 1 (wrong answer): completed answer-key report, Foundational label, peer fallback and foundation Next steps", async () => {
       // Option A is wrong for the seeded answer key: the Attempt's result is 0.
       await employee.getByRole("button", { name: /^A\b/ }).click();
       // No per-Question Submit: the only scoring action is the header Submit assessment.
@@ -251,24 +253,10 @@ test("employee Assessment report: states, Final Score context, actions, course a
         employee.getByRole("img", { name: "This Attempt's overall score 0.0 out of 100" }),
       ).toBeVisible();
 
-      // v5 Dossier C: Next steps (not Recommended courses) carries the course
-      // linked to its Course Library row, with the course category and length.
-      // The per-Question result heading and the rail's Attempt context are gone.
-      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
-      await expect(
-        employee.getByRole("link", { name: "Choosing the Right Prompt: Evidence over Folklore" }),
-      ).toHaveAttribute("href", "/employee/course-library#choosing-the-right-prompt");
-      const nextStep = employee
-        .getByRole("link", { name: "Choosing the Right Prompt: Evidence over Folklore" })
-        .locator("xpath=ancestor::li");
-      await expect(nextStep).toContainText("Building AI Skills · 30 min");
-      expect(await nextStep.getAttribute("data-course-slug")).toBe("choosing-the-right-prompt");
-      await expect(
-        employee.getByRole("link", { name: "Open Course Library" }),
-      ).toHaveAttribute("href", "/employee/course-library");
-      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
-      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
-      await expect(employee.getByText("Attempt context")).toHaveCount(0);
+      // The approved answer-key report: one card with the score wheel, peer
+      // comparison below it, the learner label with its four definitions and the
+      // three Foundational AI Skills Next steps.
+      await expectAnswerKeyReport(employee, "Foundational");
 
       // Attempts selector: the viewed Attempt is the only item, selected, and
       // carries the Highest score flag because it is the Final Score source.
@@ -283,8 +271,8 @@ test("employee Assessment report: states, Final Score context, actions, course a
       );
       await expect(attempt1).toContainText("Highest score");
 
-      // With no peer cohort the whole comparison is the honest fallback: no
-      // peer average, per-dimension peer values/markers or peer legend.
+      // With no peer cohort the comparison below the wheel is the honest
+      // fallback: no peer average, per-dimension peer values or legend.
       await expect(employee.getByText("Assessment comparison", { exact: true })).toBeVisible();
       await expect(
         employee.getByText(
@@ -294,34 +282,16 @@ test("employee Assessment report: states, Final Score context, actions, course a
       await expect(employee.locator("[data-peer-marker]")).toHaveCount(0);
       await expect(employee.locator("[data-peer-value]")).toHaveCount(0);
       await expect(employee.locator("[data-legend-peer]")).toHaveCount(0);
-
-      // MCQ-only: no learner label, no dimension rows, no invented behaviour feedback.
-      await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
-      await expect(
-        employee.getByText("A learner label is shown only when the Assessment has at least one weighted Question."),
-      ).toBeVisible();
-      await expect(
-        employee.getByText("Answer-key-only Assessment", { exact: true }),
-      ).toBeVisible();
-      await expect(employee.getByText(/There are no weighted dimension rows/)).toBeVisible();
-      await expect(
-        employee.getByText(/Answer-key Questions \(Multiple choice and Ordering\) are scored against their answer keys/).first(),
-      ).toBeVisible();
-      await expect(employee.getByText("Refine your prompting structures")).toHaveCount(0);
-      // A genuinely scored 0 is not described as an unscorable Question.
+      // A genuinely scored 0 is never described as a counted-as-zero Question in
+      // this format (there is no zero note at all).
       await expect(employee.getByText(/counted as 0/)).toHaveCount(0);
 
-      // A below-full MCQ maps to the catalogue's MCQ course, linked to its library anchor.
-      const courseLink = employee.getByRole("link", {
-        name: "Choosing the Right Prompt: Evidence over Folklore",
-      });
-      await expect(courseLink).toHaveAttribute(
-        "href",
-        "/employee/course-library#choosing-the-right-prompt",
-      );
-      await courseLink.click();
-      await expect(employee).toHaveURL(/\/employee\/course-library#choosing-the-right-prompt$/);
-      await expect(employee.locator("#choosing-the-right-prompt")).toBeVisible();
+      // The first foundation course links to its Course Library row.
+      await employee
+        .getByRole("link", { name: "Prompting Foundations: Role, Task and Context", exact: true })
+        .click();
+      await expect(employee).toHaveURL(/\/employee\/course-library#prompting-foundations$/);
+      await expect(employee.locator("#prompting-foundations")).toBeVisible();
       await employee.goto(`/employee/assessments/${assessmentId}/result?attempt=1`);
 
       // Client-facing copy: "Assessment report", no "Assessment result", no demo wording, no Retake.
@@ -392,25 +362,14 @@ test("employee Assessment report: states, Final Score context, actions, course a
       await expect(
         employee.getByRole("img", { name: "This Attempt's overall score 100.0 out of 100" }),
       ).toBeVisible();
-      // A full-marks MCQ-only Attempt shows the Next steps fallback (with its
-      // explanatory note), no course link, no Recommended courses, no learner
-      // label and no per-Question result heading.
-      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
+      // A full-marks answer-key Attempt shows the Fluent label and the same
+      // three foundation Next steps (no fallback, no answer-key concept course).
+      await expectAnswerKeyReport(employee, "Fluent");
       await expect(
         employee.getByText("No recommended next steps for this Attempt.", { exact: true }),
-      ).toBeVisible();
-      await expect(
-        employee.getByText(
-          "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
-          { exact: true },
-        ),
-      ).toBeVisible();
-      await expect(
-        employee.getByRole("link", { name: "Choosing the Right Prompt: Evidence over Folklore" }),
       ).toHaveCount(0);
       await expect(employee.getByText("Recommended courses")).toHaveCount(0);
       await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
-      await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
 
       // Both submitted Attempts are in the selector; the viewed Attempt 2 is
       // selected and carries the Highest score flag (the Final Score source).
@@ -445,6 +404,7 @@ test("employee Assessment report: states, Final Score context, actions, course a
       await expect(
         employee.getByRole("img", { name: "This Attempt's overall score 0.0 out of 100" }),
       ).toBeVisible();
+      await expectAnswerKeyReport(employee, "Foundational");
       const attemptsAtAttempt1 = employee.getByRole("group", { name: "Attempts" });
       await expect(
         attemptsAtAttempt1.getByRole("link", { name: /^Attempt 1\b/ }),

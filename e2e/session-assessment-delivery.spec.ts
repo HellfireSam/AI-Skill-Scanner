@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { expectAnswerKeyReport } from "./support/answer-key-report";
 
 /**
  * Employee Assessment delivery (#336) on the Assessment-level Attempt model
@@ -286,23 +287,16 @@ test("employee Assessments delivery: home, direct Question, Assessment report, u
         employee.getByRole("img", { name: "This Attempt's overall score 100.0 out of 100" }),
       ).toBeVisible();
 
-      // v5 Dossier C: Next steps replaces Recommended courses; a full-marks
-      // MCQ-only Attempt shows the honest fallback, no learner label and no
-      // per-Question result heading.
-      await expect(employee.getByText("Next steps", { exact: true })).toBeVisible();
-      await expect(
-        employee.getByText("No recommended next steps for this Attempt.", { exact: true }),
-      ).toBeVisible();
+      // The one-card answer-key report: the Fluent label with all four
+      // definitions, the peer fallback below the wheel and the three Foundational
+      // AI Skills Next steps; no Recommended courses or per-Question heading.
+      await expectAnswerKeyReport(employee, "Fluent");
+      await expect(employee.getByText("Assessment comparison", { exact: true })).toBeVisible();
       await expect(
         employee.getByText(
-          "Recommendations appear here when an Attempt identifies a gap that a course can help close.",
-          { exact: true },
+          "No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.",
         ),
       ).toBeVisible();
-      await expect(employee.getByText("Recommended courses")).toHaveCount(0);
-      await expect(employee.getByText("This Attempt's result", { exact: true })).toHaveCount(0);
-      await expect(employee.getByText("No learner label for this Assessment")).toBeVisible();
-      await expect(employee.getByText("Answer-key-only Assessment", { exact: true })).toBeVisible();
 
       // The report's Attempts selector and actions: Back to home + Return to
       // Assessments only (its tab follows the state); no View Attempts, no Retake.

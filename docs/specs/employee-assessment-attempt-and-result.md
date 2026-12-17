@@ -57,14 +57,15 @@ lifecycle, validation and aggregation. It supersedes the per-Question attempt pa
   same Organization + same Assessment + same published version, other employees with submitted
   Attempts, same 0-rule; peer average and percentile from **≥1 peer Attempt**, honest zero-peer fallback only;
   **Learner label** in the four T-005 bands — Foundational [0, 40), Emerging [40, 65), Practicing
-  [65, 85), Fluent [85, 100] with the issuer definitions (only when the version has ≥1 weighted
-  Question, no rolling profile, can move down); strengths/gaps derived per Rubric Field from the
+  [65, 85), Fluent [85, 100] with the issuer definitions (every completed Attempt, including an
+  answer-key-only one; no rolling profile, can move down); strengths/gaps derived per Rubric Field from the
   stored field outcomes (a field short of full marks is a gap, never averaged away; each point renders
   one sentence of code-owned general prompting advice from `src/lib/prompting-advice.ts`, with no
   field name or key, Question detail, stored overview/tip or met / not-met status; no scoring rationale,
   evidence items or per-field scores reach the employee); **Next steps** recommending up to three of
   the ten-course catalogue with the course's learning category and length, linking to the Course
-  Library rows.
+  Library rows (an answer-key-only Attempt always lists the Foundational AI Skills courses; a
+  weighted or mixed Attempt recommends from its recorded gaps).
 - **Legacy:** direct delivery is retired for new Attempts — only Assessments deliver and are taken;
   legacy Function-bound Questions and their Sessions stay readable in the admin Session report;
   old per-Question `attempts` rows stay as Session records; seeded history is rebuilt as
@@ -341,9 +342,9 @@ feedback, course names only, course catalogue in its notes).
   Practicing: plans and evaluates AI outputs carefully, designs safe and reusable AI prompts, and
   builds simple workflows incorporating human oversight; Fluent: leads responsible AI projects with
   strong governance, data and access controls, and continually monitors AI performance), from this
-  Attempt's result; shown only when the version has ≥1 weighted Question (an answer-key-only Attempt — Multiple
-  choice-only, Ordering-only or mixed — gets a score and **No learner label for this Assessment**
-  with answer-key-only wording); no rolling profile in v1; a label can move down. The
+  Attempt's result; shown for every completed Attempt, including an answer-key-only Attempt
+  (Multiple choice-only, Ordering-only or mixed), while pending and incomplete states show none; no
+  rolling profile in v1; a label can move down. The
   same four bands are the employee home's ladder and the Admin Organisation overview's static level
   bands. Distinct from the retired per-Question Proficiency Bands.
 - **Strengths/gaps and coaching.** Derived per **Rubric Field** from the stored field outcomes
@@ -375,8 +376,9 @@ feedback, course names only, course catalogue in its notes).
   (no Rubric Field, Question detail or met / not-met wording): “no strength/gap” is distinguished
   from “coverage incomplete / no feedback computed”, and counted-as-zero Questions keep the honest
   feedback-basis note. Missing stored commentary is no longer a coverage caveat: an Attempt with
-  scored field outcomes produces advice even when it stores no commentary, while an answer-key-only
-  or field-outcome-free Attempt keeps its honest empty state. Detailed coverage facts stay available
+  scored field outcomes produces advice even when it stores no commentary, while a weighted or mixed
+  field-outcome-free Attempt keeps its honest empty state. A completed answer-key-only Attempt uses
+  its own one-card layout and shows no coverage, empty-feedback or no-info notes. Detailed coverage facts stay available
   to tests and the admin preview, not as scoring detail on the employee surface: the employee
   page's client payload carries only the rendered advice wording (each point is `{ text }`, with no
   coverage counts, field keys or behaviour tags).
@@ -398,17 +400,26 @@ feedback, course names only, course catalogue in its notes).
   for the Course Library, the home's assessment journey and the report's **Next steps**; it is grouped
   under the three learning categories — **Foundational AI Skills** (3), **Using AI Skills** (5) and
   **Building AI Skills** (2). The report's Next steps lists up to three recommended courses with the
-  course's category and length, linking each to its Course Library row (T-20261214-008). Any
-  dimension with weight 0 is removed entirely from the report — no Result breakdown row, no related
-  gap and no related course; weights total 100 with at least one non-zero dimension.
-- **Report surface.** One **Assessment report** per finished Attempt in the **Dossier C** layout:
-  a left rail with the score ring, Assessment comparison and the four-band learner label with
-  definitions; a right column with **Next steps**, **Result breakdown** and two-up **What you did
-  well** / **What to work on**; the **Attempts** selector and Final Score context; actions **Back to
-  home** and **Return to Assessments** (no Retake here — it lives on the Assessments list); no
-  per-Question report for examinees and no employee-facing evidence disclosure — the feedback text
-  only. The report adds no per-Question explanation for counted-as-0 Questions. The employee report
-  and the preview report render the same shared Report body.
+  course's category and length, linking each to its Course Library row (T-20261214-008). A weighted
+  or mixed Attempt recommends from its recorded gaps; a below-full answer-key Question in a mixed
+  Attempt offers the answer-key concept course only while the answer-key dimension is active. An
+  answer-key-only Attempt always lists the three **Foundational AI Skills** courses (the catalogue's
+  first category), regardless of score, and never the answer-key concept course. Any dimension with
+  weight 0 is removed entirely from the report — no Result breakdown row, no related gap and no
+  related course; weights total 100 with at least one non-zero dimension.
+- **Report surface.** One **Assessment report** per finished Attempt. A weighted or mixed Attempt
+  uses the **Dossier C** layout: a left rail with the score ring, Assessment comparison and the
+  four-band learner label with definitions; a right column with **Next steps**, **Result breakdown**
+  and two-up **What you did well** / **What to work on**. A completed answer-key-only Attempt
+  (Multiple choice and/or Ordering, no weighted Question) uses the one-card answer-key layout
+  (T-20261216-001, option G): the score wheel with **Overall score**, the Assessment comparison below
+  it, the learner label with all four definitions, and **Next steps** with the three Foundational AI
+  Skills courses; no dimension rows, feedback cards, zero note or no-info notes. Both layouts carry
+  the **Attempts** selector and Final Score context and the actions **Back to home** and **Return to
+  Assessments** (no Retake here — it lives on the Assessments list); no per-Question report for
+  examinees and no employee-facing evidence disclosure — the feedback text only. The report adds no
+  per-Question explanation for counted-as-0 Questions. The employee report and the preview report
+  render the same shared Report body.
 - **Real in v1:** Attempt lifecycle/states, time limit, per-Session and per-Attempt result, Final
   Score, MCQ key, 0-rule, weights, completion date, learner label, general prompting advice for
   strengths and gaps from the scored field outcomes, feedback-coverage notes, catalogue course
@@ -553,6 +564,14 @@ T-20261214-006 (employee), T-20261214-007 (preview), T-20261214-008 (Course Libr
    (#366); the Dossier C report with Next steps and zero-weight removal (#367); the home v2
    four-band ladder, journey categories and live navigation (#368); and the multi-Question
    acceptance browser journey with the repaired pilot spec (#369).
+10. **Answer-key-only report format (T-20261216-001, 17 December 2026).** Multiple choice and
+   Ordering share one answer-key report layout (approved option G): one card, the score wheel with
+   **Overall score** and the **Assessment comparison** below it, the learner label with all four
+   issuer definitions, and **Next steps** with the three **Foundational AI Skills** courses; no
+   dimension rows, feedback cards, zero note or no-info notes. Every completed Attempt shows its
+   learner label, including answer-key-only and Ordering Attempts; answer-key-only Next steps never
+   offer the answer-key concept course, while weighted/mixed Attempts keep Dossier C. Implemented in
+   the shared Report body and report model.
 
 ## After the decisions — design variants and later work
 

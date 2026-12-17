@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Client } from "pg";
 import { createOwnedMcqQuestion } from "./support/owned-questions";
+import { expectAnswerKeyReport } from "./support/answer-key-report";
 
 /**
  * Browser coverage for the admin **Assessment preview** (#346, T-20261214-007;
@@ -17,8 +18,10 @@ import { createOwnedMcqQuestion } from "./support/owned-questions";
  *   - two fresh Multiple choice Questions form the journey Assessment A; the
  *     builder bar's Preview opens the Draft preview, and after publish the list
  *     row's Preview walks Question 1 → Question 2 → the Assessment report in
- *     preview mode (score 50.0 from 100 and 0, MCQ-only no label, catalogue MCQ
- *     course, comparison fallback, return paths);
+ *     preview mode (score 50.0 from 100 and 0, the one-card answer-key report:
+ *     Emerging label with all four definitions, comparison fallback below the
+ *     wheel, the three Foundational AI Skills Next steps, preview caveat and
+ *     return paths);
  *   - the persistent word-only `Preview Run — no Attempt recorded` line is
  *     visible across the shell and the report; the Assessment time limit is
  *     shown but not enforced; Expected output shows throughout;
@@ -394,29 +397,22 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     await expect(
       page.getByRole("img", { name: "This Preview Run's overall score 50.0 out of 100" }),
     ).toBeVisible();
-    // Real comparison fallback, honest MCQ-only label and result breakdown.
-    await expect(page.getByText("No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.")).toBeVisible();
-    await expect(page.getByText("No learner label for this Assessment")).toBeVisible();
-    await expect(page.getByText("Answer-key-only Assessment", { exact: true })).toBeVisible();
-    await expect(page.getByText("Result breakdown", { exact: true })).toBeVisible();
-    await expect(page.getByText("Recommended courses")).toHaveCount(0);
-    // Next steps replaces Recommended courses: MCQ below full maps to the
-    // catalogue's course, linked to its Course Library row with category + length.
-    await expect(page.getByRole("heading", { name: "Next steps" })).toBeVisible();
-    const previewCourse = page.getByRole("link", {
-      name: "Choosing the Right Prompt: Evidence over Folklore",
-    });
-    await expect(previewCourse).toHaveAttribute(
-      "href",
-      "/employee/course-library#choosing-the-right-prompt",
-    );
-    await expect(previewCourse.locator("xpath=ancestor::li")).toContainText(
-      "Building AI Skills · 30 min",
-    );
-    await expect(page.getByRole("link", { name: "Open Course Library" })).toHaveAttribute(
-      "href",
-      "/employee/course-library",
-    );
+    // The one-card answer-key report: the Emerging label with all four
+    // definitions, the comparison fallback below the wheel, the preview caveat and
+    // the three Foundational AI Skills Next steps. No no-info notes, breakdown or
+    // feedback cards, and no Attempts selector in a Preview Run.
+    await expectAnswerKeyReport(page, "Emerging");
+    await expect(
+      page.getByText(
+        "No peer attempts yet. The peer average and percentile appear once another employee has submitted this Assessment.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "This is the preview's own result. It is not an Attempt and does not change any employee's figure.",
+      ),
+    ).toBeVisible();
+    await expect(page.locator('[aria-label="Attempts"]')).toHaveCount(0);
     // Return paths to the builder and the list.
     await expect(page.getByRole("link", { name: "Open builder" }).first()).toHaveAttribute(
       "href",
