@@ -37,7 +37,7 @@ export interface SeedProfileCounts {
   awaitingAttempts: number;
   /** Conversation Sessions that carry a scored instrument result. */
   conversationScoredAttempts: number;
-  /** Demo Assessments the seed authors (five published, one draft Q3; #394/#396/#405). */
+  /** Seeded Assessments (pilot: six; full: six earlier plus three MCQ-bank; #394/#396/#405/#429). */
   assessments: number;
 }
 
@@ -62,28 +62,30 @@ export const SEED_COUNTS: Readonly<Record<SeedProfileName, SeedProfileCounts>> =
     conversationScoredAttempts: 10,
     assessments: 6,
   },
-  // The explicit `npm run seed:full` catalogue: 21 Questions (#396 adds Meeting
-  // notes, #405 adds Ordering), all owned by exactly one Assessment. 288
+  // The explicit `npm run seed:full` catalogue: 155 Questions — the 21 earlier
+  // ones (#396 adds Meeting notes, #405 adds Ordering) plus the supplied
+  // 134-question MCQ bank (#429) — all owned by exactly one Assessment. 288
   // per-Question Sessions are all Assessment-level Attempts: Prompt foundations
   // (46 Business x 3 Single prompt), Vendor spend audit (5 cohort x 9
   // Conversation), Incident response essentials (20 IT x 4: two Multiple choice +
   // two Conversation), Ordering essentials (20 IT x 1 Ordering) and Meeting notes
   // to action list (5 cohort x 1 Conversation). The Q3 draft holds the
-  // not-ready/undelivered fixture Questions and carries no history. No direct
-  // Sessions remain.
+  // not-ready/undelivered fixture Questions and carries no history. The MCQ bank
+  // adds three published answer-key Assessments (70/32/32 Questions) delivered to
+  // all 66 Employees with no seeded Attempt history. No direct Sessions remain.
   full: {
     functions: 2,
     departments: 5,
     employees: 66,
-    questions: 21,
-    readyQuestions: 20,
+    questions: 155,
+    readyQuestions: 154,
     validations: 16,
     attempts: 288,
     assessmentAttempts: 96,
     scoredAttempts: 288,
     awaitingAttempts: 0,
     conversationScoredAttempts: 90,
-    assessments: 6,
+    assessments: 9,
   },
 } as const;
 

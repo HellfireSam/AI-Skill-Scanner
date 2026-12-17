@@ -128,7 +128,8 @@
     "test:ui-foundations": "tsx --tsconfig scripts/tsconfig.test-render.json scripts/test-ui-foundations.ts",
     "test:reference-material-picker": "tsx scripts/test-reference-material-picker.ts",
     "test:answer-key-config": "tsx scripts/test-answer-key-config.ts",
-    "test:admin-assessments-list": "tsx scripts/test-admin-assessments-list.ts"
+    "test:admin-assessments-list": "tsx scripts/test-admin-assessments-list.ts",
+    "test:mcq-bank": "tsx scripts/test-mcq-bank.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

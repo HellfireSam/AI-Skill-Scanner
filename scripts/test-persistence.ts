@@ -24,6 +24,8 @@ import { closeDb, getDb, getPool } from "../src/lib/db/client";
 import { loadFixtures } from "../src/lib/fixtures";
 import {
   assessmentAttempts,
+  assessmentExaminees,
+  assessmentQuestions,
   assessmentVersions,
   assessments as assessmentsTable,
   attempts,
@@ -73,6 +75,7 @@ import { defaultPromptFields } from "../src/lib/question-config";
 import type { RubricField } from "../src/lib/types";
 import { scanLegacy } from "./guard-legacy";
 import { PILOT_SEED_QUESTION_KEYS, SEED_QUESTIONS, seedQuestionsForProfile } from "../src/lib/seed-content";
+import { MCQ_BANK_CATEGORY_GROUPS, MCQ_BANK_QUESTIONS } from "../src/lib/mcq-bank-content";
 import { SEED_COUNTS, SEED_DEMO_BREAKDOWN } from "../src/lib/seed-counts";
 import type { AssessmentVersionSnapshot } from "../src/lib/types";
 import { suite, assert, equal, database } from "../tests/harness/index";
@@ -125,18 +128,154 @@ async function assertSeededAssessmentAttempts(args: {
 
   const db = getDb();
   const assessmentRows = await db.select().from(assessmentsTable).where(eq(assessmentsTable.organizationId, organizationId));
-  assert(assessmentRows.length === counts.assessments, `${profile}: the seed authors its six Assessments`);
+  assert(assessmentRows.length === counts.assessments, `${profile}: the seed authors its ${counts.assessments} Assessments`);
+  const existingAssessmentNames = [
+    "Prompt foundations",
+    "Vendor spend audit",
+    "Incident response essentials",
+    "Ordering essentials",
+    "Meeting notes to action list",
+    "Q3 customer insight",
+  ];
+  const bankAssessmentNames = MCQ_BANK_CATEGORY_GROUPS.map((group) => group.assessmentName);
   equal(
     assessmentRows.filter((row) => row.status === "published").map((row) => row.name).sort(),
-    [
-      "Incident response essentials",
-      "Meeting notes to action list",
-      "Ordering essentials",
-      "Prompt foundations",
-      "Vendor spend audit",
-    ],
-    `${profile}: the five seeded Assessments publish and Q3 customer insight stays a draft`,
+    [...existingAssessmentNames.filter((name) => name !== "Q3 customer insight"), ...(profile === "full" ? bankAssessmentNames : [])].sort(),
+    `${profile}: the existing published Assessments stay published and Q3 customer insight stays a draft`,
   );
+
+  const allQuestionRows = await listQuestions(organizationId);
+  const questionKeyById = new Map(allQuestionRows.map((question) => [question.id, question.key] as const));
+  const membershipRows = await db.select().from(assessmentQuestions);
+  const membershipByAssessment = new Map<number, string[]>();
+  for (const row of membershipRows) {
+    const key = questionKeyById.get(row.questionId);
+    if (!key) continue;
+    const list = membershipByAssessment.get(row.assessmentId) ?? [];
+    list.push(key);
+    membershipByAssessment.set(row.assessmentId, list);
+  }
+  const expectedExistingMembership: Record<string, string[]> =
+    profile === "pilot"
+      ? {
+          "Prompt foundations": ["operations-fix-prioritisation-evidence"],
+          "Vendor spend audit": ["finance-vendor-invoice-audit"],
+          "Incident response essentials": ["it-json-incident-extraction"],
+          "Ordering essentials": ["it-incident-response-order"],
+          "Meeting notes to action list": ["meeting-notes-to-action-list"],
+          "Q3 customer insight": [],
+        }
+      : {
+          "Prompt foundations": [
+            "sales-northwind-risk-register",
+            "finance-vendor-invoice-audit",
+            "operations-forecast-handover-audit",
+          ],
+          "Vendor spend audit": [
+            "sales-northwind-client-brief",
+            "finance-meridian-renewal-negotiation",
+            "operations-harbor-supplier-replan",
+            "sales-kestrel-save-plan",
+            "finance-gross-margin-bridge-workbook",
+            "sales-pipeline-commit-model-workbook",
+            "operations-depot-maintenance-schedule",
+            "operations-customer-fix-priority",
+            "operations-fix-prioritisation-evidence",
+          ],
+          "Incident response essentials": [
+            "it-json-incident-extraction",
+            "it-prompt-reconciliation-techniques",
+            "it-aurora-incident-postmortem",
+            "it-saas-licence-rationalisation-workbook",
+          ],
+          "Ordering essentials": ["it-incident-response-order"],
+          "Meeting notes to action list": ["meeting-notes-to-action-list"],
+          "Q3 customer insight": [
+            "sales-invented-figures-controls",
+            "operations-supplier-escalation-summary",
+            "finance-lease-classification-prompt",
+          ],
+        };
+  for (const name of existingAssessmentNames) {
+    const row = assessmentRows.find((entry) => entry.name === name);
+    if (!row) throw new Error(`${profile}: the existing Assessment "${name}" is missing.`);
+    equal(
+      (membershipByAssessment.get(row.id) ?? []).slice().sort(),
+      expectedExistingMembership[name]!.slice().sort(),
+      `${profile}: the existing Assessment "${name}" keeps its exact Questions`,
+    );
+  }
+
+  const bankRows = assessmentRows.filter((row) => (bankAssessmentNames as string[]).includes(row.name));
+  const bankQuestionIds = new Set<number>();
+  const bankAssessmentIds = new Set<number>();
+  if (profile === "pilot") {
+    assert(bankRows.length === 0, "pilot: no MCQ-bank Assessment is seeded");
+    assert(
+      allQuestionRows.every((question) => !MCQ_BANK_QUESTIONS.some((bank) => bank.key === question.key)),
+      "pilot: no MCQ-bank Question is seeded",
+    );
+  } else {
+    equal(bankRows.length, 3, "full: the three MCQ-bank Assessments are seeded");
+    const bankKeySet = new Set(MCQ_BANK_QUESTIONS.map((question) => question.key));
+    const bankQuestions = allQuestionRows.filter((question) => bankKeySet.has(question.key));
+    equal(bankQuestions.length, 134, "full: all 134 MCQ-bank Questions are seeded");
+    const bankContentByKey = new Map(MCQ_BANK_QUESTIONS.map((question) => [question.key, question] as const));
+    assert(
+      bankQuestions.every((question) => {
+        const content = bankContentByKey.get(question.key);
+        if (!content) return false;
+        const correctLabels = question.options
+          .filter((option) => option.isCorrect)
+          .map((option) => option.label)
+          .sort()
+          .join(",");
+        const expectedLabels = content.options
+          .filter((option) => option.isCorrect)
+          .map((option) => option.label)
+          .sort()
+          .join(",");
+        return (
+          question.type === "multiple_choice" &&
+          question.ownerAssessmentId !== null &&
+          question.fields.length === 0 &&
+          question.desiredAnswer === "" &&
+          (question.rationale ?? "") === content.rationale &&
+          question.title === content.title &&
+          question.statement === content.statement &&
+          question.timeLimitSeconds === content.timeLimitSeconds &&
+          question.options.length === 4 &&
+          question.options.every((option) => option.text.trim() !== "") &&
+          correctLabels === expectedLabels &&
+          checkReadiness(question, null).status === "ready"
+        );
+      }),
+      "full: every MCQ-bank Question is Ready with the mapped key, title, statement, options, correct pair and rationale",
+    );
+    const examineeRows = await db.select().from(assessmentExaminees);
+    for (const group of MCQ_BANK_CATEGORY_GROUPS) {
+      const assessment = bankRows.find((row) => row.name === group.assessmentName);
+      if (!assessment) throw new Error(`full: the bank Assessment "${group.assessmentName}" is missing.`);
+      bankAssessmentIds.add(assessment.id);
+      assert(assessment.status === "published", `full: "${group.assessmentName}" is published`);
+      equal(assessment.assessmentType, group.assessmentName, `full: "${group.assessmentName}" uses its Learning category as Assessment type`);
+      equal(assessment.timeLimitSeconds, group.timeLimitSeconds, `full: "${group.assessmentName}" sums its Questions' Est. time`);
+      equal(assessment.maxAttempts, 1, `full: "${group.assessmentName}" allows one Attempt`);
+      const owned = bankQuestions.filter((question) => question.ownerAssessmentId === assessment.id);
+      equal(owned.length, group.questionKeys.length, `full: "${group.assessmentName}" owns its ${group.questionKeys.length} bank Questions`);
+      equal(
+        owned.map((question) => question.key).sort(),
+        group.questionKeys.slice().sort(),
+        `full: "${group.assessmentName}" owns exactly its Learning-category Questions`,
+      );
+      equal(
+        examineeRows.filter((row) => row.assessmentId === assessment.id).length,
+        counts.employees,
+        `full: "${group.assessmentName}" is delivered to every seeded Employee`,
+      );
+    }
+    for (const question of bankQuestions) bankQuestionIds.add(question.id);
+  }
 
   const attemptRows = await db.select().from(assessmentAttempts).where(eq(assessmentAttempts.organizationId, organizationId));
   equal(attemptRows.length, counts.assessmentAttempts, `${profile}: the seed writes ${counts.assessmentAttempts} Assessment-level Attempts`);
@@ -223,6 +362,20 @@ async function assertSeededAssessmentAttempts(args: {
   );
   if (profile === "full") {
     assert(
+      sessionRows.every((row) => !bankQuestionIds.has(row.questionId)),
+      "full: the MCQ bank has no seeded Session history",
+    );
+    assert(
+      legacyAttemptRows.every((row) => !bankQuestionIds.has(row.questionId)),
+      "full: the MCQ bank has no seeded per-Question Session records",
+    );
+    assert(
+      attemptRows.every((row) => !bankAssessmentIds.has(row.assessmentId)),
+      "full: the MCQ bank Assessments carry no seeded Attempt history",
+    );
+  }
+  if (profile === "full") {
+    assert(
       attemptRows.length !== legacyAttemptRows.length,
       "full: the Assessment-level Attempt count is not the per-Question Session-row count",
     );
@@ -307,12 +460,12 @@ async function assertSeededAssessmentAttempts(args: {
   );
   equal(
     amaraDashboard.learning.assessmentsDelivered,
-    3,
-    `${profile}: Amara is delivered three Assessments (Prompt foundations, Vendor spend audit, Meeting notes)`,
+    profile === "pilot" ? 3 : 6,
+    `${profile}: Amara is delivered the three existing Assessments${profile === "full" ? " plus the three MCQ-bank Assessments" : ""}`,
   );
   equal(
     amaraDashboard.learning.assessmentsCompleted,
-    profile === "pilot" ? 1 : 1,
+    1,
     `${profile}: Amara has one completed Assessment`,
   );
   for (const key of ["department", "function", "organization"] as const) {
@@ -366,8 +519,8 @@ async function assertSeededAssessmentAttempts(args: {
     equal(amaraDashboard.fluency.movement, null, "full: one completed Assessment means no previous-completion movement");
     equal(
       amaraDashboard.learning.byType.map((entry) => `${entry.type}:${entry.completed}/${entry.delivered}`),
-      ["Foundational AI Skills:1/1", "Using AI Skills:0/2", "Building AI Skills:0/0"],
-      "full: Amara's Assessment journey by type is real completed of delivered",
+      ["Foundational AI Skills:1/2", "Using AI Skills:0/3", "Building AI Skills:0/1"],
+      "full: Amara's Assessment journey by type includes the three published MCQ-bank Assessments",
     );
     equal(
       amaraDashboard.breakdown.types.map((entry) => entry.type),
@@ -396,11 +549,15 @@ async function assertSeededAssessmentAttempts(args: {
     `${profile}: Keiko's Ordering essentials is completed at 100 from the correct seeded arrangement`,
   );
   const keikoHome = await buildEmployeeHomeData({ organizationId, employeeId: keiko.id, now: nowIso });
+  equal(
+    keikoHome.outstanding.map((row) => row.name).sort(),
+    profile === "pilot" ? [] : ["Building AI Skills", "Foundational AI Skills", "Using AI Skills"],
+    `${profile}: Keiko's outstanding work is ${profile === "pilot" ? "empty" : "the three published MCQ-bank Assessments"}`,
+  );
   assert(
-    keikoHome.outstanding.length === 0 &&
-      keikoHome.completed.some((row) => row.name === "Incident response essentials") &&
+    keikoHome.completed.some((row) => row.name === "Incident response essentials") &&
       keikoHome.completed.some((row) => row.name === "Ordering essentials"),
-    `${profile}: Keiko's home shows the completed Incident response and Ordering essentials with no outstanding work`,
+    `${profile}: Keiko's home shows the completed Incident response and Ordering essentials`,
   );
   const keikoDashboard = await buildEmployeeDashboard(organizationId, keiko.id);
   assert(
@@ -416,8 +573,8 @@ async function assertSeededAssessmentAttempts(args: {
   );
   equal(
     keikoDashboard.learning.assessmentsDelivered,
-    2,
-    `${profile}: Keiko is delivered two Assessments`,
+    profile === "pilot" ? 2 : 5,
+    `${profile}: Keiko is delivered the two existing Assessments${profile === "full" ? " plus the three MCQ-bank Assessments" : ""}`,
   );
   equal(
     keikoDashboard.breakdown.types.map((entry) => entry.type),

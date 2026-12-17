@@ -1,4 +1,5 @@
 import { defaultPromptFields } from "./question-config";
+import { MCQ_BANK_CATEGORY_GROUPS, MCQ_BANK_QUESTIONS } from "./mcq-bank-content";
 import {
   type DimensionWeights,
   type FieldKind,
@@ -319,6 +320,31 @@ const OPERATIONS_FIELDS: SeedField[] = [
   },
   ...promptElementFields(),
 ];
+
+/**
+ * The supplied 134-question MCQ bank (#429), seeded in the `full` profile only.
+ *
+ * Every row is an answer-key **Multiple choice** Question owned by the
+ * Assessment named for its Learning category. The workbook's editorial Draft
+ * status is not an app state: the seed derives Ready from the answer key like
+ * the other seeded Multiple choice Questions. The bank has no seeded Attempt
+ * history and no Materials (the answer-key family carries none, #421).
+ */
+export const MCQ_BANK_SEED_QUESTIONS: SeedQuestion[] = MCQ_BANK_QUESTIONS.map((question) => ({
+  key: question.key,
+  // The workbook's Function relevance is General and its audience is All
+  // employees; the seed's only general Function is Business.
+  functionSlug: "business",
+  title: question.title,
+  type: "multiple_choice",
+  timeLimitSeconds: question.timeLimitSeconds,
+  statement: question.statement,
+  desiredAnswer: "",
+  rationale: question.rationale,
+  fields: [],
+  dimensionWeights: { output: 100, prompt: 0, token_efficiency: 0 },
+  options: question.options.map((option) => ({ ...option })),
+}));
 
 export const SEED_QUESTIONS: SeedQuestion[] = [
   {
@@ -852,6 +878,7 @@ When the final reply is the note you want, use **Submit for evaluation** to fini
       },
     },
   },
+  ...MCQ_BANK_SEED_QUESTIONS,
 ];
 
 /**
@@ -911,6 +938,231 @@ export function seedQuestionsForProfile(profile: SeedProfile): SeedQuestion[] {
   }
   return pilot;
 }
+
+/** How a delivered Assessment's seeded Attempts pick their employees. */
+export type SeedAssessmentHistoryCohort = "all" | "conversation-cohort" | "outside-conversation-cohort";
+
+export interface SeedAssessmentPlan {
+  name: string;
+  description: string;
+  type: "Foundational AI Skills" | "Using AI Skills" | "Building AI Skills";
+  /** Seed-only authoring convenience: the audience is saved as explicit Examinee ids. */
+  functionSlug: string;
+  /** `all` delivers the Assessment to every seeded Employee (#429 bank Assessments). */
+  audience?: "all";
+  questionKeys: string[];
+  maxAttempts: number;
+  aggregation: "highest" | "average";
+  publish: boolean;
+  timeLimitSeconds?: number;
+  /** The delivered Assessment's seeded Attempt cohort (absent on the draft). */
+  history?: SeedAssessmentHistoryCohort;
+}
+
+/**
+ * The seeded Assessments (T-R1-242, #405, #429), composed from the
+ * fixture-backed Questions the profile creates so every published Assessment can
+ * carry real Assessment-level Attempts (#347). Each one is authored through the
+ * same repository seam an admin uses; only Assessments whose Questions are all
+ * Ready are published and a draft stays a draft.
+ *
+ * The pilot profile keeps the pilot Business Assessments from the walkthrough
+ * design: **Prompt foundations** carries the pilot Conversation and **Vendor
+ * spend audit** carries the Single prompt. **Incident response essentials**
+ * carries the deterministic Multiple choice Question for IT and **Ordering
+ * essentials** carries the Ordering Question for IT, so both profiles cover all
+ * four Question Types. The full catalogue splits the demo fixtures the same way: the
+ * two whole-Function Single prompt Questions compose Prompt foundations for every
+ * Business employee, while the recorded Conversation/workbook cohort (plus the
+ * forecast-handover prompt) composes Vendor spend audit. The legacy Northwind
+ * Conversation, the IT workbook Conversations and the remaining fixture-backed
+ * Sessions stay as direct Session records (they are not presented as Attempts).
+ *
+ * The `full` profile adds the three published answer-key Assessments for the
+ * supplied 134-row MCQ bank (#429), one per Learning category, delivered to
+ * every seeded Employee. They carry no seeded Attempt history; the pilot
+ * profile carries no bank data. The six Assessments above are unchanged.
+ */
+export function seedAssessmentPlans(profile: SeedProfile, questionKeys: ReadonlySet<string>): SeedAssessmentPlan[] {
+  const keys = (list: readonly string[]): string[] => list.filter((key) => questionKeys.has(key));
+  if (profile === "pilot") {
+    return [
+      {
+        name: "Prompt foundations",
+        description: "A short check of prompt foundations for the customer operations team.",
+        type: "Foundational AI Skills",
+        functionSlug: "business",
+        questionKeys: keys(["operations-fix-prioritisation-evidence"]),
+        maxAttempts: 2,
+        aggregation: "highest",
+        publish: true,
+        history: "conversation-cohort",
+      },
+      {
+        name: "Vendor spend audit",
+        description: "Prompt practice grounded in the vendor-spend material.",
+        type: "Using AI Skills",
+        functionSlug: "business",
+        questionKeys: keys(["finance-vendor-invoice-audit"]),
+        maxAttempts: 1,
+        aggregation: "highest",
+        publish: true,
+        history: "outside-conversation-cohort",
+      },
+      {
+        name: "Incident response essentials",
+        description: "Deterministic incident-response knowledge check for platform engineers.",
+        type: "Foundational AI Skills",
+        functionSlug: "it",
+        questionKeys: keys(["it-json-incident-extraction"]),
+        maxAttempts: 1,
+        aggregation: "average",
+        publish: true,
+        history: "all",
+      },
+      {
+        name: "Ordering essentials",
+        description: "Arrange the steps of a suspected account compromise response in the correct order.",
+        type: "Foundational AI Skills",
+        functionSlug: "it",
+        questionKeys: keys(["it-incident-response-order"]),
+        maxAttempts: 1,
+        aggregation: "highest",
+        publish: true,
+        history: "all",
+      },
+      {
+        name: "Meeting notes to action list",
+        description: "Turn a colleague's rough meeting notes into an action list for the team email.",
+        type: "Using AI Skills",
+        functionSlug: "business",
+        questionKeys: keys(["meeting-notes-to-action-list"]),
+        maxAttempts: 1,
+        aggregation: "highest",
+        publish: true,
+        timeLimitSeconds: 1800,
+        history: "conversation-cohort",
+      },
+      {
+        name: "Q3 customer insight",
+        description: "Quarterly customer-insight review, still being authored.",
+        type: "Building AI Skills",
+        functionSlug: "business",
+        questionKeys: [],
+        maxAttempts: 1,
+        aggregation: "highest",
+        publish: false,
+      },
+    ];
+  }
+  return [
+    {
+      name: "Prompt foundations",
+      description: "A short check of prompt foundations for the customer operations team.",
+      type: "Foundational AI Skills",
+      functionSlug: "business",
+      questionKeys: keys([
+        "sales-northwind-risk-register",
+        "finance-vendor-invoice-audit",
+        "operations-forecast-handover-audit",
+      ]),
+      maxAttempts: 2,
+      aggregation: "highest",
+      publish: true,
+      history: "all",
+    },
+    {
+      name: "Vendor spend audit",
+      description: "Prompt practice grounded in the vendor-spend material.",
+      type: "Using AI Skills",
+      functionSlug: "business",
+      questionKeys: keys([
+        "sales-northwind-client-brief",
+        "finance-meridian-renewal-negotiation",
+        "operations-harbor-supplier-replan",
+        "sales-kestrel-save-plan",
+        "finance-gross-margin-bridge-workbook",
+        "sales-pipeline-commit-model-workbook",
+        "operations-depot-maintenance-schedule",
+        "operations-customer-fix-priority",
+        "operations-fix-prioritisation-evidence",
+      ]),
+      maxAttempts: 1,
+      aggregation: "highest",
+      publish: true,
+      timeLimitSeconds: 5400,
+      history: "conversation-cohort",
+    },
+    {
+      name: "Incident response essentials",
+      description: "Deterministic incident-response and IT reasoning checks for platform engineers.",
+      type: "Foundational AI Skills",
+      functionSlug: "it",
+      questionKeys: keys([
+        "it-json-incident-extraction",
+        "it-prompt-reconciliation-techniques",
+        "it-aurora-incident-postmortem",
+        "it-saas-licence-rationalisation-workbook",
+      ]),
+      maxAttempts: 1,
+      aggregation: "average",
+      publish: true,
+      history: "all",
+    },
+    {
+      name: "Ordering essentials",
+      description: "Arrange the steps of a suspected account compromise response in the correct order.",
+      type: "Foundational AI Skills",
+      functionSlug: "it",
+      questionKeys: keys(["it-incident-response-order"]),
+      maxAttempts: 1,
+      aggregation: "highest",
+      publish: true,
+      history: "all",
+    },
+    {
+      name: "Meeting notes to action list",
+      description: "Turn a colleague's rough meeting notes into an action list for the team email.",
+      type: "Using AI Skills",
+      functionSlug: "business",
+      questionKeys: keys(["meeting-notes-to-action-list"]),
+      maxAttempts: 1,
+      aggregation: "highest",
+      publish: true,
+      timeLimitSeconds: 1800,
+      history: "conversation-cohort",
+    },
+    {
+      name: "Q3 customer insight",
+      description: "Quarterly customer-insight review, still being authored.",
+      type: "Building AI Skills",
+      functionSlug: "business",
+      // The not-ready fixture-backed open-ended Question stays in the draft,
+      // never in a published Assessment.
+      questionKeys: keys([
+        "sales-invented-figures-controls",
+        "operations-supplier-escalation-summary",
+        "finance-lease-classification-prompt",
+      ]),
+      maxAttempts: 1,
+      aggregation: "highest",
+      publish: false,
+    },
+    ...MCQ_BANK_CATEGORY_GROUPS.map((group): SeedAssessmentPlan => ({
+      name: group.assessmentName,
+      description: `${group.category} Learning category answer-key check.`,
+      type: group.assessmentName,
+      functionSlug: "business",
+      audience: "all",
+      questionKeys: keys(group.questionKeys),
+      maxAttempts: 1,
+      aggregation: "highest",
+      publish: true,
+      timeLimitSeconds: group.timeLimitSeconds,
+    })),
+  ];
+}
+
 
 export const PROMPT_VARIANTS: Record<string, PromptVariant[]> = {
   "operations-forecast-handover-audit": [

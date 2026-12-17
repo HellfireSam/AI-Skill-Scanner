@@ -47,7 +47,7 @@ docker compose -f infra/compose.yml ps               # health status
 curl http://127.0.0.1:3100/api/health                # web readiness
 curl http://127.0.0.1:3101/health                    # worker readiness
 npm run seed                                         # pilot demo data (host, once)
-npm run seed:full                                    # full 19-Question demo catalogue instead
+npm run seed:full                                    # full 155-Question demo catalogue instead
 docker compose -f infra/compose.yml logs -f worker   # structured JSON logs
 ```
 

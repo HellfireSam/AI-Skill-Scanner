@@ -138,7 +138,10 @@ import {
   SEED_FUNCTIONS,
   buildEmployees,
   deterministicJitter,
+  seedAssessmentPlans,
   seedQuestionsForProfile,
+  type SeedAssessmentHistoryCohort,
+  type SeedAssessmentPlan,
   type SeedProfile,
   type SeedQuestion,
 } from "./seed-content";
@@ -246,6 +249,17 @@ export interface SeedOptions {
 }
 
 type SeededEmployee = Awaited<ReturnType<typeof listEmployees>>[number];
+
+/** A seeded Assessment summary the Attempt-history seeder consumes. */
+export interface SeededAssessment {
+  id: number;
+  name: string;
+  type: "Foundational AI Skills" | "Using AI Skills" | "Building AI Skills";
+  examineeIds: number[];
+  published: boolean;
+  questionKeys: string[];
+  history?: SeedAssessmentHistoryCohort;
+}
 
 /** The demo's scored-Conversation cohort size: five employees carry the recorded fixtures. */
 const DEMO_ATTEMPT_COHORT_SIZE = 5;
@@ -820,221 +834,6 @@ async function seedScoredConversationAttempts(args: {
   return count;
 }
 
-/** How a delivered Assessment's seeded Attempts pick their employees. */
-type SeedAssessmentHistoryCohort = "all" | "conversation-cohort" | "outside-conversation-cohort";
-
-interface SeedAssessmentPlan {
-  name: string;
-  description: string;
-  type: "Foundational AI Skills" | "Using AI Skills" | "Building AI Skills";
-  /** Seed-only authoring convenience: the audience is saved as explicit Examinee ids. */
-  functionSlug: string;
-  questionKeys: string[];
-  maxAttempts: number;
-  aggregation: "highest" | "average";
-  publish: boolean;
-  timeLimitSeconds?: number;
-  /** The delivered Assessment's seeded Attempt cohort (absent on the draft). */
-  history?: SeedAssessmentHistoryCohort;
-}
-
-export interface SeededAssessment {
-  id: number;
-  name: string;
-  type: "Foundational AI Skills" | "Using AI Skills" | "Building AI Skills";
-  examineeIds: number[];
-  published: boolean;
-  questionKeys: string[];
-  history?: SeedAssessmentHistoryCohort;
-}
-
-/**
- * The five seeded demo Assessments (T-R1-242, #405), composed from the
- * fixture-backed Questions the profile creates so every published Assessment can
- * carry real Assessment-level Attempts (#347). Each one is authored through the
- * same repository seam an admin uses; only Assessments whose Questions are all
- * Ready are published and a draft stays a draft.
- *
- * The pilot profile keeps the pilot Business Assessments from the walkthrough
- * design: **Prompt foundations** carries the pilot Conversation and **Vendor
- * spend audit** carries the Single prompt. **Incident response essentials**
- * carries the deterministic Multiple choice Question for IT and **Ordering
- * essentials** carries the Ordering Question for IT, so both profiles cover all
- * four Question Types. The full catalogue splits the demo fixtures the same way: the
- * two whole-Function Single prompt Questions compose Prompt foundations for every
- * Business employee, while the recorded Conversation/workbook cohort (plus the
- * forecast-handover prompt) composes Vendor spend audit. The legacy Northwind
- * Conversation, the IT workbook Conversations and the remaining fixture-backed
- * Sessions stay as direct Session records (they are not presented as Attempts).
- */
-function seedAssessmentPlans(profile: SeedProfile, questionKeys: ReadonlySet<string>): SeedAssessmentPlan[] {
-  const keys = (list: readonly string[]): string[] => list.filter((key) => questionKeys.has(key));
-  if (profile === "pilot") {
-    return [
-      {
-        name: "Prompt foundations",
-        description: "A short check of prompt foundations for the customer operations team.",
-        type: "Foundational AI Skills",
-        functionSlug: "business",
-        questionKeys: keys(["operations-fix-prioritisation-evidence"]),
-        maxAttempts: 2,
-        aggregation: "highest",
-        publish: true,
-        history: "conversation-cohort",
-      },
-      {
-        name: "Vendor spend audit",
-        description: "Prompt practice grounded in the vendor-spend material.",
-        type: "Using AI Skills",
-        functionSlug: "business",
-        questionKeys: keys(["finance-vendor-invoice-audit"]),
-        maxAttempts: 1,
-        aggregation: "highest",
-        publish: true,
-        history: "outside-conversation-cohort",
-      },
-      {
-        name: "Incident response essentials",
-        description: "Deterministic incident-response knowledge check for platform engineers.",
-        type: "Foundational AI Skills",
-        functionSlug: "it",
-        questionKeys: keys(["it-json-incident-extraction"]),
-        maxAttempts: 1,
-        aggregation: "average",
-        publish: true,
-        history: "all",
-      },
-      {
-        name: "Ordering essentials",
-        description: "Arrange the steps of a suspected account compromise response in the correct order.",
-        type: "Foundational AI Skills",
-        functionSlug: "it",
-        questionKeys: keys(["it-incident-response-order"]),
-        maxAttempts: 1,
-        aggregation: "highest",
-        publish: true,
-        history: "all",
-      },
-      {
-        name: "Meeting notes to action list",
-        description: "Turn a colleague's rough meeting notes into an action list for the team email.",
-        type: "Using AI Skills",
-        functionSlug: "business",
-        questionKeys: keys(["meeting-notes-to-action-list"]),
-        maxAttempts: 1,
-        aggregation: "highest",
-        publish: true,
-        timeLimitSeconds: 1800,
-        history: "conversation-cohort",
-      },
-      {
-        name: "Q3 customer insight",
-        description: "Quarterly customer-insight review, still being authored.",
-        type: "Building AI Skills",
-        functionSlug: "business",
-        questionKeys: [],
-        maxAttempts: 1,
-        aggregation: "highest",
-        publish: false,
-      },
-    ];
-  }
-  return [
-    {
-      name: "Prompt foundations",
-      description: "A short check of prompt foundations for the customer operations team.",
-      type: "Foundational AI Skills",
-      functionSlug: "business",
-      questionKeys: keys([
-        "sales-northwind-risk-register",
-        "finance-vendor-invoice-audit",
-        "operations-forecast-handover-audit",
-      ]),
-      maxAttempts: 2,
-      aggregation: "highest",
-      publish: true,
-      history: "all",
-    },
-    {
-      name: "Vendor spend audit",
-      description: "Prompt practice grounded in the vendor-spend material.",
-      type: "Using AI Skills",
-      functionSlug: "business",
-      questionKeys: keys([
-        "sales-northwind-client-brief",
-        "finance-meridian-renewal-negotiation",
-        "operations-harbor-supplier-replan",
-        "sales-kestrel-save-plan",
-        "finance-gross-margin-bridge-workbook",
-        "sales-pipeline-commit-model-workbook",
-        "operations-depot-maintenance-schedule",
-        "operations-customer-fix-priority",
-        "operations-fix-prioritisation-evidence",
-      ]),
-      maxAttempts: 1,
-      aggregation: "highest",
-      publish: true,
-      timeLimitSeconds: 5400,
-      history: "conversation-cohort",
-    },
-    {
-      name: "Incident response essentials",
-      description: "Deterministic incident-response and IT reasoning checks for platform engineers.",
-      type: "Foundational AI Skills",
-      functionSlug: "it",
-      questionKeys: keys([
-        "it-json-incident-extraction",
-        "it-prompt-reconciliation-techniques",
-        "it-aurora-incident-postmortem",
-        "it-saas-licence-rationalisation-workbook",
-      ]),
-      maxAttempts: 1,
-      aggregation: "average",
-      publish: true,
-      history: "all",
-    },
-    {
-      name: "Ordering essentials",
-      description: "Arrange the steps of a suspected account compromise response in the correct order.",
-      type: "Foundational AI Skills",
-      functionSlug: "it",
-      questionKeys: keys(["it-incident-response-order"]),
-      maxAttempts: 1,
-      aggregation: "highest",
-      publish: true,
-      history: "all",
-    },
-    {
-      name: "Meeting notes to action list",
-      description: "Turn a colleague's rough meeting notes into an action list for the team email.",
-      type: "Using AI Skills",
-      functionSlug: "business",
-      questionKeys: keys(["meeting-notes-to-action-list"]),
-      maxAttempts: 1,
-      aggregation: "highest",
-      publish: true,
-      timeLimitSeconds: 1800,
-      history: "conversation-cohort",
-    },
-    {
-      name: "Q3 customer insight",
-      description: "Quarterly customer-insight review, still being authored.",
-      type: "Building AI Skills",
-      functionSlug: "business",
-      // The not-ready fixture-backed open-ended Question stays in the draft,
-      // never in a published Assessment.
-      questionKeys: keys([
-        "sales-invented-figures-controls",
-        "operations-supplier-escalation-summary",
-        "finance-lease-classification-prompt",
-      ]),
-      maxAttempts: 1,
-      aggregation: "highest",
-      publish: false,
-    },
-  ];
-}
-
 /**
  * Creates the seeded Assessment drafts before any Question exists, so every
  * seeded Question can be created inside its owning Assessment (#394). The seed's
@@ -1049,7 +848,7 @@ async function createSeededAssessmentDrafts(args: {
   const assessments = new Map<string, AssessmentRecord>();
   for (const plan of args.plans) {
     const examineeIds = args.employees
-      .filter((employee) => employee.functionSlug === plan.functionSlug)
+      .filter((employee) => plan.audience === "all" || employee.functionSlug === plan.functionSlug)
       .map((employee) => employee.id);
     if (examineeIds.length === 0) continue;
     const assessment = await createAssessment(args.organizationId, {
