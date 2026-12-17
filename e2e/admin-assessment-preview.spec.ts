@@ -433,10 +433,10 @@ test("admin Assessment preview: gate, journey, preview report, Preview Runs and 
     expect(reportText).not.toMatch(/\bdemo\b/i);
     expect(reportText).not.toContain("Assessment result");
 
-    // The Assessments list "Started" count stays empty (monitoring unchanged).
+    // The Assessments list Submission count stays at 0 of 0 (monitoring unchanged).
     await page.goto("/admin/assessments");
     const listRow = page.locator("tr").filter({ hasText: journeyName }).first();
-    await expect(listRow).toContainText("—");
+    await expect(listRow.locator('td[data-label="Submission"]')).toHaveText("0 of 0");
 
     // Preview Runs are in the Session register's Preview Runs section, not Employee Sessions.
     await page.goto(`/admin/questions/${q1Key}/sessions`);

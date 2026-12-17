@@ -309,6 +309,7 @@ export async function listAssessments(organizationId: number): Promise<Assessmen
       startedCount: counts?.startedCount ?? 0,
       inProgressAttempts: counts?.inProgressAttempts ?? 0,
       submittedAttempts: counts?.submittedAttempts ?? 0,
+      submittedEmployeeCount: counts?.submittedEmployeeCount ?? 0,
       previewRunCount: counts?.previewRunCount ?? 0,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

@@ -23,9 +23,9 @@ The lane table below is generated from the suite registry by `npm run status:gen
 <!-- suite-lanes:start -->
 | Command | Lane | What it runs |
 |---|---|---|
-| `npm test` | fast | every fast-lane suite — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (39 suites; the parity oracle runs as a standalone script) |
+| `npm test` | fast | every fast-lane suite — no database, no public network (the provider suite uses a local loopback stub), no Python and no build (40 suites; the parity oracle runs as a standalone script) |
 | `npm run test:integration` | integration | every integration-lane suite (35 suites; seeded suites clone template databases, while schema/storage/materials-files/template and build-dependent `boot` keep their own setup — `boot` needs `npm run build` first, which CI's quality job provides) |
-| `npm run test:all` | both | every non-e2e suite (74 suites) |
+| `npm run test:all` | both | every non-e2e suite (75 suites) |
 <!-- suite-lanes:end -->
 
 Runner flags: `--lane fast|integration|all`, `--filter <text>`, `--exclude <text>`, `--shard i/n`, `--workers <n>`, `--watch` (fast lane), `--list`, `--dry-run`.
@@ -673,6 +673,7 @@ These suites pin the revision wave's shared foundations and changed contracts:
 ```bash
 npm run test:ui-foundations            # pure/render: authored icons, icon actions, no-uppercase and width-stability rules
 npm run test:list-controls              # pure: List controls query/sort/filter helpers and both toolbar modes
+npm run test:admin-assessments-list     # pure: Admin Assessments list mapping, Submission N of M and Preview action (#415)
 npm run test:reference-material-picker  # pure: Reference picker eligibility, preview shaping and disclosure contract
 npm run test:answer-key-config          # pure: answer-key Questions author/export/import/snapshot no Materials
 ```
@@ -683,6 +684,13 @@ npm run test:answer-key-config          # pure: answer-key Questions author/expo
   scrollbar gutter and matched empty-state width, and the DESIGN record claims. `test:list-controls` covers
   `parseListControls`/`listControlsHref`, canonical query serialisation, sort order and filter matching,
   plus URL-held and controlled toolbar rendering.
+- **`test:admin-assessments-list`** (#415): the Admin Assessments list's List controls spec (keyword over the
+  name, Status All / Published / Draft, Assessment type All types plus the three types, Sort by Updated
+  newest default / Name A–Z / Status), URL state parsing and canonical hrefs, filter/sort application,
+  the Submission `N of M` label from distinct submitted employees, and the eye Preview action's open/disabled contract (first blocker reason and fallback). `test:assessment-attempts` proves the
+  read-model `submittedEmployeeCount` is distinct per employee while `submittedAttempts` counts
+  Attempts, and `e2e/assessments.spec.ts` covers the columns, icon actions, toolbar/sort, copied-URL
+  reload and no-match state; `e2e/admin-assessment-preview.spec.ts` pins the disabled Preview reason.
 - **`test:reference-material-picker`** (#419): eligibility delegates to the Reference-attachment gate;
   attached state, empty messages, preview metadata/excerpt truncation/image URL fallback and the picker's
   multi-select/Apply/Done/Escape/focus contract. `e2e/forwardable-materials.spec.ts` walks the picker on

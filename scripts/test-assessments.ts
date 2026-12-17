@@ -303,6 +303,7 @@ suite("assessments", async () => {
     assert(row!.examineeCount === 1, "the Examinee count is the explicit named Examinee only (#393)");
     assert(row!.type === "Using AI Skills", "the list summary carries the Assessment type (#393)");
     assert(row!.startedCount === 0, "nothing has started before delivery lands");
+    assert(row!.submittedEmployeeCount === 0, "no employee has submitted before delivery lands (#415)");
 
     console.log("publish freezes an immutable version");
     const publishBlocker = await getAssessmentPublishBlocker(organizationId, updated!);

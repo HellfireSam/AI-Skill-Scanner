@@ -6,7 +6,8 @@ import { createOwnedMcqQuestion, createReadyWeightedCopy } from "./support/owned
  * Browser coverage for the T-R1-242 Assessments feature.
  *
  * Against the seeded pilot bank (four demo Assessments):
- * 1. the list renders the confirmed layout, search, status tabs and edit action;
+ * 1. the list renders the confirmed layout with the shared List controls toolbar,
+ *    the Assessment type and Submission columns and the icon row actions (#415);
  * 2. a **newly created** Assessment exercises the builder: one section at a time,
  *    Details save, assessment-wide Scoring validation, Examinees, Attempt policy,
  *    the absent Report granularity surface, and the publish freeze. The spec creates its own
@@ -32,7 +33,7 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
   test.setTimeout(360_000);
   await signIn(page);
 
-  await test.step("the list renders the seeded Assessments, search and status tabs", async () => {
+  await test.step("the list renders the seeded Assessments with the shared List controls toolbar and columns", async () => {
     await page.goto("/admin/assessments");
     await expect(page.getByRole("heading", { name: "Assessments", exact: true })).toBeVisible();
     await expect(
@@ -42,15 +43,106 @@ test("assessments: list, a new assessment's builder save, scoring, examinees and
     await expect(page.getByRole("link", { name: "Prompt foundations", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Q3 customer insight", exact: true })).toBeVisible();
 
-    await page.getByLabel("Search assessments").fill("vendor");
+    // #415: Submission replaces Started, Assessment type has its own column,
+    // no Reports column, and the bespoke filter-link rows are gone.
+    const headers = page.getByRole("columnheader");
+    await expect(headers.filter({ hasText: "Assessment type" })).toHaveCount(1);
+    await expect(headers.filter({ hasText: "Submission" })).toHaveCount(1);
+    await expect(headers.filter({ hasText: "Status" })).toHaveCount(1);
+    await expect(headers.filter({ hasText: "Started" })).toHaveCount(0);
+    await expect(headers.filter({ hasText: "Reports" })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Assessment status" })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Assessment type" })).toHaveCount(0);
+
+    const promptRow = page.locator("tr").filter({ hasText: "Prompt foundations" }).first();
+    await expect(promptRow.locator('td[data-label="Assessment"]')).toHaveText("Prompt foundations");
+    await expect(promptRow.locator('td[data-label="Assessment type"]')).toHaveText("Foundational AI Skills");
+    // Prompt foundations is delivered to the 46 Business Examinees; the seeded
+    // conversation cohort submitted 5 Attempts.
+    await expect(promptRow.locator('td[data-label="Submission"]')).toHaveText("5 of 46");
+    // Row actions are eye Preview, bin Delete and pen Edit with accessible names.
+    await expect(promptRow.getByRole("link", { name: "Preview Prompt foundations", exact: true })).toBeVisible();
+    await expect(promptRow.getByRole("button", { name: "Delete Prompt foundations", exact: true })).toBeVisible();
+    await expect(promptRow.getByRole("link", { name: "Edit Prompt foundations", exact: true })).toBeVisible();
+    await expect(promptRow.getByText("Preview", { exact: true })).toHaveCount(0);
+    await expect(promptRow.getByText("Delete", { exact: true })).toHaveCount(0);
+    await expect(promptRow.getByText("Edit", { exact: true })).toHaveCount(0);
+
+    await page.getByLabel("Keyword").fill("vendor");
     await page.getByRole("button", { name: "Search" }).click();
-    await expect(page.getByText("1 assessment matching")).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/assessments\?q=vendor$/);
+    await expect(page.getByText(/Showing 1 of \d+ assessments/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Vendor spend audit", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Prompt foundations", exact: true })).toHaveCount(0);
 
-    await page.goto("/admin/assessments?status=draft");
+    // Status and Assessment type are labelled selects in the shared toolbar.
+    await page.goto("/admin/assessments");
+    await Promise.all([
+      page.waitForURL(/\/admin\/assessments\?status=draft$/),
+      page.getByLabel("Status", { exact: true }).selectOption("draft"),
+    ]);
     await expect(page.getByRole("link", { name: "Q3 customer insight", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Prompt foundations", exact: true })).toHaveCount(0);
+
+    await page.goto("/admin/assessments");
+    await Promise.all([
+      page.waitForURL(/\/admin\/assessments\?type=Using\+AI\+Skills$/),
+      page.getByLabel("Assessment type", { exact: true }).selectOption("Using AI Skills"),
+    ]);
+    await expect(page.getByRole("link", { name: "Vendor spend audit", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Prompt foundations", exact: true })).toHaveCount(0);
+
+    // Sort by Updated newest (default), Name A–Z and Status, held in the URL.
+    await page.goto("/admin/assessments");
+    await expect(page.getByLabel("Sort by", { exact: true })).toHaveValue("updated");
+    await Promise.all([
+      page.waitForURL(/\/admin\/assessments\?sort=name$/),
+      page.getByLabel("Sort by", { exact: true }).selectOption("name"),
+    ]);
+    const namesInOrder = await page
+      .locator('tbody td[data-label="Assessment"]')
+      .allTextContents();
+    expect(namesInOrder.indexOf("Prompt foundations")).toBeGreaterThanOrEqual(0);
+    expect(namesInOrder.indexOf("Prompt foundations")).toBeLessThan(
+      namesInOrder.indexOf("Vendor spend audit"),
+    );
+    expect(namesInOrder.indexOf("Incident response essentials")).toBeLessThan(
+      namesInOrder.indexOf("Ordering essentials"),
+    );
+
+    await Promise.all([
+      page.waitForURL(/\/admin\/assessments\?sort=status$/),
+      page.getByLabel("Sort by", { exact: true }).selectOption("status"),
+    ]);
+    const statusesInOrder = await page
+      .locator('tbody td[data-label="Status"]')
+      .allTextContents();
+    const lastDraft = statusesInOrder.lastIndexOf("Draft");
+    const firstPublished = statusesInOrder.indexOf("Published");
+    if (lastDraft !== -1 && firstPublished !== -1) {
+      expect(lastDraft).toBeLessThan(firstPublished);
+    }
+
+    // A copied URL restores the same controls and filtered view; a reload keeps it.
+    await page.goto("/admin/assessments?q=audit&status=published&type=Using+AI+Skills&sort=status");
+    await expect(page.getByLabel("Keyword")).toHaveValue("audit");
+    await expect(page.getByLabel("Status", { exact: true })).toHaveValue("published");
+    await expect(page.getByLabel("Assessment type", { exact: true })).toHaveValue("Using AI Skills");
+    await expect(page.getByLabel("Sort by", { exact: true })).toHaveValue("status");
+    await expect(page.getByRole("link", { name: "Vendor spend audit", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Prompt foundations", exact: true })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByLabel("Keyword")).toHaveValue("audit");
+    await expect(page.getByLabel("Status", { exact: true })).toHaveValue("published");
+    await expect(page.getByLabel("Assessment type", { exact: true })).toHaveValue("Using AI Skills");
+    await expect(page.getByLabel("Sort by", { exact: true })).toHaveValue("status");
+
+    // The honest no-match state still offers a way back to the whole list.
+    await page.goto("/admin/assessments?q=no-such-assessment");
+    await expect(page.getByText("No assessments match", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Showing 0 of \d+ assessments/)).toBeVisible();
+    await page.getByRole("link", { name: "Clear filters" }).click();
+    await expect(page).toHaveURL(/\/admin\/assessments$/);
   });
 
   const assessmentName = `E2E assessment ${Date.now()}`;
