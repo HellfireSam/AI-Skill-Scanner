@@ -1150,17 +1150,21 @@ export function feedbackCoverageNote(
  * catalogue order. The category is the first Learning category (the "AI
  * foundation"); the catalogue and its order remain data in the taxonomy.
  */
+function toReportCourse(entry: CourseCatalogueEntry): AssessmentReportCourse {
+  return {
+    slug: entry.slug,
+    name: entry.name,
+    category: entry.category as CourseCategory,
+    lengthMinutes: entry.lengthMinutes,
+    behaviour: entry.behaviour,
+    href: courseLibraryHref(entry.slug),
+  };
+}
+
 function answerKeyFoundationCourses(taxonomy: ClassificationTaxonomy): AssessmentReportCourse[] {
   return coursesInCategory(defaultAssessmentType(taxonomy), taxonomy)
     .slice(0, 3)
-    .map((entry) => ({
-      slug: entry.slug,
-      name: entry.name,
-      category: entry.category as CourseCategory,
-      lengthMinutes: entry.lengthMinutes,
-      behaviour: entry.behaviour,
-      href: courseLibraryHref(entry.slug),
-    }));
+    .map(toReportCourse);
 }
 
 function recommendCourses(args: {
@@ -1231,14 +1235,7 @@ function recommendCourses(args: {
   return chosen
     .filter((entry) => tokenAllowed || entry.slug !== tokenCourse?.slug)
     .filter((entry) => answerKeyAllowed || entry.slug !== answerKey?.slug)
-    .map((entry) => ({
-      slug: entry.slug,
-      name: entry.name,
-      category: entry.category as CourseCategory,
-      lengthMinutes: entry.lengthMinutes,
-      behaviour: entry.behaviour,
-      href: courseLibraryHref(entry.slug),
-    }));
+    .map(toReportCourse);
 }
 
 // ---------------------------------------------------------------------------
@@ -1480,8 +1477,8 @@ export function computeEmployeeAssessmentReport(
     state === "completed" && courses.length === 0 ? coursesEmptyNote("Attempt", gaps.length > 0) : null;
   // The answer-key-only report is a different format: it shows the score, the
   // learner label and the foundation Next steps only. None of the Dossier C
-  // no-info / feedback / zero notes are part of it (the Next steps fallback is
-  // kept only for a catalogue that has no foundation courses).
+  // no-info / feedback / zero / Next steps fallback notes are part of it; an
+  // empty foundation category leaves the heading without an explanatory note.
   const notes: AssessmentReportNotes =
     state === "completed" && answerKeyOnly
       ? {
@@ -1491,8 +1488,8 @@ export function computeEmployeeAssessmentReport(
           feedbackEmpty: null,
           strengthsEmpty: null,
           gapsEmpty: null,
-          coursesEmpty,
-          coursesEmptyNote: coursesEmptyExplanation,
+          coursesEmpty: null,
+          coursesEmptyNote: null,
         }
       : {
           zero: zeroNote,

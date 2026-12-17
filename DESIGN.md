@@ -948,8 +948,8 @@ mentions "demo".
     the issuer definition). The right column carries **Next steps** with the three **Foundational AI
     Skills** courses (category · length, plain `1 2 3` numerals, **Open Course Library** footer) —
     always those three regardless of score, and never the answer-key concept course. There are no
-    dimension rows, feedback cards, zero note, no-label/no-breakdown/no-feedback notes or fallback
-    cards; only the **Attempts** selector and Final Score context remain outside the card. Every
+    dimension rows, feedback cards, zero note, no-label/no-breakdown/no-feedback notes or Next steps
+    fallback; only the **Attempts** selector and Final Score context remain outside the card. Every
     completed Attempt shows its learner label, including answer-key-only and Ordering Attempts.
   States: **incomplete**, **scoring**, and completed (with the zero-flag note on Dossier C only); no
   per-Question detail. Context wording is `first score` / `latest score` / `highest score` /

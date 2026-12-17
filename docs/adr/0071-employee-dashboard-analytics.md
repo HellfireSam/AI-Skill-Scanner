@@ -1,6 +1,8 @@
 # ADR-0071: Employee dashboard analytics and the static-course exception
 
-**Status:** accepted (16 December 2026; ticket #397). Spec:
+**Status:** accepted (16 December 2026; ticket #397); amended 17 December 2026 by
+[ADR-0079](0079-answer-key-only-assessment-report.md): a completed answer-key-only
+Assessment report now shows its learner label. Spec:
 [Employee dashboard analytics](../specs/employee-dashboard-analytics.md).
 
 ## Context
@@ -17,7 +19,8 @@ until a course completion model exists.
    Assessment, including Multiple-choice-only Assessments; all Assessments contribute equally. The
    aggregate uses the shared four-band Learner label thresholds (Foundational <40, Emerging 40–64.9,
    Practicing 65–84.9, Fluent ≥85), including when the aggregate contains MCQ-only Assessments. The
-   per-Attempt rule that an MCQ-only Assessment report shows no learner label is unchanged.
+   per-Attempt report shows the same four bands on every completed Attempt, including
+   answer-key-only ones (ADR-0079).
 2. **Peer percentiles use at least one peer with a completed Assessment.** Department, Function and
    Organization percentiles are strict-lower shares over other Employees with at least one
    completed Assessment; each shows its peer count and the percentile is unavailable only with zero

@@ -48,6 +48,7 @@ import type {
 } from "../src/lib/types";
 import { isWeightedQuestionType } from "../src/lib/types";
 import { LEARNER_LABEL_BANDS } from "../src/lib/learner-labels";
+import { CLASSIFICATION_TAXONOMY } from "../src/lib/classification-taxonomy";
 import { assert, equal, renderToStaticMarkup, suite } from "../tests/harness/index";
 
 /**
@@ -1214,6 +1215,27 @@ suite("assessment-report-body", async () => {
       createElement(ReportBody, { report: mixedAnswerKeyOnly, presentation: presentationFor(mixedAnswerKeyOnly) }),
     );
     assertAnswerKeyBody(mixedAnswerKeyHtml, "Multiple choice plus Ordering", "Emerging");
+
+    // No foundation courses: the answer-key layout still renders the heading and
+    // never a "No recommended next steps" fallback or explanatory note.
+    const noFoundation = computeEmployeeAssessmentReport(
+      buildReportInput({ seeds: [mcqSeed()], weights: null }),
+      { taxonomy: { ...CLASSIFICATION_TAXONOMY, courses: [] } },
+    );
+    const noFoundationHtml = renderToStaticMarkup(
+      createElement(ReportBody, { report: noFoundation, presentation: presentationFor(noFoundation) }),
+    );
+    const noFoundationText = textFromHtml(noFoundationHtml);
+    assert(noFoundationText.includes("Next steps"), "the no-foundation answer-key body keeps the Next steps heading");
+    assert(!noFoundationHtml.includes('class="nextEmpty"'), "the no-foundation answer-key body renders no fallback block");
+    assert(
+      !noFoundationText.includes("No recommended next steps for this Attempt."),
+      "the no-foundation answer-key body renders no Next steps fallback title",
+    );
+    assert(
+      !noFoundationText.includes("Recommendations appear here"),
+      "the no-foundation answer-key body renders no Next steps fallback note",
+    );
 
     // Preview Run: the same answer-key report body, with Preview Run wording, the
     // preview caveat and no Attempts selector.

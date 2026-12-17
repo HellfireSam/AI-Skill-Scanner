@@ -2,7 +2,9 @@
 
 **Status:** accepted (17 December 2026; ticket T-20261216-001, approved option G).
 Extends [ADR-0074](0074-ordering-question-type-and-the-answer-key-family.md); amends
-[ADR-0065](0065-assessment-level-attempt-model.md) and
+[ADR-0065](0065-assessment-level-attempt-model.md),
+[ADR-0069](0069-peer-comparison-and-assessment-type-named-audience.md),
+[ADR-0071](0071-employee-dashboard-analytics.md) and
 [ADR-0074](0074-ordering-question-type-and-the-answer-key-family.md) for the
 completed answer-key-only report, its learner label and its Next steps. Spec:
 [Employee Assessment attempt, completion and report](../specs/employee-assessment-attempt-and-result.md);
@@ -50,9 +52,9 @@ the same format as Multiple choice.
    dimension; it is never offered for an answer-key-only Attempt.
 5. **The answer-key-only report carries no no-info notes.** For a completed
    answer-key-only Attempt the model suppresses the zero, feedback, feedback-coverage,
-   empty-strengths, empty-gaps, empty-feedback and answer-key-only notes; only the
-   catalogue-missing Next steps fallback remains for a deployment whose default
-   category has no courses. The answer-key-only vocabulary still names the makeup in
+   empty-strengths, empty-gaps, empty-feedback, answer-key-only and Next steps fallback
+   notes; if a deployment's default category has no courses, the Next steps heading
+   remains with no explanatory fallback. The answer-key-only vocabulary still names the makeup in
    the model, builder, pending/incomplete states and the answer-key-only
    not-applicable panel, and the composition strip still names Multiple choice and
    Ordering separately.
@@ -64,8 +66,9 @@ the same format as Multiple choice.
    **Preview Run** wording, caveat and no Attempts selector.
 7. **Type and fit.** The answer-key layout uses the approved answer-key report type
    scale at the 1.02 employee scale — 42px score, 26px learner-label name, 15px card
-   titles, 14px label definitions and step titles, 11.5–12px overlines and meta — and
-   scales with `--rep-dh`. The one card fits a 1440×900 screen with no page scroll.
+   titles, 14px label definitions, 11.5px meta (category · length and band ranges) and
+   12px overlines/eyebrows — and scales with `--rep-dh`. The one card fits a 1440×900
+   screen with no page scroll.
 8. **Ordering shares the format by makeup, not by a concrete type check.** The report
    selects the answer-key layout from `makeup === "answer-key"`, which already covers
    Multiple choice only, Ordering only and a mix of the two; no report branch names a
@@ -76,6 +79,9 @@ the same format as Multiple choice.
 - [ADR-0065](0065-assessment-level-attempt-model.md)'s Dossier C description now
   applies to weighted and mixed Attempts; a completed answer-key-only Attempt has the
   one-card layout described here.
+- [ADR-0069](0069-peer-comparison-and-assessment-type-named-audience.md) and
+  [ADR-0071](0071-employee-dashboard-analytics.md)'s statements that an MCQ-only
+  Assessment report shows no learner label are amended here.
 - [ADR-0074](0074-ordering-question-type-and-the-answer-key-family.md)'s statements
   that an answer-key-only Attempt has no learner label and may receive the answer-key
   concept course are amended here.

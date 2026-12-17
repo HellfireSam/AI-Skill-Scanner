@@ -1,25 +1,29 @@
 /**
- * The **Report body** (#358; T-20261214-006 C · Dossier): one renderer for the
- * Assessment report model in every state, shared by the employee **Assessment
- * report** page frame and the **Assessment report in preview mode** page frame.
+ * The **Report body** (#358; T-20261214-006 C · Dossier; T-20261216-001
+ * answer-key): one renderer for the Assessment report model in every state,
+ * shared by the employee **Assessment report** page frame and the **Assessment
+ * report in preview mode** page frame.
  *
- * The body owns the report cards — the C · Dossier rail (score ring, peer
- * comparison, learner label and its four definitions), Next steps, Result
- * breakdown, and the two-up What you did well / What to work on feedback (each
- * card lists at most its three highest-priority points) — plus the Attempts
- * selector and the scoring/incomplete/not-applicable panels. The
- * page frames own the chrome and pass a `ReportPresentation` context for the
- * Attempt versus Preview Run wording and the actions each pending state offers.
- * The figures, card markup and card copy therefore live once: a report change
- * shows on both surfaces.
+ * The body owns the completed report cards — the C · Dossier rail and cards for
+ * a weighted or mixed Attempt (score ring, peer comparison, learner label and
+ * its four definitions, Next steps, Result breakdown, and the two-up What you
+ * did well / What to work on feedback) and the one-card answer-key layout for a
+ * completed answer-key-only Attempt (score wheel with the comparison below it,
+ * learner label with its four definitions and the three Foundational AI Skills
+ * Next steps) — plus the Attempts selector and the scoring/incomplete/
+ * not-applicable panels. The shared ScoreGauge, LearnerLabel and NextSteps parts
+ * keep the two completed layouts one implementation. The page frames own the
+ * chrome and pass a `ReportPresentation` context for the Attempt versus Preview
+ * Run wording and the actions each pending state offers. The figures, card markup
+ * and card copy therefore live once: a report change shows on both surfaces.
  *
- * The C · Dossier body is shared identically by both surfaces: there is no
+ * The completed bodies are shared identically by both surfaces: there is no
  * per-card "This Attempt's result" / "This Preview Run's result" heading (the
- * rail starts with the score), no "Recommended courses" card, no recommendation
- * count or lede, no rail attempt-context footer and no conversation caveat. The
+ * score leads the card), no "Recommended courses" card, no recommendation count
+ * or lede, no rail attempt-context footer and no conversation caveat. The
  * subject wording survives in preview-only places: the score plate's aria-label,
- * the pending-panel copy and the context-sensitive notes supplied by the
- * presentation context.
+ * the pending-panel copy, the answer-key learner-label caveat and the
+ * context-sensitive notes supplied by the presentation context.
  *
  * Notes come from the model (`report.notes`) or, where a surface words them
  * differently, from its presentation context (`presentation.notes`); the body
@@ -158,6 +162,18 @@ function AttemptsStrip({ report }: { report: AssessmentReportViewModel }) {
 
 /* ------------------------------------------------- shared report parts */
 
+/** The Attempt/Preview score value and the subject-aware aria label. */
+function scoreParts(
+  report: AssessmentReportViewModel,
+  presentation: ReportPresentation,
+): { score: number; label: string } {
+  const score = report.attemptScore ?? 0;
+  return {
+    score,
+    label: `This ${presentation.subject}'s overall score ${fmt(score)} out of 100`,
+  };
+}
+
 /** The score gauge, shared by the Dossier rail and the answer-key report. */
 function ScoreGauge({ score, label }: { score: number; label: string }) {
   const gaugeRadius = 66;
@@ -229,20 +245,18 @@ function LearnerLabel({
   );
 }
 
-/** Next steps: up to three course rows, or the honest fallback. */
+/** Next steps: up to three course rows, or the fallback supplied by the notes. */
 function NextSteps({
   report,
   notes,
-  titleId,
 }: {
   report: AssessmentReportViewModel;
   notes: AssessmentReportNotes;
-  titleId: string;
 }) {
   return (
     <>
       <div className={`${styles.cardHead} ${styles.nextHead}`}>
-        <h2 className={styles.cardTitle} id={titleId}>
+        <h2 className={styles.cardTitle} id="result-next-title">
           Next steps
         </h2>
       </div>
@@ -275,12 +289,12 @@ function NextSteps({
             </span>
           </a>
         </>
-      ) : (
+      ) : notes.coursesEmpty ? (
         <div className={styles.nextEmpty}>
           <p className={styles.emptyTitle}>{notes.coursesEmpty}</p>
           <p className={styles.note}>{notes.coursesEmptyNote}</p>
         </div>
-      )}
+      ) : null}
     </>
   );
 }
@@ -297,8 +311,7 @@ function ResultGrid({
   presentation: ReportPresentation;
   notes: AssessmentReportNotes;
 }) {
-  const score = report.attemptScore ?? 0;
-  const scoreLabel = `This ${presentation.subject}'s overall score ${fmt(score)} out of 100`;
+  const { score, label: scoreLabel } = scoreParts(report, presentation);
   const showPeerLegend = report.dimensions.some((dimension) => dimension.peerAverage !== null);
 
   return (
@@ -329,7 +342,7 @@ function ResultGrid({
         aria-labelledby="result-next-title"
         data-fit="card"
       >
-        <NextSteps report={report} notes={notes} titleId="result-next-title" />
+        <NextSteps report={report} notes={notes} />
       </section>
 
       {/* Result breakdown */}
@@ -443,8 +456,7 @@ function AnswerKeyResult({
   presentation: ReportPresentation;
   notes: AssessmentReportNotes;
 }) {
-  const score = report.attemptScore ?? 0;
-  const scoreLabel = `This ${presentation.subject}'s overall score ${fmt(score)} out of 100`;
+  const { score, label: scoreLabel } = scoreParts(report, presentation);
   return (
     <div className={styles.answerKeyReport} data-fit="grid" data-makeup={report.makeup}>
       <section
@@ -466,7 +478,7 @@ function AnswerKeyResult({
             <LearnerLabel label={report.learnerLabel} caveat={presentation.learnerLabelCaveat} />
           </div>
           <section className={styles.answerKeyNext} aria-labelledby="result-next-title">
-            <NextSteps report={report} notes={notes} titleId="result-next-title" />
+            <NextSteps report={report} notes={notes} />
           </section>
         </div>
       </section>

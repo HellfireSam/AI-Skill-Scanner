@@ -41,7 +41,7 @@ import {
   type AssessmentReportModel,
 } from "../src/lib/employee-assessment-report";
 import { computeAttemptResult } from "../src/lib/assessment-attempt-result";
-import { COURSE_CATALOGUE, courseLibraryHref } from "../src/lib/classification-taxonomy";
+import { CLASSIFICATION_TAXONOMY, COURSE_CATALOGUE, courseLibraryHref } from "../src/lib/classification-taxonomy";
 import { FEEDBACK_BEHAVIOURS, FIELD_BEHAVIOUR_BY_KEY } from "../src/lib/classification-taxonomy";
 import {
   BEHAVIOUR_PROMPTING_ADVICE,
@@ -364,6 +364,20 @@ function factsForSeeds(seeds: QuestionSeed[]): AssessmentAttemptSessionFact[] {
     .filter((fact): fact is AssessmentAttemptSessionFact => fact !== null);
 }
 
+const FOUNDATION_COURSE_SLUGS = ["prompting-foundations", "structuring-ai-output", "defining-your-audience"];
+
+function assertFoundationNextSteps(report: AssessmentReportModel, label: string): void {
+  equal(
+    report.courses.map((course) => course.slug),
+    FOUNDATION_COURSE_SLUGS,
+    `${label}: Next steps list the three Foundational AI Skills courses`,
+  );
+  assert(
+    report.courses.every((course) => course.category === "Foundational AI Skills"),
+    `${label}: all Next steps courses come from the AI foundation category`,
+  );
+}
+
 suite("employee-assessment-report", async () => {
   console.log("canonical Attempt result module: composition, weights, 0-rule and cohort parity");
   {
@@ -664,7 +678,6 @@ suite("employee-assessment-report", async () => {
 
   console.log("MCQ-only: score, learner label, no dimensions and the foundation Next steps");
   {
-    const foundationSlugs = ["prompting-foundations", "structuring-ai-output", "defining-your-audience"];
     const mcq = computeEmployeeAssessmentReport(
       buildInput({
         seeds: [mcqSeed()],
@@ -680,16 +693,7 @@ suite("employee-assessment-report", async () => {
     equal(mcq.labelAvailable, true, "the learner label is available on a completed answer-key-only Attempt");
     equal(mcq.strengths.length, 0, "MCQ-only invents no strengths");
     equal(mcq.gaps.length, 0, "MCQ-only invents no gaps");
-    equal(
-      mcq.courses.map((course) => course.slug),
-      foundationSlugs,
-      "answer-key-only Next steps list the three Foundational AI Skills courses",
-    );
-    equal(
-      mcq.courses.map((course) => course.category).join(","),
-      "Foundational AI Skills,Foundational AI Skills,Foundational AI Skills",
-      "the Next steps courses come from the AI foundation category",
-    );
+    assertFoundationNextSteps(mcq, "MCQ-only");
     equal(mcq.courses.map((course) => course.lengthMinutes).join(","), "25,20,20", "the Next steps courses use the catalogue lengths");
     for (const course of mcq.courses) {
       equal(course.href, courseLibraryHref(course.slug), `${course.slug} links to its library anchor`);
@@ -730,23 +734,22 @@ suite("employee-assessment-report", async () => {
     );
     equal(unanswered.zeroQuestionCount, 1, "an unanswered answer-key Question still counts as 0 in the result");
     equal(unanswered.notes.zero, null, "the answer-key-only format shows no counted-as-zero note");
+
+    // The format never falls back to a "no recommended next steps" note: an empty
+    // foundation category leaves Next steps empty with all notes suppressed.
+    const noFoundation = computeEmployeeAssessmentReport(
+      buildInput({ seeds: [mcqSeed()], resultState: "completed", weights: null }),
+      { taxonomy: { ...CLASSIFICATION_TAXONOMY, courses: [] } },
+    );
+    equal(noFoundation.courses.length, 0, "an empty foundation category leaves no foundation courses");
+    assert(
+      Object.values(noFoundation.notes).every((value) => value === null),
+      "the answer-key-only format shows no Next steps fallback or no-info note when no foundation courses exist",
+    );
   }
 
   console.log("Ordering and answer-key-only reports (#404)");
   {
-    const foundationSlugs = ["prompting-foundations", "structuring-ai-output", "defining-your-audience"];
-    const assertFoundationNextSteps = (report: AssessmentReportModel, label: string) => {
-      equal(
-        report.courses.map((course) => course.slug),
-        foundationSlugs,
-        `${label}: Next steps list the three Foundational AI Skills courses`,
-      );
-      assert(
-        report.courses.every((course) => course.category === "Foundational AI Skills"),
-        `${label}: all Next steps courses come from the AI foundation category`,
-      );
-    };
-
     // Ordering-only full marks: the same one-card answer-key report format as MCQ.
     const orderingPerfect = computeEmployeeAssessmentReport(
       buildInput({ seeds: [orderingSeed()], resultState: "completed" }),

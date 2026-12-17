@@ -113,8 +113,9 @@
 
 /* ------------------------------------------------------------ dossier grid */
 
-.repGrid {
-  /* Report-local type scale (C · Dossier final sizing) and three text colours. */
+.repGrid,
+.answerKeyCard {
+  /* Report-scoped palette shared by both completed layouts. */
   --rp-ink: #000000;
   --rp-muted: #4c5056;
   --rp-accent: #c52b09;
@@ -123,6 +124,10 @@
   --rp-wash: #fff5ed;
   --rp-orange: #fd5108;
   --rp-success: #059669;
+}
+
+.repGrid {
+  /* Report-local type scale (C · Dossier final sizing). */
   --t-xl: max(32px, calc(48px * var(--rep-dh)));
   --t-lg: max(18px, calc(26px * var(--rep-dh)));
   --t-md: max(13px, calc(18px * var(--rep-dh)));
@@ -839,14 +844,6 @@
 }
 
 .answerKeyCard {
-  --rp-ink: #000000;
-  --rp-muted: #4c5056;
-  --rp-accent: #c52b09;
-  --rp-line: #e7e1da;
-  --rp-line-soft: #ece7e1;
-  --rp-wash: #fff5ed;
-  --rp-orange: #fd5108;
-  --rp-success: #059669;
   --t-xl: max(32px, calc(42px * var(--rep-dh)));
   --t-md: max(13px, calc(15px * var(--rep-dh)));
   --t-sm: max(12px, calc(13px * var(--rep-dh)));
@@ -932,7 +929,7 @@
 }
 
 .answerKeyCard .lcardRange {
-  font-size: max(11px, calc(12px * var(--rep-dh)));
+  font-size: var(--t-xs);
 }
 
 .answerKeyCard .gaugeOut {
@@ -940,7 +937,7 @@
 }
 
 .answerKeyCard .eyebrow {
-  font-size: var(--t-xs);
+  font-size: var(--t-aux);
 }
 
 .answerKeyCard .peerNum {

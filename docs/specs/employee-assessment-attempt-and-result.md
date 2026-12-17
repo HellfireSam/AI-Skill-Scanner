@@ -378,7 +378,8 @@ feedback, course names only, course catalogue in its notes).
   feedback-basis note. Missing stored commentary is no longer a coverage caveat: an Attempt with
   scored field outcomes produces advice even when it stores no commentary, while a weighted or mixed
   field-outcome-free Attempt keeps its honest empty state. A completed answer-key-only Attempt uses
-  its own one-card layout and shows no coverage, empty-feedback or no-info notes. Detailed coverage facts stay available
+  its own one-card layout and shows no coverage, empty-feedback, Next steps fallback or
+  no-info notes. Detailed coverage facts stay available
   to tests and the admin preview, not as scoring detail on the employee surface: the employee
   page's client payload carries only the rendered advice wording (each point is `{ text }`, with no
   coverage counts, field keys or behaviour tags).
@@ -414,7 +415,8 @@ feedback, course names only, course catalogue in its notes).
   (Multiple choice and/or Ordering, no weighted Question) uses the one-card answer-key layout
   (T-20261216-001, option G): the score wheel with **Overall score**, the Assessment comparison below
   it, the learner label with all four definitions, and **Next steps** with the three Foundational AI
-  Skills courses; no dimension rows, feedback cards, zero note or no-info notes. Both layouts carry
+  Skills courses; no dimension rows, feedback cards, zero note, Next steps fallback
+  or no-info notes. Both layouts carry
   the **Attempts** selector and Final Score context and the actions **Back to home** and **Return to
   Assessments** (no Retake here — it lives on the Assessments list); no per-Question report for
   examinees and no employee-facing evidence disclosure — the feedback text only. The report adds no
@@ -568,7 +570,8 @@ T-20261214-006 (employee), T-20261214-007 (preview), T-20261214-008 (Course Libr
    Ordering share one answer-key report layout (approved option G): one card, the score wheel with
    **Overall score** and the **Assessment comparison** below it, the learner label with all four
    issuer definitions, and **Next steps** with the three **Foundational AI Skills** courses; no
-   dimension rows, feedback cards, zero note or no-info notes. Every completed Attempt shows its
+   dimension rows, feedback cards, zero note, Next steps fallback or no-info notes. Every
+   completed Attempt shows its
    learner label, including answer-key-only and Ordering Attempts; answer-key-only Next steps never
    offer the answer-key concept course, while weighted/mixed Attempts keep Dossier C. Implemented in
    the shared Report body and report model.

@@ -76,12 +76,13 @@ Assessment-level Attempts.
    keeps its own state (**No score** / **Assessment failed** / **Scoring in progress**); the report
    adds no per-Question explanation and exposes no per-Question detail to examinees. The report
    carries the Attempt's own score, the four-band **Learner label** — Foundational [0, 40),
-   Emerging [40, 65), Practicing [65, 85), Fluent [85, 100] with the T-005 definitions — only when
-   the version has at least one weighted Question, mechanical strengths/gaps over the six
-   behaviours, **Next steps** (up to three catalogue courses with category and length, linked to
-   Course Library rows; any zero-weight dimension is removed from the report along with its gap
-   and course), and the **Assessment comparison** against other employees' submitted Attempts at
-   the same Assessment and published version (peer average and percentile at ≥1 peer Attempt, honest
+   Emerging [40, 65), Practicing [65, 85), Fluent [85, 100] with the T-005 definitions — on every
+   completed Attempt, mechanical strengths/gaps over the six behaviours, **Next steps** (up to
+   three catalogue courses with category and length, linked to Course Library rows; an
+   answer-key-only Attempt lists the three Foundational AI Skills courses; any zero-weight
+   dimension is removed from the report along with its gap and course), and the **Assessment
+   comparison** against other employees' submitted Attempts at the same Assessment and published
+   version (peer average and percentile at ≥1 peer Attempt, honest
    fallback below; aggregate only, self excluded, Preview Runs never contribute). At Submit (or
    the deadline auto-submit) each Question's Session scoring outcome is written once (Multiple
    choice scored; weighted Questions become `scoring` with their judge job enqueued; a no-rubric

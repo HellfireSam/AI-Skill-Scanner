@@ -1,6 +1,9 @@
 # ADR-0069: Peer comparison from one mirrored Attempt, Assessment type and named Examinees
 
-**Status:** accepted (16 December 2026; tickets #392 and #393). Amends
+**Status:** accepted (16 December 2026; tickets #392 and #393); amended 17 December 2026
+by [ADR-0079](0079-answer-key-only-assessment-report.md): a completed answer-key-only
+Attempt shows its learner label and the one-card answer-key report with the Assessment
+comparison below the score wheel. Amends
 [ADR-0048](0048-peer-comparison-seam.md) and
 [ADR-0062](0062-published-assessment-delivery.md); amends/extends
 [ADR-0059](0059-assessment-container-owned-scoring.md). Spec:
@@ -39,9 +42,9 @@ delivery read models.
    employee lists read only the named Examinee audience. Historical `functions` on old snapshots are
    tolerated on read and ignored.
 4. **Delivery is by name.** `EmployeeAssessmentRow` and the delivered list carry `type`; the
-   employee Assessments table groups rows under their Assessment type. The per-Attempt rule that an
-   MCQ-only Assessment report shows no Learner label is unchanged; the employee dashboard aggregate
-   is a separate rule (ADR-0071).
+   employee Assessments table groups rows under their Assessment type. The Learner label is shown
+   on every completed Attempt, including an answer-key-only one (ADR-0079); the employee dashboard
+   aggregate is a separate rule (ADR-0071).
 
 ## Consequences
 
