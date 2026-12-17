@@ -79,8 +79,12 @@ raises the config-file cap so real Materials can travel with the file.
    ordered Questions, each a complete Question configuration file (`v2` with the
    same embedded `assets` shape, or a legacy `v1` entry resolved as above) plus
    the Question's display `title` and `desiredAnswer`. The cap is 25 MiB, checked
-   before parsing, and refusals name the offending part (`assessment.*`,
-   `questions[n]`, nested `assets[n]`). Export composes server-side from the saved
+   before parsing; each nested Question entry still obeys the 10 MiB Question-file
+   cap, and refusals name the offending part (`assessment.*`, `questions[n]`,
+   nested `assets[n]`). Nested Questions use the shared Question parser for
+   weights, rubric fields, capabilities, Skills, Allow copying and Rationale while
+   retaining the builder's draft tolerance for incomplete titles, statements and
+   answer-key options (Ready remains the delivery gate). Export composes server-side from the saved
    Assessment and each Question's latest saved version, never the editor, and the
    filename is `<sanitised name>-assessment-config.json`. Import creates a new
    **draft** Assessment (published state is not imported) and new Question rows

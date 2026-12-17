@@ -67,7 +67,6 @@ export default async function SessionRegisterPage({
   const readiness = checkReadiness(question, validation);
   // One preview gate for every surface (#346): material-valid, not Ready.
   const previewGate = previewMaterialValid(question);
-  const correctCount = question.options.filter((option) => option.isCorrect).length;
   // Number the Preview Runs over the Question's full terminal-Session list, then
   // split the tables: numbering a subset would renumber it.
   const registerRows = previewRunOrdinals(rows);

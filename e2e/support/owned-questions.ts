@@ -22,7 +22,7 @@ export async function createDraftAssessment(page: Page, name: string): Promise<n
 /** The selected Examinees table on the builder's Examinees tab (#425). */
 export function selectedExamineesRows(page: Page): Locator {
   return page
-    .getByRole("table", { name: "Selected Examinees", exact: true })
+    .getByRole("table", { name: "Selected examinees", exact: true })
     .locator("tbody tr");
 }
 

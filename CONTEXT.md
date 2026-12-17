@@ -134,7 +134,7 @@ The interaction model of a Question: Multiple Choice Selection, Single prompt, C
 _Avoid_: format, mode
 
 **Answer-key Question**:
-The family of Question Types with no Agent Under Test, deterministic scoring and no Materials: Multiple Choice Selection and Ordering (#400, ADR-0074, amended by ADR-0082). Every semantic decision that distinguishes an answer-key Question from a **weighted Question** (Single prompt or Conversation) tests this family, never the concrete type; concrete-type checks remain only for type-specific presentation or answer-key validity — the Answer options editor and Multiple choice key check, the Ordering items editor and Ordering item key checks, Multiple choice wording and multi-select markers. It has no Harness Profile, rubric, Guardrails, Capabilities, Materials or Validation.
+The family of Question Types with no Agent Under Test, deterministic scoring and no Materials: Multiple Choice Selection and Ordering (#400, ADR-0074, amended by ADR-0082). Every semantic decision that distinguishes an answer-key Question from a **weighted Question** (Single prompt or Conversation) tests this family, never the concrete type; concrete-type checks remain only for type-specific presentation or answer-key validity — the Answer options editor and Multiple choice key check, the Ordering items editor and Ordering item key checks, Multiple choice wording and answer-key validity. It has no Harness Profile, rubric, Guardrails, Capabilities, Materials or Validation.
 _Avoid_: MCQ, deterministic Question (the family also includes Ordering), quiz Question
 
 **Multiple Choice Selection**:

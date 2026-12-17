@@ -7,8 +7,9 @@
  * correct toggle (it fills black), the option text is authored inline, and a
  * per-row remove icon replaces the old danger button. Options are auto-lettered
  * A, B, C…, so there is no separate Label input; adding or removing re-letters the
- * list. Two or more correct options make the key multi-select (the stamp reports
- * it and the engine applies its negative marking); remove is disabled at two.
+ * list. Two or more correct options make the key multi-select (the engine applies
+ * negative marking); the stamp reports how many options are marked correct, and
+ * remove is disabled at two.
  *
  * The optional Rationale sits under the list, is never scored, and is shown to the
  * examinee only after they answer.
@@ -49,7 +50,7 @@ export function AnswerOptionsSection({
             aside={
               <div className="flex flex-wrap items-center gap-2">
                 <Stamp tone="neutral">
-                  {correctCount > 1 ? `multi-select · ${correctCount} correct` : "single-select"}
+                  {correctCount === 1 ? "1 correct answer" : `${correctCount} correct answers`}
                 </Stamp>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={addOption}>
                   <PlusIcon className="icon-sm" aria-hidden="true" />

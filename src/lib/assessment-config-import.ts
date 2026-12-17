@@ -18,6 +18,7 @@ import {
 import { ConfigurationSaveError } from "./configuration-service";
 import { withFixedConversationRubrics } from "./conversation-fixed-rubrics";
 import { isPromptingCustomisationEnabled } from "./feature-flags";
+import { parseQuestionBody } from "./question-input";
 import { ProviderCatalogError } from "./provider/catalog";
 import { prepareQuestionConfigImport } from "./question-config-import";
 import { createQuestion, MaterialAssetError, type EmbeddedQuestionAssetInput } from "./repository";
@@ -49,6 +50,67 @@ function titleFromKey(key: string): string {
     .join(" ");
 }
 
+/**
+ * Validates a nested Question's shell through the same parser as per-Question
+ * import, while tolerating the builder's draft state: an incomplete title,
+ * empty statement and unfinished answer options are valid drafts whose
+ * readiness is the Ready gate's job (#424). Weights, fields, capabilities,
+ * Skills, Allow copying and Rationale still go through the shared parser, so a
+ * malformed Assessment file cannot bypass the Question contract.
+ */
+function validateImportedQuestionDraft(entry: AssessmentConfigFileQuestion): void {
+  const shell = entry.snapshot.shell;
+  const type = shell.type;
+  let optionsForParse: unknown = shell.options;
+  if (type === "multiple_choice") {
+    const options = Array.isArray(shell.options) ? shell.options : [];
+    const structurallyValid =
+      options.length >= 2 &&
+      options.every(
+        (option) =>
+          option !== null &&
+          typeof option === "object" &&
+          typeof (option as { label?: unknown }).label === "string" &&
+          typeof (option as { text?: unknown }).text === "string" &&
+          typeof (option as { isCorrect?: unknown }).isCorrect === "boolean",
+      );
+    if (!structurallyValid) {
+      throw new QuestionImportError(
+        "options must be an array of at least two answer options with label, text and isCorrect.",
+      );
+    }
+    const complete =
+      options.every((option) => option.text.trim() !== "") &&
+      options.some((option) => option.isCorrect);
+    // An unfinished placeholder key is valid draft state; the shared parser
+    // still runs over the complete shell with a structurally valid stand-in.
+    if (!complete) {
+      optionsForParse = [
+        { label: "A", text: "Draft option A", isCorrect: true },
+        { label: "B", text: "Draft option B", isCorrect: false },
+      ];
+    }
+  }
+  const parsed = parseQuestionBody({
+    type,
+    title: entry.title.trim().length >= 3 ? entry.title.trim() : "Imported question",
+    statement:
+      shell.statement.trim().length >= 10 ? shell.statement : "Imported draft question statement.",
+    desiredAnswer: entry.desiredAnswer ?? "",
+    nRuns: shell.nRuns,
+    dimensionWeights: shell.dimensionWeights,
+    capabilities: shell.capabilities,
+    maxAttempts: shell.maxAttempts,
+    unlimitedAttempts: shell.unlimitedAttempts === true,
+    attemptAggregation: shell.attemptAggregation,
+    fields: shell.fields,
+    options: optionsForParse,
+    rationale: shell.rationale ?? "",
+    allowCopy: shell.allowCopy,
+  });
+  if (!parsed.ok) throw new QuestionImportError(parsed.error);
+}
+
 async function createImportedQuestion(
   organizationId: number,
   assessmentId: number,
@@ -57,6 +119,7 @@ async function createImportedQuestion(
 ) {
   const snapshot = entry.snapshot;
   const type = snapshot.shell.type;
+  validateImportedQuestionDraft(entry);
   const capabilities = normaliseCapabilities(snapshot.shell.capabilities);
   const prepared = await prepareQuestionConfigImport({
     organizationId,
@@ -177,7 +240,7 @@ export async function importAssessmentConfigFile(args: {
       await removeAssessment(organizationId, created.id, { force: true }).catch(() => undefined);
     }
     if (error instanceof QuestionImportError) return { ok: false, error: error.message };
-    if (error instanceof Error) return { ok: false, error: error.message };
+    // An unexpected database/internal failure is a 500 at the route, not a 422.
     throw error;
   }
 }

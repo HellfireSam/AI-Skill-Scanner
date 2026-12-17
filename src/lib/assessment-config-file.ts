@@ -27,12 +27,11 @@ import {
   validateAssessmentTimeLimit,
 } from "./assessment-rules";
 import {
-  QUESTION_CONFIG_FILE_MAX_BYTES,
   parseQuestionConfigFile,
   type QuestionConfigFile,
   type QuestionConfigFileAsset,
 } from "./question-config-file";
-import type { AttemptPolicy, DimensionWeights } from "./types";
+import { DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS, type AttemptPolicy, type DimensionWeights } from "./types";
 
 /** The Assessment config file format id; a mismatch is refused, never guessed. */
 export const ASSESSMENT_CONFIG_FILE_FORMAT = "pfe-assessment-config/1";
@@ -246,7 +245,7 @@ function settingsError(
   const dueDate = validateAssessmentDueDate(dueDateRaw);
   if (!dueDate.ok) return { ok: false, error: `assessment.dueDate: ${dueDate.error}` };
   const timeLimitSeconds =
-    raw.timeLimitSeconds === undefined ? 1800 : raw.timeLimitSeconds;
+    raw.timeLimitSeconds === undefined ? DEFAULT_ASSESSMENT_TIME_LIMIT_SECONDS : raw.timeLimitSeconds;
   const timeLimit = validateAssessmentTimeLimit(timeLimitSeconds);
   if (!timeLimit.ok) return { ok: false, error: `assessment.timeLimitSeconds: ${timeLimit.error ?? "invalid."}` };
   const weights = weightsError(raw.weights);
@@ -288,10 +287,9 @@ function parseQuestions(
       return { ok: false, error: `${prefix}.desiredAnswer must be text.` };
     }
     // Reuse the one Question file contract for each nested entry, so a v1 or v2
-    // Question snapshot validates, embeds and imports exactly as it does alone.
-    const parsed = parseQuestionConfigFile(JSON.stringify(entry), {
-      maxBytes: ASSESSMENT_CONFIG_FILE_MAX_BYTES,
-    });
+    // Question snapshot validates, embeds and imports exactly as it does alone,
+    // including the 10 MiB per-Question file cap.
+    const parsed = parseQuestionConfigFile(JSON.stringify(entry), {});
     if (!parsed.ok) return { ok: false, error: `${prefix}: ${parsed.error}` };
     questions.push({
       ...parsed.file,
@@ -371,6 +369,3 @@ export function parseAssessmentConfigFile(
     },
   };
 }
-
-/** Exposed for tests/tools that need to know whether a single Asset fits a Question file. */
-export const ASSESSMENT_CONFIG_FILE_QUESTION_MAX_BYTES = QUESTION_CONFIG_FILE_MAX_BYTES;

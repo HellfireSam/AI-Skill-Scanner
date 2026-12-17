@@ -439,7 +439,7 @@ function configAssetShapeError(value: unknown, index: number): string | null {
   const label = `The configuration file's asset ${index + 1}`;
   // Name the JSON part as well as the human ordinal, so an Assessment file's
   // nested refusal names `questions[n]` and `assets[0]` (ADR-0084, #427).
-  const path = index >= 0 ? ` (assets[${index}])` : "";
+  const path = ` (assets[${index}])`;
   if (!isRecord(value)) return `${label}${path} is not valid.`;
   const filename = isNonEmptyString(value.filename) ? ` ("${value.filename}")` : "";
   if (!Number.isInteger(value.assetId) || (value.assetId as number) <= 0) {

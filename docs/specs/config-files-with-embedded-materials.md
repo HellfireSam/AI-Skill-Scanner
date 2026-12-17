@@ -137,10 +137,11 @@ and is parsed by the same Question contract for every nested entry.
   refuses missing, unclean or hash-mismatched stored Asset bytes. The filename is
   `<sanitised name>-assessment-config.json`; the attachment response owns header
   sanitisation.
-- The file cap is **25 MiB**, checked before parsing. Import errors name the
-  offending part: `assessment.name`, `assessment.weights.output`,
-  `assessment.timeLimitSeconds`, `questions[2]`, and a nested asset's
-  `assets[0]` / filename.
+- The file cap is **25 MiB**, checked before parsing; each nested Question entry
+  also obeys the **10 MiB** Question-file cap, so one oversized Question is
+  refused naming `questions[n]`. Import errors name the offending part:
+  `assessment.name`, `assessment.weights.output`, `assessment.timeLimitSeconds`,
+  `questions[2]`, and a nested asset's `assets[0]` / filename.
 - `POST /api/admin/assessments/import` creates a **new draft** Assessment and new
   Question rows with **fresh keys**; it never overwrites an existing Assessment.
   Embedded Assets are decoded, hash/size/type-validated, stored content-addressed
@@ -148,8 +149,12 @@ and is parsed by the same Question contract for every nested entry.
   and filename within each Question (ADR-0076); it needs no source deployment.
   The imported Assessment starts as a Draft (published state is not imported),
   with the file's settings validated against the same draft rules as the builder
-  (missing optional fields resolve the builder defaults). A refusal removes the
-  partially created draft.
+  (missing optional fields resolve the builder defaults). Nested Questions keep
+  the builder's draft tolerance for incomplete title/statement/answer-key options
+  (Ready remains the gate for delivery), while their weights, rubric fields,
+  capabilities, Skills, Allow copying and Rationale go through the shared Question
+  parser; configuration documents and asset bytes follow the Question v2 file
+  contract. A refusal removes the partially created draft.
 - `GET /api/admin/assessments/[id]/configuration/export` serves the file from the
   builder's **Export config** link; the Assessments list's **Import config** beside
   **New assessment** posts the file and opens the new builder on Details. Both

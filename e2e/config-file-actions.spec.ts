@@ -141,7 +141,7 @@ test("assessment config: Export config from the builder and Import config from t
   });
 
   await test.step("Import config from the list creates a new draft Assessment and opens its builder", async () => {
-    await page.getByLabel("Name").fill(sourceName);
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill(sourceName);
     await expect(page.getByText("Unsaved changes")).toHaveCount(0);
     const body = JSON.parse(await fs.readFile(downloadPath, "utf8")) as {
       assessment: { name: string };

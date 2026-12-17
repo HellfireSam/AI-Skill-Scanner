@@ -2221,6 +2221,17 @@ async function testAssessmentConfigFileContractAndRoundTrip(
   assert(parsed.ok, `the exported Assessment file parses (${parsed.ok ? "ok" : parsed.error})`);
   if (!parsed.ok) return;
   equal(parsed.file.format, ASSESSMENT_CONFIG_FILE_FORMAT, "the exported file is pfe-assessment-config/1");
+  const oversizedQuestionFile = structuredClone(parsed.file) as unknown as {
+    questions: Record<string, unknown>[];
+  };
+  oversizedQuestionFile.questions[0]!.pad = "x".repeat(10 * 1024 * 1024 + 1);
+  const oversizedQuestionParsed = parseAssessmentConfigFile(JSON.stringify(oversizedQuestionFile));
+  assert(
+    !oversizedQuestionParsed.ok &&
+      /questions\[0\]/.test(oversizedQuestionParsed.error) &&
+      /10 MB/.test(oversizedQuestionParsed.error),
+    "a nested Question entry over the 10 MiB Question cap is refused naming the Question part",
+  );
   equal(parsed.file.assessment.name, "Assessment config source", "the file carries the Assessment name");
   equal(parsed.file.assessment.type, "Using AI Skills", "the file carries the Assessment type");
   equal(parsed.file.assessment.description, "Full round-trip settings.", "the file carries the description");

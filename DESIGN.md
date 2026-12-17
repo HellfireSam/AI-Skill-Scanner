@@ -1005,7 +1005,7 @@ mentions "demo".
   model sub-line and Session tokens/details; single-turn headers carry no sub-line #423). Band:
   Question X of Y | **Exit assessment**; the Question position sits between **Previous** and **Next**
   arrow buttons and the header action is the one **Submit assessment** (always available in an
-  in-progress Attempt; disabled with a stated reason only for a blocked prompt). The band carries no
+  in-progress Attempt, briefly inert only while a save or submit request is in flight). The band carries no
   Assessment label/name and no Attempt position. Exit opens the truthful resumable confirmation
   dialog (Keep working / Exit assessment; leaving keeps the Attempt in progress and the clock
   running), with only the Question-position fact. On a weighted

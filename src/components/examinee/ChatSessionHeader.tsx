@@ -93,9 +93,8 @@ function SessionTokenRing({ usage }: { usage: SessionTokenUsage }) {
  * `conversation` is the shipped chat surface: the model sub-line, the Session
  * token ring, Session details and Exit. `single-turn` is the same header for a
  * Multiple choice or Single prompt Session (T-R1-271), where there is one answer
- * to give rather than an open-ended conversation: the sub-line is the Question
- * type, the only measure is time, and the only action is the one primary submit
- * with its stated reason. Everything the token ring, the details disclosure and
+ * to give rather than an open-ended conversation: it carries no sub-line (#423),
+ * the only measure is time, and the only action is the one primary submit Everything the token ring, the details disclosure and
  * Exit carry is Conversation-specific, so those three are absent.
  */
 export type SessionHeaderVariant = "conversation" | "single-turn";

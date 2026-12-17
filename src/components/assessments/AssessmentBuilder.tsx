@@ -35,7 +35,6 @@ import {
   assessmentTimeLimitError,
   type AssessmentDraft,
 } from "@/lib/assessment-draft";
-import { assessmentConfigFileName } from "@/lib/assessment-config-file";
 import {
   ASSESSMENT_TYPES,
   type AssessmentType,
@@ -443,7 +442,6 @@ export function AssessmentBuilder({
           <a
             className="btn btn-secondary"
             href={`/api/admin/assessments/${assessment.id}/configuration/export`}
-            download={assessmentConfigFileName(assessment.name)}
             title={
               dirty
                 ? "Export uses the saved Assessment; save draft to export your changes."
@@ -1001,10 +999,10 @@ function ExamineesSection({
 
   return (
     <>
-      <section className="plate scroll-mt-20" id="examinees-selected" aria-label="Selected Examinees">
+      <section className="plate scroll-mt-20" id="examinees-selected" aria-label="Selected examinees">
         <div className="plate-head">
           <SectionHeading
-            title="Selected Examinees"
+            title="Selected examinees"
             aside={
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-[12.5px] text-muted">{examineeCount} Examinees selected</span>
@@ -1029,7 +1027,7 @@ function ExamineesSection({
             <p className="mt-2 text-[12.5px] text-muted">No Examinees selected yet.</p>
           ) : (
             <div className={`table-wrap ${styles.selectedTableWrap}`}>
-              <table className="data" aria-label="Selected Examinees">
+              <table className="data" aria-label="Selected examinees">
                 <thead>
                   <tr>
                     <th>Name</th>

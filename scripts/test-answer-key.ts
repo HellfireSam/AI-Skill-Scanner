@@ -200,6 +200,7 @@ const CONCRETE_TYPE_ALLOWLIST: ReadonlyArray<{ file: string; max: number; reason
   { file: "src/lib/repository.ts", max: 3, reason: "storage shape: Ordering snapshot ids are ranked by item text and option rows are inserted in a key-independent order so ids never encode the answer key" },
   { file: "src/lib/answer-key-readiness.ts", max: 1, reason: "type-specific answer-key validity shape (Multiple choice options vs Ordering items), called only inside the answer-key family branch" },
   { file: "src/app/api/admin/assessments/[id]/questions/route.ts", max: 2, reason: "Multiple choice and Ordering default shells" },
+  { file: "src/lib/assessment-config-import.ts", max: 1, reason: "Multiple choice draft option structure for imported shell validation (type-specific answer-key validity shape)" },
   { file: "src/components/session-runner/SingleTurnSurface.tsx", max: 4, reason: "Multiple choice and Ordering answer UI and type-specific rendering" },
   { file: "src/components/session-runner/types.ts", max: 1, reason: "the Ordering take-payload scramble" },
 ];
