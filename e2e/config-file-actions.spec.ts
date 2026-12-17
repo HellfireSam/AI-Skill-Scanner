@@ -52,9 +52,11 @@ test("file actions: Export in the page head and Import inside the Assessment bui
       format: string;
       questionKey: string;
       questionType: string;
+      assets: unknown[];
       snapshot: { shell: { type: string; statement: string } };
     };
-    expect(body.format).toBe("pfe-question-config/1");
+    expect(body.format).toBe("pfe-question-config/2");
+    expect(Array.isArray(body.assets)).toBe(true);
     expect(body.questionKey).toBe(SINGLE_PROMPT_KEY);
     expect(body.questionType).toBe("open_ended");
     expect(body.snapshot.shell.statement.length).toBeGreaterThan(0);

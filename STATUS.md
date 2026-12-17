@@ -58,7 +58,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 
 ## Decisions
 
-84 ADRs, read from each record's own `Status:` line: 12 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
+85 ADRs, read from each record's own `Status:` line: 12 carry a supersession link. Superseded records stay in the set with their bodies preserved; the full index with the same table is [docs/adr/README.md](docs/adr/README.md).
 
 | # | Decision | Status | Related |
 |---|---|---|---|
@@ -145,6 +145,7 @@ Counts are the canonical constants in `src/lib/seed-counts.ts`; the persistence 
 | 0081 | [ADR-0081: Manage Accounts — the directory-led page and add-account drawer](docs/adr/0081-manage-accounts-drawer.md) | accepted (17 December 2026; ticket T-20261214-004). | — |
 | 0082 | [ADR-0082: The answer-key family carries no Materials](docs/adr/0082-answer-key-family-no-materials.md) | accepted (17 December 2026; ticket #421). | amends [0074](docs/adr/0074-ordering-question-type-and-the-answer-key-family.md); amends [0028](docs/adr/0028-material-items-assets-and-pinning.md) |
 | 0083 | [ADR-0083: Skip Questions and submit an Assessment Attempt at any stage](docs/adr/0083-skip-questions-and-submit-at-any-stage.md) | accepted (17 December 2026; ticket #420). | amends [0065](docs/adr/0065-assessment-level-attempt-model.md) |
+| 0084 | [ADR-0084: Versioned Question and Assessment config files with embedded Materials](docs/adr/0084-versioned-config-files-with-embedded-materials.md) | accepted (17 December 2026; tickets #426 and #427, parent #413). | extends [0028](docs/adr/0028-material-items-assets-and-pinning.md); extends [0076](docs/adr/0076-repeated-material-content.md) |
 | 0085 | [ADR-0085: Validation resolves the owning Assessment's dimension weights](docs/adr/0085-validation-resolves-assessment-dimension-weights.md) | accepted (17 December 2026; ticket #428, parent #413). | amends [0059](docs/adr/0059-assessment-container-owned-scoring.md); extends [0044](docs/adr/0044-two-token-numbers-session-limit-and-goal.md); extends [0041](docs/adr/0041-three-dimension-scoring.md) |
 
 ## Refresh

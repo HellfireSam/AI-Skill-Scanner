@@ -3,21 +3,14 @@ import { apiError, internalError, invalidInput } from "@/lib/api-error";
 import { requireAdmin } from "@/lib/auth/session";
 import { createLogger } from "@/lib/logging";
 import { getAssessment } from "@/lib/assessment-repository";
-import { getQuestionAssetsByIds, getQuestionByKey, createQuestion } from "@/lib/repository";
+import { createQuestion } from "@/lib/repository";
 import { parseQuestionBody } from "@/lib/question-input";
-import {
-  ConfigurationSaveError,
-  prepareImportedQuestionConfiguration,
-  referenceAttachmentGateError,
-} from "@/lib/configuration-service";
+import { ConfigurationSaveError } from "@/lib/configuration-service";
 import { parseQuestionConfigFile } from "@/lib/question-config-file";
+import { prepareQuestionConfigImport } from "@/lib/question-config-import";
 import { defaultQuestionConfiguration } from "@/lib/question-configuration";
 import { conversationInstrumentDefaults } from "@/lib/conversation-instrument";
 import { defaultPromptFields, defaultWeights } from "@/lib/question-config";
-import {
-  configurationReferenceAssetIds,
-  configurationReferenceAttachments,
-} from "@/lib/reference-attachments";
 import { isPromptingCustomisationEnabled } from "@/lib/feature-flags";
 import { withFixedConversationRubrics } from "@/lib/conversation-fixed-rubrics";
 import { defaultOrderingItemPayloads } from "@/lib/ordering";
@@ -86,13 +79,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       if (!parsedFile.ok) return invalidInput(parsedFile.error);
       const snapshot = parsedFile.file.snapshot;
       const type = snapshot.shell.type;
-      let prepared: ReturnType<typeof prepareImportedQuestionConfiguration>;
-      try {
-        prepared = prepareImportedQuestionConfiguration(snapshot, type);
-      } catch (error) {
-        if (error instanceof ConfigurationSaveError) return invalidInput(error.message);
-        throw error;
-      }
       const parsed = parseQuestionBody({
         type,
         title: titleFromKey(parsedFile.file.questionKey),
@@ -122,44 +108,20 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       if (type === "conversation" && !isPromptingCustomisationEnabled()) {
         fields = withFixedConversationRubrics(fields);
       }
-      const importedAssetIds = [
-        ...new Set([
-          ...[...(prepared.configuration?.materials ?? []), ...prepared.materials]
-            .filter((item) => item.kind === "file" && typeof item.assetId === "number")
-            .map((item) => item.assetId as number),
-          ...configurationReferenceAssetIds(prepared.configuration),
-        ]),
-      ];
-      let cloneMaterialAssetsFromQuestionId: number | undefined;
-      if (importedAssetIds.length > 0) {
-        const source = await getQuestionByKey(organizationId, parsedFile.file.questionKey);
-        if (!source) {
-          return invalidInput(
-            `This file references file Materials from Question "${parsedFile.file.questionKey}", which is not available in this Organization.`,
-          );
-        }
-        cloneMaterialAssetsFromQuestionId = source.id;
-        if (prepared.configuration) {
-          const attachments = configurationReferenceAttachments(prepared.configuration);
-          if (attachments.length > 0) {
-            const assets = await getQuestionAssetsByIds(organizationId, source.id, importedAssetIds);
-            const attachmentError = referenceAttachmentGateError({
-              questionType: parsed.value.type,
-              configuration: prepared.configuration,
-              capabilities: parsed.value.capabilities,
-              assets,
-            });
-            if (attachmentError !== null) return invalidInput(attachmentError);
-          }
-        }
-      } else if (prepared.configuration) {
-        const attachments = configurationReferenceAttachments(prepared.configuration);
-        if (attachments.length > 0) {
-          return invalidInput(
-            "Reference attachments need their source Question's Assets; the file does not name an importable source Question.",
-          );
-        }
-      }
+      // Import config (#426): v2 embeds its Asset bytes so the new Question is
+      // created without the source Question; legacy v1 clones resolving Assets.
+      const preparedImport = await prepareQuestionConfigImport({
+        organizationId,
+        file: parsedFile.file,
+        type,
+        capabilities: parsed.value.capabilities,
+        actor,
+      });
+      if (!preparedImport.ok) return invalidInput(preparedImport.error);
+      const prepared = {
+        configuration: preparedImport.value.configuration,
+        materials: preparedImport.value.materials,
+      };
       const question = await createQuestion(
         organizationId,
         {
@@ -185,7 +147,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         },
         {
           actor,
-          ...(cloneMaterialAssetsFromQuestionId !== undefined ? { cloneMaterialAssetsFromQuestionId } : {}),
+          ...(preparedImport.value.cloneMaterialAssetsFromQuestionId !== undefined
+            ? { cloneMaterialAssetsFromQuestionId: preparedImport.value.cloneMaterialAssetsFromQuestionId }
+            : {}),
+          ...(preparedImport.value.embeddedQuestionAssets.length > 0
+            ? { embeddedQuestionAssets: preparedImport.value.embeddedQuestionAssets }
+            : {}),
         },
       );
       return NextResponse.json({ ok: true, key: question.key });
