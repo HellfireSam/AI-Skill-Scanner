@@ -26,6 +26,39 @@ export type HomeNextWork = EmployeeHomeData["nextWork"];
 /** Which home state the delivered Assessments put the page in. */
 export type HomeStateKind = "outstanding" | "completed" | "empty";
 
+/** The standing ladder's segment colours: the current band is the solid orange. */
+const LADDER_CURRENT = "#fd5108";
+const LADDER_PAST_NEAR = "#ffb98c";
+const LADDER_PAST_FAR = "#ffe3cf";
+const LADDER_FUTURE = "#f6ece4";
+
+/**
+ * The standing marker's left position as a whole-percent offset: the centre of
+ * the current band's segment on the four-band ladder (Foundational 12.5%,
+ * Emerging 37.5%, Practicing 62.5%, Fluent 87.5%). Clamps an unknown level.
+ */
+export function ladderMarkerLeftPercent(currentLevel: number, bandCount: number): number {
+  const count = Math.max(1, bandCount);
+  const index = Math.max(0, Math.min(count - 1, currentLevel));
+  return ((index + 0.5) / count) * 100;
+}
+
+/**
+ * One colour per standing band: the current band's segment is solid orange,
+ * bands before it carry the warm progress tints and bands after it stay beige.
+ * The palette is relative to the current band, so the highlight always matches
+ * the learner label rather than always sitting on Practicing.
+ */
+export function ladderSegmentColours(currentLevel: number, bandCount: number): string[] {
+  const count = Math.max(1, bandCount);
+  const current = Math.max(0, Math.min(count - 1, currentLevel));
+  return Array.from({ length: count }, (_, index) => {
+    if (index === current) return LADDER_CURRENT;
+    if (index > current) return LADDER_FUTURE;
+    return current - index === 1 ? LADDER_PAST_NEAR : LADDER_PAST_FAR;
+  });
+}
+
 export interface HomeRowMeta {
   /** The main metadata parts, joined with " · " by the component. */
   parts: string[];

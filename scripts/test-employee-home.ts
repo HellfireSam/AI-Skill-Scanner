@@ -52,6 +52,8 @@ import {
   homeRowMeta,
   homeStateKind,
   homeStatus,
+  ladderMarkerLeftPercent,
+  ladderSegmentColours,
   outstandingRowAction,
   statePresentation,
   type HomeNextWork,
@@ -501,6 +503,48 @@ function testStaticFigures(): void {
   assert(!learningCard.includes("LEARNING.journey"), "Learning progress no longer reads the removed journey data");
   assert(learningCard.includes("Your assessment journey"), "Learning progress keeps Your assessment journey");
   assert(learningCard.includes('label: "Courses completed"'), "Learning progress keeps the Courses completed stat");
+
+  console.log("the standing ladder marker and highlight follow the learner label");
+  const ladderLevels = [
+    { name: "Foundational", left: 12.5 },
+    { name: "Emerging", left: 37.5 },
+    { name: "Practicing", left: 62.5 },
+    { name: "Fluent", left: 87.5 },
+  ] as const;
+  for (const [index, level] of ladderLevels.entries()) {
+    equal(
+      ladderMarkerLeftPercent(index, STANDING_BANDS.length),
+      level.left,
+      `${level.name} places the marker at the centre of its own segment`,
+    );
+    const colours = ladderSegmentColours(index, STANDING_BANDS.length);
+    equal(colours[index], "#fd5108", `${level.name} highlights its own segment in solid orange`);
+    equal(
+      colours.filter((colour) => colour === "#fd5108").length,
+      1,
+      `${level.name} has exactly one solid-orange segment`,
+    );
+    equal(
+      colours.filter((colour) => colour === "#f6ece4").length,
+      STANDING_BANDS.length - index - 1,
+      `${level.name} leaves the later bands beige`,
+    );
+  }
+  const fluencyCard = fs.readFileSync(
+    path.join(process.cwd(), "src/components/employee-home/FluencyCard.tsx"),
+    "utf8",
+  );
+  assert(fluencyCard.includes("ladderMarkerLeftPercent"), "FluencyCard positions the marker from the current level");
+  assert(fluencyCard.includes("ladderSegmentColours"), "FluencyCard highlights the current band's segment");
+  assert(!fluencyCard.includes("SEGMENT_COLOURS"), "no fixed segment palette remains");
+  const dashboardCss = fs.readFileSync(
+    path.join(process.cwd(), "src/components/employee-home/Dashboard.module.css"),
+    "utf8",
+  );
+  assert(
+    !dashboardCss.includes("62.5% - 5px"),
+    "the ladder marker is no longer hardcoded to the Practicing segment",
+  );
 }
 
 function testDashboardModel(): void {

@@ -1,9 +1,10 @@
 import type { DashboardFluency } from "../../lib/employee-dashboard";
+import {
+  ladderMarkerLeftPercent,
+  ladderSegmentColours,
+} from "./presentation";
 import { STANDING_BANDS } from "./static-figures";
 import styles from "./Dashboard.module.css";
-
-/** Colours of the four standing segments; the current band's segment is the solid orange. */
-const SEGMENT_COLOURS = ["#ffe3cf", "#ffb98c", "#fd5108", "#f6ece4"];
 
 /** 76 → "76th" (the proposal prints ordinals beside the percentile bars). */
 function ordinal(value: number): string {
@@ -61,6 +62,10 @@ export function FluencyCard({
   const score = fluency.score;
   const label = fluency.label;
   const currentLevel = STANDING_BANDS.findIndex((band) => band.name === label.name);
+  // The marker and segment highlight follow the learner label, so an Emerging
+  // learner's arrow sits on Emerging rather than the old fixed Practicing slot.
+  const markerLeft = ladderMarkerLeftPercent(currentLevel, STANDING_BANDS.length);
+  const segmentColours = ladderSegmentColours(currentLevel, STANDING_BANDS.length);
   const departmentPercentile = fluency.percentiles.department;
   const percentile =
     departmentPercentile.percentile === null ? null : ordinal(departmentPercentile.percentile);
@@ -162,10 +167,14 @@ export function FluencyCard({
               aria-label={`Role level ladder. You are at ${label.name}, level ${currentLevel + 1} of ${STANDING_BANDS.length}: ${STANDING_BANDS.map((band) => band.name).join(", ")}.`}
             >
               {STANDING_BANDS.map((band, index) => (
-                <i key={band.name} style={{ background: SEGMENT_COLOURS[index] }} />
+                <i key={band.name} style={{ background: segmentColours[index] }} />
               ))}
             </div>
-            <span className={styles.ladderMarker} aria-hidden="true" />
+            <span
+              className={styles.ladderMarker}
+              style={{ left: `calc(${markerLeft}% - 5px)` }}
+              aria-hidden="true"
+            />
           </div>
           <p className={styles.ladderSay}>{percentileSentence}</p>
           <div className={styles.ranks}>

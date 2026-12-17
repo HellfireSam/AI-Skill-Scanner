@@ -320,8 +320,7 @@
 }
 .ladderMarker {
   position: absolute;
-  /* Centre of the third of four bands (Practicing, index 2): (2 + 0.5) / 4. */
-  left: calc(62.5% - 5px);
+  /* The marker's left offset is set inline from the current band (FluencyCard). */
   top: calc(100% + 2px);
   width: 0;
   height: 0;
