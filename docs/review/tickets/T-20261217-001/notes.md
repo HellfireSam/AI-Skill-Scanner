@@ -421,4 +421,18 @@ The large learner label under the dial (24px "Practicing") is unchanged.
 
 **Fit.** No page scroll at 1440×900, 1280×800, 1366×768, 1440×790, 1390×720 or 1920×1080.
 
+
+## Revision round 17 — spacing around the bar, arrow and descriptions (2026-12-17)
+
+**R17-1 — breathing room between bar, pointer and descriptions.** The pointer arrow now sits
+**5px below the band** (was 2px) and the description row's top margin grows from **5px to 16px**.
+The arrow runs from bar-bottom +5px to +11px; the descriptions start at bar-bottom +16px, leaving
+a 5px gap between the arrow and the first description line. Before, the descriptions started 5px
+below the bar while the arrow reached +8px, so the arrow overlapped the description's start.
+At 1440 the descriptions now end at 414.1px against the card bottom of 423.2px; the card height
+stays 252.7px. Labels stay 15px and descriptions ~14.5px. Under 1320px wide the descriptions step
+to ~13.7px (`* 1.1`) so 1280×800 still fits one screen with the new spacing.
+
+**Fit.** No page scroll at 1440×900, 1280×800, 1366×768, 1440×790, 1390×720 or 1920×1080.
+
 **Coordination.** T-20261214-005 and T-20261214-006 are untouched; ticket status was not changed.

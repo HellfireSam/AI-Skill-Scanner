@@ -52,11 +52,15 @@
 .rev-fluency {
   padding-bottom: calc(var(--vs) * 5px);
 }
+/* 27 — breathing room between the bar, the pointer arrow and the descriptions */
+.rev-fluency .Dashboard_ladderMarker__O96sc {
+  top: calc(100% + 5px);
+}
 .rev-defs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
-  margin: calc(var(--vs) * 5px) -8px 0;
+  margin: calc(var(--vs) * 16px) -8px 0;
 }
 .rev-def {
   min-width: 0;
@@ -295,5 +299,13 @@
   }
   .rev-grid .Dashboard_dueRow__ZlPAN {
     flex: none;
+  }
+}
+
+/* Narrower desktop widths: keep 1280×800 on one screen without tightening the
+   new spacing around the bar/arrow/descriptions. */
+@media (max-width: 1320px) {
+  .rev-def dd {
+    font-size: calc(var(--fs-small) * 1.1);
   }
 }
