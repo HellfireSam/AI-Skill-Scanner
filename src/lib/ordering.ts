@@ -148,9 +148,11 @@ export function sameOrderingOrder(left: readonly number[], right: readonly numbe
  * rows carry only id, text and a scrambled position label (no `sortOrder`, no
  * `isCorrect` and no authored position), so the key is not in the browser payload
  * or page source before submission. Because the seed ignores the authored order,
- * the presentation order itself cannot encode the key; stored option ids are also
- * assigned independently of the authored order (see `insertOptions`). Reloading an
- * unanswered Question or Preview shows the same order.
+ * the presentation order itself cannot encode the key; snapshot item ids are
+ * ranked by item text (`orderingOptionIds`) and the stored rows are inserted in a
+ * key-independent order (`insertOptions`), so sorting the payload by id cannot
+ * reconstruct the key either. Reloading an unanswered Question or Preview shows
+ * the same order.
  */
 export function orderingPresentationItems(
   questionKey: string,

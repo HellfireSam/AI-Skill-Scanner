@@ -37,6 +37,7 @@ import {
   orderingPresentationItems,
   sameOrderingOrder,
 } from "../src/lib/ordering";
+import { SEED_QUESTIONS } from "../src/lib/seed-content";
 import { orderingCorrectness, scoreOrdering } from "../src/lib/engine/ordering-scoring";
 import { explainScore } from "../src/lib/score-explanation";
 import { singleTurnSubline } from "../src/lib/chat-view-model";
@@ -696,6 +697,30 @@ suite("ordering", async () => {
     assert(sameOrderingOrder([11, 12, 13], [11, 12, 13]), "the same order compares equal");
     assert(!sameOrderingOrder([11, 12, 13], [13, 12, 11]), "a reordered arrangement is a changed answer");
     assert(!sameOrderingOrder([11, 12], [11, 12, 13]), "a missing item is a changed answer");
+  }
+
+  console.log("the seeded Ordering Question keeps the key out of its statement (#402/#405)");
+  {
+    const seeded = SEED_QUESTIONS.find((question) => question.key === "it-incident-response-order");
+    assert(seeded !== undefined, "the pilot catalogue seeds the Ordering Question");
+    equal(seeded!.type, "ordering", "the seeded Question is Ordering");
+    equal(seeded!.desiredAnswer, "", "the seeded Expected output is empty so it cannot leak the key");
+    equal(
+      seeded!.options?.map((option) => option.label).join(","),
+      "1,2,3,4,5",
+      "the seeded items carry position labels, not key letters",
+    );
+    equal(
+      seeded!.options?.every((option) => option.isCorrect === false),
+      true,
+      "the seeded items carry no correct/incorrect flag",
+    );
+    for (const option of seeded!.options ?? []) {
+      assert(
+        !seeded!.statement.includes(option.text),
+        "the seeded statement does not list the items in answer-key order",
+      );
+    }
   }
 
   console.log("deterministic exact-order scoring and the stored Ordering result (#402)");
